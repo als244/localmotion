@@ -1,71 +1,52 @@
 # Training demos
 
-Run these files from the repository root on your client. Each training example
-shows its model, optimizer, batch limits and memory budget, then submits steps
-through the public client API. Model weights stay on the server.
+Short, self-contained client scripts showing explicit model, optimizer, batch, and memory settings. Run from the repository root with the service running and `LOCALMOTION_TOKEN` set.
 
-Install `packages/client`, [start a service](../../README.md#start-the-service),
-and set the same `LOCALMOTION_TOKEN` on both machines. Use your server's OpenSSH
-alias in `--host`. Prepare or copy the
-[tokenized datasets](../../docs/examples/client-training.md) onto the client.
+1. [Start the service](../../README.md#start-the-service) on your GPU host.
+2. Prepare the [tokenized dataset](../../docs/examples/client-training.md) for the demo you want to run.
+3. Run locally (`--url http://127.0.0.1:8000`) or from a separate client over SSH (`--host training-host`):
 
 ```bash
+python -m examples.demos.qwen35_35b_lora --url http://127.0.0.1:8000
+# Or from a remote client:
 python -m examples.demos.qwen35_35b_lora --host training-host
 ```
 
-| File | Training | Client data | GPU / spill budget per worker |
+| File | Workload | Dataset | GPU / spill per worker |
 | --- | --- | --- | --- |
-| [inkling2_mini_lora.py](inkling2_mini_lora.py) | Text-only rank-32 LoRA, eight 8,192-token sequences per update, with 8K, 16K and 32K microbatch candidates | `data/fineweb-inkling` | 30 / 160 GiB |
-| [qwen35_9b_full.py](qwen35_9b_full.py) | Full-parameter fine-tuning; 64K tokens per step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
-| [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA fine-tuning; the same conversations and batch limits | `data/ultrachat-qwen35` | 24 / 128 GiB |
-| [qwen3_30b_dp8.py](qwen3_30b_dp8.py) | Pretraining on eight GPUs; 2M tokens per step, 4K sequences | `data/fineweb-qwen3` | 20 / 96 GiB |
+| [inkling2_mini_lora.py](inkling2_mini_lora.py) | LoRA (rank 32), 64K tokens/step (8× 8K), 8K/16K/32K microbatch candidates | `data/fineweb-inkling` | 30 / 160 GiB |
+| [qwen35_9b_full.py](qwen35_9b_full.py) | Full-parameter SFT; 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
+| [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA SFT; same conversations and batch limits | `data/ultrachat-qwen35` | 24 / 128 GiB |
+| [qwen3_30b_dp8.py](qwen3_30b_dp8.py) | 8-GPU DP pretraining; 2M tokens/step, 4K sequences | `data/fineweb-qwen3` | 20 / 96 GiB |
 | [qwen35_35b_32k.py](qwen35_35b_32k.py) | LoRA; one 32K sequence, 8K computation chunks | `data/fineweb-qwen35` | 12 / 128 GiB |
 | [qwen35_35b_128k.py](qwen35_35b_128k.py) | LoRA; one 128K sequence, 8K computation chunks | `data/fineweb-qwen35` | 31 / 128 GiB |
 | [qwen36_27b_64k.py](qwen36_27b_64k.py) | Text-only LoRA; one 64K sequence, 8K projection chunks | `data/fineweb-qwen35` | 30 / 128 GiB |
 
-The default is four updates. Use `--data`, `--output`, `--port` and `--steps` to
-change paths or run length. `--repeat-first-batch` repeats the first real batch
-for a short learning check. Use `--url` instead of `--host` for an HTTPS service
-or an existing loopback tunnel. Model and training settings are explicit in each file.
-Long-context settings are explained in the
-[Advanced guide](../../docs/python/advanced/long-context.md).
+Common flags: `--steps` (default 4), `--data`, `--output`, `--port`, and `--repeat-first-batch` (for a quick learning sanity check). Long-context chunking is covered in the [long-context guide](../../docs/python/advanced/long-context.md).
 
-Each run saves `plan.html` before training, queues the next batch before waiting
-for the previous result, and traces its final update into `runtime.html`.
-Both HTML reports open offline on your laptop. The command table displays
-server execution time, its Plan prediction, token throughput, sequence statistics
-and loss. `results.json` retains the returned command records.
-`run.json` records the session and run IDs as soon as creation is submitted,
-so a disconnected client can reattach to the same preparation or training run.
+Each demo writes to its output directory:
+- `plan.html` — predicted timeline and memory breakdown (offline).
+- `runtime.html` — traced final step vs. prediction (offline).
+- `plans.lmp` and `training-config.json` — reusable prepared Plans and setup.
+- `results.json` and `run.json` — command records and session/run IDs for reattaching.
 
 ## Reuse saved Plans
 
-The training demos also save `plans.lmp` and `training-config.json`. To start
-another Qwen3.5-35B-A3B UltraChat run from those Plans:
+Skip build, profiling, and planning by uploading a demo's saved `plans.lmp` and `training-config.json`:
 
 ```bash
 python -m examples.demos.saved_plan \
-    --host training-host --prepared runs/demos/qwen35_35b_lora
+    --url http://127.0.0.1:8000 --prepared runs/demos/qwen35_35b_lora
 ```
 
-[saved_plan.py](saved_plan.py) uploads the saved Plans and uses the saved setup.
-This skips build, profiling and planning. It initializes weights from the
-configured pretrained checkpoint; resuming trained weights uses a
-[training checkpoint](../../docs/python/client.md#save-and-resume).
+[saved_plan.py](saved_plan.py) starts fresh from the configured pretrained checkpoint; to resume trained weights, use a [training checkpoint](../../docs/python/client.md#save-and-resume).
 
 ## Explore hypothetical budgets offline
 
-Export measured preparation inputs using the
-[offline planning workflow](../../docs/python/advanced/offline-sweeps.md).
-Install the optional CPU planner on your client:
+With exported server measurements (see [offline planning](../../docs/python/advanced/offline-sweeps.md)) and the [CPU-only planner](../../docs/install.md#cpu-only-offline-planner-no-gpu), compare budgets and transfer speeds on a laptop:
 
 ```bash
-python -m pip install ./packages/engine \
-    --config-setting cmake.define.LOCALMOTION_CPU_ONLY=ON
 python -m examples.demos.offline_sweep measurements.zip
 ```
 
-[offline_sweep.py](offline_sweep.py) compares three execution budgets and three
-transfer-rate assumptions. Its HTML index links to the timeline and memory
-report for each feasible result. It needs neither a service connection nor GPU
-libraries; all timings are predictions for the measured server.
+[offline_sweep.py](offline_sweep.py) evaluates three execution budgets × three transfer-rate assumptions and writes an offline HTML index linking every feasible timeline and memory report.

@@ -2,19 +2,17 @@
 
 ## Start here
 
-[Install LocalMotion](development/repository.md#setup), then run the
-[text-training example](examples/client-training.md). The service prepares the
-model and workers; the client submits batches and reads results.
+1. [Install LocalMotion](install.md) on your GPU server (and optionally a separate client or CPU-only planner).
+2. Run the [Quickstart](../README.md#start-the-service) or prepare datasets in [Text training examples](examples/client-training.md).
 
-- [Client API](python/client.md): training settings, updates and checkpoints.
-- [Models, optimizers and objectives](python/catalog.md): built-ins, LoRA and freezing.
-- [Examples](examples/README.md): standalone training demos and custom workflows.
-- [Advanced usage](python/advanced/README.md): preparation tuning, split updates,
-  extensions, recovery and diagnostics.
+## User guides
 
-## Reference
+- [Client API](python/client.md): connecting, creating runs, inspecting plans, stepping, and saving/resuming checkpoints.
+- [Models, optimizers and objectives](python/catalog.md): built-in architectures, LoRA, freezing, and combined objectives.
+- [Examples](examples/README.md): standalone demos, CLI training apps, and direct engine workflows.
+- [Advanced usage](python/advanced/README.md): preparation tuning, split updates, long context, offline sweeps, custom extensions, and diagnostics.
 
-Exact APIs, the engine's design, the C interface and contributor guides.
+## Reference & internals
 
 - [Python guides and API reference](python/README.md)
 - [Engine architecture](architecture/README.md)

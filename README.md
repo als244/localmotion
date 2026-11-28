@@ -1,42 +1,45 @@
 # LocalMotion
 
-High throughput training under tight memory budgets.
+**High-throughput model training under strict, tight memory budgets.**
 
-A lightweight Python client prepares training on a GPU server and submits batches.
-Inspect the plan's estimated step time, execution lanes and memory usage in an
-interactive HTML report before training begins.
+LocalMotion compiles fixed-shape PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **recomputation** and **asynchronous GPU ↔ spill memory movement**.
+
+- **Certified memory budgets:** Every physical memory range is admitted offline before training starts — no surprise mid-run OOMs.
+- **Inspect before you train:** Download an offline interactive `plan.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `runtime.html` traces.
+- **Thin client, zero boilerplate:** A NumPy-only Python client submits global batches to a GPU server (locally or over SSH) with no `torchrun` or per-rank scripts; datasets stay on the client.
+
+## What fits
+
+Concrete configurations from the [runnable demos](examples/demos/README.md) (budgets are per worker):
+
+| Workload | Batch / Context | GPU / Spill budget | Demo |
+| --- | --- | --- | --- |
+| Full-parameter `Qwen3.5-9B` | 64K tokens/step, up to 8K convs | 24 / 128 GiB | [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py) |
+| LoRA `Qwen3.5-35B-A3B` (MoE) | 64K tokens/step, up to 8K convs | 24 / 128 GiB | [qwen35_35b_lora.py](examples/demos/qwen35_35b_lora.py) |
+| Long-context LoRA `Qwen3.5-35B-A3B` | 128K sequence, 8K chunks | 31 / 128 GiB | [qwen35_35b_128k.py](examples/demos/qwen35_35b_128k.py) |
+| 8-GPU DP pretraining `Qwen3-30B-A3B` | 2M tokens/step, 4K seqs | 20 / 96 GiB | [qwen3_30b_dp8.py](examples/demos/qwen3_30b_dp8.py) |
 
 ## Install
 
-Clone the repository on each machine you will use:
+On a **Linux GPU server** with an NVIDIA driver and CUDA toolkit (`nvcc`):
 
 ```bash
 git clone https://github.com/als244/localmotion.git
 cd localmotion
-```
-
-On the **GPU server**, use Linux with an NVIDIA GPU, its driver and the CUDA
-toolkit compiler installed. Setup installs Python 3.12 and the training packages:
-
-```bash
 ./scripts/setup.sh
 source .venv/bin/activate
 ```
 
-On a separate **client**, only Python 3.12+ and the client package are needed:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install ./packages/client
-```
-
-The server installation already includes the client. See
-[installation options](docs/development/repository.md#setup) for other environments.
+The server install includes the client. For a separate **client-only** machine (Python 3.12+ and NumPy only), an existing **Conda** environment, or the **CPU-only offline planner**, see the [installation guide](docs/install.md).
 
 ## Start the service
 
-Set `LOCALMOTION_TOKEN` to the same private credential on server and client.
+Set `LOCALMOTION_TOKEN` to a shared secret (32–512 ASCII characters) on both server and client:
+
+```bash
+export LOCALMOTION_TOKEN="$(openssl rand -hex 24)"
+```
+
 Save this as `serve.py` on the GPU server and run `python serve.py`:
 
 ```python
@@ -45,155 +48,78 @@ from localmotion.server import Server
 Server(service_root="runs/service", model_root="/path/to/models").serve()
 ```
 
-The server uses its visible GPUs and installed built-in components. `service_root`
-holds sessions, logs, outputs and training checkpoints. The optional `model_root`
-points to existing model directories such as `Qwen3.5-9B/`, read without modification.
-Datasets stay on the client, which submits batches.
+The service listens on `127.0.0.1:8000` using its visible GPUs. `service_root` stores sessions, logs, reports, and checkpoints; omit `model_root` if you do not have local pretrained checkpoint directories.
 
-## Fine-Tune Qwen3.5-9B [Full-Parameter]
+## Quickstart: Fine-tune Qwen3.5-9B
 
-[Prepare UltraChat](docs/examples/client-training.md#prepare-ultrachat) with the
-Qwen3.5 tokenizer and assistant-token masks. Both fine-tuning examples use this
-same dataset. This one trains all text-decoder parameters on complete,
-variable-length conversations: up to 8,192 model positions per conversation and
-65,536 tokens per step. Run from the repository root on the client;
-replace `training-host` with your server's SSH alias.
+First [prepare UltraChat](docs/examples/client-training.md#prepare-ultrachat) (shared by both Qwen3.5 fine-tuning examples). Then run from the repository root with the same `LOCALMOTION_TOKEN`:
 
 ```python
 from examples.training.text_data import ConversationBatches
 from localmotion_client import (
-    SSH, BatchConfig, Memory, Model, Objective, Optimizer, ServiceClient, Weights,
+    BatchConfig, Memory, Model, Objective, Optimizer, ServiceClient,
 )
 
 data = ConversationBatches(
     "data/ultrachat-qwen35", max_sequence_length=8192, tokens_per_step=65536,
 )
-model = Model.from_pretrained("Qwen/Qwen3.5-9B")
 optimizer = Optimizer("adamw", precision={
     "gradient_dtype": "bfloat16", "opt_state_dtype": "bfloat16", "master_dtype": "bfloat16",
     "parameter_rounding": "stochastic", "opt_state_rounding": "stochastic",
 })
 
-service = ServiceClient(ssh=SSH("training-host", 8000))
+service = ServiceClient("http://127.0.0.1:8000")
 training = service.create_training_client(
-    model=model,
+    model=Model.from_pretrained("Qwen/Qwen3.5-9B"),
     objective=Objective("cross_entropy"),
     optimizer=optimizer,
     batch=BatchConfig(limits={
         "token_capacity": 65536, "max_sequence_length": 8192, "max_sequences": 64,
     }),
     memory=Memory(device_gib=24, spill_gib=128),
+    progress=True,
 ).result()
 
-report = training.plans.report().result()
-report.download("plan.html").result()
+# Inspect the predicted schedule and memory breakdown offline before training.
+training.plans.report().result().download("plan.html").result()
 
-pending = None
 for step, batch in enumerate(data):
-    following = training.step(
-        batch, optim={"lr": 0.00001}, runtime_trace=step == 99,
-    )
-    if pending is not None:
-        result = pending.result()
-        print(result.completed_updates, result.loss)
-    pending = following
-    if step == 99:
-        break
-
-if pending is not None:
-    result = pending.result()
+    result = training.step(
+        batch, optim={"lr": 1e-5}, runtime_trace=(step == 9),
+    ).result()
     print(result.completed_updates, result.loss)
-    if result.traces:
+    if step == 9:
         result.traces[0].download_report("runtime.html").result()
+        break
 
 training.save_checkpoint(name="latest").result()
 training.close().result()
 service.close()
 ```
 
-Open `plan.html` on your laptop to inspect all prepared variants, estimated step
-times, and GPU/spill memory breakdowns. It works offline. Conversations retain
-their individual attention boundaries and are packed automatically. The reader
-skips conversations over the length limit and averages cross entropy across all
-unmasked target tokens in each global batch.
-The loop queues the next batch before waiting, keeping at most two steps in flight.
+- **Remote client over SSH:** On a separate laptop, install `./packages/client`, set the same `LOCALMOTION_TOKEN`, and replace `ServiceClient("http://127.0.0.1:8000")` with `ServiceClient(ssh=SSH("training-host", 8000))`.
+- **Memory budgets:** `Memory(device_gib=24, spill_gib=128)` sets per-worker execution and spill budgets; leave headroom on the host for runtime overhead and batch staging.
+- **Reports:** Open `plan.html` and `runtime.html` locally in any browser (both work offline). To overlap client batch submission with GPU execution, queue the next `training.step(...)` before calling `.result()` on the previous one (see [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py)).
 
-The final step records a runtime trace. Open `runtime.html` for measured compute
-and transfer timings, alongside that step's predicted Plan. Its memory breakdown
-is reconstructed on the traced timeline, with interpolated times labeled. Both
-reports work offline; tracing adds overhead to the selected step.
+## More workflows
 
-Memory values are **budgets per worker**, not measured usage: this example allows
-24 GiB for GPU execution and 128 GiB for spill. The server also needs room for
-runtime overhead and data staging; the report shows the planned allocations.
-BF16 gradients and optimizer state reduce storage, with stochastic rounding for
-parameter and optimizer-state updates. BF16 master dtype reuses parameter storage;
-the model's small FP32 parameters stay FP32, without separate master copies.
+- **LoRA fine-tuning (`Qwen3.5-35B-A3B`):** Swap `model` in the script above:
+  ```python
+  from localmotion_client import LoRA, Model
 
-## Fine-Tune Qwen3.5-35B-A3B [LoRA]
+  model = Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=16))
+  ```
+- **Multi-GPU pretraining (`Qwen3-30B-A3B` on 8 GPUs):** Start `serve.py` once inside an 8-GPU host allocation and pass `parallelism=data_parallel(8)`. See the [8-GPU pretraining guide](docs/examples/client-training.md#eight-gpu-data-parallel-pretraining) and [qwen3_30b_dp8.py](examples/demos/qwen3_30b_dp8.py).
+- **Direct engine API (`import localmotion`):** Build, profile, plan, and execute custom PyTorch models directly without the service — see the [phase guide](docs/python/phases.md).
 
-Use the same UltraChat batches and assistant-token masks. In the example above,
-replace `model` with:
+## Documentation
 
-```python
-from localmotion_client import LoRA
-
-model = Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=16))
-```
-
-The server loads the text decoder's checkpoint and trains adapters; the client
-submits variable-length conversations with loss only on assistant tokens. The same report,
-checkpoint and cleanup calls apply.
-
-## Pretrain Qwen3-30B-A3B on eight GPUs
-
-Start the service once inside an **eight-GPU allocation on one host**. Prepare
-FineWeb-Edu with the Qwen3 tokenizer, as described in the
-[distributed example](docs/examples/client-training.md#eight-gpu-data-parallel-pretraining).
-Reuse the connection, reports and loop above with this setup and
-`optim={"lr": 0.00001}` for pretraining updates.
-
-```python
-from examples.training.text_data import TokenBatches
-from localmotion_client import Preparation
-from localmotion_client.parallelism import data_parallel
-from localmotion_client.text import build_candidates
-
-data = TokenBatches("data/fineweb-qwen3", sequence_length=4096, sequences_per_step=512)
-model = Model("qwen3moe", config={"preset": "30b-a3b"}, initialize=Weights.random(seed=0))
-parallelism = data_parallel(8)
-optimizer = Optimizer("adamw", precision={
-    "gradient_dtype": "float32", "opt_state_dtype": "float32", "master_dtype": "float32",
-    "parameter_rounding": "stochastic",
-})
-
-training = service.create_training_client(
-    model=model,
-    objective=Objective.sum({
-        "tokens": Objective("cross_entropy"), "balance": Objective("moe_balance"),
-    }, weights={"balance": 0.001}),
-    optimizer=optimizer,
-    parallelism=parallelism,
-    batch=BatchConfig(limits={
-        "token_capacity": 2097152, "max_sequence_length": 4096, "max_sequences": 4096,
-    }),
-    memory=Memory(device_gib=20, spill_gib=96),
-    prepare=Preparation(candidates=build_candidates(
-        microbatch_tokens=[65536], projection_chunks=[0],
-    )),
-).result()
-```
-
-`parallelism` enters preparation: it determines parameter storage, input placement
-and communication between workers. This DP configuration shards parameter storage
-across eight GPUs; parameters under 2 MiB stay whole on every GPU. Each `step()` submits **one global batch** of 512 × 4,096 =
-2,097,152 tokens (2M); workers accumulate microbatches and apply one update.
-Scheduled padding counts toward that token cap. The execution budget is **20 GiB
-per GPU**; eight 96 GiB spill budgets require 768 GiB of spill capacity in total.
-Each rank accumulates four unchunked 64K microbatches, with FP32 gradients,
-master weights and Adam state. The default allows 128 sequences per microbatch
-(8× sixteen 4K sequences); the attention length bound remains 4K.
-
-See [runnable demos](examples/demos/README.md), the [client guide](docs/python/client.md)
-and [model catalog](docs/python/catalog.md). The [documentation index](docs/README.md)
-includes [advanced usage](docs/python/advanced/README.md) and direct engine APIs.
+| Guide | What it covers |
+| --- | --- |
+| [Installation](docs/install.md) | GPU server, client-only, Conda, and CPU-only offline planner setup |
+| [Client guide](docs/python/client.md) | Connections, training runs, plans, validation, and checkpoints |
+| [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
+| [Runnable demos](examples/demos/README.md) | Ready-to-run fine-tuning, long-context, saved-plan, and offline-sweep scripts |
+| [Model catalog](docs/python/catalog.md) | Built-in models (Llama, Qwen3/3.5, OLMoE, GLM, Inkling), LoRA, and objectives |
+| [Advanced usage](docs/python/advanced/README.md) | Preparation tuning, split updates, custom extensions, and diagnostics |
+| [Full documentation index](docs/README.md) | Architecture, engine APIs, C interface, and contributor reference |

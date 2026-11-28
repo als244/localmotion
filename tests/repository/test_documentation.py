@@ -188,13 +188,13 @@ def test_documentation_index_exposes_reading_paths() -> None:
 
 def test_root_readme_remains_a_minimal_entrypoint() -> None:
     readme = (ROOT / "README.md").read_text()
-    # Installation plus the three requested, realistic training examples.
+    # Concise overview, installation, quickstart, and pointers to detailed guides.
     assert len(readme.splitlines()) <= 200
     assert "](docs/README.md)" in readme
+    assert "](docs/install.md)" in readme
     assert "](docs/examples/client-training.md#prepare-ultrachat)" in readme
     assert "](docs/python/client.md)" in readme
     assert "](docs/python/advanced/README.md)" in readme
-    assert "](docs/development/repository.md#setup)" in readme
 
 
 def test_architecture_overview_describes_public_phase_boundaries() -> None:
@@ -570,6 +570,7 @@ def test_current_contract_docs_are_backend_and_topology_neutral() -> None:
         and path
         not in {
             ROOT / "README.md",  # Concrete server installation prerequisites.
+            DOCS / "install.md",  # Concrete server installation prerequisites.
             DOCS / "python/advanced/saved-plans.md",  # Concrete GPU remapping.
             ROOT / "qualification/reference/training/README.md",
             ROOT / "tools/stage_traces/README.md",

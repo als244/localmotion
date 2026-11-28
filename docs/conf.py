@@ -46,6 +46,7 @@ exclude_patterns = [
     "integrations",
     "python",
     "README.md",
+    "install.md",
 ]
 
 # Signatures show names and defaults; each docstring states the types.

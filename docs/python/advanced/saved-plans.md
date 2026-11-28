@@ -87,7 +87,7 @@ compatibility with the captured computation.
 ## Reuse distributed Plans on different physical GPUs
 
 Prepare the first run with `parallelism=data_parallel(8)` as in the
-[eight-GPU example](../../../README.md#pretrain-qwen3-30b-a3b-on-eight-gpus), then
+[eight-GPU example](../../examples/client-training.md#eight-gpu-data-parallel-pretraining), then
 download its Plans and configuration using the same save code above.
 
 On a compatible target host with an assigned eight-GPU allocation, this example
