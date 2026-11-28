@@ -67,7 +67,9 @@ class Experts(nn.Module):
             or (
                 compute == "auto"
                 and x.dtype == torch.bfloat16
-                and checkpoint_cuda_available(x.device, w.dtype)
+                and checkpoint_cuda_available(
+                    x.device, w.dtype, allow_software_fp4=False
+                )
             )
         )
         adapter = hasattr(self, "lora_config")

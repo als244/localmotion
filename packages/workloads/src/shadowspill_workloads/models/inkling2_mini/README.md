@@ -33,14 +33,14 @@ The loader checks the stored payloads and scales against `hf_quant_config.json` 
 
 | Architecture settings for pretrained LoRA | Storage and arithmetic |
 | --- | --- |
-| Defaults, `expert_storage="auto"`, `expert_compute="auto"` | Keep the packed checkpoint. The RTX 5090 uses checkpoint activation quantization. The RTX 3090 decodes expert tiles for BF16 grouped GEMMs. |
+| Defaults, `expert_storage="auto"`, `expert_compute="auto"` | Keep the packed checkpoint. The RTX 5090 uses checkpoint arithmetic for both formats. The H100 decodes NVFP4 weights for BF16 grouped GEMMs and uses checkpoint arithmetic for MXFP8. The RTX 3090 decodes both formats for BF16 grouped GEMMs. |
 | `expert_storage="packed", expert_compute="bf16"` | Keep the packed weights and decode on demand. Activations and cotangents use BF16. |
 | `expert_storage="bf16"` | Decode once at initialization. The planner sees BF16 expert banks shared across visits. |
-| `expert_storage="packed", expert_compute="checkpoint"` | Require the checkpoint recipe. An unsupported CUDA device reports an error. |
+| `expert_storage="packed", expert_compute="checkpoint"` | Require the checkpoint recipe, including software NVFP4 on H100. An unsupported CUDA device reports an error. |
 
 Pass overrides as `Model.from_pretrained(..., config={"architecture": {"expert_storage": "bf16"}})`. Full-parameter training defaults to dense floating-point expert banks. The planner accounts for the selected storage, optimizer state and task workspace.
 
-In checkpoint mode, NVFP4 activations use a per-token outer scale and `fouroversix_mae` for each 16-value block. MXFP8 activations use groups of 32. The router weight multiplies the capped SwiGLU before quantization for the down projection. LoRA uses floating-point adapters. The frozen-base input gradient uses MXFP8 cotangents and a stochastically requantized transpose, adapting the published **Small** training recipe to Mini. RTX 5090 and RTX 3090 have end-to-end training coverage. SM90 has a checkpoint provider and awaits a physical H100 training run. [Published training recipe](https://thinkingmachines.ai/blog/end-to-end-4-bit-training/)
+In checkpoint mode, NVFP4 activations use a per-token outer scale and `fouroversix_mae` for each 16-value block. MXFP8 activations use groups of 32. The router weight multiplies the capped SwiGLU before quantization for the down projection. LoRA uses floating-point adapters. The frozen-base input gradient uses MXFP8 cotangents and a stochastically requantized transpose, adapting the published **Small** training recipe to Mini. [Published training recipe](https://thinkingmachines.ai/blog/end-to-end-4-bit-training/)
 
 ## Attention memory at long sequence lengths
 

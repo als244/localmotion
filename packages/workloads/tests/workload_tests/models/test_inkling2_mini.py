@@ -541,15 +541,14 @@ def test_auto_and_forced_bf16_dispatch_on_capture_device(fmt):
         return {node.target for node in trace.graph.nodes}
 
     bf16 = torch.ops.mlops.groupwise_expert_linear.default
-    supported = torch.cuda.get_device_capability() >= (
-        (9, 0) if fmt == "nvfp4" else (8, 9)
-    )
+    capability = torch.cuda.get_device_capability()
+    automatic = capability >= ((10, 0) if fmt == "nvfp4" else (8, 9))
+    supported = capability >= ((9, 0) if fmt == "nvfp4" else (8, 9))
     assert bf16 in projection_ops("bf16")
+    assert (bf16 in projection_ops("auto")) == (not automatic)
     if supported:
-        assert projection_ops("auto") == projection_ops("checkpoint")
-        assert bf16 not in projection_ops("auto")
+        assert bf16 not in projection_ops("checkpoint")
     else:
-        assert projection_ops("auto") == projection_ops("bf16")
         with pytest.raises(RuntimeError, match="checkpoint"):
             projection_ops("checkpoint")
 
