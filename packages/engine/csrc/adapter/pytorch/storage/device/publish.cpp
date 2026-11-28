@@ -1,14 +1,14 @@
 #include "internal.h"
 #include <c10/cuda/CUDAStream.h>
 
-namespace shadowspill_pytorch_storage {
+namespace localmotion_pytorch_storage {
 
 void adopt_storages(
     at::TensorList tensors,
     at::IntArrayRef publication_ordinals,
     int64_t task_handle
 ) {
-  RangeGuard range_guard("shadowspill.pytorch.storage_adopt_batch");
+  RangeGuard range_guard("localmotion.pytorch.storage_adopt_batch");
   const size_t count = tensors.size();
   TORCH_CHECK(
       publication_ordinals.size() == count,
@@ -35,24 +35,24 @@ void adopt_storages(
 
   uintptr_t runtime_handle = 0;
   TORCH_CHECK(
-      shadowspill_pytorch_runtime_handle(&runtime_handle) ==
-          SHADOWSPILL_STATUS_OK,
-      "the ShadowSpill runtime is closed");
-  auto *const runtime = reinterpret_cast<ShadowSpillRuntime *>(runtime_handle);
+      localmotion_pytorch_runtime_handle(&runtime_handle) ==
+          LOCALMOTION_STATUS_OK,
+      "the LocalMotion runtime is closed");
+  auto *const runtime = reinterpret_cast<LocalMotionRuntime *>(runtime_handle);
 
   for (const auto index : c10::irange(count)) {
     const uint64_t address = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
         tensors[index].storage().data_ptr().get()));
-    ShadowSpillObjectBinding binding = {};
-    const ShadowSpillStatus status =
-        shadowspill_task_publish_allocation(
+    LocalMotionObjectBinding binding = {};
+    const LocalMotionStatus status =
+        localmotion_task_publish_allocation(
             runtime,
-            reinterpret_cast<const ShadowSpillTaskHandle *>(task_handle),
+            reinterpret_cast<const LocalMotionTaskHandle *>(task_handle),
             static_cast<uint32_t>(publication_ordinals[index]),
             reinterpret_cast<const void *>(static_cast<uintptr_t>(address)),
             &binding);
     TORCH_CHECK(
-        status == SHADOWSPILL_STATUS_OK,
+        status == LOCALMOTION_STATUS_OK,
         "storage adoption failed at batch index ",
         index,
         ", publication ordinal ",
@@ -60,7 +60,7 @@ void adopt_storages(
         ", address ",
         address,
         ": ",
-        shadowspill_status_string(status));
+        localmotion_status_string(status));
     TORCH_CHECK(
         binding.pointer == reinterpret_cast<void*>(
             static_cast<uintptr_t>(address)),
@@ -90,14 +90,14 @@ void after_task_boundary(int64_t task_handle, int64_t device_ordinal) {
   TORCH_CHECK(device_ordinal >= 0, "device ordinal must be nonnegative");
   const c10::cuda::CUDAStream stream =
       c10::cuda::getCurrentCUDAStream(static_cast<c10::DeviceIndex>(device_ordinal));
-  const ShadowSpillStatus status =
-      shadowspill_pytorch_after_task_handle(
+  const LocalMotionStatus status =
+      localmotion_pytorch_after_task_handle(
           static_cast<uintptr_t>(task_handle),
           reinterpret_cast<uintptr_t>(stream.stream()));
   TORCH_CHECK(
-      status == SHADOWSPILL_STATUS_OK,
+      status == LOCALMOTION_STATUS_OK,
       "task publication failed: ",
-      shadowspill_status_string(status));
+      localmotion_status_string(status));
 }
 
 void after_task_storages(
@@ -122,11 +122,11 @@ void after_task_storages(
   after_task_boundary(task_handle, device_ordinal);
 }
 
-}  // namespace shadowspill_pytorch_storage
+}  // namespace localmotion_pytorch_storage
 
-using namespace shadowspill_pytorch_storage;
+using namespace localmotion_pytorch_storage;
 
-TORCH_LIBRARY_FRAGMENT(shadowspill, library) {
+TORCH_LIBRARY_FRAGMENT(localmotion, library) {
   library.def(
       "_after_task_boundary(int task_handle, int device_ordinal) -> ()",
       TORCH_FN(after_task_boundary));
@@ -138,6 +138,6 @@ TORCH_LIBRARY_FRAGMENT(shadowspill, library) {
       "int device_ordinal) -> ()");
 }
 
-TORCH_LIBRARY_IMPL(shadowspill, CUDA, library) {
+TORCH_LIBRARY_IMPL(localmotion, CUDA, library) {
   library.impl("_after_task_storages", TORCH_FN(after_task_storages));
 }

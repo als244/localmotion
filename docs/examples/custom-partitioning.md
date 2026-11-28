@@ -17,8 +17,8 @@ from dataclasses import dataclass
 import torch
 import torch.nn as nn
 from torch.fx import GraphModule
-from shadowspill import build_step
-from shadowspill.pytorch.partition import PartitionPolicy
+from localmotion import build_step
+from localmotion.pytorch.partition import PartitionPolicy
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,7 @@ The returned mapping must:
 - assign each label to one contiguous topological interval;
 - leave the supplied graph unchanged.
 
-Labels need not be consecutive; ShadowSpill normalizes them by first appearance.
+Labels need not be consecutive; LocalMotion normalizes them by first appearance.
 Missing/extra nodes, noncontiguous reuse of a label, invalid values, graph
 mutation, or a policy exception becomes a `CaptureError` before compilation.
 
@@ -79,7 +79,7 @@ remain unchanged.
 
 ## A model-scale example
 
-[GLMStages](../../packages/workloads/src/shadowspill_workloads/models/shared/glm/partitioning.py) implements this same
+[GLMStages](../../packages/workloads/src/localmotion_workloads/models/shared/glm/partitioning.py) implements this same
 protocol using exported module paths. Pass an instance as `partition=` to
 `build_step`. The resulting Program can be measured and planned with different
 budgets and orderings without rebuilding its partition.
@@ -89,7 +89,7 @@ their own policy in exactly the same way.
 Inkling's optional long-context policy adds expert boundaries on repeated
 global-attention layers. A client can offer the default partition and this
 named policy in separate `BuildCase` entries of one `Preparation`.
-[Inkling build cases](../../packages/workloads/src/shadowspill_workloads/models/inkling2_mini/README.md#attention-memory-at-long-sequence-lengths)
+[Inkling build cases](../../packages/workloads/src/localmotion_workloads/models/inkling2_mini/README.md#attention-memory-at-long-sequence-lengths)
 
 ## Checkpoint boundaries and execution regions
 
@@ -98,7 +98,7 @@ The builder's `partition=` controls checkpoint stages. Its independent
 additional saved checkpoint boundaries:
 
 ```python
-from shadowspill.pytorch import ChunkRegions, IsolateOperations
+from localmotion.pytorch import ChunkRegions, IsolateOperations
 
 execution_policy = ChunkRegions(
     partition=IsolateOperations(sequence_operator_targets, base="whole"),

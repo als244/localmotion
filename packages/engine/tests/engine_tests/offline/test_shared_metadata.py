@@ -12,14 +12,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from shadowspill.artifacts._values import encoded, freeze, plain
-from shadowspill.ir import ObjectSpec
-from shadowspill.serialization.sharing import (
+from localmotion.artifacts._values import encoded, freeze, plain
+from localmotion.ir import ObjectSpec
+from localmotion.serialization.sharing import (
     read_record,
     shared_metadata,
     writing_metadata,
 )
-from shadowspill.serialization.tables import (
+from localmotion.serialization.tables import (
     HEADER,
     MAGIC,
     NODE,

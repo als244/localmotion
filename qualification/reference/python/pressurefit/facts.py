@@ -4,20 +4,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from shadowspill.ir import (
+from localmotion.ir import (
+    LocalMotionProgram,
     MemoryLocation,
     ResidencySpec,
-    ShadowSpillProgram,
     TaskAlternativeChoice,
     TaskSpec,
 )
-from shadowspill.planning.memory_search.result import PlanInfeasibleError
-from shadowspill.simulator import SimulationConfig
+from localmotion.planning.memory_search.result import PlanInfeasibleError
+from localmotion.simulator import SimulationConfig
 
 
 @dataclass(frozen=True, slots=True)
 class PlanningFacts:
-    program: ShadowSpillProgram
+    program: LocalMotionProgram
     selections: tuple[TaskAlternativeChoice, ...]
     tasks: tuple[TaskSpec, ...]
     task_index: dict[str, int]
@@ -64,7 +64,7 @@ def _residency_map(
 
 
 def build_facts(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     selections: tuple[TaskAlternativeChoice, ...],
     initial_residency: tuple[ResidencySpec, ...],
     final_residency: tuple[ResidencySpec, ...],

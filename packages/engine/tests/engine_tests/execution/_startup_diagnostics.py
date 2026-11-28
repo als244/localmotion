@@ -9,9 +9,9 @@ import torch
 from engine_tests.execution._cold import forbid_preparation
 
 forbid_preparation()
-from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
-from shadowspill.execution.diagnostics import diagnose  # noqa: E402
-from shadowspill.pytorch._rng import restore_rng, rng_state  # noqa: E402
+from localmotion import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
+from localmotion.execution.diagnostics import diagnose  # noqa: E402
+from localmotion.pytorch._rng import restore_rng, rng_state  # noqa: E402
 
 directory = Path(sys.argv[1])
 oracle = torch.load(directory / "oracle.pt", weights_only=True)
@@ -35,9 +35,9 @@ def snapshot(executor):
     return values
 
 
-with Executor(Plan.load(directory / "plan.ssp")) as executor:
+with Executor(Plan.load(directory / "plan.lmp")) as executor:
     executor.initialize(fill)
-    save_checkpoint(executor, directory / "initial.ssp")
+    save_checkpoint(executor, directory / "initial.lmp")
     initial = snapshot(executor)
     counters = {
         n: v
@@ -50,7 +50,7 @@ with Executor(Plan.load(directory / "plan.ssp")) as executor:
     torch.manual_seed(1709)
     executor.run(args=[oracle["args"]]).result()
     first = snapshot(executor)
-    load_checkpoint(executor, directory / "initial.ssp")
+    load_checkpoint(executor, directory / "initial.lmp")
     torch.manual_seed(1709)
     cpu_rng, cuda_rng = torch.get_rng_state(), torch.cuda.get_rng_state()
     summary = diagnose(
@@ -106,10 +106,10 @@ with Executor(Plan.load(directory / "plan.ssp")) as executor:
         raise AssertionError("input-loader failure was swallowed")
     torch.testing.assert_close(current, snapshot(executor), rtol=0, atol=0)
     populated_rng = rng_state(executor.device)
-    save_checkpoint(executor, directory / "populated.ssp")
+    save_checkpoint(executor, directory / "populated.lmp")
     executor.run(args=[oracle["args"]]).result()
     updated = snapshot(executor)
-    load_checkpoint(executor, directory / "populated.ssp")
+    load_checkpoint(executor, directory / "populated.lmp")
     restore_rng(populated_rng, executor.device)
     executor.run(args=[oracle["args"]]).result()
     torch.testing.assert_close(updated, snapshot(executor), rtol=0, atol=0)

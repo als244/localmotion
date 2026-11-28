@@ -6,16 +6,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill import Profiles, TaskProfile, TaskProfileCache
-from shadowspill.artifacts import TaskDefinition
-from shadowspill.artifacts._values import digest
-from shadowspill.profiling.cache_identity import task_identities
-from shadowspill.profiling.session import MeasurementSession
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.layout import reconcile_compiled_task_layout
-from shadowspill.task.profiles import TaskMeasurement
-from shadowspill.task.profiling import ProfilingOptions
-from shadowspill.task.storage import TaskStorageContract
+from localmotion import Profiles, TaskProfile, TaskProfileCache
+from localmotion.artifacts import TaskDefinition
+from localmotion.artifacts._values import digest
+from localmotion.profiling.cache_identity import task_identities
+from localmotion.profiling.session import MeasurementSession
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.layout import reconcile_compiled_task_layout
+from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.profiling import ProfilingOptions
+from localmotion.task.storage import TaskStorageContract
 
 
 @pytest.fixture

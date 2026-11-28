@@ -5,16 +5,16 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.libraries import (
+from localmotion.libraries import (
     LIBRARY_DIRECTORY_ENVIRONMENT,
     library_candidates,
-    shadowspill_library_path,
+    localmotion_library_path,
 )
-from shadowspill.runtime.configuration import adapter_path
+from localmotion.runtime.configuration import adapter_path
 
 
 def _editable_checkout(tmp_path: Path) -> Path:
-    package = tmp_path / "project" / "src" / "shadowspill"
+    package = tmp_path / "project" / "src" / "localmotion"
     package.mkdir(parents=True)
     (tmp_path / "project" / "pyproject.toml").touch()
     (tmp_path / "project" / "CMakeLists.txt").touch()
@@ -33,12 +33,12 @@ def test_packaged_and_editable_candidates_have_stable_precedence(
     package = _editable_checkout(tmp_path)
 
     candidates = library_candidates(
-        "libshadowspill_example.so",
+        "liblocalmotion_example.so",
         package_root=package,
     )
 
-    assert candidates[0] == package / "lib" / f"libshadowspill_example{suffix}"
-    assert candidates[1].name == f"libshadowspill_example{suffix}"
+    assert candidates[0] == package / "lib" / f"liblocalmotion_example{suffix}"
+    assert candidates[1].name == f"liblocalmotion_example{suffix}"
     assert candidates[1].parent.name.startswith("cp")
     assert len(candidates) == 2
 
@@ -54,7 +54,7 @@ def test_no_build_directory_is_searched_unless_it_is_named(
     stale = tmp_path / "project" / "build" / "dev"
 
     candidates = library_candidates(
-        "libshadowspill_example.so",
+        "liblocalmotion_example.so",
         package_root=package,
     )
 
@@ -74,29 +74,29 @@ def test_a_named_directory_is_searched_first(
     monkeypatch.setenv(LIBRARY_DIRECTORY_ENVIRONMENT, str(named))
 
     candidates = library_candidates(
-        "libshadowspill_example.so",
+        "liblocalmotion_example.so",
         package_root=package,
     )
 
-    assert candidates[0] == named / f"libshadowspill_example{suffix}"
+    assert candidates[0] == named / f"liblocalmotion_example{suffix}"
     assert len(candidates) == 3
 
 
 def test_editable_build_libraries_are_discovered_without_environment() -> None:
-    library = shadowspill_library_path()
+    library = localmotion_library_path()
     if library is None:
         pytest.skip("the editable library has not been built")
 
     if sys.platform == "darwin":
-        assert library.name.startswith("libshadowspill.") and library.suffix == ".dylib"
+        assert library.name.startswith("liblocalmotion.") and library.suffix == ".dylib"
     else:
-        assert library.name.startswith("libshadowspill.so")
+        assert library.name.startswith("liblocalmotion.so")
     try:
         adapter = adapter_path(None)
     except RuntimeError:
         pytest.skip("the optional PyTorch adapter has not been built")
     assert adapter.name == (
-        "libshadowspill_pytorch.dylib"
+        "liblocalmotion_pytorch.dylib"
         if sys.platform == "darwin"
-        else "libshadowspill_pytorch.so"
+        else "liblocalmotion_pytorch.so"
     )

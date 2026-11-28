@@ -5,10 +5,10 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.training.test_preparation_templates import inventory
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement, Parallelism
-from shadowspill.step.ordering import StepDataOrdering
-from shadowspill.training.preparation.planning.identity import execution_names
-from shadowspill_client.protocol.operations import OperationKey
+from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
+from localmotion.step.ordering import StepDataOrdering
+from localmotion.training.preparation.planning.identity import execution_names
+from localmotion_client.protocol.operations import OperationKey
 
 
 def test_execution_names_reuse_only_when_every_worker_uses_the_same_operation():

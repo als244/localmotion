@@ -62,7 +62,7 @@ readable.
 
 A lane whose bytes do not move on a stream has no copy to bracket. It reads
 its own host clock instead and places each instant on the origin's axis with
-`shadowspill_lane_origin_instant()`, through the one anchor the runtime keeps:
+`localmotion_lane_origin_instant()`, through the one anchor the runtime keeps:
 a host stamp taken when the trace begins, which marks the origin because the
 caller records the origin on an idle stream that reaches it at once. A lane
 that reads no clock **reports no instants**, and still reports how many bytes
@@ -70,7 +70,7 @@ it moved and in how many pieces, which needs no clock; see
 [lanes](lanes.md#why-transfer-and-timing-may-be-absent).
 
 The interval the built-in lane uses is a generic runtime type,
-`ShadowSpillStreamInterval` in the synchronization layer: open on a stream,
+`LocalMotionStreamInterval` in the synchronization layer: open on a stream,
 close on the stream, read from an origin, discard. It goes through the
 backend's event calls -- timing events and `elapsed_nanoseconds` -- and knows
 nothing about transfers, so anything else the runtime wants placed on the

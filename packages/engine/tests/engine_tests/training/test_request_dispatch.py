@@ -7,15 +7,15 @@ from threading import Event
 import pytest
 
 from engine_tests.server.test_request_records import request, store
-from shadowspill.training.session import dispatch
-from shadowspill.training.session.dispatch import (
+from localmotion.training.session import dispatch
+from localmotion.training.session.dispatch import (
     ExecutionNotStarted,
     PublicationFailed,
     RequestDispatcher,
 )
-from shadowspill.training.session.state import OperationState
-from shadowspill_client.protocol.codec import encode
-from shadowspill_client.protocol.results import (
+from localmotion.training.session.state import OperationState
+from localmotion_client.protocol.codec import encode
+from localmotion_client.protocol.results import (
     ArtifactIssue,
     Failure,
     OperationResult,

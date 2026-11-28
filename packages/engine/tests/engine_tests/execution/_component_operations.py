@@ -22,52 +22,63 @@ triton.knobs.compilation.listener = compilation_finished
 forbid_preparation()
 
 from engine_tests.fixtures.component_operations import records  # noqa: E402
-from shadowspill.artifacts.state_inventory import program_state  # noqa: E402
-from shadowspill.execution.results import TrainingResult  # noqa: E402
-from shadowspill.orchestration.launch.publication import (  # noqa: E402
+from localmotion.artifacts.state_inventory import program_state  # noqa: E402
+from localmotion.execution.results import TrainingResult  # noqa: E402
+from localmotion.orchestration.launch.publication import (  # noqa: E402
     OutputFiles,
     require_output,
 )
-from shadowspill.server.records.requests import RequestRecords, RunIdentity  # noqa: E402
-from shadowspill.training.components import (  # noqa: E402
+from localmotion.server.records.requests import (  # noqa: E402
+    RequestRecords,
+    RunIdentity,
+)
+from localmotion.training.components import (  # noqa: E402
     InitializationRuntime,
     load_registry,
 )
-from shadowspill.training.observations import to_host  # noqa: E402
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle  # noqa: E402
-from shadowspill.training.preparation.phases.job import (  # noqa: E402
+from localmotion.training.observations import to_host  # noqa: E402
+from localmotion.training.preparation.artifacts.bundle import (  # noqa: E402
+    TrainingBundle,
+)
+from localmotion.training.preparation.phases.job import (  # noqa: E402
     JOB_NAME,
     PreparationJob,
 )
-from shadowspill.training.session.dispatch import RequestDispatcher  # noqa: E402
-from shadowspill.training.session.inputs import RequestInputs  # noqa: E402
-from shadowspill.training.session.prepared import PreparedRequests  # noqa: E402
-from shadowspill.training.session.state import OperationState  # noqa: E402
-from shadowspill.training.worker.bindings import worker_call  # noqa: E402
-from shadowspill.training.worker.channel import read_message, write_message  # noqa: E402
-from shadowspill.training.worker.output_files import FileOutputs  # noqa: E402
-from shadowspill.training.worker.protocol import WorkerControl, WorkerScope  # noqa: E402
-from shadowspill.training.worker.runtime import PreparedWorker  # noqa: E402
-from shadowspill_client.buffers import BufferBudget  # noqa: E402
-from shadowspill_client.protocol.payload import MEDIA_TYPE, snapshot_batch  # noqa: E402
-from shadowspill_client.protocol.payload_io import read_payload  # noqa: E402
-from shadowspill_client.protocol.requests import (  # noqa: E402
+from localmotion.training.session.dispatch import RequestDispatcher  # noqa: E402
+from localmotion.training.session.inputs import RequestInputs  # noqa: E402
+from localmotion.training.session.prepared import PreparedRequests  # noqa: E402
+from localmotion.training.session.state import OperationState  # noqa: E402
+from localmotion.training.worker.bindings import worker_call  # noqa: E402
+from localmotion.training.worker.channel import (  # noqa: E402
+    read_message,
+    write_message,
+)
+from localmotion.training.worker.output_files import FileOutputs  # noqa: E402
+from localmotion.training.worker.protocol import (  # noqa: E402
+    WorkerControl,
+    WorkerScope,
+)
+from localmotion.training.worker.runtime import PreparedWorker  # noqa: E402
+from localmotion_client.buffers import BufferBudget  # noqa: E402
+from localmotion_client.protocol.payload import MEDIA_TYPE, snapshot_batch  # noqa: E402
+from localmotion_client.protocol.payload_io import read_payload  # noqa: E402
+from localmotion_client.protocol.requests import (  # noqa: E402
     ArtifactRef,
     OperationRequest,
     RequestIdentity,
 )
-from shadowspill_client.protocol.results import OperationResult  # noqa: E402
+from localmotion_client.protocol.results import OperationResult  # noqa: E402
 
 root = Path(sys.argv[1])
 registry = load_registry(PreparationJob.load(root / JOB_NAME).packages)
-family = TrainingBundle.load(root / "training.ssp").recheck(registry)
+family = TrainingBundle.load(root / "training.lmp").recheck(registry)
 prepared = PreparedRequests(family, cache_root=root)
-with (root / "training.ssp").open("rb") as bundle_file:
+with (root / "training.lmp").open("rb") as bundle_file:
     bundle_digest = hashlib.file_digest(bundle_file, "sha256").hexdigest()
 startup = PreparedWorker.resolve(
     family,
     WorkerScope("run", "worker", "execution-1", 0),
-    bundle=ArtifactRef("plans", bundle_digest, (root / "training.ssp").stat().st_size),
+    bundle=ArtifactRef("plans", bundle_digest, (root / "training.lmp").stat().st_size),
 )
 worker = startup.bindings
 worker_invocations = count(1)

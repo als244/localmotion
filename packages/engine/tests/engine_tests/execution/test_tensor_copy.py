@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 import torch
 
-from shadowspill.execution.tensor_copy import host_chunks, storage_runs
-from shadowspill.training.inputs.frames import FRAME_CHUNK_BYTES, InputFrame
-from shadowspill_client.buffers import BufferBudget
+from localmotion.execution.tensor_copy import host_chunks, storage_runs
+from localmotion.training.inputs.frames import FRAME_CHUNK_BYTES, InputFrame
+from localmotion_client.buffers import BufferBudget
 
 
 def copied(tensor, chunk_bytes=32):

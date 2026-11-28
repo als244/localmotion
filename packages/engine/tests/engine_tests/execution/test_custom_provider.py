@@ -8,8 +8,8 @@ from engine_tests.build.test_training import objective
 from engine_tests.execution._custom_provider import square
 from engine_tests.execution._oracle import oracle
 from engine_tests.execution.helpers import run_worker, save_plan
-from shadowspill import build_forward, build_step
-from shadowspill.pytorch.dependencies import operator_dependencies, restore_dependencies
+from localmotion import build_forward, build_step
+from localmotion.pytorch.dependencies import operator_dependencies, restore_dependencies
 
 
 class Model(nn.Module):
@@ -31,7 +31,7 @@ def test_finds_operator_arguments_and_refuses_temporary_dispatch_changes():
     node = graph.call_function(indirect_call, (square._opoverload, x))
     graph.output(node)
     module = torch.fx.GraphModule(nn.Module(), graph)
-    assert operator_dependencies(module)[0]["operator"] == "shadowspill_fixture::square"
+    assert operator_dependencies(module)[0]["operator"] == "localmotion_fixture::square"
     with (
         square.set_kernel_enabled("cpu", enabled=False),
         pytest.raises(ValueError, match="temporarily disabled"),

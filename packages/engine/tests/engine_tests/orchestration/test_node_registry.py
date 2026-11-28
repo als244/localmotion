@@ -6,8 +6,8 @@ from time import monotonic, sleep
 
 import pytest
 
-from shadowspill.orchestration.nodes.authentication import NodeAccess, NodeTokens
-from shadowspill.orchestration.nodes.protocol import (
+from localmotion.orchestration.nodes.authentication import NodeAccess, NodeTokens
+from localmotion.orchestration.nodes.protocol import (
     CODEC,
     CONTROL_BYTES,
     Acknowledged,
@@ -19,9 +19,9 @@ from shadowspill.orchestration.nodes.protocol import (
     Receipt,
     Reconcile,
 )
-from shadowspill.orchestration.nodes.registry import NodeRegistry, NodeUnavailable
-from shadowspill.server.authentication import BearerTokens
-from shadowspill_client.protocol.hardware import HardwareDevice, HardwareNode
+from localmotion.orchestration.nodes.registry import NodeRegistry, NodeUnavailable
+from localmotion.server.authentication import BearerTokens
+from localmotion_client.protocol.hardware import HardwareDevice, HardwareNode
 
 ACCESS = NodeAccess("worker", "lab")
 TOKEN = "node-test-" + "a" * 32
@@ -37,7 +37,7 @@ def join_request(incarnation="daemon", previous=None):
             1000,
             1000,
         ),
-        ["shadowspill-workloads"],
+        ["localmotion-workloads"],
         "10.0.0.2",
         previous,
     )

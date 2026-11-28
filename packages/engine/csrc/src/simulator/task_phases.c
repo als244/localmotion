@@ -3,23 +3,23 @@
 
 #include "internal.h"
 
-static int has_phases(const ShadowSpillSimulationProgram *program, uint32_t task) {
+static int has_phases(const LocalMotionSimulationProgram *program, uint32_t task) {
     return program->task_phase_offsets != NULL &&
         program->task_phase_offsets[task] < program->task_phase_offsets[task + 1U];
 }
 
-int shadowspill_computing_task(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillTaskState *state,
+int localmotion_computing_task(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionTaskState *state,
     uint32_t task
 ) {
     return !has_phases(program, task) || (!state->task_phase_waiting &&
         program->task_phases[state->task_phase_index].resource == UINT32_MAX);
 }
 
-int shadowspill_phase_task_free(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_phase_task_free(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t resource
 ) {
     if (program->task_phase_offsets == NULL) {
@@ -30,7 +30,7 @@ int shadowspill_phase_task_free(
         while (active != 0U) {
             uint32_t task = word * 64U + (uint32_t)__builtin_ctzll(active);
             active &= active - 1U;
-            const ShadowSpillTaskState *state = &work->tasks[task];
+            const LocalMotionTaskState *state = &work->tasks[task];
             if (has_phases(program, task) && !state->task_phase_waiting &&
                 program->task_phases[state->task_phase_index].resource == resource) {
                 return 0;
@@ -40,9 +40,9 @@ int shadowspill_phase_task_free(
     return 1;
 }
 
-int shadowspill_order_resource_phases(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work
+int localmotion_order_resource_phases(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work
 ) {
     if (program->transfer_resource_count == 0U && program->task_phase_count == 0U) {
         return 1;
@@ -75,14 +75,14 @@ int shadowspill_order_resource_phases(
                program->action_trigger_tasks[action_end] == task) {
             ++action_end;
         }
-        for (int direction = SHADOWSPILL_TRANSFER_EVICT;
-             direction >= SHADOWSPILL_TRANSFER_FETCH; --direction) {
+        for (int direction = LOCALMOTION_TRANSFER_EVICT;
+             direction >= LOCALMOTION_TRANSFER_FETCH; --direction) {
             for (uint32_t action = action_begin; action < action_end; ++action) {
                 uint8_t kind = program->action_kinds[action];
-                if ((direction == SHADOWSPILL_TRANSFER_FETCH &&
-                     kind != SHADOWSPILL_MEMORY_FETCH) ||
-                    (direction == SHADOWSPILL_TRANSFER_EVICT &&
-                     kind != SHADOWSPILL_MEMORY_EVICT)) {
+                if ((direction == LOCALMOTION_TRANSFER_FETCH &&
+                     kind != LOCALMOTION_MEMORY_FETCH) ||
+                    (direction == LOCALMOTION_TRANSFER_EVICT &&
+                     kind != LOCALMOTION_MEMORY_EVICT)) {
                     continue;
                 }
                 uint32_t row = program->action_aliases[action] * 2U +
@@ -92,7 +92,7 @@ int shadowspill_order_resource_phases(
                 }
                 for (uint32_t phase = program->alias_transfer_offsets[row];
                      phase < program->alias_transfer_offsets[row + 1U]; ++phase) {
-                    const ShadowSpillTransferPhase *item = &program->transfer_phases[phase];
+                    const LocalMotionTransferPhase *item = &program->transfer_phases[phase];
                     if (item->submission_ordered) {
                         work->transfers[action].resource_order =
                             ++work->transfer_resource_completed[item->resource];
@@ -109,11 +109,11 @@ int shadowspill_order_resource_phases(
 }
 
 static int resource_free(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t resource
 ) {
-    if (!shadowspill_phase_task_free(program, work, resource)) {
+    if (!localmotion_phase_task_free(program, work, resource)) {
         return 0;
     }
     for (uint32_t device = 0; device < program->device_count; ++device) {
@@ -122,7 +122,7 @@ static int resource_free(
             if (peers[lane] < 0) {
                 continue;
             }
-            const ShadowSpillTransferState *state = &work->transfers[peers[lane]];
+            const LocalMotionTransferState *state = &work->transfers[peers[lane]];
             if (state->timed_phase && !state->awaiting_resource_order &&
                 program->transfer_phases[state->phase_index].resource == resource) {
                 return 0;
@@ -133,12 +133,12 @@ static int resource_free(
 }
 
 static void begin_phase(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
     uint32_t task
 ) {
-    ShadowSpillTaskState *state = &work->tasks[task];
-    const ShadowSpillTaskResourcePhase *phase =
+    LocalMotionTaskState *state = &work->tasks[task];
+    const LocalMotionTaskResourcePhase *phase =
         &program->task_phases[state->task_phase_index];
     state->remaining_work_ns = phase->duration_ns;
     state->progress_ns = work->now_ns;
@@ -149,7 +149,7 @@ static void begin_phase(
             work->transfer_resource_completed[phase->resource] + 1U ||
          !resource_free(program, work, phase->resource))) {
         state->end_ns = UINT64_MAX;
-        state->stall_mask |= SHADOWSPILL_STALL_TRANSFER_RESOURCE;
+        state->stall_mask |= LOCALMOTION_STALL_TRANSFER_RESOURCE;
         return;
     }
     state->task_phase_waiting = 0;
@@ -157,9 +157,9 @@ static void begin_phase(
         ? UINT64_MAX : work->now_ns + phase->duration_ns;
 }
 
-void shadowspill_start_task_phases(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
+void localmotion_start_task_phases(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
     uint32_t task
 ) {
     if (!has_phases(program, task)) {
@@ -169,16 +169,16 @@ void shadowspill_start_task_phases(
     begin_phase(program, work, task);
 }
 
-int shadowspill_advance_task_phase(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
+int localmotion_advance_task_phase(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
     uint32_t task
 ) {
     if (!has_phases(program, task)) {
         return 0;
     }
-    ShadowSpillTaskState *state = &work->tasks[task];
-    const ShadowSpillTaskResourcePhase *phase =
+    LocalMotionTaskState *state = &work->tasks[task];
+    const LocalMotionTaskResourcePhase *phase =
         &program->task_phases[state->task_phase_index];
     if (phase->resource != UINT32_MAX) {
         work->transfer_resource_completed[phase->resource] =
@@ -192,9 +192,9 @@ int shadowspill_advance_task_phase(
     return 1;
 }
 
-void shadowspill_refresh_task_phases(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work
+void localmotion_refresh_task_phases(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work
 ) {
     if (program->task_phase_offsets == NULL) {
         return;

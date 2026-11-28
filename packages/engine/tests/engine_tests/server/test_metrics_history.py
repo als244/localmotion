@@ -10,14 +10,14 @@ import pytest
 
 
 @pytest.mark.skipif(
-    not os.environ.get("SHADOWSPILL_METRICS_HISTORY_ROOT"),
+    not os.environ.get("LOCALMOTION_METRICS_HISTORY_ROOT"),
     reason="requires retained qualified GPU service storage and a prepared demo client",
 )
 @pytest.mark.parametrize(
     "case", ["test_public_uploaded_checkpoin0", "test_public_uploaded_checkpoin1"]
 )
 def test_real_full_and_frozen_training_metrics_survive_remote_restart(tmp_path, case):
-    source = Path(os.environ["SHADOWSPILL_METRICS_HISTORY_ROOT"]) / case
+    source = Path(os.environ["LOCALMOTION_METRICS_HISTORY_ROOT"]) / case
     result = subprocess.run(
         [
             sys.executable,
@@ -36,7 +36,7 @@ def test_real_full_and_frozen_training_metrics_survive_remote_restart(tmp_path, 
         row["qualified_losses_match"] and row["jsonl_roundtrip"]
         for row in receipt["runs"]
     )
-    if os.environ.get("SHADOWSPILL_METRICS_ANNOTATE") == "1":
+    if os.environ.get("LOCALMOTION_METRICS_ANNOTATE") == "1":
         assert all(row["caller_metrics_verified"] for row in receipt["runs"])
-    if os.environ.get("SHADOWSPILL_METRICS_REPORTS") == "1":
+    if os.environ.get("LOCALMOTION_METRICS_REPORTS") == "1":
         assert all(set(row["reports"]) == {"html", "json"} for row in receipt["runs"])

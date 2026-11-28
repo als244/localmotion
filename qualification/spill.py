@@ -5,7 +5,7 @@ import json
 from dataclasses import fields
 from pathlib import Path
 
-from shadowspill.memory import SpillPool
+from localmotion.memory import SpillPool
 
 
 def record(pool):
@@ -42,7 +42,7 @@ def resolve(request):
 
 def parse_remote(value):
     """Read HOST:PORT:BYTES without connecting to the backend."""
-    from shadowspill.network import RemotePool
+    from localmotion.network import RemotePool
 
     try:
         host, port, size = value.rsplit(":", 2)

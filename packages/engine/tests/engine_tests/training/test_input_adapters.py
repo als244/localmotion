@@ -8,25 +8,25 @@ import pytest
 import torch
 
 from engine_tests.fixtures import external_component
-from shadowspill.parallelism import GroupRef, InputFieldPlacement, InputPlacement
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import (
+from localmotion.parallelism import GroupRef, InputFieldPlacement, InputPlacement
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import (
     InputAdapter,
     InputLayout,
     InputView,
     ModelComponent,
     Registry,
 )
-from shadowspill.training.inputs.adapters import InputBinding
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.inputs.routing import route_buffer
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.packing import pack_batch
-from shadowspill_client.inputs.shapes import BufferShape, PackingSchedule
-from shadowspill_client.inputs.validation import combined_schema, validate_batch
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion.training.inputs.adapters import InputBinding
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.inputs.routing import route_buffer
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.packing import pack_batch
+from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
+from localmotion_client.inputs.validation import combined_schema, validate_batch
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import snapshot_batch
 
 
 @contextmanager

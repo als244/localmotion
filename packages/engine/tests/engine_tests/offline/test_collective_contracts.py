@@ -4,10 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import CommunicationInfo
-from shadowspill.communication.contracts import collective_measurement
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import TaskAllocationEvent
+from localmotion import CommunicationInfo
+from localmotion.communication.contracts import collective_measurement
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import TaskAllocationEvent
 
 from .test_collective_tasks import collective_program
 from .test_communication_memory import measured_info

@@ -5,7 +5,7 @@ it when the object is released, evicted or replaced, and publishing the
 dependency that makes a later reuse of its address safe. This derives that
 operation sequence in Python, for reading and for differential testing.
 
-`shadowspill_build_admission_operations` is the implementation production
+`localmotion_build_admission_operations` is the implementation production
 uses. The rules both follow - where an operation sits, why each lease exists,
 and the two transitions that emit no operation at all - are specified in
 docs/architecture/admission-leases.md.
@@ -18,22 +18,22 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from shadowspill.ir import (
+from localmotion.ir import (
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
     MemorySchedule,
-    ShadowSpillProgram,
     TaskAlternativeChoice,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     StorageHandoff,
     TaskAdmissionSpec,
     TaskAllocationStepKind,
 )
-from shadowspill.planning.memory_search.admission.admission_replay import (
+from localmotion.planning.memory_search.admission.admission_replay import (
     AdmissionReplay,
     AdmissionReplayPurpose,
     AdmissionReplayStep,
@@ -41,10 +41,10 @@ from shadowspill.planning.memory_search.admission.admission_replay import (
     OwnershipTransition,
     OwnershipTransitionKind,
 )
-from shadowspill.runtime import (
+from localmotion.runtime import (
     AdmissionReplayOperation as PoolAdmissionOperation,
 )
-from shadowspill.runtime import (
+from localmotion.runtime import (
     AdmissionReplayOperationKind,
     AdmissionReuseDependency,
     run_admission_replay,
@@ -71,7 +71,7 @@ class _AdmissionScriptBuilder:
 
     def __init__(
         self,
-        program: ShadowSpillProgram,
+        program: LocalMotionProgram,
         schedule: MemorySchedule,
         selections: tuple[TaskAlternativeChoice, ...],
         facts: AdmissionFacts,
@@ -553,7 +553,7 @@ class _AdmissionScriptBuilder:
 
 
 def replay_admission(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     schedule: MemorySchedule,
     *,
     facts: AdmissionFacts,
@@ -642,7 +642,7 @@ def _resolve_dependency(
 
 
 def _compatibility_digest(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     schedule: MemorySchedule,
     selections: tuple[TaskAlternativeChoice, ...],
     operations: tuple[AdmissionReplayStep, ...],

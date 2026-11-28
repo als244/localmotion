@@ -6,9 +6,9 @@ import pytest
 
 from engine_tests.fixtures.component_operations import components
 from engine_tests.training.test_capture_precision import prepared
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.gradients import GradientDestinationRule
-from shadowspill.training.preparation.capture.build import build_template
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.gradients import GradientDestinationRule
+from localmotion.training.preparation.capture.build import build_template
 
 
 def rule(version=1):
@@ -48,9 +48,9 @@ def test_installed_destination_rules_are_resolved_only_for_training(
             assert isinstance(options["gradient_destination_rules"], tuple)
         raise Captured
 
-    monkeypatch.setattr("shadowspill.build_step", capture)
-    monkeypatch.setattr("shadowspill.build_forward", capture)
-    monkeypatch.setattr("shadowspill.build_forward_backward", capture)
+    monkeypatch.setattr("localmotion.build_step", capture)
+    monkeypatch.setattr("localmotion.build_forward", capture)
+    monkeypatch.setattr("localmotion.build_forward_backward", capture)
     for template in templates:
         with pytest.raises(Captured):
             build_template(registry, inventory, template.id)

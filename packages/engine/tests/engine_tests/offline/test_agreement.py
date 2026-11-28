@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from shadowspill.parallelism.agreement import agreement_digest, shared_structure
+from localmotion.parallelism.agreement import agreement_digest, shared_structure
 
 from ._example import program
 

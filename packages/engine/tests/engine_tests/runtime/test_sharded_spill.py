@@ -8,17 +8,17 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.ir._examples import representative_program
-from shadowspill.errors import PlanningError
-from shadowspill.ir import AliasGroupSpec, TransferPhase, TransferSpec
-from shadowspill.runtime.abi import ObjectLocationSnapshot
-from shadowspill.runtime.failures import RuntimeExecutionError
-from shadowspill.runtime.plan import objects as module
+from localmotion.errors import PlanningError
+from localmotion.ir import AliasGroupSpec, TransferPhase, TransferSpec
+from localmotion.runtime.abi import ObjectLocationSnapshot
+from localmotion.runtime.failures import RuntimeExecutionError
+from localmotion.runtime.plan import objects as module
 
 
 class Library:
     host_bytes = 32
 
-    def shadowspill_object_location_snapshot(self, runtime, object_id, pool_id, output):
+    def localmotion_object_location_snapshot(self, runtime, object_id, pool_id, output):
         record = ctypes.cast(output, ctypes.POINTER(ObjectLocationSnapshot)).contents
         record.pointer = 4096
         record.size_bytes = self.host_bytes

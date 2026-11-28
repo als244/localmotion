@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 
 import torch
 
-from shadowspill.ir import TaskAlternativeChoice, TaskAlternativeGroup
+from localmotion.ir import TaskAlternativeChoice, TaskAlternativeGroup
 
 
 def recomputation_savings_bytes(

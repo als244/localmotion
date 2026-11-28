@@ -18,16 +18,16 @@ class Block(importlib.abc.MetaPathFinder):
             "torch",
             "triton",
             "pynvml",
-            "shadowspill_workloads",
+            "localmotion_workloads",
         }:
             raise AssertionError("GPU/catalog import in controller: " + fullname)
 
 
 sys.meta_path.insert(0, Block())
 
-from shadowspill.server import Allocation, Server, ServerLimits  # noqa: E402
-from shadowspill.server.authentication import BearerTokens  # noqa: E402
-from shadowspill_client.protocol.requests import ArtifactRef  # noqa: E402
+from localmotion.server import Allocation, Server, ServerLimits  # noqa: E402
+from localmotion.server.authentication import BearerTokens  # noqa: E402
+from localmotion_client.protocol.requests import ArtifactRef  # noqa: E402
 
 root = Path(sys.argv[1])
 options = json.loads((root / "setup.json").read_text())
@@ -65,7 +65,7 @@ with Server(
 ) as service:
     service.start(port=0)
     options.update(port=service.address[1], token=token)
-    host = os.environ.get("SHADOWSPILL_DEMO_CLIENT_HOST")
+    host = os.environ.get("LOCALMOTION_DEMO_CLIENT_HOST")
     if host:
         command = [
             "ssh",
@@ -76,9 +76,9 @@ with Server(
             host,
             shlex.join(
                 [
-                    os.environ["SHADOWSPILL_DEMO_CLIENT_PYTHON"],
+                    os.environ["LOCALMOTION_DEMO_CLIENT_PYTHON"],
                     "-I",
-                    os.environ["SHADOWSPILL_NSYS_CLIENT_SCRIPT"],
+                    os.environ["LOCALMOTION_NSYS_CLIENT_SCRIPT"],
                 ]
             ),
         ]

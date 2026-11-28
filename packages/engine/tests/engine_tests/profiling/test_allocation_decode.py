@@ -2,9 +2,9 @@
 
 import pytest
 
-from shadowspill.errors import CaptureError
-from shadowspill.profiling.observation.decode import decode_allocations
-from shadowspill.task.allocations.events import TaskAllocationOperation
+from localmotion.errors import CaptureError
+from localmotion.profiling.observation.decode import decode_allocations
+from localmotion.task.allocations.events import TaskAllocationOperation
 
 
 def event(action, address=4096, size=1024, stream=7):
@@ -92,20 +92,20 @@ def test_only_last_generation_publishes_output():
 
 def test_repeated_temporary_fits_one_fixed_slot():
     from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE
-    from shadowspill.ir import ShadowSpillProgram, TaskProfile, TaskSpec
-    from shadowspill.planning.admission.facts import build_admission_facts
-    from shadowspill.planning.memory_search import SearchOptions
-    from shadowspill.planning.memory_search.admission.layout import (
+    from localmotion.ir import LocalMotionProgram, TaskProfile, TaskSpec
+    from localmotion.planning.admission.facts import build_admission_facts
+    from localmotion.planning.memory_search import SearchOptions
+    from localmotion.planning.memory_search.admission.layout import (
         build_fixed_layout_admission,
     )
-    from shadowspill.simulator import SimulationConfig
+    from localmotion.simulator import SimulationConfig
 
     observed = decode_allocations(
         [event(action) for _ in range(16) for action in ("allocate", "free_requested")],
         {},
         (),
     )
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(),
         objects=(),
@@ -140,7 +140,7 @@ def test_repeated_temporary_fits_one_fixed_slot():
 
 
 def test_retirement_notifications_do_not_change_contract_or_report_retention():
-    from shadowspill.task.allocations.contract import TaskAllocationContract
+    from localmotion.task.allocations.contract import TaskAllocationContract
 
     requests = [
         event("allocate", address=4096),

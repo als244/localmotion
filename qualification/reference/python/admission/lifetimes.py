@@ -1,6 +1,6 @@
 """Readable lease-lifetime construction; production uses the planner.
 
-This is the algorithm `shadowspill_build_lease_lifetimes` implements, written
+This is the algorithm `localmotion_build_lease_lifetimes` implements, written
 for reading rather than speed: it is the oracle the compiled pass is
 differentially tested against, and the baseline its speedup is measured
 against.
@@ -23,16 +23,16 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 
-from shadowspill.ir import MemoryActionKind, MemorySchedule
-from shadowspill.planning.memory_search.admission.admission_replay import (
+from localmotion.ir import MemoryActionKind, MemorySchedule
+from localmotion.planning.memory_search.admission.admission_replay import (
     AdmissionReplayPurpose,
 )
-from shadowspill.planning.memory_search.admission.layout.model import LeaseLifetime
-from shadowspill.planning.memory_search.admission.operations import AdmissionOperations
-from shadowspill.planning.memory_search.admission.setup import AdmissionSetup
-from shadowspill.simulator import SimulationResult, TaskInterval, TransferInterval
+from localmotion.planning.memory_search.admission.layout.model import LeaseLifetime
+from localmotion.planning.memory_search.admission.operations import AdmissionOperations
+from localmotion.planning.memory_search.admission.setup import AdmissionSetup
+from localmotion.simulator import SimulationResult, TaskInterval, TransferInterval
 
-#: Compiled purpose codes, in the order `ShadowSpillAdmissionPurpose` declares.
+#: Compiled purpose codes, in the order `LocalMotionAdmissionPurpose` declares.
 _PURPOSES = (
     AdmissionReplayPurpose.INITIAL_OBJECT,
     AdmissionReplayPurpose.TASK_WORKSPACE,

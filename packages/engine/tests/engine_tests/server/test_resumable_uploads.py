@@ -12,19 +12,19 @@ import pytest
 
 from client_tests.test_checkpoints import manifest as sample_manifest
 from engine_tests.server.test_http import AUTH, OTHER_TOKEN, TOKEN, endpoint, exchange
-from shadowspill.server.http import _Handler
-from shadowspill_client import ServiceClient
-from shadowspill_client.checkpoints import CheckpointHandle
-from shadowspill_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
-from shadowspill_client.protocol.codec import MAX_METADATA_BYTES, encode
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.service import CONTROL_MEDIA_TYPE
-from shadowspill_client.protocol.uploads import (
+from localmotion.server.http import _Handler
+from localmotion_client import ServiceClient
+from localmotion_client.checkpoints import CheckpointHandle
+from localmotion_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
+from localmotion_client.protocol.codec import MAX_METADATA_BYTES, encode
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.service import CONTROL_MEDIA_TYPE
+from localmotion_client.protocol.uploads import (
     MAX_UPLOAD_CHUNK_BYTES,
     ArtifactUpload,
     UploadStatus,
 )
-from shadowspill_client.transport.http import RemoteError, TransportError
+from localmotion_client.transport.http import RemoteError, TransportError
 
 PAYLOAD = bytes(range(256)) * 32769
 REFERENCE = ArtifactRef(
@@ -200,7 +200,7 @@ def checkpoint_directory(path, payloads=(b"rank zero", b"rank one")):
             row.archive, size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
         )
         rows.append(replace(row, archive=reference))
-        (path / "ranks" / f"rank-{row.rank:05d}.ssp").write_bytes(data)
+        (path / "ranks" / f"rank-{row.rank:05d}.lmp").write_bytes(data)
     manifest = replace(sample, ranks=rows)
     body = encode(manifest)
     (path / "manifest.json").write_bytes(body)
@@ -236,12 +236,12 @@ def test_checkpoint_directory_keeps_rank_ids_and_requires_every_published_member
             path / "manifest.json"
         ).read_bytes()
         for row in manifest.ranks:
-            assert (target / "ranks" / f"rank-{row.rank:05d}.ssp").read_bytes() == (
-                path / "ranks" / f"rank-{row.rank:05d}.ssp"
+            assert (target / "ranks" / f"rank-{row.rank:05d}.lmp").read_bytes() == (
+                path / "ranks" / f"rank-{row.rank:05d}.lmp"
             ).read_bytes()
         # Configuration/Plans are not silently copied or required for a backup's
         # registration. Existing restore admission reports them before workers.
-        from shadowspill.server.startup.checkpoint import (
+        from localmotion.server.startup.checkpoint import (
             require_checkpoint_dependencies,
         )
 
@@ -268,11 +268,11 @@ def test_invalid_local_checkpoint_is_rejected_before_starting_any_upload(
 ):
     path = tmp_path / "checkpoint"
     checkpoint_directory(path)
-    rank = path / "ranks/rank-00001.ssp"
+    rank = path / "ranks/rank-00001.lmp"
     if damage in ("missing_rank", "symlink_rank"):
         rank.unlink()
         if damage == "symlink_rank":
-            rank.symlink_to(path / "ranks/rank-00000.ssp")
+            rank.symlink_to(path / "ranks/rank-00000.lmp")
     elif damage == "short_rank":
         rank.write_bytes(b"bad")
     elif damage == "bad_manifest":
@@ -367,7 +367,7 @@ def real_generation(artifacts):
     from engine_tests.server.test_artifacts import reference as artifact_reference
     from engine_tests.server.test_checkpoint_restore import configuration
     from engine_tests.server.test_checkpoints import boundary, stream_rank, workers
-    from shadowspill.server.checkpoints import publish_checkpoint
+    from localmotion.server.checkpoints import publish_checkpoint
 
     info = boundary(artifacts)
     config = configuration()
@@ -389,7 +389,7 @@ def test_real_checkpoint_download_upload_to_fresh_storage_restores_every_cpu_ten
     tmp_path,
 ):
     from engine_tests.server.test_checkpoint_restore import compare_saved
-    from shadowspill.server.startup.checkpoint import CheckpointResolver
+    from localmotion.server.startup.checkpoint import CheckpointResolver
 
     source_root, target_root = tmp_path / "source", tmp_path / "target"
     source_root.mkdir()
@@ -423,14 +423,14 @@ def test_real_checkpoint_download_upload_to_fresh_storage_restores_every_cpu_ten
 
 
 @pytest.mark.skipif(
-    not os.environ.get("SHADOWSPILL_DEMO_CLIENT_UPLOAD_SCRIPT"),
+    not os.environ.get("LOCALMOTION_DEMO_CLIENT_UPLOAD_SCRIPT"),
     reason="requires the prepared separate NumPy-only demo client",
 )
 def test_separate_demo_client_resumes_upload_and_copies_real_checkpoint(
     tmp_path, monkeypatch
 ):
     from engine_tests.server.test_checkpoint_restore import compare_saved
-    from shadowspill.server.startup.checkpoint import CheckpointResolver
+    from localmotion.server.startup.checkpoint import CheckpointResolver
 
     source_root, target_root = tmp_path / "source", tmp_path / "target"
     source_root.mkdir()
@@ -446,12 +446,12 @@ def test_separate_demo_client_resumes_upload_and_copies_real_checkpoint(
                 "ssh",
                 "-o",
                 "BatchMode=yes",
-                os.environ["SHADOWSPILL_DEMO_CLIENT_HOST"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_HOST"],
                 shlex.join(
                     [
-                        os.environ["SHADOWSPILL_DEMO_CLIENT_PYTHON"],
+                        os.environ["LOCALMOTION_DEMO_CLIENT_PYTHON"],
                         "-I",
-                        os.environ["SHADOWSPILL_DEMO_CLIENT_UPLOAD_SCRIPT"],
+                        os.environ["LOCALMOTION_DEMO_CLIENT_UPLOAD_SCRIPT"],
                     ]
                 ),
             ],

@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from shadowspill.orchestration.launch.rank_device import isolate_device
+from localmotion.orchestration.launch.rank_device import isolate_device
 
 
 @pytest.mark.parametrize(
@@ -49,7 +49,7 @@ def test_entrypoint_sees_isolation_before_importing_torch(tmp_path):
         [
             sys.executable,
             "-m",
-            "shadowspill.orchestration.launch.rank_device",
+            "localmotion.orchestration.launch.rank_device",
             str(script),
             "--test",
             "x",

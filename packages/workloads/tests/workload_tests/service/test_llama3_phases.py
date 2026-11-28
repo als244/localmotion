@@ -10,11 +10,11 @@ import numpy as np
 import pytest
 import torch
 
+from localmotion.execution.tensors import TensorChunk
+from localmotion_workloads.initialization.decoder import Initialize
+from localmotion_workloads.models.llama3.config import LLAMA_3_1_ROPE_SCALING, Config
+from localmotion_workloads.models.shared.decoder import RotaryEmbedding
 from qualification.reference.training.data.calls import Inputs
-from shadowspill.execution.tensors import TensorChunk
-from shadowspill_workloads.initialization.decoder import Initialize
-from shadowspill_workloads.models.llama3.config import LLAMA_3_1_ROPE_SCALING, Config
-from shadowspill_workloads.models.shared.decoder import RotaryEmbedding
 
 
 @pytest.mark.parametrize("scaling", [None, LLAMA_3_1_ROPE_SCALING])

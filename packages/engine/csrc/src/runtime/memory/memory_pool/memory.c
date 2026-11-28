@@ -9,8 +9,8 @@
 #include <sched.h>
 #endif
 
-ShadowSpillMemoryPool *shadowspill_runtime_pool(
-    ShadowSpillRuntime *runtime,
+LocalMotionMemoryPool *localmotion_runtime_pool(
+    LocalMotionRuntime *runtime,
     uint32_t pool_id
 ) {
     if (runtime == NULL || runtime->pools == NULL ||
@@ -20,8 +20,8 @@ ShadowSpillMemoryPool *shadowspill_runtime_pool(
     return &runtime->pools[pool_id];
 }
 
-const ShadowSpillMemoryPool *shadowspill_runtime_pool_const(
-    const ShadowSpillRuntime *runtime,
+const LocalMotionMemoryPool *localmotion_runtime_pool_const(
+    const LocalMotionRuntime *runtime,
     uint32_t pool_id
 ) {
     if (runtime == NULL || runtime->pools == NULL ||
@@ -31,8 +31,8 @@ const ShadowSpillMemoryPool *shadowspill_runtime_pool_const(
     return &runtime->pools[pool_id];
 }
 
-ShadowSpillObjectLocation *shadowspill_object_location(
-    ShadowSpillObject *object,
+LocalMotionObjectLocation *localmotion_object_location(
+    LocalMotionObject *object,
     uint32_t pool_id
 ) {
     if (object == NULL || object->locations == NULL ||
@@ -42,25 +42,25 @@ ShadowSpillObjectLocation *shadowspill_object_location(
     return &object->locations[pool_id];
 }
 
-ShadowSpillObjectLocation *shadowspill_plan_execution_location(
-    const ShadowSpillPlan *plan,
-    ShadowSpillObject *object
+LocalMotionObjectLocation *localmotion_plan_execution_location(
+    const LocalMotionPlan *plan,
+    LocalMotionObject *object
 ) {
     return plan == NULL || plan->execution_pool == NULL
         ? NULL
-        : shadowspill_object_location(object, plan->execution_pool->pool_id);
+        : localmotion_object_location(object, plan->execution_pool->pool_id);
 }
 
-ShadowSpillObjectLocation *shadowspill_plan_spill_location(
-    const ShadowSpillPlan *plan,
-    ShadowSpillObject *object
+LocalMotionObjectLocation *localmotion_plan_spill_location(
+    const LocalMotionPlan *plan,
+    LocalMotionObject *object
 ) {
     return plan == NULL || plan->spill_pool == NULL
         ? NULL
-        : shadowspill_object_location(object, plan->spill_pool->pool_id);
+        : localmotion_object_location(object, plan->spill_pool->pool_id);
 }
 
-void shadowspill_pool_cpu_relax(void) {
+void localmotion_pool_cpu_relax(void) {
 #if defined(__x86_64__) || defined(__i386__)
     __builtin_ia32_pause();
 #elif defined(__aarch64__)
@@ -82,7 +82,7 @@ void shadowspill_pool_cpu_relax(void) {
 static int device_acquire(
     void *configuration, uint64_t capacity, void **base, void **state
 ) {
-    const ShadowSpillBackend *backend = configuration;
+    const LocalMotionBackend *backend = configuration;
     if (backend == NULL) {
         return -1;
     }
@@ -94,7 +94,7 @@ static int device_acquire(
 }
 
 static int device_release(void *state, void *base, uint64_t capacity) {
-    const ShadowSpillBackend *backend = state;
+    const LocalMotionBackend *backend = state;
     return backend->free_device(backend->state, base, capacity);
 }
 
@@ -166,7 +166,7 @@ static void prefault_host_pages(void *base, uint64_t capacity) {
 static int pinned_host_acquire(
     void *configuration, uint64_t capacity, void **base, void **state
 ) {
-    const ShadowSpillRuntime *runtime = configuration;
+    const LocalMotionRuntime *runtime = configuration;
     if (runtime == NULL || capacity == 0U || capacity > SIZE_MAX) {
         return -1;
     }
@@ -177,22 +177,22 @@ static int pinned_host_acquire(
     if (host == MAP_FAILED) {
         return -1;
     }
-    const ShadowSpillBackend *backend = &runtime->backend;
-    shadowspill_numa_place(host, capacity, runtime->host_numa_node);
+    const LocalMotionBackend *backend = &runtime->backend;
+    localmotion_numa_place(host, capacity, runtime->host_numa_node);
     prefault_host_pages(host, capacity);
     if (backend->register_host_memory(backend->state, host, capacity) != 0) {
         (void)munmap(host, (size_t)capacity);
         return -1;
     }
-    shadowspill_numa_verify(host, capacity, runtime->host_numa_node);
+    localmotion_numa_verify(host, capacity, runtime->host_numa_node);
     *base = host;
     *state = configuration;
     return 0;
 }
 
 static int pinned_host_release(void *state, void *base, uint64_t capacity) {
-    const ShadowSpillRuntime *runtime = state;
-    const ShadowSpillBackend *backend = &runtime->backend;
+    const LocalMotionRuntime *runtime = state;
+    const LocalMotionBackend *backend = &runtime->backend;
     const int status =
         backend->unregister_host_memory(backend->state, base, capacity);
     (void)munmap(base, (size_t)capacity);
@@ -203,29 +203,29 @@ static int pinned_host_release(void *state, void *base, uint64_t capacity) {
  * Filled in while the runtime builds its lookup, so the descriptions point at
  * a backend that outlives them.
  */
-void shadowspill_builtin_pool_memory_describe(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillPoolMemoryDescription descriptions[2]
+void localmotion_builtin_pool_memory_describe(
+    LocalMotionRuntime *runtime,
+    LocalMotionPoolMemoryDescription descriptions[2]
 ) {
-    const ShadowSpillBackend *backend = &runtime->backend;
-    descriptions[0] = (ShadowSpillPoolMemoryDescription){
-        .kind = SHADOWSPILL_POOL_DEVICE,
+    const LocalMotionBackend *backend = &runtime->backend;
+    descriptions[0] = (LocalMotionPoolMemoryDescription){
+        .kind = LOCALMOTION_POOL_DEVICE,
         .acquire = device_acquire,
         .release = device_release,
         .configuration = (void *)(uintptr_t)backend,
     };
-    descriptions[1] = (ShadowSpillPoolMemoryDescription){
-        .kind = SHADOWSPILL_POOL_PINNED_HOST,
+    descriptions[1] = (LocalMotionPoolMemoryDescription){
+        .kind = LOCALMOTION_POOL_PINNED_HOST,
         .acquire = pinned_host_acquire,
         .release = pinned_host_release,
         .configuration = runtime,
     };
 }
 
-int shadowspill_memory_pool_initialize(
-    ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_initialize(
+    LocalMotionMemoryPool *pool,
     uint32_t pool_id,
-    const ShadowSpillPoolMemoryDescription *memory,
+    const LocalMotionPoolMemoryDescription *memory,
     uint8_t kind,
     uint64_t capacity,
     uint64_t minimum_alignment
@@ -246,7 +246,7 @@ int shadowspill_memory_pool_initialize(
         }
         return -1;
     }
-    if (shadowspill_range_initialize(&pool->ranges, capacity) != 0) {
+    if (localmotion_range_initialize(&pool->ranges, capacity) != 0) {
         pthread_mutex_destroy(&pool->lock);
         if (base != NULL) {
             (void)memory->release(state, base, capacity);
@@ -272,12 +272,12 @@ int shadowspill_memory_pool_initialize(
         free(pool->reusable_leases_by_size);
         free(pool->leases_by_pointer);
         free(pool->leases_by_id);
-        shadowspill_range_destroy(&pool->ranges);
+        localmotion_range_destroy(&pool->ranges);
         pthread_mutex_destroy(&pool->lock);
         if (base != NULL) {
             (void)memory->release(state, base, capacity);
         }
-        *pool = (ShadowSpillMemoryPool){0};
+        *pool = (LocalMotionMemoryPool){0};
         return -1;
     }
     pool->memory = *memory;
@@ -308,19 +308,19 @@ int shadowspill_memory_pool_initialize(
     return 0;
 }
 
-void shadowspill_memory_pool_close(ShadowSpillMemoryPool *pool) {
+void localmotion_memory_pool_close(LocalMotionMemoryPool *pool) {
     if (pool == NULL || !pool->initialized) {
         return;
     }
-    shadowspill_range_destroy(&pool->ranges);
+    localmotion_range_destroy(&pool->ranges);
     free(pool->release_range_workspace);
     free(pool->release_frontier_workspace);
     free(pool->reusable_leases_by_size);
     free(pool->leases_by_pointer);
     free(pool->leases_by_id);
-    ShadowSpillLeaseUseRecord *use = pool->owned_use_records;
+    LocalMotionLeaseUseRecord *use = pool->owned_use_records;
     while (use != NULL) {
-        ShadowSpillLeaseUseRecord *next = use->ownership_next;
+        LocalMotionLeaseUseRecord *next = use->ownership_next;
         free(use);
         use = next;
     }
@@ -333,11 +333,11 @@ void shadowspill_memory_pool_close(ShadowSpillMemoryPool *pool) {
         );
     }
     pthread_mutex_destroy(&pool->lock);
-    *pool = (ShadowSpillMemoryPool){0};
+    *pool = (LocalMotionMemoryPool){0};
 }
 
-void *shadowspill_memory_pool_pointer(
-    const ShadowSpillMemoryPool *pool,
+void *localmotion_memory_pool_pointer(
+    const LocalMotionMemoryPool *pool,
     uint64_t offset
 ) {
     if (pool == NULL || pool->base == NULL || offset > pool->ranges.capacity) {
@@ -346,20 +346,20 @@ void *shadowspill_memory_pool_pointer(
     return (void *)((unsigned char *)pool->base + offset);
 }
 
-uint64_t shadowspill_memory_pool_free_bytes_locked(
-    const ShadowSpillMemoryPool *pool
+uint64_t localmotion_memory_pool_free_bytes_locked(
+    const LocalMotionMemoryPool *pool
 ) {
-    return shadowspill_range_free_bytes(&pool->ranges);
+    return localmotion_range_free_bytes(&pool->ranges);
 }
 
-uint64_t shadowspill_memory_pool_free_prefix_locked(
-    const ShadowSpillMemoryPool *pool
+uint64_t localmotion_memory_pool_free_prefix_locked(
+    const LocalMotionMemoryPool *pool
 ) {
-    return shadowspill_range_free_prefix(&pool->ranges);
+    return localmotion_range_free_prefix(&pool->ranges);
 }
 
-uint64_t shadowspill_memory_pool_largest_free_locked(
-    const ShadowSpillMemoryPool *pool
+uint64_t localmotion_memory_pool_largest_free_locked(
+    const LocalMotionMemoryPool *pool
 ) {
-    return shadowspill_range_largest_free(&pool->ranges);
+    return localmotion_range_largest_free(&pool->ranges);
 }

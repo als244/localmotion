@@ -149,7 +149,7 @@ static int post_one_piece(RemoteLane *lane, Work *work, uint64_t chunk) {
         ) != 0) {
         return -1;
     }
-    shadowspill_lane_counted(&lane->base.chunks, 1U);
+    localmotion_lane_counted(&lane->base.chunks, 1U);
     if (lane->measuring) {
         lane->chunk_posted_at[chunk % PIECES_IN_FLIGHT] =
             remote_lane_seconds_now();
@@ -186,7 +186,7 @@ static int collect_and_retire(RemoteLane *lane, uint64_t *retired) {
         }
         if (completion.status != IBV_WC_SUCCESS) {
             fprintf(
-                stderr, "shadowspill network: transfer failed (%s)\n",
+                stderr, "localmotion network: transfer failed (%s)\n",
                 ibv_wc_status_str(completion.status)
             );
             return -1;
@@ -322,7 +322,7 @@ static int pump(RemoteLane *lane, uint64_t accepted, uint64_t *started) {
  * it fail.
  */
 static void fail_everything(RemoteLane *lane) {
-    shadowspill_lane_counted(&lane->base.failures, 1U);
+    localmotion_lane_counted(&lane->base.failures, 1U);
     pthread_mutex_lock(&lane->lock);
     const uint64_t planned = lane->chunks_planned;
     const uint64_t accepted = lane->accepted;
@@ -337,21 +337,21 @@ static void fail_everything(RemoteLane *lane) {
         memory_order_release
     );
     atomic_store_explicit(&lane->failed, 1U, memory_order_release);
-    shadowspill_lane_latch_failure(
-        lane->base.runtime, SHADOWSPILL_STATUS_BACKEND_FAILURE,
-        SHADOWSPILL_FAILURE_REASON_TRANSFER_REJECTED
+    localmotion_lane_latch_failure(
+        lane->base.runtime, LOCALMOTION_STATUS_BACKEND_FAILURE,
+        LOCALMOTION_FAILURE_REASON_TRANSFER_REJECTED
     );
 }
 
 /* Watch for work before blocking for it. Forever by default -- a core per
    lane while the runtime is open, taken deliberately; bounded again by
-   `SHADOWSPILL_NETWORK_SPIN_NANOSECONDS`, and zero blocks at once. */
+   `LOCALMOTION_NETWORK_SPIN_NANOSECONDS`, and zero blocks at once. */
 static void spin_briefly(RemoteLane *lane) {
     if (lane->tuning.spin_nanoseconds == 0U) {
         return;
     }
     const int forever =
-        lane->tuning.spin_nanoseconds == SHADOWSPILL_NETWORK_SPIN_FOREVER;
+        lane->tuning.spin_nanoseconds == LOCALMOTION_NETWORK_SPIN_FOREVER;
     const double deadline = forever
         ? 0.0
         : remote_lane_seconds_now()
@@ -375,10 +375,10 @@ static void spin_briefly(RemoteLane *lane) {
    pinned-host pair shares the names of the device pair, since a process
    rarely runs both. */
 static void name_lane_thread(const RemoteLane *lane) {
-    const char *const name = lane->base.to_kind == SHADOWSPILL_POOL_REMOTE
-        ? "shadowspill.evc" : "shadowspill.fch";
+    const char *const name = lane->base.to_kind == LOCALMOTION_POOL_REMOTE
+        ? "localmotion.evc" : "localmotion.fch";
     (void)pthread_setname_np(pthread_self(), name);
-    const ShadowSpillBackend *const backend = lane->base.backend;
+    const LocalMotionBackend *const backend = lane->base.backend;
     if (backend->name_thread != NULL) {
         backend->name_thread(backend->state, name);
     }
@@ -486,8 +486,8 @@ static void publish_slot(RemoteLane *lane, Work *work, uint64_t handle) {
  * everything `copy` enqueues for the transfer goes behind it there. Never
  * returns 1: this lane can always enqueue a device-side wait.
  */
-static int remote_wait(ShadowSpillLane *lane, ShadowSpillBackendEvent event) {
-    shadowspill_lane_counted(&lane->waits, 1U);
+static int remote_wait(LocalMotionLane *lane, LocalMotionBackendEvent event) {
+    localmotion_lane_counted(&lane->waits, 1U);
     return lane->backend->wait_event(lane->backend->state, lane->stream, event)
         == 0 ? 0 : -1;
 }
@@ -506,7 +506,7 @@ static int plan_transfer(
     const void *source,
     uint64_t bytes
 ) {
-    const int to_remote = lane->base.to_kind == SHADOWSPILL_POOL_REMOTE;
+    const int to_remote = lane->base.to_kind == LOCALMOTION_POOL_REMOTE;
     const char *const remote = to_remote ? (const char *)destination : (const char *)source;
     const char *const reservation = lane->region->reservation;
     if (remote < reservation ||
@@ -525,7 +525,7 @@ static int plan_transfer(
     work->first_chunk = lane->chunks_planned;
     lane->chunks_planned += work->chunks;
     work->traced =
-        shadowspill_lane_trace_active(lane->base.runtime) != 0 ? 1U : 0U;
+        localmotion_lane_trace_active(lane->base.runtime) != 0 ? 1U : 0U;
     work->issued_host_ns = work->traced ? remote_lane_monotonic_ns() : 0U;
     work->started_host_ns = 0U;
     work->finished_host_ns = 0U;
@@ -546,7 +546,7 @@ static int plan_transfer(
  * published.
  */
 static int remote_copy(
-    ShadowSpillLane *lane,
+    LocalMotionLane *lane,
     void *destination,
     const void *source,
     uint64_t bytes,
@@ -555,8 +555,8 @@ static int remote_copy(
     RemoteLane *self = (RemoteLane *)lane;
     const double entered = self->measuring ? remote_lane_seconds_now() : 0.0;
     *handle = 0U;
-    shadowspill_lane_counted(&lane->copies, 1U);
-    shadowspill_lane_counted(&lane->bytes, bytes);
+    localmotion_lane_counted(&lane->copies, 1U);
+    localmotion_lane_counted(&lane->bytes, bytes);
 
     uint64_t claimed = 0U;
     Work *work = claim_slot(self, &claimed);
@@ -565,7 +565,7 @@ static int remote_copy(
         /* Never published, so `accepted` did not move and the next claim takes
            this same slot; its handle is already 0. */
         pthread_mutex_unlock(&self->lock);
-        shadowspill_lane_counted(&lane->failures, 1U);
+        localmotion_lane_counted(&lane->failures, 1U);
         return -1;
     }
     if (self->measuring) {
@@ -577,7 +577,7 @@ static int remote_copy(
        untraced copy answers 0 and is never asked about. */
     *handle = plan.traced ? claimed : 0U;
 
-    const ShadowSpillBackend *const backend = lane->backend;
+    const LocalMotionBackend *const backend = lane->backend;
     int enqueued;
     if (self->stages) {
         enqueued = remote_lane_stage_enqueue(self, &plan);
@@ -590,7 +590,7 @@ static int remote_copy(
         );
     }
     if (enqueued != 0) {
-        shadowspill_lane_counted(&lane->failures, 1U);
+        localmotion_lane_counted(&lane->failures, 1U);
         return -1;
     }
     remote_lane_stamp(self, &plan, TIMELINE_ENQUEUED);
@@ -599,17 +599,17 @@ static int remote_copy(
 
 /* An instant this lane observed, placed on the trace origin's axis. Zero is
    "never reached this point". */
-static uint64_t instant_on_origin(ShadowSpillLane *lane, uint64_t monotonic_ns) {
+static uint64_t instant_on_origin(LocalMotionLane *lane, uint64_t monotonic_ns) {
     return monotonic_ns == 0U
-        ? SHADOWSPILL_LANE_NO_TIME
-        : shadowspill_lane_origin_instant(lane->runtime, monotonic_ns);
+        ? LOCALMOTION_LANE_NO_TIME
+        : localmotion_lane_origin_instant(lane->runtime, monotonic_ns);
 }
 
 /* What one transfer did. Read without the lock, the handle checked on both
    sides of the fields: a `copy` claiming the slot rewrites the handle first,
    so a match before and after means nothing overwrote what was read. */
 static int remote_transfer(
-    ShadowSpillLane *lane, uint64_t handle, ShadowSpillLaneTransfer *transfer
+    LocalMotionLane *lane, uint64_t handle, LocalMotionLaneTransfer *transfer
 ) {
     RemoteLane *self = (RemoteLane *)lane;
     if (handle == 0U) {
@@ -619,7 +619,7 @@ static int remote_transfer(
     if (atomic_load_explicit(&work->handle, memory_order_acquire) != handle) {
         return -1;
     }
-    const ShadowSpillLaneTransfer read = {
+    const LocalMotionLaneTransfer read = {
         .issued_at_nanoseconds = instant_on_origin(lane, work->issued_host_ns),
         .started_at_nanoseconds = instant_on_origin(lane, work->started_host_ns),
         .finished_at_nanoseconds =
@@ -645,9 +645,9 @@ static int remote_transfer(
  * arrange -- which could not, see the header -- and it covers every piece
  * planned so far, so the handle says nothing this does not already know.
  */
-static int remote_join(ShadowSpillLane *lane) {
+static int remote_join(LocalMotionLane *lane) {
     RemoteLane *self = (RemoteLane *)lane;
-    const ShadowSpillBackend *backend = lane->backend;
+    const LocalMotionBackend *backend = lane->backend;
     pthread_mutex_lock(&self->lock);
     const uint64_t planned = self->chunks_planned;
     pthread_mutex_unlock(&self->lock);
@@ -657,10 +657,10 @@ static int remote_join(ShadowSpillLane *lane) {
 }
 
 static int remote_signal(
-    ShadowSpillLane *lane, uint64_t handle, ShadowSpillBackendEvent event
+    LocalMotionLane *lane, uint64_t handle, LocalMotionBackendEvent event
 ) {
     (void)handle;
-    shadowspill_lane_counted(&lane->signals, 1U);
+    localmotion_lane_counted(&lane->signals, 1U);
     if (remote_join(lane) != 0) return -1;
     return lane->backend->record_event(
         lane->backend->state, event, lane->stream
@@ -674,7 +674,7 @@ static int remote_signal(
  * reason the thread does: a condition variable costs about twenty
  * microseconds to wake from, and a small transfer finishes in fewer.
  */
-static int remote_synchronize(ShadowSpillLane *base_lane) {
+static int remote_synchronize(LocalMotionLane *base_lane) {
     RemoteLane *lane = (RemoteLane *)base_lane;
     const Work *captured = NULL;
     if (lane->measuring) {
@@ -685,7 +685,7 @@ static int remote_synchronize(ShadowSpillLane *base_lane) {
     }
     if (lane->tuning.spin_nanoseconds != 0U) {
         const int forever =
-            lane->tuning.spin_nanoseconds == SHADOWSPILL_NETWORK_SPIN_FOREVER;
+            lane->tuning.spin_nanoseconds == LOCALMOTION_NETWORK_SPIN_FOREVER;
         const double deadline = forever
             ? 0.0
             : remote_lane_seconds_now()
@@ -721,7 +721,7 @@ static int remote_synchronize(ShadowSpillLane *base_lane) {
     if (captured != NULL) {
         remote_lane_watch_device(lane, captured);
     }
-    const ShadowSpillBackend *const backend = lane->base.backend;
+    const LocalMotionBackend *const backend = lane->base.backend;
     const int status =
         backend->synchronize_stream(backend->state, lane->base.stream);
     remote_lane_stamp(lane, captured, TIMELINE_SYNC_RETURNED);
@@ -734,7 +734,7 @@ static int remote_synchronize(ShadowSpillLane *base_lane) {
 /* What a transfer cost this lane, without locking: every field is atomic and
    a reader wants a recent picture, not a consistent instant. */
 static int remote_timing(
-    const ShadowSpillLane *lane, ShadowSpillLaneTiming *timing
+    const LocalMotionLane *lane, LocalMotionLaneTiming *timing
 ) {
     if (lane == NULL || timing == NULL) {
         return -1;
@@ -756,7 +756,7 @@ static int remote_timing(
     return 0;
 }
 
-static void remote_destroy(ShadowSpillLane *base_lane) {
+static void remote_destroy(LocalMotionLane *base_lane) {
     RemoteLane *lane = (RemoteLane *)base_lane;
     if (lane == NULL) {
         return;
@@ -787,7 +787,7 @@ static void remote_destroy(ShadowSpillLane *base_lane) {
     free(lane);
 }
 
-static const ShadowSpillLaneOperations remote_operations = {
+static const LocalMotionLaneOperations remote_operations = {
     .wait = remote_wait,
     .copy = remote_copy,
     .join = remote_join,
@@ -800,9 +800,9 @@ static const ShadowSpillLaneOperations remote_operations = {
 
 static const char *kind_name(uint8_t kind) {
     switch (kind) {
-    case SHADOWSPILL_POOL_DEVICE:
+    case LOCALMOTION_POOL_DEVICE:
         return "device";
-    case SHADOWSPILL_POOL_PINNED_HOST:
+    case LOCALMOTION_POOL_PINNED_HOST:
         return "pinned host";
     default:
         return "local";
@@ -818,7 +818,7 @@ static const char *kind_name(uint8_t kind) {
  * direct path; if it cannot, the ring. Then the three words, and the thread.
  */
 static int remote_create(
-    const ShadowSpillLane *base, void *configuration, ShadowSpillLane **created
+    const LocalMotionLane *base, void *configuration, LocalMotionLane **created
 ) {
     (void)configuration;
     if (base == NULL || created == NULL) {
@@ -831,9 +831,9 @@ static int remote_create(
     /* Copied in first, so everything below -- and `remote_destroy` on every
        failure path below -- can reach the backend through it. */
     lane->base = *base;
-    const ShadowSpillBackend *const backend = base->backend;
-    shadowspill_network_tuning_read(&lane->tuning);
-    lane->measuring = getenv("SHADOWSPILL_NETWORK_MEASURE") != NULL;
+    const LocalMotionBackend *const backend = base->backend;
+    localmotion_network_tuning_read(&lane->tuning);
+    lane->measuring = getenv("LOCALMOTION_NETWORK_MEASURE") != NULL;
     for (uint32_t index = 0U; index < WORK_SLOTS; ++index) {
         /* Not captured until the timeline says so; 0 would be a row. */
         lane->work_ring[index].timeline_row = -1;
@@ -848,26 +848,26 @@ static int remote_create(
         return -1;
     }
 
-    const int to_remote = base->to_kind == SHADOWSPILL_POOL_REMOTE;
-    const ShadowSpillLaneRange remote = to_remote ? base->to_range : base->from_range;
-    const ShadowSpillLaneRange local = to_remote ? base->from_range : base->to_range;
+    const int to_remote = base->to_kind == LOCALMOTION_POOL_REMOTE;
+    const LocalMotionLaneRange remote = to_remote ? base->to_range : base->from_range;
+    const LocalMotionLaneRange local = to_remote ? base->from_range : base->to_range;
     const uint8_t local_kind = to_remote ? base->from_kind : base->to_kind;
-    lane->region = shadowspill_remote_region_for(remote.address);
+    lane->region = localmotion_remote_region_for(remote.address);
     if (lane->region == NULL) {
         fprintf(
             stderr,
-            "shadowspill network: this route's remote pool is not a region "
+            "localmotion network: this route's remote pool is not a region "
             "this process holds\n"
         );
         remote_destroy(&lane->base);
         return -1;
     }
-    lane->queue_pair = shadowspill_remote_region_claim_queue_pair(lane->region);
+    lane->queue_pair = localmotion_remote_region_claim_queue_pair(lane->region);
     if (lane->queue_pair < 0) {
         fprintf(
             stderr,
-            "shadowspill network: no queue pair left for this lane; raise "
-            "SHADOWSPILL_NETWORK_QUEUE_PAIRS above %u\n",
+            "localmotion network: no queue pair left for this lane; raise "
+            "LOCALMOTION_NETWORK_QUEUE_PAIRS above %u\n",
             lane->region->endpoint.queue_pair_count
         );
         remote_destroy(&lane->base);
@@ -875,9 +875,9 @@ static int remote_create(
     }
     /* Device memory reaches the NIC through the backend, where the backend
        has a way; host memory reaches it plainly. */
-    lane->pool_registration = shadowspill_remote_region_register_local(
+    lane->pool_registration = localmotion_remote_region_register_local(
         lane->region,
-        local_kind == SHADOWSPILL_POOL_DEVICE ? backend : NULL,
+        local_kind == LOCALMOTION_POOL_DEVICE ? backend : NULL,
         local.address, local.bytes
     );
     if (lane->pool_registration != NULL) {
@@ -888,7 +888,7 @@ static int remote_create(
     } else {
         fprintf(
             stderr,
-            "shadowspill network: the NIC cannot address the %s pool; "
+            "localmotion network: the NIC cannot address the %s pool; "
             "staging through a host ring of %u x %llu bytes\n",
             kind_name(local_kind), lane->tuning.ring_slots,
             (unsigned long long)lane->tuning.chunk_bytes
@@ -927,31 +927,31 @@ static int remote_create(
  * Registered by kind pair like every other lane, so the runtime finds this
  * one exactly as it finds the built-in.
  */
-const ShadowSpillLaneDescription shadowspill_remote_lanes[4] = {
+const LocalMotionLaneDescription localmotion_remote_lanes[4] = {
     {
-        .from_kind = SHADOWSPILL_POOL_REMOTE,
-        .to_kind = SHADOWSPILL_POOL_DEVICE,
+        .from_kind = LOCALMOTION_POOL_REMOTE,
+        .to_kind = LOCALMOTION_POOL_DEVICE,
         .operations = &remote_operations,
         .create = remote_create,
         .configuration = NULL,
     },
     {
-        .from_kind = SHADOWSPILL_POOL_DEVICE,
-        .to_kind = SHADOWSPILL_POOL_REMOTE,
+        .from_kind = LOCALMOTION_POOL_DEVICE,
+        .to_kind = LOCALMOTION_POOL_REMOTE,
         .operations = &remote_operations,
         .create = remote_create,
         .configuration = NULL,
     },
     {
-        .from_kind = SHADOWSPILL_POOL_REMOTE,
-        .to_kind = SHADOWSPILL_POOL_PINNED_HOST,
+        .from_kind = LOCALMOTION_POOL_REMOTE,
+        .to_kind = LOCALMOTION_POOL_PINNED_HOST,
         .operations = &remote_operations,
         .create = remote_create,
         .configuration = NULL,
     },
     {
-        .from_kind = SHADOWSPILL_POOL_PINNED_HOST,
-        .to_kind = SHADOWSPILL_POOL_REMOTE,
+        .from_kind = LOCALMOTION_POOL_PINNED_HOST,
+        .to_kind = LOCALMOTION_POOL_REMOTE,
         .operations = &remote_operations,
         .create = remote_create,
         .configuration = NULL,

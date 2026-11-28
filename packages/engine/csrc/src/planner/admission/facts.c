@@ -1,7 +1,7 @@
 /* Validating an admission topology and sizing the buffers it requires.
  *
  * Every other file here assumes a topology that has already passed
- * `shadowspill_admission_facts_valid`, and a workspace big enough for the
+ * `localmotion_admission_facts_valid`, and a workspace big enough for the
  * operations the schedule will produce. Both are established once, here.
  */
 
@@ -24,16 +24,16 @@ static int checked_add(uint64_t left, uint64_t right, uint64_t *result) {
     return 0;
 }
 
-int shadowspill_admission_facts_valid(
-    const ShadowSpillScheduleContext *context
+int localmotion_admission_facts_valid(
+    const LocalMotionScheduleContext *context
 ) {
     if (context == NULL || context->admission == NULL ||
         context->simulation == NULL) {
         return 0;
     }
-    const ShadowSpillAdmissionFacts *topology = context->admission;
-    const ShadowSpillSimulationProgram *program = context->simulation;
-    if (topology->abi_version != SHADOWSPILL_ABI_VERSION ||
+    const LocalMotionAdmissionFacts *topology = context->admission;
+    const LocalMotionSimulationProgram *program = context->simulation;
+    if (topology->abi_version != LOCALMOTION_ABI_VERSION ||
         program->device_count != 1U || topology->task_count != program->task_count ||
         topology->alias_count != program->alias_count ||
         topology->pool_capacity_bytes == 0U ||
@@ -119,8 +119,8 @@ int shadowspill_admission_facts_valid(
              topology->task_allocation_bytes[index] == 0U) ||
             (kind == TASK_ALLOCATION_RELEASE &&
              (topology->task_allocation_bytes[index] != 0U ||
-              alias != SHADOWSPILL_SIMULATOR_NO_INDEX)) ||
-            (alias != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+              alias != LOCALMOTION_SIMULATOR_NO_INDEX)) ||
+            (alias != LOCALMOTION_SIMULATOR_NO_INDEX &&
              alias >= topology->alias_count)) {
             return 0;
         }
@@ -129,20 +129,20 @@ int shadowspill_admission_facts_valid(
 }
 
 static uint64_t invariant_lease_count(
-    const ShadowSpillScheduleContext *context
+    const LocalMotionScheduleContext *context
 ) {
-    const ShadowSpillAdmissionFacts *topology = context->admission;
-    const ShadowSpillSimulationProgram *program = context->simulation;
+    const LocalMotionAdmissionFacts *topology = context->admission;
+    const LocalMotionSimulationProgram *program = context->simulation;
     uint64_t count = program->alias_count;
     count += topology->allocation_slot_count;
     return count;
 }
 
 static uint64_t invariant_operation_count(
-    const ShadowSpillScheduleContext *context
+    const LocalMotionScheduleContext *context
 ) {
-    const ShadowSpillAdmissionFacts *topology = context->admission;
-    const ShadowSpillSimulationProgram *program = context->simulation;
+    const LocalMotionAdmissionFacts *topology = context->admission;
+    const LocalMotionSimulationProgram *program = context->simulation;
     uint64_t count = (uint64_t)program->alias_count * 2U;
     const uint32_t allocation_count =
         topology->task_allocation_offsets[topology->task_count];
@@ -155,7 +155,7 @@ static uint64_t invariant_operation_count(
 }
 
 static void free_action_buffers(
-    ShadowSpillCandidateAdmissionWorkspace *workspace
+    LocalMotionCandidateAdmissionWorkspace *workspace
 ) {
     free(workspace->action_trigger_deltas);
     free(workspace->action_completion_deltas);
@@ -175,8 +175,8 @@ static void free_action_buffers(
 /* How many leases and operations a schedule can produce. Pure arithmetic:
  * callers that only want the sizes must not pay for the buffers. */
 static int admission_counts(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
     uint64_t *lease_count,
     uint64_t *operation_count,
     uint64_t *dependency_count
@@ -186,21 +186,21 @@ static int admission_counts(
     *dependency_count = context->simulation->task_count;
     for (uint32_t action = 0U; action < schedule->action_count; ++action) {
         const uint8_t kind = schedule->action_kinds[action];
-        if (kind == SHADOWSPILL_MEMORY_FETCH) {
+        if (kind == LOCALMOTION_MEMORY_FETCH) {
             if (checked_add(*lease_count, 1U, lease_count) != 0 ||
                 checked_add(*operation_count, 2U, operation_count) != 0) {
                 return -1;
             }
-        } else if (kind == SHADOWSPILL_MEMORY_EVICT) {
+        } else if (kind == LOCALMOTION_MEMORY_EVICT) {
             if (checked_add(*dependency_count, 1U, dependency_count) != 0 ||
                 checked_add(*operation_count, 2U, operation_count) != 0) {
                 return -1;
             }
-        } else if (kind == SHADOWSPILL_MEMORY_RELEASE) {
+        } else if (kind == LOCALMOTION_MEMORY_RELEASE) {
             if (checked_add(*operation_count, 2U, operation_count) != 0) {
                 return -1;
             }
-        } else if (kind == SHADOWSPILL_MEMORY_WRITE_BACK) {
+        } else if (kind == LOCALMOTION_MEMORY_WRITE_BACK) {
             /* A write-back copies the object out and keeps the device copy,
              * so it needs no lease of its own, retires nothing, and adds no
              * operation. The release that follows it ends the lease. */
@@ -212,9 +212,9 @@ static int admission_counts(
     return 0;
 }
 
-int shadowspill_admission_counts(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
+int localmotion_admission_counts(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
     uint64_t *lease_count,
     uint64_t *operation_count
 ) {
@@ -281,7 +281,7 @@ static int reserve_buffers(const ReserveSpec *specs, size_t spec_count) {
 
 /* Every buffer sized by the lease and operation counts. */
 static int reserve_lease_buffers(
-    ShadowSpillCandidateAdmissionWorkspace *workspace,
+    LocalMotionCandidateAdmissionWorkspace *workspace,
     uint64_t operation_count,
     uint64_t lease_count,
     uint64_t dependency_count,
@@ -333,17 +333,17 @@ static int reserve_lease_buffers(
     };
     /* The replay workspace owns its own allocations, so it is built beside
      * the table rather than in it, and discarded if the table fails. */
-    ShadowSpillAdmissionReplayWorkspace *replay = NULL;
-    if (shadowspill_admission_replay_workspace_create(
+    LocalMotionAdmissionReplayWorkspace *replay = NULL;
+    if (localmotion_admission_replay_workspace_create(
             lease_count, dependency_count, &replay
-        ) != SHADOWSPILL_STATUS_OK) {
+        ) != LOCALMOTION_STATUS_OK) {
         return -1;
     }
     if (reserve_buffers(specs, sizeof(specs) / sizeof(*specs)) != 0) {
-        shadowspill_admission_replay_workspace_destroy(replay);
+        localmotion_admission_replay_workspace_destroy(replay);
         return -1;
     }
-    shadowspill_admission_replay_workspace_destroy(workspace->replay);
+    localmotion_admission_replay_workspace_destroy(workspace->replay);
     workspace->replay = replay;
     workspace->operation_capacity = operation_count;
     workspace->lease_capacity = lease_count;
@@ -354,7 +354,7 @@ static int reserve_lease_buffers(
 
 /* Every buffer sized by how many actions the schedule has. */
 static int reserve_action_buffers(
-    ShadowSpillCandidateAdmissionWorkspace *workspace, uint32_t action_count
+    LocalMotionCandidateAdmissionWorkspace *workspace, uint32_t action_count
 ) {
     const ReserveSpec specs[] = {
         {(void **)&workspace->action_trigger_deltas,
@@ -371,7 +371,7 @@ static int reserve_action_buffers(
 
 /* Whether any dimension outgrew what the workspace holds. */
 static int lease_buffers_outgrown(
-    const ShadowSpillCandidateAdmissionWorkspace *workspace,
+    const LocalMotionCandidateAdmissionWorkspace *workspace,
     uint64_t operation_count,
     uint64_t lease_count,
     uint64_t dependency_count,
@@ -387,10 +387,10 @@ static uint64_t at_least(uint64_t value, uint64_t floor_value) {
     return value < floor_value ? floor_value : value;
 }
 
-int shadowspill_admission_reserve_buffers(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace
+int localmotion_admission_reserve_buffers(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace
 ) {
     uint64_t lease_count = 0U;
     uint64_t operation_count = 0U;
@@ -430,11 +430,11 @@ int shadowspill_admission_reserve_buffers(
     return 0;
 }
 
-int shadowspill_candidate_admission_workspace_create(
-    const ShadowSpillScheduleContext *context,
-    ShadowSpillCandidateAdmissionWorkspace *workspace
+int localmotion_candidate_admission_workspace_create(
+    const LocalMotionScheduleContext *context,
+    LocalMotionCandidateAdmissionWorkspace *workspace
 ) {
-    if (workspace == NULL || !shadowspill_admission_facts_valid(context)) {
+    if (workspace == NULL || !localmotion_admission_facts_valid(context)) {
         return -1;
     }
     memset(workspace, 0, sizeof(*workspace));
@@ -474,14 +474,14 @@ int shadowspill_candidate_admission_workspace_create(
         workspace->handoff_sources == NULL ||
         workspace->task_start_deltas == NULL ||
         workspace->task_completion_deltas == NULL) {
-        shadowspill_candidate_admission_workspace_destroy(workspace);
+        localmotion_candidate_admission_workspace_destroy(workspace);
         return -1;
     }
     return 0;
 }
 
-void shadowspill_candidate_admission_workspace_destroy(
-    ShadowSpillCandidateAdmissionWorkspace *workspace
+void localmotion_candidate_admission_workspace_destroy(
+    LocalMotionCandidateAdmissionWorkspace *workspace
 ) {
     if (workspace == NULL) {
         return;
@@ -510,6 +510,6 @@ void shadowspill_candidate_admission_workspace_destroy(
     free(workspace->task_start_deltas);
     free(workspace->task_completion_deltas);
     free_action_buffers(workspace);
-    shadowspill_admission_replay_workspace_destroy(workspace->replay);
+    localmotion_admission_replay_workspace_destroy(workspace->replay);
     memset(workspace, 0, sizeof(*workspace));
 }

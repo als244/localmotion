@@ -12,12 +12,12 @@ from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
-from shadowspill.orchestration.launch.phases import NodePhases
-from shadowspill_client import ServiceClient
-from shadowspill_client._async import ConnectionClosed
-from shadowspill_client.creation import CreationError
-from shadowspill_client.protocol.progress import ProgressRequest
-from shadowspill_client.transport.http import RemoteError
+from localmotion.orchestration.launch.phases import NodePhases
+from localmotion_client import ServiceClient
+from localmotion_client._async import ConnectionClosed
+from localmotion_client.creation import CreationError
+from localmotion_client.protocol.progress import ProgressRequest
+from localmotion_client.transport.http import RemoteError
 
 
 @pytest.mark.parametrize("fail", [False, True])
@@ -155,7 +155,7 @@ def test_initializing_worker_logs_are_visible_before_ready(tmp_path, monkeypatch
 
 
 def test_controller_log_caps_bytes_and_preserves_cursors():
-    from shadowspill.server.startup.progress import StartupLog
+    from localmotion.server.startup.progress import StartupLog
 
     log = StartupLog()
     log.append("x" * (2 * log.limit_bytes))

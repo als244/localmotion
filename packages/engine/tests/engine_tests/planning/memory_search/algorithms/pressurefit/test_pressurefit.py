@@ -11,10 +11,11 @@ from engine_tests.planning.memory_search._examples import (
     mutation_program,
     recomputation_program,
 )
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
     EntrypointSpec,
+    LocalMotionProgram,
     MemoryActionKind,
     MemoryLocation,
     MutationSpec,
@@ -22,18 +23,17 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     GenericPlanningOptions,
     ResidentSlice,
     SearchOptions,
     pressurefit,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
 
@@ -82,7 +82,7 @@ def test_exact_capacity_schedule_uses_one_legal_round_trip() -> None:
 
 
 def test_latest_safe_fetch_accounts_for_transfer_duration() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec("retained", "cuda_0", 61),
@@ -127,7 +127,7 @@ def test_latest_safe_fetch_accounts_for_transfer_duration() -> None:
 
 
 def test_demand_fetch_uses_final_legal_boundary() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec("retained", "cuda_0", 61),
@@ -269,7 +269,7 @@ def test_result_builds_the_canonical_execution_plan() -> None:
     assert plan.prediction.device_peak_bytes == 122
 
 
-def small_object_program(later_bytes: int) -> ShadowSpillProgram:
+def small_object_program(later_bytes: int) -> LocalMotionProgram:
     """The exact-capacity program with `later` shrunk to `later_bytes`."""
 
     program = exact_capacity_program()
@@ -293,7 +293,7 @@ def small_object_program(later_bytes: int) -> ShadowSpillProgram:
 def test_a_mutated_resident_object_reserves_a_home_per_generation() -> None:
     # The task that mutates `small` in place holds both generations, so the
     # slice reserves two homes for what is one object.
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("small", "cuda_0", 8),),
         objects=(ObjectSpec("small_object", "small", 0, 8),),

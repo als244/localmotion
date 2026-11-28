@@ -15,14 +15,14 @@ class Block(importlib.abc.MetaPathFinder):
             "torch",
             "triton",
             "pynvml",
-            "shadowspill_workloads",
+            "localmotion_workloads",
         }:
             raise AssertionError("framework import in metrics controller: " + fullname)
 
 
 sys.meta_path.insert(0, Block())
-from shadowspill.server import Allocation, Server  # noqa: E402
-from shadowspill.server.authentication import BearerTokens  # noqa: E402
+from localmotion.server import Allocation, Server  # noqa: E402
+from localmotion.server.authentication import BearerTokens  # noqa: E402
 
 source, output = Path(sys.argv[1]), Path(sys.argv[2])
 previous = json.loads((source / "receipt.json").read_text())
@@ -45,12 +45,12 @@ for run in previous["runs"]:
                 "BatchMode=yes",
                 "-o",
                 "ConnectTimeout=10",
-                os.environ["SHADOWSPILL_DEMO_CLIENT_HOST"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_HOST"],
                 shlex.join(
                     [
-                        os.environ["SHADOWSPILL_DEMO_CLIENT_PYTHON"],
+                        os.environ["LOCALMOTION_DEMO_CLIENT_PYTHON"],
                         "-I",
-                        os.environ["SHADOWSPILL_METRICS_CLIENT_SCRIPT"],
+                        os.environ["LOCALMOTION_METRICS_CLIENT_SCRIPT"],
                     ]
                 ),
             ],
@@ -60,8 +60,8 @@ for run in previous["runs"]:
                     "port": server.address[1],
                     "token": token,
                     "ssh_host": "chicago",
-                    "annotate": os.environ.get("SHADOWSPILL_METRICS_ANNOTATE") == "1",
-                    "reports": os.environ.get("SHADOWSPILL_METRICS_REPORTS") == "1",
+                    "annotate": os.environ.get("LOCALMOTION_METRICS_ANNOTATE") == "1",
+                    "reports": os.environ.get("LOCALMOTION_METRICS_REPORTS") == "1",
                 }
             ),
             capture_output=True,

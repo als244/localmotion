@@ -5,16 +5,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill_client._progress import ProgressDisplay
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.progress import (
+from localmotion_client._progress import ProgressDisplay
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.progress import (
     LOG_CHUNK_BYTES,
     LogChunk,
     ProgressPage,
     ProgressRequest,
 )
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.runs import RunInfo
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.runs import RunInfo
 
 
 def info():

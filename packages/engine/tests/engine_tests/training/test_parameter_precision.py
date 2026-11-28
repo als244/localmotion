@@ -8,9 +8,9 @@ import pytest
 import torch
 
 from engine_tests.fixtures import external_component
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import Registry, simple_loss
-from shadowspill_client import Model
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import Registry, simple_loss
+from localmotion_client import Model
 
 
 def registry_with_defaults():
@@ -101,12 +101,12 @@ def test_inspection_validates_rules_without_framework_or_model_construction():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
-        blocked = {'torch', 'triton', 'mlops', 'shadowspill_workloads'}
+        blocked = {'torch', 'triton', 'mlops', 'localmotion_workloads'}
         if fullname.split('.')[0] in blocked:
             raise AssertionError('forbidden import: ' + fullname)
 sys.meta_path.insert(0, Block())
-from shadowspill.training.components import Registry
-from shadowspill_client import Model
+from localmotion.training.components import Registry
+from localmotion_client import Model
 from engine_tests.fixtures.external_component import register
 registry = Registry()
 register(registry)

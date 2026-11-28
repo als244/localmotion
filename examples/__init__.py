@@ -1,1 +1,1 @@
-"""Repository application examples using installed ShadowSpill APIs."""
+"""Repository application examples using installed LocalMotion APIs."""

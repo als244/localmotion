@@ -3,14 +3,14 @@ Errors
 
 Exceptions the client raises.
 
-.. autoexception:: shadowspill_client.results.TrainingRequestError
+.. autoexception:: localmotion_client.results.TrainingRequestError
 
-.. autoexception:: shadowspill_client.creation.CreationError
+.. autoexception:: localmotion_client.creation.CreationError
 
-.. autoexception:: shadowspill_client._async.ConnectionClosed
+.. autoexception:: localmotion_client._async.ConnectionClosed
 
-.. autoexception:: shadowspill_client.transport.http.TransportError
+.. autoexception:: localmotion_client.transport.http.TransportError
 
-.. autoexception:: shadowspill_client.transport.http.RemoteError
+.. autoexception:: localmotion_client.transport.http.RemoteError
 
-.. autoexception:: shadowspill_client.protocol.codec.ProtocolError
+.. autoexception:: localmotion_client.protocol.codec.ProtocolError

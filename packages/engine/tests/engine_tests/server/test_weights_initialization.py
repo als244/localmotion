@@ -9,17 +9,17 @@ import pytest
 
 from engine_tests.server.test_artifacts import reference, store
 from engine_tests.server.test_checkpoint_restore import configuration
-from shadowspill.server.startup.weights import resolve_weights
-from shadowspill_client import Optimizer, Weights
-from shadowspill_client.protocol.checkpoints import (
+from localmotion.server.startup.weights import resolve_weights
+from localmotion_client import Optimizer, Weights
+from localmotion_client.protocol.checkpoints import (
     WEIGHTS_MEDIA_TYPE,
     WEIGHTS_RANK_MEDIA_TYPE,
     SavedRank,
     SaveInfo,
     WeightsManifest,
 )
-from shadowspill_client.protocol.codec import encode
-from shadowspill_client.protocol.frozen import FrozenBase
+from localmotion_client.protocol.codec import encode
+from localmotion_client.protocol.frozen import FrozenBase
 
 
 def generation(artifacts, *, base=None, byteorder=sys.byteorder):
@@ -141,9 +141,9 @@ def test_weights_generation_resolution_import_needs_no_framework_or_catalog():
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill.server.startup.weights import resolve_weights
+from localmotion.server.startup.weights import resolve_weights
 """,
         ],
         capture_output=True,

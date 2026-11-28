@@ -12,20 +12,20 @@ from engine_tests.checkpoint.test_conversion import WEIGHT, HostRank
 from engine_tests.checkpoint.test_weights_load import HostExecutor
 from engine_tests.server.test_artifacts import reference
 from engine_tests.server.test_checkpoint_conversion import configured, execute
-from shadowspill.artifacts._values import plain
-from shadowspill.checkpoint import weights_size, write_weights
-from shadowspill.checkpoint.identity import state_identity
-from shadowspill.checkpoint.preparation import plan_states
-from shadowspill.checkpoint.weights_load import load_weights
-from shadowspill.server.checkpoints import publish_checkpoint
-from shadowspill.server.startup import conversion as module
-from shadowspill.server.startup.weights import ResolvedWeights, resolve_weights
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle
-from shadowspill.training.worker.checkpoint_records import RankSave, RankSaved
-from shadowspill.training.worker.conversion_records import ConversionCommand
-from shadowspill_client import Optimizer, Weights
-from shadowspill_client.protocol.codec import encode
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.artifacts._values import plain
+from localmotion.checkpoint import weights_size, write_weights
+from localmotion.checkpoint.identity import state_identity
+from localmotion.checkpoint.preparation import plan_states
+from localmotion.checkpoint.weights_load import load_weights
+from localmotion.server.checkpoints import publish_checkpoint
+from localmotion.server.startup import conversion as module
+from localmotion.server.startup.weights import ResolvedWeights, resolve_weights
+from localmotion.training.preparation.artifacts.bundle import TrainingBundle
+from localmotion.training.worker.checkpoint_records import RankSave, RankSaved
+from localmotion.training.worker.conversion_records import ConversionCommand
+from localmotion_client import Optimizer, Weights
+from localmotion_client.protocol.codec import encode
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 @contextmanager
@@ -119,7 +119,7 @@ def exported(
         config_ref = reference(body, "fresh-config")
         artifacts.put(config_ref, lambda _: io.BytesIO(body))
         target = TrainingBundle(config, {}, updated, {})
-        path = tmp_path / "fresh-target.ssp"
+        path = tmp_path / "fresh-target.lmp"
         target.save(path)
         plans_ref = ArtifactRef(
             "fresh-plans",

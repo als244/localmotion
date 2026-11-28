@@ -6,17 +6,17 @@ from collections import deque
 from dataclasses import dataclass, field, replace
 from typing import Never
 
-from shadowspill.ir import (
+from localmotion.ir import (
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
     MemorySchedule,
     ResourceKind,
-    ShadowSpillProgram,
     TaskAlternativeChoice,
     TaskSpec,
 )
-from shadowspill.simulator.model import (
+from localmotion.simulator.model import (
     CapacityViolation,
     DeviceMemoryPeak,
     MemoryReuseDependency,
@@ -98,7 +98,7 @@ class _TaskWait:
 class _Simulator:
     def __init__(
         self,
-        program: ShadowSpillProgram,
+        program: LocalMotionProgram,
         schedule: MemorySchedule,
         selections: tuple[TaskAlternativeChoice, ...],
         config: SimulationConfig,
@@ -233,7 +233,7 @@ class _Simulator:
         configured_devices = set(self.device_config)
         if configured_devices != program_devices:
             raise ValueError(
-                "simulation devices must exactly match ShadowSpillProgram devices; "
+                "simulation devices must exactly match LocalMotionProgram devices; "
                 f"expected {sorted(program_devices)}, got {sorted(configured_devices)}"
             )
         self.schedule.validate(self.program, self.selections)
@@ -1227,7 +1227,7 @@ class _Simulator:
 
 
 def simulate_python(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     schedule: MemorySchedule,
     *,
     selections: tuple[TaskAlternativeChoice, ...] = (),

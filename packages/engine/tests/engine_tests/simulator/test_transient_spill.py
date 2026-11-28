@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -13,12 +14,11 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.simulator import SimulationConfig, simulate
-from shadowspill.simulator.model import DeviceSimulationConfig
+from localmotion.simulator import SimulationConfig, simulate
+from localmotion.simulator.model import DeviceSimulationConfig
 
 G = 1_000_000_000
 DEVICE, SPILL = MemoryLocation.DEVICE, MemoryLocation.SPILL
@@ -28,7 +28,7 @@ FETCH, EVICT = MemoryActionKind.FETCH, MemoryActionKind.EVICT
 def run(aliases, initial, actions, final, *, reads=()):
     """Simulate three tasks in a row; ``consumer`` reads ``reads``."""
 
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         (DeviceSpec("gpu"),),
         tuple(
             AliasGroupSpec(name, "gpu", size, **options)

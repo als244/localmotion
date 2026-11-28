@@ -24,7 +24,7 @@ static uint64_t number(const char *name, uint64_t fallback) {
     if (end == text || *end != '\0') {
         fprintf(
             stderr,
-            "shadowspill network: %s=\"%s\" is not a number; using %llu\n",
+            "localmotion network: %s=\"%s\" is not a number; using %llu\n",
             name, text, (unsigned long long)fallback
         );
         return fallback;
@@ -32,11 +32,11 @@ static uint64_t number(const char *name, uint64_t fallback) {
     return (uint64_t)value;
 }
 
-void shadowspill_network_tuning_read(ShadowSpillNetworkTuning *tuning) {
+void localmotion_network_tuning_read(LocalMotionNetworkTuning *tuning) {
     if (tuning == NULL) {
         return;
     }
-    *tuning = (ShadowSpillNetworkTuning){
+    *tuning = (LocalMotionNetworkTuning){
         /*
          * Two, not one, and not for bandwidth: a remote pool is served by two
          * lanes, one per direction, and they run at the same time. Each takes
@@ -45,14 +45,14 @@ void shadowspill_network_tuning_read(ShadowSpillNetworkTuning *tuning) {
          *
          * One still saturates 25 Gb/s. More than two is the bandwidth knob.
          */
-        .queue_pairs = (uint32_t)number("SHADOWSPILL_NETWORK_QUEUE_PAIRS", 2U),
-        .send_depth = (uint32_t)number("SHADOWSPILL_NETWORK_SEND_DEPTH", 128U),
+        .queue_pairs = (uint32_t)number("LOCALMOTION_NETWORK_QUEUE_PAIRS", 2U),
+        .send_depth = (uint32_t)number("LOCALMOTION_NETWORK_SEND_DEPTH", 128U),
         .receive_depth =
-            (uint32_t)number("SHADOWSPILL_NETWORK_RECEIVE_DEPTH", 16U),
+            (uint32_t)number("LOCALMOTION_NETWORK_RECEIVE_DEPTH", 16U),
         /* 16 is what perftest asks for by default and what this HCA granted.
            It bounds reads in flight, so it bounds the fetch direction. */
         .outstanding_reads =
-            (uint32_t)number("SHADOWSPILL_NETWORK_OUTSTANDING_READS", 16U),
+            (uint32_t)number("LOCALMOTION_NETWORK_OUTSTANDING_READS", 16U),
         /*
          * The staged piece, sized by the worker rather than by the wire.
          * A staged transfer's device side is three stream operations per
@@ -66,31 +66,31 @@ void shadowspill_network_tuning_read(ShadowSpillNetworkTuning *tuning) {
          * costs 64 MiB of pinned memory per lane, which is nothing beside a
          * spill pool.
          */
-        .chunk_bytes = number("SHADOWSPILL_NETWORK_CHUNK_BYTES", 32U << 20U),
+        .chunk_bytes = number("LOCALMOTION_NETWORK_CHUNK_BYTES", 32U << 20U),
         /* Zero is "ask the port", which is what anyone not testing the pieces
            wants; the endpoint lowers it to the port's limit either way. */
-        .message_bytes = number("SHADOWSPILL_NETWORK_MESSAGE_BYTES", 0U),
+        .message_bytes = number("LOCALMOTION_NETWORK_MESSAGE_BYTES", 0U),
         /* Two overlaps the host copy with the transfer, which is the whole
            point; a third stage would be needed for a third slot to help. */
-        .ring_slots = (uint32_t)number("SHADOWSPILL_NETWORK_RING_SLOTS", 2U),
+        .ring_slots = (uint32_t)number("LOCALMOTION_NETWORK_RING_SLOTS", 2U),
         /* Watch, do not sleep. A bounded spin makes a small transfer pay a
            full wake on both handoffs, 26.71 us to wake the lane thread and
            19.86 us to hand back, against a NIC that answers in 2.05. Set the
            variable to bound the spin, or to zero to block immediately. */
         .spin_nanoseconds = number(
-            "SHADOWSPILL_NETWORK_SPIN_NANOSECONDS",
-            SHADOWSPILL_NETWORK_SPIN_FOREVER
+            "LOCALMOTION_NETWORK_SPIN_NANOSECONDS",
+            LOCALMOTION_NETWORK_SPIN_FOREVER
         ),
         .traffic_class =
-            (uint32_t)number("SHADOWSPILL_NETWORK_TRAFFIC_CLASS", 0U),
+            (uint32_t)number("LOCALMOTION_NETWORK_TRAFFIC_CLASS", 0U),
         .service_level =
-            (uint32_t)number("SHADOWSPILL_NETWORK_SERVICE_LEVEL", 0U),
-        .path_mtu = (uint32_t)number("SHADOWSPILL_NETWORK_PATH_MTU", 0U),
-        .timeout = (uint32_t)number("SHADOWSPILL_NETWORK_TIMEOUT", 14U),
-        .retry_count = (uint32_t)number("SHADOWSPILL_NETWORK_RETRY_COUNT", 7U),
-        .rnr_retry = (uint32_t)number("SHADOWSPILL_NETWORK_RNR_RETRY", 7U),
-        .device = getenv("SHADOWSPILL_NETWORK_DEVICE"),
-        .gid_index = (int)number("SHADOWSPILL_NETWORK_GID_INDEX", (uint64_t)(-1)),
+            (uint32_t)number("LOCALMOTION_NETWORK_SERVICE_LEVEL", 0U),
+        .path_mtu = (uint32_t)number("LOCALMOTION_NETWORK_PATH_MTU", 0U),
+        .timeout = (uint32_t)number("LOCALMOTION_NETWORK_TIMEOUT", 14U),
+        .retry_count = (uint32_t)number("LOCALMOTION_NETWORK_RETRY_COUNT", 7U),
+        .rnr_retry = (uint32_t)number("LOCALMOTION_NETWORK_RNR_RETRY", 7U),
+        .device = getenv("LOCALMOTION_NETWORK_DEVICE"),
+        .gid_index = (int)number("LOCALMOTION_NETWORK_GID_INDEX", (uint64_t)(-1)),
     };
     /* A zero here would mean "no queue pairs" and "never signal", neither of
        which anyone means. Clamp rather than refuse: this is a tuning knob, and
@@ -100,14 +100,14 @@ void shadowspill_network_tuning_read(ShadowSpillNetworkTuning *tuning) {
     if (tuning->queue_pairs < 2U) {
         tuning->queue_pairs = 2U;
     }
-    if (tuning->queue_pairs > SHADOWSPILL_NETWORK_MAX_QUEUE_PAIRS) {
-        tuning->queue_pairs = SHADOWSPILL_NETWORK_MAX_QUEUE_PAIRS;
+    if (tuning->queue_pairs > LOCALMOTION_NETWORK_MAX_QUEUE_PAIRS) {
+        tuning->queue_pairs = LOCALMOTION_NETWORK_MAX_QUEUE_PAIRS;
     }
     if (tuning->ring_slots == 0U) {
         tuning->ring_slots = 1U;
     }
-    if (tuning->ring_slots > SHADOWSPILL_NETWORK_MAX_RING_SLOTS) {
-        tuning->ring_slots = SHADOWSPILL_NETWORK_MAX_RING_SLOTS;
+    if (tuning->ring_slots > LOCALMOTION_NETWORK_MAX_RING_SLOTS) {
+        tuning->ring_slots = LOCALMOTION_NETWORK_MAX_RING_SLOTS;
     }
     if (tuning->chunk_bytes == 0U) {
         tuning->chunk_bytes = 64U << 10U;
@@ -119,15 +119,15 @@ void shadowspill_network_tuning_read(ShadowSpillNetworkTuning *tuning) {
     }
 }
 
-void shadowspill_network_tuning_report(
-    const ShadowSpillNetworkTuning *tuning
+void localmotion_network_tuning_report(
+    const LocalMotionNetworkTuning *tuning
 ) {
     if (tuning == NULL) {
         return;
     }
     fprintf(
         stderr,
-        "shadowspill network: queue pairs %u, send depth %u, outstanding reads "
+        "localmotion network: queue pairs %u, send depth %u, outstanding reads "
         "%u, chunk %llu KiB x %u slots, traffic class %u, service level %u, "
         "message %s, mtu %s, device %s, gid %s\n",
         tuning->queue_pairs, tuning->send_depth, tuning->outstanding_reads,

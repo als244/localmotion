@@ -110,7 +110,7 @@ def test_suite_gate_collects_engine_workloads_and_repository_tests(
         env={
             **os.environ,
             "CUDA_VISIBLE_DEVICES": "",
-            "SHADOWSPILL_TEST_DTYPE": "bfloat16",
+            "LOCALMOTION_TEST_DTYPE": "bfloat16",
         },
         capture_output=True,
         text=True,
@@ -242,8 +242,8 @@ def test_the_summary_names_the_tests_that_failed(tmp_path: Path) -> None:
     log = tmp_path / "suite.log"
     log.write_text(
         "=========================== short test summary info ====================\n"
-        "FAILED tests/shadowspill/planner/test_pressurefit.py::test_a_thing - err\n"
-        "ERROR tests/shadowspill/simulator/test_failures.py::test_another\n"
+        "FAILED tests/localmotion/planner/test_pressurefit.py::test_a_thing - err\n"
+        "ERROR tests/localmotion/simulator/test_failures.py::test_another\n"
         "2 failed, 810 passed, 1 skipped, 5 deselected in 143.82s\n"
     )
 

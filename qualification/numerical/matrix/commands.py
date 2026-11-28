@@ -5,12 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from localmotion.memory import SpillPool
 from qualification.numerical.kernel_selection import selection_path
 from qualification.numerical.references import reference_artifact_exists
 from qualification.numerical.spill import spill_arguments
 from qualification.pipeline.process import python_command
 from qualification.precision import dtype_arguments
-from shadowspill.memory import SpillPool
 
 
 @dataclass(frozen=True, slots=True)

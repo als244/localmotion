@@ -8,14 +8,14 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from shadowspill.parallelism import (
+from localmotion.parallelism import (
     GroupRef,
     InputFieldPlacement,
     InputPlacement,
     OutputPlacement,
     Parallelism,
 )
-from shadowspill.parallelism.resolve import ParameterGeometry, resolve_parameters
+from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
 
 
 def pairs(*, loss="leader", sliced=False):
@@ -140,11 +140,11 @@ def test_invalid_missing_or_ambiguous_declarations_fail_before_routing():
 def test_input_placement_is_available_in_framework_free_planning_process():
     code = """
 import json, sys
-for name in ('torch', 'numpy', 'shadowspill_workloads', 'mlops',
-             'shadowspill_client.service', 'shadowspill_client.training',
-             'shadowspill_client.transport'):
+for name in ('torch', 'numpy', 'localmotion_workloads', 'mlops',
+             'localmotion_client.service', 'localmotion_client.training',
+             'localmotion_client.transport'):
     sys.modules[name] = None
-from shadowspill.parallelism import InputPlacement, Parallelism
+from localmotion.parallelism import InputPlacement, Parallelism
 placement = InputPlacement.independent(4)
 p = Parallelism.dp(ranks_per_replica=4, inputs=placement, min_shard_bytes=0)
 assert Parallelism.from_dict(json.loads(json.dumps(p.to_dict()))) == p

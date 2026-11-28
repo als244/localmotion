@@ -6,7 +6,7 @@ from torch import nn
 
 from engine_tests.execution._host_controls import host_control, read_host_control
 from engine_tests.execution.helpers import run_worker, save_plan
-from shadowspill import build_forward, measure_program
+from localmotion import build_forward, measure_program
 
 
 class Produce(nn.Module):

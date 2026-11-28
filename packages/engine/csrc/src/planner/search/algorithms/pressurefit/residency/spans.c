@@ -6,7 +6,7 @@
  * production, and not the span's last boundary when nothing accesses the
  * alias later and it may leave. */
 static void charge_span(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyProblem *problem,
     int fetch_headroom,
     uint32_t alias,
     uint32_t start,
@@ -16,20 +16,20 @@ static void charge_span(
 ) {
     *charged_start = (int32_t)start;
     if (fetch_headroom != 0 && start > 0U &&
-        !shadowspill_produced_at(problem, alias, start)) {
+        !localmotion_produced_at(problem, alias, start)) {
         --*charged_start;
     }
     *charged_end = (int32_t)end;
     const int32_t end_boundary = (int32_t)end - 1;
     if (end_boundary >= 0 && problem->final_location[alias] != 0 &&
-        !shadowspill_span_accessed_after(problem, alias, start, end, end_boundary)) {
+        !localmotion_span_accessed_after(problem, alias, start, end, end_boundary)) {
         --*charged_end;
     }
 }
 
-void shadowspill_residency_span_charge(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
+void localmotion_residency_span_charge(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
     uint32_t alias,
     uint32_t start,
     uint32_t end,
@@ -41,15 +41,15 @@ void shadowspill_residency_span_charge(
     );
 }
 
-void shadowspill_residency_span_around(
-    const ShadowSpillResidency *residency,
+void localmotion_residency_span_around(
+    const LocalMotionResidency *residency,
     uint32_t alias,
     uint32_t inside,
     uint32_t *start,
     uint32_t *end
 ) {
-    const uint32_t index = shadowspill_residency_span_index(residency, alias, inside);
-    const ShadowSpillSpanList *list = &residency->aliases[alias];
+    const uint32_t index = localmotion_residency_span_index(residency, alias, inside);
+    const LocalMotionSpanList *list = &residency->aliases[alias];
     *start = list->bounds[2U * index];
     *end = list->bounds[2U * index + 1U];
 }
@@ -70,14 +70,14 @@ static uint32_t append_interval(
     return count + 1U;
 }
 
-uint32_t shadowspill_residency_charged_intervals(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+uint32_t localmotion_residency_charged_intervals(
+    const LocalMotionPressureFitResidencyProblem *problem,
     int fetch_headroom,
-    const ShadowSpillResidency *residency,
+    const LocalMotionResidency *residency,
     uint32_t alias,
     uint32_t *intervals
 ) {
-    const ShadowSpillSpanList *list = &residency->aliases[alias];
+    const LocalMotionSpanList *list = &residency->aliases[alias];
     /* The spans' charged intervals, ascending: two consecutive spans can
      * share at most their meeting boundary, so appending merges them. */
     uint32_t spans = 0U;
@@ -130,10 +130,10 @@ uint32_t shadowspill_residency_charged_intervals(
     return merged;
 }
 
-int shadowspill_residency_add_charges(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+int localmotion_residency_add_charges(
+    const LocalMotionPressureFitResidencyProblem *problem,
     int fetch_headroom,
-    const ShadowSpillResidency *residency,
+    const LocalMotionResidency *residency,
     uint64_t *pressure
 ) {
     const uint32_t count = problem->boundary_count;
@@ -150,10 +150,10 @@ int shadowspill_residency_add_charges(
         return -1;
     }
     for (uint32_t alias = 0U; alias < problem->alias_count; ++alias) {
-        if (!shadowspill_alias_may_cut(problem, alias)) {
+        if (!localmotion_alias_may_cut(problem, alias)) {
             continue;
         }
-        const uint32_t charged = shadowspill_residency_charged_intervals(
+        const uint32_t charged = localmotion_residency_charged_intervals(
             problem, fetch_headroom, residency, alias, intervals
         );
         uint64_t *row = difference + (size_t)problem->alias_device[alias] * count;
@@ -194,10 +194,10 @@ static int intervals_cover(const uint32_t *intervals, uint32_t count, uint32_t b
     return low < count && intervals[2U * low] <= boundary;
 }
 
-int shadowspill_residency_pressure_at(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    const ShadowSpillResidency *residency,
+int localmotion_residency_pressure_at(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    const LocalMotionResidency *residency,
     uint32_t device,
     uint32_t boundary,
     uint64_t *pressure_bytes
@@ -214,10 +214,10 @@ int shadowspill_residency_pressure_at(
     uint64_t pressure = 0U;
     for (uint32_t alias = 0U; alias < problem->alias_count; ++alias) {
         if (problem->alias_device[alias] != device ||
-            !shadowspill_alias_may_cut(problem, alias)) {
+            !localmotion_alias_may_cut(problem, alias)) {
             continue;
         }
-        const uint32_t charged = shadowspill_residency_charged_intervals(
+        const uint32_t charged = localmotion_residency_charged_intervals(
             problem, options->fetch_headroom != 0U, residency, alias, intervals
         );
         if (!intervals_cover(intervals, charged, boundary)) {

@@ -6,10 +6,10 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from shadowspill.ir import (
+from localmotion.ir import (
     ExecutionPlan,
+    LocalMotionProgram,
     MemorySchedule,
-    ShadowSpillProgram,
     index_execution_plan,
     index_memory_schedule,
     index_program,
@@ -25,7 +25,7 @@ from ._examples import (
 def test_program_round_trip_is_byte_identical() -> None:
     program = representative_program()
 
-    restored = ShadowSpillProgram.from_json(program.to_json())
+    restored = LocalMotionProgram.from_json(program.to_json())
 
     assert restored == program
     assert restored.to_json() == program.to_json()
@@ -147,10 +147,10 @@ def test_ir_import_does_not_load_framework_or_backends() -> None:
         [
             sys.executable,
             "-c",
-            "import sys; import shadowspill.ir; "
+            "import sys; import localmotion.ir; "
             "assert 'torch' not in sys.modules; "
             "assert 'mlops' not in sys.modules; "
-            "assert not any(n.startswith('shadowspill.runtime') for n in sys.modules)",
+            "assert not any(n.startswith('localmotion.runtime') for n in sys.modules)",
         ],
         capture_output=True,
         text=True,
@@ -169,4 +169,4 @@ def test_a_program_digest_is_computed_once_and_a_copy_computes_its_own() -> None
     copy = replace(program, devices=program.devices)
     assert copy._digest_cache == []
     assert copy.digest == first
-    assert ShadowSpillProgram.from_dict(program.to_dict()).digest == first
+    assert LocalMotionProgram.from_dict(program.to_dict()).digest == first

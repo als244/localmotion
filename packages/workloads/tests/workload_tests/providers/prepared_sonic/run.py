@@ -68,11 +68,11 @@ def run_phase(directory, phase, *, timeout, cpu=False):
             )
         }
     )
-    if phase == "build" and os.environ.get("SHADOWSPILL_SONIC_BUILD_CACHE"):
+    if phase == "build" and os.environ.get("LOCALMOTION_SONIC_BUILD_CACHE"):
         # An explicitly supplied ordinary Quack build cache is optional. Cold
         # profile/execute/resume still start with unrelated empty caches and
         # reject all external compilation/tuning. Never reuse a saved Program.
-        environment["QUACK_CACHE_DIR"] = os.environ["SHADOWSPILL_SONIC_BUILD_CACHE"]
+        environment["QUACK_CACHE_DIR"] = os.environ["LOCALMOTION_SONIC_BUILD_CACHE"]
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
     environment.setdefault("TORCHINDUCTOR_COMPILE_THREADS", "2")
     environment.setdefault("PYTORCH_ALLOC_CONF", "expandable_segments:True")
@@ -162,11 +162,11 @@ def run_case(directory, case):
         )
         for name in (
             "reference.pt",
-            "program.ssp",
-            "profiles.ssp",
-            "profiled.ssp",
-            "communication.ssp",
-            "plan.ssp",
+            "program.lmp",
+            "profiles.lmp",
+            "profiled.lmp",
+            "communication.lmp",
+            "plan.lmp",
         ):
             if (directory / name).is_file():
                 artifacts[name] = _digest(directory / name)

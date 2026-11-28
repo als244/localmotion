@@ -12,7 +12,7 @@ from tools.planning.journals import read_object, utc_now
 from .matrix import ProgramRequest
 from .paths import CollectionPaths, path_reference, portable_artifact
 
-_STATUS_SCHEMA = "shadowspill.program_corpus_collection.case/v1"
+_STATUS_SCHEMA = "localmotion.program_corpus_collection.case/v1"
 
 
 def load_case_status(paths: CollectionPaths, request: ProgramRequest) -> dict[str, Any]:

@@ -5,19 +5,19 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_regions import region_executable
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.chunking import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.chunking import (
     AxisChunks,
     AxisFrom,
     ChunkAxis,
     ChunkRegions,
     OperatorRule,
 )
-from shadowspill.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.chunking.regions import region_artifact
 
 
-@torch.library.custom_op("shadowspill_test::apply_flat_statistics", mutates_args=())
+@torch.library.custom_op("localmotion_test::apply_flat_statistics", mutates_args=())
 def apply_flat_statistics(x: torch.Tensor, statistics: torch.Tensor) -> torch.Tensor:
     # Mirrors a provider that indexes its flat auxiliary state using x's extent.
     # Passing the entire state's prefix for every chunk gives wrong values.
@@ -30,11 +30,11 @@ def _fake_apply(x, statistics):
     return torch.empty_like(x)
 
 
-TARGET = "shadowspill_test.apply_flat_statistics.default"
+TARGET = "localmotion_test.apply_flat_statistics.default"
 RULE = OperatorRule(TARGET, "1", (AxisFrom(0),))
 
 
-@torch.library.custom_op("shadowspill_test::flat_statistics", mutates_args=())
+@torch.library.custom_op("localmotion_test::flat_statistics", mutates_args=())
 def flat_statistics(x: torch.Tensor) -> torch.Tensor:
     return (x.square().mean(-1) + 0.25).rsqrt().reshape(-1)
 
@@ -45,7 +45,7 @@ def _fake_statistics(x):
 
 
 STATISTICS_RULE = OperatorRule(
-    "shadowspill_test.flat_statistics.default", "1", (AxisFrom(0, 1),)
+    "localmotion_test.flat_statistics.default", "1", (AxisFrom(0, 1),)
 )
 
 

@@ -12,17 +12,17 @@ static int multiply_u32(uint32_t left, uint32_t right, uint32_t *result) {
 }
 
 static int strategy_valid(uint8_t strategy) {
-    return strategy <= SHADOWSPILL_PRESSUREFIT_RESIDENCY_TIGHT_TRANSFER;
+    return strategy <= LOCALMOTION_PRESSUREFIT_RESIDENCY_TIGHT_TRANSFER;
 }
 
 static int rule_valid(uint8_t rule) {
-    return rule <= SHADOWSPILL_PRESSUREFIT_FETCH_DEMAND && rule != 2U;
+    return rule <= LOCALMOTION_PRESSUREFIT_FETCH_DEMAND && rule != 2U;
 }
 
 /* The plan to beat indexes this problem's aliases and tasks, and names
  * only kinds and locations the schedule vocabulary has. */
-static int incumbent_valid(const ShadowSpillPressureFitProblem *problem) {
-    const ShadowSpillIndexedSchedule *plan = problem->incumbent;
+static int incumbent_valid(const LocalMotionPressureFitProblem *problem) {
+    const LocalMotionIndexedSchedule *plan = problem->incumbent;
     const uint32_t aliases = problem->residency->alias_count;
     const uint32_t tasks = problem->context.simulation->task_count;
     if ((plan->action_count != 0U &&
@@ -37,7 +37,7 @@ static int incumbent_valid(const ShadowSpillPressureFitProblem *problem) {
     for (uint32_t index = 0U; index < plan->action_count; ++index) {
         if (plan->action_trigger_tasks[index] >= tasks ||
             plan->action_aliases[index] >= aliases ||
-            plan->action_kinds[index] > SHADOWSPILL_MEMORY_WRITE_BACK) {
+            plan->action_kinds[index] > LOCALMOTION_MEMORY_WRITE_BACK) {
             return 0;
         }
     }
@@ -57,16 +57,16 @@ static int incumbent_valid(const ShadowSpillPressureFitProblem *problem) {
 }
 
 static int problem_valid(
-    const ShadowSpillPressureFitProblem *problem,
-    const ShadowSpillPressureFitOptions *options
+    const LocalMotionPressureFitProblem *problem,
+    const LocalMotionPressureFitOptions *options
 ) {
     if (problem == NULL || options == NULL || problem->residency == NULL ||
         problem->context.simulation == NULL || problem->seed == NULL ||
         problem->context.alias_json_names == NULL ||
         problem->context.task_json_names == NULL ||
-        problem->abi_version != SHADOWSPILL_ABI_VERSION ||
-        problem->residency->abi_version != SHADOWSPILL_ABI_VERSION ||
-        problem->context.simulation->abi_version != SHADOWSPILL_ABI_VERSION ||
+        problem->abi_version != LOCALMOTION_ABI_VERSION ||
+        problem->residency->abi_version != LOCALMOTION_ABI_VERSION ||
+        problem->context.simulation->abi_version != LOCALMOTION_ABI_VERSION ||
         problem->context.simulation->task_count == 0U ||
         options->residency_strategies == NULL ||
         options->residency_strategy_count == 0U ||
@@ -97,8 +97,8 @@ static int problem_valid(
     return problem->incumbent == NULL || incumbent_valid(problem);
 }
 
-void shadowspill_pressurefit_result_destroy(
-    ShadowSpillPressureFitResult *result
+void localmotion_pressurefit_result_destroy(
+    LocalMotionPressureFitResult *result
 ) {
     if (result == NULL) {
         return;
@@ -169,12 +169,12 @@ void shadowspill_pressurefit_result_destroy(
  * search, so a failure here leaves what this reached for the caller to
  * destroy.
  */
-static ShadowSpillStatus prepare_problems(
+static LocalMotionStatus prepare_problems(
     ProgramSearch *search,
-    const ShadowSpillPressureFitProblem *problems,
+    const LocalMotionPressureFitProblem *problems,
     uint32_t problem_count,
     uint32_t per_problem,
-    ShadowSpillPressureFitResult *results
+    LocalMotionPressureFitResult *results
 ) {
     for (uint32_t index = 0U; index < problem_count; ++index) {
         SearchedProblem *problem = &search->problems[index];
@@ -182,40 +182,40 @@ static ShadowSpillStatus prepare_problems(
         problem->result = &results[index];
         problem->first_task = search->total_tasks;
         problem->candidate_count = per_problem;
-        problem->selected_candidate = SHADOWSPILL_PLANNER_NO_INDEX;
+        problem->selected_candidate = LOCALMOTION_PLANNER_NO_INDEX;
         search->total_tasks += per_problem;
         results[index].candidates =
             calloc(per_problem, sizeof(*results[index].candidates));
         if (results[index].candidates == NULL ||
-            shadowspill_schedule_facts_create(problem->problem, &problem->facts) != 0 ||
-            shadowspill_schedule_storage_create(
+            localmotion_schedule_facts_create(problem->problem, &problem->facts) != 0 ||
+            localmotion_schedule_storage_create(
                 problem->problem->residency->alias_count, &problem->selected
             ) != 0) {
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
         results[index].candidate_count = per_problem;
         problem->ready = 1;
     }
 
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /* What each problem's candidates found, and what finding it cost. */
 static void adopt_winners(
     ProgramSearch *search,
     uint32_t problem_count,
-    ShadowSpillPressureFitResult *results,
+    LocalMotionPressureFitResult *results,
     int *failed
 ) {
     /* Adopt each problem's winner, and sum what its candidates did. */
     for (uint32_t index = 0U; index < problem_count; ++index) {
         SearchedProblem *problem = &search->problems[index];
-        ShadowSpillPressureFitResult *result = &results[index];
+        LocalMotionPressureFitResult *result = &results[index];
         for (uint32_t slot = 0U; slot < problem->candidate_count; ++slot) {
-            const ShadowSpillPressureFitCandidateDiagnostic *candidate =
+            const LocalMotionPressureFitCandidateDiagnostic *candidate =
                 &result->candidates[slot];
-            shadowspill_candidate_add_repairs(&result->repairs, &candidate->repairs);
-            result->work = shadowspill_candidate_add_work(result->work, candidate->work);
+            localmotion_candidate_add_repairs(&result->repairs, &candidate->repairs);
+            result->work = localmotion_candidate_add_work(result->work, candidate->work);
             /* The problem spans its candidates. A candidate no worker
              * reached has both stamps zero and is skipped, so an untouched
              * problem keeps the zero span it started with. */
@@ -231,45 +231,45 @@ static void adopt_winners(
             }
         }
         if (*failed) {
-            result->status = SHADOWSPILL_STATUS_PLANNER_INTERNAL_ERROR;
+            result->status = LOCALMOTION_STATUS_PLANNER_INTERNAL_ERROR;
             continue;
         }
-        if (problem->selected_candidate == SHADOWSPILL_PLANNER_NO_INDEX) {
-            result->status = SHADOWSPILL_STATUS_NO_FEASIBLE_CANDIDATE;
+        if (problem->selected_candidate == LOCALMOTION_PLANNER_NO_INDEX) {
+            result->status = LOCALMOTION_STATUS_NO_FEASIBLE_CANDIDATE;
             continue;
         }
         if (problem->selected_candidate == INCUMBENT_CANDIDATE) {
-            result->selected_candidate_index = SHADOWSPILL_PLANNER_NO_INDEX;
+            result->selected_candidate_index = LOCALMOTION_PLANNER_NO_INDEX;
             result->incumbent_selected = 1U;
         } else {
             result->selected_candidate_index = problem->selected_candidate;
         }
         result->selected_makespan_ns = problem->selected_makespan_ns;
-        if (shadowspill_candidate_adopt_selected_schedule(result, &problem->selected) != 0) {
-            result->status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        if (localmotion_candidate_adopt_selected_schedule(result, &problem->selected) != 0) {
+            result->status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
             *failed = 1;
             continue;
         }
-        result->status = SHADOWSPILL_STATUS_OK;
+        result->status = LOCALMOTION_STATUS_OK;
     }
 
 }
 
-ShadowSpillStatus shadowspill_pressurefit_evaluate_resolved(
-    const ShadowSpillPressureFitProblem *problems,
+LocalMotionStatus localmotion_pressurefit_evaluate_resolved(
+    const LocalMotionPressureFitProblem *problems,
     uint32_t problem_count,
-    const ShadowSpillPressureFitOptions *options,
-    ShadowSpillPressureFitResult *results
+    const LocalMotionPressureFitOptions *options,
+    LocalMotionPressureFitResult *results
 ) {
     if (problems == NULL || results == NULL || problem_count == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     for (uint32_t index = 0U; index < problem_count; ++index) {
         memset(&results[index], 0, sizeof(results[index]));
-        results[index].selected_candidate_index = SHADOWSPILL_PLANNER_NO_INDEX;
-        results[index].status = SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        results[index].selected_candidate_index = LOCALMOTION_PLANNER_NO_INDEX;
+        results[index].status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
         if (!problem_valid(&problems[index], options)) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
     }
     uint32_t per_problem = 0U;
@@ -278,9 +278,9 @@ ShadowSpillStatus shadowspill_pressurefit_evaluate_resolved(
             options->fetch_rule_count,
             &per_problem
         ) != 0) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    const uint64_t started = shadowspill_monotonic_ns();
+    const uint64_t started = localmotion_monotonic_ns();
     ProgramSearch search = {
         .options = options,
         .problem_count = problem_count,
@@ -288,32 +288,32 @@ ShadowSpillStatus shadowspill_pressurefit_evaluate_resolved(
     };
     search.problems = calloc(problem_count, sizeof(*search.problems));
     if (search.problems == NULL) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     atomic_init(&search.next_task, 0U);
-    const ShadowSpillStatus prepared = prepare_problems(
+    const LocalMotionStatus prepared = prepare_problems(
         &search, problems, problem_count, per_problem, results
     );
-    if (prepared != SHADOWSPILL_STATUS_OK) {
-        shadowspill_candidate_program_search_destroy(&search, NULL, 0U);
+    if (prepared != LOCALMOTION_STATUS_OK) {
+        localmotion_candidate_program_search_destroy(&search, NULL, 0U);
         return prepared;
     }
-    const uint32_t worker_count = shadowspill_candidate_worker_count_for(options, search.total_tasks);
+    const uint32_t worker_count = localmotion_candidate_worker_count_for(options, search.total_tasks);
     SearchWorker *workers = calloc(worker_count, sizeof(*workers));
     if (workers == NULL) {
-        shadowspill_candidate_program_search_destroy(&search, NULL, 0U);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        localmotion_candidate_program_search_destroy(&search, NULL, 0U);
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     for (uint32_t index = 0U; index < worker_count; ++index) {
         workers[index].search = &search;
-        workers[index].workspace_problem = SHADOWSPILL_PLANNER_NO_INDEX;
+        workers[index].workspace_problem = LOCALMOTION_PLANNER_NO_INDEX;
     }
     /* Every plan to beat is measured before the first candidate starts, so
      * the bound it sets is there for all of them alike. */
     for (uint32_t index = 0U; index < problem_count; ++index) {
-        if (shadowspill_candidate_evaluate_incumbent(&workers[0], index) != 0) {
-            shadowspill_candidate_program_search_destroy(&search, workers, worker_count);
-            return SHADOWSPILL_STATUS_PLANNER_INTERNAL_ERROR;
+        if (localmotion_candidate_evaluate_incumbent(&workers[0], index) != 0) {
+            localmotion_candidate_program_search_destroy(&search, workers, worker_count);
+            return LOCALMOTION_STATUS_PLANNER_INTERNAL_ERROR;
         }
     }
 
@@ -324,19 +324,19 @@ ShadowSpillStatus shadowspill_pressurefit_evaluate_resolved(
     if (worker_count > 1U) {
         threads = calloc(worker_count - 1U, sizeof(*threads));
         if (threads == NULL) {
-            shadowspill_candidate_program_search_destroy(&search, workers, worker_count);
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            localmotion_candidate_program_search_destroy(&search, workers, worker_count);
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
         for (uint32_t index = 1U; index < worker_count; ++index) {
             if (pthread_create(
-                    &threads[index - 1U], NULL, shadowspill_candidate_worker_main, &workers[index]
+                    &threads[index - 1U], NULL, localmotion_candidate_worker_main, &workers[index]
                 ) != 0) {
                 break;
             }
             ++started_threads;
         }
     }
-    shadowspill_candidate_worker_main(&workers[0]);
+    localmotion_candidate_worker_main(&workers[0]);
     for (uint32_t index = 0U; index < started_threads; ++index) {
         (void)pthread_join(threads[index], NULL);
     }
@@ -354,14 +354,14 @@ ShadowSpillStatus shadowspill_pressurefit_evaluate_resolved(
      * is not reported here: the whole point of the workers is that the call
      * finishes sooner than the work it did. */
     (void)started;
-    shadowspill_candidate_program_search_destroy(&search, workers, worker_count);
+    localmotion_candidate_program_search_destroy(&search, workers, worker_count);
     if (failed) {
-        return SHADOWSPILL_STATUS_PLANNER_INTERNAL_ERROR;
+        return LOCALMOTION_STATUS_PLANNER_INTERNAL_ERROR;
     }
     for (uint32_t index = 0U; index < problem_count; ++index) {
-        if (results[index].status == SHADOWSPILL_STATUS_OK) {
-            return SHADOWSPILL_STATUS_OK;
+        if (results[index].status == LOCALMOTION_STATUS_OK) {
+            return LOCALMOTION_STATUS_OK;
         }
     }
-    return SHADOWSPILL_STATUS_NO_FEASIBLE_CANDIDATE;
+    return LOCALMOTION_STATUS_NO_FEASIBLE_CANDIDATE;
 }

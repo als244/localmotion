@@ -4,8 +4,8 @@ For a supported model's complete training workflow, use the
 [training client](client.md). This guide is
 for callers who need separate phases or their own model/data integration.
 
-ShadowSpill separates preparing a workload from running it. The phase functions
-are available from `shadowspill`; `Executor` runs the selected Plan. The
+LocalMotion separates preparing a workload from running it. The phase functions
+are available from `localmotion`; `Executor` runs the selected Plan. The
 [extension guide](advanced/writing-extensions.md) shows how to define
 models, objectives and optimizers.
 
@@ -27,15 +27,15 @@ Prepare with a representative GPU. The application defines the model, objective,
 optimizer and example inputs:
 
 ```python
-import shadowspill as ss
+import localmotion
 
-program = ss.build_step(
+program = localmotion.build_step(
     model, optimizer=optimizer, objective=objective,
     example_args=(inputs, targets), num_examples=4,
 )
-profiles = ss.measure_program(program)
-ss.apply_profiles(program, profiles).save("profiled.ssp")
-ss.measure_communication(program=program).save("communication.ssp")
+profiles = localmotion.measure_program(program)
+localmotion.apply_profiles(program, profiles).save("profiled.lmp")
+localmotion.measure_communication(program=program).save("communication.lmp")
 ```
 
 `num_examples=4` means four complete rank-local microbatch calls per update.
@@ -47,21 +47,21 @@ prepare phase. Neither build nor compute profiling opens execution/spill pools.
 Plan on CPU, reusing those artifacts:
 
 ```python
-plan = ss.plan_program(
-    ss.ProfiledProgram.load("profiled.ssp"),
-    memory_budgets=ss.MemoryBudgets(execution_bytes=24 << 30, spill_bytes=128 << 30),
-    communication_info=ss.CommunicationInfo.load("communication.ssp"),
+plan = localmotion.plan_program(
+    localmotion.ProfiledProgram.load("profiled.lmp"),
+    memory_budgets=localmotion.MemoryBudgets(execution_bytes=24 << 30, spill_bytes=128 << 30),
+    communication_info=localmotion.CommunicationInfo.load("communication.lmp"),
 )
-plan.save("training.ssp")
-ss.write_report(plan, "report")
+plan.save("training.lmp")
+localmotion.write_report(plan, "report")
 ```
 
 Execute in a **fresh process**, before another device allocator initializes:
 
 ```python
-import shadowspill as ss
+import localmotion
 
-executor = ss.Executor(ss.Plan.load("training.ssp"))
+executor = localmotion.Executor(localmotion.Plan.load("training.lmp"))
 executor.initialize(fill_tensor)
 for batch in training_batches():
     result = executor.run(**batch).result()

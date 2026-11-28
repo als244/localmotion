@@ -1,6 +1,6 @@
 """Run one test with fresh Inductor and Triton caches, removed afterwards.
 
-This covers direct compiler calls and PyTorch work outside ShadowSpill planning.
+This covers direct compiler calls and PyTorch work outside LocalMotion planning.
 Build uses this compiler cache root; profiling restores its finalized code.
 Tests save Programs, Profiles and Plans in temporary directories. Neither layer
 should read a user's persistent cache or another test's artifacts.
@@ -22,7 +22,7 @@ def main() -> int:
     if len(sys.argv) < 2:
         print("usage: isolated_cache.py <command> [argument ...]", file=sys.stderr)
         return 2
-    root = tempfile.mkdtemp(prefix="shadowspill-test-cache-")
+    root = tempfile.mkdtemp(prefix="localmotion-test-cache-")
     environment = dict(os.environ)
     environment["TORCHINDUCTOR_CACHE_DIR"] = root
     # Triton keeps its own directory and reads this one; naming it here means a

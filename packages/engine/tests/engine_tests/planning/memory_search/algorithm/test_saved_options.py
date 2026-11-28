@@ -4,7 +4,7 @@ import json
 import subprocess
 import sys
 
-from shadowspill.planning.memory_search.algorithm import SearchOptions
+from localmotion.planning.memory_search.algorithm import SearchOptions
 
 
 def test_builtin_options_load_in_a_fresh_cpu_process():
@@ -15,8 +15,8 @@ def test_builtin_options_load_in_a_fresh_cpu_process():
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             "import json, sys; "
-            "from shadowspill.planning.memory_search.algorithm import SearchOptions; "
-            "name = 'shadowspill.planning.memory_search.algorithms.pressurefit'; "
+            "from localmotion.planning.memory_search.algorithm import SearchOptions; "
+            "name = 'localmotion.planning.memory_search.algorithms.pressurefit'; "
             "assert name not in sys.modules; "
             "value = json.loads(sys.argv[1]); "
             "assert SearchOptions.from_dict(value, 'search').to_dict() == value; "

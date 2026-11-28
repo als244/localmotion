@@ -9,12 +9,12 @@ from client_tests.test_training_config import resolved
 from engine_tests.server.test_artifacts import store
 from engine_tests.server.test_jobs import configured, until
 from engine_tests.server.test_storage import IDENTITY
-from shadowspill.server.records.artifact_index import storage_key
-from shadowspill.server.startup.records import CreationRecord, load_creation
-from shadowspill_client.protocol.codec import MAX_METADATA_BYTES
-from shadowspill_client.protocol.creation import TrainingCreation
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.runs import RunInfo
+from localmotion.server.records.artifact_index import storage_key
+from localmotion.server.startup.records import CreationRecord, load_creation
+from localmotion_client.protocol.codec import MAX_METADATA_BYTES
+from localmotion_client.protocol.creation import TrainingCreation
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.runs import RunInfo
 
 
 def info(record):

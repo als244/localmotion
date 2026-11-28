@@ -7,32 +7,32 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE, config
-from qualification.reference.python.pressurefit import (
-    pressurefit as reference_pressurefit,
-)
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
+    LocalMotionProgram,
     MemoryActionKind,
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search import GenericPlanningOptions
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.simulator import simulate
+from localmotion.simulator import simulate
+from qualification.reference.python.pressurefit import (
+    pressurefit as reference_pressurefit,
+)
 
 
 @pytest.mark.parametrize("rule", ["latest-safe", "packed-fifo", "packed-fit"])
 def test_same_trigger_fetches_follow_consumer_order_and_avoid_exposed_stall(rule):
     # Alias order opposes consumption order, as it does for gradients
     # produced in ascending microbatch order and consumed in reverse.
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec("later", "cuda_0", 61),

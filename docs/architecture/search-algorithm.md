@@ -77,7 +77,7 @@ Refuse a machine no schedule can fit, without searching.
 
 | argument | type | meaning |
 |---|---|---|
-| `program` | `ShadowSpillProgram` | The work, alternatives still open |
+| `program` | `LocalMotionProgram` | The work, alternatives still open |
 | `initial_residency` | `tuple[ResidencySpec, ...]` | Where each alias group starts |
 | `final_residency` | `tuple[ResidencySpec, ...]` | Where each alias group must end |
 | `config` | `SimulationConfig` | The machine: capacities and bandwidths |
@@ -98,7 +98,7 @@ Answer with a schedule.
 
 | argument | type | meaning |
 |---|---|---|
-| `program` | `ShadowSpillProgram` | The work, alternatives still open |
+| `program` | `LocalMotionProgram` | The work, alternatives still open |
 | `initial_residency` | `tuple[ResidencySpec, ...]` | Where each alias group starts |
 | `final_residency` | `tuple[ResidencySpec, ...]` | Where each alias group must end |
 | `config` | `SimulationConfig` | The machine the plan is priced against |
@@ -166,7 +166,7 @@ request instead of silently omitting the recording.
 | `minimum_object_bytes_evict_eligible` | `1 << 20` | Objects below this stay resident from first to last access |
 
 The shipped search's own options are `PressureFitOptions`, from
-`shadowspill.planning.memory_search.algorithms.pressurefit`; its defaults are on
+`localmotion.planning.memory_search.algorithms.pressurefit`; its defaults are on
 [its page](pressurefit.md).
 
 ## Your options record
@@ -203,7 +203,7 @@ simulator:
 from dataclasses import dataclass
 from typing import ClassVar
 
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     GenericPlanningOptions,
     OptionRecord,
     SearchAlgorithm,
@@ -255,7 +255,7 @@ plan = plan_program(
 
 `preflight` is left out, so `validate_schedule_feasibility` gets the inherited
 one, which says nothing. Nothing in that file imports from inside
-`shadowspill.planning.memory_search.algorithms.pressurefit`, and nothing is
+`localmotion.planning.memory_search.algorithms.pressurefit`, and nothing is
 registered. The planner keys the answer under `"first_fit"`, records
 `FirstFitOptions` beside it, and holds the result to any incumbent exactly
 as it would PressureFit's.

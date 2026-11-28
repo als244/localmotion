@@ -2,44 +2,44 @@
 #include "internal.h"
 #include "../trace.h"
 
-int shadowspill_candidate_simulate_schedule(
-    const ShadowSpillPressureFitProblem *problem,
-    const ShadowSpillIndexedSchedule *schedule,
+int localmotion_candidate_simulate_schedule(
+    const LocalMotionPressureFitProblem *problem,
+    const LocalMotionIndexedSchedule *schedule,
     SimulationWorkspace *workspace,
-    ShadowSpillCandidateAdmissionWorkspace *admission_workspace,
-    ShadowSpillCapacityViolation *first_violation,
-    ShadowSpillSimulationResult *result,
-    ShadowSpillStatus *admission_status,
-    ShadowSpillAdmissionReplayResult *admission_result
+    LocalMotionCandidateAdmissionWorkspace *admission_workspace,
+    LocalMotionCapacityViolation *first_violation,
+    LocalMotionSimulationResult *result,
+    LocalMotionStatus *admission_status,
+    LocalMotionAdmissionReplayResult *admission_result
 ) {
-    if (shadowspill_candidate_simulation_workspace_reserve_transfers(
+    if (localmotion_candidate_simulation_workspace_reserve_transfers(
             workspace,
             schedule->action_count
         ) != 0) {
         return -1;
     }
-    ShadowSpillSimulationProgram program;
-    *admission_status = SHADOWSPILL_STATUS_OK;
+    LocalMotionSimulationProgram program;
+    *admission_status = LOCALMOTION_STATUS_OK;
     memset(admission_result, 0, sizeof(*admission_result));
     if (problem->context.admission == NULL) {
-        shadowspill_bind_indexed_schedule(problem->context.simulation, schedule, &program);
+        localmotion_bind_indexed_schedule(problem->context.simulation, schedule, &program);
     } else {
-        *admission_status = shadowspill_admit_indexed_schedule(
+        *admission_status = localmotion_admit_indexed_schedule(
             &problem->context,
             schedule,
             admission_workspace,
             &program,
             admission_result
         );
-        if (*admission_status == SHADOWSPILL_STATUS_REPLAY_INFEASIBLE) {
+        if (*admission_status == LOCALMOTION_STATUS_REPLAY_INFEASIBLE) {
             memset(result, 0, sizeof(*result));
             return 0;
         }
-        if (*admission_status != SHADOWSPILL_STATUS_OK) {
+        if (*admission_status != LOCALMOTION_STATUS_OK) {
             return -1;
         }
     }
-    *result = (ShadowSpillSimulationResult){
+    *result = (LocalMotionSimulationResult){
         .task_intervals = workspace->tasks,
         .task_interval_capacity = workspace->task_capacity,
         .transfer_intervals = workspace->transfers,
@@ -51,20 +51,20 @@ int shadowspill_candidate_simulate_schedule(
         .capacity_violations = first_violation,
         .capacity_violation_capacity = 1U,
     };
-    (void)shadowspill_simulate(&program, result);
+    (void)localmotion_simulate(&program, result);
     return 0;
 }
 
 
 /* Grow the placement buffers to hold one plan's operations and leases. */
-int shadowspill_candidate_place_plan(
-    const ShadowSpillPressureFitProblem *problem,
+int localmotion_candidate_place_plan(
+    const LocalMotionPressureFitProblem *problem,
     CandidateWorkspace *workspace,
-    const ShadowSpillSimulationResult *simulation,
+    const LocalMotionSimulationResult *simulation,
     uint64_t *required_bytes
 ) {
-    const ShadowSpillIndexedSchedule *schedule = &workspace->schedule.value;
-    const ShadowSpillAdmissionFacts *admission = problem->context.placement;
+    const LocalMotionIndexedSchedule *schedule = &workspace->schedule.value;
+    const LocalMotionAdmissionFacts *admission = problem->context.placement;
     if (admission == NULL) {
         return -1;
     }
@@ -79,15 +79,15 @@ int shadowspill_candidate_place_plan(
     }
     uint64_t operation_capacity = 0U;
     uint64_t lease_capacity = 0U;
-    ShadowSpillStatus bounds_status = shadowspill_admission_operation_bounds(
+    LocalMotionStatus bounds_status = localmotion_admission_operation_bounds(
         problem->context.simulation, admission, schedule,
         &operation_capacity, &lease_capacity
     );
-    if (bounds_status != SHADOWSPILL_STATUS_OK) {
+    if (bounds_status != LOCALMOTION_STATUS_OK) {
         return -1;
     }
     PlacementWorkspace *place = &workspace->placement;
-    if (shadowspill_candidate_placement_reserve(
+    if (localmotion_candidate_placement_reserve(
             place, operation_capacity, lease_capacity,
             problem->residency->alias_count,
             /* Flattened allocation steps, which is where the topology ends --
@@ -96,7 +96,7 @@ int shadowspill_candidate_place_plan(
         ) != 0) {
         return -1;
     }
-    place->operations = (ShadowSpillAdmissionOperations){
+    place->operations = (LocalMotionAdmissionOperations){
         .lease_ids = place->lease_ids,
         .dependency_ids = place->dependency_ids,
         .bytes = place->bytes,
@@ -117,31 +117,31 @@ int shadowspill_candidate_place_plan(
      * into it again at the cost of one walk over the schedule and no
      * allocation. A problem placed with other facts than it admits with, or
      * without admission at all, builds into a transient workspace. */
-    const ShadowSpillAdmissionFacts *admitted = problem->context.admission;
+    const LocalMotionAdmissionFacts *admitted = problem->context.admission;
     const int reusable = admitted != NULL &&
         workspace->admission.active_alias_leases != NULL &&
         admitted->allocation_slot_count == admission->allocation_slot_count;
-    ShadowSpillStatus operations_status = reusable
-        ? shadowspill_build_admission_operations_reusing(
+    LocalMotionStatus operations_status = reusable
+        ? localmotion_build_admission_operations_reusing(
               problem->context.simulation, admission, schedule,
               &workspace->admission, &place->operations
           )
-        : shadowspill_build_admission_operations(
+        : localmotion_build_admission_operations(
               problem->context.simulation, admission, schedule, &place->operations
           );
-    if (operations_status != SHADOWSPILL_STATUS_OK) {
+    if (operations_status != LOCALMOTION_STATUS_OK) {
         return -1;
     }
     /* Aliases the plan leaves resident on the device hold their lease past the
      * step, so placement has to keep room for them. */
     uint32_t dynamic_count = 0U;
     for (uint32_t index = 0U; index < schedule->final_count; ++index) {
-        if (schedule->final_locations[index] == SHADOWSPILL_MEMORY_DEVICE) {
+        if (schedule->final_locations[index] == LOCALMOTION_MEMORY_DEVICE) {
             place->dynamic_aliases[dynamic_count++] = schedule->final_aliases[index];
         }
     }
-    ShadowSpillLeaseLifetimeProblem lifetime_problem = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    LocalMotionLeaseLifetimeProblem lifetime_problem = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .operations = &place->operations,
         .admission = admission,
         .schedule = schedule,
@@ -153,15 +153,15 @@ int shadowspill_candidate_place_plan(
         .dynamic_aliases = place->dynamic_aliases,
         .dynamic_alias_count = dynamic_count,
     };
-    ShadowSpillLeaseLifetimeResult lifetime_result = {
+    LocalMotionLeaseLifetimeResult lifetime_result = {
         .lifetimes = place->lifetimes,
         .identities = place->identities,
         .allocation_step_leases = place->allocation_step_leases,
         .alias_leases = place->alias_leases,
     };
-    ShadowSpillStatus lifetime_status =
-        shadowspill_build_lease_lifetimes(&lifetime_problem, &lifetime_result);
-    if (lifetime_status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus lifetime_status =
+        localmotion_build_lease_lifetimes(&lifetime_problem, &lifetime_result);
+    if (lifetime_status != LOCALMOTION_STATUS_OK) {
         return -1;
     }
     /* Fixed leases occupy the prefix, so placement runs on it without a copy.
@@ -171,28 +171,28 @@ int shadowspill_candidate_place_plan(
     for (uint64_t lease = 0U; lease < lifetime_result.fixed_count; ++lease) {
         const uint32_t alias = place->identities[lease].alias;
         place->excluded[lease] = eligible != NULL &&
-            alias != SHADOWSPILL_PLANNER_NO_INDEX && eligible[alias] == 0U;
+            alias != LOCALMOTION_PLANNER_NO_INDEX && eligible[alias] == 0U;
     }
-    ShadowSpillPlacementProblem placement_problem = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    LocalMotionPlacementProblem placement_problem = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .lifetime_count = (uint32_t)lifetime_result.fixed_count,
         .lifetimes = place->lifetimes,
         .excluded = place->excluded,
     };
-    ShadowSpillPlacementResult placement_result = {
+    LocalMotionPlacementResult placement_result = {
         .required_bytes = 0U,
         .offsets = place->offsets,
     };
-    ShadowSpillStatus place_status =
-        shadowspill_place_lifetimes(&placement_problem, &placement_result);
-    if (place_status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus place_status =
+        localmotion_place_lifetimes(&placement_problem, &placement_result);
+    if (place_status != LOCALMOTION_STATUS_OK) {
         return -1;
     }
     /* The lease whose end is the extent: the placer's span is the largest
      * offset plus size over the leases it placed, so one of them ends there. */
     place->placed_count = lifetime_result.fixed_count;
     place->extent_bytes = placement_result.required_bytes;
-    place->extent_lease = SHADOWSPILL_ADMISSION_NO_LEASE;
+    place->extent_lease = LOCALMOTION_ADMISSION_NO_LEASE;
     for (uint64_t lease = 0U; lease < lifetime_result.fixed_count; ++lease) {
         if (place->excluded[lease] == 0U &&
             place->offsets[lease] + place->lifetimes[lease].bytes ==
@@ -207,7 +207,7 @@ int shadowspill_candidate_place_plan(
     uint64_t extent = placement_result.required_bytes;
     for (uint64_t lease = 0U; lease < lifetime_result.fixed_count; ++lease) {
         if (place->excluded[lease] != 0U &&
-            shadowspill_resident_home(
+            localmotion_resident_home(
                 &extent,
                 place->lifetimes[lease].bytes,
                 place->lifetimes[lease].alignment,
@@ -237,13 +237,13 @@ int shadowspill_candidate_place_plan(
     return 0;
 }
 
-int shadowspill_candidate_record_fetch_constraint(
+int localmotion_candidate_record_fetch_constraint(
     CandidateWorkspace *workspace,
-    ShadowSpillFetchTriggerConstraint incoming
+    LocalMotionFetchTriggerConstraint incoming
 ) {
     for (uint32_t index = 0U; index < workspace->fetch_constraint_count;
          ++index) {
-        ShadowSpillFetchTriggerConstraint *current =
+        LocalMotionFetchTriggerConstraint *current =
             &workspace->fetch_constraints[index];
         if (current->alias != incoming.alias ||
             current->consumer_task != incoming.consumer_task) {
@@ -270,7 +270,7 @@ int shadowspill_candidate_record_fetch_constraint(
         if (capacity < workspace->fetch_constraint_capacity) {
             return -1;
         }
-        ShadowSpillFetchTriggerConstraint *constraints = realloc(
+        LocalMotionFetchTriggerConstraint *constraints = realloc(
             workspace->fetch_constraints,
             (size_t)capacity * sizeof(*constraints)
         );
@@ -286,20 +286,20 @@ int shadowspill_candidate_record_fetch_constraint(
 }
 
 
-void shadowspill_candidate_residency_options(
+void localmotion_candidate_residency_options(
     CandidateWorkspace *workspace,
     uint8_t strategy,
-    ShadowSpillPressureFitResidencyOptions *options
+    LocalMotionPressureFitResidencyOptions *options
 ) {
-    *options = (ShadowSpillPressureFitResidencyOptions){
+    *options = (LocalMotionPressureFitResidencyOptions){
         .minimize_transfer =
-            strategy == SHADOWSPILL_PRESSUREFIT_RESIDENCY_HEADROOM_TRANSFER ||
-                strategy == SHADOWSPILL_PRESSUREFIT_RESIDENCY_TIGHT_TRANSFER
+            strategy == LOCALMOTION_PRESSUREFIT_RESIDENCY_HEADROOM_TRANSFER ||
+                strategy == LOCALMOTION_PRESSUREFIT_RESIDENCY_TIGHT_TRANSFER
             ? 1U
             : 0U,
         .fetch_headroom =
-            strategy == SHADOWSPILL_PRESSUREFIT_RESIDENCY_HEADROOM_STALL ||
-                strategy == SHADOWSPILL_PRESSUREFIT_RESIDENCY_HEADROOM_TRANSFER
+            strategy == LOCALMOTION_PRESSUREFIT_RESIDENCY_HEADROOM_STALL ||
+                strategy == LOCALMOTION_PRESSUREFIT_RESIDENCY_HEADROOM_TRANSFER
             ? 1U
             : 0U,
         .seed = workspace->seed,
@@ -307,14 +307,14 @@ void shadowspill_candidate_residency_options(
     };
 }
 
-static ShadowSpillStatus reduce(
-    const ShadowSpillPressureFitProblem *problem,
+static LocalMotionStatus reduce(
+    const LocalMotionPressureFitProblem *problem,
     CandidateWorkspace *workspace,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillResidency *residency,
-    ShadowSpillPressureFitResidencyResult *result
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionResidency *residency,
+    LocalMotionPressureFitResidencyResult *result
 ) {
-    *result = (ShadowSpillPressureFitResidencyResult){
+    *result = (LocalMotionPressureFitResidencyResult){
         .residency = residency,
         .trace = workspace->trace,
         /* Records what this reduction gives up, when anyone is recording.
@@ -327,10 +327,10 @@ static ShadowSpillStatus reduce(
         .cut_capacity =
             workspace->cut_scratch_capacity - workspace->cut_scratch_count,
     };
-    const ShadowSpillStatus reduced = workspace->trace == NULL
-        ? shadowspill_pressurefit_reduce_residency_reusing(
+    const LocalMotionStatus reduced = workspace->trace == NULL
+        ? localmotion_pressurefit_reduce_residency_reusing(
             problem->residency, options, result, workspace->residency_workspace)
-        : shadowspill_candidate_trace_reduce(
+        : localmotion_candidate_trace_reduce(
             problem->residency, options, result, workspace->residency_workspace);
     workspace->cut_scratch_count += result->cut_count;
     return reduced;
@@ -343,17 +343,17 @@ static ShadowSpillStatus reduce(
  * was a strategy's base residency across its rule variants -- half a percent
  * of reductions when measured, against a residency retained per visited
  * residency. The fingerprint is what other stages key on. */
-ShadowSpillStatus shadowspill_candidate_reduce_residency(
-    const ShadowSpillPressureFitProblem *problem,
+LocalMotionStatus localmotion_candidate_reduce_residency(
+    const LocalMotionPressureFitProblem *problem,
     CandidateWorkspace *workspace,
-    const ShadowSpillPressureFitResidencyOptions *options,
+    const LocalMotionPressureFitResidencyOptions *options,
     uint8_t strategy,
-    ShadowSpillResidency *residency,
-    ShadowSpillPressureFitResidencyResult *result
+    LocalMotionResidency *residency,
+    LocalMotionPressureFitResidencyResult *result
 ) {
     (void)strategy;
-    ShadowSpillPressureFitResidencyResult computed;
-    ShadowSpillStatus status = reduce(
+    LocalMotionPressureFitResidencyResult computed;
+    LocalMotionStatus status = reduce(
         problem,
         workspace,
         options,
@@ -361,14 +361,14 @@ ShadowSpillStatus shadowspill_candidate_reduce_residency(
         &computed
     );
     workspace->current_residency = (Fingerprint){
-        .low = shadowspill_residency_hash(
+        .low = localmotion_residency_hash(
             residency, UINT64_C(1469598103934665603), UINT64_C(1099511628211)
         ),
-        .high = shadowspill_residency_hash(
+        .high = localmotion_residency_hash(
             residency, UINT64_C(1099511628211), UINT64_C(0x9E3779B97F4A7C15)
         ),
     };
-    *result = (ShadowSpillPressureFitResidencyResult){
+    *result = (LocalMotionPressureFitResidencyResult){
         .status = (uint32_t)status,
         .error_device = computed.error_device,
         .error_boundary = computed.error_boundary,

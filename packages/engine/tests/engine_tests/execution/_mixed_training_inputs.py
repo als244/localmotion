@@ -8,8 +8,8 @@ import torch
 from engine_tests.execution._cold import forbid_preparation
 
 forbid_preparation()
-from shadowspill import Executor, Plan  # noqa: E402
-from shadowspill.training.observations import StepObservations  # noqa: E402
+from localmotion import Executor, Plan  # noqa: E402
+from localmotion.training.observations import StepObservations  # noqa: E402
 
 directory = Path(sys.argv[1])
 oracle = torch.load(directory / "oracle.pt", weights_only=True)
@@ -33,7 +33,7 @@ def snapshot(executor):
     return values
 
 
-with Executor(Plan.load(directory / "plan.ssp"), parameter_norms=True) as executor:
+with Executor(Plan.load(directory / "plan.lmp"), parameter_norms=True) as executor:
     executor.initialize(fill, chunk_bytes=20)
     actual = snapshot(executor)
     for name, value in oracle["initial"].items():
@@ -79,5 +79,5 @@ with Executor(Plan.load(directory / "plan.ssp"), parameter_norms=True) as execut
     for result, expected in zip(retained, oracle["expected"], strict=True):
         torch.testing.assert_close(result.metrics, expected["metrics"])
         torch.testing.assert_close(result.parameter_metrics, expected["norms"])
-assert "shadowspill.build" not in sys.modules
+assert "localmotion.build" not in sys.modules
 print("Qualified mixed-input Executor")

@@ -13,16 +13,16 @@ from engine_tests.server.test_request_records import store as records_store
 from engine_tests.server.test_service_client import address
 from engine_tests.training.test_prepared_requests import family
 from engine_tests.training.test_worker_checkpoints import running
-from shadowspill.server.http import RunAccess
-from shadowspill.server.startup.checkpoint import CheckpointResolver
-from shadowspill.training.session.controller import RunController
-from shadowspill.training.session.prepared import PreparedRequests
-from shadowspill.training.session.state import OperationState
-from shadowspill_client import ServiceClient, TrainingClient
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.checkpoints import CheckpointHandle
-from shadowspill_client.protocol.codec import decode
-from shadowspill_client.protocol.runs import RunInfo
+from localmotion.server.http import RunAccess
+from localmotion.server.startup.checkpoint import CheckpointResolver
+from localmotion.training.session.controller import RunController
+from localmotion.training.session.prepared import PreparedRequests
+from localmotion.training.session.state import OperationState
+from localmotion_client import ServiceClient, TrainingClient
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.checkpoints import CheckpointHandle
+from localmotion_client.protocol.codec import decode
+from localmotion_client.protocol.runs import RunInfo
 
 
 @contextmanager
@@ -137,7 +137,7 @@ def test_public_save_freezes_metadata_orders_close_and_downloads_after_worker_ex
         destination = saved.download(tmp_path / "copy").result(10)
         assert decode((destination / "manifest.json").read_bytes()) == manifest
         for row in manifest.ranks:
-            with (destination / "ranks" / f"rank-{row.rank:05d}.ssp").open(
+            with (destination / "ranks" / f"rank-{row.rank:05d}.lmp").open(
                 "rb"
             ) as source:
                 assert (

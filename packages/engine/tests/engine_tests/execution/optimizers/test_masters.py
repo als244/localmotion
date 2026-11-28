@@ -5,7 +5,7 @@ import torch
 from torch import nn
 
 from engine_tests.execution.helpers import run_worker, save_plan
-from shadowspill import build_step
+from localmotion import build_step
 
 
 def objective(model, x):

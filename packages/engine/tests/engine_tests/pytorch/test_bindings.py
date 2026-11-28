@@ -2,7 +2,7 @@
 
 import weakref
 
-from shadowspill.pytorch.bindings import occupants
+from localmotion.pytorch.bindings import occupants
 
 
 class _Referent:

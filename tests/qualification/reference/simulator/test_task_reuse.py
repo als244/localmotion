@@ -4,12 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from qualification.reference.python.simulator import (
-    simulate_python as reference_simulate,
-)
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -18,22 +16,24 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.simulator import (
+from localmotion.simulator import (
     MemoryReuseDependency,
     SimulationAdmission,
     SimulationConfig,
     simulate,
+)
+from qualification.reference.python.simulator import (
+    simulate_python as reference_simulate,
 )
 
 
 def _fixture(duration):
     compute = ResourceSpec("gpu", ResourceKind.COMPUTE)
     comm = ResourceSpec("gpu", ResourceKind.COMMUNICATION)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("gpu"),),
         alias_groups=(AliasGroupSpec("fetched", "gpu", 16),),
         objects=(ObjectSpec("input", "fetched", 0, 16),),

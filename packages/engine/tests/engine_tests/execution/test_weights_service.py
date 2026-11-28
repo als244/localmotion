@@ -5,7 +5,7 @@ import pytest
 
 from engine_tests.checkpoint.test_conversion import WEIGHT, HostRank, family
 from engine_tests.execution._weights_service_client import read_weights
-from shadowspill.checkpoint import write_weights
+from localmotion.checkpoint import write_weights
 
 
 @pytest.mark.parametrize("representation", ["master", "compute"])
@@ -16,7 +16,7 @@ def test_numpy_inference_decoder_preserves_tied_weights_and_exact_frozen_base(
     state = family(1, 0, frozen=frozen)[0]
     worker = HostRank(state, initialize=True)
     (tmp_path / "ranks").mkdir()
-    with (tmp_path / "ranks/rank-00000.ssp").open("wb") as stream:
+    with (tmp_path / "ranks/rank-00000.lmp").open("wb") as stream:
         write_weights(
             worker,
             stream,

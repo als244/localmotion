@@ -20,16 +20,16 @@ from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.precision import low_precision_dtype
-from shadowspill.build.compilation import compile_task
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.gradients import (
+from localmotion.build.compilation import compile_task
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.gradients import (
     accumulate_gradient_outputs,
     cast_gradient_outputs,
 )
-from shadowspill.pytorch.executable import restore_executable
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.pytorch.executable import restore_executable
+from localmotion.task.inputs import TaskInputRole
 
 
 def _backward(
@@ -287,9 +287,9 @@ def test_a_multiply_adds_the_gradient_it_computes_into_the_running_one(
     nodes = list(accumulating.graph_module.graph.nodes)
     weight, bias = (_output(accumulating).args[0][leaf] for leaf in leaves)
     assert weight.op == "placeholder"
-    assert weight.name.startswith("shadowspill_prior_grad_")
+    assert weight.name.startswith("localmotion_prior_grad_")
     assert [node.target for node in nodes].count(
-        torch.ops.shadowspill.accumulate_matmul_.default
+        torch.ops.localmotion.accumulate_matmul_.default
     ) == 1
     assert not {torch.ops.aten.mm.default, torch.ops.aten.mm.dtype} & {
         node.target for node in nodes
@@ -311,11 +311,11 @@ def test_a_bf16_running_gradient_is_added_after_the_multiply_unless_fused() -> N
         backward, leaves, fuse_narrow_gradient_accumulation=False
     )
 
-    assert torch.ops.shadowspill.accumulate_matmul_.default in {
+    assert torch.ops.localmotion.accumulate_matmul_.default in {
         node.target for node in fused.graph_module.graph.nodes
     }
     targets = {node.target for node in accumulating.graph_module.graph.nodes}
-    assert torch.ops.shadowspill.accumulate_matmul_.default not in targets
+    assert torch.ops.localmotion.accumulate_matmul_.default not in targets
     assert all(
         _output(accumulating).args[0][leaf].target is torch.ops.aten.add_.Tensor
         for leaf in leaves
@@ -386,7 +386,7 @@ def test_a_batched_multiply_adds_through_the_moves_it_leaves_by() -> None:
         lambda w, x: torch.bmm(x, w).permute(1, 0, 2), (weight, values)
     )
     accumulating = accumulate_gradient_outputs(backward, leaves)
-    assert torch.ops.shadowspill.accumulate_matmul_.default in {
+    assert torch.ops.localmotion.accumulate_matmul_.default in {
         node.target for node in accumulating.graph_module.graph.nodes
     }
 
@@ -448,7 +448,7 @@ def test_without_fusion_a_bf16_step_accumulates_as_adding_after_does() -> None:
         assert torch.equal(total[leaf], expected[index])
 
 
-@torch.library.custom_op("shadowspill_tests::scale", mutates_args=())
+@torch.library.custom_op("localmotion_tests::scale", mutates_args=())
 def _scale(x: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
     return x * weight
 
@@ -459,7 +459,7 @@ def _scale_fake(x: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
     return torch.empty_like(x)
 
 
-@torch.library.custom_op("shadowspill_tests::scale_vjp", mutates_args=())
+@torch.library.custom_op("localmotion_tests::scale_vjp", mutates_args=())
 def _scale_vjp(
     grad: torch.Tensor, x: torch.Tensor, weight: torch.Tensor
 ) -> tuple[torch.Tensor, torch.Tensor]:

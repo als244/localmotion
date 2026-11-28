@@ -17,18 +17,18 @@ def compilation_finished(**event):
 
 triton.knobs.compilation.listener = compilation_finished
 forbid_preparation()
-from shadowspill import (  # noqa: E402
+from localmotion import (  # noqa: E402
     Executor,
     Plan,
     load_checkpoint,
     save_checkpoint,
 )
-from shadowspill.planning.shared import shared_memory  # noqa: E402
-from shadowspill.runtime.occupancy import plan_slices  # noqa: E402
+from localmotion.planning.shared import shared_memory  # noqa: E402
+from localmotion.runtime.occupancy import plan_slices  # noqa: E402
 
 directory = Path(sys.argv[1])
 plan, evaluation = (
-    Plan.load(directory / f"{name}.ssp") for name in ("training", "evaluation")
+    Plan.load(directory / f"{name}.lmp") for name in ("training", "evaluation")
 )
 oracle = torch.load(directory / "oracle.pt", weights_only=True)
 
@@ -115,7 +115,7 @@ for index in range(4):
         atol=0.03,
     )
     if index == 0:
-        checkpoint = directory / "checkpoint.ssp"
+        checkpoint = directory / "checkpoint.lmp"
         save_checkpoint(executor, checkpoint, chunk_bytes=40)
         saved = snapshot(executor)
         executor.initialize(lambda request, chunk: chunk.zero_(), restore=True)

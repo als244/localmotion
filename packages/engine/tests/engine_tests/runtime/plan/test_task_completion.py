@@ -1,40 +1,40 @@
 """A fixed arena must retain communication-completion proofs across lanes."""
 
 from engine_tests.runtime.plan.test_fixed_layout import _selected
-from shadowspill.ir import (
+from localmotion.ir import (
     DeviceSpec,
+    LocalMotionProgram,
     MemorySchedule,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     TaskAdmissionSpec,
     TaskAllocationStep,
     TaskAllocationStepKind,
 )
-from shadowspill.planning.memory_search.admission.indexing import (
+from localmotion.planning.memory_search.admission.indexing import (
     encode_schedule,
     evaluate_schedule_admission,
     index_admission_facts,
 )
-from shadowspill.planning.memory_search.admission.layout import (
+from localmotion.planning.memory_search.admission.layout import (
     build_fixed_layout_admission,
 )
-from shadowspill.runtime.admission_capi import NO_ID
-from shadowspill.runtime.fixed_layout import RuntimePlacementKind
-from shadowspill.runtime.plan.layout import project_runtime_fixed_layout
-from shadowspill.simulator import SimulationConfig
-from shadowspill.simulator.indexing import index_simulation_template
+from localmotion.runtime.admission_capi import NO_ID
+from localmotion.runtime.fixed_layout import RuntimePlacementKind
+from localmotion.runtime.plan.layout import project_runtime_fixed_layout
+from localmotion.simulator import SimulationConfig
+from localmotion.simulator.indexing import index_simulation_template
 
 
 def test_fixed_arena_preserves_task_reuse_and_data_completion():
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
     communication = ResourceSpec("cuda_0", ResourceKind.COMMUNICATION)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(),
         objects=(),

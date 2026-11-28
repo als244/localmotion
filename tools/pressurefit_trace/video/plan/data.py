@@ -13,14 +13,14 @@ from pathlib import Path
 
 import numpy as np
 
-from shadowspill.diagnostics.occupancy import (
+from localmotion.diagnostics.occupancy import (
     ROLE_PRIORITY,
     WORKSPACE,
     Occupancy,
     attribute,
     placement_rows,
 )
-from shadowspill.planning.memory_search.annotated_plan import AnnotatedProgramPlan
+from localmotion.planning.memory_search.annotated_plan import AnnotatedProgramPlan
 from tools.pressurefit_trace.data import annotate_recompute, short_task
 
 from .waits import TaskWaits
@@ -360,7 +360,7 @@ class PlanData:
 
     def summary(self):
         return {
-            "schema": "shadowspill.plan_video/v1",
+            "schema": "localmotion.plan_video/v1",
             "source": self.source,
             "program_digest": self.program_digest,
             "schedule_digest": self.schedule_digest,

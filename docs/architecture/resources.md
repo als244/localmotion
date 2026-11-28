@@ -6,7 +6,7 @@ It is generic: lookup tables, communication buffers and other provider-owned
 resources use the same description. Ordinary models do not need this argument.
 
 ```python
-from shadowspill import Resource, build_step
+from localmotion import Resource, build_step
 
 program = build_step(
     model, optimizer=optimizer, objective=objective,
@@ -37,7 +37,7 @@ def initialize(*, name, device, groups, options):
 
 The provider owns its internal implementation and must clean up partial factory
 failures. Its operator completion on the calling stream must cover private-stream
-work and buffer use. ShadowSpill does not schedule those private streams. Backend
+work and buffer use. LocalMotion does not schedule those private streams. Backend
 setup must reproduce the saved task implementation without choosing new kernels.
 
 Build, profiling and execution each recreate resources for their own lifetime.

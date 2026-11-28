@@ -6,10 +6,10 @@ from functools import partial
 import mlops
 import torch
 
-from shadowspill import Parallelism
-from shadowspill_workloads.models.shared.glm.initialization.loader import Initialize
-from shadowspill_workloads.models.shared.glm.partitioning import GLMStages
-from shadowspill_workloads.providers import operator_preparations
+from localmotion import Parallelism
+from localmotion_workloads.models.shared.glm.initialization.loader import Initialize
+from localmotion_workloads.models.shared.glm.partitioning import GLMStages
+from localmotion_workloads.providers import operator_preparations
 from workload_tests.cases.precision import Precision
 
 from .inputs import candidates

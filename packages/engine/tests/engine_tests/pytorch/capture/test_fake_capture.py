@@ -5,8 +5,8 @@ import torch
 import torch.nn as nn
 from torch._subclasses.fake_tensor import FakeTensor, FakeTensorMode
 
-from shadowspill.pytorch import TensorSpec
-from shadowspill.pytorch.capture.fake import fake_device_inputs, fake_device_model
+from localmotion.pytorch import TensorSpec
+from localmotion.pytorch.capture.fake import fake_device_inputs, fake_device_model
 
 
 class _AliasedModule(nn.Module):

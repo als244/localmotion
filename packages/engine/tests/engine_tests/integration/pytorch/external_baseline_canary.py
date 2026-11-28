@@ -5,11 +5,11 @@ import json
 import sys
 from pathlib import Path
 
-from shadowspill.memory import DevicePool, PinnedHostPool, TransferRoute
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.runtime import Runtime
-from shadowspill.runtime.abi import AdapterStatistics
-from shadowspill.runtime.budget import check_physical_budget
+from localmotion.memory import DevicePool, PinnedHostPool, TransferRoute
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.runtime import Runtime
+from localmotion.runtime.abi import AdapterStatistics
+from localmotion.runtime.budget import check_physical_budget
 
 
 def main():
@@ -56,7 +56,7 @@ def main():
         check_physical_budget(installed)
         statistics = AdapterStatistics()
         assert (
-            installed.library.shadowspill_pytorch_allocator_statistics(
+            installed.library.localmotion_pytorch_allocator_statistics(
                 ctypes.byref(statistics)
             )
             == 0

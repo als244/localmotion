@@ -11,18 +11,18 @@ from engine_tests.checkpoint.test_conversion import WEIGHT, HostRank, family
 from engine_tests.checkpoint.test_exports import decode
 from engine_tests.checkpoint.test_state import plan
 from engine_tests.execution.test_shard_initialization import fixture
-from shadowspill.checkpoint import write_checkpoint, write_weights
-from shadowspill.checkpoint.compatibility import describe_family, require_compatible
-from shadowspill.checkpoint.staging import staging_bytes
-from shadowspill.checkpoint.state import PlanState
-from shadowspill.checkpoint.weights_conversion import convert_weights, weights_tensors
-from shadowspill.ir import AliasGroupSpec, TransferPhase, TransferSpec
+from localmotion.checkpoint import write_checkpoint, write_weights
+from localmotion.checkpoint.compatibility import describe_family, require_compatible
+from localmotion.checkpoint.staging import staging_bytes
+from localmotion.checkpoint.state import PlanState
+from localmotion.checkpoint.weights_conversion import convert_weights, weights_tensors
+from localmotion.ir import AliasGroupSpec, TransferPhase, TransferSpec
 
 
 def saved(tmp_path, states, *, weights="master", frozen_state_id=None):
     result = []
     for state in states:
-        path = tmp_path / f"source-{state.logical_rank}.ssp"
+        path = tmp_path / f"source-{state.logical_rank}.lmp"
         with path.open("wb") as stream:
             write_weights(
                 HostRank(state, initialize=True),
@@ -172,7 +172,7 @@ def test_bounded_weight_transfer_preserves_selected_precision_and_every_target_c
                 sink = io.BytesIO()
                 write_weights(rank, sink, chunk_bytes=17)
                 manifest, _ = decode(sink.getvalue())
-                assert manifest["format"] == "shadowspill.weights"
+                assert manifest["format"] == "localmotion.weights"
             assert converted.source_metadata["origin_update"] == 17
     assert not list(tmp_path.glob(".checkpoint-conversion-*"))
     assert before == [
@@ -211,7 +211,7 @@ def test_model_incompatibility_fails_before_any_source_or_staging_opens(
     with (
         pytest.raises(ValueError, match=match),
         convert_weights(
-            [(family(1, 0)[0], tmp_path / "absent.ssp")],
+            [(family(1, 0)[0], tmp_path / "absent.lmp")],
             targets,
             tmp_path,
             scratch_bytes=128,
@@ -278,7 +278,7 @@ def test_omitted_base_cannot_change_when_target_training_selection_changes(tmp_p
     with (
         pytest.raises(ValueError, match="omitted frozen-base inventory"),
         convert_weights(
-            [(family(1, 0, frozen=True)[0], tmp_path / "absent.ssp")],
+            [(family(1, 0, frozen=True)[0], tmp_path / "absent.lmp")],
             targets,
             tmp_path,
             scratch_bytes=128,
@@ -332,8 +332,8 @@ def test_failures_never_publish_or_leave_unowned_staging(tmp_path, fault):
             raise RuntimeError("publisher failed")
         pytest.fail("invalid weights were published")
     assert sorted(path.name for path in tmp_path.iterdir()) == [
-        "source-0.ssp",
-        "source-1.ssp",
+        "source-0.lmp",
+        "source-1.lmp",
     ]
 
 
@@ -447,7 +447,7 @@ def test_flat_shards_empty_owners_and_replicas_follow_declared_groups(
             value.copy_(
                 whole[chunk.region_offset : chunk.region_offset + value.numel()]
             )
-        path = tmp_path / f"rank-{state.logical_rank}.ssp"
+        path = tmp_path / f"rank-{state.logical_rank}.lmp"
         with path.open("wb") as stream:
             write_weights(worker, stream, chunk_bytes=17, weights=weights)
         sources.append((state, path))

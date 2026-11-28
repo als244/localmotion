@@ -4,7 +4,7 @@ import json
 from itertools import repeat
 
 from examples.training.text_data import TokenBatches
-from shadowspill_client import (
+from localmotion_client import (
     SSH,
     BatchConfig,
     LoRA,
@@ -15,8 +15,8 @@ from shadowspill_client import (
     Preparation,
     ServiceClient,
 )
-from shadowspill_client.display import CommandTable
-from shadowspill_client.text import build_candidates, text_batch_statistics
+from localmotion_client.display import CommandTable
+from localmotion_client.text import build_candidates, text_batch_statistics
 
 from ._options import arguments
 
@@ -73,7 +73,7 @@ def main():
             training.plans.report().result().download(
                 options.output / "plan.html"
             ).result()
-            training.plans.download(options.output / "plans.ssp").result()
+            training.plans.download(options.output / "plans.lmp").result()
             (options.output / "training-config.json").write_text(
                 json.dumps(training.get_config().to_dict(), indent=2) + "\n"
             )

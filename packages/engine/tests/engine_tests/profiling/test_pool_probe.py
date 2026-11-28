@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.libraries import resolve_library
-from shadowspill.memory import PinnedHostPool
-from shadowspill.profiling.pool_probe import PoolProbe
-from shadowspill.ssd import SSDPool
+from localmotion.libraries import resolve_library
+from localmotion.memory import PinnedHostPool
+from localmotion.profiling.pool_probe import PoolProbe
+from localmotion.ssd import SSDPool
 
 
 def _mock() -> Path:
-    path = resolve_library("libshadowspill_backend_mock.so")
+    path = resolve_library("liblocalmotion_backend_mock.so")
     assert path is not None
     return path
 
@@ -91,7 +91,7 @@ def test_capacity_must_not_wrap_at_the_native_boundary(value):
 
 
 def test_missing_entrypoint_does_not_open_a_session(monkeypatch):
-    from shadowspill.profiling import pool_probe
+    from localmotion.profiling import pool_probe
 
     monkeypatch.setattr(pool_probe.ct, "CDLL", lambda *_: object())
     with pytest.raises(RuntimeError, match="rebuild"):

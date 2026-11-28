@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from shadowspill.orchestration.launch.processes import worker_command
+from localmotion.orchestration.launch.processes import worker_command
 from tools._serialization import atomic_json
 
 from .process import launch
@@ -29,9 +29,9 @@ def prepare_run(args):
         *package.glob("*.py"),
         *package.glob("adapters/*.py"),
         repository
-        / "packages/engine/src/shadowspill/orchestration/launch/processes.py",
+        / "packages/engine/src/localmotion/orchestration/launch/processes.py",
         repository
-        / "packages/engine/src/shadowspill/orchestration/launch/rank_device.py",
+        / "packages/engine/src/localmotion/orchestration/launch/rank_device.py",
         package.parent / "_serialization.py",
     ]
     manifest = {

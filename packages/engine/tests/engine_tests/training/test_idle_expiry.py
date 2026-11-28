@@ -10,7 +10,7 @@ from engine_tests.server.test_jobs import until
 from engine_tests.server.test_request_records import request
 from engine_tests.training.test_controller import configured, submit
 from engine_tests.training.test_prepared_requests import upload
-from shadowspill.training.session import controller as module
+from localmotion.training.session import controller as module
 
 
 @pytest.fixture

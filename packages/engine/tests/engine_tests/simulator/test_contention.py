@@ -4,9 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -15,7 +16,6 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskOverlapCost,
     TaskProfile,
     TaskResourcePhase,
@@ -24,9 +24,9 @@ from shadowspill.ir import (
     TransferSpec,
     ValidationError,
 )
-from shadowspill.simulator import simulate
-from shadowspill.simulator.indexing.timing import interpolate_cost
-from shadowspill.simulator.model import DeviceSimulationConfig, SimulationConfig
+from localmotion.simulator import simulate
+from localmotion.simulator.indexing.timing import interpolate_cost
+from localmotion.simulator.model import DeviceSimulationConfig, SimulationConfig
 
 
 def case(
@@ -43,7 +43,7 @@ def case(
     costs = (
         (TaskOverlapCost("gather", 100, task_rate, collective_rate),) if enabled else ()
     )
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         (DeviceSpec("gpu"),),
         (
             AliasGroupSpec(
@@ -162,7 +162,7 @@ def test_distinct_communicators_can_overlap():
 
 def test_measurements_round_trip_and_change_program_identity():
     program, _, _ = case()
-    assert ShadowSpillProgram.from_json(program.to_json()) == program
+    assert LocalMotionProgram.from_json(program.to_json()) == program
     without = replace(
         program, profiles=tuple(replace(p, overlap_costs=()) for p in program.profiles)
     )

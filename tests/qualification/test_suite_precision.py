@@ -9,7 +9,7 @@ from engine_tests import precision
     "supports_bf16, expected", [(True, "bfloat16"), (False, "float16")]
 )
 def test_automatic_suite_dtype(monkeypatch, supports_bf16, expected):
-    monkeypatch.delenv("SHADOWSPILL_TEST_DTYPE", raising=False)
+    monkeypatch.delenv("LOCALMOTION_TEST_DTYPE", raising=False)
     probes = []
 
     def probe(*, allow_cpu):
@@ -22,7 +22,7 @@ def test_automatic_suite_dtype(monkeypatch, supports_bf16, expected):
 
 
 def test_suite_cli_override_wins_without_a_probe(monkeypatch):
-    monkeypatch.setenv("SHADOWSPILL_TEST_DTYPE", "bfloat16")
+    monkeypatch.setenv("LOCALMOTION_TEST_DTYPE", "bfloat16")
     monkeypatch.setattr(
         precision,
         "detect_device_precision",
@@ -32,7 +32,7 @@ def test_suite_cli_override_wins_without_a_probe(monkeypatch):
 
 
 def test_suite_children_inherit_dtype_without_a_probe(monkeypatch):
-    monkeypatch.setenv("SHADOWSPILL_TEST_DTYPE", "float16")
+    monkeypatch.setenv("LOCALMOTION_TEST_DTYPE", "float16")
     monkeypatch.setattr(
         precision,
         "detect_device_precision",
@@ -43,6 +43,6 @@ def test_suite_children_inherit_dtype_without_a_probe(monkeypatch):
 
 
 def test_invalid_inherited_suite_dtype_is_rejected(monkeypatch):
-    monkeypatch.setenv("SHADOWSPILL_TEST_DTYPE", "invalid")
+    monkeypatch.setenv("LOCALMOTION_TEST_DTYPE", "invalid")
     with pytest.raises(ValueError, match="float16 or bfloat16"):
         precision.select_test_dtype()

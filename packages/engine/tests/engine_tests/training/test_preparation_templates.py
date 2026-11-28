@@ -8,33 +8,33 @@ import pytest
 
 from engine_tests.offline.test_example_instances import captured
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.parallelism import (
+from localmotion.parallelism import (
     GroupRef,
     InputFieldPlacement,
     InputPlacement,
     OutputPlacement,
     Parallelism,
 )
-from shadowspill.training.components import (
+from localmotion.training.components import (
     PreparationComponent,
     RepresentativePattern,
     RepresentativeSample,
 )
-from shadowspill.training.preparation.capture.templates import (
+from localmotion.training.preparation.capture.templates import (
     TemplateUse,
     capture_inventory,
     instantiate_template,
 )
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     PlanningOptions,
     Preparation,
 )
-from shadowspill_client.inputs.shapes import BufferShape
-from shadowspill_client.protocol.operations import OperationKey
+from localmotion_client.inputs.shapes import BufferShape
+from localmotion_client.protocol.operations import OperationKey
 
 
 def inventory(**overrides):
@@ -237,12 +237,12 @@ def test_capture_inventory_is_available_without_framework_or_catalog():
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.capture.templates import capture_inventory
 setup = resolve_training(installed(), **arguments())
 result = capture_inventory(prepare_layouts(setup))
 assert len(result.templates) == 3

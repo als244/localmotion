@@ -9,13 +9,13 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.torch_deprecations import copy_graph_module
-from shadowspill.pytorch.chunking.lifetime_analysis import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
+from localmotion.pytorch.chunking.lifetime_analysis import (
     ReadonlyOperator,
     analyze_lifetimes,
 )
-from shadowspill.task.storage import StorageRootKind
+from localmotion.task.storage import StorageRootKind
 
 
 def operation(graph, target):

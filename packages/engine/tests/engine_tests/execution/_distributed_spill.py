@@ -2,9 +2,9 @@
 
 import json
 
-from shadowspill import MemoryBudgets, plan_program
-from shadowspill.errors import PlanInfeasibleError, PlanSearchExhaustedError
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions
+from localmotion import MemoryBudgets, plan_program
+from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
 
 
 def gradient_spill_evidence(plan):
@@ -82,7 +82,7 @@ def gradient_spill_evidence(plan):
 
 def constrain_gradient_memory(profiled, communication, baseline, directory):
     """Use measured physical admission, retaining every refusal and exact winner."""
-    baseline.save(directory / "unconstrained-plan.ssp")
+    baseline.save(directory / "unconstrained-plan.lmp")
     capacity_kib = (
         max(row["layout_bytes"] for row in gradient_spill_evidence(baseline)) + 1023
     ) // 1024

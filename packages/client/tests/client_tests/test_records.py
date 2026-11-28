@@ -7,7 +7,7 @@ from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
-from shadowspill_client import (
+from localmotion_client import (
     BatchConfig,
     Datum,
     Execution,
@@ -38,7 +38,7 @@ def test_settings_own_nested_inputs_and_return_independent_json_values():
 
 
 def test_resolved_weight_metadata_is_owned_and_roundtrips_with_the_model():
-    from shadowspill_client.protocol.codec import decode, encode
+    from localmotion_client.protocol.codec import decode, encode
 
     metadata = {"files": [{"name": "weights", "checksum": "abc"}]}
     weights = replace(Weights.pretrained("org/model"), metadata=metadata)
@@ -159,12 +159,12 @@ def test_client_records_do_not_import_engine_or_frameworks():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
-        if name.split('.')[0] in {'shadowspill', 'torch', 'shadowspill_workloads',
+        if name.split('.')[0] in {'localmotion', 'torch', 'localmotion_workloads',
                                   'mlops', 'transformers', 'triton'}:
             raise AssertionError('unexpected dependency: '+name)
 sys.meta_path.insert(0, Block())
-from shadowspill_client import Model, LoRA, BatchConfig, Objective
-from shadowspill_client.protocol.codec import encode, decode
+from localmotion_client import Model, LoRA, BatchConfig, Objective
+from localmotion_client.protocol.codec import encode, decode
 model = Model.from_pretrained('org/model', lora=LoRA(8), trainable=['head.weight'])
 assert decode(encode(model)) == model
 assert model.initialize.reference == 'org/model'

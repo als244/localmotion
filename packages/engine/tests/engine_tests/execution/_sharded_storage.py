@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 
 def program(shard_ranks=2, world_size=4):
-    from shadowspill import Parallelism, Program
-    from shadowspill.ir import AliasGroupSpec, DeviceSpec, ObjectSpec
+    from localmotion import Parallelism, Program
+    from localmotion.ir import AliasGroupSpec, DeviceSpec, ObjectSpec
 
     spec = Parallelism(
         ranks_per_replica=shard_ranks,
@@ -56,23 +56,23 @@ def worker(index, rendezvous, archive, mode):
     import torch.distributed as dist
 
     from engine_tests.spill_pool import spill_pool
-    from shadowspill import Program
-    from shadowspill.communication.binding.groups import GroupBindings
-    from shadowspill.execution.distributed.storage import ShardedTransfers
-    from shadowspill.execution.storage import Storage
-    from shadowspill.execution.tensors import visit_tensors
-    from shadowspill.ir import (
+    from localmotion import Program
+    from localmotion.communication.binding.groups import GroupBindings
+    from localmotion.execution.distributed.storage import ShardedTransfers
+    from localmotion.execution.storage import Storage
+    from localmotion.execution.tensors import visit_tensors
+    from localmotion.ir import (
+        LocalMotionProgram,
         MemoryLocation,
         ResidencySpec,
-        ShadowSpillProgram,
         TransferPhase,
         TransferSpec,
     )
-    from shadowspill.memory import DevicePool, TransferRoute
-    from shadowspill.pytorch.frontend import PyTorchFrontend
-    from shadowspill.runtime import Runtime
-    from shadowspill.runtime.plan.bridge import RuntimeBridge
-    from shadowspill.runtime.plan.lifecycle import abort_plan, begin_plan
+    from localmotion.memory import DevicePool, TransferRoute
+    from localmotion.pytorch.frontend import PyTorchFrontend
+    from localmotion.runtime import Runtime
+    from localmotion.runtime.plan.bridge import RuntimeBridge
+    from localmotion.runtime.plan.lifecycle import abort_plan, begin_plan
 
     source = Program.load(archive)
     world_size = source.parallelism.world_size
@@ -122,7 +122,7 @@ def worker(index, rendezvous, archive, mode):
                 execution_device=device,
             )
             shard_bytes = description["shard_bytes"]
-            ir = ShadowSpillProgram(
+            ir = LocalMotionProgram(
                 devices=source.devices,
                 objects=source.objects,
                 tasks=(),

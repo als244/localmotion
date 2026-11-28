@@ -10,11 +10,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.parallelism import Parallelism
-from shadowspill.training.components import InitializationContext, load_registry
-from shadowspill_client import LoRA, Model, Weights
-from shadowspill_workloads.components import pretrained
-from shadowspill_workloads.initialization import hub, hub_files
+from localmotion.parallelism import Parallelism
+from localmotion.training.components import InitializationContext, load_registry
+from localmotion_client import LoRA, Model, Weights
+from localmotion_workloads.components import pretrained
+from localmotion_workloads.initialization import hub, hub_files
 
 REVISION = "a" * 40
 FAMILIES = ("llama3", "qwen3", "qwen35", "qwen3moe", "qwen35moe", "olmoe")
@@ -78,7 +78,7 @@ def test_public_resolution_pins_metadata_preserves_overrides_and_rechecks(
 
     monkeypatch.setattr(hub, "config", read)
     monkeypatch.setattr(hub_files, "describe", lambda *a: FILES)
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = replace(
         Model.from_pretrained(
             "fixture/model",
@@ -91,8 +91,8 @@ def test_public_resolution_pins_metadata_preserves_overrides_and_rechecks(
         trainable=["blocks.*"],
     )
     resolved, component, _ = registry.resolve_model_reference(requested)
-    assert component == "shadowspill/huggingface@1"
-    assert resolved.name == f"shadowspill/{family}@1"
+    assert component == "localmotion/huggingface@1"
+    assert resolved.name == f"localmotion/{family}@1"
     assert resolved.initialize == replace(
         Weights.pretrained("fixture/model", revision=REVISION),
         metadata={"files": FILES},
@@ -264,12 +264,12 @@ def guarded(name, *args, **kwargs):
         raise RuntimeError('framework import: ' + name)
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded
-from shadowspill.training.components import load_registry
-from shadowspill_client import Model
-from shadowspill_workloads.initialization import hub, hub_files
+from localmotion.training.components import load_registry
+from localmotion_client import Model
+from localmotion_workloads.initialization import hub, hub_files
 hub.config = lambda *a: ({REVISION!r}, {metadata("qwen35moe")!r})
 hub_files.describe = lambda *a: {FILES!r}
-registry = load_registry(['shadowspill-workloads'])
+registry = load_registry(['localmotion-workloads'])
 model, _, _ = registry.resolve_model_reference(Model.from_pretrained('fixture/model'))
 resolved = registry.resolve_model(model.name, settings=model)
 assert resolved.config['architecture']['max_seq_len'] == 128
@@ -289,7 +289,7 @@ def test_weight_sources_do_not_change_model_configuration(monkeypatch, family):
             {**FILES[1], "checksum": ("c" if reference.endswith("a") else "d") * 64},
         ],
     )
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     models = []
     for name in ("a", "b"):
         pinned, _, _ = registry.resolve_model_reference(
@@ -308,7 +308,7 @@ def test_weight_sources_do_not_change_model_configuration(monkeypatch, family):
 def test_pretrained_model_settings_can_select_fresh_random_weights(monkeypatch, family):
     monkeypatch.setattr(hub, "config", lambda *a: (REVISION, metadata(family)))
     monkeypatch.setattr(hub_files, "describe", lambda *a: FILES)
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     pinned, _, _ = registry.resolve_model_reference(
         Model.from_pretrained("fixture/model")
     )

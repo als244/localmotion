@@ -4,11 +4,11 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import TaskInputProvenance
-from shadowspill.pytorch.graph_pairs.artifacts import GraphPairVariant
-from shadowspill.task.inputs import TaskInputRole
-from shadowspill.task.storage import StorageRootKind
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import TaskInputProvenance
+from localmotion.pytorch.graph_pairs.artifacts import GraphPairVariant
+from localmotion.task.inputs import TaskInputRole
+from localmotion.task.storage import StorageRootKind
 
 
 @pytest.mark.parametrize("role", [TaskInputRole.ACTIVATION, TaskInputRole.PARAMETER])
@@ -43,8 +43,8 @@ def test_single_prefix_gradient_does_not_transfer_its_larger_input_storage(role)
         is StorageRootKind.FRESH
     )
 
-    from shadowspill.build.compilation import compile_task
-    from shadowspill.pytorch.executable import restore_executable
+    from localmotion.build.compilation import compile_task
+    from localmotion.pytorch.executable import restore_executable
 
     compiled = compile_task(prepared.backward)
     actual = restore_executable(compiled.payload)(*arguments)[0]
@@ -127,8 +127,8 @@ def test_shard_padding_is_in_the_backward_contract_and_preserved_by_accumulation
     torch.testing.assert_close(got, torch.autograd.grad(function(x), x)[0])
     assert got.shape == x.shape
     assert got.untyped_storage().nbytes() == 16 * 4
-    from shadowspill.build.compilation import compile_task
-    from shadowspill.pytorch.executable import restore_executable
+    from localmotion.build.compilation import compile_task
+    from localmotion.pytorch.executable import restore_executable
 
     compiled = compile_task(variant.pair.backward)
     (compiled_output,) = restore_executable(compiled.payload)(*arguments)

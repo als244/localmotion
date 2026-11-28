@@ -5,9 +5,9 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.offline._example import communication, profiled
-from shadowspill import MemoryBudgets, plan_program
-from shadowspill.errors import PlanInfeasibleError
-from shadowspill.step import StepDataOrdering
+from localmotion import MemoryBudgets, plan_program
+from localmotion.errors import PlanInfeasibleError
+from localmotion.step import StepDataOrdering
 
 
 @pytest.mark.parametrize(

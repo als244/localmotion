@@ -9,7 +9,7 @@ import torch
 from torch import nn
 
 from engine_tests.build._shard_loading import check_shard_loading
-from shadowspill import (
+from localmotion import (
     MemoryBudgets,
     Parallelism,
     apply_profiles,
@@ -17,11 +17,11 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill.communication.overlap import timing_class
-from shadowspill.communication.requests import collective_requests
-from shadowspill.communication.transfers import transfer_collectives
-from shadowspill.ir import MemoryLocation
-from shadowspill.step.ordering import StepDataOrdering
+from localmotion.communication.overlap import timing_class
+from localmotion.communication.requests import collective_requests
+from localmotion.communication.transfers import transfer_collectives
+from localmotion.ir import MemoryLocation
+from localmotion.step.ordering import StepDataOrdering
 
 
 @pytest.mark.cuda
@@ -97,7 +97,7 @@ def test_one_gpu_build_profiles_compute_and_plans_sharded_gradient_spills(
             ranks_per_replica=2, num_replicas=2, min_shard_bytes=0
         ),
     )
-    source.save(tmp_path / "program.ssp")
+    source.save(tmp_path / "program.lmp")
     check_shard_loading(source)
     assert source.parallelism.world_size == 4
     assert not source.bindings["gradient_templates"]
@@ -183,17 +183,17 @@ def test_one_gpu_build_profiles_compute_and_plans_sharded_gradient_spills(
         "reduce_scatter",
         "all_reduce",
     }
-    profiled.save(tmp_path / "profiled.ssp")
+    profiled.save(tmp_path / "profiled.lmp")
     assert all(parameter.is_meta for parameter in model.parameters())
     code = """
 import importlib.abc, sys
 class CPUOnly(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
         if (name.split('.')[0] in ('torch', 'mlops')
-            or name.startswith(('shadowspill.runtime', 'shadowspill.build'))):
+            or name.startswith(('localmotion.runtime', 'localmotion.build'))):
             raise AssertionError('CPU planning imported ' + name)
 sys.meta_path.insert(0, CPUOnly())
-from shadowspill import (ProfiledProgram, Plan, CommunicationInfo, MemoryBudgets,
+from localmotion import (ProfiledProgram, Plan, CommunicationInfo, MemoryBudgets,
                         plan_program, write_report)
 from engine_tests.offline._communication import estimated_communication
 profiled = ProfiledProgram.load(sys.argv[1])
@@ -217,8 +217,8 @@ print('CPU-only reduced-gradient planning and archive roundtrip passed')
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             code,
-            str(tmp_path / "profiled.ssp"),
-            str(tmp_path / "plan.ssp"),
+            str(tmp_path / "profiled.lmp"),
+            str(tmp_path / "plan.lmp"),
             str(tmp_path / "report"),
         ],
         env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},

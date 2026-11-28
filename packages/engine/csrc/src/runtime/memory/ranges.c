@@ -17,11 +17,11 @@ static uint64_t align_down(uint64_t value, uint64_t alignment) {
     return value - value % alignment;
 }
 
-static ShadowSpillRange *acquire_node(ShadowSpillRangeAllocator *allocator) {
-    ShadowSpillRange *node = allocator->available_nodes;
+static LocalMotionRange *acquire_node(LocalMotionRangeAllocator *allocator) {
+    LocalMotionRange *node = allocator->available_nodes;
     if (node != NULL) {
         allocator->available_nodes = node->next;
-        *node = (ShadowSpillRange){0};
+        *node = (LocalMotionRange){0};
         return node;
     }
     if (allocator->node_storage != NULL) {
@@ -35,35 +35,35 @@ static ShadowSpillRange *acquire_node(ShadowSpillRangeAllocator *allocator) {
 }
 
 static void release_node(
-    ShadowSpillRangeAllocator *allocator,
-    ShadowSpillRange *node
+    LocalMotionRangeAllocator *allocator,
+    LocalMotionRange *node
 ) {
     if (node == NULL) {
         return;
     }
-    *node = (ShadowSpillRange){.next = allocator->available_nodes};
+    *node = (LocalMotionRange){.next = allocator->available_nodes};
     allocator->available_nodes = node;
 }
 
 static void initialize_node_arena(
-    ShadowSpillRangeAllocator *allocator,
-    ShadowSpillRange *nodes,
+    LocalMotionRangeAllocator *allocator,
+    LocalMotionRange *nodes,
     uint64_t node_capacity
 ) {
     allocator->node_storage = nodes;
     allocator->node_capacity = node_capacity;
     allocator->available_nodes = NULL;
     for (uint64_t index = node_capacity; index > 0U; --index) {
-        ShadowSpillRange *node = &nodes[index - 1U];
-        *node = (ShadowSpillRange){.next = allocator->available_nodes};
+        LocalMotionRange *node = &nodes[index - 1U];
+        *node = (LocalMotionRange){.next = allocator->available_nodes};
         allocator->available_nodes = node;
     }
 }
 
 static int allocate_from_range(
-    ShadowSpillRangeAllocator *allocator,
-    ShadowSpillRange *selected,
-    ShadowSpillRange *previous,
+    LocalMotionRangeAllocator *allocator,
+    LocalMotionRange *selected,
+    LocalMotionRange *previous,
     uint64_t aligned,
     uint64_t bytes,
     uint64_t *offset
@@ -71,7 +71,7 @@ static int allocate_from_range(
     uint64_t leading = aligned - selected->offset;
     uint64_t trailing = selected->bytes - leading - bytes;
     if (leading != 0U && trailing != 0U) {
-        ShadowSpillRange *tail = acquire_node(allocator);
+        LocalMotionRange *tail = acquire_node(allocator);
         if (tail == NULL) {
             return -1;
         }
@@ -100,14 +100,14 @@ static int allocate_from_range(
     return 0;
 }
 
-int shadowspill_range_initialize(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_initialize(
+    LocalMotionRangeAllocator *allocator,
     uint64_t capacity
 ) {
     if (allocator == NULL) {
         return -1;
     }
-    *allocator = (ShadowSpillRangeAllocator){0};
+    *allocator = (LocalMotionRangeAllocator){0};
     allocator->capacity = capacity;
     if (capacity == 0U) {
         return 0;
@@ -120,16 +120,16 @@ int shadowspill_range_initialize(
     return 0;
 }
 
-int shadowspill_range_initialize_with_nodes(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_initialize_with_nodes(
+    LocalMotionRangeAllocator *allocator,
     uint64_t capacity,
-    ShadowSpillRange *nodes,
+    LocalMotionRange *nodes,
     uint64_t node_capacity
 ) {
     if (allocator == NULL || nodes == NULL || node_capacity == 0U) {
         return -1;
     }
-    *allocator = (ShadowSpillRangeAllocator){0};
+    *allocator = (LocalMotionRangeAllocator){0};
     initialize_node_arena(allocator, nodes, node_capacity);
     allocator->capacity = capacity;
     if (capacity == 0U) {
@@ -144,9 +144,9 @@ int shadowspill_range_initialize_with_nodes(
 }
 
 static int clone_extended_contents(
-    const ShadowSpillRangeAllocator *source,
+    const LocalMotionRangeAllocator *source,
     uint64_t capacity,
-    ShadowSpillRangeAllocator *destination
+    LocalMotionRangeAllocator *destination
 ) {
     if (source == NULL || destination == NULL || capacity < source->capacity) {
         return -1;
@@ -155,12 +155,12 @@ static int clone_extended_contents(
     destination->allocated = source->allocated;
     destination->peak_allocated = source->peak_allocated;
     destination->free_ranges = NULL;
-    ShadowSpillRange **tail = &destination->free_ranges;
-    for (const ShadowSpillRange *range = source->free_ranges; range != NULL;
+    LocalMotionRange **tail = &destination->free_ranges;
+    for (const LocalMotionRange *range = source->free_ranges; range != NULL;
          range = range->next) {
-        ShadowSpillRange *copy = acquire_node(destination);
+        LocalMotionRange *copy = acquire_node(destination);
         if (copy == NULL) {
-            shadowspill_range_destroy(destination);
+            localmotion_range_destroy(destination);
             return -1;
         }
         copy->offset = range->offset;
@@ -172,7 +172,7 @@ static int clone_extended_contents(
         return 0;
     }
     uint64_t extension = capacity - source->capacity;
-    ShadowSpillRange *last = destination->free_ranges;
+    LocalMotionRange *last = destination->free_ranges;
     if (last != NULL) {
         while (last->next != NULL) {
             last = last->next;
@@ -182,9 +182,9 @@ static int clone_extended_contents(
         last->bytes += extension;
         return 0;
     }
-    ShadowSpillRange *created = acquire_node(destination);
+    LocalMotionRange *created = acquire_node(destination);
     if (created == NULL) {
-        shadowspill_range_destroy(destination);
+        localmotion_range_destroy(destination);
         return -1;
     }
     created->offset = source->capacity;
@@ -197,50 +197,50 @@ static int clone_extended_contents(
     return 0;
 }
 
-int shadowspill_range_clone_extended_with_nodes(
-    const ShadowSpillRangeAllocator *source,
+int localmotion_range_clone_extended_with_nodes(
+    const LocalMotionRangeAllocator *source,
     uint64_t capacity,
-    ShadowSpillRangeAllocator *destination,
-    ShadowSpillRange *nodes,
+    LocalMotionRangeAllocator *destination,
+    LocalMotionRange *nodes,
     uint64_t node_capacity
 ) {
     if (destination == NULL || nodes == NULL || node_capacity == 0U) {
         return -1;
     }
-    *destination = (ShadowSpillRangeAllocator){0};
+    *destination = (LocalMotionRangeAllocator){0};
     initialize_node_arena(destination, nodes, node_capacity);
     return clone_extended_contents(source, capacity, destination);
 }
 
-void shadowspill_range_destroy(ShadowSpillRangeAllocator *allocator) {
+void localmotion_range_destroy(LocalMotionRangeAllocator *allocator) {
     if (allocator == NULL) {
         return;
     }
     if (allocator->node_storage == NULL) {
-        ShadowSpillRange *range = allocator->free_ranges;
+        LocalMotionRange *range = allocator->free_ranges;
         while (range != NULL) {
-            ShadowSpillRange *next = range->next;
+            LocalMotionRange *next = range->next;
             free(range);
             range = next;
         }
         range = allocator->available_nodes;
         while (range != NULL) {
-            ShadowSpillRange *next = range->next;
+            LocalMotionRange *next = range->next;
             free(range);
             range = next;
         }
     }
-    *allocator = (ShadowSpillRangeAllocator){0};
+    *allocator = (LocalMotionRangeAllocator){0};
 }
 
-int shadowspill_range_allocate(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate(
+    LocalMotionRangeAllocator *allocator,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t *offset
 ) {
-    ShadowSpillRange *previous = NULL;
-    for (ShadowSpillRange *range = allocator->free_ranges; range != NULL;
+    LocalMotionRange *previous = NULL;
+    for (LocalMotionRange *range = allocator->free_ranges; range != NULL;
          range = range->next) {
         uint64_t aligned;
         if (align_up(range->offset, alignment, &aligned) != 0 ||
@@ -260,18 +260,18 @@ int shadowspill_range_allocate(
     return 1;
 }
 
-int shadowspill_range_allocate_best_fit_low(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate_best_fit_low(
+    LocalMotionRangeAllocator *allocator,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t *offset
 ) {
-    ShadowSpillRange *selected = NULL;
-    ShadowSpillRange *selected_previous = NULL;
+    LocalMotionRange *selected = NULL;
+    LocalMotionRange *selected_previous = NULL;
     uint64_t selected_aligned = 0U;
     uint64_t selected_bytes = UINT64_MAX;
-    ShadowSpillRange *previous = NULL;
-    for (ShadowSpillRange *range = allocator->free_ranges; range != NULL;
+    LocalMotionRange *previous = NULL;
+    for (LocalMotionRange *range = allocator->free_ranges; range != NULL;
          range = range->next) {
         uint64_t aligned;
         if (align_up(range->offset, alignment, &aligned) != 0 ||
@@ -306,18 +306,18 @@ int shadowspill_range_allocate_best_fit_low(
     );
 }
 
-int shadowspill_range_allocate_best_fit_high(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate_best_fit_high(
+    LocalMotionRangeAllocator *allocator,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t *offset
 ) {
-    ShadowSpillRange *selected = NULL;
-    ShadowSpillRange *selected_previous = NULL;
+    LocalMotionRange *selected = NULL;
+    LocalMotionRange *selected_previous = NULL;
     uint64_t selected_aligned = 0U;
     uint64_t selected_bytes = UINT64_MAX;
-    ShadowSpillRange *previous = NULL;
-    for (ShadowSpillRange *range = allocator->free_ranges; range != NULL;
+    LocalMotionRange *previous = NULL;
+    for (LocalMotionRange *range = allocator->free_ranges; range != NULL;
          range = range->next) {
         uint64_t end = range->offset + range->bytes;
         if (bytes > range->bytes || end < range->offset) {
@@ -351,18 +351,18 @@ int shadowspill_range_allocate_best_fit_high(
     );
 }
 
-int shadowspill_range_allocate_highest(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate_highest(
+    LocalMotionRangeAllocator *allocator,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t minimum_offset,
     uint64_t *offset
 ) {
-    ShadowSpillRange *selected = NULL;
-    ShadowSpillRange *selected_previous = NULL;
+    LocalMotionRange *selected = NULL;
+    LocalMotionRange *selected_previous = NULL;
     uint64_t selected_aligned = 0U;
-    ShadowSpillRange *previous = NULL;
-    for (ShadowSpillRange *range = allocator->free_ranges; range != NULL;
+    LocalMotionRange *previous = NULL;
+    for (LocalMotionRange *range = allocator->free_ranges; range != NULL;
          range = range->next) {
         const uint64_t end = range->offset + range->bytes;
         const uint64_t start = range->offset > minimum_offset
@@ -397,8 +397,8 @@ int shadowspill_range_allocate_highest(
     );
 }
 
-int shadowspill_range_allocate_at(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate_at(
+    LocalMotionRangeAllocator *allocator,
     uint64_t offset,
     uint64_t bytes
 ) {
@@ -406,8 +406,8 @@ int shadowspill_range_allocate_at(
         offset > allocator->capacity || bytes > allocator->capacity - offset) {
         return -1;
     }
-    ShadowSpillRange *previous = NULL;
-    for (ShadowSpillRange *range = allocator->free_ranges; range != NULL;
+    LocalMotionRange *previous = NULL;
+    for (LocalMotionRange *range = allocator->free_ranges; range != NULL;
          range = range->next) {
         if (offset < range->offset) {
             return 1;
@@ -423,22 +423,22 @@ int shadowspill_range_allocate_at(
     return 1;
 }
 
-int shadowspill_range_free(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_free(
+    LocalMotionRangeAllocator *allocator,
     uint64_t offset,
     uint64_t bytes
 ) {
     if (bytes == 0U) {
         return 0;
     }
-    ShadowSpillRange *node = acquire_node(allocator);
+    LocalMotionRange *node = acquire_node(allocator);
     if (node == NULL) {
         return -1;
     }
     node->offset = offset;
     node->bytes = bytes;
-    ShadowSpillRange *previous = NULL;
-    ShadowSpillRange *current = allocator->free_ranges;
+    LocalMotionRange *previous = NULL;
+    LocalMotionRange *current = allocator->free_ranges;
     while (current != NULL && current->offset < offset) {
         previous = current;
         current = current->next;
@@ -450,7 +450,7 @@ int shadowspill_range_free(
         previous->next = node;
     }
     if (node->next != NULL && node->offset + node->bytes == node->next->offset) {
-        ShadowSpillRange *next = node->next;
+        LocalMotionRange *next = node->next;
         node->bytes += next->bytes;
         node->next = next->next;
         release_node(allocator, next);
@@ -464,24 +464,24 @@ int shadowspill_range_free(
     return 0;
 }
 
-uint64_t shadowspill_range_free_bytes(
-    const ShadowSpillRangeAllocator *allocator
+uint64_t localmotion_range_free_bytes(
+    const LocalMotionRangeAllocator *allocator
 ) {
     return allocator->capacity - allocator->allocated;
 }
 
-uint64_t shadowspill_range_free_prefix(
-    const ShadowSpillRangeAllocator *allocator
+uint64_t localmotion_range_free_prefix(
+    const LocalMotionRangeAllocator *allocator
 ) {
-    const ShadowSpillRange *first = allocator->free_ranges;
+    const LocalMotionRange *first = allocator->free_ranges;
     return first != NULL && first->offset == 0U ? first->bytes : 0U;
 }
 
-uint64_t shadowspill_range_largest_free(
-    const ShadowSpillRangeAllocator *allocator
+uint64_t localmotion_range_largest_free(
+    const LocalMotionRangeAllocator *allocator
 ) {
     uint64_t largest = 0U;
-    for (const ShadowSpillRange *range = allocator->free_ranges; range != NULL;
+    for (const LocalMotionRange *range = allocator->free_ranges; range != NULL;
          range = range->next) {
         if (range->bytes > largest) {
             largest = range->bytes;

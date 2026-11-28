@@ -6,19 +6,19 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.diagnostics.collection.lanes import lane_summary
-from shadowspill.diagnostics.collection.transfers import (
+from localmotion.diagnostics.collection.lanes import lane_summary
+from localmotion.diagnostics.collection.transfers import (
     _object_relations,
     _transfer_record,
 )
-from shadowspill.diagnostics.step import TransferRecord
-from shadowspill.ir import MemoryActionKind
-from shadowspill.planning.memory_search.diagnostics.mapping import FrozenMapping
-from shadowspill.runtime.trace import (
+from localmotion.diagnostics.step import TransferRecord
+from localmotion.ir import MemoryActionKind
+from localmotion.planning.memory_search.diagnostics.mapping import FrozenMapping
+from localmotion.runtime.trace import (
     RuntimeTraceEvent,
     RuntimeTraceEventKind,
 )
-from shadowspill.simulator import TransferDirection, TransferInterval
+from localmotion.simulator import TransferDirection, TransferInterval
 
 _ORIGIN_NS = 1_000_000_000
 

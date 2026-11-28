@@ -1,8 +1,8 @@
 import pytest
 import torch
 
-from shadowspill.profiling.observation.observe import observe_task
-from shadowspill.task.allocations.events import TaskAllocationOperation
+from localmotion.profiling.observation.observe import observe_task
+from localmotion.task.allocations.events import TaskAllocationOperation
 
 
 @pytest.mark.cuda
@@ -83,7 +83,7 @@ def test_joined_private_stream_work_retains_correct_lifetimes():
 def test_recorded_stream_free_is_not_an_anonymous_retained_allocation():
     if not torch.cuda.is_available():
         pytest.skip("needs CUDA")
-    from shadowspill.task.allocations.contract import TaskAllocationContract
+    from localmotion.task.allocations.contract import TaskAllocationContract
 
     side = torch.cuda.Stream()
     current = torch.cuda.current_stream()

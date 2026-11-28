@@ -5,8 +5,8 @@ import torch
 from torch import nn
 
 from engine_tests.build.test_forward import replay_for_test
-from shadowspill import build_forward, build_forward_backward
-from shadowspill.ir import ObjectRole
+from localmotion import build_forward, build_forward_backward
+from localmotion.ir import ObjectRole
 
 
 class SkipNetwork(nn.Module):

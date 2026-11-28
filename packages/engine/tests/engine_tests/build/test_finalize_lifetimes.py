@@ -8,10 +8,10 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from shadowspill.artifacts._values import digest
-from shadowspill.artifacts.program import TaskDefinition
-from shadowspill.build import finalize
-from shadowspill.profiling import session
+from localmotion.artifacts._values import digest
+from localmotion.artifacts.program import TaskDefinition
+from localmotion.build import finalize
+from localmotion.profiling import session
 
 
 @pytest.mark.parametrize("phase", ["finalize", "profile"])

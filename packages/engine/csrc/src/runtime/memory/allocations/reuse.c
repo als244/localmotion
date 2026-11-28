@@ -8,39 +8,39 @@
  * joined before a new kernel can overwrite the slot. Cross-task reuse is
  * already covered by the fixed layout's task/transfer completion dependencies.
  */
-ShadowSpillStatus shadowspill_allocations_wait_fixed_reuse_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
+LocalMotionStatus localmotion_allocations_wait_fixed_reuse_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
     const void *pointer,
-    ShadowSpillBackendStream stream
+    LocalMotionBackendStream stream
 ) {
-    const uint64_t bucket = shadowspill_allocations_mix_index(
+    const uint64_t bucket = localmotion_allocations_mix_index(
         (uint64_t)(uintptr_t)pointer, pool->allocation_index_bucket_count
     );
-    for (ShadowSpillMemoryLease *prior = pool->leases_by_pointer[bucket];
+    for (LocalMotionMemoryLease *prior = pool->leases_by_pointer[bucket];
          prior != NULL; prior = prior->pointer_index_next) {
         if (prior->pointer != pointer ||
-            prior->origin_plan_id != shadowspill_current_plan_id(runtime) ||
-            prior->origin_task_id != shadowspill_current_task_id(runtime) ||
+            prior->origin_plan_id != localmotion_current_plan_id(runtime) ||
+            prior->origin_task_id != localmotion_current_task_id(runtime) ||
             prior->origin_task_invocation !=
-                shadowspill_current_task_invocation(runtime)) {
+                localmotion_current_task_invocation(runtime)) {
             continue;
         }
         if (!prior->logical_freed || prior->retirement_preparing) {
-            return SHADOWSPILL_STATUS_PLAN_VIOLATION;
+            return LOCALMOTION_STATUS_PLAN_VIOLATION;
         }
-        for (ShadowSpillLeaseUseRecord *use = prior->uses;
+        for (LocalMotionLeaseUseRecord *use = prior->uses;
              use != NULL; use = use->next) {
-            if (shadowspill_allocations_stream_equal(use->stream, stream)) {
+            if (localmotion_allocations_stream_equal(use->stream, stream)) {
                 continue;
             }
             if (use->event == NULL) {
-                return SHADOWSPILL_STATUS_PLAN_VIOLATION;
+                return LOCALMOTION_STATUS_PLAN_VIOLATION;
             }
             if (runtime->backend.wait_event(
                     runtime->backend.state, stream, use->event->event
                 ) != 0) {
-                return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+                return LOCALMOTION_STATUS_BACKEND_FAILURE;
             }
             (void)atomic_fetch_add_explicit(
                 &runtime->wait_events_inserted, 1U, memory_order_acq_rel
@@ -49,28 +49,28 @@ ShadowSpillStatus shadowspill_allocations_wait_fixed_reuse_locked(
         /* The newest lease already carries dependencies from earlier reuse. */
         break;
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
+LocalMotionStatus localmotion_allocations_reuse_pending_allocation_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
     uint64_t bytes,
     uint64_t alignment,
-    ShadowSpillBackendStream stream,
-    ShadowSpillAllocationOrigin origin,
+    LocalMotionBackendStream stream,
+    LocalMotionAllocationOrigin origin,
     int exact_task_local_only,
-    ShadowSpillMemoryLease **record
+    LocalMotionMemoryLease **record
 ) {
     const uint64_t required = bytes == 0U ? 1U : bytes;
     if (alignment < pool->minimum_alignment) {
         alignment = pool->minimum_alignment;
     }
-    const uint64_t reusable_bucket = shadowspill_allocations_mix_index(
+    const uint64_t reusable_bucket = localmotion_allocations_mix_index(
         required, pool->reusable_index_bucket_count
     );
-    ShadowSpillMemoryLease *selected = NULL;
-    for (ShadowSpillMemoryLease *candidate = exact_task_local_only
+    LocalMotionMemoryLease *selected = NULL;
+    for (LocalMotionMemoryLease *candidate = exact_task_local_only
              ? pool->reusable_leases_by_size[reusable_bucket]
              : pool->active_leases;
          candidate != NULL;
@@ -90,7 +90,7 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
         const int task_local = candidate->retirement_requirements == NULL &&
             candidate->retirement_event == NULL &&
             candidate->release_task_id == origin.task_id &&
-            origin.task_id != SHADOWSPILL_RUNTIME_NO_ID;
+            origin.task_id != LOCALMOTION_RUNTIME_NO_ID;
         if (exact_task_local_only && !task_local) {
             continue;
         }
@@ -99,9 +99,9 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
             continue;
         }
         int stream_compatible = 1;
-        for (ShadowSpillLeaseUseRecord *used = candidate->uses;
+        for (LocalMotionLeaseUseRecord *used = candidate->uses;
              used != NULL; used = used->next) {
-            if (!shadowspill_allocations_stream_equal(used->stream, stream)) {
+            if (!localmotion_allocations_stream_equal(used->stream, stream)) {
                 stream_compatible = 0;
                 break;
             }
@@ -120,15 +120,15 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
     }
     if (selected == NULL) {
         *record = NULL;
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
-    ShadowSpillMemoryLease *split = NULL;
+    LocalMotionMemoryLease *split = NULL;
     if (selected->charged_bytes > required) {
-        split = shadowspill_memory_pool_acquire_lease_record_locked(
+        split = localmotion_memory_pool_acquire_lease_record_locked(
             runtime, pool, origin
         );
         if (split == NULL) {
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
         /*
          * The split range is already charged to ``selected``.  Adopt it into
@@ -137,15 +137,15 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
          * every ordinarily allocated lease.  Adoption does not reserve the
          * range a second time.
          */
-        if (shadowspill_memory_pool_adopt_lease_locked(
+        if (localmotion_memory_pool_adopt_lease_locked(
                 pool,
                 split,
                 bytes,
                 alignment,
                 selected->offset
             ) != 0) {
-            shadowspill_memory_pool_try_recycle_lease_record_locked(split);
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            localmotion_memory_pool_try_recycle_lease_record_locked(split);
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
     }
     /*
@@ -154,24 +154,24 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
      * range, so adding a wait for an event recorded on the same stream is both
      * redundant and an unnecessary driver call in the allocator hot path.
      */
-    shadowspill_allocations_unindex_reusable_locked(pool, selected);
+    localmotion_allocations_unindex_reusable_locked(pool, selected);
     if (split != NULL) {
-        shadowspill_allocations_unindex_allocation_pointer_locked(pool, selected);
+        localmotion_allocations_unindex_allocation_pointer_locked(pool, selected);
         pool->requested_allocated_bytes -= selected->requested_bytes;
         selected->requested_bytes = 0U;
         selected->charged_bytes -= required;
         selected->offset += required;
         selected->pointer =
-            shadowspill_memory_pool_pointer(
+            localmotion_memory_pool_pointer(
                 pool, selected->offset
             );
-        shadowspill_allocations_index_allocation_pointer_locked(pool, selected);
-        shadowspill_allocations_index_reusable_locked(pool, selected);
+        localmotion_allocations_index_allocation_pointer_locked(pool, selected);
+        localmotion_allocations_index_reusable_locked(pool, selected);
 
-        split->state = SHADOWSPILL_LEASE_IN_USE;
-        shadowspill_allocations_activate_allocation_locked(pool, split);
-        shadowspill_allocations_index_allocation_id_locked(pool, split);
-        shadowspill_allocations_index_allocation_pointer_locked(pool, split);
+        split->state = LOCALMOTION_LEASE_IN_USE;
+        localmotion_allocations_activate_allocation_locked(pool, split);
+        localmotion_allocations_index_allocation_id_locked(pool, split);
+        localmotion_allocations_index_allocation_pointer_locked(pool, split);
         pool->requested_allocated_bytes += bytes;
         if (pool->requested_allocated_bytes >
             pool->peak_requested_allocated_bytes) {
@@ -179,16 +179,16 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
                 pool->requested_allocated_bytes;
         }
         ++pool->live_allocations;
-        shadowspill_append_allocation_event_locked(
+        localmotion_append_allocation_event_locked(
             runtime,
             split,
-            SHADOWSPILL_ALLOCATION_CREATED,
-            SHADOWSPILL_ALLOCATION_ANONYMOUS
+            LOCALMOTION_ALLOCATION_CREATED,
+            LOCALMOTION_ALLOCATION_ANONYMOUS
         );
         *record = split;
-        return shadowspill_failure_status(runtime);
+        return localmotion_failure_status(runtime);
     }
-    ShadowSpillLeaseUseRecord *old_uses = selected->uses;
+    LocalMotionLeaseUseRecord *old_uses = selected->uses;
     const int requirements_owned_by_queue =
         selected->retirement_requirements != NULL;
     selected->retirement_requirements = NULL;
@@ -196,7 +196,7 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
     if (atomic_fetch_sub_explicit(
             &runtime->pending_retirements, 1U, memory_order_release
         ) == 1U) {
-        shadowspill_idle_notify(runtime);
+        localmotion_idle_notify(runtime);
     }
     (void)atomic_fetch_sub_explicit(
         &pool->pending_retirements, 1U, memory_order_release
@@ -206,16 +206,16 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
     }
     pool->requested_allocated_bytes -= selected->requested_bytes;
     if (!requirements_owned_by_queue &&
-        shadowspill_memory_pool_release_use_records_locked(
+        localmotion_memory_pool_release_use_records_locked(
             pool, old_uses
         ) != 0) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    shadowspill_allocations_unindex_allocation_id_locked(pool, selected);
+    localmotion_allocations_unindex_allocation_id_locked(pool, selected);
     selected->allocation_id = atomic_fetch_add_explicit(
         &runtime->next_allocation_id, 1U, memory_order_relaxed
     );
-    shadowspill_allocations_index_allocation_id_locked(pool, selected);
+    localmotion_allocations_index_allocation_id_locked(pool, selected);
     selected->generation = atomic_fetch_add_explicit(
         &runtime->next_generation, 1U, memory_order_relaxed
     );
@@ -223,10 +223,10 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
     selected->alignment_bytes = alignment;
     selected->origin_plan_id = origin.plan_id;
     selected->origin_task_id = origin.task_id;
-    selected->release_task_id = SHADOWSPILL_RUNTIME_NO_ID;
+    selected->release_task_id = LOCALMOTION_RUNTIME_NO_ID;
     selected->bound_object = NULL;
     selected->logical_freed = 0;
-    selected->state = SHADOWSPILL_LEASE_IN_USE;
+    selected->state = LOCALMOTION_LEASE_IN_USE;
     selected->causal_event = NULL;
     selected->causal_dependency_expected = 0U;
     selected->framework_free_seen = 0;
@@ -238,12 +238,12 @@ ShadowSpillStatus shadowspill_allocations_reuse_pending_allocation_locked(
         pool->peak_requested_allocated_bytes =
             pool->requested_allocated_bytes;
     }
-    shadowspill_append_allocation_event_locked(
+    localmotion_append_allocation_event_locked(
         runtime,
         selected,
-        SHADOWSPILL_ALLOCATION_CREATED,
-        SHADOWSPILL_ALLOCATION_ANONYMOUS
+        LOCALMOTION_ALLOCATION_CREATED,
+        LOCALMOTION_ALLOCATION_ANONYMOUS
     );
     *record = selected;
-    return shadowspill_failure_status(runtime);
+    return localmotion_failure_status(runtime);
 }

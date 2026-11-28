@@ -8,12 +8,12 @@ pytest.importorskip("mlops")
 
 from mlops.providers.sonicmoe import lora
 
-from shadowspill.pytorch import AxisFrom, ChunkLocal
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.gradients import (
+from localmotion.pytorch import AxisFrom, ChunkLocal
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.gradients import (
     accumulate_gradient_outputs,
 )
-from shadowspill_workloads.integrations.mlops import (
+from localmotion_workloads.integrations.mlops import (
     mhc_chunk_rules,
     operator_preparations,
     sonicmoe_chunk_rules,
@@ -235,7 +235,7 @@ def test_grouped_lora_shared_parameter_first_write_and_recurrent_accumulation(
 ):
     from mlops.lora.grouped import _backward
 
-    from shadowspill_workloads.integrations.mlops import (
+    from localmotion_workloads.integrations.mlops import (
         grouped_lora_gradient_destination_rules,
     )
 

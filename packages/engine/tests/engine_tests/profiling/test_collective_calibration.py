@@ -7,15 +7,15 @@ def _worker(worker, rendezvous):
     import torch
     import torch.distributed as dist
 
-    from shadowspill import CommunicationInfo
-    from shadowspill.communication.aggregation import combine_host
-    from shadowspill.communication.binding.backend import shared_backend_setup
-    from shadowspill.communication.binding.groups import GroupBindings
-    from shadowspill.communication.collectives import collective_cost
-    from shadowspill.communication.measure_collectives import measure_collectives
-    from shadowspill.communication.probe import CollectiveProbe
-    from shadowspill.communication.requests import CollectiveRequest
-    from shadowspill.task.profiling import ProfilingOptions
+    from localmotion import CommunicationInfo
+    from localmotion.communication.aggregation import combine_host
+    from localmotion.communication.binding.backend import shared_backend_setup
+    from localmotion.communication.binding.groups import GroupBindings
+    from localmotion.communication.collectives import collective_cost
+    from localmotion.communication.measure_collectives import measure_collectives
+    from localmotion.communication.probe import CollectiveProbe
+    from localmotion.communication.requests import CollectiveRequest
+    from localmotion.task.profiling import ProfilingOptions
 
     dist.init_process_group(
         "gloo",
@@ -157,9 +157,9 @@ def _gpu_worker(worker, rendezvous, output):
     import torch.distributed as dist
 
     from engine_tests.offline.test_sharded_forward import forward
-    from shadowspill import CommunicationInfo, Parallelism, measure_communication
-    from shadowspill.communication.requests import collective_requests
-    from shadowspill.pytorch.toolchain import build_setup
+    from localmotion import CommunicationInfo, Parallelism, measure_communication
+    from localmotion.communication.requests import collective_requests
+    from localmotion.pytorch.toolchain import build_setup
 
     device = torch.device("cuda", worker)
     torch.cuda.set_device(device)
@@ -255,7 +255,7 @@ def test_nccl_calibration_on_two_gpus(tmp_path):
 
     workers = mp.spawn(
         _gpu_worker,
-        args=((tmp_path / "rendezvous").as_uri(), str(tmp_path / "communication.ssp")),
+        args=((tmp_path / "rendezvous").as_uri(), str(tmp_path / "communication.lmp")),
         nprocs=2,
         join=False,
     )

@@ -43,9 +43,9 @@ def token_loss(model, tokens, targets, *, normalizer):
 def fixture(kind):
     torch.manual_seed(720)
     if kind == "llama":
-        from shadowspill_workloads.models.llama3.config import Config
-        from shadowspill_workloads.models.llama3.implementations.mlops import Model
-        from shadowspill_workloads.models.llama3.implementations.pytorch import (
+        from localmotion_workloads.models.llama3.config import Config
+        from localmotion_workloads.models.llama3.implementations.mlops import Model
+        from localmotion_workloads.models.llama3.implementations.pytorch import (
             Model as Reference,
         )
 

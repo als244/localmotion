@@ -36,8 +36,8 @@ settings.
 ## Cross entropy for pretraining
 
 ```python
-from shadowspill_client import Objective
-from shadowspill_client.text import text_batch
+from localmotion_client import Objective
+from localmotion_client.text import text_batch
 
 objective = Objective("cross_entropy")
 # Prepare training with this objective, then for each update:
@@ -89,7 +89,7 @@ contains one float32 vector of length `L-1` per rollout:
 
 ```python
 import numpy as np
-from shadowspill_client import Datum
+from localmotion_client import Datum
 
 def policy_batch(rollouts, advantages, *, sequence_mean=False, reference=False):
     masks = [np.asarray(row["response_mask"], dtype=bool)[1:] for row in rollouts]

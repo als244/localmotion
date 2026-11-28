@@ -15,23 +15,23 @@ from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_prepared_requests import family
 from engine_tests.training.test_worker_group import commands
 from engine_tests.training.test_worker_loop import SCOPE, call
-from shadowspill.ir import ResourceKind, ResourceSpec, TaskSpec
-from shadowspill.training.components import InitializationRuntime
-from shadowspill.training.worker.channel import read_message, write_message
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.output_files import FileOutputs
-from shadowspill.training.worker.protocol import CODEC, WorkerBoot, WorkerStartup
-from shadowspill.training.worker.runtime import PreparedWorker
-from shadowspill.training.worker.startup import (
+from localmotion.ir import ResourceKind, ResourceSpec, TaskSpec
+from localmotion.training.components import InitializationRuntime
+from localmotion.training.worker.channel import read_message, write_message
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.output_files import FileOutputs
+from localmotion.training.worker.protocol import CODEC, WorkerBoot, WorkerStartup
+from localmotion.training.worker.runtime import PreparedWorker
+from localmotion.training.worker.startup import (
     WorkerStartupConnection,
     await_start,
     report_ready,
     start_workers,
 )
-from shadowspill_client import Execution
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError, decode
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client import Execution
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError, decode
+from localmotion_client.protocol.requests import ArtifactRef
 
 BUNDLE = ArtifactRef("plans", "a" * 64, 128)
 
@@ -319,9 +319,9 @@ def test_runtime_owns_one_executor_and_releases_it_after_failure(
 ):
     import torch
 
-    from shadowspill.artifacts.tensors import TensorChunk
-    from shadowspill.execution import executor as execution_module
-    from shadowspill.pytorch._rng import preserve_rng
+    from localmotion.artifacts.tensors import TensorChunk
+    from localmotion.execution import executor as execution_module
+    from localmotion.pytorch._rng import preserve_rng
 
     events = []
 
@@ -426,12 +426,12 @@ def test_startup_description_imports_without_framework_or_catalog():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
-        if fullname.split('.')[0] in {'torch', 'triton', 'shadowspill_workloads'}:
+        if fullname.split('.')[0] in {'torch', 'triton', 'localmotion_workloads'}:
             raise AssertionError('forbidden startup import: ' + fullname)
 sys.meta_path.insert(0, Block())
-from shadowspill.training.worker.runtime import PreparedWorker
-from shadowspill.training.worker.startup import start_workers
-from shadowspill.planning.spill import spill_configuration
+from localmotion.training.worker.runtime import PreparedWorker
+from localmotion.training.worker.startup import start_workers
+from localmotion.planning.spill import spill_configuration
 assert spill_configuration(100, 200, None).capacity == 105
 """,
         ],

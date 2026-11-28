@@ -9,8 +9,8 @@ import pytest
 
 from engine_tests.training.test_setup_resolution import installed
 from engine_tests.training.test_training_bundle import make_bundle
-from shadowspill.training.preparation.phases import job
-from shadowspill_client import Memory
+from localmotion.training.preparation.phases import job
+from localmotion_client import Memory
 
 
 @pytest.fixture
@@ -38,7 +38,7 @@ def test_job_roundtrip_defers_full_recheck_to_execution_admission(prepared, tmp_
     assert saved.packages == tuple(args["packages"])
     assert launches == [
         (
-            "shadowspill.training.preparation.phases",
+            "localmotion.training.preparation.phases",
             root,
             "all",
             {
@@ -163,9 +163,9 @@ def test_job_keeps_its_host_limit_and_refuses_a_negative_one(prepared):
 def test_job_and_cpu_planning_entry_import_without_frameworks():
     code = """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill.training.preparation.phases import job, operations, plan
+from localmotion.training.preparation.phases import job, operations, plan
 assert job.PreparationJob and operations.plan and plan.run
 """
     result = subprocess.run(

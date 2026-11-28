@@ -5,15 +5,15 @@ from __future__ import annotations
 from bisect import bisect_right
 from dataclasses import dataclass
 
-from shadowspill.ir import (
+from localmotion.ir import (
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
     MemorySchedule,
     ResidencySpec,
 )
-from shadowspill.planning.memory_search.result import PlanInfeasibleError
-from shadowspill.simulator import SimulationConfig
+from localmotion.planning.memory_search.result import PlanInfeasibleError
+from localmotion.simulator import SimulationConfig
 
 from .facts import PlanningFacts
 from .residency import ResidencyPlan, Span, _pressure_by_device

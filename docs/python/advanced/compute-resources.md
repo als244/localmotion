@@ -30,7 +30,7 @@ nothing, and it does not measure bandwidth or predict training performance.
 `Resources` is separate from model, optimizer and preparation settings:
 
 ```python
-from shadowspill_client import Resources
+from localmotion_client import Resources
 
 # Use names reported by list_hardware().
 resources = Resources(pool="lab", gpu_type="NVIDIA GeForce RTX 5090")
@@ -115,10 +115,10 @@ and optimizer state additionally requires a checkpoint.
 The operator may name the assigned local machine or single-node Slurm step:
 
 ```python
-from shadowspill.server import Allocation, Server
+from localmotion.server import Allocation, Server
 
 server = Server(
-    service_root="/local-ssd/shadowspill",
+    service_root="/local-ssd/localmotion",
     allocation=Allocation.from_environment(pool="lab"),
 )
 server.serve()

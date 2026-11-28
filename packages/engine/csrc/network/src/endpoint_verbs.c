@@ -25,7 +25,7 @@
  *   InfiniBand: address by LID        -> RoCE: discover a routable GID
  *   the port's own negotiated MTU
  *
- * SHADOWSPILL_NETWORK_DEVICE overrides the first step for the case where
+ * LOCALMOTION_NETWORK_DEVICE overrides the first step for the case where
  * detection is wrong. It is an environment variable rather than a config field
  * on purpose: an escape hatch that a caller never has to know exists.
  */
@@ -139,7 +139,7 @@ static int first_active_port(struct ibv_context *device, uint8_t *port) {
 static struct ibv_context *open_device_toward(
     const char *host, uint8_t *port, char chosen_name[64]
 ) {
-    const char *requested = getenv("SHADOWSPILL_NETWORK_DEVICE");
+    const char *requested = getenv("LOCALMOTION_NETWORK_DEVICE");
     char interface[IF_NAMESIZE] = {0};
     const int routed = requested == NULL && interface_toward(host, interface) == 0;
 
@@ -214,7 +214,7 @@ static int find_gid_index(struct ibv_context *device, uint8_t port) {
     return any_roce_v2;
 }
 
-void shadowspill_endpoint_close(ShadowSpillEndpoint *endpoint) {
+void localmotion_endpoint_close(LocalMotionEndpoint *endpoint) {
     if (endpoint == NULL) {
         return;
     }
@@ -233,11 +233,11 @@ void shadowspill_endpoint_close(ShadowSpillEndpoint *endpoint) {
     if (endpoint->device != NULL) {
         (void)ibv_close_device(endpoint->device);
     }
-    *endpoint = (ShadowSpillEndpoint){0};
+    *endpoint = (LocalMotionEndpoint){0};
 }
 
-int shadowspill_endpoint_open(
-    ShadowSpillEndpoint *endpoint,
+int localmotion_endpoint_open(
+    LocalMotionEndpoint *endpoint,
     const char *host,
     uint32_t depth,
     uint32_t queue_pairs
@@ -245,28 +245,28 @@ int shadowspill_endpoint_open(
     if (endpoint == NULL || host == NULL) {
         return -1;
     }
-    *endpoint = (ShadowSpillEndpoint){0};
-    shadowspill_network_tuning_read(&endpoint->tuning);
+    *endpoint = (LocalMotionEndpoint){0};
+    localmotion_network_tuning_read(&endpoint->tuning);
     /* An explicit argument wins over the environment; zero means "whatever was
        configured", which is what every caller but a test passes. */
     if (queue_pairs != 0U) {
         endpoint->tuning.queue_pairs =
-            queue_pairs > SHADOWSPILL_NETWORK_MAX_QUEUE_PAIRS
-                ? SHADOWSPILL_NETWORK_MAX_QUEUE_PAIRS : queue_pairs;
+            queue_pairs > LOCALMOTION_NETWORK_MAX_QUEUE_PAIRS
+                ? LOCALMOTION_NETWORK_MAX_QUEUE_PAIRS : queue_pairs;
     }
     if (depth != 0U) {
         endpoint->tuning.send_depth = depth;
     }
     queue_pairs = endpoint->tuning.queue_pairs;
     depth = endpoint->tuning.send_depth;
-    shadowspill_network_tuning_report(&endpoint->tuning);
+    localmotion_network_tuning_report(&endpoint->tuning);
     endpoint->device = open_device_toward(host, &endpoint->port, endpoint->name);
     if (endpoint->device == NULL) {
         return -1;
     }
     struct ibv_port_attr port_attributes;
     if (ibv_query_port(endpoint->device, endpoint->port, &port_attributes) != 0) {
-        shadowspill_endpoint_close(endpoint);
+        localmotion_endpoint_close(endpoint);
         return -1;
     }
     endpoint->link_layer = port_attributes.link_layer;
@@ -275,7 +275,7 @@ int shadowspill_endpoint_open(
        cannot know it and a wrong guess is a refused work request. */
     endpoint->max_message_bytes = port_attributes.max_msg_sz;
     if (endpoint->max_message_bytes == 0U) {
-        shadowspill_endpoint_close(endpoint);
+        localmotion_endpoint_close(endpoint);
         return -1;
     }
     /* A knob may only lower it. Asking for more than the port carries is not a
@@ -293,12 +293,12 @@ int shadowspill_endpoint_open(
         ? endpoint->tuning.gid_index
         : find_gid_index(endpoint->device, endpoint->port);
     if (endpoint->gid_index < 0) {
-        shadowspill_endpoint_close(endpoint);
+        localmotion_endpoint_close(endpoint);
         return -1;
     }
     endpoint->protection_domain = ibv_alloc_pd(endpoint->device);
     if (endpoint->protection_domain == NULL) {
-        shadowspill_endpoint_close(endpoint);
+        localmotion_endpoint_close(endpoint);
         return -1;
     }
     for (uint32_t index = 0U; index < queue_pairs; ++index) {
@@ -309,7 +309,7 @@ int shadowspill_endpoint_open(
         );
         if (endpoint->completion_queues[index] == NULL) {
             endpoint->queue_pair_count = index;
-            shadowspill_endpoint_close(endpoint);
+            localmotion_endpoint_close(endpoint);
             return -1;
         }
         struct ibv_qp_init_attr init = {
@@ -330,7 +330,7 @@ int shadowspill_endpoint_open(
         endpoint->queue_pairs[index] =
             ibv_create_qp(endpoint->protection_domain, &init);
         if (endpoint->queue_pairs[index] == NULL) {
-            shadowspill_endpoint_close(endpoint);
+            localmotion_endpoint_close(endpoint);
             return -1;
         }
         struct ibv_qp_attr attributes = {
@@ -345,17 +345,17 @@ int shadowspill_endpoint_open(
                 IBV_QP_STATE | IBV_QP_PKEY_INDEX | IBV_QP_PORT |
                     IBV_QP_ACCESS_FLAGS
             ) != 0) {
-            shadowspill_endpoint_close(endpoint);
+            localmotion_endpoint_close(endpoint);
             return -1;
         }
     }
     return 0;
 }
 
-int shadowspill_endpoint_identity(
-    const ShadowSpillEndpoint *endpoint,
+int localmotion_endpoint_identity(
+    const LocalMotionEndpoint *endpoint,
     uint32_t index,
-    ShadowSpillEndpointIdentity *identity
+    LocalMotionEndpointIdentity *identity
 ) {
     if (endpoint == NULL || identity == NULL ||
         index >= endpoint->queue_pair_count ||
@@ -375,10 +375,10 @@ int shadowspill_endpoint_identity(
     return 0;
 }
 
-int shadowspill_endpoint_connect(
-    ShadowSpillEndpoint *endpoint,
+int localmotion_endpoint_connect(
+    LocalMotionEndpoint *endpoint,
     uint32_t index,
-    const ShadowSpillEndpointIdentity *peer
+    const LocalMotionEndpointIdentity *peer
 ) {
     if (endpoint == NULL || peer == NULL ||
         index >= endpoint->queue_pair_count ||
@@ -420,7 +420,7 @@ int shadowspill_endpoint_connect(
     if (to_receive != 0) {
         fprintf(
             stderr,
-            "shadowspill network: INIT->RTR failed (%s) on %s port %u, %s\n",
+            "localmotion network: INIT->RTR failed (%s) on %s port %u, %s\n",
             strerror(to_receive), endpoint->name, (unsigned)endpoint->port,
             endpoint->link_layer == IBV_LINK_LAYER_INFINIBAND
                 ? "InfiniBand" : "RoCE"
@@ -445,7 +445,7 @@ int shadowspill_endpoint_connect(
     );
     if (to_send != 0) {
         fprintf(
-            stderr, "shadowspill network: RTR->RTS failed (%s)\n",
+            stderr, "localmotion network: RTR->RTS failed (%s)\n",
             strerror(to_send)
         );
         return -1;

@@ -11,13 +11,13 @@ from threading import Event
 
 import pytest
 
-from shadowspill.orchestration.launch.publication import OutputSpec
-from shadowspill.orchestration.launch.staging import COPY_BYTES
-from shadowspill.server import artifact_uploads
-from shadowspill.server.artifacts import INDEX_BYTES, ArtifactStore
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.uploads import MAX_UPLOAD_CHUNK_BYTES
+from localmotion.orchestration.launch.publication import OutputSpec
+from localmotion.orchestration.launch.staging import COPY_BYTES
+from localmotion.server import artifact_uploads
+from localmotion.server.artifacts import INDEX_BYTES, ArtifactStore
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.uploads import MAX_UPLOAD_CHUNK_BYTES
 
 
 def reference(data=b"result", name="output"):
@@ -380,9 +380,9 @@ def test_process_crash_resumes_only_its_acknowledged_prefix(open_store, tmp_path
             """
 import hashlib, io, os, sys
 from pathlib import Path
-from shadowspill.server.artifacts import ArtifactStore
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.server.artifacts import ArtifactStore
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 root = Path(sys.argv[1])
 store = ArtifactStore(root/'artifacts', owner_id='owner', cache_root=root,
                       memory=BufferBudget(8 << 20, 10), max_bytes=100,

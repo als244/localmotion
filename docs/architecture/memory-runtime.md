@@ -133,7 +133,7 @@ One C-owned worker services completions, releases, and every route's queue.
 It does not drive the lanes themselves: a lane completes the event it was given
 when its bytes have landed, by whatever means suits it, and the worker reads
 events like any other.
-It names itself `shadowspill.wkr` to both the OS and the backend's profiler --
+It names itself `localmotion.wkr` to both the OS and the backend's profiler --
 one name, short enough that the OS thread-name limit keeps it whole. The hot
 loop visits each completion frontier, drains immediately completed FIFO
 successors, handles retirements, and dispatches queued actions. A queued
@@ -226,12 +226,12 @@ result.
 Reusing or closing a plan waits only for that plan's claimed task scopes,
 actions, and task-owned retirements, never for unrelated plans.
 
-The Executor's task dispatch (`shadowspill.execution.dispatch`) adds the
+The Executor's task dispatch (`localmotion.execution.dispatch`) adds the
 framework half around `before_task_and_acquire()` and `after_task_and_update()`:
 rebinding storages, assembling arguments, classifying outputs, dematerializing
 releases, and recording timing. Forward and training Plans share that skeleton
 and the same default-off profiler-annotation policy. The neutral
-`shadowspill_before_task_handle()` and `shadowspill_after_task_handle()`
+`localmotion_before_task_handle()` and `localmotion_after_task_handle()`
 contain no PyTorch storage logic.
 
 ## Failure and teardown

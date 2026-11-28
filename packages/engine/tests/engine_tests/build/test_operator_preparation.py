@@ -10,10 +10,10 @@ from threading import Event, Thread
 import pytest
 import torch
 
-from shadowspill import OperatorPreparation, Program
-from shadowspill.artifacts._values import plain
-from shadowspill.ir import DeviceSpec
-from shadowspill.operator_preparation.lifecycle import (
+from localmotion import OperatorPreparation, Program
+from localmotion.artifacts._values import plain
+from localmotion.ir import DeviceSpec
+from localmotion.operator_preparation.lifecycle import (
     BuildPreparations,
     LoadedPreparations,
 )
@@ -98,8 +98,8 @@ def prepared_program():
 
 def test_archive_deduplicates_binary_and_loads_only_requested_tasks(tmp_path):
     program = prepared_program()
-    program.save(tmp_path / "program.ssp")
-    restored = Program.load(tmp_path / "program.ssp")
+    program.save(tmp_path / "program.lmp")
+    restored = Program.load(tmp_path / "program.lmp")
     assert restored.digest == program.digest
     assert len(restored.operator_binaries) == 1
     assert len(restored._archive_payloads()) == 3

@@ -2,9 +2,9 @@
 
 from contextlib import ExitStack
 
-from shadowspill.orchestration.launch.publication import OutputFiles, OutputSpec
-from shadowspill.server.deployment import ServerLimits
-from shadowspill_client.buffers import BufferBudget
+from localmotion.orchestration.launch.publication import OutputFiles, OutputSpec
+from localmotion.server.deployment import ServerLimits
+from localmotion_client.buffers import BufferBudget
 
 
 def test_full_node_traces_fit_beside_retained_preparation(tmp_path):

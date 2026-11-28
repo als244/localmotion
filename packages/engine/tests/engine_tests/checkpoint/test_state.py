@@ -9,10 +9,10 @@ import torch
 from engine_tests.execution.test_shard_initialization import fixture, host_storage
 from engine_tests.offline.test_shared_plans import registered
 from engine_tests.offline.test_state_inventory import training
-from shadowspill.checkpoint.state import PlanState
-from shadowspill.execution.controls import Controls, control_descriptors
-from shadowspill.execution.tensors import tensor_descriptors
-from shadowspill.ir import TransferPhase, TransferSpec
+from localmotion.checkpoint.state import PlanState
+from localmotion.execution.controls import Controls, control_descriptors
+from localmotion.execution.tensors import tensor_descriptors
+from localmotion.ir import TransferPhase, TransferSpec
 
 
 def plan(program, *, kind="step"):

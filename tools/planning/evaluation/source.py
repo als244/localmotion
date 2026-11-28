@@ -1,4 +1,4 @@
-"""Lightweight discovery of immutable ShadowSpillProgram-corpus cases."""
+"""Lightweight discovery of immutable LocalMotionProgram-corpus cases."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from tools.planning.corpus.corpus import CASE_SCHEMA, ProgramCaseIdentity
 
 @dataclass(frozen=True, slots=True)
 class CorpusProgramCase:
-    """One saved ShadowSpillProgram without eagerly parsing its large artifact."""
+    """One saved LocalMotionProgram without eagerly parsing its large artifact."""
 
     directory: Path
     identity: ProgramCaseIdentity
@@ -64,15 +64,15 @@ def discover_program_cases(
         )
     )
     if not cases:
-        raise ValueError(f"no saved ShadowSpillProgram cases found under {root}")
+        raise ValueError(f"no saved LocalMotionProgram cases found under {root}")
     if expected_count is not None and len(cases) != expected_count:
         raise ValueError(
-            "ShadowSpillProgram corpus count differs from frontier config: "
+            "LocalMotionProgram corpus count differs from frontier config: "
             f"expected={expected_count}, observed={len(cases)}"
         )
     case_ids = tuple(item.case_id for item in cases)
     if len(case_ids) != len(set(case_ids)):
-        raise ValueError("ShadowSpillProgram corpus contains duplicate case identities")
+        raise ValueError("LocalMotionProgram corpus contains duplicate case identities")
     return cases
 
 
@@ -97,9 +97,9 @@ def _case_from_manifest(path: Path) -> CorpusProgramCase:
     try:
         value = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError) as error:
-        raise ValueError(f"cannot read ShadowSpillProgram manifest {path}") from error
+        raise ValueError(f"cannot read LocalMotionProgram manifest {path}") from error
     if not isinstance(value, dict):
-        raise ValueError(f"ShadowSpillProgram manifest {path} is not an object")
+        raise ValueError(f"LocalMotionProgram manifest {path} is not an object")
     if value.get("schema") != CASE_SCHEMA:
         raise ValueError(f"program manifest {path} has an unsupported schema")
     identity = ProgramCaseIdentity.from_value(value.get("identity"))

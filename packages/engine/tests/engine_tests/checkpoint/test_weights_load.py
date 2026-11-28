@@ -12,14 +12,14 @@ from engine_tests.checkpoint.test_conversion import family as layout_family
 from engine_tests.checkpoint.test_state import plan
 from engine_tests.checkpoint.test_weights_conversion import exported, saved
 from engine_tests.execution.test_shard_initialization import fixture, host_storage
-from shadowspill.checkpoint import write_weights
-from shadowspill.checkpoint.load import _Reader
-from shadowspill.checkpoint.state import PlanState
-from shadowspill.checkpoint.weights_conversion import convert_weights
-from shadowspill.checkpoint.weights_load import load_weights
-from shadowspill.execution.controls import Controls
-from shadowspill.execution.executor import Executor
-from shadowspill.execution.tensors import visit_tensors
+from localmotion.checkpoint import write_weights
+from localmotion.checkpoint.load import _Reader
+from localmotion.checkpoint.state import PlanState
+from localmotion.checkpoint.weights_conversion import convert_weights
+from localmotion.checkpoint.weights_load import load_weights
+from localmotion.execution.controls import Controls
+from localmotion.execution.executor import Executor
+from localmotion.execution.tensors import visit_tensors
 
 
 def family(*args, **kwargs):
@@ -177,7 +177,7 @@ def test_cross_layout_conversion_then_fresh_initialization_preserves_master_prec
     with convert_weights(
         sources, states, tmp_path, scratch_bytes=128, max_disk_bytes=4096
     ) as converted:
-        path = tmp_path / "target.ssp"
+        path = tmp_path / "target.lmp"
         with path.open("wb") as stream:
             write_weights(converted.ranks[0], stream, chunk_bytes=17)
     target = HostExecutor(states[0])

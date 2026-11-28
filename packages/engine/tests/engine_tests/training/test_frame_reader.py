@@ -6,9 +6,9 @@ from math import prod
 import numpy as np
 import pytest
 
-from shadowspill.training.inputs.frame_reader import FrameReader, FrameRegion
-from shadowspill.training.inputs.frames import FRAME_CHUNK_BYTES, InputFrame
-from shadowspill_client.buffers import BufferBudget
+from localmotion.training.inputs.frame_reader import FrameReader, FrameRegion
+from localmotion.training.inputs.frames import FRAME_CHUNK_BYTES, InputFrame
+from localmotion_client.buffers import BufferBudget
 
 
 def encoded(array):

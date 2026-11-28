@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from shadowspill.diagnostics.progress import Progress, event, phase, timed
+from localmotion.diagnostics.progress import Progress, event, phase, timed
 
 
 def test_nested_operations_have_timestamps_hierarchy_and_durations():

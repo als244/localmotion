@@ -12,7 +12,7 @@ import torch
 from torch import nn
 
 from engine_tests.execution._oracle import optimizer_values
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     Program,
@@ -43,7 +43,7 @@ def objective(model, features, target):
 
 
 def test_diagnostics_require_explicit_optimizer_guarantee_and_host_rates():
-    from shadowspill.execution.diagnostics.state import learning_rates
+    from localmotion.execution.diagnostics.state import learning_rates
 
     bindings = {}
     path = SimpleNamespace(
@@ -65,7 +65,7 @@ def test_diagnostics_require_explicit_optimizer_guarantee_and_host_rates():
 
 
 def test_diagnostics_allow_only_declared_optimizer_publications():
-    from shadowspill.execution.diagnostics.state import buffer_aliases
+    from localmotion.execution.diagnostics.state import buffer_aliases
 
     def task(phase, profile, target):
         return SimpleNamespace(
@@ -148,15 +148,15 @@ def test_saved_startup_diagnostics_preserve_state_and_rng(tmp_path, stochastic):
         example_args=args,
         partition="whole",
     )
-    program.save(tmp_path / "program.ssp")
-    program = Program.load(tmp_path / "program.ssp")
+    program.save(tmp_path / "program.lmp")
+    program = Program.load(tmp_path / "program.lmp")
     assert program.bindings["optimizer_zero_lr_preserves_state"]
     profile = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
     plan_program(
         apply_profiles(program, profile),
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(1e10, 1e10),
-    ).save(tmp_path / "plan.ssp")
+    ).save(tmp_path / "plan.lmp")
     child = subprocess.run(
         [
             sys.executable,

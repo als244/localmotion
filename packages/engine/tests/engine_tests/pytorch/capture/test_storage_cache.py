@@ -7,19 +7,19 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.pytorch.capture.storage import (
+from localmotion.pytorch.capture.storage import (
     ExplicitMutation,
     capture_task_storage_contract,
 )
-from shadowspill.pytorch.capture.storage.cache import (
+from localmotion.pytorch.capture.storage.cache import (
     current_storage_cache,
     storage_contract_scope,
 )
-from shadowspill.pytorch.capture.torch_deprecations import copy_graph_module
+from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
 
 
 def test_hit_rebinds_producers_without_replaying_fake_operators(monkeypatch):
-    from shadowspill.pytorch.capture.storage import capture
+    from localmotion.pytorch.capture.storage import capture
 
     x, destination = torch.randn(7, 12), torch.zeros(7)
 

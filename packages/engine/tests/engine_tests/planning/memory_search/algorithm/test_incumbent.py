@@ -13,13 +13,13 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_initial,
     training_chain_program,
 )
-from shadowspill.ir import MemoryLocation, ResidencySpec
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.ir import MemoryLocation, ResidencySpec
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.planning.memory_search.diagnostics import (
+from localmotion.planning.memory_search.diagnostics import (
     INCUMBENT_CANDIDATE_ID,
     PlanningDiagnostics,
     ResolvedProgramDiagnostics,
@@ -248,7 +248,7 @@ def test_a_plan_for_a_resolution_that_is_not_searched_is_not_carried() -> None:
     from engine_tests.planning.memory_search.toolkit.test_resolution import (
         _ladder_program,
     )
-    from shadowspill.simulator import SimulationConfig
+    from localmotion.simulator import SimulationConfig
 
     stages = 8
     program = _ladder_program(stages)

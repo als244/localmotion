@@ -8,7 +8,7 @@ import pytest
 
 from examples.training.application.records import record
 from examples.training.application.setup import close_after, read_resume, start
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 @dataclass(frozen=True)

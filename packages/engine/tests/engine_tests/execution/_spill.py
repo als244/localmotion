@@ -2,7 +2,7 @@
 
 import torch
 
-from shadowspill.execution.spill import SpillStorage
+from localmotion.execution.spill import SpillStorage
 
 
 class MemorySpill(SpillStorage):

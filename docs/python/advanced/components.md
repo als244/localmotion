@@ -6,9 +6,9 @@ package you can install and train. This page describes the detailed contracts.
 A component is an installed, named and versioned item of the catalog: a model,
 objective, optimizer, build policy, preparation preset or pretrained-weights
 resolver. An extension package adds components through
-`shadowspill.training.components`. Install the engine's `training` extra on the
+`localmotion.training.components`. Install the engine's `training` extra on the
 server to use these hooks. The records an extension declares, such as input and
-control schemas, come from `shadowspill_client.extensions`. Start with
+control schemas, come from `localmotion_client.extensions`. Start with
 [the catalog](../catalog.md) if you are selecting built-ins or configuring LoRA
 and trainable parameters.
 
@@ -35,7 +35,7 @@ Component authors assign an exact identity, such as `my_project/image_classifier
 and source provenance. Callers normally select the unique short name:
 
 ```python
-from shadowspill_client import Model, Objective, Optimizer, Weights
+from localmotion_client import Model, Objective, Optimizer, Weights
 
 model = Model("image_classifier", config={"num_classes": 3},
               initialize=Weights.random(seed=0), trainable=["head.*"])
@@ -52,13 +52,13 @@ custom components, including terms inside `Objective.sum(...)`.
 Publish a registration hook in your package's `pyproject.toml`:
 
 ```toml
-[project.entry-points."shadowspill.components"]
+[project.entry-points."localmotion.components"]
 models = "my_project.components:register"
 ```
 
 After installing that package on the server, include its distribution name in
-`Server(..., workload_packages=["my-project", "shadowspill-workloads"])`. The
-optional `"shadowspill-workloads"` entry enables the supplied catalog, including
+`Server(..., workload_packages=["my-project", "localmotion-workloads"])`. The
+optional `"localmotion-workloads"` entry enables the supplied catalog, including
 the MLOps AdamW; omit it when your package supplies its own optimizer.
 
 ## Model and objective hooks
@@ -104,7 +104,7 @@ Every built-in family registers through the same `ModelComponent` hooks. See
 [workload organization](../../development/workloads.md) for the source pattern.
 Importing a component's description requires no Torch import; construction and
 bounded initialization run in workers. The external classifier and the supplied
-[regression model](../../../packages/workloads/src/shadowspill_workloads/models/regression/training.py)
+[regression model](../../../packages/workloads/src/localmotion_workloads/models/regression/training.py)
 use these same interfaces for non-text inputs.
 
 The decoder families share setup and input adapters. Use the
@@ -256,7 +256,7 @@ inside nested configuration or precision mappings. Every explicit value remains
 fixed, including nulls and complete sequences; changed or removed values are
 rejected. The same resolved settings are rechecked when creating a training run.
 
-The supplied `shadowspill/huggingface@1` resolver accepts Hub repository IDs for
+The supplied `localmotion/huggingface@1` resolver accepts Hub repository IDs for
 every catalog family that declares checkpoint types: Llama 3, Qwen3, Qwen3.5,
 Qwen3 MoE, Qwen3.5 MoE, OLMoE, GLM-5.3 and GLM-5.3-Flash. It reads bounded
 config/index metadata and shard sizes/checksums, pins the immutable Hub commit and
@@ -274,7 +274,7 @@ Installed compute/gradient precision defaults apply independently of the stored
 weight dtype. For Hub references, the server's ordinary Hub authentication and
 endpoint settings apply, and the client supplies a repository ID.
 
-The supplied `shadowspill/local_safetensors@1` resolver also accepts an absolute
+The supplied `localmotion/local_safetensors@1` resolver also accepts an absolute
 server path through the same `Model.from_pretrained("/checkpoints/model", ...)`
 call. It supports the same families and checkpoint overrides. First
 resolution fingerprints the files with bounded SHA256 reads; this scans the
@@ -360,7 +360,7 @@ scratch before opening it. Full checkpoints require no base loader.
 
 Tensor wrappers may describe stored component coordinates through
 `ModelBuild(component_layouts=[ComponentLayout(...)])`, importing `ComponentLayout`
-from `shadowspill.training.components`. A declaration identifies the exact
+from `localmotion.training.components`. A declaration identifies the exact
 parameter, its structural `component_path`, the parameter axes used by that
 component, and a versioned `encoding` identity. For example,
 `ComponentLayout("layer.weight", ("payload",), (0, 1), "custom/bf16@1")` declares
@@ -508,7 +508,7 @@ paths; optimizer builds enable the captured final gradient scale.
 Installed `PreparationComponent` functions provide CPU defaults and physical
 buffer geometry for each logical input partition. Register them with the same
 source-pinned registry; a model can name its default with `preparation`. The
-engine supplies `shadowspill/stacked@1` for independent fixed stacked inputs.
+engine supplies `localmotion/stacked@1` for independent fixed stacked inputs.
 Variable, shared or coupled inputs require an appropriate installed preset.
 The preset's size units belong to its input contract. Explicit candidate lists
 replace inherited lists, fixed `chunking=None` remains unchunked, and complete
@@ -524,9 +524,9 @@ padding exceeds hard limits before repeating buffers, and reports case-limit
 errors without shrinking the request. Geometry coverage is checked separately
 for every requested batch option.
 
-`shadowspill.training.preparation.setup.resolve_training` resolves the complete
+`localmotion.training.preparation.setup.resolve_training` resolves the complete
 portable setup and rechecks saved configurations on CPU. `prepare_layouts` in
-`shadowspill.training.preparation.configuration.layouts` binds each operation,
+`localmotion.training.preparation.configuration.layouts` binds each operation,
 physical buffer and logical worker to its
 input adapter and output geometry, then checks the complete host-staging bound.
 Known staging-limit failures retain candidate reasons; unexpected component
@@ -535,7 +535,7 @@ least one admitted layout; a constructive coverage certificate is recorded
 wherever one can be built. Identical adapter layouts share their resolved
 metadata across counts.
 
-The internal `shadowspill.training.preparation.artifacts.bundle.TrainingBundle` saves a complete admitted
+The internal `localmotion.training.preparation.artifacts.bundle.TrainingBundle` saves a complete admitted
 operation family through the existing phase-archive codec. It retains the resolved
 setup, referenced source captures/profiles, per-worker Plans, input/output layouts,
 coverage witnesses and shared-state admission. It contains no live weights or
@@ -553,7 +553,7 @@ operations or required optimizer/accumulation paths are errors. Loading does not
 capture, profile, search, select replacement candidates or initialize training state.
 
 `prepare_job(directory, packages=..., config=...)` in
-`shadowspill.training.preparation.phases.job` runs
+`localmotion.training.preparation.phases.job` runs
 resolved preparation through the existing fresh-process build, profile,
 communication and CPU planning phases. The caller supplies an assigned worker set
 and an owned job directory. The job saves its exact configuration, rejects
@@ -571,23 +571,23 @@ partition, chunking or graph-pair policy consumed by the existing phase engine.
 Request strings never name modules to import. The built-in partition policy
 supports the engine's `auto` and `whole` choices.
 
-The workloads package registers `shadowspill/text_chunks@1` and
-`shadowspill/text_retention@1` around the existing unquantized text policies.
+The workloads package registers `localmotion/text_chunks@1` and
+`localmotion/text_retention@1` around the existing unquantized text policies.
 For packed inputs, `token_capacity` in the chunk policy is the physical buffer
 width. Keep it paired with the corresponding microbatch size using complete cases:
 
 ```python
-from shadowspill_client import BuildCandidates, BuildCase, BuildOptions, Policy, Preparation
+from localmotion_client import BuildCandidates, BuildCase, BuildOptions, Policy, Preparation
 
 prepare = Preparation(
     candidates=BuildCandidates(cases=[
         BuildCase(size, BuildOptions(
-            chunking=Policy("shadowspill/text_chunks@1", {
+            chunking=Policy("localmotion/text_chunks@1", {
                 "token_capacity": size,
                 "chunk_size": 4096,
                 "expert_chunk_size": 8192,
             }),
-            graph_pair_policy=Policy("shadowspill/text_retention@1", {
+            graph_pair_policy=Policy("localmotion/text_retention@1", {
                 "name": "cost-input", "chunked": True,
             }),
         ))
@@ -619,8 +619,8 @@ For example, this factory wraps PyTorch SGD. Put it in your server package and
 call `register_optimizer` from its registration entry point:
 
 ```python
-from shadowspill.training.components import OptimizerComponent
-from shadowspill_client.extensions import ControlSchema, ScalarControl
+from localmotion.training.components import OptimizerComponent
+from localmotion_client.extensions import ControlSchema, ScalarControl
 
 
 def create_sgd(model, config, controls):
@@ -653,7 +653,7 @@ functions can be exposed through the same factory contract; arbitrary Python
 functions are not uploaded or executed from client requests.
 
 The workloads distribution registers this optimizer with its catalog. Include
-`"shadowspill-workloads"` in the server's `workload_packages` alongside your
+`"localmotion-workloads"` in the server's `workload_packages` alongside your
 installed model package to enable `Optimizer("adamw")`. This requires MLOps on
 the server, which the workloads package's setup installs; external packages can
 supply their own optimizers without loading the catalog.

@@ -13,16 +13,16 @@
  */
 
 static int claims_pair(
-    const ShadowSpillLaneDescription *entry, uint8_t from_kind, uint8_t to_kind
+    const LocalMotionLaneDescription *entry, uint8_t from_kind, uint8_t to_kind
 ) {
     return entry->from_kind == from_kind && entry->to_kind == to_kind;
 }
 
-static int entry_is_valid(const ShadowSpillLaneDescription *entry) {
+static int entry_is_valid(const LocalMotionLaneDescription *entry) {
     if (entry == NULL || entry->operations == NULL || entry->create == NULL) {
         return 0;
     }
-    const ShadowSpillLaneOperations *operations = entry->operations;
+    const LocalMotionLaneOperations *operations = entry->operations;
     /* `join`, `transfer` and `timing` are what a lane may leave out -- a lane
        without `join` carries plain copies but no representation conversion;
        the rest is what the runtime cannot proceed without. */
@@ -31,10 +31,10 @@ static int entry_is_valid(const ShadowSpillLaneDescription *entry) {
            operations->destroy != NULL;
 }
 
-int shadowspill_lane_table_initialize(
-    ShadowSpillLaneTable *table,
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillLaneDescription *registered,
+int localmotion_lane_table_initialize(
+    LocalMotionLaneTable *table,
+    LocalMotionRuntime *runtime,
+    const LocalMotionLaneDescription *registered,
     uint32_t registered_count
 ) {
     if (table == NULL || runtime == NULL ||
@@ -47,20 +47,20 @@ int shadowspill_lane_table_initialize(
     if (table->entries == NULL) {
         return -1;
     }
-    shadowspill_pinned_host_device_lanes_describe(runtime, table->entries);
+    localmotion_pinned_host_device_lanes_describe(runtime, table->entries);
     table->count = builtin_count;
     for (uint32_t index = 0U; index < registered_count; ++index) {
-        const ShadowSpillLaneDescription *entry = &registered[index];
+        const LocalMotionLaneDescription *entry = &registered[index];
         if (!entry_is_valid(entry)) {
-            shadowspill_lane_table_destroy(table);
+            localmotion_lane_table_destroy(table);
             return -1;
         }
-        if (shadowspill_lane_for_kinds(
+        if (localmotion_lane_for_kinds(
                 table, entry->from_kind, entry->to_kind
             ) != NULL) {
             /* Two lanes for one pair. Refused here rather than resolved by
                position, because whichever won would be invisible. */
-            shadowspill_lane_table_destroy(table);
+            localmotion_lane_table_destroy(table);
             return -1;
         }
         table->entries[table->count++] = *entry;
@@ -68,7 +68,7 @@ int shadowspill_lane_table_initialize(
     return 0;
 }
 
-void shadowspill_lane_table_destroy(ShadowSpillLaneTable *table) {
+void localmotion_lane_table_destroy(LocalMotionLaneTable *table) {
     if (table == NULL) {
         return;
     }
@@ -77,8 +77,8 @@ void shadowspill_lane_table_destroy(ShadowSpillLaneTable *table) {
     table->count = 0U;
 }
 
-const ShadowSpillLaneDescription *shadowspill_lane_for_kinds(
-    const ShadowSpillLaneTable *table, uint8_t from_kind, uint8_t to_kind
+const LocalMotionLaneDescription *localmotion_lane_for_kinds(
+    const LocalMotionLaneTable *table, uint8_t from_kind, uint8_t to_kind
 ) {
     if (table == NULL) {
         return NULL;

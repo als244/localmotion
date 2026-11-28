@@ -5,38 +5,38 @@
 #include <stdlib.h>
 #include <string.h>
 
-ShadowSpillObject *shadowspill_find_object(
-    ShadowSpillRuntime *runtime,
+LocalMotionObject *localmotion_find_object(
+    LocalMotionRuntime *runtime,
     uint64_t object_id
 ) {
-    return shadowspill_object_table_find(&runtime->objects, object_id);
+    return localmotion_object_table_find(&runtime->objects, object_id);
 }
 
-ShadowSpillStatus shadowspill_register_object(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillObjectDescription *description
+LocalMotionStatus localmotion_register_object(
+    LocalMotionRuntime *runtime,
+    const LocalMotionObjectDescription *description
 ) {
     if (runtime == NULL || description == NULL ||
-        description->object_id == SHADOWSPILL_RUNTIME_NO_ID ||
+        description->object_id == LOCALMOTION_RUNTIME_NO_ID ||
         description->retain_spill_copy > 1U ||
         description->initially_resident > 1U ||
         (description->transfer != NULL &&
          (description->transfer->retain == NULL || description->transfer->release == NULL ||
           description->transfer->enqueue == NULL))) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->mutex);
-    ShadowSpillStatus status = shadowspill_current_status_locked(runtime);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus status = localmotion_current_status_locked(runtime);
+    if (status != LOCALMOTION_STATUS_OK) {
         goto done;
     }
-    if (shadowspill_find_object(runtime, description->object_id) != NULL) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+    if (localmotion_find_object(runtime, description->object_id) != NULL) {
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
-    ShadowSpillObject *created = calloc(1U, sizeof(*created));
+    LocalMotionObject *created = calloc(1U, sizeof(*created));
     if (created == NULL) {
-        status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
         goto done;
     }
     created->locations = calloc(
@@ -44,7 +44,7 @@ ShadowSpillStatus shadowspill_register_object(
     );
     if (created->locations == NULL) {
         free(created);
-        status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
         goto done;
     }
     created->location_count = runtime->pool_count;
@@ -57,7 +57,7 @@ ShadowSpillStatus shadowspill_register_object(
     if (pthread_mutex_init(&created->lock, NULL) != 0) {
         free(created->locations);
         free(created);
-        status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
         goto done;
     }
     created->object_id = description->object_id;
@@ -68,81 +68,81 @@ ShadowSpillStatus shadowspill_register_object(
     }
     created->authoritative_version = description->initial_version;
     created->retain_spill_copy = description->retain_spill_copy;
-    created->allocation_id = SHADOWSPILL_RUNTIME_NO_ID;
+    created->allocation_id = LOCALMOTION_RUNTIME_NO_ID;
     created->residency = description->initially_resident
-        ? SHADOWSPILL_OBJECT_SPILL_ONLY
-        : SHADOWSPILL_OBJECT_RELEASED;
-    ShadowSpillMemoryPool *initial_pool = description->initially_resident
-        ? shadowspill_runtime_pool(runtime, description->initial_pool_id)
+        ? LOCALMOTION_OBJECT_SPILL_ONLY
+        : LOCALMOTION_OBJECT_RELEASED;
+    LocalMotionMemoryPool *initial_pool = description->initially_resident
+        ? localmotion_runtime_pool(runtime, description->initial_pool_id)
         : NULL;
     if (description->initially_resident && initial_pool == NULL) {
         pthread_mutex_destroy(&created->lock);
         free(created->locations);
         free(created);
-        status = SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
         goto done;
     }
     if (initial_pool != NULL) {
-        shadowspill_memory_pool_lock_foreground(initial_pool);
-        ShadowSpillMemoryLease *initial_lease =
-            shadowspill_memory_pool_acquire_lease_record_locked(
+        localmotion_memory_pool_lock_foreground(initial_pool);
+        LocalMotionMemoryLease *initial_lease =
+            localmotion_memory_pool_acquire_lease_record_locked(
                 runtime,
                 initial_pool,
-                SHADOWSPILL_ALLOCATION_ORIGIN_RUNTIME_OBJECT
+                LOCALMOTION_ALLOCATION_ORIGIN_RUNTIME_OBJECT
             );
         int reserve_status = -1;
         if (initial_lease != NULL) {
-            reserve_status = shadowspill_memory_pool_reserve_lease_locked(
+            reserve_status = localmotion_memory_pool_reserve_lease_locked(
                 initial_pool,
                 initial_lease,
-                shadowspill_object_pool_bytes(created, initial_pool),
+                localmotion_object_pool_bytes(created, initial_pool),
                 1U,
-                SHADOWSPILL_MEMORY_FIRST_FIT
+                LOCALMOTION_MEMORY_FIRST_FIT
             );
         }
         if (reserve_status != 0 && initial_lease != NULL) {
-            shadowspill_memory_pool_try_recycle_lease_record_locked(
+            localmotion_memory_pool_try_recycle_lease_record_locked(
                 initial_lease
             );
         }
-        shadowspill_memory_pool_unlock_foreground(initial_pool);
+        localmotion_memory_pool_unlock_foreground(initial_pool);
         if (reserve_status != 0) {
             pthread_mutex_destroy(&created->lock);
             free(created->locations);
             free(created);
-            status = SHADOWSPILL_STATUS_OUT_OF_MEMORY;
+            status = LOCALMOTION_STATUS_OUT_OF_MEMORY;
             goto done;
         }
-        ShadowSpillObjectLocation *initial = shadowspill_object_location(
+        LocalMotionObjectLocation *initial = localmotion_object_location(
             created, description->initial_pool_id
         );
         initial->lease = initial_lease;
         initial->owns_lease = 1U;
-        initial->lease->state = SHADOWSPILL_LEASE_IN_USE;
+        initial->lease->state = LOCALMOTION_LEASE_IN_USE;
         initial->current = 1U;
         initial->version = description->initial_version;
     }
-    if (shadowspill_object_table_insert(&runtime->objects, created) != 0) {
-        ShadowSpillObjectLocation *initial = initial_pool == NULL
-            ? NULL : shadowspill_object_location(
+    if (localmotion_object_table_insert(&runtime->objects, created) != 0) {
+        LocalMotionObjectLocation *initial = initial_pool == NULL
+            ? NULL : localmotion_object_location(
                 created, description->initial_pool_id
             );
         if (initial != NULL && initial->lease != NULL) {
-            shadowspill_memory_pool_lock_foreground(initial_pool);
-            (void)shadowspill_memory_pool_release_lease_locked(
+            localmotion_memory_pool_lock_foreground(initial_pool);
+            (void)localmotion_memory_pool_release_lease_locked(
                 initial->lease
             );
-            shadowspill_memory_pool_try_recycle_lease_record_locked(
+            localmotion_memory_pool_try_recycle_lease_record_locked(
                 initial->lease
             );
-            shadowspill_memory_pool_unlock_foreground(initial_pool);
+            localmotion_memory_pool_unlock_foreground(initial_pool);
             initial->lease = NULL;
             initial->owns_lease = 0U;
         }
         pthread_mutex_destroy(&created->lock);
         free(created->locations);
         free(created);
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
     if (created->has_transfer) {
@@ -155,30 +155,30 @@ done:
     return status;
 }
 
-ShadowSpillStatus shadowspill_unregister_object(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_unregister_object(
+    LocalMotionRuntime *runtime,
     uint64_t object_id
 ) {
     if (runtime == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->mutex);
-    ShadowSpillStatus status = shadowspill_current_status_locked(runtime);
-    ShadowSpillObject *object = shadowspill_object_table_acquire(
+    LocalMotionStatus status = localmotion_current_status_locked(runtime);
+    LocalMotionObject *object = localmotion_object_table_acquire(
         &runtime->objects, object_id
     );
-    if (status != SHADOWSPILL_STATUS_OK) {
+    if (status != LOCALMOTION_STATUS_OK) {
         goto done;
     }
     if (object == NULL) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
     pthread_mutex_lock(&runtime->actions.lock);
-    for (ShadowSpillQueuedAction *action = runtime->actions.head;
+    for (LocalMotionQueuedAction *action = runtime->actions.head;
          action != NULL; action = action->next) {
         if (action->object == object) {
-            status = SHADOWSPILL_STATUS_INVALID_STATE;
+            status = LOCALMOTION_STATUS_INVALID_STATE;
             pthread_mutex_unlock(&runtime->actions.lock);
             goto done;
         }
@@ -192,60 +192,60 @@ ShadowSpillStatus shadowspill_unregister_object(
             memory_order_acq_rel,
             memory_order_acquire
         )) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
 
 done:
     pthread_mutex_unlock(&runtime->mutex);
-    if (status == SHADOWSPILL_STATUS_OK) {
-        status = shadowspill_object_owner_release(object);
+    if (status == LOCALMOTION_STATUS_OK) {
+        status = localmotion_object_owner_release(object);
     }
-    shadowspill_object_release(object);
+    localmotion_object_release(object);
     return status;
 }
 
-ShadowSpillStatus shadowspill_rekey_object(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_rekey_object(
+    LocalMotionRuntime *runtime,
     uint64_t object_id,
     uint64_t replacement_object_id
 ) {
-    if (runtime == NULL || object_id == SHADOWSPILL_RUNTIME_NO_ID ||
-        replacement_object_id == SHADOWSPILL_RUNTIME_NO_ID ||
+    if (runtime == NULL || object_id == LOCALMOTION_RUNTIME_NO_ID ||
+        replacement_object_id == LOCALMOTION_RUNTIME_NO_ID ||
         object_id == replacement_object_id) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->mutex);
-    ShadowSpillStatus status = shadowspill_current_status_locked(runtime);
-    ShadowSpillObject *object = shadowspill_find_object(runtime, object_id);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus status = localmotion_current_status_locked(runtime);
+    LocalMotionObject *object = localmotion_find_object(runtime, object_id);
+    if (status != LOCALMOTION_STATUS_OK) {
         goto done;
     }
     if (object == NULL ||
-        shadowspill_find_object(runtime, replacement_object_id) != NULL ||
-        object->allocation_id != SHADOWSPILL_RUNTIME_NO_ID ||
+        localmotion_find_object(runtime, replacement_object_id) != NULL ||
+        object->allocation_id != LOCALMOTION_RUNTIME_NO_ID ||
         object->has_readiness_event ||
-        (object->residency != SHADOWSPILL_OBJECT_SPILL_ONLY &&
-         object->residency != SHADOWSPILL_OBJECT_RELEASED)) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        (object->residency != LOCALMOTION_OBJECT_SPILL_ONLY &&
+         object->residency != LOCALMOTION_OBJECT_RELEASED)) {
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
     pthread_mutex_lock(&runtime->actions.lock);
-    for (ShadowSpillQueuedAction *action = runtime->actions.head;
+    for (LocalMotionQueuedAction *action = runtime->actions.head;
          action != NULL; action = action->next) {
         if (action->object == object) {
-            status = SHADOWSPILL_STATUS_INVALID_STATE;
+            status = LOCALMOTION_STATUS_INVALID_STATE;
             break;
         }
     }
     pthread_mutex_unlock(&runtime->actions.lock);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    if (status != LOCALMOTION_STATUS_OK) {
         goto done;
     }
-    if (shadowspill_object_table_rekey(
+    if (localmotion_object_table_rekey(
             &runtime->objects, object, replacement_object_id
         ) != 0) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
     }
 
 done:

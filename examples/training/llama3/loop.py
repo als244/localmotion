@@ -5,9 +5,9 @@ from time import monotonic
 
 from examples.training.application.loop import command, update
 from examples.training.application.records import save_checkpoint
-from shadowspill_client.display import CommandTable
-from shadowspill_client.schedules import WarmupCosine
-from shadowspill_client.text import text_batch_statistics
+from localmotion_client.display import CommandTable
+from localmotion_client.schedules import WarmupCosine
+from localmotion_client.text import text_batch_statistics
 
 from .settings import APPLICATION
 

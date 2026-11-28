@@ -12,8 +12,8 @@ from engine_tests.pytorch.chunking.test_regions import (
     RegionChunks,
     region_executable,
 )
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch import (
     AxisChunks,
     ChunkRegions,
     ExecutionLifetimes,
@@ -22,11 +22,11 @@ from shadowspill.pytorch import (
     LifetimeSelection,
     ReadonlyOperator,
 )
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.source import SourceOperation, set_source_operation
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.source import SourceOperation, set_source_operation
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.partition import IsolateOperations
 
 SOFTMAX = ("aten._softmax.default", "aten._softmax_backward_data.default")
 

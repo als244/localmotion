@@ -12,15 +12,15 @@ from engine_tests.pytorch.capture.test_gradient_destinations import (
     reference,
     values,
 )
-from shadowspill.pytorch.capture.artifacts import TaskInputProvenance
-from shadowspill.pytorch.graph_pairs import GraphPairStore
-from shadowspill.pytorch.graph_pairs.serialization import CachedGraphArtifact
-from shadowspill.pytorch.partition.artifacts import (
+from localmotion.pytorch.capture.artifacts import TaskInputProvenance
+from localmotion.pytorch.graph_pairs import GraphPairStore
+from localmotion.pytorch.graph_pairs.serialization import CachedGraphArtifact
+from localmotion.pytorch.partition.artifacts import (
     Stage,
     StageExample,
     StageValueSource,
 )
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.task.inputs import TaskInputRole
 
 
 def test_store_snapshots_rules_reuses_base_cache_and_versions_derived_graphs(tmp_path):

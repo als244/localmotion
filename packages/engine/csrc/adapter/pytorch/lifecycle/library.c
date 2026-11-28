@@ -20,8 +20,8 @@
  * here. So these are held beside the backend and closed after the runtime is.
  */
 
-static ShadowSpillStatus load_one(
-    const char *path, ShadowSpillPytorchLoadedLibrary *loaded
+static LocalMotionStatus load_one(
+    const char *path, LocalMotionPytorchLoadedLibrary *loaded
 ) {
     void *const library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (library == NULL) {
@@ -30,99 +30,99 @@ static ShadowSpillStatus load_one(
            for a missing file, an unresolved symbol and a wrong architecture
            alike. */
         fprintf(
-            stderr, "ShadowSpill: could not load %s: %s\n", path, dlerror()
+            stderr, "LocalMotion: could not load %s: %s\n", path, dlerror()
         );
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     /* The handle is stored before anything can fail, so unload is
        unconditional and never has to guess whether dlopen succeeded. */
-    *loaded = (ShadowSpillPytorchLoadedLibrary){.library = library};
+    *loaded = (LocalMotionPytorchLoadedLibrary){.library = library};
     union {
         void *object;
-        ShadowSpillLibraryDescribe describe;
+        LocalMotionLibraryDescribe describe;
     } describe = {
-        .object = dlsym(library, SHADOWSPILL_LIBRARY_DESCRIBE_SYMBOL)
+        .object = dlsym(library, LOCALMOTION_LIBRARY_DESCRIBE_SYMBOL)
     };
     if (describe.object == NULL) {
         fprintf(
-            stderr, "ShadowSpill: %s exports no %s\n", path,
-            SHADOWSPILL_LIBRARY_DESCRIBE_SYMBOL
+            stderr, "LocalMotion: %s exports no %s\n", path,
+            LOCALMOTION_LIBRARY_DESCRIBE_SYMBOL
         );
-        shadowspill_pytorch_libraries_unload(loaded, 1U);
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        localmotion_pytorch_libraries_unload(loaded, 1U);
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     loaded->description = describe.describe();
     if (loaded->description == NULL ||
-        loaded->description->abi_version != SHADOWSPILL_ABI_VERSION ||
+        loaded->description->abi_version != LOCALMOTION_ABI_VERSION ||
         (loaded->description->pool_memory == NULL &&
          loaded->description->pool_memory_count != 0U) ||
         (loaded->description->lanes == NULL &&
          loaded->description->lane_count != 0U)) {
         fprintf(
             stderr,
-            "ShadowSpill: %s describes itself incompatibly (abi %u, this build "
+            "LocalMotion: %s describes itself incompatibly (abi %u, this build "
             "is %u)\n",
             path,
             loaded->description == NULL ? 0U : loaded->description->abi_version,
-            (unsigned)SHADOWSPILL_ABI_VERSION
+            (unsigned)LOCALMOTION_ABI_VERSION
         );
-        shadowspill_pytorch_libraries_unload(loaded, 1U);
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        localmotion_pytorch_libraries_unload(loaded, 1U);
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_pytorch_libraries_load(
+LocalMotionStatus localmotion_pytorch_libraries_load(
     const char *const *paths,
     uint32_t count,
-    ShadowSpillPytorchLoadedLibrary **loaded
+    LocalMotionPytorchLoadedLibrary **loaded
 ) {
     *loaded = NULL;
     if (count == 0U) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     if (paths == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillPytorchLoadedLibrary *libraries = calloc(
+    LocalMotionPytorchLoadedLibrary *libraries = calloc(
         count, sizeof(*libraries)
     );
     if (libraries == NULL) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     for (uint32_t index = 0U; index < count; ++index) {
         if (paths[index] == NULL || paths[index][0] == '\0') {
-            shadowspill_pytorch_libraries_unload(libraries, index);
+            localmotion_pytorch_libraries_unload(libraries, index);
             free(libraries);
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
-        const ShadowSpillStatus status = load_one(
+        const LocalMotionStatus status = load_one(
             paths[index], &libraries[index]
         );
-        if (status != SHADOWSPILL_STATUS_OK) {
+        if (status != LOCALMOTION_STATUS_OK) {
             /* Unwind in reverse over what did load; the failed one already
                closed itself. */
-            shadowspill_pytorch_libraries_unload(libraries, index);
+            localmotion_pytorch_libraries_unload(libraries, index);
             free(libraries);
             return status;
         }
     }
     *loaded = libraries;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-void shadowspill_pytorch_libraries_unload(
-    ShadowSpillPytorchLoadedLibrary *loaded, uint32_t count
+void localmotion_pytorch_libraries_unload(
+    LocalMotionPytorchLoadedLibrary *loaded, uint32_t count
 ) {
     if (loaded == NULL) {
         return;
     }
     for (uint32_t index = count; index > 0U; --index) {
-        ShadowSpillPytorchLoadedLibrary *library = &loaded[index - 1U];
+        LocalMotionPytorchLoadedLibrary *library = &loaded[index - 1U];
         if (library->library != NULL) {
             (void)dlclose(library->library);
         }
-        *library = (ShadowSpillPytorchLoadedLibrary){0};
+        *library = (LocalMotionPytorchLoadedLibrary){0};
     }
 }
 
@@ -132,12 +132,12 @@ void shadowspill_pytorch_libraries_unload(
  * `create` and `destroy` are called for as long as the runtime lives, so the
  * *libraries* must stay open -- only these two arrays are transient.
  */
-ShadowSpillStatus shadowspill_pytorch_library_entries(
-    const ShadowSpillPytorchLoadedLibrary *loaded,
+LocalMotionStatus localmotion_pytorch_library_entries(
+    const LocalMotionPytorchLoadedLibrary *loaded,
     uint32_t count,
-    ShadowSpillPoolMemoryDescription **pool_memory,
+    LocalMotionPoolMemoryDescription **pool_memory,
     uint32_t *pool_memory_count,
-    ShadowSpillLaneDescription **lanes,
+    LocalMotionLaneDescription **lanes,
     uint32_t *lane_count
 ) {
     *pool_memory = NULL;
@@ -151,27 +151,27 @@ ShadowSpillStatus shadowspill_pytorch_library_entries(
         lane_total += loaded[index].description->lane_count;
     }
     if (memory_total == 0U && lane_total == 0U) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
-    ShadowSpillPoolMemoryDescription *memory_entries = NULL;
-    ShadowSpillLaneDescription *lane_entries = NULL;
+    LocalMotionPoolMemoryDescription *memory_entries = NULL;
+    LocalMotionLaneDescription *lane_entries = NULL;
     if (memory_total != 0U) {
         memory_entries = calloc(memory_total, sizeof(*memory_entries));
         if (memory_entries == NULL) {
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
     }
     if (lane_total != 0U) {
         lane_entries = calloc(lane_total, sizeof(*lane_entries));
         if (lane_entries == NULL) {
             free(memory_entries);
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
     }
     uint32_t memory_next = 0U;
     uint32_t lane_next = 0U;
     for (uint32_t index = 0U; index < count; ++index) {
-        const ShadowSpillLibraryDescription *description =
+        const LocalMotionLibraryDescription *description =
             loaded[index].description;
         for (uint32_t entry = 0U; entry < description->pool_memory_count;
              ++entry) {
@@ -188,5 +188,5 @@ ShadowSpillStatus shadowspill_pytorch_library_entries(
     *pool_memory_count = memory_total;
     *lanes = lane_entries;
     *lane_count = lane_total;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }

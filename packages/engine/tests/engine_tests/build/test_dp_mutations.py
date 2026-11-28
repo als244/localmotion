@@ -4,10 +4,10 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill import Parallelism, build_step, measure_program
-from shadowspill.artifacts.tasks import stage_jobs
-from shadowspill.pytorch.executable import restore_executable
-from shadowspill.pytorch.task_inputs import prepare_inputs
+from localmotion import Parallelism, build_step, measure_program
+from localmotion.artifacts.tasks import stage_jobs
+from localmotion.pytorch.executable import restore_executable
+from localmotion.pytorch.task_inputs import prepare_inputs
 
 
 class MutableBuffers(nn.Module):

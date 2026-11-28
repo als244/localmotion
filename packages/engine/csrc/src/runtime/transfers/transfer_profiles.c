@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SHADOWSPILL_CALIBRATION_BATCH_SAMPLES 3U
+#define LOCALMOTION_CALIBRATION_BATCH_SAMPLES 3U
 
 static uint64_t median_batch_nanoseconds(const uint64_t values[3]) {
     if (values[0] < values[1]) {
@@ -24,15 +24,15 @@ static uint64_t median_batch_nanoseconds(const uint64_t values[3]) {
 }
 
 static uint32_t profile_index(
-    const ShadowSpillRuntime *runtime,
+    const LocalMotionRuntime *runtime,
     uint32_t source_pool_id,
     uint32_t destination_pool_id
 ) {
     return source_pool_id * runtime->pool_count + destination_pool_id;
 }
 
-static ShadowSpillRouteState *route_between(
-    ShadowSpillRuntime *runtime,
+static LocalMotionRouteState *route_between(
+    LocalMotionRuntime *runtime,
     uint32_t source_pool_id,
     uint32_t destination_pool_id
 ) {
@@ -40,7 +40,7 @@ static ShadowSpillRouteState *route_between(
         return NULL;
     }
     for (uint32_t route_id = 0U; route_id < runtime->route_count; ++route_id) {
-        ShadowSpillRouteState *route = &runtime->routes[route_id];
+        LocalMotionRouteState *route = &runtime->routes[route_id];
         if (route->source_pool_id == source_pool_id &&
             route->destination_pool_id == destination_pool_id) {
             return route;
@@ -49,9 +49,9 @@ static ShadowSpillRouteState *route_between(
     return NULL;
 }
 
-static ShadowSpillBackendStream *stream_of(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillRouteState *route
+static LocalMotionBackendStream *stream_of(
+    LocalMotionRuntime *runtime,
+    const LocalMotionRouteState *route
 ) {
     if (runtime == NULL || route == NULL) {
         return NULL;
@@ -64,13 +64,13 @@ static ShadowSpillBackendStream *stream_of(
     return NULL;
 }
 
-int shadowspill_transfer_profiles_initialize(ShadowSpillRuntime *runtime) {
+int localmotion_transfer_profiles_initialize(LocalMotionRuntime *runtime) {
     if (runtime == NULL || runtime->pool_count == 0U ||
         runtime->pool_count > UINT32_MAX / runtime->pool_count) {
         return -1;
     }
     const uint32_t count = runtime->pool_count * runtime->pool_count;
-    ShadowSpillTransferProfile *profiles = calloc(
+    LocalMotionTransferProfile *profiles = calloc(
         (size_t)count, sizeof(*profiles)
     );
     if (profiles == NULL || pthread_rwlock_init(
@@ -86,11 +86,11 @@ int shadowspill_transfer_profiles_initialize(ShadowSpillRuntime *runtime) {
     for (uint32_t source = 0U; source < runtime->pool_count; ++source) {
         for (uint32_t destination = 0U;
              destination < runtime->pool_count; ++destination) {
-            ShadowSpillTransferProfile *profile = &profiles[
+            LocalMotionTransferProfile *profile = &profiles[
                 profile_index(runtime, source, destination)
             ];
-            *profile = (ShadowSpillTransferProfile){
-                .abi_version = SHADOWSPILL_ABI_VERSION,
+            *profile = (LocalMotionTransferProfile){
+                .abi_version = LOCALMOTION_ABI_VERSION,
                 .source_pool_id = source,
                 .destination_pool_id = destination,
                 .bandwidth_bytes_per_second = source == destination
@@ -102,8 +102,8 @@ int shadowspill_transfer_profiles_initialize(ShadowSpillRuntime *runtime) {
                     ) != NULL,
                 .calibrated = source == destination,
                 .calibration_mode = source == destination
-                    ? SHADOWSPILL_TRANSFER_CALIBRATION_IDENTITY
-                    : SHADOWSPILL_TRANSFER_CALIBRATION_SOLO,
+                    ? LOCALMOTION_TRANSFER_CALIBRATION_IDENTITY
+                    : LOCALMOTION_TRANSFER_CALIBRATION_SOLO,
                 .concurrent_route_count = source == destination ? 0U : 1U,
             };
         }
@@ -111,7 +111,7 @@ int shadowspill_transfer_profiles_initialize(ShadowSpillRuntime *runtime) {
     return 0;
 }
 
-void shadowspill_transfer_profiles_destroy(ShadowSpillRuntime *runtime) {
+void localmotion_transfer_profiles_destroy(LocalMotionRuntime *runtime) {
     if (runtime == NULL || !runtime->transfer_profiles_initialized) {
         return;
     }
@@ -126,7 +126,7 @@ void shadowspill_transfer_profiles_destroy(ShadowSpillRuntime *runtime) {
 static int route_selected(
     uint32_t source,
     uint32_t destination,
-    const ShadowSpillTransferRouteKey *routes,
+    const LocalMotionTransferRouteKey *routes,
     uint32_t route_count
 ) {
     if (route_count == 0U) {
@@ -142,35 +142,35 @@ static int route_selected(
 }
 
 static int reserve_probe_ranges(
-    ShadowSpillMemoryPool *source,
-    ShadowSpillMemoryPool *destination,
+    LocalMotionMemoryPool *source,
+    LocalMotionMemoryPool *destination,
     uint64_t bytes,
     uint64_t *source_offset,
     uint64_t *destination_offset
 ) {
-    ShadowSpillMemoryPool *first = source->pool_id < destination->pool_id
+    LocalMotionMemoryPool *first = source->pool_id < destination->pool_id
         ? source
         : destination;
-    ShadowSpillMemoryPool *second = first == source ? destination : source;
+    LocalMotionMemoryPool *second = first == source ? destination : source;
     pthread_mutex_lock(&first->lock);
     pthread_mutex_lock(&second->lock);
-    int status = shadowspill_memory_pool_reserve_locked(
+    int status = localmotion_memory_pool_reserve_locked(
         source,
         bytes,
         source->minimum_alignment,
-        SHADOWSPILL_MEMORY_FIRST_FIT,
+        LOCALMOTION_MEMORY_FIRST_FIT,
         source_offset
     );
     if (status == 0) {
-        status = shadowspill_memory_pool_reserve_locked(
+        status = localmotion_memory_pool_reserve_locked(
             destination,
             bytes,
             destination->minimum_alignment,
-            SHADOWSPILL_MEMORY_FIRST_FIT,
+            LOCALMOTION_MEMORY_FIRST_FIT,
             destination_offset
         );
         if (status != 0) {
-            (void)shadowspill_memory_pool_release_locked(
+            (void)localmotion_memory_pool_release_locked(
                 source, *source_offset, bytes
             );
         }
@@ -184,7 +184,7 @@ static int reserve_probe_ranges(
    non-addressable sources through their ordinary pool interface before timing
    reads; otherwise a filesystem can satisfy the probe with synthesized zeros.
    Bound host memory independently of the probe/model size. */
-static int initialize_probe_source(ShadowSpillMemoryPool *source,
+static int initialize_probe_source(LocalMotionMemoryPool *source,
                                    uint64_t offset, uint64_t bytes) {
     if (source->memory.write == NULL) return 0;
     const uint64_t chunk_bytes = 1U << 20U;
@@ -209,22 +209,22 @@ static int initialize_probe_source(ShadowSpillMemoryPool *source,
 }
 
 static void release_probe_ranges(
-    ShadowSpillMemoryPool *source,
-    ShadowSpillMemoryPool *destination,
+    LocalMotionMemoryPool *source,
+    LocalMotionMemoryPool *destination,
     uint64_t bytes,
     uint64_t source_offset,
     uint64_t destination_offset
 ) {
-    ShadowSpillMemoryPool *first = source->pool_id < destination->pool_id
+    LocalMotionMemoryPool *first = source->pool_id < destination->pool_id
         ? source
         : destination;
-    ShadowSpillMemoryPool *second = first == source ? destination : source;
+    LocalMotionMemoryPool *second = first == source ? destination : source;
     pthread_mutex_lock(&first->lock);
     pthread_mutex_lock(&second->lock);
-    (void)shadowspill_memory_pool_release_locked(
+    (void)localmotion_memory_pool_release_locked(
         destination, destination_offset, bytes
     );
-    (void)shadowspill_memory_pool_release_locked(
+    (void)localmotion_memory_pool_release_locked(
         source, source_offset, bytes
     );
     pthread_mutex_unlock(&second->lock);
@@ -234,7 +234,7 @@ static void release_probe_ranges(
 /* How many per-copy samples the typical is taken from. More than this and the
    extra copies are still timed, they simply do not widen the window the median
    is read out of. */
-#define SHADOWSPILL_CALIBRATION_LATENCY_SAMPLES 64U
+#define LOCALMOTION_CALIBRATION_LATENCY_SAMPLES 64U
 
 static int compare_nanoseconds(const void *first, const void *second) {
     const uint64_t left = *(const uint64_t *)first;
@@ -259,20 +259,20 @@ static int compare_nanoseconds(const void *first, const void *second) {
  * transfer costs; nothing is deducted from it.
  */
 static int measure_copy(
-    const ShadowSpillRouteState *route,
+    const LocalMotionRouteState *route,
     void *destination,
     const void *source,
     uint64_t bytes,
     uint32_t copies,
     uint64_t *typical_nanoseconds
 ) {
-    uint64_t samples[SHADOWSPILL_CALIBRATION_LATENCY_SAMPLES];
+    uint64_t samples[LOCALMOTION_CALIBRATION_LATENCY_SAMPLES];
     uint32_t kept = 0U;
     /* Calibration runs with no trace, so every lane keeps nothing and hands
        back handle 0. Named once here rather than at four call sites. */
     uint64_t ignored = 0U;
     for (uint32_t copy = 0U; copy < copies; ++copy) {
-        const uint64_t begin = shadowspill_monotonic_ns();
+        const uint64_t begin = localmotion_monotonic_ns();
         if (begin == 0U ||
             route->operations->copy(
                 route->lane, destination, source, bytes, &ignored
@@ -280,11 +280,11 @@ static int measure_copy(
             route->operations->synchronize(route->lane) != 0) {
             return -1;
         }
-        const uint64_t end = shadowspill_monotonic_ns();
+        const uint64_t end = localmotion_monotonic_ns();
         if (end < begin) {
             return -1;
         }
-        if (kept < SHADOWSPILL_CALIBRATION_LATENCY_SAMPLES) {
+        if (kept < LOCALMOTION_CALIBRATION_LATENCY_SAMPLES) {
             samples[kept++] = end - begin;
         }
     }
@@ -297,14 +297,14 @@ static int measure_copy(
 }
 
 static int measure_copy_batch(
-    const ShadowSpillRouteState *route,
+    const LocalMotionRouteState *route,
     void *destination,
     const void *source,
     uint64_t bytes,
     uint32_t copies,
     uint64_t *elapsed_nanoseconds
 ) {
-    const uint64_t begin = shadowspill_monotonic_ns();
+    const uint64_t begin = localmotion_monotonic_ns();
     if (begin == 0U) {
         return -1;
     }
@@ -319,7 +319,7 @@ static int measure_copy_batch(
     if (route->operations->synchronize(route->lane) != 0) {
         return -1;
     }
-    const uint64_t end = shadowspill_monotonic_ns();
+    const uint64_t end = localmotion_monotonic_ns();
     if (end <= begin) {
         return -1;
     }
@@ -343,18 +343,18 @@ static uint64_t measured_bandwidth(
 }
 
 static int calibrate_route(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRouteState *route,
-    const ShadowSpillTransferCalibrationConfig *config,
-    ShadowSpillTransferProfile *profile
+    LocalMotionRuntime *runtime,
+    LocalMotionRouteState *route,
+    const LocalMotionTransferCalibrationConfig *config,
+    LocalMotionTransferProfile *profile
 ) {
-    ShadowSpillMemoryPool *source = shadowspill_runtime_pool(
+    LocalMotionMemoryPool *source = localmotion_runtime_pool(
         runtime, route->source_pool_id
     );
-    ShadowSpillMemoryPool *destination = shadowspill_runtime_pool(
+    LocalMotionMemoryPool *destination = localmotion_runtime_pool(
         runtime, route->destination_pool_id
     );
-    ShadowSpillBackendStream *stream = stream_of(
+    LocalMotionBackendStream *stream = stream_of(
         runtime, route
     );
     uint64_t source_offset = 0U;
@@ -369,10 +369,10 @@ static int calibrate_route(
         ) != 0) {
         return -1;
     }
-    void *source_pointer = shadowspill_memory_pool_pointer(
+    void *source_pointer = localmotion_memory_pool_pointer(
         source, source_offset
     );
-    void *destination_pointer = shadowspill_memory_pool_pointer(
+    void *destination_pointer = localmotion_memory_pool_pointer(
         destination, destination_offset
     );
     int status = initialize_probe_source(source, source_offset, config->large_copy_bytes);
@@ -388,7 +388,7 @@ static int calibrate_route(
         }
     }
     uint64_t small_nanoseconds = 0U;
-    uint64_t large_measurements[SHADOWSPILL_CALIBRATION_BATCH_SAMPLES] = {0};
+    uint64_t large_measurements[LOCALMOTION_CALIBRATION_BATCH_SAMPLES] = {0};
     if (status == 0 && measure_copy(
             route,
             destination_pointer,
@@ -400,7 +400,7 @@ static int calibrate_route(
         status = -1;
     }
     for (uint32_t sample = 0U;
-         status == 0 && sample < SHADOWSPILL_CALIBRATION_BATCH_SAMPLES;
+         status == 0 && sample < LOCALMOTION_CALIBRATION_BATCH_SAMPLES;
          ++sample) {
         if (measure_copy_batch(
                 route,
@@ -443,40 +443,40 @@ static int calibrate_route(
     profile->small_copy_bytes = config->small_copy_bytes;
     profile->large_copy_bytes = config->large_copy_bytes;
     profile->measured_copies = config->measured_copies;
-    profile->calibrated_timestamp_nanoseconds = shadowspill_monotonic_ns();
+    profile->calibrated_timestamp_nanoseconds = localmotion_monotonic_ns();
     profile->available = 1U;
     profile->calibrated = 1U;
     profile->provenance = config->provenance;
-    profile->calibration_mode = SHADOWSPILL_TRANSFER_CALIBRATION_SOLO;
+    profile->calibration_mode = LOCALMOTION_TRANSFER_CALIBRATION_SOLO;
     profile->concurrent_route_count = 1U;
     return 0;
 }
 
-typedef struct ShadowSpillCalibrationProbe {
-    ShadowSpillRouteState *route;
-    ShadowSpillBackendStream stream;
-    ShadowSpillMemoryPool *source_pool;
-    ShadowSpillMemoryPool *destination_pool;
+typedef struct LocalMotionCalibrationProbe {
+    LocalMotionRouteState *route;
+    LocalMotionBackendStream stream;
+    LocalMotionMemoryPool *source_pool;
+    LocalMotionMemoryPool *destination_pool;
     uint64_t bytes;
     uint64_t source_offset;
     uint64_t destination_offset;
     const void *source_pointer;
     void *destination_pointer;
-} ShadowSpillCalibrationProbe;
+} LocalMotionCalibrationProbe;
 
 static int prepare_probe(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRouteState *route,
+    LocalMotionRuntime *runtime,
+    LocalMotionRouteState *route,
     uint64_t bytes,
-    ShadowSpillCalibrationProbe *probe
+    LocalMotionCalibrationProbe *probe
 ) {
-    ShadowSpillMemoryPool *source = shadowspill_runtime_pool(
+    LocalMotionMemoryPool *source = localmotion_runtime_pool(
         runtime, route->source_pool_id
     );
-    ShadowSpillMemoryPool *destination = shadowspill_runtime_pool(
+    LocalMotionMemoryPool *destination = localmotion_runtime_pool(
         runtime, route->destination_pool_id
     );
-    ShadowSpillBackendStream *stream = stream_of(
+    LocalMotionBackendStream *stream = stream_of(
         runtime, route
     );
     if (source == NULL || destination == NULL || stream == NULL) {
@@ -493,7 +493,7 @@ static int prepare_probe(
         ) != 0) {
         return -1;
     }
-    *probe = (ShadowSpillCalibrationProbe){
+    *probe = (LocalMotionCalibrationProbe){
         .route = route,
         .stream = *stream,
         .source_pool = source,
@@ -501,10 +501,10 @@ static int prepare_probe(
         .bytes = bytes,
         .source_offset = source_offset,
         .destination_offset = destination_offset,
-        .source_pointer = shadowspill_memory_pool_pointer(
+        .source_pointer = localmotion_memory_pool_pointer(
             source, source_offset
         ),
-        .destination_pointer = shadowspill_memory_pool_pointer(
+        .destination_pointer = localmotion_memory_pool_pointer(
             destination, destination_offset
         ),
     };
@@ -515,7 +515,7 @@ static int prepare_probe(
     return 0;
 }
 
-static void release_probe(ShadowSpillCalibrationProbe *probe) {
+static void release_probe(LocalMotionCalibrationProbe *probe) {
     release_probe_ranges(
         probe->source_pool,
         probe->destination_pool,
@@ -545,15 +545,15 @@ static void release_probe(ShadowSpillCalibrationProbe *probe) {
  * worth timing, the two are in flight together for substantially all of it.
  */
 static int measure_concurrent_pair(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillCalibrationProbe *first,
-    ShadowSpillCalibrationProbe *second,
+    LocalMotionRuntime *runtime,
+    LocalMotionCalibrationProbe *first,
+    LocalMotionCalibrationProbe *second,
     uint32_t copies,
     uint64_t *first_nanoseconds,
     uint64_t *second_nanoseconds
 ) {
-    ShadowSpillCalibrationProbe *const probes[2] = {first, second};
-    ShadowSpillEventLease *leases[2] = {NULL, NULL};
+    LocalMotionCalibrationProbe *const probes[2] = {first, second};
+    LocalMotionEventLease *leases[2] = {NULL, NULL};
     uint64_t begin[2] = {0U, 0U};
     uint64_t finished[2] = {0U, 0U};
     int status = 0;
@@ -561,9 +561,9 @@ static int measure_concurrent_pair(
     uint64_t ignored = 0U;
 
     for (unsigned index = 0U; index < 2U; ++index) {
-        if (shadowspill_event_lease_acquire(
+        if (localmotion_event_lease_acquire(
                 runtime, &runtime->events, &leases[index]
-            ) != SHADOWSPILL_STATUS_OK) {
+            ) != LOCALMOTION_STATUS_OK) {
             status = -1;
             break;
         }
@@ -589,14 +589,14 @@ static int measure_concurrent_pair(
      * would flatter the system. What this removes is the asymmetry.
      */
     for (unsigned index = 0U; status == 0 && index < 2U; ++index) {
-        begin[index] = shadowspill_monotonic_ns();
+        begin[index] = localmotion_monotonic_ns();
         if (begin[index] == 0U) {
             status = -1;
         }
     }
     for (uint32_t copy = 0U; status == 0 && copy < copies; ++copy) {
         for (unsigned index = 0U; status == 0 && index < 2U; ++index) {
-            const ShadowSpillRouteState *const route = probes[index]->route;
+            const LocalMotionRouteState *const route = probes[index]->route;
             if (route->operations->copy(
                     route->lane,
                     probes[index]->destination_pointer,
@@ -609,7 +609,7 @@ static int measure_concurrent_pair(
         }
     }
     for (unsigned index = 0U; status == 0 && index < 2U; ++index) {
-        const ShadowSpillRouteState *const route = probes[index]->route;
+        const LocalMotionRouteState *const route = probes[index]->route;
         if (route->operations->signal(
                 route->lane, 0U, leases[index]->event
             ) != 0) {
@@ -622,23 +622,23 @@ static int measure_concurrent_pair(
             if (finished[index] != 0U) {
                 continue;
             }
-            if (shadowspill_event_lease_query(
+            if (localmotion_event_lease_query(
                     runtime, leases[index], &complete
                 ) != 0) {
                 status = -1;
                 break;
             }
             if (complete) {
-                finished[index] = shadowspill_monotonic_ns();
+                finished[index] = localmotion_monotonic_ns();
             }
         }
         if (status == 0 && (finished[0] == 0U || finished[1] == 0U)) {
-            shadowspill_thread_yield();
+            localmotion_thread_yield();
         }
     }
     for (unsigned index = 0U; index < 2U; ++index) {
         if (leases[index] != NULL) {
-            (void)shadowspill_event_lease_release(runtime, leases[index]);
+            (void)localmotion_event_lease_release(runtime, leases[index]);
         }
     }
     if (status != 0 || finished[0] <= begin[0] || finished[1] <= begin[1]) {
@@ -650,15 +650,15 @@ static int measure_concurrent_pair(
 }
 
 static int calibrate_reverse_pair(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRouteState *first_route,
-    ShadowSpillRouteState *second_route,
-    const ShadowSpillTransferCalibrationConfig *config,
-    ShadowSpillTransferProfile *first_profile,
-    ShadowSpillTransferProfile *second_profile
+    LocalMotionRuntime *runtime,
+    LocalMotionRouteState *first_route,
+    LocalMotionRouteState *second_route,
+    const LocalMotionTransferCalibrationConfig *config,
+    LocalMotionTransferProfile *first_profile,
+    LocalMotionTransferProfile *second_profile
 ) {
-    ShadowSpillCalibrationProbe first = {0};
-    ShadowSpillCalibrationProbe second = {0};
+    LocalMotionCalibrationProbe first = {0};
+    LocalMotionCalibrationProbe second = {0};
     if (prepare_probe(
             runtime, first_route, config->large_copy_bytes, &first
         ) != 0) {
@@ -683,10 +683,10 @@ static int calibrate_reverse_pair(
         ) != 0) {
         status = -1;
     }
-    uint64_t first_measurements[SHADOWSPILL_CALIBRATION_BATCH_SAMPLES] = {0};
-    uint64_t second_measurements[SHADOWSPILL_CALIBRATION_BATCH_SAMPLES] = {0};
+    uint64_t first_measurements[LOCALMOTION_CALIBRATION_BATCH_SAMPLES] = {0};
+    uint64_t second_measurements[LOCALMOTION_CALIBRATION_BATCH_SAMPLES] = {0};
     for (uint32_t sample = 0U;
-         status == 0 && sample < SHADOWSPILL_CALIBRATION_BATCH_SAMPLES;
+         status == 0 && sample < LOCALMOTION_CALIBRATION_BATCH_SAMPLES;
          ++sample) {
         if (measure_concurrent_pair(
                 runtime,
@@ -706,7 +706,7 @@ static int calibrate_reverse_pair(
     }
     first_nanoseconds = median_batch_nanoseconds(first_measurements);
     second_nanoseconds = median_batch_nanoseconds(second_measurements);
-    ShadowSpillTransferProfile *profiles[2] = {
+    LocalMotionTransferProfile *profiles[2] = {
         first_profile, second_profile
     };
     const uint64_t measurements[2] = {
@@ -725,39 +725,39 @@ static int calibrate_reverse_pair(
         profiles[index]->concurrent_measurement_nanoseconds =
             measurements[index];
         profiles[index]->calibration_mode =
-            SHADOWSPILL_TRANSFER_CALIBRATION_BIDIRECTIONAL;
+            LOCALMOTION_TRANSFER_CALIBRATION_BIDIRECTIONAL;
         profiles[index]->concurrent_route_count = 2U;
         profiles[index]->calibrated_timestamp_nanoseconds =
-            shadowspill_monotonic_ns();
+            localmotion_monotonic_ns();
     }
     return 0;
 }
 
-ShadowSpillStatus shadowspill_runtime_calibrate_transfer_capabilities(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTransferCalibrationConfig *provided_config,
-    const ShadowSpillTransferRouteKey *routes,
+LocalMotionStatus localmotion_runtime_calibrate_transfer_capabilities(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTransferCalibrationConfig *provided_config,
+    const LocalMotionTransferRouteKey *routes,
     uint32_t route_count
 ) {
     if (runtime == NULL || (route_count != 0U && routes == NULL)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillTransferCalibrationConfig config = provided_config == NULL
-        ? (ShadowSpillTransferCalibrationConfig){
-            .abi_version = SHADOWSPILL_ABI_VERSION,
+    LocalMotionTransferCalibrationConfig config = provided_config == NULL
+        ? (LocalMotionTransferCalibrationConfig){
+            .abi_version = LOCALMOTION_ABI_VERSION,
             .small_copy_bytes = 4096U,
             .large_copy_bytes = 256U << 20U,
             .warmup_copies = 4U,
             .measured_copies = 16U,
-            .provenance = SHADOWSPILL_TRANSFER_PROFILE_RECALIBRATION,
+            .provenance = LOCALMOTION_TRANSFER_PROFILE_RECALIBRATION,
         }
         : *provided_config;
-    if (config.abi_version != SHADOWSPILL_ABI_VERSION ||
+    if (config.abi_version != LOCALMOTION_ABI_VERSION ||
         config.small_copy_bytes == 0U ||
         config.large_copy_bytes < config.small_copy_bytes ||
         config.measured_copies == 0U ||
-        config.provenance > SHADOWSPILL_TRANSFER_PROFILE_RECALIBRATION) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        config.provenance > LOCALMOTION_TRANSFER_PROFILE_RECALIBRATION) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     for (uint32_t index = 0U; index < route_count; ++index) {
         if (routes[index].source_pool_id >= runtime->pool_count ||
@@ -768,18 +768,18 @@ ShadowSpillStatus shadowspill_runtime_calibrate_transfer_capabilities(
                 routes[index].source_pool_id,
                 routes[index].destination_pool_id
             ) == NULL) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
     }
-    ShadowSpillStatus idle = shadowspill_runtime_wait_idle(runtime);
-    if (idle != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus idle = localmotion_runtime_wait_idle(runtime);
+    if (idle != LOCALMOTION_STATUS_OK) {
         return idle;
     }
-    ShadowSpillTransferProfile *next = malloc(
+    LocalMotionTransferProfile *next = malloc(
         (size_t)runtime->transfer_profile_count * sizeof(*next)
     );
     if (next == NULL) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     pthread_rwlock_rdlock(&runtime->transfer_profiles_lock);
     memcpy(
@@ -796,7 +796,7 @@ ShadowSpillStatus shadowspill_runtime_calibrate_transfer_capabilities(
                 )) {
                 continue;
             }
-            ShadowSpillRouteState *route = route_between(
+            LocalMotionRouteState *route = route_between(
                 runtime, source, destination
             );
             if (route == NULL || calibrate_route(
@@ -806,7 +806,7 @@ ShadowSpillStatus shadowspill_runtime_calibrate_transfer_capabilities(
                     &next[profile_index(runtime, source, destination)]
                 ) != 0) {
                 free(next);
-                return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+                return LOCALMOTION_STATUS_BACKEND_FAILURE;
             }
         }
     }
@@ -820,10 +820,10 @@ ShadowSpillStatus shadowspill_runtime_calibrate_transfer_capabilities(
                 )) {
                 continue;
             }
-            ShadowSpillRouteState *forward = route_between(
+            LocalMotionRouteState *forward = route_between(
                 runtime, source, destination
             );
-            ShadowSpillRouteState *reverse = route_between(
+            LocalMotionRouteState *reverse = route_between(
                 runtime, destination, source
             );
             if (forward != NULL && reverse != NULL && calibrate_reverse_pair(
@@ -835,7 +835,7 @@ ShadowSpillStatus shadowspill_runtime_calibrate_transfer_capabilities(
                     &next[profile_index(runtime, destination, source)]
                 ) != 0) {
                 free(next);
-                return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+                return LOCALMOTION_STATUS_BACKEND_FAILURE;
             }
         }
     }
@@ -845,23 +845,23 @@ ShadowSpillStatus shadowspill_runtime_calibrate_transfer_capabilities(
          index < runtime->transfer_profile_count; ++index) {
         next[index].generation = generation;
     }
-    ShadowSpillTransferProfile *previous = runtime->transfer_profiles;
+    LocalMotionTransferProfile *previous = runtime->transfer_profiles;
     runtime->transfer_profiles = next;
     pthread_rwlock_unlock(&runtime->transfer_profiles_lock);
     free(previous);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_runtime_transfer_profiles(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillTransferProfile *profiles,
+LocalMotionStatus localmotion_runtime_transfer_profiles(
+    LocalMotionRuntime *runtime,
+    LocalMotionTransferProfile *profiles,
     uint32_t capacity,
     uint32_t *count,
     uint64_t *generation
 ) {
     if (runtime == NULL || count == NULL || generation == NULL ||
         (profiles == NULL && capacity != 0U)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_rwlock_rdlock(&runtime->transfer_profiles_lock);
     *count = runtime->transfer_profile_count;
@@ -869,7 +869,7 @@ ShadowSpillStatus shadowspill_runtime_transfer_profiles(
     if (profiles != NULL) {
         if (capacity < runtime->transfer_profile_count) {
             pthread_rwlock_unlock(&runtime->transfer_profiles_lock);
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         memcpy(
             profiles,
@@ -878,7 +878,7 @@ ShadowSpillStatus shadowspill_runtime_transfer_profiles(
         );
     }
     pthread_rwlock_unlock(&runtime->transfer_profiles_lock);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /*
@@ -890,33 +890,33 @@ ShadowSpillStatus shadowspill_runtime_transfer_profiles(
  * route with no lane answers UNSUPPORTED rather than zeroes a caller would
  * read as "moved nothing".
  */
-ShadowSpillStatus shadowspill_route_lane_statistics(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_route_lane_statistics(
+    LocalMotionRuntime *runtime,
     uint32_t route_id,
-    ShadowSpillLaneStatistics *statistics
+    LocalMotionLaneStatistics *statistics
 ) {
     if (runtime == NULL || statistics == NULL ||
         route_id >= runtime->route_count) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    const ShadowSpillRouteState *const route = &runtime->routes[route_id];
+    const LocalMotionRouteState *const route = &runtime->routes[route_id];
     if (route->operations == NULL || route->lane == NULL) {
-        return SHADOWSPILL_STATUS_UNSUPPORTED;
+        return LOCALMOTION_STATUS_UNSUPPORTED;
     }
-    const ShadowSpillLane *const lane = route->lane;
+    const LocalMotionLane *const lane = route->lane;
     /* The seven come from the lane's own struct, so they are the counts it
        kept rather than a copy it made. Only the timing pair is asked for. */
-    *statistics = (ShadowSpillLaneStatistics){
-        .copies = shadowspill_lane_count(&lane->copies),
-        .chunks = shadowspill_lane_count(&lane->chunks),
-        .bytes = shadowspill_lane_count(&lane->bytes),
-        .signals = shadowspill_lane_count(&lane->signals),
-        .waits = shadowspill_lane_count(&lane->waits),
-        .retries = shadowspill_lane_count(&lane->retries),
-        .failures = shadowspill_lane_count(&lane->failures),
+    *statistics = (LocalMotionLaneStatistics){
+        .copies = localmotion_lane_count(&lane->copies),
+        .chunks = localmotion_lane_count(&lane->chunks),
+        .bytes = localmotion_lane_count(&lane->bytes),
+        .signals = localmotion_lane_count(&lane->signals),
+        .waits = localmotion_lane_count(&lane->waits),
+        .retries = localmotion_lane_count(&lane->retries),
+        .failures = localmotion_lane_count(&lane->failures),
         .timed = 0U,
     };
-    ShadowSpillLaneTiming timing = {0};
+    LocalMotionLaneTiming timing = {0};
     if (route->operations->timing != NULL &&
         route->operations->timing(lane, &timing) == 0) {
         statistics->timed = 1U;
@@ -925,5 +925,5 @@ ShadowSpillStatus shadowspill_route_lane_statistics(
         statistics->longest_completion_seconds =
             timing.longest_completion_seconds;
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }

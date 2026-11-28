@@ -10,21 +10,21 @@ from threading import Thread
 
 import pytest
 
-from shadowspill.server import storage as storage_module
-from shadowspill.server.artifacts import INDEX_BYTES as ARTIFACT_BYTES
-from shadowspill.server.authentication import BearerTokens
-from shadowspill.server.http import HTTP_SCRATCH_BYTES, HTTPService, RunAccess
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill.server.records.runs import INDEX_BYTES as CATALOG_BYTES
-from shadowspill.server.storage import ServiceStorage
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import (
+from localmotion.server import storage as storage_module
+from localmotion.server.artifacts import INDEX_BYTES as ARTIFACT_BYTES
+from localmotion.server.authentication import BearerTokens
+from localmotion.server.http import HTTP_SCRATCH_BYTES, HTTPService, RunAccess
+from localmotion.server.records.requests import RunIdentity
+from localmotion.server.records.runs import INDEX_BYTES as CATALOG_BYTES
+from localmotion.server.storage import ServiceStorage
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import (
     ArtifactRef,
     OperationRequest,
     RequestIdentity,
 )
-from shadowspill_client.protocol.results import ExecutionReceipt, OperationResult
-from shadowspill_client.transport.http import HTTPTransport, RemoteError
+from localmotion_client.protocol.results import ExecutionReceipt, OperationResult
+from localmotion_client.transport.http import HTTPTransport, RemoteError
 
 IDENTITY = RunIdentity("owner", "session", "run")
 CONFIG = ArtifactRef("config", "a" * 64, 100)
@@ -378,11 +378,11 @@ import importlib.abc, sys
 from pathlib import Path
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
-        if name.split('.')[0] in {'torch', 'triton', 'pynvml', 'shadowspill_workloads'}:
+        if name.split('.')[0] in {'torch', 'triton', 'pynvml', 'localmotion_workloads'}:
             raise AssertionError('framework in service storage: ' + name)
 sys.meta_path.insert(0, Block())
-from shadowspill.server.storage import ServiceStorage
-from shadowspill_client.buffers import BufferBudget
+from localmotion.server.storage import ServiceStorage
+from localmotion_client.buffers import BufferBudget
 root = Path(sys.argv[1])
 memory = BufferBudget(256 << 20, 4)
 with ServiceStorage(root/'service', cache_root=root/'cache', incarnation='server',

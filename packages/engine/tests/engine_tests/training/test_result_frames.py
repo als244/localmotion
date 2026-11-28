@@ -9,16 +9,16 @@ import pytest
 
 from engine_tests.training.test_outputs import assemble
 from engine_tests.training.test_packing import batch, limits, schema, shape
-from shadowspill.parallelism import GroupRef, InputPlacement, OutputPlacement
-from shadowspill.training.inputs.frames import InputFrame
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.outputs import OutputLayout
-from shadowspill.training.result_frames import ResultFrames
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.packing import pack_batch
-from shadowspill_client.inputs.shapes import PackingSchedule
-from shadowspill_client.protocol.components import OutputSet, TensorOutput
-from shadowspill_client.protocol.payload_io import read_payload
+from localmotion.parallelism import GroupRef, InputPlacement, OutputPlacement
+from localmotion.training.inputs.frames import InputFrame
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.outputs import OutputLayout
+from localmotion.training.result_frames import ResultFrames
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.packing import pack_batch
+from localmotion_client.inputs.shapes import PackingSchedule
+from localmotion_client.protocol.components import OutputSet, TensorOutput
+from localmotion_client.protocol.payload_io import read_payload
 
 
 def worker_frames(values):

@@ -10,17 +10,17 @@ from engine_tests.checkpoint.test_logical import model_spec, shaped
 from engine_tests.checkpoint.test_state import plan
 from engine_tests.server.test_artifacts import store
 from engine_tests.server.test_checkpoints import boundary, stream_rank
-from shadowspill.checkpoint import checkpoint_size, load_checkpoint, save_checkpoint
-from shadowspill.checkpoint.compatibility import describe_family, require_compatible
-from shadowspill.checkpoint.conversion import convert_state
-from shadowspill.checkpoint.identity import state_identity
-from shadowspill.checkpoint.state import PlanState
-from shadowspill.ir import AliasGroupSpec, ObjectSpec
-from shadowspill.parallelism import Parallelism
-from shadowspill.parallelism.resolve import ParameterGeometry, resolve_parameters
-from shadowspill.server.checkpoints import publish_checkpoint
-from shadowspill.training.worker.checkpoint_records import RankSave
-from shadowspill_client.protocol.codec import decode
+from localmotion.checkpoint import checkpoint_size, load_checkpoint, save_checkpoint
+from localmotion.checkpoint.compatibility import describe_family, require_compatible
+from localmotion.checkpoint.conversion import convert_state
+from localmotion.checkpoint.identity import state_identity
+from localmotion.checkpoint.state import PlanState
+from localmotion.ir import AliasGroupSpec, ObjectSpec
+from localmotion.parallelism import Parallelism
+from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
+from localmotion.server.checkpoints import publish_checkpoint
+from localmotion.training.worker.checkpoint_records import RankSave
+from localmotion_client.protocol.codec import decode
 
 WEIGHT = torch.linspace(-1.3, 2.7, 48).reshape(4, 12)
 FIRST = torch.linspace(-0.2, 0.3, 48).reshape(4, 12)
@@ -168,7 +168,7 @@ class HostRank:
 def save_sources(tmp_path, states, weights):
     sources = []
     for state in states:
-        path = tmp_path / f"source-{state.logical_rank}.ssp"
+        path = tmp_path / f"source-{state.logical_rank}.lmp"
         save_checkpoint(
             HostRank(state, initialize=True),
             path,
@@ -254,7 +254,7 @@ def test_converted_generation_loads_and_takes_the_next_adam_update(
         with artifacts.open(result) as stream:
             manifest = decode(stream.read())
         for rank in manifest.ranks:
-            path = tmp_path / f"target-{rank.rank}.ssp"
+            path = tmp_path / f"target-{rank.rank}.lmp"
             with artifacts.open(rank.archive) as stream:
                 path.write_bytes(stream.read())
             executor = HostRank(targets[rank.rank])
@@ -335,7 +335,7 @@ def test_incompatible_state_fails_before_any_source_file_or_staging_is_opened(
     with (
         pytest.raises(ValueError, match=error),
         convert_state(
-            [(sources[0], tmp_path / "not-opened.ssp")],
+            [(sources[0], tmp_path / "not-opened.lmp")],
             [target],
             tmp_path,
             scratch_bytes=128,
@@ -404,7 +404,7 @@ def test_unproved_internal_overlap_needs_an_explicit_conversion_mapping():
 
 def test_encoder_cannot_silently_change_the_converted_weight_selection(tmp_path):
     sources = save_sources(tmp_path, family(2, 0), "compute")
-    destination = tmp_path / "existing.ssp"
+    destination = tmp_path / "existing.lmp"
     destination.write_bytes(b"keep existing publication")
     with (
         convert_state(

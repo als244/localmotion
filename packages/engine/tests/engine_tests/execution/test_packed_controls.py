@@ -7,7 +7,7 @@ from torch import nn
 from engine_tests.execution._host_controls import host_control, read_host_control
 from engine_tests.execution.helpers import run_worker, save_plan
 from engine_tests.pytorch.representation_fixtures import ScaledWeight
-from shadowspill import build_forward
+from localmotion import build_forward
 
 
 class Block(nn.Module):
@@ -43,8 +43,8 @@ class Network(nn.Module):
 def test_packed_weights_and_host_controls_from_ssd(tmp_path, monkeypatch):
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
-    monkeypatch.delenv("SHADOWSPILL_TEST_SPILL_PEER", raising=False)
-    monkeypatch.setenv("SHADOWSPILL_TEST_SSD_DIRECTORY", str(tmp_path))
+    monkeypatch.delenv("LOCALMOTION_TEST_SPILL_PEER", raising=False)
+    monkeypatch.setenv("LOCALMOTION_TEST_SSD_DIRECTORY", str(tmp_path))
     torch.manual_seed(901)
     reference, inputs = Network().eval(), torch.randn(3, 32)
     with torch.device("meta"):

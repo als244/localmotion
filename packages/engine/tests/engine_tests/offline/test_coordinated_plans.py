@@ -4,17 +4,17 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     Plan,
     apply_profiles,
     plan_program,
 )
-from shadowspill.artifacts import Program, TaskDefinition
-from shadowspill.artifacts.profiles import Profiles, TaskProfile
-from shadowspill.errors import PlanSearchExhaustedError
-from shadowspill.ir import (
+from localmotion.artifacts import Program, TaskDefinition
+from localmotion.artifacts.profiles import Profiles, TaskProfile
+from localmotion.errors import PlanSearchExhaustedError
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
     MemoryAction,
@@ -27,21 +27,21 @@ from shadowspill.ir import (
     ResourceSpec,
     TaskSpec,
 )
-from shadowspill.parallelism import Parallelism
-from shadowspill.planning.collectives import collective_sequence
-from shadowspill.planning.coordination import coordinate_plans
-from shadowspill.planning.costs import simulation_inputs
-from shadowspill.planning.memory_search.admission.layout import (
+from localmotion.parallelism import Parallelism
+from localmotion.planning.collectives import collective_sequence
+from localmotion.planning.coordination import coordinate_plans
+from localmotion.planning.costs import simulation_inputs
+from localmotion.planning.memory_search.admission.layout import (
     build_fixed_layout_admission,
 )
-from shadowspill.planning.memory_search.result import ProgramPlanResult
-from shadowspill.simulator import simulate
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import TaskAllocationEvent as Event
-from shadowspill.task.allocations.events import TaskAllocationOperation as Op
-from shadowspill.task.layout import reconcile_compiled_task_layout
-from shadowspill.task.profiles import TaskMeasurement
-from shadowspill.task.storage import TaskStorageContract
+from localmotion.planning.memory_search.result import ProgramPlanResult
+from localmotion.simulator import simulate
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import TaskAllocationEvent as Event
+from localmotion.task.allocations.events import TaskAllocationOperation as Op
+from localmotion.task.layout import reconcile_compiled_task_layout
+from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.storage import TaskStorageContract
 
 from ._example import options
 
@@ -236,7 +236,7 @@ def test_common_schedule_keeps_local_kernels_costs_and_physical_admission(
         assert plan.memory_layout.program_digest == original._costed_program.digest
         assert plan.memory_layout.schedule_digest == plan.schedule.digest
         assert not plan.simulation_only_reasons
-        path = tmp_path / f"worker-{rank}.ssp"
+        path = tmp_path / f"worker-{rank}.lmp"
         plan.save(path)
         loaded = Plan.load(path)
         assert loaded.memory_layout == plan.memory_layout
@@ -345,10 +345,10 @@ def test_no_common_candidate_is_search_exhaustion_not_an_infeasibility_proof(wor
 
 
 def test_worker_names_are_not_rebound_to_a_different_group(workers):
-    from shadowspill.training.preparation.planning.coordination import (
+    from localmotion.training.preparation.planning.coordination import (
         coordinate_workers,
     )
-    from shadowspill.training.preparation.planning.records import WorkerPlans
+    from localmotion.training.preparation.planning.records import WorkerPlans
 
     originals = {rank: {"local": plan} for rank, plan in workers.items()}
     uses = dict.fromkeys(workers, WorkerPlans("local", None))

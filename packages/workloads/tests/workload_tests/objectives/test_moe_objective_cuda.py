@@ -7,9 +7,9 @@ import pytest
 import torch
 
 from engine_tests.precision import bf16_step
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_workloads.lora import configure_lora
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_workloads.lora import configure_lora
 from workload_tests.objectives.test_moe_objective import (
     OLMoE,
     OLMoEConfig,

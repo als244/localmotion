@@ -7,25 +7,25 @@ from hashlib import sha256
 import pytest
 import torch
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.parallelism import Parallelism
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import (
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.parallelism import Parallelism
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import (
     InitializationContext,
     InitializationRuntime,
     Registry,
 )
-from shadowspill_client import Model, Weights
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_workloads.components import register
+from localmotion_client import Model, Weights
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_workloads.components import register
 
 
 def test_supplied_regression_component_uses_existing_model_and_capture():
     registry = Registry()
     register(registry)
-    description = registry.resolve_model("shadowspill/regression@1")
+    description = registry.resolve_model("localmotion/regression@1")
     objective = registry.resolve_objective(
-        "shadowspill/weighted_squared_error@1", model=description
+        "localmotion/weighted_squared_error@1", model=description
     )
     model = description.create()
     inputs = {"value": torch.randn(3, 16)}
@@ -57,19 +57,19 @@ import sys
 # MLOps is located for the AdamW component, never imported.
 for name in ('torch', 'triton'):
     sys.modules[name] = None
-from shadowspill.training.components import load_registry, InitializationContext
-from shadowspill.parallelism import Parallelism
-from shadowspill_client import Model, Weights
-registry = load_registry(['shadowspill-workloads'])
-model = registry.resolve_model('shadowspill/regression@1', settings=Model(
-    'shadowspill/regression@1', initialize=Weights.random(seed=0)))
+from localmotion.training.components import load_registry, InitializationContext
+from localmotion.parallelism import Parallelism
+from localmotion_client import Model, Weights
+registry = load_registry(['localmotion-workloads'])
+model = registry.resolve_model('localmotion/regression@1', settings=Model(
+    'localmotion/regression@1', initialize=Weights.random(seed=0)))
 initialization = model.describe_initialization(InitializationContext(
     model.settings, model.settings.initialize, Parallelism(), 0))
 assert initialization.peak_bytes == 64 << 10
 assert initialization.chunk_bytes == 4096
 assert not any(name.split('.')[0] == 'mlops' for name in sys.modules)
-assert 'shadowspill_workloads.models.regression.model' not in sys.modules
-assert 'shadowspill_workloads.models.regression.initialization' not in sys.modules
+assert 'localmotion_workloads.models.regression.model' not in sys.modules
+assert 'localmotion_workloads.models.regression.initialization' not in sys.modules
 """
     result = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, text=True, timeout=30
@@ -85,9 +85,9 @@ def test_regression_initialization_preserves_original_values_and_seeded_chunks(
     values = []
     for seed in (0, 17):
         model = registry.resolve_model(
-            "shadowspill/regression@1",
+            "localmotion/regression@1",
             settings=Model(
-                "shadowspill/regression@1", initialize=Weights.random(seed=seed)
+                "localmotion/regression@1", initialize=Weights.random(seed=seed)
             ),
         )
         description = model.describe_initialization(
@@ -145,9 +145,9 @@ def test_regression_initialization_preserves_original_values_and_seeded_chunks(
 def test_regression_prediction_requires_no_loss_fields_and_evaluation_is_read_only():
     registry = Registry()
     register(registry)
-    description = registry.resolve_model("shadowspill/regression@1")
+    description = registry.resolve_model("localmotion/regression@1")
     objective = registry.resolve_objective(
-        "shadowspill/weighted_squared_error@1", model=description
+        "localmotion/weighted_squared_error@1", model=description
     )
     model = description.create()
     inputs = {"value": torch.randn(3, 16)}

@@ -4,8 +4,8 @@ import pytest
 import torch
 
 from engine_tests.precision import low_precision_dtype
-from shadowspill_workloads.models.olmoe.config import Config as OLMoEConfig
-from shadowspill_workloads.models.olmoe.implementations.mlops import Model as OLMoE
+from localmotion_workloads.models.olmoe.config import Config as OLMoEConfig
+from localmotion_workloads.models.olmoe.implementations.mlops import Model as OLMoE
 
 
 @pytest.mark.cuda

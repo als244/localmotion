@@ -10,11 +10,11 @@ import pytest
 
 from engine_tests.server.test_request_records import request, store
 from engine_tests.training.test_prepared_requests import family, upload
-from shadowspill.training.session.controller import RunController
-from shadowspill.training.session.prepared import PreparedRequests
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import OperationRequest
-from shadowspill_client.protocol.results import OperationResult
+from localmotion.training.session.controller import RunController
+from localmotion.training.session.prepared import PreparedRequests
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import OperationRequest
+from localmotion_client.protocol.results import OperationResult
 
 
 @dataclass

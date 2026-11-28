@@ -7,12 +7,12 @@ from contextlib import contextmanager
 import numpy as np
 import pytest
 
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.validation import combined_schema, validate_batch
-from shadowspill_client.protocol.components import Participation
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.validation import combined_schema, validate_batch
+from localmotion_client.protocol.components import Participation
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import snapshot_batch
 
 
 def sequence_schema():
@@ -222,13 +222,13 @@ def test_bfloat16_rounding_matches_torch_and_preserves_existing_bfloat16_bits():
 def test_input_validation_imports_without_torch_catalog_or_operator_library():
     code = """
 import sys
-for name in ('torch', 'shadowspill_workloads', 'mlops', 'triton'):
+for name in ('torch', 'localmotion_workloads', 'mlops', 'triton'):
     sys.modules[name] = None
-from shadowspill_client.inputs.validation import validate_batch
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion_client.inputs.validation import validate_batch
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import snapshot_batch
 s = InputSchema([TensorField(('inputs','x'), 'float32', (2,))],
                 [Capacity('n','records','count')])
 with snapshot_batch([Datum({'x':[1,2]})],BufferBudget(1048576)) as p:

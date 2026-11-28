@@ -7,10 +7,10 @@ from typing import Any
 
 from mlops.dispatch import deterministic_kernels
 
+from localmotion import Executor, Plan, load_checkpoint, save_checkpoint
 from qualification.pipeline.observe import Observe
 from qualification.pipeline.state import initialize, load_inputs, snapshot
 from qualification.runtime_evidence import adapter_statistics, check_physical_budget
-from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint
 
 from .metrics import state_digest
 from .request import PlannedRequest
@@ -47,13 +47,13 @@ class PlannedRun:
 
 
 def run_planned_case(request: PlannedRequest, directory: Path) -> PlannedRun:
-    plan = Plan.load(directory / "plan.ssp")
+    plan = Plan.load(directory / "plan.lmp")
     inputs = load_inputs(directory)
     metadata = json.loads((directory / "case.json").read_text())
     recorded = json.loads((directory / "phases.json").read_text())
     phases = {key: recorded[key] for key in ("build", "profile", "plan")}
     losses, timings, compute, summaries, diagnostics, statuses = [], [], [], [], [], []
-    checkpoint_path = directory / "checkpoint.ssp"
+    checkpoint_path = directory / "checkpoint.lmp"
     with (
         deterministic_kernels(True),
         Executor(
@@ -88,7 +88,7 @@ def run_planned_case(request: PlannedRequest, directory: Path) -> PlannedRun:
                     diagnostics.append(trace)
                 statuses.append(check_physical_budget())
                 print(
-                    f"shadowspill step {step + 1}/{request.case.steps}: "
+                    f"localmotion step {step + 1}/{request.case.steps}: "
                     f"{timings[-1]:.3f}s",
                     flush=True,
                 )
@@ -120,7 +120,7 @@ def run_planned_case(request: PlannedRequest, directory: Path) -> PlannedRun:
         metadata["workload_metadata"],
         metadata["input_digest"],
         metadata["kernel_selection_digest"],
-        directory / "plan.ssp",
+        directory / "plan.lmp",
         losses,
         timings,
         compute,

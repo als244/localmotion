@@ -4,9 +4,9 @@ import pytest
 import torch
 
 from engine_tests.pytorch.representation_fixtures import model
-from shadowspill.build.optimizer_parameters import local_optimizer_parameters
-from shadowspill.pytorch.optimizer.sandbox import copy_optimizer_to_meta
-from shadowspill.pytorch.representations import is_wrapper
+from localmotion.build.optimizer_parameters import local_optimizer_parameters
+from localmotion.pytorch.optimizer.sandbox import copy_optimizer_to_meta
+from localmotion.pytorch.representations import is_wrapper
 
 
 @pytest.mark.parametrize("master_dtype", [torch.float32, torch.float64])

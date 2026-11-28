@@ -6,9 +6,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from shadowspill.planning.memory_search import SearchOptions, plan_program
-from shadowspill.planning.memory_search.annotated_plan import AnnotatedProgramPlan
-from shadowspill.planning.memory_search.program_inputs import ShadowSpillPlanningProblem
+from localmotion.planning.memory_search import SearchOptions, plan_program
+from localmotion.planning.memory_search.annotated_plan import AnnotatedProgramPlan
+from localmotion.planning.memory_search.program_inputs import LocalMotionPlanningProblem
 
 from .io import write
 
@@ -32,7 +32,7 @@ def trace(args):
         "programs": [],
     }
     for entry in entries:
-        problem = ShadowSpillPlanningProblem.from_json(
+        problem = LocalMotionPlanningProblem.from_json(
             (source / entry["problem"]).read_text()
         )
         reference = AnnotatedProgramPlan.from_json(

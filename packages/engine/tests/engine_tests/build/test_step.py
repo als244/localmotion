@@ -4,10 +4,10 @@ from itertools import product
 import pytest
 import torch
 
-from shadowspill import Program
-from shadowspill.build.step import build_step
-from shadowspill.planning.training.bind import bind_training
-from shadowspill.step import StepDataOrdering
+from localmotion import Program
+from localmotion.build.step import build_step
+from localmotion.planning.training.bind import bind_training
+from localmotion.step import StepDataOrdering
 
 from .test_training import Network, _check_cpu_planning, objective, replay_training
 
@@ -51,8 +51,8 @@ def test_adam_updates_and_moments_match_pytorch_without_rebuilding(tmp_path, tie
     )
     assert not optimizer.state
     assert all(value.is_meta for value in model.parameters())
-    program.save(tmp_path / "step.ssp")
-    program = Program.load(tmp_path / "step.ssp")
+    program.save(tmp_path / "step.lmp")
+    program = Program.load(tmp_path / "step.lmp")
     examples = [
         (
             (torch.randn(4, 8, device="cuda"),),
@@ -99,4 +99,4 @@ def test_adam_updates_and_moments_match_pytorch_without_rebuilding(tmp_path, tie
             )
         assert bound.executables == program.executables
     if not tied:
-        _check_cpu_planning(tmp_path, "step.ssp")
+        _check_cpu_planning(tmp_path, "step.lmp")

@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,

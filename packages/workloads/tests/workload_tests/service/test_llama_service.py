@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 import torch
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill_client import LoRA, Objective, Weights
-from shadowspill_workloads.initialization.decoder import Initialize
-from shadowspill_workloads.models.llama3.config import Config
-from shadowspill_workloads.models.llama3.implementations.pytorch import (
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion_client import LoRA, Objective, Weights
+from localmotion_workloads.initialization.decoder import Initialize
+from localmotion_workloads.models.llama3.config import Config
+from localmotion_workloads.models.llama3.implementations.pytorch import (
     Model as Reference,
 )
 from workload_tests.components.test_llama_component import settings
@@ -30,7 +30,7 @@ def options(policy=False, *, seed=17, initial_weights=None):
     architecture = Config(**requested.config["architecture"])
     model = Reference(architecture).bfloat16()
     if policy:
-        from shadowspill_workloads.lora import configure_lora
+        from localmotion_workloads.lora import configure_lora
 
         model = configure_lora(model, rank=2, alpha=2, targets=requested.lora.targets)
     fill = Initialize("llama3", architecture, seed=seed)

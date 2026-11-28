@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.training.test_worker_loop import SCOPE
-from shadowspill.training.worker.execution import WorkerExecution
-from shadowspill.training.worker.protocol import WorkerOutputError
-from shadowspill_client.buffers import BufferBudget
+from localmotion.training.worker.execution import WorkerExecution
+from localmotion.training.worker.protocol import WorkerOutputError
+from localmotion_client.buffers import BufferBudget
 
 
 @pytest.mark.parametrize("failure", [None, "disk", "copy", "before", "after"])

@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.execution import executor as module
-from shadowspill.execution.executor import Executor
+from localmotion.execution import executor as module
+from localmotion.execution.executor import Executor
 
 
 def executor(monkeypatch, *, overlap=False, fail=False):

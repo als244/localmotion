@@ -1,6 +1,6 @@
-# ShadowSpill client
+# LocalMotion client
 
-Submit training batches to a ShadowSpill service from Python. The client needs
+Submit training batches to a LocalMotion service from Python. The client needs
 Python 3.12+ and NumPy; model and GPU libraries run on the server.
 
 From a source checkout:

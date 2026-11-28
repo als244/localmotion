@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.orchestration.monitoring.lifecycle import Lifecycle
+from localmotion.orchestration.monitoring.lifecycle import Lifecycle
 from tools.measure_plan import NsysCapture, run
 from tools.measure_plan.api import _traced_inputs, summarize, validate
 from tools.measure_plan.report import report
@@ -20,9 +20,9 @@ import importlib.abc
 import sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if (fullname.split('.')[0] in {'torch', 'shadowspill_workloads', 'mlops'}
-            or fullname.startswith(('shadowspill.runtime', 'shadowspill.pytorch',
-                                    'shadowspill.execution'))):
+        if (fullname.split('.')[0] in {'torch', 'localmotion_workloads', 'mlops'}
+            or fullname.startswith(('localmotion.runtime', 'localmotion.pytorch',
+                                    'localmotion.execution'))):
             raise AssertionError('CPU launcher imported ' + fullname)
 sys.meta_path.insert(0, Block())
 from tools.measure_plan import Context, NsysCapture, run
@@ -122,7 +122,7 @@ def test_runner_initializes_after_allocator_and_publishes_after_cleanup(
     monkeypatch,
     fail,
 ):
-    import shadowspill
+    import localmotion
 
     actions = []
     plan = SimpleNamespace(
@@ -135,9 +135,9 @@ def test_runner_initializes_after_allocator_and_publishes_after_cleanup(
     )
     monkeypatch.setenv("WORLD_SIZE", "1")
     monkeypatch.setenv("RANK", "0")
-    monkeypatch.setattr(shadowspill.Plan, "load", lambda path: plan)
+    monkeypatch.setattr(localmotion.Plan, "load", lambda path: plan)
 
-    from shadowspill.execution import TrainingResult
+    from localmotion.execution import TrainingResult
     from tools.measure_plan import updates
 
     times = iter((0.0, 1.0, 2.0, 3.0))
@@ -180,7 +180,7 @@ def test_runner_initializes_after_allocator_and_publishes_after_cleanup(
         def synchronize(self):
             actions.append("synchronized")
 
-    monkeypatch.setattr(shadowspill, "Executor", Executor)
+    monkeypatch.setattr(localmotion, "Executor", Executor)
 
     @contextmanager
     def initializer(context):
@@ -204,10 +204,10 @@ def test_runner_initializes_after_allocator_and_publishes_after_cleanup(
     )
     if fail:
         with pytest.raises(RuntimeError, match="step failed"):
-            run("unused.ssp", **kwargs)
+            run("unused.lmp", **kwargs)
         assert not (tmp_path / "result.json").exists()
     else:
-        result = run("unused.ssp", **kwargs)
+        result = run("unused.lmp", **kwargs)
         assert result["median_seconds"] == result["predicted_seconds"] == 1.0
         assert result["per_rank"][0]["spill_capacity_bytes"] == 123
     assert actions[-1] == ("closed", RuntimeError if fail else None)
@@ -263,7 +263,7 @@ def test_offline_report_preserves_incomplete_spans_and_missing_samples(tmp_path)
 
 @pytest.mark.slow
 def test_real_two_rank_gloo_coordination_and_logical_rank_permutation(tmp_path):
-    from shadowspill.orchestration.launch.processes import distributed_command
+    from localmotion.orchestration.launch.processes import distributed_command
 
     result = subprocess.run(
         distributed_command(
@@ -302,7 +302,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
     import torch
 
     from engine_tests.build.test_training import Network, objective
-    from shadowspill import (
+    from localmotion import (
         CommunicationInfo,
         MemoryBudgets,
         apply_profiles,
@@ -371,12 +371,12 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
             fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10
         ),
     )
-    plan.save(source / "plans/training.ssp")
+    plan.save(source / "plans/training.lmp")
     before = {path: path.read_bytes() for path in source.rglob("*") if path.is_file()}
     output = tmp_path / "benchmark"
     from dataclasses import asdict
 
-    from shadowspill.orchestration.launch.processes import worker_command
+    from localmotion.orchestration.launch.processes import worker_command
 
     command = worker_command(
         "tests.tools.measure_plan._plan_runner",
@@ -404,7 +404,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
     )
     assert result["median_seconds"] > 0 and result["units_per_second"] > 0
     assert result["predicted_seconds"] == plan.timeline.makespan_ns / 1e9
-    assert result["plan"] == str((source / "plans/training.ssp").resolve())
+    assert result["plan"] == str((source / "plans/training.lmp").resolve())
     assert result["steady_steps"] == [2] and result["trace_step"] == steps
     trace = result["per_rank"][0]["trace"]
     assert trace["step"] == steps
@@ -418,7 +418,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
     )
     diagnostics = json.loads((output / trace["diagnostics_path"]).read_text())
     assert diagnostics["tasks"]
-    from shadowspill.diagnostics.step_file import read_step_events
+    from localmotion.diagnostics.step_file import read_step_events
 
     events = read_step_events(output / trace["diagnostics_path"])
     assert events.runtime and events.allocator
@@ -434,12 +434,12 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
     written = next(i for i, row in enumerate(phases) if row["name"] == "trace.write")
     assert closed < written
     assert all(path.read_bytes() == data for path, data in before.items())
-    assert not list(output.rglob("*.ssp"))
+    assert not list(output.rglob("*.lmp"))
     timing = report(output)
     assert not timing["unfinished"]
     assert timing["monitors"][0]["status"] == "stopped"
     if nsys is not None:
-        from shadowspill.orchestration.capture.nsys_worker import reports
+        from localmotion.orchestration.capture.nsys_worker import reports
 
         captures = reports(output / "profiling", ranks=1)
         assert len(captures) == 1
@@ -470,7 +470,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
                 label for label in labels if label and label.startswith("train/step=")
             ) == ["train/step=3/rank=0", "train/step=4/rank=0"]
             assert any(
-                label and label.startswith("shadowspill.task.") for label in labels
+                label and label.startswith("localmotion.task.") for label in labels
             )
             assert (
                 db.execute(

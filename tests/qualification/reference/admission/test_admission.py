@@ -7,11 +7,11 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_initial,
     training_chain_program,
 )
-from qualification.reference.python.admission import replay_admission
-from shadowspill.errors import PlanSearchExhaustedError
-from shadowspill.ir import (
+from localmotion.errors import PlanSearchExhaustedError
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -20,12 +20,11 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.libraries import shadowspill_library_path
-from shadowspill.planning.memory_search import (
+from localmotion.libraries import localmotion_library_path
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     GenericPlanningOptions,
     TaskAdmissionSpec,
@@ -33,21 +32,22 @@ from shadowspill.planning.memory_search import (
     TaskAllocationStepKind,
     pressurefit,
 )
-from shadowspill.planning.memory_search.admission.indexing import (
+from localmotion.planning.memory_search.admission.indexing import (
     encode_schedule,
     evaluate_schedule_admission,
     index_admission_facts,
 )
-from shadowspill.planning.memory_search.admission.simulation import (
+from localmotion.planning.memory_search.admission.simulation import (
     simulation_admission_from_replay,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.schema import artifact_schema
-from shadowspill.simulator import SimulationConfig
-from shadowspill.simulator.indexing import index_simulation_template
+from localmotion.schema import artifact_schema
+from localmotion.simulator import SimulationConfig
+from localmotion.simulator.indexing import index_simulation_template
+from qualification.reference.python.admission import replay_admission
 from tests.qualification.reference.simulator.test_admission_accounting import (
     _config as causal_config,
 )
@@ -59,7 +59,7 @@ from tests.qualification.reference.simulator.test_admission_accounting import (
 )
 
 pytestmark = pytest.mark.skipif(
-    shadowspill_library_path() is None,
+    localmotion_library_path() is None,
     reason="the library is not installed",
 )
 
@@ -148,7 +148,7 @@ def test_compiled_selected_admission_matches_python_oracle() -> None:
 
 def test_compiled_after_task_release_to_fetch_matches_python_oracle() -> None:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("released", "cuda_0", 64),
@@ -271,7 +271,7 @@ def test_pressurefit_publishes_the_same_admission_aware_selected_result() -> Non
 
 def test_compiled_admission_places_workspace_across_fragmented_ranges() -> None:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=tuple(
             AliasGroupSpec(alias, "cuda_0", 32) for alias in ("a", "b", "c")
@@ -338,7 +338,7 @@ def test_compiled_admission_sizes_reuse_results_independently_of_events() -> Non
 
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
     aliases = ("first", "second", "third")
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=tuple(AliasGroupSpec(alias, "cuda_0", 8) for alias in aliases),
         objects=tuple(ObjectSpec(alias, alias, 0, 8) for alias in aliases),
@@ -412,7 +412,7 @@ def test_compiled_admission_preserves_profiled_task_allocation_order() -> None:
 
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
     sizes = {"hole_6": 6, "separator": 2, "hole_10": 10, "tail": 2, "out": 6}
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=tuple(
             AliasGroupSpec(alias, "cuda_0", size) for alias, size in sizes.items()
@@ -542,7 +542,7 @@ def test_admission_facts_use_only_the_current_physical_schema() -> None:
     assert payload["schema"] == artifact_schema("admission_facts")
     assert AdmissionFacts.from_json(facts.to_json()) == facts
 
-    payload["schema"] = "shadowspill.admission_facts/v0"
+    payload["schema"] = "localmotion.admission_facts/v0"
     with pytest.raises(ValueError, match="unsupported schema"):
         AdmissionFacts.from_dict(payload)
 
@@ -577,7 +577,7 @@ def test_search_repairs_fragmented_fetch_at_its_trigger_boundary() -> None:
 
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
     sizes = {"a": 64, "b": 32, "c": 32, "d": 64}
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=tuple(
             AliasGroupSpec(

@@ -7,9 +7,9 @@ from engine_tests.build.test_training import objective
 from engine_tests.execution.test_chunked_saved_plan import _verify_saved
 from engine_tests.execution.test_region_saved_plan import MixerBlock
 from engine_tests.pytorch.chunking.test_composition import Inner
-from shadowspill.build import build_step
-from shadowspill.pytorch.chunking import AxisChunks, ChunkRegions
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.build import build_step
+from localmotion.pytorch.chunking import AxisChunks, ChunkRegions
+from localmotion.pytorch.partition import IsolateOperations
 
 
 class ComposedBlock(MixerBlock):

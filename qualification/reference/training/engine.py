@@ -6,6 +6,11 @@ import time
 import torch
 from torch.utils._pytree import tree_map
 
+from localmotion.pytorch.accelerator import resolve_device
+from localmotion.pytorch.initialization import initialize_model, model_mode
+from localmotion.pytorch.objectives import ScaledObjective
+from localmotion.training.observations import StepObservations, parameter_norms
+from localmotion.training.results import StepResult
 from qualification.reference.training import config
 from qualification.reference.training.hyperparameters import set_hyperparams
 from qualification.reference.training.inputs import on_device
@@ -14,11 +19,6 @@ from qualification.reference.training.text.hyperparameters import (
     scheduled_arguments,
 )
 from qualification.reference.training.weights import Weights
-from shadowspill.pytorch.accelerator import resolve_device
-from shadowspill.pytorch.initialization import initialize_model, model_mode
-from shadowspill.pytorch.objectives import ScaledObjective
-from shadowspill.training.observations import StepObservations, parameter_norms
-from shadowspill.training.results import StepResult
 
 
 class EagerStep:

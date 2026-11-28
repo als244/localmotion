@@ -5,19 +5,19 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
     MemorySchedule,
     ObjectSpec,
     ResidencySpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     CandidateDiagnostic,
     GenericPlanningOptions,
@@ -29,20 +29,20 @@ from shadowspill.planning.memory_search import (
     TaskAllocationStep,
     TaskAllocationStepKind,
 )
-from shadowspill.planning.memory_search.admission.layout import (
+from localmotion.planning.memory_search.admission.layout import (
     build_fixed_layout_admission,
 )
-from shadowspill.planning.memory_search.algorithm import SearchOptions
-from shadowspill.runtime.fixed_layout import RuntimePlacementKind
-from shadowspill.runtime.plan.layout import (
+from localmotion.planning.memory_search.algorithm import SearchOptions
+from localmotion.runtime.fixed_layout import RuntimePlacementKind
+from localmotion.runtime.plan.layout import (
     DynamicTaskAllocationPolicy,
     project_runtime_fixed_layout,
 )
-from shadowspill.simulator import SimulationConfig, simulate
+from localmotion.simulator import SimulationConfig, simulate
 
 
 def test_rank_local_temporary_uses_certified_slot_without_enlarging_it():
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("alias_000000", "cuda_0", 8),),
         objects=(ObjectSpec("object_000000", "alias_000000", 0, 8),),
@@ -106,7 +106,7 @@ def test_rank_local_temporary_uses_certified_slot_without_enlarging_it():
 
 
 def _selected(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     schedule: MemorySchedule,
     config: SimulationConfig,
 ) -> ProgramPlanResult:
@@ -147,7 +147,7 @@ def _selected(
 
 
 def test_fixed_layout_reuses_completed_eviction_without_changing_makespan() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 64, retain_spill_copy=True),),
         objects=(ObjectSpec("state_object", "state", 0, 64),),
@@ -209,7 +209,7 @@ def test_fixed_layout_reuses_completed_eviction_without_changing_makespan() -> N
 def test_fixed_layout_gives_resident_leases_static_homes_after_the_assignment() -> None:
     # `big` is placed; `small` was kept resident by the planner, so its lease
     # takes the next aligned home past the assignment instead of a place in it.
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec("big", "cuda_0", 64, retain_spill_copy=True),
@@ -274,7 +274,7 @@ def test_fixed_layout_gives_resident_leases_static_homes_after_the_assignment() 
 
 @pytest.mark.parametrize("sizes", [(32, 32), (16, 32), (32, 16)])
 def test_fixed_layout_maps_same_task_allocator_reuse_to_one_lease(sizes) -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(),
         objects=(),
@@ -334,7 +334,7 @@ def test_fixed_layout_maps_same_task_allocator_reuse_to_one_lease(sizes) -> None
 
 
 def test_fixed_layout_keeps_caller_owned_output_outside_reusable_slice() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("alias_000000", "cuda_0", 8),),
         objects=(ObjectSpec("object_000000", "alias_000000", 0, 8),),
@@ -417,7 +417,7 @@ def test_fixed_layout_keeps_caller_owned_output_outside_reusable_slice() -> None
 
 
 def test_fixed_layout_keeps_only_final_fetched_output_lease_dynamic() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec(
@@ -531,7 +531,7 @@ def test_fixed_layout_keeps_only_final_fetched_output_lease_dynamic() -> None:
 
 
 def test_fixed_layout_projects_eviction_reuse_to_indexed_runtime_ids() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec(

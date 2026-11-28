@@ -13,7 +13,7 @@ usage() {
 Usage: ./scripts/setup.sh [--python PATH] [--torch-backend BACKEND]
                           [--expert-parallel quack|te|both]
 
-Create a complete ShadowSpill development environment.  By default the script
+Create a complete LocalMotion development environment.  By default the script
 creates .venv with Python 3.12 and automatically selects the installed GPU's
 PyTorch backend.  --python installs into an existing virtual or Conda
 environment instead.  MLOps and its native providers are installed through
@@ -102,7 +102,7 @@ cuda_compiler_available() {
 torch_cuda="$("${python_executable}" -c 'import torch; print(torch.version.cuda or "")')"
 if [[ -n "${torch_cuda}" ]] && ! cuda_compiler_available; then
   cat >&2 <<EOF
-PyTorch here is a CUDA ${torch_cuda} build, and building ShadowSpill against it
+PyTorch here is a CUDA ${torch_cuda} build, and building LocalMotion against it
 needs the CUDA toolkit's compiler, nvcc, which the PyTorch wheel does not carry.
 None was found through CUDACXX, on PATH, under CUDA_PATH, or in /usr/local/cuda*.
 Install one of CUDA ${torch_cuda%%.*}.x -- the system CUDA toolkit, or into this
@@ -112,7 +112,7 @@ EOF
   exit 1
 fi
 
-echo "[2/5] Building and installing ShadowSpill"
+echo "[2/5] Building and installing LocalMotion"
 torch_cmake_prefix="$(
   "${python_executable}" -c '
 from importlib.util import find_spec
@@ -167,27 +167,27 @@ print(f"NVML bindings: {version('nvidia-ml-py')}")
 print(f"mlops: {version('mlops')}")
 PY
 
-echo "[5/5] Verifying ShadowSpill's installed libraries"
+echo "[5/5] Verifying LocalMotion's installed libraries"
 "${python_executable}" - <<'PY'
 import ctypes
 
 import torch
 
-from shadowspill.libraries import resolve_library
-from shadowspill.libraries import shadowspill_library_path
-from shadowspill.planning.memory_search.capi import planner_api
-from shadowspill.pytorch.frontend import REQUIRED_STORAGE_OPERATIONS
-from shadowspill.simulator.capi import simulator_api
+from localmotion.libraries import resolve_library
+from localmotion.libraries import localmotion_library_path
+from localmotion.planning.memory_search.capi import planner_api
+from localmotion.pytorch.frontend import REQUIRED_STORAGE_OPERATIONS
+from localmotion.simulator.capi import simulator_api
 
 libraries = (
-    "libshadowspill.so",
-    "libshadowspill_backend_mock.so",
-    "libshadowspill_backend_cuda.so",
-    "libshadowspill_pytorch.so",
+    "liblocalmotion.so",
+    "liblocalmotion_backend_mock.so",
+    "liblocalmotion_backend_cuda.so",
+    "liblocalmotion_pytorch.so",
 )
 missing = [filename for filename in libraries if resolve_library(filename) is None]
 if missing:
-    raise RuntimeError(f"missing compiled ShadowSpill libraries: {', '.join(missing)}")
+    raise RuntimeError(f"missing compiled LocalMotion libraries: {', '.join(missing)}")
 
 for filename in libraries:
     print(f"{filename}: {resolve_library(filename)}")
@@ -196,15 +196,15 @@ for filename in libraries:
 # missing or incompatible one.
 planner_api()
 simulator_api()
-print(f"ShadowSpill library: {shadowspill_library_path()}")
+print(f"LocalMotion library: {localmotion_library_path()}")
 
-adapter = resolve_library("libshadowspill_pytorch.so")
+adapter = resolve_library("liblocalmotion_pytorch.so")
 assert adapter is not None
 ctypes.CDLL(str(adapter), mode=ctypes.RTLD_GLOBAL)
 missing_operations = [
     name
     for name in REQUIRED_STORAGE_OPERATIONS
-    if not hasattr(torch.ops.shadowspill, name)
+    if not hasattr(torch.ops.localmotion, name)
 ]
 if missing_operations:
     raise RuntimeError(
@@ -214,7 +214,7 @@ if missing_operations:
 print("PyTorch storage adapter: available")
 PY
 
-echo "ShadowSpill setup is complete."
+echo "LocalMotion setup is complete."
 if [[ "${python_executable}" == "${default_environment}/bin/python" ]]; then
   echo "Activate it with: source .venv/bin/activate"
 fi

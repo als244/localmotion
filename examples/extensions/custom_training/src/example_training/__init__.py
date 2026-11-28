@@ -4,12 +4,12 @@ from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
 
-from shadowspill.training.components import (
+from localmotion.training.components import (
     ModelComponent,
     ObjectiveComponent,
     OptimizerComponent,
 )
-from shadowspill_client.extensions import ComponentSource
+from localmotion_client.extensions import ComponentSource
 
 from . import model, objective, optimizer
 

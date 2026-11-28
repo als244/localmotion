@@ -3,7 +3,7 @@
 
 #include "internal.h"
 
-int shadowspill_add_overflow_u64(
+int localmotion_add_overflow_u64(
     uint64_t left,
     uint64_t right,
     uint64_t *result
@@ -35,7 +35,7 @@ static int validate_offsets(
     return offsets[row_count] == value_count;
 }
 
-static int validate_timing(const ShadowSpillSimulationProgram *program) {
+static int validate_timing(const LocalMotionSimulationProgram *program) {
     if ((program->task_phase_count != 0U &&
          (program->task_phases == NULL || program->task_phase_offsets == NULL)) ||
         (program->task_phase_offsets != NULL && !validate_offsets(
@@ -48,10 +48,10 @@ static int validate_timing(const ShadowSpillSimulationProgram *program) {
             uint32_t begin = program->task_phase_offsets[task];
             uint32_t end = program->task_phase_offsets[task + 1U];
             for (uint32_t index = begin; index < end; ++index) {
-                const ShadowSpillTaskResourcePhase *phase = &program->task_phases[index];
-                if ((phase->resource != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+                const LocalMotionTaskResourcePhase *phase = &program->task_phases[index];
+                if ((phase->resource != LOCALMOTION_SIMULATOR_NO_INDEX &&
                      phase->resource >= program->transfer_resource_count) ||
-                    shadowspill_add_overflow_u64(duration, phase->duration_ns, &duration)) return 0;
+                    localmotion_add_overflow_u64(duration, phase->duration_ns, &duration)) return 0;
             }
             if (begin != end && duration != program->task_runtime_ns[task]) return 0;
         }
@@ -63,9 +63,9 @@ static int validate_timing(const ShadowSpillSimulationProgram *program) {
         !require_pointer(program->transfer_overlap_rates, program->overlap_profile_count)) return 0;
     for (uint32_t index = 0; index < program->transfer_phase_count; ++index) {
         uint32_t category = program->transfer_overlap_categories[index];
-        if (category != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+        if (category != LOCALMOTION_SIMULATOR_NO_INDEX &&
             (category >= program->overlap_category_count ||
-             program->transfer_phases[index].kind != SHADOWSPILL_TRANSFER_PHASE_TIMED)) return 0;
+             program->transfer_phases[index].kind != LOCALMOTION_TRANSFER_PHASE_TIMED)) return 0;
     }
     for (uint32_t task = 0; task < program->task_count; ++task) {
         if (program->task_overlap_profiles[task] >= program->overlap_profile_count) return 0;
@@ -81,11 +81,11 @@ static int validate_timing(const ShadowSpillSimulationProgram *program) {
     return 1;
 }
 
-int shadowspill_validate_program(
-    const ShadowSpillSimulationProgram *program
+int localmotion_validate_program(
+    const LocalMotionSimulationProgram *program
 ) {
     if (program == NULL ||
-        program->abi_version != SHADOWSPILL_ABI_VERSION ||
+        program->abi_version != LOCALMOTION_ABI_VERSION ||
         program->device_count == 0U ||
         program->use_admission_accounting > 1U) {
         return 0;
@@ -100,12 +100,12 @@ int shadowspill_validate_program(
         return 0;
     }
     for (uint32_t index = 0U; index < program->transfer_phase_count; ++index) {
-        const ShadowSpillTransferPhase *phase = &program->transfer_phases[index];
-        if (phase->kind > SHADOWSPILL_TRANSFER_PHASE_TIMED ||
+        const LocalMotionTransferPhase *phase = &program->transfer_phases[index];
+        if (phase->kind > LOCALMOTION_TRANSFER_PHASE_TIMED ||
             phase->submission_ordered > 1U ||
-            (phase->kind == SHADOWSPILL_TRANSFER_PHASE_COPY &&
+            (phase->kind == LOCALMOTION_TRANSFER_PHASE_COPY &&
              (phase->duration_ns != 0U || phase->submission_ordered != 0U)) ||
-            (phase->kind == SHADOWSPILL_TRANSFER_PHASE_TIMED &&
+            (phase->kind == LOCALMOTION_TRANSFER_PHASE_TIMED &&
              phase->resource >= program->transfer_resource_count)) {
             return 0;
         }
@@ -232,12 +232,12 @@ int shadowspill_validate_program(
     for (uint32_t index = 0; index < program->action_count; ++index) {
         if (program->action_trigger_tasks[index] >= program->task_count ||
             program->action_aliases[index] >= program->alias_count ||
-            program->action_kinds[index] > SHADOWSPILL_MEMORY_WRITE_BACK) {
+            program->action_kinds[index] > LOCALMOTION_MEMORY_WRITE_BACK) {
             return 0;
         }
-        if (program->action_kinds[index] == SHADOWSPILL_MEMORY_WRITE_BACK &&
+        if (program->action_kinds[index] == LOCALMOTION_MEMORY_WRITE_BACK &&
             program->alias_transfer_offsets != NULL) {
-            const uint32_t row = program->action_aliases[index] * 2U + SHADOWSPILL_TRANSFER_EVICT;
+            const uint32_t row = program->action_aliases[index] * 2U + LOCALMOTION_TRANSFER_EVICT;
             for (uint32_t phase = program->alias_transfer_offsets[row];
                  phase < program->alias_transfer_offsets[row + 1U]; ++phase) {
                 /* Ordered eviction conversions can overwrite their source.
@@ -252,34 +252,34 @@ int shadowspill_validate_program(
     }
     for (uint32_t index = 0; index < program->initial_count; ++index) {
         if (program->initial_aliases[index] >= program->alias_count ||
-            program->initial_locations[index] > SHADOWSPILL_MEMORY_SPILL) {
+            program->initial_locations[index] > LOCALMOTION_MEMORY_SPILL) {
             return 0;
         }
     }
     for (uint32_t index = 0; index < program->final_count; ++index) {
         if (program->final_aliases[index] >= program->alias_count ||
-            program->final_locations[index] > SHADOWSPILL_MEMORY_SPILL) {
+            program->final_locations[index] > LOCALMOTION_MEMORY_SPILL) {
             return 0;
         }
     }
     for (uint32_t index = 0; index < program->reuse_dependency_count; ++index) {
         uint32_t predecessor = program->reuse_predecessor_actions[index];
         uint32_t predecessor_task = program->reuse_predecessor_tasks == NULL
-            ? SHADOWSPILL_SIMULATOR_NO_INDEX : program->reuse_predecessor_tasks[index];
+            ? LOCALMOTION_SIMULATOR_NO_INDEX : program->reuse_predecessor_tasks[index];
         uint32_t successor_task = program->reuse_successor_tasks[index];
         uint32_t successor_action = program->reuse_successor_actions[index];
-        if (((predecessor == SHADOWSPILL_SIMULATOR_NO_INDEX) ==
-             (predecessor_task == SHADOWSPILL_SIMULATOR_NO_INDEX)) ||
-            (predecessor != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+        if (((predecessor == LOCALMOTION_SIMULATOR_NO_INDEX) ==
+             (predecessor_task == LOCALMOTION_SIMULATOR_NO_INDEX)) ||
+            (predecessor != LOCALMOTION_SIMULATOR_NO_INDEX &&
              (predecessor >= program->action_count ||
-              program->action_kinds[predecessor] != SHADOWSPILL_MEMORY_EVICT)) ||
-            (predecessor_task != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+              program->action_kinds[predecessor] != LOCALMOTION_MEMORY_EVICT)) ||
+            (predecessor_task != LOCALMOTION_SIMULATOR_NO_INDEX &&
              (predecessor_task >= program->task_count || predecessor_task == successor_task)) ||
-            ((successor_task == SHADOWSPILL_SIMULATOR_NO_INDEX) ==
-                (successor_action == SHADOWSPILL_SIMULATOR_NO_INDEX)) ||
-            (successor_task != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+            ((successor_task == LOCALMOTION_SIMULATOR_NO_INDEX) ==
+                (successor_action == LOCALMOTION_SIMULATOR_NO_INDEX)) ||
+            (successor_task != LOCALMOTION_SIMULATOR_NO_INDEX &&
                 successor_task >= program->task_count) ||
-            (successor_action != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+            (successor_action != LOCALMOTION_SIMULATOR_NO_INDEX &&
                 successor_action >= program->action_count)) {
             return 0;
         }

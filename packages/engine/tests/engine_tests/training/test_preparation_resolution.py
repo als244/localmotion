@@ -8,26 +8,26 @@ import pytest
 
 from engine_tests.fixtures.component_operations import components
 from engine_tests.fixtures.external_component import SOURCE
-from shadowspill.parallelism import (
+from localmotion.parallelism import (
     GroupRef,
     InputFieldPlacement,
     InputPlacement,
     Parallelism,
 )
-from shadowspill.planning.memory_search.algorithm import SearchOptions
-from shadowspill.training.components import (
+from localmotion.planning.memory_search.algorithm import SearchOptions
+from localmotion.training.components import (
     ModelComponent,
     PreparationComponent,
     PreparationContext,
     Registry,
 )
-from shadowspill.training.components.preparation import ResolvedPreparationComponent
-from shadowspill.training.components.stacked import STACKED_PRESET
-from shadowspill.training.preparation.configuration.expansion import expand_schedules
-from shadowspill.training.preparation.configuration.resolution import (
+from localmotion.training.components.preparation import ResolvedPreparationComponent
+from localmotion.training.components.stacked import STACKED_PRESET
+from localmotion.training.preparation.configuration.expansion import expand_schedules
+from localmotion.training.preparation.configuration.resolution import (
     resolve_preparation,
 )
-from shadowspill_client import (
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     BuildCase,
@@ -36,11 +36,11 @@ from shadowspill_client import (
     Policy,
     Preparation,
 )
-from shadowspill_client.inputs.coverage_bounds import CoverageError
-from shadowspill_client.inputs.shapes import BufferShape
-from shadowspill_client.inputs.validation import combined_schema
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.inputs.coverage_bounds import CoverageError
+from localmotion_client.inputs.shapes import BufferShape
+from localmotion_client.inputs.validation import combined_schema
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
 
 
 def stacked_context():
@@ -339,16 +339,16 @@ def test_preset_registry_rechecks_source_and_description_has_no_framework_import
         registry.add_preparation(installed.component, source=SOURCE)
     script = """
 import sys
-for name in ('torch', 'triton', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'localmotion_workloads'):
     sys.modules[name] = None
 from engine_tests.training.test_preparation_resolution import stacked_context
-from shadowspill.training.components import Registry
-from shadowspill.training.preparation.configuration.resolution import (
+from localmotion.training.components import Registry
+from localmotion.training.preparation.configuration.resolution import (
     resolve_preparation,
 )
-from shadowspill.training.preparation.configuration.expansion import expand_schedules
+from localmotion.training.preparation.configuration.expansion import expand_schedules
 context = stacked_context()
-component = Registry().resolve_preparation('shadowspill/stacked@1')
+component = Registry().resolve_preparation('localmotion/stacked@1')
 resolved = resolve_preparation(component, context)
 paths = [tuple(f.path) for f in context.schema.fields]
 assert expand_schedules(resolved, component, context, paths).coverage(context)

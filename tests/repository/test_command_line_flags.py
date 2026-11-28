@@ -24,7 +24,7 @@ import pytest
 from tests.repository.files import repository_files
 
 ROOT = Path(__file__).resolve().parents[2]
-CATALOG = ROOT / "packages/workloads/src/shadowspill_workloads"
+CATALOG = ROOT / "packages/workloads/src/localmotion_workloads"
 
 
 def _declared_flags(tree: ast.AST) -> set[str]:
@@ -129,8 +129,8 @@ def _readers(path: Path) -> list[Path]:
             )
         }
         for module, relative_path in {
-            "shadowspill.orchestration.profiling": (
-                "packages/engine/src/shadowspill/orchestration/profiling.py"
+            "localmotion.orchestration.profiling": (
+                "packages/engine/src/localmotion/orchestration/profiling.py"
             ),
         }.items():
             if module in imported:
@@ -185,7 +185,7 @@ def test_no_caller_passes_a_keyword_a_public_entry_point_does_not_accept() -> No
     """Check imported public phase calls, not similarly named internal helpers."""
     import inspect
 
-    import shadowspill
+    import localmotion
 
     names = {
         "build_forward",
@@ -198,7 +198,7 @@ def test_no_caller_passes_a_keyword_a_public_entry_point_does_not_accept() -> No
         "sweep_programs",
         "write_report",
     }
-    entry_points = {name: getattr(shadowspill, name) for name in names}
+    entry_points = {name: getattr(localmotion, name) for name in names}
 
     offences: list[str] = []
     roots = (
@@ -207,7 +207,7 @@ def test_no_caller_passes_a_keyword_a_public_entry_point_does_not_accept() -> No
         "tests",
         "benchmarking",
         "reference",
-        "shadowspill_workloads",
+        "localmotion_workloads",
         "training",
     )
     for path in _repository_python_files():
@@ -220,11 +220,11 @@ def test_no_caller_passes_a_keyword_a_public_entry_point_does_not_accept() -> No
         imported = {}
         modules = set()
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module == "shadowspill":
+            if isinstance(node, ast.ImportFrom) and node.module == "localmotion":
                 imported.update({a.asname or a.name: a.name for a in node.names})
             elif isinstance(node, ast.Import):
                 modules.update(
-                    a.asname or a.name for a in node.names if a.name == "shadowspill"
+                    a.asname or a.name for a in node.names if a.name == "localmotion"
                 )
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):

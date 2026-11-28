@@ -19,7 +19,7 @@
 #include <stdlib.h>
 
 /*
- * Diagnostic-only layout tracing, enabled by SHADOWSPILL_LAYOUT_TRACE and
+ * Diagnostic-only layout tracing, enabled by LOCALMOTION_LAYOUT_TRACE and
  * never active in normal planning: the lease that set the extent and the
  * largest leases live at the same time, so a miss can be read lease by lease.
  */
@@ -28,15 +28,15 @@ static void trace_layout(
 ) {
     static _Thread_local int enabled = -1;
     if (enabled < 0) {
-        enabled = getenv("SHADOWSPILL_LAYOUT_TRACE") != NULL;
+        enabled = getenv("LOCALMOTION_LAYOUT_TRACE") != NULL;
     }
     if (!enabled) {
         return;
     }
     const PlacementWorkspace *place = &workspace->placement;
-    const ShadowSpillLeaseLifetime *lifetimes = place->lifetimes;
-    const ShadowSpillLeaseIdentity *identities = place->identities;
-    const ShadowSpillLeaseLifetime *extent = &lifetimes[top];
+    const LocalMotionLeaseLifetime *lifetimes = place->lifetimes;
+    const LocalMotionLeaseIdentity *identities = place->identities;
+    const LocalMotionLeaseLifetime *extent = &lifetimes[top];
     fprintf(
         stderr,
         "layout-trace extent=%llu shortfall=%llu top: lease=%llu bytes=%llu purpose=%u alias=%u task=%u action=%u live=[%llu,%llu)\n",
@@ -85,7 +85,7 @@ typedef struct {
 } Delay;
 
 static int overlapping(
-    const ShadowSpillLeaseLifetime *left, const ShadowSpillLeaseLifetime *right
+    const LocalMotionLeaseLifetime *left, const LocalMotionLeaseLifetime *right
 ) {
     return left->start_ns < right->end_ns && right->start_ns < left->end_ns;
 }
@@ -94,24 +94,24 @@ static int overlapping(
  * and where its lifetime would then begin. A fetch destination is dated from
  * its trigger task's end, so one task later is the next task's end. */
 static int delayable(
-    const ShadowSpillScheduleFacts *facts,
+    const LocalMotionScheduleFacts *facts,
     const CandidateWorkspace *workspace,
     const uint64_t *task_end_ns,
     uint64_t index,
     Delay *delay
 ) {
-    const ShadowSpillLeaseIdentity *identity = &workspace->placement.identities[index];
-    const ShadowSpillIndexedSchedule *schedule = &workspace->schedule.value;
-    if (identity->purpose != SHADOWSPILL_ADMISSION_PURPOSE_FETCH_DESTINATION ||
-        identity->action == SHADOWSPILL_PLANNER_NO_INDEX ||
+    const LocalMotionLeaseIdentity *identity = &workspace->placement.identities[index];
+    const LocalMotionIndexedSchedule *schedule = &workspace->schedule.value;
+    if (identity->purpose != LOCALMOTION_ADMISSION_PURPOSE_FETCH_DESTINATION ||
+        identity->action == LOCALMOTION_PLANNER_NO_INDEX ||
         identity->action >= schedule->action_count ||
-        schedule->action_kinds[identity->action] != SHADOWSPILL_MEMORY_FETCH) {
+        schedule->action_kinds[identity->action] != LOCALMOTION_MEMORY_FETCH) {
         return 0;
     }
     const uint32_t alias = schedule->action_aliases[identity->action];
     const uint32_t trigger = schedule->action_trigger_tasks[identity->action];
     const uint32_t consumer =
-        shadowspill_schedule_next_input_consumer(facts, alias, trigger);
+        localmotion_schedule_next_input_consumer(facts, alias, trigger);
     if (consumer == UINT32_MAX || trigger + 1U >= consumer ||
         trigger + 1U >= facts->task_count) {
         return 0;
@@ -128,26 +128,26 @@ static int delayable(
 
 /* Diagnostic-only: every measurement, with the occupancy peak the simulation
  * saw, so the extent's fragmentation -- extent over peak -- can be read per
- * plan. Enabled by SHADOWSPILL_LAYOUT_TRACE. */
-void shadowspill_candidate_trace_measurement(
+ * plan. Enabled by LOCALMOTION_LAYOUT_TRACE. */
+void localmotion_candidate_trace_measurement(
     const CandidateWorkspace *workspace,
-    const ShadowSpillSimulationResult *simulation,
+    const LocalMotionSimulationResult *simulation,
     uint64_t required_bytes,
     uint64_t pool_bytes,
     uint32_t cuts
 ) {
     static _Thread_local int enabled = -1;
     if (enabled < 0) {
-        enabled = getenv("SHADOWSPILL_LAYOUT_TRACE") != NULL;
+        enabled = getenv("LOCALMOTION_LAYOUT_TRACE") != NULL;
     }
     if (!enabled) {
         return;
     }
-    const ShadowSpillDevicePeak *peak = simulation->device_peaks;
-    /* SHADOWSPILL_LAYOUT_DUMP names a directory; every measurement writes its
+    const LocalMotionDevicePeak *peak = simulation->device_peaks;
+    /* LOCALMOTION_LAYOUT_DUMP names a directory; every measurement writes its
      * leases there, one CSV per measurement, for packing studies offline. */
     static _Thread_local unsigned dumped = 0U;
-    const char *dump = getenv("SHADOWSPILL_LAYOUT_DUMP");
+    const char *dump = getenv("LOCALMOTION_LAYOUT_DUMP");
     if (dump != NULL) {
         char path[4096];
         snprintf(path, sizeof(path), "%s/measure_%lu_%u.csv", dump, (unsigned long)pthread_self(), dumped++);
@@ -186,15 +186,15 @@ void shadowspill_candidate_trace_measurement(
     );
 }
 
-int shadowspill_candidate_move_for_layout(
-    const ShadowSpillScheduleFacts *facts,
+int localmotion_candidate_move_for_layout(
+    const LocalMotionScheduleFacts *facts,
     CandidateWorkspace *workspace,
-    const ShadowSpillSimulationResult *simulation,
+    const LocalMotionSimulationResult *simulation,
     uint64_t shortfall_bytes
 ) {
     const PlacementWorkspace *place = &workspace->placement;
     const uint64_t top = place->extent_lease;
-    if (top == SHADOWSPILL_ADMISSION_NO_LEASE || simulation->task_intervals == NULL ||
+    if (top == LOCALMOTION_ADMISSION_NO_LEASE || simulation->task_intervals == NULL ||
         facts->task_count == 0U) {
         return 0;
     }
@@ -203,14 +203,14 @@ int shadowspill_candidate_move_for_layout(
         return -1;
     }
     for (uint32_t item = 0U; item < simulation->task_interval_count; ++item) {
-        const ShadowSpillTaskInterval *interval = &simulation->task_intervals[item];
+        const LocalMotionTaskInterval *interval = &simulation->task_intervals[item];
         if (interval->task < facts->task_count) {
             task_end_ns[interval->task] = interval->end_ns;
         }
     }
     trace_layout(workspace, shortfall_bytes, top);
-    const ShadowSpillLeaseLifetime *lifetimes = place->lifetimes;
-    const ShadowSpillLeaseLifetime *extent = &lifetimes[top];
+    const LocalMotionLeaseLifetime *lifetimes = place->lifetimes;
+    const LocalMotionLeaseLifetime *extent = &lifetimes[top];
     Delay best = {0};
     uint64_t best_bytes = 0U;
     int found = 0;
@@ -261,14 +261,14 @@ int shadowspill_candidate_move_for_layout(
     if (!found || best_bytes < shortfall_bytes) {
         return 0;
     }
-    const ShadowSpillFetchTriggerConstraint constraint = {
+    const LocalMotionFetchTriggerConstraint constraint = {
         .alias = best.alias,
         .consumer_task = best.consumer,
         .minimum_trigger = best.trigger + 1U,
         .maximum_trigger = UINT32_MAX,
     };
     const int recorded =
-        shadowspill_candidate_record_fetch_constraint(workspace, constraint);
+        localmotion_candidate_record_fetch_constraint(workspace, constraint);
     if (recorded < 0) {
         return -1;
     }

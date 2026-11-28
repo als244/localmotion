@@ -1,7 +1,7 @@
 #include "internal.h"
 #include <vector>
 
-namespace shadowspill_pytorch_storage {
+namespace localmotion_pytorch_storage {
 
 void rebind_replacement_views(
     at::TensorList replacement_tensors,
@@ -10,7 +10,7 @@ void rebind_replacement_views(
     at::IntArrayRef publication_ordinals,
     int64_t task_handle
 ) {
-  RangeGuard range_guard("shadowspill.pytorch.storage_replace_views_batch");
+  RangeGuard range_guard("localmotion.pytorch.storage_replace_views_batch");
   const size_t count = replacement_tensors.size();
   TORCH_CHECK(
       target_indices.size() == count,
@@ -24,10 +24,10 @@ void rebind_replacement_views(
 
   uintptr_t runtime_handle = 0;
   TORCH_CHECK(
-      shadowspill_pytorch_runtime_handle(&runtime_handle) ==
-          SHADOWSPILL_STATUS_OK,
-      "the ShadowSpill runtime is closed");
-  auto *const runtime = reinterpret_cast<ShadowSpillRuntime *>(runtime_handle);
+      localmotion_pytorch_runtime_handle(&runtime_handle) ==
+          LOCALMOTION_STATUS_OK,
+      "the LocalMotion runtime is closed");
+  auto *const runtime = reinterpret_cast<LocalMotionRuntime *>(runtime_handle);
 
   // Validate every retired and successor address before rebinding any view.
   // The runtime has adopted the replacement, but has not yet published task
@@ -53,17 +53,17 @@ void rebind_replacement_views(
     const uint64_t current = static_cast<uint64_t>(
         reinterpret_cast<uintptr_t>(tensor.storage().data_ptr().get()));
     if (current != target) {
-      const ShadowSpillStatus status =
-          shadowspill_task_validate_replacement_binding(
+      const LocalMotionStatus status =
+          localmotion_task_validate_replacement_binding(
               runtime,
-              reinterpret_cast<const ShadowSpillTaskHandle *>(task_handle),
+              reinterpret_cast<const LocalMotionTaskHandle *>(task_handle),
               static_cast<uint32_t>(publication_ordinals[target_index]),
               reinterpret_cast<const void *>(static_cast<uintptr_t>(current)),
               reinterpret_cast<const void *>(static_cast<uintptr_t>(target)));
       TORCH_CHECK(
-          status == SHADOWSPILL_STATUS_OK,
+          status == LOCALMOTION_STATUS_OK,
           "existing storage does not match the retired object generation: ",
-          shadowspill_status_string(status));
+          localmotion_status_string(status));
     }
   }
   // Every retained view of a logical object must share its StorageImpl.
@@ -93,4 +93,4 @@ void rebind_replacement_views(
   }
 }
 
-}  // namespace shadowspill_pytorch_storage
+}  // namespace localmotion_pytorch_storage

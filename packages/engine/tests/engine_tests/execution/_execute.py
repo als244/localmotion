@@ -10,7 +10,7 @@ import triton
 from torch.utils._pytree import tree_flatten, tree_map
 
 from engine_tests.execution._cold import forbid_preparation
-from shadowspill import Plan
+from localmotion import Plan
 
 forbid_preparation(
     "engine_tests.execution.optimizers",
@@ -19,16 +19,16 @@ forbid_preparation(
 from engine_tests.execution._stream_checks import StreamChecks  # noqa: E402
 from engine_tests.execution._trace_checks import check_trace  # noqa: E402
 from engine_tests.spill_pool import spill_pool  # noqa: E402
+from localmotion import Executor, load_checkpoint, save_checkpoint  # noqa: E402
+from localmotion.checkpoint import write_weights  # noqa: E402
+from localmotion.checkpoint.weights_load import load_weights  # noqa: E402
+from localmotion.memory import PinnedHostPool  # noqa: E402
+from localmotion.planning.shared import shared_memory  # noqa: E402
+from localmotion.runtime.occupancy import plan_slices  # noqa: E402
 from qualification.runtime_evidence import adapter_statistics  # noqa: E402
-from shadowspill import Executor, load_checkpoint, save_checkpoint  # noqa: E402
-from shadowspill.checkpoint import write_weights  # noqa: E402
-from shadowspill.checkpoint.weights_load import load_weights  # noqa: E402
-from shadowspill.memory import PinnedHostPool  # noqa: E402
-from shadowspill.planning.shared import shared_memory  # noqa: E402
-from shadowspill.runtime.occupancy import plan_slices  # noqa: E402
 
 directory = Path(sys.argv[1])
-plan = Plan.load(directory / "plan.ssp")
+plan = Plan.load(directory / "plan.lmp")
 oracle = torch.load(directory / "oracle.pt", weights_only=True)
 if "bf16_reduction" in oracle:
     torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction = oracle[
@@ -135,7 +135,7 @@ if spill is None:
     assert executor.spill_capacity_bytes < plan.memory_budgets.spill_bytes
 annotations_enabled = executor._paths[
     0
-].bridge.runtime_library.shadowspill_profiler_annotations_enabled
+].bridge.runtime_library.localmotion_profiler_annotations_enabled
 annotations_enabled.argtypes = [ctypes.c_void_p]
 annotations_enabled.restype = ctypes.c_uint8
 assert not annotations_enabled(executor.runtime._runtime_handle)
@@ -244,7 +244,7 @@ for index, (outputs, state) in enumerate(oracle["expected"]):
             == steady_statistics.backend.device_allocations
         )
     if index == 0:
-        checkpoint = directory / "checkpoint.ssp"
+        checkpoint = directory / "checkpoint.lmp"
         before_checkpoint = adapter_statistics()
         save_checkpoint(executor, checkpoint, metadata={"completed": 1}, chunk_bytes=40)
         executor.initialize(lambda request, chunk: chunk.zero_(), restore=True)
@@ -256,7 +256,7 @@ for index, (outputs, state) in enumerate(oracle["expected"]):
         )
         assert steady_statistics.free_callbacks == before_checkpoint.free_callbacks
         if oracle.get("weights_initialization") is not None:
-            weights_path = directory / "weights.ssp"
+            weights_path = directory / "weights.lmp"
             with weights_path.open("wb") as stream:
                 write_weights(
                     executor,

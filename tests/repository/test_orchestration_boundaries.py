@@ -9,28 +9,28 @@ from pathlib import Path
 def test_repository_clients_have_one_way_dependencies():
     root = Path(__file__).resolve().parents[2]
     rules = {
-        "packages/workloads/src/shadowspill_workloads": (
+        "packages/workloads/src/localmotion_workloads": (
             "benchmarks",
             "qualification",
             "examples",
             "reference",
             "tools",
         ),
-        "packages/engine/src/shadowspill": (
+        "packages/engine/src/localmotion": (
             "orchestration",
-            "shadowspill_workloads",
+            "localmotion_workloads",
             "benchmarks",
             "qualification",
             "examples",
             "reference",
             "tools",
         ),
-        "tools/measure_plan/api.py": ("shadowspill_workloads",),
+        "tools/measure_plan/api.py": ("localmotion_workloads",),
         "tools": (
             "benchmarks",
-            "shadowspill_workloads.recipes",
-            "shadowspill.training.trainer",
-            "shadowspill.trainer",
+            "localmotion_workloads.recipes",
+            "localmotion.training.trainer",
+            "localmotion.trainer",
         ),
     }
     violations = []
@@ -57,7 +57,7 @@ def test_shared_imports_are_cpu_only_and_preparation_needs_no_benchmark_package(
     script = """
 import importlib, importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
-    blocked = {'torch', 'shadowspill_workloads', 'benchmarks', 'qualification'}
+    blocked = {'torch', 'localmotion_workloads', 'benchmarks', 'qualification'}
     def find_spec(self, fullname, path=None, target=None):
         if fullname.split('.')[0] in self.blocked:
             raise AssertionError('unexpected dependency: ' + fullname)
@@ -73,15 +73,15 @@ for module in ('launch.processes', 'launch.rank_device', 'launch.workers',
                'candidates', 'communication',
                'capture.nsys', 'capture.nsys_worker',
                'capture.files', 'capture.progress'):
-    importlib.import_module('shadowspill.orchestration.' + module)
+    importlib.import_module('localmotion.orchestration.' + module)
 for module in ('phases.launcher', 'phases.plan', 'planning.parallel', 'phases.job'):
-    importlib.import_module('shadowspill.training.preparation.' + module)
+    importlib.import_module('localmotion.training.preparation.' + module)
 block.blocked = {'benchmarks', 'qualification'}
-for module in ('shadowspill.training.preparation.phases.launcher',
-               'shadowspill.training.preparation.phases.build',
-               'shadowspill.training.preparation.phases.profile',
-               'shadowspill.training.preparation.phases.communicate',
-               'shadowspill.training.preparation.phases.job'):
+for module in ('localmotion.training.preparation.phases.launcher',
+               'localmotion.training.preparation.phases.build',
+               'localmotion.training.preparation.phases.profile',
+               'localmotion.training.preparation.phases.communicate',
+               'localmotion.training.preparation.phases.job'):
     importlib.import_module(module)
 """
     result = subprocess.run(

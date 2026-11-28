@@ -6,7 +6,7 @@ from torch import nn
 from torch.utils._pytree import tree_map
 
 from engine_tests.execution.helpers import run_worker, save_plan
-from shadowspill import build_forward
+from localmotion import build_forward
 
 
 class Aliases(nn.Module):

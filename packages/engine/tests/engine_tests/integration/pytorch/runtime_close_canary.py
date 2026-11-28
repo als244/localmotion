@@ -5,9 +5,9 @@ from __future__ import annotations
 import torch
 
 from engine_tests.spill_pool import spill_pool
-from shadowspill.memory import device, transfer_route
-from shadowspill.pytorch import Runtime
-from shadowspill.status import Status
+from localmotion.memory import device, transfer_route
+from localmotion.pytorch import Runtime
+from localmotion.status import Status
 
 
 def main() -> int:

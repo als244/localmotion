@@ -12,9 +12,9 @@ def test_tensor_chunk_descriptor_does_not_import_execution_or_torch():
             "-c",
             """
 import sys
-from shadowspill import TensorChunk
+from localmotion import TensorChunk
 assert 'torch' not in sys.modules
-assert 'shadowspill.execution' not in sys.modules
+assert 'localmotion.execution' not in sys.modules
 assert TensorChunk('weight', (4,), 'float32', 0, 4).storage_elements == 4
 """,
         ],

@@ -7,10 +7,10 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_initial,
     training_chain_program,
 )
+from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
 from qualification.reference.python.pressurefit import (
     pressurefit as pressurefit_reference,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, pressurefit
 
 
 def test_compiled_pressurefit_matches_readable_reference() -> None:

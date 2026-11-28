@@ -6,7 +6,7 @@ import io
 
 import torch
 
-from shadowspill.diagnostics.step import (
+from localmotion.diagnostics.step import (
     AllocatorTrace,
     LaneSummary,
     RuntimeTrace,
@@ -16,8 +16,8 @@ from shadowspill.diagnostics.step import (
     TransferQueue,
     TransferRecords,
 )
-from shadowspill.planning.memory_search.diagnostics.mapping import FrozenMapping
-from shadowspill.schema import artifact_schema
+from localmotion.planning.memory_search.diagnostics.mapping import FrozenMapping
+from localmotion.schema import artifact_schema
 
 
 def _lane(direction: str) -> TransferQueue:

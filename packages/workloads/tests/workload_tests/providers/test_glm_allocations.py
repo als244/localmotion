@@ -3,15 +3,15 @@
 import pytest
 
 from engine_tests.training.test_allocation_coverage import compiler_fixture
-from shadowspill import Parallelism
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.capture.allocation_coverage import (
+from localmotion import Parallelism
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.allocation_coverage import (
     allocation_coverage,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     LoRA,
@@ -22,7 +22,7 @@ from shadowspill_client import (
     Preparation,
     Weights,
 )
-from shadowspill_client.parallelism import data_parallel, expert_parallel
+from localmotion_client.parallelism import data_parallel, expert_parallel
 
 # These exact calls were missing from the full GLM Flash H100 capture. Keep this
 # independent of the declaration table so a removed/renamed rule fails on CPU.
@@ -43,7 +43,7 @@ def test_public_glm_hopper_allocation_coverage(family, implementation):
         else data_parallel(8, min_shard_bytes=0)
     )
     setup = resolve_training(
-        load_registry(["shadowspill-workloads"]),
+        load_registry(["localmotion-workloads"]),
         model=Model(
             family,
             implementation=implementation,

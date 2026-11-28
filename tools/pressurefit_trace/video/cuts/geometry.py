@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from shadowspill.diagnostics.pressurefit_trace import _cut
+from localmotion.diagnostics.pressurefit_trace import _cut
 
 
 def recompute_endpoint(data, position):

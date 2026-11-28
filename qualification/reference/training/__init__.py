@@ -1,1 +1,1 @@
-"""Ordinary PyTorch text training, independent of ShadowSpill preparation."""
+"""Ordinary PyTorch text training, independent of LocalMotion preparation."""

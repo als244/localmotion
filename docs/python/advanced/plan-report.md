@@ -48,9 +48,9 @@ artifact folders or live model for inspection.
 | `summary` | Concise timing, memory and traffic totals |
 
 ```python
-from shadowspill import Plan, write_report
+from localmotion import Plan, write_report
 
-plan = Plan.load("training.ssp")
+plan = Plan.load("training.lmp")
 print(plan.summary)
 print(plan.simulation_only_reasons)
 write_report(plan, "reports/training")

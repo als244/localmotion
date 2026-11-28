@@ -11,7 +11,7 @@ from engine_tests.orchestration.test_connected_process import launch, startup
 from engine_tests.server.test_request_records import request
 from engine_tests.training.test_controller import configured, submit
 from engine_tests.training.test_prepared_requests import upload
-from shadowspill_client.protocol.requests import OperationRequest
+from localmotion_client.protocol.requests import OperationRequest
 
 
 def test_allocation_stop_reaps_an_actual_owned_child_blocked_after_execute(

@@ -13,10 +13,10 @@ from examples.train_llama3 import arguments, main
 from examples.training.application.setup import read_resume, start
 from examples.training.llama3.settings import APPLICATION, Settings
 from examples.training.text_data import TokenBatches
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def corpus(path):
@@ -79,7 +79,7 @@ def test_setup_uses_installed_components_and_caps_scheduled_padding(tmp_path):
         backward_pieces=2,
     )
     resolved = resolve_training(
-        load_registry(["shadowspill-workloads"]), **settings.request()
+        load_registry(["localmotion-workloads"]), **settings.request()
     )
     assert resolved.config.optimizer.precision["master_dtype"] == "float32"
     layouts = prepare_layouts(resolved)
@@ -158,7 +158,7 @@ def test_application_imports_and_cli_need_no_engine_or_framework():
             "-c",
             """
 import sys
-for name in ('shadowspill', 'shadowspill_workloads', 'torch', 'triton', 'mlops'):
+for name in ('localmotion', 'localmotion_workloads', 'torch', 'triton', 'mlops'):
     sys.modules[name] = None
 from examples.train_llama3 import arguments
 args = arguments(['--run-dir', '/tmp/unused', '--data', '/tmp/unused',

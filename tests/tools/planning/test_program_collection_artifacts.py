@@ -39,7 +39,7 @@ def test_archive_is_atomic_immutable_and_relocatable(tmp_path):
     first.directory.rename(moved)
     saved, restored = load_program(moved)
     assert restored.digest == program.digest
-    assert saved.program_path.name == "profiled_program.ssp"
+    assert saved.program_path.name == "profiled_program.lmp"
     with saved.program_path.open("ab") as stream:
         stream.write(b"corrupt")
     with pytest.raises(ValueError, match="artifact digest"):

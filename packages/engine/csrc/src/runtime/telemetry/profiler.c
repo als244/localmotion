@@ -9,18 +9,18 @@
 
 /* The backend's profiler entries are optional: a NULL entry is a no-op. */
 
-void shadowspill_profiler_name_current_thread(
-    const ShadowSpillBackend *backend, const char *name
+void localmotion_profiler_name_current_thread(
+    const LocalMotionBackend *backend, const char *name
 ) {
-    shadowspill_name_current_thread(name);
+    localmotion_name_current_thread(name);
     if (backend != NULL && backend->name_thread != NULL) {
         backend->name_thread(backend->state, name);
     }
 }
 
-void shadowspill_profiler_name_stream(
-    const ShadowSpillBackend *backend,
-    ShadowSpillBackendStream stream,
+void localmotion_profiler_name_stream(
+    const LocalMotionBackend *backend,
+    LocalMotionBackendStream stream,
     const char *name
 ) {
     if (backend != NULL && backend->name_stream != NULL) {
@@ -28,7 +28,7 @@ void shadowspill_profiler_name_stream(
     }
 }
 
-uint8_t shadowspill_profiler_annotations_enabled(ShadowSpillRuntime *runtime) {
+uint8_t localmotion_profiler_annotations_enabled(LocalMotionRuntime *runtime) {
     return runtime == NULL
         ? 0U
         : atomic_load_explicit(
@@ -36,8 +36,8 @@ uint8_t shadowspill_profiler_annotations_enabled(ShadowSpillRuntime *runtime) {
           );
 }
 
-ShadowSpillProfilerRange shadowspill_profiler_range_begin(
-    ShadowSpillRuntime *runtime, const char *name
+LocalMotionProfilerRange localmotion_profiler_range_begin(
+    LocalMotionRuntime *runtime, const char *name
 ) {
     if (runtime == NULL ||
         atomic_load_explicit(
@@ -45,21 +45,21 @@ ShadowSpillProfilerRange shadowspill_profiler_range_begin(
         ) == 0U) {
         return 0U;
     }
-    const ShadowSpillBackend *backend = &runtime->backend;
+    const LocalMotionBackend *backend = &runtime->backend;
     return backend->range_begin != NULL
         ? backend->range_begin(backend->state, name)
         : 0U;
 }
 
-ShadowSpillStatus shadowspill_profiler_annotations_set(
-    ShadowSpillRuntime *runtime, uint8_t enabled
+LocalMotionStatus localmotion_profiler_annotations_set(
+    LocalMotionRuntime *runtime, uint8_t enabled
 ) {
     if (runtime == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     /* A backend with no profiler is a no-op, not a failure: the whole
        facility is best-effort and never changes execution semantics. */
-    const ShadowSpillBackend *backend = &runtime->backend;
+    const LocalMotionBackend *backend = &runtime->backend;
     if (backend->profiler_enable != NULL) {
         backend->profiler_enable(backend->state, enabled);
     }
@@ -68,13 +68,13 @@ ShadowSpillStatus shadowspill_profiler_annotations_set(
         enabled != 0U ? 1U : 0U,
         memory_order_relaxed
     );
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-void shadowspill_profiler_range_end(
-    ShadowSpillRuntime *runtime, ShadowSpillProfilerRange range
+void localmotion_profiler_range_end(
+    LocalMotionRuntime *runtime, LocalMotionProfilerRange range
 ) {
-    const ShadowSpillBackend *backend = runtime == NULL ? NULL : &runtime->backend;
+    const LocalMotionBackend *backend = runtime == NULL ? NULL : &runtime->backend;
     if (backend != NULL && backend->range_end != NULL) {
         backend->range_end(backend->state, range);
     }

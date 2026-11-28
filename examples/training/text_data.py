@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from shadowspill_client.text import text_batch, text_datum
+from localmotion_client.text import text_batch, text_datum
 
 
 class _TokenCorpus:

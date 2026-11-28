@@ -2,7 +2,7 @@
 #include "internal.h"
 
 static int simulation_workspace_create(
-    const ShadowSpillPressureFitProblem *problem,
+    const LocalMotionPressureFitProblem *problem,
     SimulationWorkspace *workspace
 ) {
     memset(workspace, 0, sizeof(*workspace));
@@ -31,7 +31,7 @@ static int simulation_workspace_create(
     return 0;
 }
 
-int shadowspill_candidate_simulation_workspace_reserve_transfers(
+int localmotion_candidate_simulation_workspace_reserve_transfers(
     SimulationWorkspace *workspace,
     uint32_t capacity
 ) {
@@ -48,7 +48,7 @@ int shadowspill_candidate_simulation_workspace_reserve_transfers(
         }
         selected *= 2U;
     }
-    ShadowSpillTransferInterval *replacement = realloc(
+    LocalMotionTransferInterval *replacement = realloc(
         workspace->transfers,
         (size_t)selected * sizeof(*replacement)
     );
@@ -67,7 +67,7 @@ static void simulation_workspace_destroy(SimulationWorkspace *workspace) {
     memset(workspace, 0, sizeof(*workspace));
 }
 
-int shadowspill_candidate_placement_reserve(
+int localmotion_candidate_placement_reserve(
     PlacementWorkspace *workspace,
     uint64_t operations,
     uint64_t leases,
@@ -204,8 +204,8 @@ static void placement_workspace_destroy(PlacementWorkspace *workspace) {
  * not be taken at all, which is a different thing from a plan that does not
  * fit.
  */
-int shadowspill_candidate_candidate_workspace_create(
-    const ShadowSpillPressureFitProblem *problem,
+int localmotion_candidate_candidate_workspace_create(
+    const LocalMotionPressureFitProblem *problem,
     CandidateWorkspace *workspace
 ) {
     memset(workspace, 0, sizeof(*workspace));
@@ -216,8 +216,8 @@ int shadowspill_candidate_candidate_workspace_create(
     }
     const uint32_t aliases = problem->residency->alias_count;
     const uint32_t boundaries = problem->residency->boundary_count;
-    if (shadowspill_residency_create(&workspace->resident, aliases, boundaries) != 0 ||
-        shadowspill_residency_create(&workspace->base_resident, aliases, boundaries) != 0) {
+    if (localmotion_residency_create(&workspace->resident, aliases, boundaries) != 0 ||
+        localmotion_residency_create(&workspace->base_resident, aliases, boundaries) != 0) {
         return -1;
     }
     workspace->seed = problem->seed;
@@ -235,15 +235,15 @@ int shadowspill_candidate_candidate_workspace_create(
     if (workspace->seed == NULL ||
         workspace->cut_scratch == NULL ||
         workspace->extra_pressure == NULL ||
-        shadowspill_schedule_storage_create(
+        localmotion_schedule_storage_create(
             problem->residency->alias_count,
             &workspace->schedule
         ) != 0 ||
-        shadowspill_schedule_storage_create(
+        localmotion_schedule_storage_create(
             problem->residency->alias_count,
             &workspace->selected
         ) != 0 ||
-        shadowspill_schedule_storage_create(
+        localmotion_schedule_storage_create(
             problem->residency->alias_count,
             &workspace->best
         ) != 0 ||
@@ -252,10 +252,10 @@ int shadowspill_candidate_candidate_workspace_create(
             &workspace->simulation
         ) != 0 ||
         (problem->context.admission != NULL &&
-         shadowspill_candidate_admission_workspace_create(
+         localmotion_candidate_admission_workspace_create(
              &problem->context, &workspace->admission
          ) != 0) ||
-        shadowspill_residency_workspace_create(
+        localmotion_residency_workspace_create(
             problem->residency,
             &workspace->residency_workspace
         ) != 0) {
@@ -265,24 +265,24 @@ int shadowspill_candidate_candidate_workspace_create(
 }
 
 
-void shadowspill_candidate_candidate_workspace_destroy(CandidateWorkspace *workspace) {
+void localmotion_candidate_candidate_workspace_destroy(CandidateWorkspace *workspace) {
     if (workspace == NULL) {
         return;
     }
-    shadowspill_residency_destroy(&workspace->resident);
-    shadowspill_residency_destroy(&workspace->base_resident);
+    localmotion_residency_destroy(&workspace->resident);
+    localmotion_residency_destroy(&workspace->base_resident);
     free(workspace->extra_pressure);
     free(workspace->cut_scratch);
     free(workspace->fetch_constraints);
-    shadowspill_schedule_storage_destroy(&workspace->schedule);
-    shadowspill_schedule_storage_destroy(&workspace->selected);
-    shadowspill_schedule_storage_destroy(&workspace->best);
+    localmotion_schedule_storage_destroy(&workspace->schedule);
+    localmotion_schedule_storage_destroy(&workspace->selected);
+    localmotion_schedule_storage_destroy(&workspace->best);
     simulation_workspace_destroy(&workspace->simulation);
     placement_workspace_destroy(&workspace->placement);
-    shadowspill_candidate_admission_workspace_destroy(&workspace->admission);
-    shadowspill_residency_workspace_destroy(workspace->residency_workspace);
+    localmotion_candidate_admission_workspace_destroy(&workspace->admission);
+    localmotion_residency_workspace_destroy(workspace->residency_workspace);
     for (uint32_t index = 0U; index < workspace->schedule_memo.count; ++index) {
-        shadowspill_candidate_free_indexed_schedule(&workspace->schedule_memo.entries[index].schedule);
+        localmotion_candidate_free_indexed_schedule(&workspace->schedule_memo.entries[index].schedule);
     }
     free(workspace->simulation_memo.entries);
     free(workspace->simulation_memo.index.slots);

@@ -2,8 +2,8 @@
 
 import pytest
 
-from shadowspill.memory import PinnedHostPool, SpillPool
-from shadowspill.planning.spill import spill_configuration
+from localmotion.memory import PinnedHostPool, SpillPool
+from localmotion.planning.spill import spill_configuration
 
 
 @pytest.mark.parametrize(

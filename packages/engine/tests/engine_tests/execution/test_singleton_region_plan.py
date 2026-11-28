@@ -6,9 +6,9 @@ import torch
 from engine_tests.build.test_training import objective
 from engine_tests.execution.test_chunked_saved_plan import _verify_saved
 from engine_tests.pytorch.chunking.test_composition import Inner
-from shadowspill import build_forward_backward
-from shadowspill.pytorch import AxisChunks, ChunkRegions, IsolateOperations
-from shadowspill.task.inputs import TaskInputRole
+from localmotion import build_forward_backward
+from localmotion.pytorch import AxisChunks, ChunkRegions, IsolateOperations
+from localmotion.task.inputs import TaskInputRole
 
 
 class PackedProjection(torch.nn.Module):

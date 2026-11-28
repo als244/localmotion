@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.training.components import InitializationRuntime, load_registry
-from shadowspill_client import LoRA, Model
-from shadowspill_workloads.initialization import local_files, weight_files
+from localmotion.training.components import InitializationRuntime, load_registry
+from localmotion_client import LoRA, Model
+from localmotion_workloads.initialization import local_files, weight_files
 from workload_tests.initialization.test_pretrained_metadata import FAMILIES, metadata
 
 
@@ -32,13 +32,13 @@ def test_local_resolution_pins_content_and_rechecks_metadata_without_payload_sca
     tmp_path, monkeypatch, family
 ):
     checkpoint(tmp_path, family)
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = Model.from_pretrained(
         str(tmp_path), lora=LoRA(2), config={"architecture": {"max_seq_len": 32}}
     )
     pinned, component, _ = registry.resolve_model_reference(requested)
-    assert component == "shadowspill/local_safetensors@1"
-    assert pinned.name == f"shadowspill/{family}@1"
+    assert component == "localmotion/local_safetensors@1"
+    assert pinned.name == f"localmotion/{family}@1"
     assert pinned.lora == requested.lora
     assert pinned.config["architecture"]["max_seq_len"] == 32
     manifest = weight_files.files(pinned.initialize.metadata["files"])
@@ -191,14 +191,14 @@ def guarded(name, *args, **kwargs):
         raise AssertionError(name)
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded
-from shadowspill.training.components import load_registry
-from shadowspill_client import Model
-from shadowspill_workloads.initialization import hub
+from localmotion.training.components import load_registry
+from localmotion_client import Model
+from localmotion_workloads.initialization import hub
 hub.config = lambda *a: (_ for _ in ()).throw(AssertionError('network'))
-registry = load_registry(['shadowspill-workloads'])
+registry = load_registry(['localmotion-workloads'])
 model, component, source = registry.resolve_model_reference(
     Model.from_pretrained(sys.argv[1]))
-assert component == 'shadowspill/local_safetensors@1'
+assert component == 'localmotion/local_safetensors@1'
 resolved = registry.resolve_model(model.name, settings=model)
 assert resolved.config['architecture']['d_model'] == 32
 """

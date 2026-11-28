@@ -10,23 +10,23 @@ import pytest
 
 from engine_tests.fixtures.component_operations import components
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.parallelism import (
+from localmotion.parallelism import (
     GroupRef,
     InputFieldPlacement,
     InputPlacement,
     OutputPlacement,
     Parallelism,
 )
-from shadowspill.training.inputs.adapters import InputAdapter
-from shadowspill.training.preparation.configuration.layouts import (
+from localmotion.training.inputs.adapters import InputAdapter
+from localmotion.training.preparation.configuration.layouts import (
     LayoutCoverageError,
     prepare_layouts,
 )
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import BatchConfig, Execution
-from shadowspill_client.inputs.coverage_bounds import CoverageError
-from shadowspill_client.protocol.components import OutputSet, TensorOutput
-from shadowspill_client.protocol.inputs import TensorField
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import BatchConfig, Execution
+from localmotion_client.inputs.coverage_bounds import CoverageError
+from localmotion_client.protocol.components import OutputSet, TensorOutput
+from localmotion_client.protocol.inputs import TensorField
 
 
 def test_complete_layout_family_uses_no_models_or_arrays_and_keeps_all_capabilities(
@@ -265,11 +265,11 @@ def test_all_layouts_and_coverage_resolve_with_frameworks_blocked():
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
 resolved = resolve_training(installed(), **arguments(),
     operations={'forward_backward': ['metrics'], 'forward': ['predictions']})
 layouts = prepare_layouts(resolved)

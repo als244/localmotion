@@ -9,13 +9,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from shadowspill_client import Datum
-from shadowspill_client import display as module
-from shadowspill_client.display import BatchStatistics, CommandTable
-from shadowspill_client.protocol.requests import RequestIdentity
-from shadowspill_client.protocol.results import OperationResult
-from shadowspill_client.results import OperationFuture, TrainingResult
-from shadowspill_client.text.statistics import text_batch_statistics
+from localmotion_client import Datum
+from localmotion_client import display as module
+from localmotion_client.display import BatchStatistics, CommandTable
+from localmotion_client.protocol.requests import RequestIdentity
+from localmotion_client.protocol.results import OperationResult
+from localmotion_client.results import OperationFuture, TrainingResult
+from localmotion_client.text.statistics import text_batch_statistics
 
 
 def future(name):

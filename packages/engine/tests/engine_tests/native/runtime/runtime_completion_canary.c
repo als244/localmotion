@@ -2,8 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include <shadowspill/backend_mock.h>
-#include <shadowspill/runtime.h>
+#include <localmotion/backend_mock.h>
+#include <localmotion/runtime.h>
 
 #include "runtime_test.h"
 
@@ -21,66 +21,66 @@ enum {
 };
 
 int main(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {
         .event_delay_nanoseconds = 2000000U,
     };
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return EXIT_FAILURE;
     }
 
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock,
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock,
         COMPLETION_COUNT * ALLOCATION_BYTES,
         0U,
         1U,
         10000U,
         &topology
     );
-    ShadowSpillBackendStream compute = 0U;
-    if (shadowspill_runtime_create(&topology.runtime, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
+    LocalMotionBackendStream compute = 0U;
+    if (localmotion_runtime_create(&topology.runtime, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
         mock.create_stream(mock.state, &compute) != 0 ||
-        shadowspill_runtime_reserve_event_leases(runtime, 32U) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_runtime_reserve_event_leases(runtime, COMPLETION_COUNT) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_runtime_reserve_retirement_records(
+        localmotion_runtime_reserve_event_leases(runtime, 32U) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_runtime_reserve_event_leases(runtime, COMPLETION_COUNT) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_runtime_reserve_retirement_records(
             runtime, COMPLETION_COUNT
         ) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_runtime_reserve_memory_lease_records(
+            LOCALMOTION_STATUS_OK ||
+        localmotion_runtime_reserve_memory_lease_records(
             runtime, 0U, COMPLETION_COUNT
         ) !=
-            SHADOWSPILL_STATUS_OK) {
+            LOCALMOTION_STATUS_OK) {
         return EXIT_FAILURE;
     }
 
-    ShadowSpillAllocation allocations[COMPLETION_COUNT] = {{0}};
+    LocalMotionAllocation allocations[COMPLETION_COUNT] = {{0}};
     for (uint64_t index = 0U; index < COMPLETION_COUNT; ++index) {
-        if (shadowspill_memory_pool_allocate(runtime, 0U,
+        if (localmotion_memory_pool_allocate(runtime, 0U,
                 ALLOCATION_BYTES,
                 1U,
                 compute,
                 &allocations[index]
-            ) != SHADOWSPILL_STATUS_OK) {
+            ) != LOCALMOTION_STATUS_OK) {
             return EXIT_FAILURE;
         }
     }
-    if (shadowspill_mock_enqueue_compute(&mock, compute, 1000000U) != 0) {
+    if (localmotion_mock_enqueue_compute(&mock, compute, 1000000U) != 0) {
         return EXIT_FAILURE;
     }
     for (uint64_t index = 0U; index < COMPLETION_COUNT; ++index) {
-        if (shadowspill_memory_pool_free(runtime, 0U, allocations[index].allocation_id, compute
-            ) != SHADOWSPILL_STATUS_OK) {
+        if (localmotion_memory_pool_free(runtime, 0U, allocations[index].allocation_id, compute
+            ) != LOCALMOTION_STATUS_OK) {
             return EXIT_FAILURE;
         }
     }
-    if (shadowspill_runtime_wait_idle(runtime) != SHADOWSPILL_STATUS_OK) {
+    if (localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK) {
         return EXIT_FAILURE;
     }
-    ShadowSpillBackendStatistics batch_statistics = {0};
+    LocalMotionBackendStatistics batch_statistics = {0};
     mock.statistics(mock.state, &batch_statistics);
     if (batch_statistics.event_queries >
             COMPLETION_COUNT + MAX_HEAD_POLL_QUERIES) {
@@ -96,22 +96,22 @@ int main(void) {
      * return even when the worker clears it immediately.
      */
     for (uint64_t round = 0U; round < WAIT_IDLE_ROUNDS; ++round) {
-        ShadowSpillAllocation allocation = {0};
-        if (shadowspill_memory_pool_allocate(runtime, 0U,
+        LocalMotionAllocation allocation = {0};
+        if (localmotion_memory_pool_allocate(runtime, 0U,
                 ALLOCATION_BYTES,
                 1U,
                 compute,
                 &allocation
-            ) != SHADOWSPILL_STATUS_OK || shadowspill_memory_pool_free(runtime, 0U, allocation.allocation_id, compute
-            ) != SHADOWSPILL_STATUS_OK || shadowspill_runtime_wait_idle(
+            ) != LOCALMOTION_STATUS_OK || localmotion_memory_pool_free(runtime, 0U, allocation.allocation_id, compute
+            ) != LOCALMOTION_STATUS_OK || localmotion_runtime_wait_idle(
                 runtime
-            ) != SHADOWSPILL_STATUS_OK) {
+            ) != LOCALMOTION_STATUS_OK) {
             return EXIT_FAILURE;
         }
     }
 
-    ShadowSpillBackendStatistics backend_statistics = {0};
-    ShadowSpillTestStatistics runtime_statistics = {0};
+    LocalMotionBackendStatistics backend_statistics = {0};
+    LocalMotionTestStatistics runtime_statistics = {0};
     mock.statistics(mock.state, &backend_statistics);
     (void)printf(
         "completion_count=%u event_queries=%llu queries_per_completion=%.3f\n",
@@ -120,8 +120,8 @@ int main(void) {
         (double)backend_statistics.event_queries /
             (double)(COMPLETION_COUNT + WAIT_IDLE_ROUNDS)
     );
-    if (shadowspill_test_statistics(runtime, &runtime_statistics) !=
-            SHADOWSPILL_STATUS_OK ||
+    if (localmotion_test_statistics(runtime, &runtime_statistics) !=
+            LOCALMOTION_STATUS_OK ||
         /* Leases keep their backend events, so the driver saw one create per
          * lease record and no destroy until the pool goes away. */
         backend_statistics.events_created !=
@@ -156,15 +156,15 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
-    if (shadowspill_runtime_close(runtime) != SHADOWSPILL_STATUS_OK ||
+    if (localmotion_runtime_close(runtime) != LOCALMOTION_STATUS_OK ||
         mock.destroy_stream(mock.state, compute) != 0) {
         return EXIT_FAILURE;
     }
-    shadowspill_runtime_destroy(runtime);
+    localmotion_runtime_destroy(runtime);
     mock.statistics(mock.state, &backend_statistics);
     if (backend_statistics.events_created != backend_statistics.events_destroyed) {
         return EXIT_FAILURE;
     }
-    shadowspill_backend_destroy(&mock);
+    localmotion_backend_destroy(&mock);
     return EXIT_SUCCESS;
 }

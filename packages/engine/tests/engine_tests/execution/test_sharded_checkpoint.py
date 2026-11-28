@@ -7,8 +7,8 @@ import pytest
 import torch
 
 from engine_tests.execution.test_checkpoint import MemoryExecutor
-from shadowspill import load_checkpoint, save_checkpoint
-from shadowspill.execution.tensors import TensorChunk
+from localmotion import load_checkpoint, save_checkpoint
+from localmotion.execution.tensors import TensorChunk
 
 
 class ShardedExecutor(MemoryExecutor):
@@ -43,7 +43,7 @@ class ShardedExecutor(MemoryExecutor):
 def test_checkpoint_roundtrip_owns_only_declared_region(tmp_path, rank):
     executor = ShardedExecutor(rank)
     expected = executor.shard.clone()
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     save_checkpoint(executor, path, chunk_bytes=12)
     with tarfile.open(path) as archive:
         manifest = json.loads(archive.extractfile("manifest.json").read())

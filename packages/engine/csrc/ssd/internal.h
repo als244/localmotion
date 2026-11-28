@@ -1,14 +1,14 @@
 /* SSD storage implements the public pool and lane contracts. */
-#ifndef SHADOWSPILL_SSD_INTERNAL_H
-#define SHADOWSPILL_SSD_INTERNAL_H
+#ifndef LOCALMOTION_SSD_INTERNAL_H
+#define LOCALMOTION_SSD_INTERNAL_H
 
 #include <pthread.h>
 #include <stdint.h>
-#include <shadowspill/runtime/library.h>
-#include <shadowspill/runtime/lane_base.h>
-#include <shadowspill/ssd.h>
+#include <localmotion/runtime/library.h>
+#include <localmotion/runtime/lane_base.h>
+#include <localmotion/ssd.h>
 
-#define SHADOWSPILL_SSD_API __attribute__((visibility("default")))
+#define LOCALMOTION_SSD_API __attribute__((visibility("default")))
 
 typedef struct SSDRegion {
     int fd;
@@ -16,7 +16,7 @@ typedef struct SSDRegion {
     uint64_t capacity;
     uint64_t file_bytes;
     uint64_t alignment;
-    ShadowSpillSSDConfiguration config;
+    LocalMotionSSDConfiguration config;
     void *scratch;
     uint64_t scratch_bytes;
     uint64_t staging_reserved;
@@ -25,8 +25,8 @@ typedef struct SSDRegion {
     struct SSDRegion *next;
 } SSDRegion;
 
-extern const ShadowSpillPoolMemoryDescription shadowspill_ssd_pool_memory;
-extern const ShadowSpillLaneDescription shadowspill_ssd_lanes[2];
+extern const LocalMotionPoolMemoryDescription localmotion_ssd_pool_memory;
+extern const LocalMotionLaneDescription localmotion_ssd_lanes[2];
 /* A range's owner remains alive until its lanes have been destroyed. */
 SSDRegion *ssd_region_find(void *base);
 int ssd_staging_reserve(SSDRegion *region, uint64_t bytes);

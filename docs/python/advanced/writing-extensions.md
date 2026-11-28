@@ -9,7 +9,7 @@ client selects your components by name, just like built-ins.
 This guide builds a small regression example with a custom model, weighted loss
 and SGD optimizer. The complete runnable package is in
 [`examples/extensions/custom_training`](../../../examples/extensions/custom_training).
-It uses the public extension API and does not depend on `shadowspill-workloads`.
+It uses the public extension API and does not depend on `localmotion-workloads`.
 Use the [hook reference](components.md) for the full contracts.
 
 ## 1. Create the package
@@ -25,13 +25,13 @@ custom_training/
 │   ├── objective.py   # Loss and output declarations
 │   └── optimizer.py   # Optimizer factory and runtime controls
 ├── server.py
-└── train.py           # Client application; imports only shadowspill_client
+└── train.py           # Client application; imports only localmotion_client
 ```
 
 The example's `pyproject.toml` publishes one registration hook:
 
 ```toml
-[project.entry-points."shadowspill.components"]
+[project.entry-points."localmotion.components"]
 training = "example_training:register"
 ```
 
@@ -39,7 +39,7 @@ Registration and configuration must work without constructing a model or importi
 Torch. Keep framework imports inside the model, objective, initialization and
 optimizer functions that execute in workers. The records a component declares
 about its inputs, controls, outputs and source, such as `InputSchema` and
-`ControlSchema`, come from `shadowspill_client.extensions`.
+`ControlSchema`, come from `localmotion_client.extensions`.
 
 ## 2. Define the model and its inputs
 
@@ -109,7 +109,7 @@ contains an ordinary differentiable function:
 ```python
 def compute(model, inputs, loss_inputs, loss_params):
     import torch
-    from shadowspill.pytorch.contracts import ObjectiveResult
+    from localmotion.pytorch.contracts import ObjectiveResult
 
     prediction = model(**inputs)
     valid = loss_inputs["valid"]
@@ -187,12 +187,12 @@ python -m pip install --no-deps ./examples/extensions/custom_training
 
 The `--no-deps` command uses that existing engine installation. For your own
 published package, declare its dependencies and install it normally. Install the
-same package on every worker. The client needs only `shadowspill-client`.
+same package on every worker. The client needs only `localmotion-client`.
 
 Enable the installed distribution when starting the service:
 
 ```python
-from shadowspill.server import Allocation, Server
+from localmotion.server import Allocation, Server
 
 server = Server(
     allocation=Allocation.from_environment(),
@@ -202,9 +202,9 @@ server = Server(
 server.serve(host="127.0.0.1", port=8000)
 ```
 
-Set the same `SHADOWSPILL_TOKEN` on the server and client. Start
+Set the same `LOCALMOTION_TOKEN` on the server and client. Start
 [`server.py`](../../../examples/extensions/custom_training/server.py) inside your
-GPU server. Adding `"shadowspill-workloads"` to `workload_packages` enables the
+GPU server. Adding `"localmotion-workloads"` to `workload_packages` enables the
 optional model catalog and its MLOps AdamW optimizer. This example needs
 neither.
 

@@ -20,7 +20,7 @@ def test_native_worker_storage(tmp_path, mode, world_size):
         pytest.skip(f"NCCL shard roundtrips need {world_size} distinct GPUs")
     # Gloo checks host registration only. Singleton transport groups exercise
     # native copies on one GPU; real gather completion is checked with NCCL.
-    archive = tmp_path / "program.ssp"
+    archive = tmp_path / "program.lmp"
     program(shard_ranks=1 if mode == "local_copy" else 2, world_size=world_size).save(
         archive
     )
@@ -54,7 +54,7 @@ def test_native_gradient_spill_restore(tmp_path, shard_ranks, dtype):
 
     if torch.cuda.device_count() < 2:
         pytest.skip("native gradient spill/restore requires two distinct GPUs")
-    archive = tmp_path / "program.ssp"
+    archive = tmp_path / "program.lmp"
     gradient_program(shard_ranks, 2, dtype).save(archive)
     context = mp.spawn(
         worker,

@@ -6,8 +6,8 @@ import torch
 from torch import nn
 from torch.fx import Graph, GraphModule
 
-from shadowspill.pytorch.partition import IsolateOperations
-from shadowspill.pytorch.partition.policy import resolve_partition_assignments
+from localmotion.pytorch.partition import IsolateOperations
+from localmotion.pytorch.partition.policy import resolve_partition_assignments
 
 
 def test_operator_and_delayed_tuple_users_form_one_contiguous_barrier():

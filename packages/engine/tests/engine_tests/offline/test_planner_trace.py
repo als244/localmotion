@@ -2,8 +2,8 @@
 
 from dataclasses import replace
 
-from shadowspill import MemoryBudgets, plan_program
-from shadowspill.diagnostics.pressurefit_trace import PressureFitTrace, read_manifest
+from localmotion import MemoryBudgets, plan_program
+from localmotion.diagnostics.pressurefit_trace import PressureFitTrace, read_manifest
 
 from ._example import communication, options, profiled
 

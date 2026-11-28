@@ -4,7 +4,7 @@ import weakref
 
 import pytest
 
-from shadowspill.pytorch.invocation import InvocationResult
+from localmotion.pytorch.invocation import InvocationResult
 
 
 def test_invocation_result_synchronizes_once() -> None:

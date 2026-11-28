@@ -1,16 +1,16 @@
 # The remote memory daemon
 
-`shadowspill_memory_daemon` holds memory on one machine so that a ShadowSpill
+`localmotion_memory_daemon` holds memory on one machine so that a LocalMotion
 runtime on another can use it as a pool.
 
-It links **ibverbs and libc, and not `libshadowspill`**. That is the point: the
-far side of a remote pool is not a second ShadowSpill, it is a process that
+It links **ibverbs and libc, and not `liblocalmotion`**. That is the point: the
+far side of a remote pool is not a second LocalMotion, it is a process that
 owns a registered region and answers three requests about it.
 
 ## Running one
 
 ```
-shadowspill_memory_daemon --port 7654 [--host 0.0.0.0] [--device mlx5_1] [--gid 3]
+localmotion_memory_daemon --port 7654 [--host 0.0.0.0] [--device mlx5_1] [--gid 3]
 ```
 
 `--gid` names the GID index the port advertises. Without it the daemon takes

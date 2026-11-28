@@ -10,7 +10,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 from tools._serialization import atomic_json
 from tools.planning.evaluation.active import read_active_point, write_active_point
 from tools.planning.evaluation.journal import (
@@ -231,7 +231,7 @@ def _run_case_until_complete(
             f"return_code={outcome.return_code} reason={reason}",
         )
     raise RuntimeError(
-        "ShadowSpillProgram worker exceeded max restarts before completing its points: "
+        "LocalMotionProgram worker exceeded max restarts before completing its points: "
         f"{case.case_id}"
     )
 
@@ -427,7 +427,7 @@ def _log(paths: BaselinePaths, message: str) -> None:
 
 
 def _program_separator(paths: BaselinePaths) -> None:
-    """Make ShadowSpillProgram boundaries obvious in both the terminal and main log."""
+    """Make LocalMotionProgram boundaries obvious in both the terminal and main log."""
 
     append_log(paths.log_path, "\n\n")
     print("\n\n", end="", flush=True)

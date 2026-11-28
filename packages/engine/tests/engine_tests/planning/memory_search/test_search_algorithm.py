@@ -4,7 +4,7 @@ from abc import abstractmethod
 
 import pytest
 
-from shadowspill.planning.memory_search.algorithm import SearchAlgorithm
+from localmotion.planning.memory_search.algorithm import SearchAlgorithm
 
 
 def test_abstract_subclass_needs_no_name_and_is_not_registered():

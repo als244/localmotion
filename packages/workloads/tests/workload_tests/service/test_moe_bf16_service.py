@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 import torch
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle
-from shadowspill_workloads.initialization.decoder import Initialize
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.artifacts.bundle import TrainingBundle
+from localmotion_workloads.initialization.decoder import Initialize
 from workload_tests.components.test_moe_components import settings
 from workload_tests.objectives.test_moe_objective import independent
 from workload_tests.service.oracles._moe_oracle import WeightGradients
@@ -43,7 +43,7 @@ def bf16_options(lora, *, lora_rank=2, grad_dtype="bfloat16"):
             "lora_dtype": "bfloat16",
         },
     )
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     initial = registry.resolve_model(requested.name, settings=requested).create()
     fill = Initialize("qwen3moe", initial.config, seed=17)
     with torch.no_grad():

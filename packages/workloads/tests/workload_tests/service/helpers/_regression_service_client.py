@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from shadowspill_client import (
+from localmotion_client import (
     SSH,
     BatchConfig,
     BuildCandidates,
@@ -27,8 +27,8 @@ from shadowspill_client import (
     ServiceClient,
     Weights,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.payload_io import read_payload
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.payload_io import read_payload
 
 INPUTS = np.linspace(-0.7, 0.9, 5 * 16, dtype=np.float32).reshape(5, 16)
 TARGETS = np.linspace(0.8, -0.6, 5 * 8, dtype=np.float32).reshape(5, 8)
@@ -131,8 +131,8 @@ def prediction(training, memory):
     result = training.forward(records(targets=False)).result(120)
     assert result.loss is None
     handle = result.outputs["prediction"]
-    with TemporaryDirectory(prefix="shadowspill-regression-prediction-") as directory:
-        path = handle.download(Path(directory) / "output.ssp").result(30)
+    with TemporaryDirectory(prefix="localmotion-regression-prediction-") as directory:
+        path = handle.download(Path(directory) / "output.lmp").result(30)
         with (
             path.open("rb") as stream,
             read_payload(stream, handle.reference, memory) as decoded,
@@ -143,9 +143,9 @@ def prediction(training, memory):
 
 def weights(training):
     handle = training.export_weights().result(120)
-    with TemporaryDirectory(prefix="shadowspill-regression-weights-") as directory:
+    with TemporaryDirectory(prefix="localmotion-regression-weights-") as directory:
         root = handle.download(Path(directory) / "weights").result(60)
-        with tarfile.open(root / "ranks/rank-00000.ssp") as archive:
+        with tarfile.open(root / "ranks/rank-00000.lmp") as archive:
             manifest = json.loads(archive.extractfile("manifest.json").read())
             tensors = {
                 row["name"]: np.frombuffer(
@@ -244,7 +244,7 @@ def qualify(client, initial, dtype, memory, master_dtype=None, *, plan_first=Fal
             resources=preview.resources,
         ).result(240)
         assert client.list_hardware().result(30) == inventory
-        with TemporaryDirectory(prefix="shadowspill-plan-report-") as directory:
+        with TemporaryDirectory(prefix="localmotion-plan-report-") as directory:
             report = planned.report().result(30)
             path = report.download(Path(directory) / "plan.html").result(30)
             assert '<script id="data"' in path.read_text()
@@ -291,7 +291,7 @@ def qualify(client, initial, dtype, memory, master_dtype=None, *, plan_first=Fal
             ).result(120)
             if plan_first:
                 with TemporaryDirectory(
-                    prefix="shadowspill-runtime-report-"
+                    prefix="localmotion-runtime-report-"
                 ) as directory:
                     path = (
                         result.traces[0]
@@ -370,8 +370,8 @@ def main():
             if fullname.split(".")[0] in {
                 "torch",
                 "triton",
-                "shadowspill",
-                "shadowspill_workloads",
+                "localmotion",
+                "localmotion_workloads",
                 "mlops",
             }:
                 raise AssertionError("framework/engine import in client: " + fullname)

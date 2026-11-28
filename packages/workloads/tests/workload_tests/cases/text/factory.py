@@ -4,11 +4,11 @@ from dataclasses import replace
 
 import torch
 
+from localmotion import Parallelism
+from localmotion_workloads.initialization.decoder import Initialize
+from localmotion_workloads.lora import configure_lora
+from localmotion_workloads.providers import operator_preparations
 from qualification.reference.training.optimizer import build_optimizer
-from shadowspill import Parallelism
-from shadowspill_workloads.initialization.decoder import Initialize
-from shadowspill_workloads.lora import configure_lora
-from shadowspill_workloads.providers import operator_preparations
 from tools.planning.cases.full_model import (
     LEARNING_RATE,
     build_model,

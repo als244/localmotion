@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from shadowspill.pytorch._rng import preserve_rng
+from localmotion.pytorch._rng import preserve_rng
 
 
 @pytest.mark.parametrize("fail", [False, True])

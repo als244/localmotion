@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import shadowspill
-from shadowspill.diagnostics.occupancy import (
+import localmotion
+from localmotion.diagnostics.occupancy import (
     CATEGORY_ORDER,
     ROLE_PRIORITY,
     WORKSPACE,
@@ -29,10 +29,11 @@ from shadowspill.diagnostics.occupancy import (
     unconstrained,
     write_pages,
 )
-from shadowspill.diagnostics.transfer_phases.records import LABELS
-from shadowspill.ir import (
+from localmotion.diagnostics.transfer_phases.records import LABELS
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -42,19 +43,18 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search.admission.layout.model import (
+from localmotion.planning.memory_search.admission.layout.model import (
     PURPOSES,
     FixedLayoutPlacements,
 )
-from shadowspill.planning.serialization.simulation_result import simulation_result_value
-from shadowspill.planning.training.order import traversal
-from shadowspill.schema import ARTIFACT_VERSION, artifact_schema
-from shadowspill.simulator import SimulationConfig, simulate
-from shadowspill.step.ordering import StepDataOrdering
+from localmotion.planning.serialization.simulation_result import simulation_result_value
+from localmotion.planning.training.order import traversal
+from localmotion.schema import ARTIFACT_VERSION, artifact_schema
+from localmotion.simulator import SimulationConfig, simulate
+from localmotion.step.ordering import StepDataOrdering
 
 MIB = 1 << 20
 S = 1_000_000_000  # nanoseconds in a second
@@ -675,7 +675,7 @@ def test_the_spill_peak_is_the_simulators_when_an_evict_waits_for_its_lane() -> 
     copy is gone by then."""
 
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("a", "cuda_0", 1000),
@@ -810,7 +810,7 @@ def test_a_transfer_the_trace_could_not_time_is_left_off_the_lanes() -> None:
     needs the input's fetch time takes its trigger task's end instead, and
     the page counts what it left off."""
 
-    from shadowspill.diagnostics.occupancy import page_data
+    from localmotion.diagnostics.occupancy import page_data
 
     diagnostics = _diagnostics()
     diagnostics["transfers"]["fetch"]["fetch_1"]["lane"] = {
@@ -972,7 +972,7 @@ def _lowered_phases() -> set[str]:
     the traversal yields."""
 
     fields = {item.name: item for item in dataclasses.fields(TaskSpec)}
-    package = Path(shadowspill.__file__).parent
+    package = Path(localmotion.__file__).parent
     phases: set[str] = set()
     for path in sorted(package.rglob("*.py")):
         module = path.relative_to(package)
@@ -1004,7 +1004,7 @@ def test_the_page_palette_names_what_the_page_colours() -> None:
     the transfer-phase labels. Its palette names exactly those."""
 
     page = (
-        files("shadowspill.diagnostics.occupancy") / "occupancy_page.html"
+        files("localmotion.diagnostics.occupancy") / "occupancy_page.html"
     ).read_text()
     palette = re.search(r"const PALETTE = \{(.*?)\};", page, re.DOTALL)
     assert palette is not None
@@ -1074,7 +1074,7 @@ def test_the_summary_reads_the_step_off_the_same_spans() -> None:
 
 
 def test_the_traced_page_shows_the_execution_pool_on_the_device_clock() -> None:
-    from shadowspill.diagnostics.occupancy import page_data
+    from localmotion.diagnostics.occupancy import page_data
 
     traced = attribute(_selection(), _program(), diagnostics=_diagnostics())
     page = page_data(traced, tokens_per_step=100)
@@ -1115,7 +1115,7 @@ def test_blended_rates_follow_plan_overlap_on_both_clocks():
     "missing", ["save_option", "save_profile", "recompute_profile"]
 )
 def test_missing_pair_baseline_is_unknown_instead_of_full_pair_overhead(missing):
-    from shadowspill.diagnostics.occupancy import page_data
+    from localmotion.diagnostics.occupancy import page_data
 
     program = _program()
     if missing == "save_option":
@@ -1136,7 +1136,7 @@ def test_missing_pair_baseline_is_unknown_instead_of_full_pair_overhead(missing)
 
 
 def test_sharded_transfer_rates_count_full_objects_and_keep_host_bytes_separate():
-    from shadowspill.diagnostics.occupancy import page_data
+    from localmotion.diagnostics.occupancy import page_data
 
     program, selection = _program(), _selection()
     for alias in program["alias_groups"]:
@@ -1169,7 +1169,7 @@ def test_sharded_transfer_rates_count_full_objects_and_keep_host_bytes_separate(
 
 
 def test_collective_rows_preserve_clock_and_coverage_without_double_counting():
-    from shadowspill.diagnostics.occupancy import page_data
+    from localmotion.diagnostics.occupancy import page_data
 
     diagnostics = _diagnostics()
     before = summarize(attribute(_selection(), _program(), diagnostics=diagnostics))

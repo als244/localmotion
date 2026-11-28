@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from engine_tests.execution.test_initialization import storage
-from shadowspill.execution.controls import Controls
+from localmotion.execution.controls import Controls
 
 
 def controls(*, shape=(2,), stride=(2,), offset=1, region=None):

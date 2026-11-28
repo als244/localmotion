@@ -10,13 +10,13 @@ from pathlib import Path
 import torch
 from torch._subclasses.fake_tensor import FakeTensorMode
 
-from shadowspill.pytorch.capture.export import _flatten_inputs
-from shadowspill.pytorch.capture.fake import fake_device_model
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.pytorch.graph_pairs.capture import capture_training_stages
-from shadowspill.pytorch.graph_pairs.serialization import CachedAotGraphPair
-from shadowspill.pytorch.partition import partition_export
-from shadowspill.pytorch.representations import materialize_meta_state
+from localmotion.pytorch.capture.export import _flatten_inputs
+from localmotion.pytorch.capture.fake import fake_device_model
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.pytorch.graph_pairs.capture import capture_training_stages
+from localmotion.pytorch.graph_pairs.serialization import CachedAotGraphPair
+from localmotion.pytorch.partition import partition_export
+from localmotion.pytorch.representations import materialize_meta_state
 from tools._serialization import atomic_json
 
 from .api import resolve

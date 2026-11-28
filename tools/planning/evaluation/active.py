@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 from tools._serialization import atomic_json
 from tools.planning.journals import read_object, utc_now
 

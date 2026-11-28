@@ -1,6 +1,6 @@
 """Public end-to-end entry points.
 
-These run first, and have to. Installing ShadowSpill's allocator needs a
+These run first, and have to. Installing LocalMotion's allocator needs a
 process where CUDA has not been initialized, so a test that runs after
 anything touching the device skips instead of running. pytest collects
 directories before their sibling files and sorts by name, so this package

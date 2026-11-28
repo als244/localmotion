@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce ShadowSpill's production naming and provider boundaries."""
+"""Enforce LocalMotion's production naming and provider boundaries."""
 
 from __future__ import annotations
 
@@ -8,18 +8,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOTS = (
-    ROOT / "packages" / "engine" / "src" / "shadowspill",
+    ROOT / "packages" / "engine" / "src" / "localmotion",
     ROOT / "packages" / "engine" / "csrc",
 )
 NEUTRAL_ROOTS = (
-    ROOT / "packages" / "engine" / "src" / "shadowspill" / "diagnostics",
-    ROOT / "packages" / "engine" / "src" / "shadowspill" / "ir",
-    ROOT / "packages" / "engine" / "src" / "shadowspill" / "planning" / "memory_search",
-    ROOT / "packages" / "engine" / "src" / "shadowspill" / "runtime",
-    ROOT / "packages" / "engine" / "src" / "shadowspill" / "simulator",
-    ROOT / "packages" / "engine" / "src" / "shadowspill" / "step",
-    ROOT / "packages" / "engine" / "src" / "shadowspill" / "store",
-    ROOT / "packages" / "engine" / "src" / "shadowspill" / "task",
+    ROOT / "packages" / "engine" / "src" / "localmotion" / "diagnostics",
+    ROOT / "packages" / "engine" / "src" / "localmotion" / "ir",
+    ROOT / "packages" / "engine" / "src" / "localmotion" / "planning" / "memory_search",
+    ROOT / "packages" / "engine" / "src" / "localmotion" / "runtime",
+    ROOT / "packages" / "engine" / "src" / "localmotion" / "simulator",
+    ROOT / "packages" / "engine" / "src" / "localmotion" / "step",
+    ROOT / "packages" / "engine" / "src" / "localmotion" / "store",
+    ROOT / "packages" / "engine" / "src" / "localmotion" / "task",
     ROOT / "packages" / "engine" / "csrc" / "include",
     ROOT / "packages" / "engine" / "csrc" / "src" / "common",
     ROOT / "packages" / "engine" / "csrc" / "src" / "planner",
@@ -28,6 +28,7 @@ NEUTRAL_ROOTS = (
 )
 TEXT_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hpp", ".py"}
 FORBIDDEN = {
+    "previous project name": re.compile(r"\bshadowspill\b", re.IGNORECASE),
     "legacy project name": re.compile(r"\bdataflow\b", re.IGNORECASE),
     "legacy simulator prefix": re.compile(r"\bDFS_[A-Za-z0-9_]*\b"),
     "legacy C prefix": re.compile(r"\bdf_[A-Za-z0-9_]*\b"),
@@ -42,7 +43,7 @@ NEUTRAL_FORBIDDEN = {
     # in a name, in a message, and in prose.
     "framework value name in neutral code": re.compile(r"\btensor", re.IGNORECASE),
     # Nor may neutral code name a framework or one of its parts. What it needs
-    # of a framework it asks for through `shadowspill.frontend`, which is the
+    # of a framework it asks for through `localmotion.frontend`, which is the
     # only place any of these names belongs.
     "framework name in neutral code": re.compile(
         r"\b(?:pytorch|torch|inductor|aotautograd|autograd|dynamo)\b",

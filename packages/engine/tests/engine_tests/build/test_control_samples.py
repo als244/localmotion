@@ -4,12 +4,12 @@ import pytest
 import torch
 from torch._subclasses.fake_tensor import FakeTensorMode
 
-from shadowspill.build.metadata import _input_source
-from shadowspill.errors import CaptureError
-from shadowspill.execution.host_values import HostValues
-from shadowspill.pytorch.capture.artifacts import TaskInputProvenance, TensorGeometry
-from shadowspill.pytorch.task_inputs import _initialize
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.build.metadata import _input_source
+from localmotion.errors import CaptureError
+from localmotion.execution.host_values import HostValues
+from localmotion.pytorch.capture.artifacts import TaskInputProvenance, TensorGeometry
+from localmotion.pytorch.task_inputs import _initialize
+from localmotion.task.inputs import TaskInputRole
 
 
 def test_large_noncontiguous_control_sample_round_trips_exactly():

@@ -8,10 +8,10 @@ from engine_tests.pytorch.chunking.test_regions import (
     RegionChunks,
     region_executable,
 )
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.chunking import ChunkRegions
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.chunking import ChunkRegions
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.partition import IsolateOperations
 
 WHOLE = (
     "aten.stack.default",

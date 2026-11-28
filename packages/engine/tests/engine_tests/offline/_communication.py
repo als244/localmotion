@@ -1,7 +1,7 @@
 """Explicit zero-scratch assumptions for CPU simulation fixtures only."""
 
-from shadowspill import CommunicationInfo
-from shadowspill.communication.requests import collective_requests
+from localmotion import CommunicationInfo
+from localmotion.communication.requests import collective_requests
 
 
 def estimated_communication(

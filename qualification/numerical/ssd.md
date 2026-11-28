@@ -14,7 +14,7 @@ python -m qualification.gates numerical_ssd --config gates.json --keep-going
 ```
 
 Use an existing local SSD directory with space for the 32 GiB spill capacity.
-`SHADOWSPILL_SSD_DIRECTORY` supplies the default directory; an explicit option
+`LOCALMOTION_SSD_DIRECTORY` supplies the default directory; an explicit option
 wins. `--ssd-chunk-mib` and `--ssd-queue-depth` tune the bounded staging pipeline.
 
 The saved settings retain the SSD configuration. Communication measurement

@@ -5,50 +5,50 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <shadowspill/backend_mock.h>
-#include <shadowspill/runtime.h>
+#include <localmotion/backend_mock.h>
+#include <localmotion/runtime.h>
 
 #include "runtime_test.h"
 
-static ShadowSpillStatus canary_before_task(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *handle,
-    ShadowSpillBackendStream stream,
-    ShadowSpillObjectBinding *bindings,
+static LocalMotionStatus canary_before_task(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *handle,
+    LocalMotionBackendStream stream,
+    LocalMotionObjectBinding *bindings,
     uint32_t binding_capacity
 ) {
-    const ShadowSpillObjectBinding *borrowed = NULL;
+    const LocalMotionObjectBinding *borrowed = NULL;
     uint32_t count = 0U;
-    ShadowSpillStatus status = shadowspill_before_task_handle(
+    LocalMotionStatus status = localmotion_before_task_handle(
         runtime, handle, stream, &borrowed, &count
     );
-    if (status != SHADOWSPILL_STATUS_OK) {
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
     if (count > binding_capacity) {
-        (void)shadowspill_abort_task_handle(runtime, handle);
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        (void)localmotion_abort_task_handle(runtime, handle);
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (count != 0U) {
         if (bindings == NULL || borrowed == NULL) {
-            (void)shadowspill_abort_task_handle(runtime, handle);
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            (void)localmotion_abort_task_handle(runtime, handle);
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         for (uint32_t index = 0U; index < count; ++index) {
             bindings[index] = borrowed[index];
         }
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 typedef struct ConcurrentTaskInvocation {
-    ShadowSpillRuntime *runtime;
-    const ShadowSpillTaskHandle *handle;
-    ShadowSpillBackendStream stream;
+    LocalMotionRuntime *runtime;
+    const LocalMotionTaskHandle *handle;
+    LocalMotionBackendStream stream;
     _Atomic uint32_t *ready;
     _Atomic uint8_t *release;
-    ShadowSpillStatus before_status;
-    ShadowSpillStatus after_status;
+    LocalMotionStatus before_status;
+    LocalMotionStatus after_status;
 } ConcurrentTaskInvocation;
 
 static void *run_concurrent_task(void *state) {
@@ -69,8 +69,8 @@ static void *run_concurrent_task(void *state) {
         atomic_signal_fence(memory_order_seq_cst);
     }
     invocation->after_status = invocation->before_status ==
-            SHADOWSPILL_STATUS_OK
-        ? shadowspill_after_task_handle(
+            LOCALMOTION_STATUS_OK
+        ? localmotion_after_task_handle(
               invocation->runtime, invocation->handle, invocation->stream
           )
         : invocation->before_status;
@@ -84,11 +84,11 @@ static void await_ready(_Atomic uint32_t *ready, uint32_t count) {
 }
 
 static int distinct_task_handles_overlap(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *first_handle,
-    ShadowSpillBackendStream first_stream,
-    const ShadowSpillTaskHandle *second_handle,
-    ShadowSpillBackendStream second_stream
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *first_handle,
+    LocalMotionBackendStream first_stream,
+    const LocalMotionTaskHandle *second_handle,
+    LocalMotionBackendStream second_stream
 ) {
     _Atomic uint32_t ready = 0U;
     _Atomic uint8_t release = 0U;
@@ -118,24 +118,24 @@ static int distinct_task_handles_overlap(
     int failed = !first_started || !second_started;
     if (!failed) {
         await_ready(&ready, 2U);
-        failed = invocations[0].before_status != SHADOWSPILL_STATUS_OK ||
-            invocations[1].before_status != SHADOWSPILL_STATUS_OK;
+        failed = invocations[0].before_status != LOCALMOTION_STATUS_OK ||
+            invocations[1].before_status != LOCALMOTION_STATUS_OK;
     }
     atomic_store_explicit(&release, 1U, memory_order_release);
     failed = (first_started && pthread_join(threads[0], NULL) != 0) ||
         (second_started && pthread_join(threads[1], NULL) != 0) || failed ||
         (first_started && invocations[0].after_status !=
-            SHADOWSPILL_STATUS_OK) ||
+            LOCALMOTION_STATUS_OK) ||
         (second_started && invocations[1].after_status !=
-            SHADOWSPILL_STATUS_OK);
+            LOCALMOTION_STATUS_OK);
     return failed ? -1 : 0;
 }
 
 static int same_task_handle_rejects_overlap(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *handle,
-    ShadowSpillBackendStream owner_stream,
-    ShadowSpillBackendStream competing_stream
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *handle,
+    LocalMotionBackendStream owner_stream,
+    LocalMotionBackendStream competing_stream
 ) {
     _Atomic uint32_t ready = 0U;
     _Atomic uint8_t release = 0U;
@@ -151,63 +151,63 @@ static int same_task_handle_rejects_overlap(
         return -1;
     }
     await_ready(&ready, 1U);
-    int failed = invocation.before_status != SHADOWSPILL_STATUS_OK ||
+    int failed = invocation.before_status != LOCALMOTION_STATUS_OK ||
         canary_before_task(
             runtime, handle, competing_stream, NULL, 0U
-        ) != SHADOWSPILL_STATUS_INVALID_STATE;
+        ) != LOCALMOTION_STATUS_INVALID_STATE;
     atomic_store_explicit(&release, 1U, memory_order_release);
     failed = pthread_join(thread, NULL) != 0 || failed ||
-        invocation.after_status != SHADOWSPILL_STATUS_OK;
+        invocation.after_status != LOCALMOTION_STATUS_OK;
     return failed ? -1 : 0;
 }
 
 static int runtime_accepts_generic_and_sparse_topologies(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
 
-    ShadowSpillMockRuntimeTopology single_pool;
-    shadowspill_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &single_pool
+    LocalMotionMockRuntimeTopology single_pool;
+    localmotion_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &single_pool
     );
     single_pool.runtime.pool_count = 1U;
     single_pool.runtime.routes = NULL;
     single_pool.runtime.route_count = 0U;
-    ShadowSpillRuntime *runtime = NULL;
-    int failed = shadowspill_runtime_create(&single_pool.runtime, &runtime) !=
-        SHADOWSPILL_STATUS_OK;
-    shadowspill_runtime_destroy(runtime);
+    LocalMotionRuntime *runtime = NULL;
+    int failed = localmotion_runtime_create(&single_pool.runtime, &runtime) !=
+        LOCALMOTION_STATUS_OK;
+    localmotion_runtime_destroy(runtime);
     runtime = NULL;
 
-    ShadowSpillMemoryPoolDescription pools[3] = {
+    LocalMotionMemoryPoolDescription pools[3] = {
         {
             .pool_id = 0U,
-            .kind = SHADOWSPILL_POOL_DEVICE,
+            .kind = LOCALMOTION_POOL_DEVICE,
             .capacity_bytes = 4096U,
             .minimum_alignment = 16U,
         },
         {
             .pool_id = 1U,
-            .kind = SHADOWSPILL_POOL_PINNED_HOST,
+            .kind = LOCALMOTION_POOL_PINNED_HOST,
             .capacity_bytes = 4096U,
             .minimum_alignment = 16U,
         },
         {
             .pool_id = 2U,
-            .kind = SHADOWSPILL_POOL_PINNED_HOST,
+            .kind = LOCALMOTION_POOL_PINNED_HOST,
             .capacity_bytes = 4096U,
             .minimum_alignment = 16U,
         },
     };
-    const ShadowSpillTransferRouteDescription route = {
+    const LocalMotionTransferRouteDescription route = {
         .route_id = 0U,
         .name = "sparse_fetch",
         .source_pool_id = 2U,
         .destination_pool_id = 0U,
     };
-    const ShadowSpillRuntimeConfig sparse = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    const LocalMotionRuntimeConfig sparse = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .backend = &mock,
         .pools = pools,
         .pool_count = 3U,
@@ -215,150 +215,150 @@ static int runtime_accepts_generic_and_sparse_topologies(void) {
         .route_count = 1U,
         .worker_poll_nanoseconds = 1000U,
     };
-    ShadowSpillPlan *plan = NULL;
-    const ShadowSpillPlanDescription invalid_plan = {
+    LocalMotionPlan *plan = NULL;
+    const LocalMotionPlanDescription invalid_plan = {
         .execution_pool_id = 0U,
         .spill_pool_id = 2U,
         .fetch_route_id = 0U,
         .evict_route_id = 0U,
     };
-    ShadowSpillBackendStream compute = 0U;
-    ShadowSpillAllocation allocation = {0};
-    failed = failed || shadowspill_runtime_create(&sparse, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
+    LocalMotionBackendStream compute = 0U;
+    LocalMotionAllocation allocation = {0};
+    failed = failed || localmotion_runtime_create(&sparse, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
         mock.create_stream(mock.state, &compute) != 0 ||
-        shadowspill_memory_pool_allocate(
+        localmotion_memory_pool_allocate(
             runtime, 2U, 64U, 16U, compute, &allocation
-        ) != SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
         allocation.pool_id != 2U ||
-        shadowspill_memory_pool_free(
+        localmotion_memory_pool_free(
             runtime, 2U, allocation.allocation_id, compute
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_runtime_wait_idle(runtime) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &invalid_plan, &plan) !=
-            SHADOWSPILL_STATUS_INVALID_ARGUMENT ||
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &invalid_plan, &plan) !=
+            LOCALMOTION_STATUS_INVALID_ARGUMENT ||
         plan != NULL;
     if (compute != 0U) {
         (void)mock.destroy_stream(mock.state, compute);
     }
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 
 static int plan_ids_name_one_plan_for_the_life_of_the_runtime(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillPlan *first = NULL;
-    ShadowSpillPlan *reuse = NULL;
-    ShadowSpillPlan *unissued = NULL;
-    ShadowSpillPlan *unnamed = NULL;
-    ShadowSpillPlanDescription roles = {
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionPlan *first = NULL;
+    LocalMotionPlan *reuse = NULL;
+    LocalMotionPlan *unissued = NULL;
+    LocalMotionPlan *unnamed = NULL;
+    LocalMotionPlanDescription roles = {
         .execution_pool_id = 0U,
         .spill_pool_id = 1U,
         .fetch_route_id = 0U,
         .evict_route_id = 1U,
     };
-    int failed = shadowspill_runtime_create(&topology.runtime, &runtime) !=
-        SHADOWSPILL_STATUS_OK;
+    int failed = localmotion_runtime_create(&topology.runtime, &runtime) !=
+        LOCALMOTION_STATUS_OK;
     uint64_t taken = 0U;
     uint64_t next = 0U;
     if (!failed) {
-        failed = shadowspill_runtime_next_plan_id(runtime, &taken) !=
-                SHADOWSPILL_STATUS_OK ||
-            shadowspill_runtime_next_plan_id(runtime, &next) !=
-                SHADOWSPILL_STATUS_OK ||
+        failed = localmotion_runtime_next_plan_id(runtime, &taken) !=
+                LOCALMOTION_STATUS_OK ||
+            localmotion_runtime_next_plan_id(runtime, &next) !=
+                LOCALMOTION_STATUS_OK ||
             taken == 0U || next == taken;
     }
     if (!failed) {
         roles.plan_id = taken;
-        failed = shadowspill_plan_create(runtime, &roles, &first) !=
-            SHADOWSPILL_STATUS_OK;
+        failed = localmotion_plan_create(runtime, &roles, &first) !=
+            LOCALMOTION_STATUS_OK;
     }
     if (!failed) {
         /* The same id while the first plan is live: refused, because a lease
          * recording it would name two plans. */
-        failed = shadowspill_plan_create(runtime, &roles, &reuse) !=
-                SHADOWSPILL_STATUS_INVALID_ARGUMENT ||
+        failed = localmotion_plan_create(runtime, &roles, &reuse) !=
+                LOCALMOTION_STATUS_INVALID_ARGUMENT ||
             reuse != NULL;
     }
     if (!failed) {
         /* An id this runtime never issued, and no id at all. */
         roles.plan_id = next + 1000U;
-        failed = shadowspill_plan_create(runtime, &roles, &unissued) !=
-                SHADOWSPILL_STATUS_INVALID_ARGUMENT ||
+        failed = localmotion_plan_create(runtime, &roles, &unissued) !=
+                LOCALMOTION_STATUS_INVALID_ARGUMENT ||
             unissued != NULL;
     }
     if (!failed) {
         roles.plan_id = 0U;
-        failed = shadowspill_plan_create(runtime, &roles, &unnamed) !=
-                SHADOWSPILL_STATUS_INVALID_ARGUMENT ||
+        failed = localmotion_plan_create(runtime, &roles, &unnamed) !=
+                LOCALMOTION_STATUS_INVALID_ARGUMENT ||
             unnamed != NULL;
     }
-    ShadowSpillPlanState state = SHADOWSPILL_PLAN_STATE_UNKNOWN;
+    LocalMotionPlanState state = LOCALMOTION_PLAN_STATE_UNKNOWN;
     if (!failed) {
-        failed = shadowspill_runtime_plan_state(runtime, taken, &state) !=
-                SHADOWSPILL_STATUS_OK ||
-            state != SHADOWSPILL_PLAN_STATE_LIVE ||
+        failed = localmotion_runtime_plan_state(runtime, taken, &state) !=
+                LOCALMOTION_STATUS_OK ||
+            state != LOCALMOTION_PLAN_STATE_LIVE ||
             /* Taken but never created with: still nobody's. */
-            shadowspill_runtime_plan_state(runtime, next, &state) !=
-                SHADOWSPILL_STATUS_OK ||
-            state != SHADOWSPILL_PLAN_STATE_UNKNOWN;
+            localmotion_runtime_plan_state(runtime, next, &state) !=
+                LOCALMOTION_STATUS_OK ||
+            state != LOCALMOTION_PLAN_STATE_UNKNOWN;
     }
     if (!failed) {
         /* Closing and destroying the holder does not put its id back in
          * circulation, and the id stays answerable after the plan record is
          * gone: that is what lets a lease which outlived its plan be named as
          * that plan's rather than as some later plan's. */
-        failed = shadowspill_plan_close(first) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_plan_id(first) != taken ||
+        failed = localmotion_plan_close(first) != LOCALMOTION_STATUS_OK ||
+            localmotion_plan_id(first) != taken ||
             /* Closed with the record still there, which is what separates
                this state from DESTROYED. */
-            shadowspill_runtime_plan_state(runtime, taken, &state) !=
-                SHADOWSPILL_STATUS_OK ||
-            state != SHADOWSPILL_PLAN_STATE_CLOSED ||
-            shadowspill_runtime_plan(runtime, taken) != first;
-        shadowspill_plan_destroy(first);
+            localmotion_runtime_plan_state(runtime, taken, &state) !=
+                LOCALMOTION_STATUS_OK ||
+            state != LOCALMOTION_PLAN_STATE_CLOSED ||
+            localmotion_runtime_plan(runtime, taken) != first;
+        localmotion_plan_destroy(first);
         first = NULL;
         if (!failed) {
             roles.plan_id = taken;
-            failed = shadowspill_runtime_plan_state(runtime, taken, &state) !=
-                    SHADOWSPILL_STATUS_OK ||
-                state != SHADOWSPILL_PLAN_STATE_DESTROYED ||
-                shadowspill_runtime_plan(runtime, taken) != NULL ||
-                shadowspill_plan_create(runtime, &roles, &reuse) !=
-                    SHADOWSPILL_STATUS_INVALID_ARGUMENT ||
+            failed = localmotion_runtime_plan_state(runtime, taken, &state) !=
+                    LOCALMOTION_STATUS_OK ||
+                state != LOCALMOTION_PLAN_STATE_DESTROYED ||
+                localmotion_runtime_plan(runtime, taken) != NULL ||
+                localmotion_plan_create(runtime, &roles, &reuse) !=
+                    LOCALMOTION_STATUS_INVALID_ARGUMENT ||
                 reuse != NULL;
         }
     }
     if (first != NULL) {
-        (void)shadowspill_plan_close(first);
-        shadowspill_plan_destroy(first);
+        (void)localmotion_plan_close(first);
+        localmotion_plan_destroy(first);
     }
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 
 static int shared_runtime_accepts_overlapping_plan_tasks(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillPlan *first = NULL;
-    ShadowSpillPlan *second = NULL;
-    ShadowSpillBackendStream compute = 0U;
-    const ShadowSpillPlanDescription roles = {
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionPlan *first = NULL;
+    LocalMotionPlan *second = NULL;
+    LocalMotionBackendStream compute = 0U;
+    const LocalMotionPlanDescription roles = {
         .execution_pool_id = 0U,
         .spill_pool_id = 1U,
         .fetch_route_id = 0U,
@@ -366,44 +366,44 @@ static int shared_runtime_accepts_overlapping_plan_tasks(void) {
     };
     char first_label[] = "execution_000007.first";
     char second_label[] = "execution_000007.second";
-    const ShadowSpillTaskDescription first_task = {
+    const LocalMotionTaskDescription first_task = {
         .task_id = 7U,
         .trace_label = first_label,
     };
-    const ShadowSpillTaskDescription second_task = {
+    const LocalMotionTaskDescription second_task = {
         .task_id = 7U,
         .trace_label = second_label,
     };
-    const ShadowSpillTaskHandle *first_handle = NULL;
-    const ShadowSpillTaskHandle *second_handle = NULL;
-    ShadowSpillBackendStream second_compute = 0U;
-    int failed = shadowspill_runtime_create(&topology.runtime, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &first) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &second) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_admit_task(first, &first_task, &first_handle) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_admit_task(second, &second_task, &second_handle) !=
-            SHADOWSPILL_STATUS_OK ||
+    const LocalMotionTaskHandle *first_handle = NULL;
+    const LocalMotionTaskHandle *second_handle = NULL;
+    LocalMotionBackendStream second_compute = 0U;
+    int failed = localmotion_runtime_create(&topology.runtime, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &first) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &second) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_plan_admit_task(first, &first_task, &first_handle) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_plan_admit_task(second, &second_task, &second_handle) !=
+            LOCALMOTION_STATUS_OK ||
         first_handle == NULL || second_handle == NULL ||
         first_handle == second_handle ||
-        shadowspill_task_id(first_handle) != 7U ||
-        shadowspill_task_id(second_handle) != 7U ||
-        strcmp(shadowspill_task_trace_label(first_handle), first_label) != 0 ||
-        strcmp(shadowspill_task_trace_label(second_handle), second_label) != 0 ||
+        localmotion_task_id(first_handle) != 7U ||
+        localmotion_task_id(second_handle) != 7U ||
+        strcmp(localmotion_task_trace_label(first_handle), first_label) != 0 ||
+        strcmp(localmotion_task_trace_label(second_handle), second_label) != 0 ||
         mock.create_stream(mock.state, &compute) != 0 ||
         mock.create_stream(mock.state, &second_compute) != 0;
     first_label[0] = 'x';
     second_label[0] = 'y';
     if (!failed) {
         failed = strcmp(
-                shadowspill_task_trace_label(first_handle),
+                localmotion_task_trace_label(first_handle),
                 "execution_000007.first"
             ) != 0 ||
             strcmp(
-                shadowspill_task_trace_label(second_handle),
+                localmotion_task_trace_label(second_handle),
                 "execution_000007.second"
             ) != 0;
     }
@@ -418,16 +418,16 @@ static int shared_runtime_accepts_overlapping_plan_tasks(void) {
         ) != 0;
     }
     if (!failed) {
-        failed = shadowspill_runtime_wait_idle(runtime) !=
-            SHADOWSPILL_STATUS_OK;
+        failed = localmotion_runtime_wait_idle(runtime) !=
+            LOCALMOTION_STATUS_OK;
     }
     if (first != NULL) {
-        failed = shadowspill_plan_close(first) != SHADOWSPILL_STATUS_OK || failed;
-        shadowspill_plan_destroy(first);
+        failed = localmotion_plan_close(first) != LOCALMOTION_STATUS_OK || failed;
+        localmotion_plan_destroy(first);
     }
     if (second != NULL) {
-        failed = shadowspill_plan_close(second) != SHADOWSPILL_STATUS_OK || failed;
-        shadowspill_plan_destroy(second);
+        failed = localmotion_plan_close(second) != LOCALMOTION_STATUS_OK || failed;
+        localmotion_plan_destroy(second);
     }
     if (compute != 0U) {
         (void)mock.destroy_stream(mock.state, compute);
@@ -435,118 +435,118 @@ static int shared_runtime_accepts_overlapping_plan_tasks(void) {
     if (second_compute != 0U) {
         (void)mock.destroy_stream(mock.state, second_compute);
     }
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 
 static int plan_idle_wait_ignores_other_plan_actions(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {
         .fetch_delay_nanoseconds = UINT64_C(200000000),
     };
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillPlan *idle_plan = NULL;
-    ShadowSpillPlan *busy_plan = NULL;
-    ShadowSpillObjectHandle *object_handle = NULL;
-    ShadowSpillBackendStream compute = 0U;
-    const ShadowSpillPlanDescription roles = {
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionPlan *idle_plan = NULL;
+    LocalMotionPlan *busy_plan = NULL;
+    LocalMotionObjectHandle *object_handle = NULL;
+    LocalMotionBackendStream compute = 0U;
+    const LocalMotionPlanDescription roles = {
         .execution_pool_id = 0U,
         .spill_pool_id = 1U,
         .fetch_route_id = 0U,
         .evict_route_id = 1U,
     };
-    const ShadowSpillObjectDescription object = {
+    const LocalMotionObjectDescription object = {
         .object_id = 4101U,
         .size_bytes = 64U,
         .initial_pool_id = 1U,
         .initially_resident = 1U,
     };
-    const ShadowSpillRuntimeAction fetch = {
+    const LocalMotionRuntimeAction fetch = {
         .object_id = 1U,
-        .kind = SHADOWSPILL_RUNTIME_FETCH,
+        .kind = LOCALMOTION_RUNTIME_FETCH,
     };
-    const ShadowSpillTaskHandle *batch = NULL;
-    ShadowSpillTestStatistics statistics = {0};
-    int failed = shadowspill_runtime_create(&topology.runtime, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &idle_plan) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &busy_plan) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_register_object(runtime, &object) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_handle_acquire(
+    const LocalMotionTaskHandle *batch = NULL;
+    LocalMotionTestStatistics statistics = {0};
+    int failed = localmotion_runtime_create(&topology.runtime, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &idle_plan) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &busy_plan) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_register_object(runtime, &object) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_object_handle_acquire(
             runtime, object.object_id, &object_handle
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            busy_plan, 1U, object_handle, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_admit_actions(
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            busy_plan, 1U, object_handle, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_admit_actions(
             busy_plan, 0U, &fetch, 1U, &batch
-        ) != SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
         mock.create_stream(mock.state, &compute) != 0;
     if (!failed) {
-        failed = shadowspill_test_run_actions(
+        failed = localmotion_test_run_actions(
                 runtime, batch, compute
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_plan_wait_idle(idle_plan) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_test_statistics(runtime, &statistics) !=
-                SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_plan_wait_idle(idle_plan) != LOCALMOTION_STATUS_OK ||
+            localmotion_test_statistics(runtime, &statistics) !=
+                LOCALMOTION_STATUS_OK ||
             statistics.runtime.queued_actions != 1U ||
-            shadowspill_plan_wait_idle(busy_plan) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_test_statistics(runtime, &statistics) !=
-                SHADOWSPILL_STATUS_OK ||
+            localmotion_plan_wait_idle(busy_plan) != LOCALMOTION_STATUS_OK ||
+            localmotion_test_statistics(runtime, &statistics) !=
+                LOCALMOTION_STATUS_OK ||
             statistics.runtime.queued_actions != 0U;
     }
     if (object_handle != NULL) {
-        (void)shadowspill_object_handle_release(object_handle);
+        (void)localmotion_object_handle_release(object_handle);
     }
-    shadowspill_plan_destroy(idle_plan);
-    shadowspill_plan_destroy(busy_plan);
+    localmotion_plan_destroy(idle_plan);
+    localmotion_plan_destroy(busy_plan);
     if (runtime != NULL) {
-        (void)shadowspill_unregister_object(runtime, object.object_id);
+        (void)localmotion_unregister_object(runtime, object.object_id);
     }
     if (compute != 0U) {
         (void)mock.destroy_stream(mock.state, compute);
     }
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 
 static int plan_selects_nondefault_pool_pair(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillMemoryPoolDescription pools[3] = {
+    LocalMotionMemoryPoolDescription pools[3] = {
         {
             .pool_id = 0U,
-            .kind = SHADOWSPILL_POOL_DEVICE,
+            .kind = LOCALMOTION_POOL_DEVICE,
             .capacity_bytes = 4096U,
             .minimum_alignment = 16U,
         },
         {
             .pool_id = 1U,
-            .kind = SHADOWSPILL_POOL_PINNED_HOST,
+            .kind = LOCALMOTION_POOL_PINNED_HOST,
             .capacity_bytes = 4096U,
             .minimum_alignment = 16U,
         },
         {
             .pool_id = 2U,
-            .kind = SHADOWSPILL_POOL_PINNED_HOST,
+            .kind = LOCALMOTION_POOL_PINNED_HOST,
             .capacity_bytes = 4096U,
             .minimum_alignment = 16U,
         },
     };
-    ShadowSpillTransferRouteDescription routes[4] = {
+    LocalMotionTransferRouteDescription routes[4] = {
         {
             .route_id = 0U,
             .name = "default_fetch",
@@ -572,8 +572,8 @@ static int plan_selects_nondefault_pool_pair(void) {
             .destination_pool_id = 2U,
         },
     };
-    const ShadowSpillRuntimeConfig config = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    const LocalMotionRuntimeConfig config = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .backend = &mock,
         .pools = pools,
         .pool_count = 3U,
@@ -581,24 +581,24 @@ static int plan_selects_nondefault_pool_pair(void) {
         .route_count = 4U,
         .worker_poll_nanoseconds = 1000U,
     };
-    const ShadowSpillPlanDescription alternate = {
+    const LocalMotionPlanDescription alternate = {
         .execution_pool_id = 0U,
         .spill_pool_id = 2U,
         .fetch_route_id = 2U,
         .evict_route_id = 3U,
     };
-    const ShadowSpillPlanDescription mismatched = {
+    const LocalMotionPlanDescription mismatched = {
         .execution_pool_id = 0U,
         .spill_pool_id = 2U,
         .fetch_route_id = 0U,
         .evict_route_id = 3U,
     };
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillPlan *plan = NULL;
-    ShadowSpillPlan *invalid = NULL;
-    ShadowSpillObjectHandle *object_handle = NULL;
-    ShadowSpillBackendStream compute = 0U;
-    const ShadowSpillObjectDescription object = {
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionPlan *plan = NULL;
+    LocalMotionPlan *invalid = NULL;
+    LocalMotionObjectHandle *object_handle = NULL;
+    LocalMotionBackendStream compute = 0U;
+    const LocalMotionObjectDescription object = {
         .object_id = 7007U,
         .size_bytes = 64U,
         .initial_pool_id = 2U,
@@ -612,413 +612,413 @@ static int plan_selects_nondefault_pool_pair(void) {
     for (uint32_t index = 0U; index < sizeof(payload); ++index) {
         payload[index] = (uint8_t)(index * 11U + 5U);
     }
-    const ShadowSpillRuntimeAction fetch = {
+    const LocalMotionRuntimeAction fetch = {
         .object_id = 9U,
-        .kind = SHADOWSPILL_RUNTIME_FETCH,
+        .kind = LOCALMOTION_RUNTIME_FETCH,
     };
-    const ShadowSpillRuntimeAction evict = {
+    const LocalMotionRuntimeAction evict = {
         .object_id = 9U,
-        .kind = SHADOWSPILL_RUNTIME_EVICT,
+        .kind = LOCALMOTION_RUNTIME_EVICT,
     };
-    const ShadowSpillTaskHandle *initial_actions = NULL;
+    const LocalMotionTaskHandle *initial_actions = NULL;
     const uint64_t input = 9U;
-    const ShadowSpillTaskDescription task = {
+    const LocalMotionTaskDescription task = {
         .task_id = 1U,
         .input_object_ids = &input,
         .input_count = 1U,
         .actions = &evict,
         .action_count = 1U,
     };
-    const ShadowSpillTaskHandle *task_handle = NULL;
-    ShadowSpillObjectBinding binding = {0};
-    ShadowSpillAllocation reclaimed = {0};
-    int failed = shadowspill_runtime_create(&config, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &alternate, &plan) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &mismatched, &invalid) !=
-            SHADOWSPILL_STATUS_INVALID_ARGUMENT ||
+    const LocalMotionTaskHandle *task_handle = NULL;
+    LocalMotionObjectBinding binding = {0};
+    LocalMotionAllocation reclaimed = {0};
+    int failed = localmotion_runtime_create(&config, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &alternate, &plan) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &mismatched, &invalid) !=
+            LOCALMOTION_STATUS_INVALID_ARGUMENT ||
         invalid != NULL ||
-        shadowspill_register_object(runtime, &object) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_write_object(
+        localmotion_register_object(runtime, &object) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_write_object(
             runtime, object.object_id, 2U, payload, sizeof(payload)
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_handle_acquire(
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_object_handle_acquire(
             runtime, object.object_id, &object_handle
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            plan, 9U, object_handle, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_admit_actions(
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            plan, 9U, object_handle, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_admit_actions(
             plan, 0U, &fetch, 1U, &initial_actions
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_admit_task(plan, &task, &task_handle) !=
-            SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_admit_task(plan, &task, &task_handle) !=
+            LOCALMOTION_STATUS_OK ||
         mock.create_stream(mock.state, &compute) != 0;
     if (!failed) {
-        failed = shadowspill_test_run_actions(
+        failed = localmotion_test_run_actions(
                 runtime, initial_actions, compute
-            ) != SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
             /* Fetched, so the object is on the device -- and a fetch leaves the
                spill copy current, because it copied out of it. Reading from spill
                is therefore sound, and a checkpoint needs exactly this: the
                authoritative bytes, without giving up residency to get at them. */
-            shadowspill_runtime_wait_idle(runtime) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_read_object(
+            localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK ||
+            localmotion_read_object(
                 runtime, object.object_id, 2U, restored, sizeof(restored)
-            ) != SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
             memcmp(restored, payload, sizeof(payload)) != 0 ||
             canary_before_task(
                 runtime, task_handle, compute, &binding, 1U
-            ) != SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
             binding.pointer == NULL ||
             memcmp(binding.pointer, payload, sizeof(payload)) != 0 ||
-            shadowspill_after_task_handle(runtime, task_handle, compute) !=
-                SHADOWSPILL_STATUS_OK ||
-            shadowspill_runtime_wait_idle(runtime) !=
-                SHADOWSPILL_STATUS_OK ||
-            shadowspill_read_object(
+            localmotion_after_task_handle(runtime, task_handle, compute) !=
+                LOCALMOTION_STATUS_OK ||
+            localmotion_runtime_wait_idle(runtime) !=
+                LOCALMOTION_STATUS_OK ||
+            localmotion_read_object(
                 runtime, object.object_id, 2U, restored, sizeof(restored)
-            ) != SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
             memcmp(restored, payload, sizeof(payload)) != 0;
     }
     if (object_handle != NULL) {
-        (void)shadowspill_object_handle_release(object_handle);
+        (void)localmotion_object_handle_release(object_handle);
     }
-    shadowspill_plan_destroy(plan);
+    localmotion_plan_destroy(plan);
     if (runtime != NULL && !failed) {
-        failed = shadowspill_unregister_object(runtime, object.object_id) !=
-                SHADOWSPILL_STATUS_OK ||
-            shadowspill_memory_pool_allocate(
+        failed = localmotion_unregister_object(runtime, object.object_id) !=
+                LOCALMOTION_STATUS_OK ||
+            localmotion_memory_pool_allocate(
                 runtime, 2U, 4096U, 16U, compute, &reclaimed
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_memory_pool_free(
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_memory_pool_free(
                 runtime, 2U, reclaimed.allocation_id, compute
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_runtime_wait_idle(runtime) !=
-                SHADOWSPILL_STATUS_OK;
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_runtime_wait_idle(runtime) !=
+                LOCALMOTION_STATUS_OK;
     } else if (runtime != NULL) {
-        (void)shadowspill_unregister_object(runtime, object.object_id);
+        (void)localmotion_unregister_object(runtime, object.object_id);
     }
     if (compute != 0U) {
         (void)mock.destroy_stream(mock.state, compute);
     }
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 
 static int plans_bind_local_ids_to_explicit_runtime_objects(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillPlan *first = NULL;
-    ShadowSpillPlan *second = NULL;
-    ShadowSpillObjectHandle *first_object_handle = NULL;
-    ShadowSpillObjectHandle *second_object_handle = NULL;
-    const ShadowSpillPlanDescription roles = {
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionPlan *first = NULL;
+    LocalMotionPlan *second = NULL;
+    LocalMotionObjectHandle *first_object_handle = NULL;
+    LocalMotionObjectHandle *second_object_handle = NULL;
+    const LocalMotionPlanDescription roles = {
         .execution_pool_id = 0U,
         .spill_pool_id = 1U,
         .fetch_route_id = 0U,
         .evict_route_id = 1U,
     };
-    const ShadowSpillObjectDescription first_object = {
+    const LocalMotionObjectDescription first_object = {
         .object_id = 1001U,
         .size_bytes = 64U,
         .initial_pool_id = 1U,
         .initially_resident = 1U,
     };
-    const ShadowSpillObjectDescription second_object = {
+    const LocalMotionObjectDescription second_object = {
         .object_id = 2002U,
         .size_bytes = 64U,
         .initial_pool_id = 1U,
         .initially_resident = 1U,
     };
     const uint64_t input = 7U;
-    const ShadowSpillTaskDescription task = {
+    const LocalMotionTaskDescription task = {
         .task_id = 11U,
         .input_object_ids = &input,
         .input_count = 1U,
     };
-    const ShadowSpillTaskHandle *first_task = NULL;
-    const ShadowSpillTaskHandle *second_task = NULL;
-    int failed = shadowspill_runtime_create(&topology.runtime, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_register_object(runtime, &first_object) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_register_object(runtime, &second_object) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &first) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &second) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_handle_acquire(
+    const LocalMotionTaskHandle *first_task = NULL;
+    const LocalMotionTaskHandle *second_task = NULL;
+    int failed = localmotion_runtime_create(&topology.runtime, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_register_object(runtime, &first_object) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_register_object(runtime, &second_object) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &first) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &second) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_object_handle_acquire(
             runtime, 1001U, &first_object_handle
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_handle_acquire(
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_object_handle_acquire(
             runtime, 2002U, &second_object_handle
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            first, 7U, first_object_handle, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            second, 7U, second_object_handle, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_admit_task(first, &task, &first_task) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_admit_task(second, &task, &second_task) !=
-            SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            first, 7U, first_object_handle, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            second, 7U, second_object_handle, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_admit_task(first, &task, &first_task) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_plan_admit_task(second, &task, &second_task) !=
+            LOCALMOTION_STATUS_OK ||
         first_task == NULL || second_task == NULL ||
-        shadowspill_plan_bind_object(
-            first, 7U, second_object_handle, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_INVALID_STATE;
-    shadowspill_object_handle_release(first_object_handle);
-    shadowspill_object_handle_release(second_object_handle);
-    shadowspill_plan_destroy(first);
-    shadowspill_plan_destroy(second);
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+        localmotion_plan_bind_object(
+            first, 7U, second_object_handle, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_INVALID_STATE;
+    localmotion_object_handle_release(first_object_handle);
+    localmotion_object_handle_release(second_object_handle);
+    localmotion_plan_destroy(first);
+    localmotion_plan_destroy(second);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 
 static int task_publications_resolve_plan_local_objects_once(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillPlan *first = NULL;
-    ShadowSpillPlan *second = NULL;
-    ShadowSpillObjectHandle *first_object_handle = NULL;
-    ShadowSpillObjectHandle *second_object_handle = NULL;
-    ShadowSpillBackendStream compute = 0U;
-    const ShadowSpillPlanDescription roles = {
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionPlan *first = NULL;
+    LocalMotionPlan *second = NULL;
+    LocalMotionObjectHandle *first_object_handle = NULL;
+    LocalMotionObjectHandle *second_object_handle = NULL;
+    LocalMotionBackendStream compute = 0U;
+    const LocalMotionPlanDescription roles = {
         .execution_pool_id = 0U,
         .spill_pool_id = 1U,
         .fetch_route_id = 0U,
         .evict_route_id = 1U,
     };
-    const ShadowSpillObjectDescription first_object = {
+    const LocalMotionObjectDescription first_object = {
         .object_id = 3101U,
         .size_bytes = 64U,
         .initial_pool_id = 1U,
     };
-    const ShadowSpillObjectDescription second_object = {
+    const LocalMotionObjectDescription second_object = {
         .object_id = 3202U,
         .size_bytes = 64U,
         .initial_pool_id = 1U,
     };
-    const ShadowSpillTaskPublicationDescription publication = {
+    const LocalMotionTaskPublicationDescription publication = {
         .object_id = 5U,
-        .kind = SHADOWSPILL_TASK_PUBLICATION_BIND,
+        .kind = LOCALMOTION_TASK_PUBLICATION_BIND,
     };
-    const ShadowSpillTaskDescription task = {
+    const LocalMotionTaskDescription task = {
         .task_id = 17U,
         .publications = &publication,
         .publication_count = 1U,
     };
-    const ShadowSpillTaskHandle *first_task = NULL;
-    const ShadowSpillTaskHandle *second_task = NULL;
-    ShadowSpillAllocation first_allocation = {0};
-    ShadowSpillAllocation second_allocation = {0};
-    ShadowSpillObjectBinding first_binding = {0};
-    ShadowSpillObjectBinding second_binding = {0};
-    int failed = shadowspill_runtime_create(&topology.runtime, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_register_object(runtime, &first_object) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_register_object(runtime, &second_object) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_handle_acquire(
+    const LocalMotionTaskHandle *first_task = NULL;
+    const LocalMotionTaskHandle *second_task = NULL;
+    LocalMotionAllocation first_allocation = {0};
+    LocalMotionAllocation second_allocation = {0};
+    LocalMotionObjectBinding first_binding = {0};
+    LocalMotionObjectBinding second_binding = {0};
+    int failed = localmotion_runtime_create(&topology.runtime, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_register_object(runtime, &first_object) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_register_object(runtime, &second_object) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_object_handle_acquire(
             runtime, first_object.object_id, &first_object_handle
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_handle_acquire(
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_object_handle_acquire(
             runtime, second_object.object_id, &second_object_handle
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &first) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &second) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            first, 5U, first_object_handle, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            second, 5U, second_object_handle, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_admit_task(first, &task, &first_task) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_admit_task(second, &task, &second_task) !=
-            SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &first) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &second) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            first, 5U, first_object_handle, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            second, 5U, second_object_handle, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_admit_task(first, &task, &first_task) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_plan_admit_task(second, &task, &second_task) !=
+            LOCALMOTION_STATUS_OK ||
         first_task == NULL || second_task == NULL || first_task == second_task ||
         mock.create_stream(mock.state, &compute) != 0;
     if (!failed) {
         failed = canary_before_task(
                 runtime, first_task, compute, NULL, 0U
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_memory_pool_allocate(
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_memory_pool_allocate(
                 runtime, 0U, 64U, 16U, compute, &first_allocation
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_task_publish_allocation(
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_task_publish_allocation(
                 runtime,
                 first_task,
                 0U,
                 first_allocation.pointer,
                 &first_binding
-            ) != SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
             first_binding.object_id != first_object.object_id ||
-            shadowspill_task_publish_allocation(
+            localmotion_task_publish_allocation(
                 runtime,
                 first_task,
                 1U,
                 first_allocation.pointer,
                 &first_binding
-            ) != SHADOWSPILL_STATUS_INVALID_ARGUMENT ||
-            shadowspill_after_task_handle(runtime, first_task, compute) !=
-                SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_INVALID_ARGUMENT ||
+            localmotion_after_task_handle(runtime, first_task, compute) !=
+                LOCALMOTION_STATUS_OK ||
             canary_before_task(
                 runtime, second_task, compute, NULL, 0U
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_memory_pool_allocate(
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_memory_pool_allocate(
                 runtime, 0U, 64U, 16U, compute, &second_allocation
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_task_publish_allocation(
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_task_publish_allocation(
                 runtime,
                 second_task,
                 0U,
                 second_allocation.pointer,
                 &second_binding
-            ) != SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
             second_binding.object_id != second_object.object_id ||
             second_binding.object_id == first_binding.object_id ||
-            shadowspill_after_task_handle(runtime, second_task, compute) !=
-                SHADOWSPILL_STATUS_OK ||
-            shadowspill_runtime_wait_idle(runtime) != SHADOWSPILL_STATUS_OK;
+            localmotion_after_task_handle(runtime, second_task, compute) !=
+                LOCALMOTION_STATUS_OK ||
+            localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK;
     }
     if (first_object_handle != NULL) {
-        (void)shadowspill_object_handle_release(first_object_handle);
+        (void)localmotion_object_handle_release(first_object_handle);
     }
     if (second_object_handle != NULL) {
-        (void)shadowspill_object_handle_release(second_object_handle);
+        (void)localmotion_object_handle_release(second_object_handle);
     }
-    shadowspill_plan_destroy(first);
-    shadowspill_plan_destroy(second);
+    localmotion_plan_destroy(first);
+    localmotion_plan_destroy(second);
     if (runtime != NULL) {
-        (void)shadowspill_unregister_object(runtime, first_object.object_id);
-        (void)shadowspill_unregister_object(runtime, second_object.object_id);
+        (void)localmotion_unregister_object(runtime, first_object.object_id);
+        (void)localmotion_unregister_object(runtime, second_object.object_id);
     }
     if (compute != 0U) {
         (void)mock.destroy_stream(mock.state, compute);
     }
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 
 static int runtime_objects_survive_until_their_final_owner_closes(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillPlan *first = NULL;
-    ShadowSpillPlan *second = NULL;
-    ShadowSpillObjectHandle *public_reference = NULL;
-    const ShadowSpillPlanDescription roles = {
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionPlan *first = NULL;
+    LocalMotionPlan *second = NULL;
+    LocalMotionObjectHandle *public_reference = NULL;
+    const LocalMotionPlanDescription roles = {
         .execution_pool_id = 0U,
         .spill_pool_id = 1U,
         .fetch_route_id = 0U,
         .evict_route_id = 1U,
     };
-    const ShadowSpillObjectDescription object = {
+    const LocalMotionObjectDescription object = {
         .object_id = 9001U,
         .size_bytes = 64U,
         .initial_pool_id = 1U,
         .initially_resident = 1U,
     };
-    ShadowSpillObjectSnapshot snapshot = {0};
-    ShadowSpillTestStatistics statistics = {0};
-    int failed = shadowspill_runtime_create(&topology.runtime, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_register_object(runtime, &object) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_handle_acquire(
+    LocalMotionObjectSnapshot snapshot = {0};
+    LocalMotionTestStatistics statistics = {0};
+    int failed = localmotion_runtime_create(&topology.runtime, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_register_object(runtime, &object) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_object_handle_acquire(
             runtime, object.object_id, &public_reference
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &first) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &second) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            first, 1U, public_reference, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            second, 2U, public_reference, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_unregister_object(runtime, object.object_id) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_snapshot(
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &first) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &second) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            first, 1U, public_reference, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            second, 2U, public_reference, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_unregister_object(runtime, object.object_id) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_object_snapshot(
             runtime, object.object_id, &snapshot
-        ) != SHADOWSPILL_STATUS_OK;
+        ) != LOCALMOTION_STATUS_OK;
     if (!failed) {
-        failed = shadowspill_object_release_generation(
+        failed = localmotion_object_release_generation(
                 public_reference, snapshot.generation + 1U
-            ) != SHADOWSPILL_STATUS_INVALID_STATE ||
-            shadowspill_object_release_generation(
+            ) != LOCALMOTION_STATUS_INVALID_STATE ||
+            localmotion_object_release_generation(
                 public_reference, snapshot.generation
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_object_snapshot(
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_object_snapshot(
                 runtime, object.object_id, &snapshot
-            ) != SHADOWSPILL_STATUS_OK ||
-            snapshot.residency != SHADOWSPILL_OBJECT_RELEASED ||
-            shadowspill_test_statistics(runtime, &statistics) !=
-                SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
+            snapshot.residency != LOCALMOTION_OBJECT_RELEASED ||
+            localmotion_test_statistics(runtime, &statistics) !=
+                LOCALMOTION_STATUS_OK ||
             statistics.spill.allocated_bytes != 0U;
     }
     if (!failed) {
-        shadowspill_plan_destroy(first);
+        localmotion_plan_destroy(first);
         first = NULL;
-        failed = shadowspill_object_snapshot(
+        failed = localmotion_object_snapshot(
                 runtime, object.object_id, &snapshot
-            ) != SHADOWSPILL_STATUS_OK;
+            ) != LOCALMOTION_STATUS_OK;
     }
     if (!failed) {
-        shadowspill_plan_destroy(second);
+        localmotion_plan_destroy(second);
         second = NULL;
-        failed = shadowspill_object_snapshot(
+        failed = localmotion_object_snapshot(
                 runtime, object.object_id, &snapshot
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_object_handle_release(public_reference) !=
-                SHADOWSPILL_STATUS_OK;
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_object_handle_release(public_reference) !=
+                LOCALMOTION_STATUS_OK;
         public_reference = NULL;
     }
     if (!failed) {
-        failed = shadowspill_object_snapshot(
+        failed = localmotion_object_snapshot(
                 runtime, object.object_id, &snapshot
-            ) != SHADOWSPILL_STATUS_INVALID_STATE ||
-            shadowspill_test_statistics(runtime, &statistics) !=
-                SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_INVALID_STATE ||
+            localmotion_test_statistics(runtime, &statistics) !=
+                LOCALMOTION_STATUS_OK ||
             statistics.runtime.registered_objects != 0U ||
             statistics.spill.allocated_bytes != 0U;
     }
     if (public_reference != NULL) {
-        (void)shadowspill_object_handle_release(public_reference);
+        (void)localmotion_object_handle_release(public_reference);
     }
-    shadowspill_plan_destroy(first);
-    shadowspill_plan_destroy(second);
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_plan_destroy(first);
+    localmotion_plan_destroy(second);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 
@@ -1026,72 +1026,72 @@ static int runtime_objects_survive_until_their_final_owner_closes(void) {
    distinct object however often it is named, and hands one to the caller only
    at the generation it saw. */
 static int acquisitions_bind_objects_outside_a_task(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillPlan *plan = NULL;
-    ShadowSpillObjectHandle *object_handle = NULL;
-    ShadowSpillBackendStream compute = 0U;
-    const ShadowSpillPlanDescription roles = {
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 4096U, 4096U, 16U, 1000U, &topology);
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionPlan *plan = NULL;
+    LocalMotionObjectHandle *object_handle = NULL;
+    LocalMotionBackendStream compute = 0U;
+    const LocalMotionPlanDescription roles = {
         .execution_pool_id = 0U,
         .spill_pool_id = 1U,
         .fetch_route_id = 0U,
         .evict_route_id = 1U,
     };
-    const ShadowSpillObjectDescription object = {
+    const LocalMotionObjectDescription object = {
         .object_id = 3003U,
         .size_bytes = 64U,
         .initial_pool_id = 1U,
         .initially_resident = 1U,
     };
-    const ShadowSpillRuntimeAction fetch = {
+    const LocalMotionRuntimeAction fetch = {
         .object_id = 9U,
-        .kind = SHADOWSPILL_RUNTIME_FETCH,
+        .kind = LOCALMOTION_RUNTIME_FETCH,
     };
     const uint64_t requested_objects[2] = {9U, 9U};
-    const ShadowSpillTaskHandle *batch = NULL;
-    const ShadowSpillObjectAcquisitionHandle *acquisition = NULL;
-    ShadowSpillObjectBinding bindings[2] = {{0}};
-    ShadowSpillAllocation caller_allocation = {0};
-    int failed = shadowspill_runtime_create(&topology.runtime, &runtime) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_register_object(runtime, &object) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_object_handle_acquire(
+    const LocalMotionTaskHandle *batch = NULL;
+    const LocalMotionObjectAcquisitionHandle *acquisition = NULL;
+    LocalMotionObjectBinding bindings[2] = {{0}};
+    LocalMotionAllocation caller_allocation = {0};
+    int failed = localmotion_runtime_create(&topology.runtime, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_register_object(runtime, &object) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_object_handle_acquire(
             runtime, object.object_id, &object_handle
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_plan_create(runtime, &roles, &plan) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_plan_bind_object(
-            plan, 9U, object_handle, SHADOWSPILL_OBJECT_CAUSAL
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_test_admit_actions(
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_plan_create(runtime, &roles, &plan) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_plan_bind_object(
+            plan, 9U, object_handle, LOCALMOTION_OBJECT_CAUSAL
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_admit_actions(
             plan, 77U, &fetch, 1U, &batch
-        ) != SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
         batch == NULL ||
-        shadowspill_plan_admit_object_acquisition(
+        localmotion_plan_admit_object_acquisition(
             plan, requested_objects, 2U, &acquisition
-        ) != SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
         acquisition == NULL ||
         mock.create_stream(mock.state, &compute) != 0;
     if (!failed) {
-        failed = shadowspill_test_run_actions(
+        failed = localmotion_test_run_actions(
                 runtime, batch, compute
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_acquire_objects_handle(
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_acquire_objects_handle(
                 runtime, acquisition, compute, bindings, 2U
-            ) != SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
             bindings[0].object_id != object.object_id ||
             bindings[0].pointer == NULL ||
             bindings[0].pointer != bindings[1].pointer ||
             bindings[0].generation != bindings[1].generation ||
-            shadowspill_runtime_wait_idle(runtime) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_transfer_acquired_object_to_caller(
+            localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK ||
+            localmotion_transfer_acquired_object_to_caller(
                 runtime,
                 acquisition,
                 0U,
@@ -1100,8 +1100,8 @@ static int acquisitions_bind_objects_outside_a_task(void) {
                 bindings[0].generation + 1U,
                 bindings[0].allocation_id,
                 &caller_allocation
-            ) != SHADOWSPILL_STATUS_INVALID_STATE ||
-            shadowspill_transfer_acquired_object_to_caller(
+            ) != LOCALMOTION_STATUS_INVALID_STATE ||
+            localmotion_transfer_acquired_object_to_caller(
                 runtime,
                 acquisition,
                 0U,
@@ -1110,28 +1110,28 @@ static int acquisitions_bind_objects_outside_a_task(void) {
                 bindings[0].generation,
                 bindings[0].allocation_id,
                 &caller_allocation
-            ) != SHADOWSPILL_STATUS_OK ||
+            ) != LOCALMOTION_STATUS_OK ||
             caller_allocation.pointer != bindings[0].pointer ||
-            shadowspill_memory_pool_free(
+            localmotion_memory_pool_free(
                 runtime,
                 caller_allocation.pool_id,
                 caller_allocation.allocation_id,
                 compute
-            ) != SHADOWSPILL_STATUS_OK ||
-            shadowspill_runtime_wait_idle(runtime) != SHADOWSPILL_STATUS_OK;
+            ) != LOCALMOTION_STATUS_OK ||
+            localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK;
     }
     if (object_handle != NULL) {
-        (void)shadowspill_object_handle_release(object_handle);
+        (void)localmotion_object_handle_release(object_handle);
     }
-    shadowspill_plan_destroy(plan);
+    localmotion_plan_destroy(plan);
     if (runtime != NULL) {
-        (void)shadowspill_unregister_object(runtime, object.object_id);
+        (void)localmotion_unregister_object(runtime, object.object_id);
     }
     if (compute != 0U) {
         (void)mock.destroy_stream(mock.state, compute);
     }
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
 }
 

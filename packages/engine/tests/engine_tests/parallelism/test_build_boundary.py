@@ -4,13 +4,13 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill import (
+from localmotion import (
     Parallelism,
     ParameterStorage,
     build_forward,
     build_step,
 )
-from shadowspill.build.parallelism import model_parallelism
+from localmotion.build.parallelism import model_parallelism
 
 
 class Tied(nn.Module):

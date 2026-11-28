@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from shadowspill.schema import artifact_schema
-from shadowspill.store import STORE_MODES, StoreMode
+from localmotion.schema import artifact_schema
+from localmotion.store import STORE_MODES, StoreMode
 
 _SCHEMA = artifact_schema("search_frontier_config")
 _SIZE_PATTERN = re.compile(r"^([1-9][0-9]*)(B|KiB|MiB|GiB|TiB)$")
@@ -26,7 +26,7 @@ _SAFE_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 
 @dataclass(frozen=True, slots=True)
 class BandwidthScale:
-    """One exact rational multiplier applied to a ShadowSpillProgram's calibration."""
+    """One exact rational multiplier applied to a LocalMotionProgram's calibration."""
 
     numerator: int
     denominator: int
@@ -80,7 +80,7 @@ class FrontierGrid:
 
 @dataclass(frozen=True, slots=True)
 class TransferBandwidthBaseline:
-    """One solo/concurrent calibration shared by every ShadowSpillProgram."""
+    """One solo/concurrent calibration shared by every LocalMotionProgram."""
 
     fetch_solo_bytes_per_second: int
     fetch_concurrent_bytes_per_second: int

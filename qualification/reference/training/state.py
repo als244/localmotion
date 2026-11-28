@@ -7,7 +7,7 @@ name by default. With weights="compute", only the compute representation is
 saved and restored masters take its upcast values. Either choice stores weights
 once and loads into a plain model of either precision
 as it stands. Saved Executor checkpoints instead use the bounded archive
-interface in :mod:`shadowspill.checkpoint`.
+interface in :mod:`localmotion.checkpoint`.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import Any, Literal
 import torch
 import torch.nn as nn
 
-from shadowspill.checkpoint.representations import (
+from localmotion.checkpoint.representations import (
     decode_tensor_state,
     encode_tensor_state,
 )

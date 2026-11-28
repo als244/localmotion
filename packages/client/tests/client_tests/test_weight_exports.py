@@ -5,21 +5,21 @@ from dataclasses import replace
 import pytest
 
 from client_tests.test_checkpoints import manifest
-from shadowspill_client.protocol.checkpoint_settings import SaveSettings
-from shadowspill_client.protocol.checkpoints import (
+from localmotion_client.protocol.checkpoint_settings import SaveSettings
+from localmotion_client.protocol.checkpoints import (
     CHECKPOINT_MEDIA_TYPE,
     WEIGHTS_MEDIA_TYPE,
     WEIGHTS_RANK_MEDIA_TYPE,
     CheckpointManifest,
     WeightsManifest,
 )
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.requests import (
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.requests import (
     ArtifactRef,
     OperationRequest,
     RequestIdentity,
 )
-from shadowspill_client.protocol.results import OperationResult
+from localmotion_client.protocol.results import OperationResult
 
 
 def exported():

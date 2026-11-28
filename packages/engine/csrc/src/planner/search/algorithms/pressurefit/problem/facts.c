@@ -1,7 +1,7 @@
 /* What the program says about its tasks, aliases and boundaries. */
 #include "internal.h"
 
-int shadowspill_problem_add_u64(uint64_t left, uint64_t right, uint64_t *result) {
+int localmotion_problem_add_u64(uint64_t left, uint64_t right, uint64_t *result) {
     if (right > UINT64_MAX - left) {
         return -1;
     }
@@ -10,20 +10,20 @@ int shadowspill_problem_add_u64(uint64_t left, uint64_t right, uint64_t *result)
 }
 
 
-int shadowspill_problem_program_problem_valid(
-    const ShadowSpillIndexedProblem *problem,
-    const ShadowSpillPressureFitOptions *options
+int localmotion_problem_program_problem_valid(
+    const LocalMotionIndexedProblem *problem,
+    const LocalMotionPressureFitOptions *options
 ) {
     if (problem == NULL || options == NULL || problem->context.simulation == NULL ||
         problem->device_priority == NULL || problem->context.alias_json_names == NULL ||
         problem->context.task_json_names == NULL ||
-        problem->abi_version != SHADOWSPILL_ABI_VERSION ||
-        problem->context.simulation->abi_version != SHADOWSPILL_ABI_VERSION ||
+        problem->abi_version != LOCALMOTION_ABI_VERSION ||
+        problem->context.simulation->abi_version != LOCALMOTION_ABI_VERSION ||
         problem->context.simulation->device_count == 0U ||
         problem->context.simulation->task_count == 0U) {
         return 0;
     }
-    const ShadowSpillSimulationProgram *program = problem->context.simulation;
+    const LocalMotionSimulationProgram *program = problem->context.simulation;
     if (program->devices == NULL || program->alias_device == NULL ||
         program->alias_size_bytes == NULL ||
         program->alias_retain_spill_copy == NULL ||
@@ -53,7 +53,7 @@ int shadowspill_problem_program_problem_valid(
     return 1;
 }
 
-int shadowspill_problem_bind_residency(
+int localmotion_problem_bind_residency(
     uint32_t alias_count,
     uint32_t value_count,
     const uint32_t *aliases,
@@ -63,7 +63,7 @@ int shadowspill_problem_bind_residency(
     for (uint32_t index = 0U; index < value_count; ++index) {
         uint32_t alias = aliases[index];
         uint8_t location = locations[index];
-        if (alias >= alias_count || location > SHADOWSPILL_MEMORY_SPILL ||
+        if (alias >= alias_count || location > LOCALMOTION_MEMORY_SPILL ||
             destination[alias] >= 0) {
             return -1;
         }
@@ -128,7 +128,7 @@ static int aliases_in_range(
  * tight once the walk is done.
  */
 typedef struct ListBuild {
-    ShadowSpillPressureFitResidencySparseLists *lists;
+    LocalMotionPressureFitResidencySparseLists *lists;
     uint32_t *anchor_cursor;
     uint32_t *reserved_cursor;
     uint32_t *write_cursor;
@@ -141,7 +141,7 @@ static void record_anchor(
     uint32_t task,
     uint8_t flags
 ) {
-    ShadowSpillPressureFitResidencySparseLists *lists = build->lists;
+    LocalMotionPressureFitResidencySparseLists *lists = build->lists;
     uint32_t *cursor = &build->anchor_cursor[alias];
     if (*cursor > lists->anchor_offsets[alias] &&
         lists->anchor_positions[*cursor - 1U] == boundary) {
@@ -167,7 +167,7 @@ static void record_anchor(
 }
 
 static void record_reservation(ListBuild *build, uint32_t alias, uint32_t boundary) {
-    ShadowSpillPressureFitResidencySparseLists *lists = build->lists;
+    LocalMotionPressureFitResidencySparseLists *lists = build->lists;
     uint32_t *cursor = &build->reserved_cursor[alias];
     if (*cursor > lists->reserved_offsets[alias] &&
         lists->reserved_positions[*cursor - 1U] == boundary) {
@@ -177,7 +177,7 @@ static void record_reservation(ListBuild *build, uint32_t alias, uint32_t bounda
 }
 
 static void record_write(ListBuild *build, uint32_t alias, uint32_t boundary) {
-    ShadowSpillPressureFitResidencySparseLists *lists = build->lists;
+    LocalMotionPressureFitResidencySparseLists *lists = build->lists;
     uint32_t *cursor = &build->write_cursor[alias];
     if (*cursor > lists->write_offsets[alias] &&
         lists->write_boundaries[*cursor - 1U] == boundary) {
@@ -234,11 +234,11 @@ static void pack_list(
     offsets[alias_count] = packed;
 }
 
-static ShadowSpillStatus build_alias_lists(
-    const ShadowSpillSimulationProgram *program,
+static LocalMotionStatus build_alias_lists(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 ) {
-    ShadowSpillPressureFitResidencySparseLists *lists = &prepared->sparse;
+    LocalMotionPressureFitResidencySparseLists *lists = &prepared->sparse;
     const uint32_t aliases = program->alias_count;
     const uint32_t tasks = program->task_count;
     const size_t offset_slots = (size_t)aliases + 1U;
@@ -247,7 +247,7 @@ static ShadowSpillStatus build_alias_lists(
     lists->write_offsets = calloc(offset_slots, sizeof(*lists->write_offsets));
     if (lists->anchor_offsets == NULL || lists->reserved_offsets == NULL ||
         lists->write_offsets == NULL) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     /* How much room each alias can need: one anchor per access, two per
      * mutation, one each for a declared start and end on the device. */
@@ -256,8 +256,8 @@ static ShadowSpillStatus build_alias_lists(
             continue;
         }
         lists->anchor_offsets[alias] =
-            (prepared->initial_location[alias] == SHADOWSPILL_MEMORY_DEVICE) +
-            (prepared->final_location[alias] == SHADOWSPILL_MEMORY_DEVICE);
+            (prepared->initial_location[alias] == LOCALMOTION_MEMORY_DEVICE) +
+            (prepared->final_location[alias] == LOCALMOTION_MEMORY_DEVICE);
     }
     for (uint32_t index = 0U; index < program->input_count; ++index) {
         const uint32_t alias = program->input_aliases[index];
@@ -284,7 +284,7 @@ static ShadowSpillStatus build_alias_lists(
     if (reserve_list(lists->anchor_offsets, aliases, &anchor_total) != 0 ||
         reserve_list(lists->reserved_offsets, aliases, &reserved_total) != 0 ||
         reserve_list(lists->write_offsets, aliases, &write_total) != 0) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     const size_t anchor_slots = anchor_total == 0U ? 1U : (size_t)anchor_total;
     const size_t reserved_slots = reserved_total == 0U ? 1U : (size_t)reserved_total;
@@ -302,7 +302,7 @@ static ShadowSpillStatus build_alias_lists(
         .reserved_cursor = malloc(offset_slots * sizeof(*build.reserved_cursor)),
         .write_cursor = malloc(offset_slots * sizeof(*build.write_cursor)),
     };
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    LocalMotionStatus status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
     if (lists->anchor_positions == NULL || lists->anchor_tasks == NULL ||
         lists->anchor_earliest == NULL || lists->anchor_flags == NULL ||
         lists->reserved_positions == NULL || lists->write_boundaries == NULL ||
@@ -318,7 +318,7 @@ static ShadowSpillStatus build_alias_lists(
      * first boundary, before anything accesses it. */
     for (uint32_t alias = 0U; alias < aliases; ++alias) {
         if (program->alias_size_bytes[alias] != 0U &&
-            prepared->initial_location[alias] == SHADOWSPILL_MEMORY_DEVICE) {
+            prepared->initial_location[alias] == LOCALMOTION_MEMORY_DEVICE) {
             record_anchor(&build, alias, 0U, UINT32_MAX, 0U);
         }
     }
@@ -338,7 +338,7 @@ static ShadowSpillStatus build_alias_lists(
             if (prepared->first_input_task[alias] == UINT32_MAX) {
                 prepared->first_input_task[alias] = task;
             }
-            record_anchor(&build, alias, task, task, SHADOWSPILL_ANCHOR_INPUT);
+            record_anchor(&build, alias, task, task, LOCALMOTION_ANCHOR_INPUT);
         }
         for (uint32_t index = mutation_start; index < mutation_end; ++index) {
             const uint32_t alias = program->mutation_aliases[index];
@@ -354,7 +354,7 @@ static ShadowSpillStatus build_alias_lists(
             if (program->alias_size_bytes[alias] == 0U) {
                 continue;
             }
-            record_anchor(&build, alias, task + 1U, task, SHADOWSPILL_ANCHOR_PRODUCED);
+            record_anchor(&build, alias, task + 1U, task, LOCALMOTION_ANCHOR_PRODUCED);
             record_write(&build, alias, task + 1U);
             prepared->produced[alias] = 1U;
             if (!contains_alias(program->input_aliases, input_start, input_end,
@@ -369,7 +369,7 @@ static ShadowSpillStatus build_alias_lists(
      * last boundary, after everything. */
     for (uint32_t alias = 0U; alias < aliases; ++alias) {
         if (program->alias_size_bytes[alias] != 0U &&
-            prepared->final_location[alias] == SHADOWSPILL_MEMORY_DEVICE) {
+            prepared->final_location[alias] == LOCALMOTION_MEMORY_DEVICE) {
             record_anchor(&build, alias, tasks, UINT32_MAX, 0U);
         }
     }
@@ -393,7 +393,7 @@ static ShadowSpillStatus build_alias_lists(
         pack_list(lists->write_offsets, build.write_cursor, aliases,
                   write_arrays, write_sizes, 1U);
     }
-    status = SHADOWSPILL_STATUS_OK;
+    status = LOCALMOTION_STATUS_OK;
 done:
     free(build.anchor_cursor);
     free(build.reserved_cursor);
@@ -401,8 +401,8 @@ done:
     return status;
 }
 
-ShadowSpillStatus shadowspill_problem_derive_task_facts(
-    const ShadowSpillSimulationProgram *program,
+LocalMotionStatus localmotion_problem_derive_task_facts(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 ) {
     uint32_t boundary_count = program->task_count + 1U;
@@ -418,7 +418,7 @@ ShadowSpillStatus shadowspill_problem_derive_task_facts(
                           program->alias_count) ||
         !aliases_in_range(program->mutation_aliases, program->mutation_count,
                           program->alias_count)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
 
     for (uint32_t device = 0U; device < program->device_count; ++device) {
@@ -429,8 +429,8 @@ ShadowSpillStatus shadowspill_problem_derive_task_facts(
     for (uint32_t task = 0U; task < program->task_count; ++task) {
         uint32_t device = program->task_device[task];
         if (device >= program->device_count ||
-            shadowspill_problem_add_u64(ideal_end, program->task_runtime_ns[task], &ideal_end) != 0) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            localmotion_problem_add_u64(ideal_end, program->task_runtime_ns[task], &ideal_end) != 0) {
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         prepared->task_ideal_end_ns[task] = ideal_end;
         prepared->boundary_capacity_bytes[
@@ -440,8 +440,8 @@ ShadowSpillStatus shadowspill_problem_derive_task_facts(
     return build_alias_lists(program, prepared);
 }
 
-ShadowSpillStatus shadowspill_problem_finalize_boundary_capacities(
-    const ShadowSpillSimulationProgram *program,
+LocalMotionStatus localmotion_problem_finalize_boundary_capacities(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 ) {
     const uint32_t boundary_count = program->task_count + 1U;
@@ -454,53 +454,53 @@ ShadowSpillStatus shadowspill_problem_finalize_boundary_capacities(
                 prepared->boundary_capacity_bytes[position];
             if (workspace > capacity) {
                 prepared->failure_kind =
-                    SHADOWSPILL_PRESSUREFIT_PREFLIGHT_WORKSPACE_CAPACITY;
+                    LOCALMOTION_PRESSUREFIT_PREFLIGHT_WORKSPACE_CAPACITY;
                 prepared->error_device = device;
                 prepared->error_boundary = (int32_t)boundary;
                 prepared->failure_required_bytes = workspace;
                 prepared->failure_capacity_bytes = capacity;
-                return SHADOWSPILL_STATUS_ANALYTIC_INFEASIBLE;
+                return LOCALMOTION_STATUS_ANALYTIC_INFEASIBLE;
             }
             prepared->boundary_capacity_bytes[position] = capacity - workspace;
         }
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_problem_finalize_alias_facts(
-    const ShadowSpillSimulationProgram *program,
+LocalMotionStatus localmotion_problem_finalize_alias_facts(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 ) {
     for (uint32_t alias = 0U; alias < program->alias_count; ++alias) {
         uint32_t device = program->alias_device[alias];
         if (device >= program->device_count ||
-            shadowspill_transfer_duration_ns(
-                program, alias, SHADOWSPILL_TRANSFER_FETCH,
+            localmotion_transfer_duration_ns(
+                program, alias, LOCALMOTION_TRANSFER_FETCH,
                 (program->devices[device].fetch_solo_bandwidth_bytes_per_second > program->devices[device].fetch_concurrent_bandwidth_bytes_per_second
                     ? program->devices[device].fetch_solo_bandwidth_bytes_per_second
                     : program->devices[device].fetch_concurrent_bandwidth_bytes_per_second),
                 &prepared->fetch_runtime_ns[alias]
             ) != 0 ||
-            shadowspill_transfer_duration_ns(
-                program, alias, SHADOWSPILL_TRANSFER_EVICT,
+            localmotion_transfer_duration_ns(
+                program, alias, LOCALMOTION_TRANSFER_EVICT,
                 (program->devices[device].evict_solo_bandwidth_bytes_per_second > program->devices[device].evict_concurrent_bandwidth_bytes_per_second
                     ? program->devices[device].evict_solo_bandwidth_bytes_per_second
                     : program->devices[device].evict_concurrent_bandwidth_bytes_per_second),
                 &prepared->evict_runtime_ns[alias]
             ) != 0) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         if (prepared->seen_input[alias] != 0U &&
             prepared->first_input_task[alias] == 0U &&
             prepared->produced[alias] == 0U &&
             program->alias_size_bytes[alias] != 0U &&
-            prepared->initial_location[alias] != SHADOWSPILL_MEMORY_DEVICE) {
+            prepared->initial_location[alias] != LOCALMOTION_MEMORY_DEVICE) {
             prepared->failure_kind =
-                SHADOWSPILL_PRESSUREFIT_PREFLIGHT_MISSING_INITIAL_RESIDENCY;
+                LOCALMOTION_PRESSUREFIT_PREFLIGHT_MISSING_INITIAL_RESIDENCY;
             prepared->error_alias = alias;
             prepared->error_boundary = 0;
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }

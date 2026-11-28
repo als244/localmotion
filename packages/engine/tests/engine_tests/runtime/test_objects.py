@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from shadowspill.runtime import ObjectRef
+from localmotion.runtime import ObjectRef
 
 
 class _Owner:

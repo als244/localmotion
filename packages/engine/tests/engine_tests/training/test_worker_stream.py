@@ -12,12 +12,12 @@ import pytest
 
 from engine_tests.server.test_artifacts import store
 from engine_tests.training.test_worker_loop import SCOPE, Fragmented, call
-from shadowspill.orchestration.launch.publication import OutputSpec
-from shadowspill.training.worker.binary import WorkerStream, receive_stream
-from shadowspill.training.worker.channel import _write, read_message, write_message
-from shadowspill.training.worker.connection import WorkerConnection
-from shadowspill.training.worker.protocol import WorkerReply, ticket
-from shadowspill_client.protocol.codec import ProtocolError
+from localmotion.orchestration.launch.publication import OutputSpec
+from localmotion.training.worker.binary import WorkerStream, receive_stream
+from localmotion.training.worker.channel import _write, read_message, write_message
+from localmotion.training.worker.connection import WorkerConnection
+from localmotion.training.worker.protocol import WorkerReply, ticket
+from localmotion_client.protocol.codec import ProtocolError
 
 SIZE = (5 << 16) + 17
 

@@ -13,8 +13,8 @@ from engine_tests.integration.pytorch.runtime_helpers import (
     begin_task,
     two_pool_topology,
 )
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.runtime.abi import (
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.runtime.abi import (
     AdapterCapabilities,
     AdapterStatistics,
     Allocation,
@@ -27,12 +27,12 @@ from shadowspill.runtime.abi import (
     TaskDescription,
     runtime_library,
 )
-from shadowspill.runtime.bootstrap import install_runtime
+from localmotion.runtime.bootstrap import install_runtime
 
 
 def _runtime_handle(library: object) -> int:
     handle = ctypes.c_size_t()
-    status = int(library.shadowspill_pytorch_runtime_handle(ctypes.byref(handle)))
+    status = int(library.localmotion_pytorch_runtime_handle(ctypes.byref(handle)))
     if status != 0 or handle.value == 0:
         raise AssertionError(f"runtime handle unavailable (status {status})")
     return int(handle.value)
@@ -48,7 +48,7 @@ def _plan_description(library: object) -> PlanDescription:
 
     plan_id = ctypes.c_uint64()
     status = int(
-        runtime_library().shadowspill_runtime_next_plan_id(
+        runtime_library().localmotion_runtime_next_plan_id(
             _runtime_handle(library), ctypes.byref(plan_id)
         )
     )
@@ -65,14 +65,14 @@ def _plan_description(library: object) -> PlanDescription:
 
 def _wait_idle(library: object) -> int:
     return int(
-        runtime_library().shadowspill_runtime_wait_idle(_runtime_handle(library))
+        runtime_library().localmotion_runtime_wait_idle(_runtime_handle(library))
     )
 
 
 def _create_plan(library: object) -> int:
     handle = ctypes.c_size_t()
     status = int(
-        runtime_library().shadowspill_plan_create(
+        runtime_library().localmotion_plan_create(
             _runtime_handle(library),
             ctypes.byref(_plan_description(library)),
             ctypes.byref(handle),
@@ -86,7 +86,7 @@ def _create_plan(library: object) -> int:
 def _bind_plan_object(library: object, plan: int, object_id: int) -> None:
     handle = ctypes.c_size_t()
     status = int(
-        runtime_library().shadowspill_object_handle_acquire(
+        runtime_library().localmotion_object_handle_acquire(
             _runtime_handle(library), object_id, ctypes.byref(handle)
         )
     )
@@ -94,14 +94,14 @@ def _bind_plan_object(library: object, plan: int, object_id: int) -> None:
         raise AssertionError(f"object handle acquisition failed with status {status}")
     try:
         status = int(
-            runtime_library().shadowspill_plan_bind_object(
+            runtime_library().localmotion_plan_bind_object(
                 plan, object_id, handle.value, 0
             )
         )
         if status != 0:
             raise AssertionError(f"plan object binding failed with status {status}")
     finally:
-        runtime_library().shadowspill_object_handle_release(handle.value)
+        runtime_library().localmotion_object_handle_release(handle.value)
 
 
 def _publish_initial(
@@ -114,7 +114,7 @@ def _publish_initial(
 ) -> ObjectBinding:
     if not already_registered:
         status = int(
-            runtime_library().shadowspill_register_object(
+            runtime_library().localmotion_register_object(
                 _runtime_handle(library),
                 ctypes.byref(
                     ObjectDescription(
@@ -131,7 +131,7 @@ def _publish_initial(
     _bind_plan_object(library, plan, object_id)
     binding = ObjectBinding()
     status = int(
-        runtime_library().shadowspill_plan_publish_initial_allocation(
+        runtime_library().localmotion_plan_publish_initial_allocation(
             plan, object_id, tensor.data_ptr(), ctypes.byref(binding)
         )
     )
@@ -151,7 +151,7 @@ def _submit_actions(
     # boundaries.
     handle = _admit_task(library, plan, batch_id, (), actions)
     begin_task(library, handle, batch_id, stream, expected_bindings=0)
-    status = int(library.shadowspill_pytorch_after_task_handle(handle, stream))
+    status = int(library.localmotion_pytorch_after_task_handle(handle, stream))
     if status != 0:
         raise AssertionError(f"action submission failed with status {status}")
 
@@ -178,7 +178,7 @@ def _admit_task(
     )
     handle = ctypes.c_size_t()
     status = int(
-        runtime_library().shadowspill_plan_admit_task(
+        runtime_library().localmotion_plan_admit_task(
             plan, ctypes.byref(description), ctypes.byref(handle)
         )
     )
@@ -201,7 +201,7 @@ def main() -> int:
         worker_poll_nanoseconds=10_000,
     )
     capabilities = AdapterCapabilities()
-    installed.library.shadowspill_pytorch_adapter_capabilities(
+    installed.library.localmotion_pytorch_adapter_capabilities(
         ctypes.byref(capabilities)
     )
     if capabilities.storage_rebinding != 1:
@@ -221,7 +221,7 @@ def main() -> int:
     del source
     gc.collect()
     before_replacement = AdapterStatistics()
-    installed.library.shadowspill_pytorch_allocator_statistics(
+    installed.library.localmotion_pytorch_allocator_statistics(
         ctypes.byref(before_replacement)
     )
     stream_complete_before = stream.query()
@@ -230,7 +230,7 @@ def main() -> int:
     replacement = torch.empty((1024, 1024), device="cuda", dtype=torch.float32)
     if replacement.data_ptr() == source_pointer:
         debug = AdapterStatistics()
-        installed.library.shadowspill_pytorch_allocator_statistics(ctypes.byref(debug))
+        installed.library.localmotion_pytorch_allocator_statistics(ctypes.byref(debug))
         raise AssertionError(
             "allocator reused storage before its recorded stream: "
             f"before_complete={stream_complete_before} "
@@ -259,7 +259,7 @@ def main() -> int:
         raise AssertionError("allocator did not become idle")
     statistics = AdapterStatistics()
     if (
-        int(library.shadowspill_pytorch_allocator_statistics(ctypes.byref(statistics)))
+        int(library.localmotion_pytorch_allocator_statistics(ctypes.byref(statistics)))
         != 0
     ):
         raise AssertionError("statistics query failed")
@@ -301,7 +301,7 @@ def main() -> int:
     if binding.pointer != address:
         raise AssertionError("ordinary PyTorch allocation publication failed")
     try:
-        torch.ops.shadowspill._acquire_storages(
+        torch.ops.localmotion._acquire_storages(
             [parameter, parameter], [address, address + 256]
         )
     except RuntimeError:
@@ -310,13 +310,13 @@ def main() -> int:
         raise AssertionError("storage acquisition accepted a stale address")
     if parameter.data_ptr() != address:
         raise AssertionError("failed storage acquisition partially mutated storage")
-    torch.ops.shadowspill._acquire_storages([parameter], [address])
+    torch.ops.localmotion._acquire_storages([parameter], [address])
 
     compute_stream = torch.cuda.current_stream().cuda_stream
     torch.cuda._sleep(100_000_000)
     evict = (RuntimeAction * 1)(RuntimeAction(object_id=binding.object_id, kind=1))
     _submit_actions(library, plan, 100, compute_stream, tuple(evict))
-    torch.ops.shadowspill._dematerialize_storages([parameter])
+    torch.ops.localmotion._dematerialize_storages([parameter])
     if parameter.data_ptr() != 0 or view.data_ptr() != 0:
         raise AssertionError("alias storage was not dematerialized together")
     if _wait_idle(library) != 0:
@@ -324,7 +324,7 @@ def main() -> int:
     snapshot = ObjectSnapshot()
     if (
         int(
-            runtime_library().shadowspill_object_snapshot(
+            runtime_library().localmotion_object_snapshot(
                 _runtime_handle(library),
                 binding.object_id,
                 ctypes.byref(snapshot),
@@ -359,7 +359,7 @@ def main() -> int:
         raise AssertionError("fetch did not lease a different slab range")
     if rebound[0].generation == binding.generation:
         raise AssertionError("fetch did not advance the allocation generation")
-    torch.ops.shadowspill._acquire_storages([parameter], [rebound[0].pointer])
+    torch.ops.localmotion._acquire_storages([parameter], [rebound[0].pointer])
     if id(parameter) != parameter_identity:
         raise AssertionError("Parameter identity changed during storage rebinding")
     if parameter.untyped_storage()._cdata != storage_identity:
@@ -370,11 +370,11 @@ def main() -> int:
 
     torch.cuda._sleep(100_000_000)
     status = int(
-        library.shadowspill_pytorch_after_task_handle(consumer, compute_stream)
+        library.localmotion_pytorch_after_task_handle(consumer, compute_stream)
     )
     if status != 0:
         raise AssertionError(f"release submission failed with status {status}")
-    torch.ops.shadowspill._dematerialize_storages([parameter])
+    torch.ops.localmotion._dematerialize_storages([parameter])
     if _wait_idle(library) != 0:
         raise AssertionError("planned release did not complete")
     del blocker, view, parameter
@@ -384,7 +384,7 @@ def main() -> int:
     final_statistics = AdapterStatistics()
     if (
         int(
-            library.shadowspill_pytorch_allocator_statistics(
+            library.localmotion_pytorch_allocator_statistics(
                 ctypes.byref(final_statistics)
             )
         )
@@ -412,13 +412,13 @@ def main() -> int:
         initially_resident=1,
     )
     status = int(
-        runtime_library().shadowspill_register_object(
+        runtime_library().localmotion_register_object(
             _runtime_handle(library), ctypes.byref(spill_object)
         )
     )
     if status == 0:
         status = int(
-            runtime_library().shadowspill_write_object(
+            runtime_library().localmotion_write_object(
                 _runtime_handle(library),
                 3001,
                 1,
@@ -432,7 +432,7 @@ def main() -> int:
     _publish_initial(library, plan, spill_tensor, 3001, already_registered=True)
     spill_release = (RuntimeAction * 1)(RuntimeAction(object_id=3001, kind=0))
     _submit_actions(library, plan, 300, compute_stream, tuple(spill_release))
-    torch.ops.shadowspill._dematerialize_storages([spill_tensor])
+    torch.ops.localmotion._dematerialize_storages([spill_tensor])
     if _wait_idle(library) != 0:
         raise AssertionError("host placeholder release did not drain")
     spill_fetch = (RuntimeAction * 1)(RuntimeAction(object_id=3001, kind=2))
@@ -445,18 +445,18 @@ def main() -> int:
         compute_stream,
         expected_bindings=1,
     )
-    torch.ops.shadowspill._acquire_storages([spill_tensor], [spill_rebound[0].pointer])
+    torch.ops.localmotion._acquire_storages([spill_tensor], [spill_rebound[0].pointer])
     torch.testing.assert_close(spill_tensor.cpu(), spill_source)
     if (
         int(
-            library.shadowspill_pytorch_after_task_handle(
+            library.localmotion_pytorch_after_task_handle(
                 spill_consumer, compute_stream
             )
         )
         != 0
     ):
         raise AssertionError("direct host final release failed")
-    torch.ops.shadowspill._dematerialize_storages([spill_tensor])
+    torch.ops.localmotion._dematerialize_storages([spill_tensor])
     if _wait_idle(library) != 0:
         raise AssertionError("direct host final release did not drain")
 
@@ -466,7 +466,7 @@ def main() -> int:
     caller_handle = ctypes.c_size_t()
     if (
         int(
-            runtime_library().shadowspill_plan_admit_object_acquisition(
+            runtime_library().localmotion_plan_admit_object_acquisition(
                 plan, caller_ids, 1, ctypes.byref(caller_handle)
             )
         )
@@ -477,7 +477,7 @@ def main() -> int:
     caller_acquired = (ObjectBinding * 1)()
     if (
         int(
-            runtime_library().shadowspill_acquire_objects_handle(
+            runtime_library().localmotion_acquire_objects_handle(
                 _runtime_handle(library),
                 caller_handle.value,
                 torch.cuda.current_stream().cuda_stream,
@@ -493,7 +493,7 @@ def main() -> int:
     caller_allocation = Allocation()
     if (
         int(
-            library.shadowspill_pytorch_transfer_acquired_object_to_caller(
+            library.localmotion_pytorch_transfer_acquired_object_to_caller(
                 caller_handle.value,
                 0,
                 torch.cuda.current_stream().cuda_stream,
@@ -514,7 +514,7 @@ def main() -> int:
         raise AssertionError("caller-owned output did not free normally")
 
     physical = PhysicalMemory()
-    if int(library.shadowspill_pytorch_physical_memory(ctypes.byref(physical))) != 0:
+    if int(library.localmotion_pytorch_physical_memory(ctypes.byref(physical))) != 0:
         raise AssertionError("physical memory query failed")
     if physical.process_bytes > installed.admission.device_budget_bytes:
         raise AssertionError("process exceeded the physical device cap")
@@ -522,7 +522,7 @@ def main() -> int:
         raise AssertionError("physical ledger does not include the complete slab")
     if (
         int(
-            library.shadowspill_pytorch_seal_physical_budget(
+            library.localmotion_pytorch_seal_physical_budget(
                 installed.admission.external_headroom_bytes,
                 64,
             )
@@ -530,12 +530,12 @@ def main() -> int:
         != 0
     ):
         raise AssertionError("physical budget seal failed")
-    if int(library.shadowspill_pytorch_check_physical_budget()) != 0:
+    if int(library.localmotion_pytorch_check_physical_budget()) != 0:
         raise AssertionError("sealed physical budget check failed")
     sealed_statistics = AdapterStatistics()
     if (
         int(
-            library.shadowspill_pytorch_allocator_statistics(
+            library.localmotion_pytorch_allocator_statistics(
                 ctypes.byref(sealed_statistics)
             )
         )
@@ -544,12 +544,12 @@ def main() -> int:
         raise AssertionError("sealed statistics query failed")
     if sealed_statistics.physical_budget_sealed != 1:
         raise AssertionError("adapter did not retain the physical seal")
-    if int(runtime_library().shadowspill_plan_clear_tasks(plan)) != 0:
+    if int(runtime_library().localmotion_plan_clear_tasks(plan)) != 0:
         raise AssertionError("execution-plan clear failed after physical sealing")
     cleared_statistics = AdapterStatistics()
     if (
         int(
-            library.shadowspill_pytorch_allocator_statistics(
+            library.localmotion_pytorch_allocator_statistics(
                 ctypes.byref(cleared_statistics)
             )
         )
@@ -565,9 +565,9 @@ def main() -> int:
         > installed.admission.device_budget_bytes
     ):
         raise AssertionError("physical peak exceeded the device cap")
-    if int(runtime_library().shadowspill_plan_close(plan)) != 0:
+    if int(runtime_library().localmotion_plan_close(plan)) != 0:
         raise AssertionError("plan close failed")
-    runtime_library().shadowspill_plan_destroy(plan)
+    runtime_library().localmotion_plan_destroy(plan)
     return 0
 
 

@@ -7,8 +7,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client import Datum, Model
-from shadowspill_client.protocol.codec import (
+from localmotion_client import Datum, Model
+from localmotion_client.protocol.codec import (
     MAX_METADATA_NODES,
     ProtocolError,
     RecordCodec,
@@ -16,12 +16,12 @@ from shadowspill_client.protocol.codec import (
     digest,
     encode,
 )
-from shadowspill_client.protocol.requests import (
+from localmotion_client.protocol.requests import (
     ArtifactRef,
     OperationRequest,
     RequestIdentity,
 )
-from shadowspill_client.protocol.results import (
+from localmotion_client.protocol.results import (
     Acceptance,
     Accumulation,
     ArtifactIssue,

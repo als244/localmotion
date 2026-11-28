@@ -16,12 +16,12 @@ def compilation_finished(**event):
 
 triton.knobs.compilation.listener = compilation_finished
 forbid_preparation()
-from shadowspill import Executor, Plan  # noqa: E402
-from shadowspill.training.observations import to_host  # noqa: E402
+from localmotion import Executor, Plan  # noqa: E402
+from localmotion.training.observations import to_host  # noqa: E402
 
 root = Path(sys.argv[1])
 plans = {
-    name: Plan.load(root / f"{name}.ssp") for name in ("count", "single", "repeated")
+    name: Plan.load(root / f"{name}.lmp") for name in ("count", "single", "repeated")
 }
 oracle = torch.load(root / "oracle.pt", weights_only=True)
 

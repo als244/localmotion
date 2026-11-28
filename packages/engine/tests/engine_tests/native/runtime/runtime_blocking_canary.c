@@ -5,23 +5,23 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include <shadowspill/backend_mock.h>
-#include <shadowspill/runtime.h>
+#include <localmotion/backend_mock.h>
+#include <localmotion/runtime.h>
 
 #include "runtime_test.h"
 
 #include "internal.h"
 
 typedef struct AllocationRequest {
-    ShadowSpillRuntime *runtime;
-    ShadowSpillBackendStream stream;
-    ShadowSpillStatus status;
-    ShadowSpillAllocation allocation;
+    LocalMotionRuntime *runtime;
+    LocalMotionBackendStream stream;
+    LocalMotionStatus status;
+    LocalMotionAllocation allocation;
 } AllocationRequest;
 
 static void *allocate_from_thread(void *pointer) {
     AllocationRequest *request = pointer;
-    request->status = shadowspill_memory_pool_allocate(request->runtime, 0U,
+    request->status = localmotion_memory_pool_allocate(request->runtime, 0U,
         128U,
         1U,
         request->stream,
@@ -31,38 +31,38 @@ static void *allocate_from_thread(void *pointer) {
 }
 
 static int a_blocked_allocator_resumes_when_the_free_lands(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {
         .event_delay_nanoseconds = 2000000U,
     };
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 128U, 1U, 1U, 10000U, &topology
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 128U, 1U, 1U, 10000U, &topology
     );
-    if (shadowspill_runtime_create(&topology.runtime, &runtime) !=
-        SHADOWSPILL_STATUS_OK) {
+    if (localmotion_runtime_create(&topology.runtime, &runtime) !=
+        LOCALMOTION_STATUS_OK) {
         return -1;
     }
-    ShadowSpillBackendStream first_stream = 0U;
-    ShadowSpillBackendStream second_stream = 0U;
-    ShadowSpillAllocation first = {0};
+    LocalMotionBackendStream first_stream = 0U;
+    LocalMotionBackendStream second_stream = 0U;
+    LocalMotionAllocation first = {0};
     if (mock.create_stream(mock.state, &first_stream) != 0 ||
         mock.create_stream(mock.state, &second_stream) != 0 ||
-        shadowspill_memory_pool_allocate(runtime, 0U, 128U, 1U, first_stream, &first) !=
-            SHADOWSPILL_STATUS_OK ||
-        shadowspill_memory_pool_record_stream(runtime, 0U, first.allocation_id, second_stream
-        ) != SHADOWSPILL_STATUS_OK ||
-        shadowspill_memory_pool_free(runtime, 0U, first.allocation_id, first_stream) !=
-            SHADOWSPILL_STATUS_OK) {
+        localmotion_memory_pool_allocate(runtime, 0U, 128U, 1U, first_stream, &first) !=
+            LOCALMOTION_STATUS_OK ||
+        localmotion_memory_pool_record_stream(runtime, 0U, first.allocation_id, second_stream
+        ) != LOCALMOTION_STATUS_OK ||
+        localmotion_memory_pool_free(runtime, 0U, first.allocation_id, first_stream) !=
+            LOCALMOTION_STATUS_OK) {
         return -1;
     }
     AllocationRequest request = {
         .runtime = runtime,
         .stream = first_stream,
-        .status = SHADOWSPILL_STATUS_INVALID_STATE,
+        .status = LOCALMOTION_STATUS_INVALID_STATE,
     };
     pthread_t thread;
     const int create_status = pthread_create(
@@ -70,23 +70,23 @@ static int a_blocked_allocator_resumes_when_the_free_lands(void) {
     );
     const int join_status = create_status == 0
         ? pthread_join(thread, NULL) : -1;
-    const ShadowSpillStatus free_status =
-        request.status == SHADOWSPILL_STATUS_OK
-        ? shadowspill_memory_pool_free(
+    const LocalMotionStatus free_status =
+        request.status == LOCALMOTION_STATUS_OK
+        ? localmotion_memory_pool_free(
               runtime,
               0U,
               request.allocation.allocation_id,
               first_stream
           )
         : request.status;
-    const ShadowSpillStatus wait_status =
-        free_status == SHADOWSPILL_STATUS_OK
-        ? shadowspill_runtime_wait_idle(runtime) : free_status;
+    const LocalMotionStatus wait_status =
+        free_status == LOCALMOTION_STATUS_OK
+        ? localmotion_runtime_wait_idle(runtime) : free_status;
     if (create_status != 0 || join_status != 0 ||
-        request.status != SHADOWSPILL_STATUS_OK ||
+        request.status != LOCALMOTION_STATUS_OK ||
         request.allocation.pointer == NULL ||
-        free_status != SHADOWSPILL_STATUS_OK ||
-        wait_status != SHADOWSPILL_STATUS_OK) {
+        free_status != LOCALMOTION_STATUS_OK ||
+        wait_status != LOCALMOTION_STATUS_OK) {
         fprintf(
             stderr,
             "blocking statuses: create=%d join=%d allocate=%u pointer=%p "
@@ -100,34 +100,34 @@ static int a_blocked_allocator_resumes_when_the_free_lands(void) {
         );
         return -1;
     }
-    ShadowSpillTestStatistics statistics = {0};
-    if (shadowspill_test_statistics(runtime, &statistics) !=
-            SHADOWSPILL_STATUS_OK ||
+    LocalMotionTestStatistics statistics = {0};
+    if (localmotion_test_statistics(runtime, &statistics) !=
+            LOCALMOTION_STATUS_OK ||
         statistics.execution.free_bytes != 128U ||
         statistics.execution.largest_free_range_bytes != 128U) {
         return -1;
     }
-    if (shadowspill_runtime_close(runtime) != SHADOWSPILL_STATUS_OK ||
+    if (localmotion_runtime_close(runtime) != LOCALMOTION_STATUS_OK ||
         mock.destroy_stream(mock.state, first_stream) != 0 ||
         mock.destroy_stream(mock.state, second_stream) != 0) {
         return -1;
     }
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return 0;
 }
 
 typedef struct DrainingRequest {
-    ShadowSpillRuntime *runtime;
-    ShadowSpillBackendStream stream;
-    ShadowSpillStatus status;
-    ShadowSpillAllocation allocation;
+    LocalMotionRuntime *runtime;
+    LocalMotionBackendStream stream;
+    LocalMotionStatus status;
+    LocalMotionAllocation allocation;
     atomic_int finished;
 } DrainingRequest;
 
 static void *allocate_into_a_full_pool(void *pointer) {
     DrainingRequest *request = pointer;
-    request->status = shadowspill_memory_pool_allocate(
+    request->status = localmotion_memory_pool_allocate(
         request->runtime, 0U, 128U, 1U, request->stream, &request->allocation
     );
     atomic_store_explicit(&request->finished, 1, memory_order_release);
@@ -152,26 +152,26 @@ static void *allocate_into_a_full_pool(void *pointer) {
  * apart.
  */
 static int a_wait_ends_when_its_release_source_drains(void) {
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {
         .event_delay_nanoseconds = 2000000U,
     };
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         return -1;
     }
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillMockRuntimeTopology topology;
-    shadowspill_mock_runtime_topology(&mock, 128U, 1U, 1U, 10000U, &topology);
-    if (shadowspill_runtime_create(&topology.runtime, &runtime) !=
-        SHADOWSPILL_STATUS_OK) {
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionMockRuntimeTopology topology;
+    localmotion_mock_runtime_topology(&mock, 128U, 1U, 1U, 10000U, &topology);
+    if (localmotion_runtime_create(&topology.runtime, &runtime) !=
+        LOCALMOTION_STATUS_OK) {
         return -1;
     }
-    ShadowSpillBackendStream stream = 0U;
-    ShadowSpillAllocation held = {0};
+    LocalMotionBackendStream stream = 0U;
+    LocalMotionAllocation held = {0};
     if (mock.create_stream(mock.state, &stream) != 0 ||
-        shadowspill_memory_pool_allocate(
+        localmotion_memory_pool_allocate(
             runtime, 0U, 128U, 1U, stream, &held
-        ) != SHADOWSPILL_STATUS_OK) {
+        ) != LOCALMOTION_STATUS_OK) {
         return -1;
     }
     /* The pool by index: its release accounting is what a waiting allocator
@@ -179,7 +179,7 @@ static int a_wait_ends_when_its_release_source_drains(void) {
     if (runtime->pools == NULL || runtime->pool_count == 0U) {
         return -1;
     }
-    ShadowSpillMemoryPool *pool = &runtime->pools[0];
+    LocalMotionMemoryPool *pool = &runtime->pools[0];
     /* Something is on its way, so the next request waits rather than giving
        up. Nothing will free a range, which is the case that hung. */
     (void)atomic_fetch_add_explicit(
@@ -189,7 +189,7 @@ static int a_wait_ends_when_its_release_source_drains(void) {
     DrainingRequest request = {
         .runtime = runtime,
         .stream = stream,
-        .status = SHADOWSPILL_STATUS_INVALID_STATE,
+        .status = LOCALMOTION_STATUS_INVALID_STATE,
     };
     atomic_init(&request.finished, 0);
     pthread_t thread;
@@ -239,22 +239,22 @@ static int a_wait_ends_when_its_release_source_drains(void) {
         return -1;
     }
     if (!reached_the_wait ||
-        request.status != SHADOWSPILL_STATUS_NO_PROGRESS) {
+        request.status != LOCALMOTION_STATUS_NO_PROGRESS) {
         fprintf(
             stderr,
             "draining release source: reached_wait=%d status=%u "
             "(expected NO_PROGRESS=%u)\n",
             reached_the_wait,
             (unsigned)request.status,
-            (unsigned)SHADOWSPILL_STATUS_NO_PROGRESS
+            (unsigned)LOCALMOTION_STATUS_NO_PROGRESS
         );
         return -1;
     }
-    (void)shadowspill_memory_pool_free(runtime, 0U, held.allocation_id, stream);
-    (void)shadowspill_runtime_close(runtime);
+    (void)localmotion_memory_pool_free(runtime, 0U, held.allocation_id, stream);
+    (void)localmotion_runtime_close(runtime);
     (void)mock.destroy_stream(mock.state, stream);
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_backend_destroy(&mock);
+    localmotion_runtime_destroy(runtime);
+    localmotion_backend_destroy(&mock);
     return 0;
 }
 

@@ -22,7 +22,7 @@ class Clock:
 
 
 class TimingLibrary:
-    """The timing entry points of `shadowspill.runtime.abi.runtime_library()`."""
+    """The timing entry points of `localmotion.runtime.abi.runtime_library()`."""
 
     def __init__(self, clock: Clock | None = None, *, tick_ms: float = 0.0) -> None:
         self.clock = clock if clock is not None else Clock()
@@ -40,33 +40,33 @@ class TimingLibrary:
     def pending(self, marker: int) -> None:
         self._recorded.pop(marker, None)
 
-    def shadowspill_timing_marker_create(self, runtime_handle: Any, out: Any) -> int:
+    def localmotion_timing_marker_create(self, runtime_handle: Any, out: Any) -> int:
         del runtime_handle
         out._obj.value = self._next_marker
         self._next_marker += 1
         return 0
 
-    def shadowspill_timing_marker_record(self, marker: Any, stream: Any) -> int:
+    def localmotion_timing_marker_record(self, marker: Any, stream: Any) -> int:
         del stream
         self.clock.advance(self.tick_ms)
         self._recorded[int(marker.value)] = self.clock.now_ms
         return 0
 
-    def shadowspill_timing_marker_query(self, marker: Any, reached: Any) -> int:
+    def localmotion_timing_marker_query(self, marker: Any, reached: Any) -> int:
         reached._obj.value = 1 if int(marker.value) in self._recorded else 0
         return 0
 
-    def shadowspill_timing_marker_wait(self, marker: Any) -> int:
+    def localmotion_timing_marker_wait(self, marker: Any) -> int:
         del marker
         self.waits += 1
         return 0
 
-    def shadowspill_timing_stream_wait(self, runtime_handle: Any, stream: Any) -> int:
+    def localmotion_timing_stream_wait(self, runtime_handle: Any, stream: Any) -> int:
         del runtime_handle, stream
         self.stream_waits += 1
         return 0
 
-    def shadowspill_timing_elapsed(
+    def localmotion_timing_elapsed(
         self, earlier: Any, later: Any, reached: Any, nanoseconds: Any
     ) -> int:
         first = self._recorded.get(int(earlier.value))
@@ -78,7 +78,7 @@ class TimingLibrary:
         nanoseconds._obj.value = max(0, round((second - first) * 1e6))
         return 0
 
-    def shadowspill_timing_marker_release(self, marker: Any) -> None:
+    def localmotion_timing_marker_release(self, marker: Any) -> None:
         self.released.append(int(marker.value))
         self._recorded.pop(int(marker.value), None)
 
@@ -86,7 +86,7 @@ class TimingLibrary:
 def install(monkeypatch: Any, library: TimingLibrary) -> TimingLibrary:
     """Answer every `Marker` call from ``library`` for the duration of a test."""
 
-    monkeypatch.setattr("shadowspill.runtime.timing.runtime_library", lambda: library)
+    monkeypatch.setattr("localmotion.runtime.timing.runtime_library", lambda: library)
     return library
 
 

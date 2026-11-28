@@ -9,42 +9,42 @@ from engine_tests.planning.memory_search._examples import (
     exact_capacity_program,
     exact_capacity_residency,
 )
-from qualification.reference.python.admission import replay_admission
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
+    LocalMotionProgram,
     MutationSpec,
     ObjectSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.admission.facts import (
+from localmotion.planning.admission.facts import (
     TaskOutputBinding,
     build_admission_facts,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     GenericPlanningOptions,
     TaskAdmissionSpec,
     TaskAllocationStep,
     TaskAllocationStepKind,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.runtime.budget import (
+from localmotion.runtime.budget import (
     _runtime_record_reserve,
 )
-from shadowspill.runtime.plan.envelopes import (
+from localmotion.runtime.plan.envelopes import (
     task_memory_envelope,
 )
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import (
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
-from shadowspill.task.profiles import TaskMeasurement
+from localmotion.task.profiles import TaskMeasurement
+from qualification.reference.python.admission import replay_admission
 
 
 def _selected():  # type: ignore[no-untyped-def]
@@ -154,7 +154,7 @@ def test_admission_facts_preserve_workspace_extent_multiset() -> None:
 
 
 def test_admission_facts_derive_gradient_contribution_extents_from_trace() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec("gradient_a", "cuda_0", 32),
@@ -194,7 +194,7 @@ def test_admission_facts_derive_gradient_contribution_extents_from_trace() -> No
 
 
 def test_admission_uses_charged_bytes_for_replacement_transition() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 4096),),
         objects=(ObjectSpec("state_object", "state", 0, 4096),),

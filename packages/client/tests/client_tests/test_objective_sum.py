@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from shadowspill_client import Objective
+from localmotion_client import Objective
 
 
 @pytest.mark.parametrize(
@@ -13,7 +13,7 @@ from shadowspill_client import Objective
         ({"bad.name": Objective("external/loss@1")}, None),
         ({"loss": Objective("external/loss@1")}, {"other": 1.0}),
         ({"loss": Objective("external/loss@1")}, {"loss": float("nan")}),
-        ({"nested": Objective("shadowspill/sum@1")}, None),
+        ({"nested": Objective("localmotion/sum@1")}, None),
     ],
 )
 def test_invalid_sum_settings(terms, weights):
@@ -30,10 +30,10 @@ def test_sum_roundtrip_remains_framework_and_engine_free():
 import importlib.abc, json, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
-        if fullname.split('.')[0] in {'torch', 'shadowspill', 'shadowspill_workloads'}:
+        if fullname.split('.')[0] in {'torch', 'localmotion', 'localmotion_workloads'}:
             raise AssertionError(fullname)
 sys.meta_path.insert(0, Block())
-from shadowspill_client import Objective
+from localmotion_client import Objective
 value = Objective.sum({
     'main': Objective('external/loss@1'),
     'balance': Objective('external/balance@1'),

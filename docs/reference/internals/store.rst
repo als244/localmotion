@@ -6,18 +6,18 @@ entry keyed by the inputs that affect it. A run says what it may do with each
 of the store's trees as a `StoreMode`, which `StorePolicy` turns into what it
 may read and write.
 
-.. autoclass:: shadowspill.store.ArtifactStore
+.. autoclass:: localmotion.store.ArtifactStore
 
-.. autoclass:: shadowspill.store.StorePolicy
+.. autoclass:: localmotion.store.StorePolicy
 
-.. autotype:: shadowspill.store.policy.StoreMode
+.. autotype:: localmotion.store.policy.StoreMode
 
-.. autodata:: shadowspill.store.policy.STORE_MODES
+.. autodata:: localmotion.store.policy.STORE_MODES
 
-.. autodata:: shadowspill.store.policy.CONTRIBUTE
+.. autodata:: localmotion.store.policy.CONTRIBUTE
 
-.. autoclass:: shadowspill.store.PlanningArtifact
+.. autoclass:: localmotion.store.PlanningArtifact
 
-.. autoclass:: shadowspill.store.ArtifactRecorder
+.. autoclass:: localmotion.store.ArtifactRecorder
 
-.. autofunction:: shadowspill.store.digest_directory
+.. autofunction:: localmotion.store.digest_directory

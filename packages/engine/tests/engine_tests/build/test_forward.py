@@ -10,8 +10,8 @@ from torch import nn
 from torch._inductor.standalone_compile import AOTCompiledArtifact
 from torch.utils._pytree import tree_flatten, tree_unflatten, treespec_loads
 
-from shadowspill import Parallelism, Program
-from shadowspill.build import build_forward
+from localmotion import Parallelism, Program
+from localmotion.build import build_forward
 
 
 class Network(nn.Module):
@@ -85,8 +85,8 @@ def test_meta_build_roundtrips_and_executes_bound_stages(tmp_path):
     ] == [1, 3]
     assert any("layers.0" in task.module_paths for task in program.task_definitions)
     assert all(task.workspace_bytes is None for task in program.task_definitions[1:])
-    program.save(tmp_path / "program.ssp")
-    loaded = Program.load(tmp_path / "program.ssp")
+    program.save(tmp_path / "program.lmp")
+    loaded = Program.load(tmp_path / "program.lmp")
     assert loaded.to_dict() == program.to_dict()
     assert loaded.executables == program.executables
     with pytest.raises(TypeError):
@@ -101,7 +101,7 @@ def test_meta_build_roundtrips_and_executes_bound_stages(tmp_path):
     assert actual[2]["optional"] is None
     script = textwrap.dedent("""
         import importlib, sys, torch, triton
-        from shadowspill import Program
+        from localmotion import Program
         from engine_tests.build.test_forward import Network, replay_for_test
         def forbidden(*args, **kwargs):
             raise AssertionError("restored task attempted compilation")
@@ -125,7 +125,7 @@ def test_meta_build_roundtrips_and_executes_bound_stages(tmp_path):
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             script,
-            str(tmp_path / "program.ssp"),
+            str(tmp_path / "program.lmp"),
         ],
         env={
             **os.environ,
@@ -144,5 +144,5 @@ def test_archive_preserves_opaque_code_without_loading_it(tmp_path):
     from engine_tests.offline._example import program
 
     value = replace(program(), executables={"task": b"opaque executable bytes"})
-    value.save(tmp_path / "program.ssp")
-    assert Program.load(tmp_path / "program.ssp").executables == value.executables
+    value.save(tmp_path / "program.lmp")
+    assert Program.load(tmp_path / "program.lmp").executables == value.executables

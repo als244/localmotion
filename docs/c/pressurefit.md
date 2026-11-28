@@ -1,7 +1,7 @@
 # PressureFit C API
 
-Include `<shadowspill/pressurefit/pressurefit.h>`. PressureFit is the search
-that ships with ShadowSpill: given a `ShadowSpillIndexedProblem` it reduces
+Include `<localmotion/pressurefit/pressurefit.h>`. PressureFit is the search
+that ships with LocalMotion: given a `LocalMotionIndexedProblem` it reduces
 residency, emits the memory actions that follow from what it cut, times the
 result on the simulator, and measures it against exact schedule admission and
 fixed-offset placement — over as many resolved programs as the caller hands it
@@ -26,7 +26,7 @@ omit exposure. The [formulas](../architecture/pressurefit.md#control-2-which-leg
 define both overlap windows and the unclamped signed slack; neither the score
 nor the ranking is a configurable search axis.
 
-`ShadowSpillPressureFitOptions` selects residency strategies, fetch rules,
+`LocalMotionPressureFitOptions` selects residency strategies, fetch rules,
 repair limit, the most capacity a plan
 gives back at a time when its layout does not fit
 (`capacity_refinement_bytes`, zero to give back the whole shortfall; a round
@@ -52,9 +52,9 @@ the explicit policy arrays supplied to it. See the [trace format and reader](../
 
 The two policy axes are supplied as explicit `uint8_t` arrays with counts;
 their product is the candidate count per problem. The residency values use
-`SHADOWSPILL_PRESSUREFIT_RESIDENCY_` followed by `HEADROOM_STALL`,
+`LOCALMOTION_PRESSUREFIT_RESIDENCY_` followed by `HEADROOM_STALL`,
 `HEADROOM_TRANSFER`, `TIGHT_STALL`, or `TIGHT_TRANSFER`. Fetch values use
-`SHADOWSPILL_PRESSUREFIT_FETCH_` followed by `PACKED_FIFO`, `PACKED_FIT`,
+`LOCALMOTION_PRESSUREFIT_FETCH_` followed by `PACKED_FIFO`, `PACKED_FIT`,
 `LATEST_SAFE`, or `DEMAND`.
 
 The four residency strategies combine two independent controls: whether to
@@ -72,9 +72,9 @@ makespan: the waiting is time it pays, and the shortfall behind the waiting is
 what reduction relieves. A candidate reaching such a plan keeps going and
 answers with the best plan it found, not the first that ran.
 
-`ShadowSpillPressureFitResult` holds the status, the selected
-`ShadowSpillIndexedSchedule` and its makespan, one
-`ShadowSpillPressureFitCandidateDiagnostic` per candidate, the repair and work
+`LocalMotionPressureFitResult` holds the status, the selected
+`LocalMotionIndexedSchedule` and its makespan, one
+`LocalMotionPressureFitCandidateDiagnostic` per candidate, the repair and work
 counters summed over them, when the problem ran (`started_ns`/`finished_ns`),
 and the objects kept resident (`evict_ineligible_aliases`, their bytes, the
 resident slice reserved for them as `resident_slice_bytes` per device, and
@@ -84,33 +84,33 @@ When an incumbent was given, the result says what became of it
 (`incumbent_given`, `incumbent_status` in the candidate-status vocabulary,
 `incumbent_makespan_ns`, `incumbent_required_bytes`, `incumbent_selected`);
 when it is the answer, `selected_candidate_index` is
-`SHADOWSPILL_PLANNER_NO_INDEX` and the selected schedule and makespan are its
+`LOCALMOTION_PLANNER_NO_INDEX` and the selected schedule and makespan are its
 own. An incumbent that places is offered to the shared record like any other
 placed plan, so in the default mode it bounds every candidate from the start;
 under `deterministic` the record is not consulted and the incumbent bounds
 nothing, though it still wins unless a candidate beats it.
 
 The candidate diagnostic is where the detail is: a
-`ShadowSpillPressureFitCandidateStatus`, the two policy codes that produced
+`LocalMotionPressureFitCandidateStatus`, the two policy codes that produced
 it, its own repair, work and section counters, the placement counters, the
 schedule digest, its own span, and the boundary a failure stopped at — task,
 alias, device, location, boundary, time, and the capacity, used, requested and
 required bytes around it. A candidate reports
-`SHADOWSPILL_PRESSUREFIT_CANDIDATE_UNPLACEABLE` when every plan it reached
+`LOCALMOTION_PRESSUREFIT_CANDIDATE_UNPLACEABLE` when every plan it reached
 needed more contiguous pool than the pool has.
 
 ## Functions
 
 | Call | Arguments | Returns |
 |---|---|---|
-| `shadowspill_pressurefit_search` | `const ShadowSpillIndexedProblem *problems`, `uint32_t problem_count`, `const ShadowSpillPressureFitOptions *options`, `ShadowSpillPressureFitResult *results` (`problem_count` entries) | `ShadowSpillStatus` |
-| `shadowspill_pressurefit_preflight` | `const ShadowSpillIndexedProblem *problem`, `ShadowSpillPressureFitPreflightResult *result` | `ShadowSpillStatus` |
-| `shadowspill_pressurefit_result_destroy` | `ShadowSpillPressureFitResult *result` | `void` |
-| `shadowspill_pressurefit_best_placed_create` | none | `ShadowSpillPressureFitBestPlaced *` |
-| `shadowspill_pressurefit_best_placed_destroy` | `ShadowSpillPressureFitBestPlaced *best` | `void` |
-| `shadowspill_pressurefit_best_placed_read` | `const ShadowSpillPressureFitBestPlaced *best`, `ShadowSpillPressureFitBestPlacedRecord *record` | `void` |
+| `localmotion_pressurefit_search` | `const LocalMotionIndexedProblem *problems`, `uint32_t problem_count`, `const LocalMotionPressureFitOptions *options`, `LocalMotionPressureFitResult *results` (`problem_count` entries) | `LocalMotionStatus` |
+| `localmotion_pressurefit_preflight` | `const LocalMotionIndexedProblem *problem`, `LocalMotionPressureFitPreflightResult *result` | `LocalMotionStatus` |
+| `localmotion_pressurefit_result_destroy` | `LocalMotionPressureFitResult *result` | `void` |
+| `localmotion_pressurefit_best_placed_create` | none | `LocalMotionPressureFitBestPlaced *` |
+| `localmotion_pressurefit_best_placed_destroy` | `LocalMotionPressureFitBestPlaced *best` | `void` |
+| `localmotion_pressurefit_best_placed_read` | `const LocalMotionPressureFitBestPlaced *best`, `LocalMotionPressureFitBestPlacedRecord *record` | `void` |
 
-- `shadowspill_pressurefit_search()` takes one `ShadowSpillIndexedProblem` per
+- `localmotion_pressurefit_search()` takes one `LocalMotionIndexedProblem` per
   resolved program, derives each one's residency problem from its own program,
   and evaluates every policy for each. A problem whose derivation fails — a
   resolved program that is analytically infeasible at this capacity, say —
@@ -136,20 +136,20 @@ needed more contiguous pool than the pool has.
   holds something it cannot beat, so per-candidate counters like
   `placements_attempted` move with it and so can the choice between plans
   that tie.
-- `shadowspill_pressurefit_preflight()` fills a
-  `ShadowSpillPressureFitPreflightResult` without evaluating candidate
+- `localmotion_pressurefit_preflight()` fills a
+  `LocalMotionPressureFitPreflightResult` without evaluating candidate
   policies. Its `failure_kind` is a
-  `ShadowSpillPressureFitPreflightFailureKind`: workspace capacity, required
+  `LocalMotionPressureFitPreflightFailureKind`: workspace capacity, required
   capacity, missing initial residency, or a resident slice that does not fit
   the device on its own.
-- `shadowspill_pressurefit_result_destroy()` releases arrays owned by a
+- `localmotion_pressurefit_result_destroy()` releases arrays owned by a
   problem result.
-- `shadowspill_pressurefit_best_placed_create()`,
-  `shadowspill_pressurefit_best_placed_destroy()` and
-  `shadowspill_pressurefit_best_placed_read()` are the whole public surface of
+- `localmotion_pressurefit_best_placed_create()`,
+  `localmotion_pressurefit_best_placed_destroy()` and
+  `localmotion_pressurefit_best_placed_read()` are the whole public surface of
   the shared record of the best plan any caller has actually placed; candidates
   offer their placed plans into it internally. `read()` copies out a
-  `ShadowSpillPressureFitBestPlacedRecord`: the makespan, the object capacity
+  `LocalMotionPressureFitBestPlacedRecord`: the makespan, the object capacity
   that plan was built against, how much capacity it gave back, the two policy
   codes, and the schedule digest. A `makespan_ns` of zero means nothing has
   been placed. The object also keeps its own copy of the plan, replaced in
@@ -178,7 +178,7 @@ needed more contiguous pool than the pool has.
 
 ## Diagnostics
 
-`ShadowSpillPressureFitWorkDiagnostics` counts the work one evaluation did:
+`LocalMotionPressureFitWorkDiagnostics` counts the work one evaluation did:
 schedule emissions/cache hits, simulation calls and cache hits, and admission
 calls. What placing cost and bought — `placements_attempted`,
 `placements_admitted`, `capacity_refinements` — is per candidate, on the
@@ -188,14 +188,14 @@ the candidate answers with was placed, and `pressure_escalations` /
 shortfall because a failure had repeated, and how many of those asks no cut
 could meet. Among the repair categories, `layout_fetch_delay_attempts`
 counts the fetches moved later so a layout that overran the pool could fit,
-and `SHADOWSPILL_STEP_MOVED` marks the trajectory step such a move
+and `LOCALMOTION_STEP_MOVED` marks the trajectory step such a move
 followed. `best_unplaced_makespan_ns` and `unplaced_plans` record the
 fastest plan the candidate simulated whose layout did not fit the pool and
 how many such plans it measured, both zero when none: beside the answer they
 say what placing cost, since a candidate whose answer is far above that plan
 reached it by cutting residency for a layout it could not make fit.
 
-Time is reported separately, as `ShadowSpillPressureFitSectionTiming`. Its
+Time is reported separately, as `LocalMotionPressureFitSectionTiming`. Its
 fields are **disjoint sections** rather than overlapping totals: each names
 one span of work, an orchestrator opens and closes it, and no two are ever
 open at once. `total_ns` is the whole span the orchestrator measured, and
@@ -231,7 +231,7 @@ origin, so two candidates ran at the same time exactly when their spans
 overlap, and a problem spans its candidates. Both are zero for a candidate no
 worker reached.
 
-`ShadowSpillPressureFitRepairDiagnostics` categorizes each repair by
+`LocalMotionPressureFitRepairDiagnostics` categorizes each repair by
 whether it advances or delays a fetch or addresses a pressure boundary, and by
 which of the two rejections asked for it: an admission refusal or a simulated
 one. Candidate, problem, and aggregate Python diagnostics preserve these
@@ -240,15 +240,15 @@ counts.
 ### Reduction trajectories
 
 With `record_reduction_steps` set, each candidate also records what its
-search actually did, one `ShadowSpillPressureFitReductionStep` per plan it
+search actually did, one `LocalMotionPressureFitReductionStep` per plan it
 held. A step carries the plan's makespan, the bytes its layout required, the
 capacity it was built against, the repair count reaching it, the simulation
 status, how many capacity boundaries it came up short at, and a `flags` word
-of `ShadowSpillPressureFitReductionStepFlags` saying what happened to it —
+of `LocalMotionPressureFitReductionStepFlags` saying what happened to it —
 whether it was simulated, measured for layout, placed, triggered a refinement,
 was at some point the best plan, or preceded a fetch move. With cut tracing
 enabled, the recording pass also marks the step the candidate returned with
-`SHADOWSPILL_STEP_ANSWER` and writes its explicit answer-step link.
+`LOCALMOTION_STEP_ANSWER` and writes its explicit answer-step link.
 `cut_offset`/`cut_count` index the candidate's flat `cut_aliases` array, naming
 the objects the reducer cut to reach that step.
 
@@ -258,25 +258,25 @@ explaining a plan and not otherwise.
 
 ## Struct sizes
 
-`enum ShadowSpillPressureFitStruct` names this search's own structures for
-[`shadowspill_planner_struct_size()`](planner.md#functions):
-`SHADOWSPILL_PRESSUREFIT_STRUCT_` then `OPTIONS`, `WORK_DIAGNOSTICS`,
+`enum LocalMotionPressureFitStruct` names this search's own structures for
+[`localmotion_planner_struct_size()`](planner.md#functions):
+`LOCALMOTION_PRESSUREFIT_STRUCT_` then `OPTIONS`, `WORK_DIAGNOSTICS`,
 `CANDIDATE_DIAGNOSTIC`, `SECTION_TIMING`, `REDUCTION_STEP`,
 `BEST_PLACED_RECORD` or `RESULT`. The values continue
-`enum ShadowSpillPlannerStruct` rather than restarting, so one call answers for
+`enum LocalMotionPlannerStruct` rather than restarting, so one call answers for
 the generic planner and for this search.
 
 ## Ownership
 
 All problem input arrays are borrowed. Each problem result owns its selected
 schedule and candidate array until
-`shadowspill_pressurefit_result_destroy()` releases them, including when the
+`localmotion_pressurefit_result_destroy()` releases them, including when the
 call reports a failure: problems that completed still hold theirs. Calls with
 distinct inputs and results are independent. With `trace_directory == NULL`,
 the search performs no I/O unless one of its diagnostic environment variables
-is set: `SHADOWSPILL_PRESSUREFIT_REDUCTION_TRACE`, `SHADOWSPILL_REPAIR_TRACE`
-and `SHADOWSPILL_LAYOUT_TRACE` print each simulation, repair and layout
-measurement to `stderr`, and `SHADOWSPILL_LAYOUT_DUMP`, set beside the layout
+is set: `LOCALMOTION_PRESSUREFIT_REDUCTION_TRACE`, `LOCALMOTION_REPAIR_TRACE`
+and `LOCALMOTION_LAYOUT_TRACE` print each simulation, repair and layout
+measurement to `stderr`, and `LOCALMOTION_LAYOUT_DUMP`, set beside the layout
 trace, writes each measured layout's leases as a CSV file into the directory it
 names. An enabled tracer writes its candidate files to `trace_directory`. The
 search owns no global mutable state beyond a best-placed record a caller passes

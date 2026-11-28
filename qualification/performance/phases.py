@@ -9,10 +9,10 @@ from typing import Any
 
 import torch
 
+from localmotion import Executor, load_checkpoint, save_checkpoint
+from localmotion.execution.tensors import TensorChunk
 from qualification.pipeline.observe import Observe
 from qualification.runtime_evidence import adapter_statistics, check_physical_budget
-from shadowspill import Executor, load_checkpoint, save_checkpoint
-from shadowspill.execution.tensors import TensorChunk
 
 from .cases import FullModelManifest
 
@@ -59,7 +59,7 @@ def warm_step(
     directory: Path,
     physical_statuses: list[int],
 ) -> WarmStep:
-    checkpoint = directory / "checkpoint.ssp"
+    checkpoint = directory / "checkpoint.lmp"
     checkpoint_seconds = restore_seconds = 0.0
     restored = None
     if not arguments.skip_checkpoint:

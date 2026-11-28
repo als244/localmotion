@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.protocol import WorkerScope
-from shadowspill_client.buffers import BufferBudget
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.protocol import WorkerScope
+from localmotion_client.buffers import BufferBudget
 
 marker, mode = Path(sys.argv[1]), sys.argv[2]
 rank = int(sys.argv[3]) if len(sys.argv) > 3 else 0

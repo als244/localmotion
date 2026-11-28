@@ -12,8 +12,8 @@ import torch.multiprocessing as mp
 
 from engine_tests.checkpoint.test_weights import OwnedExecutor, manifest, rewrite
 from engine_tests.execution.test_shard_initialization import fixture
-from shadowspill import Executor, load_checkpoint, save_checkpoint
-from shadowspill.communication.binding.groups import GroupBindings
+from localmotion import Executor, load_checkpoint, save_checkpoint
+from localmotion.communication.binding.groups import GroupBindings
 
 
 class HostExecutor(OwnedExecutor):
@@ -84,7 +84,7 @@ def _worker(launcher_rank, root):
                 length = elements if region is None else region.length
                 tensor[:length].copy_(complete[offset : offset + length])
             expected = {name: value.clone() for name, value in executor.values.items()}
-            checkpoint = root / f"{elements}-{weights}-{replicated}-rank-{rank}.ssp"
+            checkpoint = root / f"{elements}-{weights}-{replicated}-rank-{rank}.lmp"
             save_checkpoint(
                 executor, checkpoint, chunk_bytes=20, weights=weights or "master"
             )

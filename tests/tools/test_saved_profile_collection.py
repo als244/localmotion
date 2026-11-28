@@ -21,8 +21,8 @@ def saved_profiles(tmp_path):
         ("first", first),
         ("second", replace(first, fixed_device_bytes=80)),
     ):
-        value.save(source / f"{name}.ssp")
-    communication().save(source / "communication.ssp")
+        value.save(source / f"{name}.lmp")
+    communication().save(source / "communication.lmp")
     return source
 
 
@@ -33,10 +33,10 @@ def read(path):
 def dump_command(source, output, physical=4096):
     return [
         "dump",
-        str(source / "first.ssp"),
-        str(source / "second.ssp"),
+        str(source / "first.lmp"),
+        str(source / "second.lmp"),
         "--communication",
-        str(source / "communication.ssp"),
+        str(source / "communication.lmp"),
         "--physical-gib",
         str(physical / (1 << 30)),
         "--spill-gib",
@@ -50,7 +50,7 @@ def test_saved_collection_is_cpu_only_and_preserves_evidence(saved_profiles, tmp
     output, plans, traces, exported = (
         tmp_path / p for p in ("dump", "plans", "traces", "export")
     )
-    original = {path: path.read_bytes() for path in saved_profiles.rglob("*.ssp")}
+    original = {path: path.read_bytes() for path in saved_profiles.rglob("*.lmp")}
     script = """
 import importlib.abc
 import json
@@ -59,8 +59,8 @@ class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if fullname.split('.')[0] in {'torch', 'must_not_import'} or any(
             fullname == name or fullname.startswith(name + '.')
-            for name in ('shadowspill.build', 'shadowspill.execution',
-                         'shadowspill.training.preparation')
+            for name in ('localmotion.build', 'localmotion.execution',
+                         'localmotion.training.preparation')
         ):
             raise AssertionError(fullname)
 sys.meta_path.insert(0, Block())
@@ -103,7 +103,7 @@ for argv in json.loads(sys.argv[1]):
 def test_estimated_memory_is_not_promoted_to_allocation_evidence(
     saved_profiles, tmp_path
 ):
-    profiled().save(saved_profiles / "first.ssp")
+    profiled().save(saved_profiles / "first.lmp")
     with pytest.raises(SystemExit) as failure:
         main(dump_command(saved_profiles, tmp_path / "bad"))
     assert failure.value.code == 2

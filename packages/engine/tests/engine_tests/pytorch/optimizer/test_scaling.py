@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from shadowspill.pytorch.optimizer import capture_optimizer
-from shadowspill.pytorch.optimizer.scaling import with_gradient_scale
+from localmotion.pytorch.optimizer import capture_optimizer
+from localmotion.pytorch.optimizer.scaling import with_gradient_scale
 
 
 @pytest.mark.parametrize("gradient_dtype", [torch.float32, torch.bfloat16])

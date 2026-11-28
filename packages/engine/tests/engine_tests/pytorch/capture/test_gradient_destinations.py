@@ -11,19 +11,19 @@ from engine_tests.pytorch.capture._gradient_destination_ops import (
     function,
     interleave,
 )
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.gradients import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.gradients import (
     DestinationView,
     GradientDestinationMapping,
     GradientDestinationRule,
     accumulate_gradient_outputs,
 )
-from shadowspill.pytorch.capture.gradients.destinations import (
+from localmotion.pytorch.capture.gradients.destinations import (
     fuse_gradient_destinations,
 )
-from shadowspill.pytorch.graph_pairs.serialization import CachedGraphArtifact
-from shadowspill.task.storage import StorageRootKind
+from localmotion.pytorch.graph_pairs.serialization import CachedGraphArtifact
+from localmotion.task.storage import StorageRootKind
 
 
 def canonical_mapping(context):

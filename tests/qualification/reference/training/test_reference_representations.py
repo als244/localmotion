@@ -4,10 +4,10 @@ import pytest
 import torch
 
 from engine_tests.pytorch.representation_fixtures import model
+from localmotion.pytorch.initialization import initialize_model
+from localmotion.training.observations import MetricSummary
 from qualification.reference.training import state as checkpoints
 from qualification.reference.training.engine import EagerStep
-from shadowspill.pytorch.initialization import initialize_model
-from shadowspill.training.observations import MetricSummary
 
 
 @pytest.mark.parametrize("weights", ["master", "compute"])

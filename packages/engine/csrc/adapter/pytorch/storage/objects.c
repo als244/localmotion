@@ -2,52 +2,52 @@
 
 #include "../internal.h"
 
-ShadowSpillStatus shadowspill_pytorch_validate_object_binding(
+LocalMotionStatus localmotion_pytorch_validate_object_binding(
     uint32_t pool_id,
     uint64_t object_id,
     uint64_t address,
     uint64_t size_bytes
 ) {
     if (address == 0U && size_bytes != 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillRuntime *runtime = shadowspill_pytorch_runtime();
+    LocalMotionRuntime *runtime = localmotion_pytorch_runtime();
     if (runtime == NULL) {
-        return SHADOWSPILL_STATUS_CLOSED;
+        return LOCALMOTION_STATUS_CLOSED;
     }
-    ShadowSpillObjectLocationSnapshot snapshot = {0};
-    ShadowSpillStatus status = shadowspill_object_location_snapshot(
+    LocalMotionObjectLocationSnapshot snapshot = {0};
+    LocalMotionStatus status = localmotion_object_location_snapshot(
         runtime, object_id, pool_id, &snapshot
     );
-    if (status != SHADOWSPILL_STATUS_OK) {
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
     return snapshot.size_bytes == size_bytes && snapshot.has_lease &&
             snapshot.current &&
             snapshot.pointer == (void *)(uintptr_t)address
-        ? SHADOWSPILL_STATUS_OK
-        : SHADOWSPILL_STATUS_INVALID_STATE;
+        ? LOCALMOTION_STATUS_OK
+        : LOCALMOTION_STATUS_INVALID_STATE;
 }
 
 
-ShadowSpillStatus
-shadowspill_pytorch_transfer_acquired_object_to_caller(
+LocalMotionStatus
+localmotion_pytorch_transfer_acquired_object_to_caller(
     uintptr_t acquisition_handle,
     uint32_t object_ordinal,
     uintptr_t consumer_stream,
     uint64_t expected_address,
     uint64_t expected_generation,
     uint64_t expected_allocation_id,
-    ShadowSpillAllocation *allocation
+    LocalMotionAllocation *allocation
 ) {
-    ShadowSpillRuntime *runtime = shadowspill_pytorch_runtime();
+    LocalMotionRuntime *runtime = localmotion_pytorch_runtime();
     return runtime == NULL
-        ? SHADOWSPILL_STATUS_CLOSED
-        : shadowspill_transfer_acquired_object_to_caller(
+        ? LOCALMOTION_STATUS_CLOSED
+        : localmotion_transfer_acquired_object_to_caller(
               runtime,
-              (const ShadowSpillObjectAcquisitionHandle *)acquisition_handle,
+              (const LocalMotionObjectAcquisitionHandle *)acquisition_handle,
               object_ordinal,
-              shadowspill_pytorch_resolve_stream(consumer_stream),
+              localmotion_pytorch_resolve_stream(consumer_stream),
               (const void *)(uintptr_t)expected_address,
               expected_generation,
               expected_allocation_id,
@@ -55,17 +55,17 @@ shadowspill_pytorch_transfer_acquired_object_to_caller(
           );
 }
 
-ShadowSpillStatus shadowspill_pytorch_release_caller_allocation(
+LocalMotionStatus localmotion_pytorch_release_caller_allocation(
     uint64_t allocation_id,
     uintptr_t stream
 ) {
-    ShadowSpillRuntime *runtime = shadowspill_pytorch_runtime();
+    LocalMotionRuntime *runtime = localmotion_pytorch_runtime();
     return runtime == NULL
-        ? SHADOWSPILL_STATUS_CLOSED
-        : shadowspill_memory_pool_free(
+        ? LOCALMOTION_STATUS_CLOSED
+        : localmotion_memory_pool_free(
               runtime,
-              shadowspill_pytorch_allocator_pool_id(),
+              localmotion_pytorch_allocator_pool_id(),
               allocation_id,
-              shadowspill_pytorch_resolve_stream(stream)
+              localmotion_pytorch_resolve_stream(stream)
           );
 }

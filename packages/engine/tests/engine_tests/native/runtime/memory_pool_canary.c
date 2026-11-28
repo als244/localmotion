@@ -13,7 +13,7 @@
  * two dependencies are intentionally tiny: the test exercises pool-owned
  * transitions and host acquisition without creating device memory or events.
  */
-void shadowspill_event_lease_retain(ShadowSpillEventLease *lease) {
+void localmotion_event_lease_retain(LocalMotionEventLease *lease) {
     if (lease != NULL) {
         (void)atomic_fetch_add_explicit(
             &lease->references, 1U, memory_order_relaxed
@@ -21,12 +21,12 @@ void shadowspill_event_lease_retain(ShadowSpillEventLease *lease) {
     }
 }
 
-void shadowspill_publish_execution_geometry_locked(ShadowSpillRuntime *runtime) {
+void localmotion_publish_execution_geometry_locked(LocalMotionRuntime *runtime) {
     (void)runtime;
 }
 
-static int initialize_pool(ShadowSpillMemoryPool *pool) {
-    *pool = (ShadowSpillMemoryPool){
+static int initialize_pool(LocalMotionMemoryPool *pool) {
+    *pool = (LocalMotionMemoryPool){
         .minimum_alignment = 1U,
         .initialized = 1U,
         .next_request_sequence = 1U,
@@ -46,152 +46,152 @@ static int initialize_pool(ShadowSpillMemoryPool *pool) {
     return pool->release_frontier_workspace == NULL ||
         pool->release_range_workspace == NULL ||
         pthread_mutex_init(&pool->lock, NULL) != 0 ||
-        shadowspill_range_initialize(&pool->ranges, 128U) != 0;
+        localmotion_range_initialize(&pool->ranges, 128U) != 0;
 }
 
-static void destroy_pool(ShadowSpillMemoryPool *pool) {
-    shadowspill_range_destroy(&pool->ranges);
+static void destroy_pool(LocalMotionMemoryPool *pool) {
+    localmotion_range_destroy(&pool->ranges);
     free(pool->release_range_workspace);
     free(pool->release_frontier_workspace);
     pthread_mutex_destroy(&pool->lock);
 }
 
-static void initialize_event(ShadowSpillEventLease *event) {
-    *event = (ShadowSpillEventLease){.generation = 17U};
+static void initialize_event(LocalMotionEventLease *event) {
+    *event = (LocalMotionEventLease){.generation = 17U};
     atomic_init(&event->references, 1U);
     atomic_init(&event->backend_complete, 0U);
 }
 
 static int reserve_predecessor(
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillMemoryLease *predecessor,
-    ShadowSpillEventLease *event
+    LocalMotionMemoryPool *pool,
+    LocalMotionMemoryLease *predecessor,
+    LocalMotionEventLease *event
 ) {
-    *predecessor = (ShadowSpillMemoryLease){.generation = 11U};
-    if (shadowspill_memory_pool_reserve_lease_locked(
+    *predecessor = (LocalMotionMemoryLease){.generation = 11U};
+    if (localmotion_memory_pool_reserve_lease_locked(
             pool,
             predecessor,
             96U,
             1U,
-            SHADOWSPILL_MEMORY_BEST_FIT_LOW
+            LOCALMOTION_MEMORY_BEST_FIT_LOW
         ) != 0) {
         return -1;
     }
-    return shadowspill_memory_pool_begin_retirement_locked(
+    return localmotion_memory_pool_begin_retirement_locked(
         predecessor, event, 0
     );
 }
 
 static int completion_without_successor_frees_and_coalesces(void) {
-    ShadowSpillMemoryPool pool = {0};
-    ShadowSpillMemoryLease predecessor = {0};
-    ShadowSpillEventLease event = {0};
+    LocalMotionMemoryPool pool = {0};
+    LocalMotionMemoryLease predecessor = {0};
+    LocalMotionEventLease event = {0};
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
     initialize_event(&event);
     int failed = reserve_predecessor(&pool, &predecessor, &event) != 0;
     atomic_store_explicit(&event.backend_complete, 1U, memory_order_release);
-    failed = failed || shadowspill_memory_pool_free_bytes_locked(&pool) != 32U;
-    failed = failed || shadowspill_memory_pool_release_lease_locked(
+    failed = failed || localmotion_memory_pool_free_bytes_locked(&pool) != 32U;
+    failed = failed || localmotion_memory_pool_release_lease_locked(
             &predecessor
         ) != 0;
-    failed = failed || predecessor.state != SHADOWSPILL_LEASE_FREE ||
+    failed = failed || predecessor.state != LOCALMOTION_LEASE_FREE ||
         pool.range_leases != NULL ||
-        shadowspill_memory_pool_free_bytes_locked(&pool) != 128U ||
-        shadowspill_memory_pool_largest_free_locked(&pool) != 128U;
+        localmotion_memory_pool_free_bytes_locked(&pool) != 128U ||
+        localmotion_memory_pool_largest_free_locked(&pool) != 128U;
     destroy_pool(&pool);
     return failed ? -1 : 0;
 }
 
 static int completion_hands_range_directly_to_reserved_successor(void) {
-    ShadowSpillMemoryPool pool = {0};
-    ShadowSpillMemoryLease predecessor = {0};
-    ShadowSpillMemoryLease successor = {0};
-    ShadowSpillEventLease event = {0};
+    LocalMotionMemoryPool pool = {0};
+    LocalMotionMemoryLease predecessor = {0};
+    LocalMotionMemoryLease successor = {0};
+    LocalMotionEventLease event = {0};
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
     initialize_event(&event);
     int failed = reserve_predecessor(&pool, &predecessor, &event) != 0 ||
-        shadowspill_memory_pool_reserve_causal_successor_locked(
+        localmotion_memory_pool_reserve_causal_successor_locked(
             &pool, &successor, 64U, 1U
         ) != 0;
 
     /* Backend completion alone never publishes capacity to the free list. */
     atomic_store_explicit(&event.backend_complete, 1U, memory_order_release);
-    failed = failed || predecessor.state != SHADOWSPILL_LEASE_RETIRE_PENDING ||
-        successor.state != SHADOWSPILL_LEASE_SUCCESSOR_RESERVED ||
-        shadowspill_memory_pool_free_bytes_locked(&pool) != 32U ||
+    failed = failed || predecessor.state != LOCALMOTION_LEASE_RETIRE_PENDING ||
+        successor.state != LOCALMOTION_LEASE_SUCCESSOR_RESERVED ||
+        localmotion_memory_pool_free_bytes_locked(&pool) != 32U ||
         pool.ranges.allocated != 96U;
 
     /* The pool commit hands off ownership without an observable FREE state. */
-    failed = failed || shadowspill_memory_pool_release_lease_locked(
+    failed = failed || localmotion_memory_pool_release_lease_locked(
             &predecessor
         ) != 0;
-    failed = failed || predecessor.state != SHADOWSPILL_LEASE_FREE ||
-        successor.state != SHADOWSPILL_LEASE_RESERVED ||
+    failed = failed || predecessor.state != LOCALMOTION_LEASE_FREE ||
+        successor.state != LOCALMOTION_LEASE_RESERVED ||
         successor.pool != &pool || pool.range_leases != &successor ||
         successor.offset != 0U || successor.charged_bytes != 96U ||
         pool.reserved_bytes != 96U ||
-        shadowspill_memory_pool_free_bytes_locked(&pool) != 32U ||
+        localmotion_memory_pool_free_bytes_locked(&pool) != 32U ||
         pool.ranges.allocated != 96U;
 
-    ShadowSpillEventLease *dependency = NULL;
-    failed = failed || shadowspill_memory_pool_acquire_reserved_lease_locked(
+    LocalMotionEventLease *dependency = NULL;
+    failed = failed || localmotion_memory_pool_acquire_reserved_lease_locked(
             &successor, &dependency
         ) != 0;
     failed = failed || dependency != NULL ||
-        successor.state != SHADOWSPILL_LEASE_IN_USE ||
+        successor.state != LOCALMOTION_LEASE_IN_USE ||
         pool.reserved_bytes != 0U;
-    failed = failed || shadowspill_memory_pool_release_lease_locked(
+    failed = failed || localmotion_memory_pool_release_lease_locked(
             &successor
         ) != 0;
-    failed = failed || shadowspill_memory_pool_free_bytes_locked(&pool) != 128U;
+    failed = failed || localmotion_memory_pool_free_bytes_locked(&pool) != 128U;
     destroy_pool(&pool);
     return failed ? -1 : 0;
 }
 
 static int acquisition_hands_range_to_successor_with_dependency(void) {
-    ShadowSpillMemoryPool pool = {0};
-    ShadowSpillMemoryLease predecessor = {0};
-    ShadowSpillMemoryLease successor = {0};
-    ShadowSpillEventLease event = {0};
-    ShadowSpillEventLease *dependency = NULL;
+    LocalMotionMemoryPool pool = {0};
+    LocalMotionMemoryLease predecessor = {0};
+    LocalMotionMemoryLease successor = {0};
+    LocalMotionEventLease event = {0};
+    LocalMotionEventLease *dependency = NULL;
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
     initialize_event(&event);
     int failed = reserve_predecessor(&pool, &predecessor, &event) != 0 ||
-        shadowspill_memory_pool_reserve_causal_successor_locked(
+        localmotion_memory_pool_reserve_causal_successor_locked(
             &pool, &successor, 64U, 1U
         ) != 0 ||
-        shadowspill_memory_pool_acquire_reserved_lease_locked(
+        localmotion_memory_pool_acquire_reserved_lease_locked(
             &successor, &dependency
         ) != 0;
     failed = failed || dependency != &event ||
         atomic_load_explicit(&event.references, memory_order_acquire) != 2U ||
-        predecessor.state != SHADOWSPILL_LEASE_PREDECESSOR_TRANSFERRED ||
+        predecessor.state != LOCALMOTION_LEASE_PREDECESSOR_TRANSFERRED ||
         predecessor.pool != NULL ||
-        successor.state != SHADOWSPILL_LEASE_IN_USE ||
+        successor.state != LOCALMOTION_LEASE_IN_USE ||
         successor.pool != &pool || pool.range_leases != &successor ||
         successor.offset != 0U || successor.charged_bytes != 96U ||
         pool.reserved_bytes != 0U ||
-        shadowspill_memory_pool_free_bytes_locked(&pool) != 32U;
+        localmotion_memory_pool_free_bytes_locked(&pool) != 32U;
 
     /* Later predecessor completion retires metadata, not the reused range. */
     atomic_store_explicit(&event.backend_complete, 1U, memory_order_release);
-    failed = failed || shadowspill_memory_pool_release_lease_locked(
+    failed = failed || localmotion_memory_pool_release_lease_locked(
             &predecessor
         ) != 0;
-    failed = failed || predecessor.state != SHADOWSPILL_LEASE_FREE ||
-        shadowspill_memory_pool_free_bytes_locked(&pool) != 32U ||
+    failed = failed || predecessor.state != LOCALMOTION_LEASE_FREE ||
+        localmotion_memory_pool_free_bytes_locked(&pool) != 32U ||
         pool.range_leases != &successor;
 
-    failed = failed || shadowspill_memory_pool_release_lease_locked(
+    failed = failed || localmotion_memory_pool_release_lease_locked(
             &successor
         ) != 0;
-    failed = failed || shadowspill_memory_pool_free_bytes_locked(&pool) != 128U;
+    failed = failed || localmotion_memory_pool_free_bytes_locked(&pool) != 128U;
     (void)atomic_fetch_sub_explicit(
         &dependency->references, 1U, memory_order_release
     );
@@ -200,30 +200,30 @@ static int acquisition_hands_range_to_successor_with_dependency(void) {
 }
 
 static int eventless_generic_retirement_is_not_a_causal_candidate(void) {
-    ShadowSpillMemoryPool pool = {0};
-    ShadowSpillMemoryLease predecessor = {0};
-    ShadowSpillMemoryLease successor = {0};
+    LocalMotionMemoryPool pool = {0};
+    LocalMotionMemoryLease predecessor = {0};
+    LocalMotionMemoryLease successor = {0};
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
-    int failed = shadowspill_memory_pool_reserve_lease_locked(
+    int failed = localmotion_memory_pool_reserve_lease_locked(
             &pool,
             &predecessor,
             96U,
             1U,
-            SHADOWSPILL_MEMORY_BEST_FIT_LOW
+            LOCALMOTION_MEMORY_BEST_FIT_LOW
         ) != 0;
-    failed = failed || shadowspill_memory_pool_begin_retirement_locked(
+    failed = failed || localmotion_memory_pool_begin_retirement_locked(
             &predecessor, NULL, 0
         ) != 0;
     const int reserve_status =
-        shadowspill_memory_pool_reserve_causal_successor_locked(
+        localmotion_memory_pool_reserve_causal_successor_locked(
             &pool, &successor, 64U, 1U
         );
     failed = failed || reserve_status != 1 ||
         predecessor.causal_successor != NULL || successor.pool != NULL ||
-        successor.state != SHADOWSPILL_LEASE_FREE;
-    failed = failed || shadowspill_memory_pool_release_lease_locked(
+        successor.state != LOCALMOTION_LEASE_FREE;
+    failed = failed || localmotion_memory_pool_release_lease_locked(
             &predecessor
         ) != 0;
     destroy_pool(&pool);
@@ -231,86 +231,86 @@ static int eventless_generic_retirement_is_not_a_causal_candidate(void) {
 }
 
 static int borrowed_subranges_do_not_change_parent_geometry(void) {
-    ShadowSpillMemoryPool pool = {0};
-    ShadowSpillMemoryLease first = {0};
-    ShadowSpillMemoryLease second = {0};
+    LocalMotionMemoryPool pool = {0};
+    LocalMotionMemoryLease first = {0};
+    LocalMotionMemoryLease second = {0};
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
     uint64_t parent_offset = UINT64_MAX;
-    int failed = shadowspill_memory_pool_reserve_locked(
+    int failed = localmotion_memory_pool_reserve_locked(
             &pool,
             96U,
             1U,
-            SHADOWSPILL_MEMORY_BEST_FIT_LOW,
+            LOCALMOTION_MEMORY_BEST_FIT_LOW,
             &parent_offset
         ) != 0 || parent_offset != 0U || pool.ranges.allocated != 96U;
-    failed = failed || shadowspill_memory_pool_adopt_borrowed_lease_locked(
+    failed = failed || localmotion_memory_pool_adopt_borrowed_lease_locked(
             &pool, &first, 64U, 1U, parent_offset
-        ) != 0 || shadowspill_memory_pool_adopt_borrowed_lease_locked(
+        ) != 0 || localmotion_memory_pool_adopt_borrowed_lease_locked(
             &pool, &second, 64U, 1U, parent_offset + 32U
         ) != 0;
     failed = failed || first.owns_pool_range || second.owns_pool_range ||
         pool.ranges.allocated != 96U ||
-        shadowspill_memory_pool_free_bytes_locked(&pool) != 32U;
-    failed = failed || shadowspill_memory_pool_release_lease_locked(&first) != 0 ||
-        shadowspill_memory_pool_release_lease_locked(&second) != 0;
+        localmotion_memory_pool_free_bytes_locked(&pool) != 32U;
+    failed = failed || localmotion_memory_pool_release_lease_locked(&first) != 0 ||
+        localmotion_memory_pool_release_lease_locked(&second) != 0;
     failed = failed || pool.range_leases != NULL || pool.ranges.allocated != 96U ||
-        shadowspill_memory_pool_largest_free_locked(&pool) != 32U;
-    failed = failed || shadowspill_memory_pool_release_locked(
+        localmotion_memory_pool_largest_free_locked(&pool) != 32U;
+    failed = failed || localmotion_memory_pool_release_locked(
             &pool, parent_offset, 96U
         ) != 0 || pool.ranges.allocated != 0U ||
-        shadowspill_memory_pool_largest_free_locked(&pool) != 128U;
+        localmotion_memory_pool_largest_free_locked(&pool) != 128U;
     destroy_pool(&pool);
     return failed ? -1 : 0;
 }
 
 static int promised_dependency_is_published_before_acquisition(void) {
-    ShadowSpillMemoryPool pool = {0};
-    ShadowSpillMemoryLease predecessor = {0};
-    ShadowSpillMemoryLease successor = {0};
-    ShadowSpillEventLease event = {0};
-    ShadowSpillEventLease *dependency = NULL;
+    LocalMotionMemoryPool pool = {0};
+    LocalMotionMemoryLease predecessor = {0};
+    LocalMotionMemoryLease successor = {0};
+    LocalMotionEventLease event = {0};
+    LocalMotionEventLease *dependency = NULL;
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
-    int failed = shadowspill_memory_pool_reserve_lease_locked(
+    int failed = localmotion_memory_pool_reserve_lease_locked(
             &pool,
             &predecessor,
             96U,
             1U,
-            SHADOWSPILL_MEMORY_BEST_FIT_LOW
+            LOCALMOTION_MEMORY_BEST_FIT_LOW
         ) != 0;
     predecessor.generation = 23U;
-    failed = failed || shadowspill_memory_pool_begin_retirement_locked(
+    failed = failed || localmotion_memory_pool_begin_retirement_locked(
             &predecessor, NULL, 1
         ) != 0;
-    failed = failed || shadowspill_memory_pool_reserve_causal_successor_locked(
+    failed = failed || localmotion_memory_pool_reserve_causal_successor_locked(
             &pool, &successor, 64U, 1U
         ) != 0;
 
     /* A future dependency permits reservation, not premature acquisition. */
-    failed = failed || shadowspill_memory_pool_acquire_reserved_lease_locked(
+    failed = failed || localmotion_memory_pool_acquire_reserved_lease_locked(
             &successor, &dependency
         ) != 1;
     failed = failed || dependency != NULL ||
-        successor.state != SHADOWSPILL_LEASE_SUCCESSOR_RESERVED;
+        successor.state != LOCALMOTION_LEASE_SUCCESSOR_RESERVED;
 
     initialize_event(&event);
     failed = failed ||
-        shadowspill_memory_pool_publish_retirement_dependency_locked(
+        localmotion_memory_pool_publish_retirement_dependency_locked(
             &predecessor, &event
         ) != 0;
-    failed = failed || shadowspill_memory_pool_acquire_reserved_lease_locked(
+    failed = failed || localmotion_memory_pool_acquire_reserved_lease_locked(
             &successor, &dependency
         ) != 0;
     failed = failed || dependency != &event ||
-        successor.state != SHADOWSPILL_LEASE_IN_USE ||
-        predecessor.state != SHADOWSPILL_LEASE_PREDECESSOR_TRANSFERRED;
-    failed = failed || shadowspill_memory_pool_release_lease_locked(
+        successor.state != LOCALMOTION_LEASE_IN_USE ||
+        predecessor.state != LOCALMOTION_LEASE_PREDECESSOR_TRANSFERRED;
+    failed = failed || localmotion_memory_pool_release_lease_locked(
             &predecessor
         ) != 0;
-    failed = failed || shadowspill_memory_pool_release_lease_locked(
+    failed = failed || localmotion_memory_pool_release_lease_locked(
             &successor
         ) != 0;
     (void)atomic_fetch_sub_explicit(
@@ -321,59 +321,59 @@ static int promised_dependency_is_published_before_acquisition(void) {
 }
 
 static int range_metadata_reuses_its_high_water_inventory(void) {
-    ShadowSpillMemoryPool pool = {0};
+    LocalMotionMemoryPool pool = {0};
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
     uint64_t first = UINT64_MAX;
     uint64_t aligned = UINT64_MAX;
-    int failed = shadowspill_memory_pool_reserve_locked(
-            &pool, 8U, 1U, SHADOWSPILL_MEMORY_BEST_FIT_LOW, &first
-        ) != 0 || shadowspill_memory_pool_reserve_locked(
-            &pool, 8U, 64U, SHADOWSPILL_MEMORY_BEST_FIT_LOW, &aligned
+    int failed = localmotion_memory_pool_reserve_locked(
+            &pool, 8U, 1U, LOCALMOTION_MEMORY_BEST_FIT_LOW, &first
+        ) != 0 || localmotion_memory_pool_reserve_locked(
+            &pool, 8U, 64U, LOCALMOTION_MEMORY_BEST_FIT_LOW, &aligned
         ) != 0 || first != 0U || aligned != 64U;
     failed = failed || pool.ranges.node_capacity < 2U ||
-        shadowspill_memory_pool_release_locked(&pool, aligned, 8U) != 0 ||
-        shadowspill_memory_pool_release_locked(&pool, first, 8U) != 0;
+        localmotion_memory_pool_release_locked(&pool, aligned, 8U) != 0 ||
+        localmotion_memory_pool_release_locked(&pool, first, 8U) != 0;
     const uint64_t high_water = pool.ranges.node_capacity;
 
     first = UINT64_MAX;
     aligned = UINT64_MAX;
-    failed = failed || shadowspill_memory_pool_reserve_locked(
-            &pool, 8U, 1U, SHADOWSPILL_MEMORY_BEST_FIT_LOW, &first
-        ) != 0 || shadowspill_memory_pool_reserve_locked(
-            &pool, 8U, 64U, SHADOWSPILL_MEMORY_BEST_FIT_LOW, &aligned
+    failed = failed || localmotion_memory_pool_reserve_locked(
+            &pool, 8U, 1U, LOCALMOTION_MEMORY_BEST_FIT_LOW, &first
+        ) != 0 || localmotion_memory_pool_reserve_locked(
+            &pool, 8U, 64U, LOCALMOTION_MEMORY_BEST_FIT_LOW, &aligned
         ) != 0 || pool.ranges.node_capacity != high_water ||
-        shadowspill_memory_pool_release_locked(&pool, aligned, 8U) != 0 ||
-        shadowspill_memory_pool_release_locked(&pool, first, 8U) != 0;
+        localmotion_memory_pool_release_locked(&pool, aligned, 8U) != 0 ||
+        localmotion_memory_pool_release_locked(&pool, first, 8U) != 0;
     destroy_pool(&pool);
     return failed ? -1 : 0;
 }
 
 static int release_frontier_uses_cold_reserved_workspace(void) {
-    ShadowSpillMemoryPool pool = {0};
-    ShadowSpillMemoryLease first = {.generation = 1U};
-    ShadowSpillMemoryLease second = {.generation = 2U};
-    ShadowSpillEventLease first_event = {0};
-    ShadowSpillEventLease second_event = {0};
+    LocalMotionMemoryPool pool = {0};
+    LocalMotionMemoryLease first = {.generation = 1U};
+    LocalMotionMemoryLease second = {.generation = 2U};
+    LocalMotionEventLease first_event = {0};
+    LocalMotionEventLease second_event = {0};
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
     initialize_event(&first_event);
     initialize_event(&second_event);
-    int failed = shadowspill_memory_pool_reserve_lease_locked(
-            &pool, &first, 32U, 1U, SHADOWSPILL_MEMORY_BEST_FIT_LOW
-        ) != 0 || shadowspill_memory_pool_reserve_lease_locked(
-            &pool, &second, 32U, 1U, SHADOWSPILL_MEMORY_BEST_FIT_LOW
-        ) != 0 || shadowspill_memory_pool_begin_retirement_locked(
+    int failed = localmotion_memory_pool_reserve_lease_locked(
+            &pool, &first, 32U, 1U, LOCALMOTION_MEMORY_BEST_FIT_LOW
+        ) != 0 || localmotion_memory_pool_reserve_lease_locked(
+            &pool, &second, 32U, 1U, LOCALMOTION_MEMORY_BEST_FIT_LOW
+        ) != 0 || localmotion_memory_pool_begin_retirement_locked(
             &first, &first_event, 0
-        ) != 0 || shadowspill_memory_pool_begin_retirement_locked(
+        ) != 0 || localmotion_memory_pool_begin_retirement_locked(
             &second, &second_event, 0
         ) != 0;
     uint64_t frontier_count = 0U;
-    failed = failed || shadowspill_memory_pool_can_reserve_after_releases_locked(
+    failed = failed || localmotion_memory_pool_can_reserve_after_releases_locked(
             &pool, 96U, 1U
-        ) != 1 || shadowspill_memory_pool_find_release_frontier_locked(
+        ) != 1 || localmotion_memory_pool_find_release_frontier_locked(
             &pool,
             96U,
             1U,
@@ -383,8 +383,8 @@ static int release_frontier_uses_cold_reserved_workspace(void) {
         ) != 1 || frontier_count != 2U ||
         pool.release_frontier_workspace[0] != &first ||
         pool.release_frontier_workspace[1] != &second;
-    failed = failed || shadowspill_memory_pool_release_lease_locked(&first) != 0 ||
-        shadowspill_memory_pool_release_lease_locked(&second) != 0;
+    failed = failed || localmotion_memory_pool_release_lease_locked(&first) != 0 ||
+        localmotion_memory_pool_release_lease_locked(&second) != 0;
     destroy_pool(&pool);
     return failed ? -1 : 0;
 }
@@ -402,21 +402,21 @@ static int metadata_grows_past_its_reserve(void) {
      * sees that it did.
      */
     enum { RESERVED = 2U, TAKEN = 8U };
-    ShadowSpillMemoryPool pool = {0};
+    LocalMotionMemoryPool pool = {0};
     if (initialize_pool(&pool) != 0) {
         return -1;
     }
-    int failed = shadowspill_memory_pool_reserve_lease_records(
+    int failed = localmotion_memory_pool_reserve_lease_records(
         &pool, (uint64_t)RESERVED
-    ) != SHADOWSPILL_STATUS_OK;
+    ) != LOCALMOTION_STATUS_OK;
     const uint64_t reserved_capacity = pool.use_record_capacity;
     failed = failed || reserved_capacity < (uint64_t)RESERVED;
 
-    ShadowSpillLeaseUseRecord *chain = NULL;
+    LocalMotionLeaseUseRecord *chain = NULL;
     for (unsigned index = 0U; index < (unsigned)TAKEN; ++index) {
         pthread_mutex_lock(&pool.lock);
-        ShadowSpillLeaseUseRecord *record =
-            shadowspill_memory_pool_acquire_use_record_locked(&pool);
+        LocalMotionLeaseUseRecord *record =
+            localmotion_memory_pool_acquire_use_record_locked(&pool);
         pthread_mutex_unlock(&pool.lock);
         if (record == NULL) {
             failed = 1;
@@ -434,13 +434,13 @@ static int metadata_grows_past_its_reserve(void) {
 
     pthread_mutex_lock(&pool.lock);
     failed = failed ||
-        shadowspill_memory_pool_release_use_records_locked(&pool, chain) != 0;
+        localmotion_memory_pool_release_use_records_locked(&pool, chain) != 0;
     pthread_mutex_unlock(&pool.lock);
     failed = failed || pool.use_record_in_use != 0U;
 
-    ShadowSpillLeaseUseRecord *owned = pool.owned_use_records;
+    LocalMotionLeaseUseRecord *owned = pool.owned_use_records;
     while (owned != NULL) {
-        ShadowSpillLeaseUseRecord *next = owned->ownership_next;
+        LocalMotionLeaseUseRecord *next = owned->ownership_next;
         free(owned);
         owned = next;
     }
@@ -481,7 +481,7 @@ static int release_populated_host_memory(void *state, void *address, uint64_t by
 
 static int host_pages_are_populated_before_registration(void) {
     int callbacks = 0;
-    ShadowSpillRuntime runtime = {
+    LocalMotionRuntime runtime = {
         .host_numa_node = -1,
         .backend = {
             .state = &callbacks,
@@ -489,9 +489,9 @@ static int host_pages_are_populated_before_registration(void) {
             .unregister_host_memory = release_populated_host_memory,
         },
     };
-    ShadowSpillPoolMemoryDescription descriptions[2];
-    shadowspill_builtin_pool_memory_describe(&runtime, descriptions);
-    const ShadowSpillPoolMemoryDescription *host = &descriptions[1];
+    LocalMotionPoolMemoryDescription descriptions[2];
+    localmotion_builtin_pool_memory_describe(&runtime, descriptions);
+    const LocalMotionPoolMemoryDescription *host = &descriptions[1];
     const uint64_t bytes = (UINT64_C(128) << 20U) + 17U;
     void *base = NULL, *state = NULL;
     if (host->acquire(host->configuration, bytes, &base, &state) != 0) {

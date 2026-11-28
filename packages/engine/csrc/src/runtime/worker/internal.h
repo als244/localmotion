@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_RUNTIME_WORKER_INTERNAL_H
-#define SHADOWSPILL_RUNTIME_WORKER_INTERNAL_H
+#ifndef LOCALMOTION_RUNTIME_WORKER_INTERNAL_H
+#define LOCALMOTION_RUNTIME_WORKER_INTERNAL_H
 
 /*
  * The worker thread and the queued actions it drives.
@@ -16,40 +16,40 @@
 
 #include "../internal.h"
 
-int shadowspill_action_handle(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillQueuedAction *action
+int localmotion_action_handle(
+    LocalMotionRuntime *runtime,
+    LocalMotionQueuedAction *action
 );
 
-int shadowspill_compound_transfer(
-    ShadowSpillRuntime *runtime, ShadowSpillQueuedAction *action,
+int localmotion_compound_transfer(
+    LocalMotionRuntime *runtime, LocalMotionQueuedAction *action,
     void *destination, const void *source
 );
 
 /* The in-flight half: commit a completed transfer, or leave it queued. */
-int shadowspill_action_finish_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillQueuedAction *action
+int localmotion_action_finish_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionQueuedAction *action
 );
 
-void shadowspill_action_latch_failure(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillQueuedAction *action,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_action_latch_failure(
+    LocalMotionRuntime *runtime,
+    const LocalMotionQueuedAction *action,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t object_id,
     uint64_t allocation_id,
     uint64_t requested_bytes
 );
 
 /* Unlinks the action, releases its events, and notifies an idle runtime. */
-void shadowspill_action_complete(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillQueuedAction *action
+void localmotion_action_complete(
+    LocalMotionRuntime *runtime,
+    LocalMotionQueuedAction *action
 );
 
 /* Whether the destination a transfer writes into may enter its queue yet. */
-int shadowspill_action_destination_ready(ShadowSpillQueuedAction *action);
+int localmotion_action_destination_ready(LocalMotionQueuedAction *action);
 
 /*
  * What a dispatch body returns beyond the usual <0 failed / 0 not dispatched /
@@ -57,16 +57,16 @@ int shadowspill_action_destination_ready(ShadowSpillQueuedAction *action);
  * retried. Distinct from 0 so the caller knows the action was claimed and has
  * to be handed back to its queue.
  */
-#define SHADOWSPILL_DISPATCH_RETRY 2
+#define LOCALMOTION_DISPATCH_RETRY 2
 
-int shadowspill_action_dispatch_evict_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillQueuedAction *action
+int localmotion_action_dispatch_evict_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionQueuedAction *action
 );
 
-int shadowspill_action_dispatch_fetch_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillQueuedAction *action
+int localmotion_action_dispatch_fetch_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionQueuedAction *action
 );
 
 #endif

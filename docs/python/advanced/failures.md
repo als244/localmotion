@@ -28,11 +28,11 @@ not transfer ownership of the caller's model tensors to an execution pool.
 
 ## Exception taxonomy
 
-The planning exceptions are framework-free and live in `shadowspill.errors`,
+The planning exceptions are framework-free and live in `localmotion.errors`,
 because the planner raises and catches them without importing a framework.
 `InputGuardError` lives there too, though it is raised at a call rather than
-during planning. The runtime exceptions come from `shadowspill.runtime`, except
-`RuntimeInstallError`, which `shadowspill.runtime.bootstrap` defines.
+during planning. The runtime exceptions come from `localmotion.runtime`, except
+`RuntimeInstallError`, which `localmotion.runtime.bootstrap` defines.
 
 | Boundary | Exception | Meaning |
 |---|---|---|
@@ -49,7 +49,7 @@ during planning. The runtime exceptions come from `shadowspill.runtime`, except
 | A store in `require` mode | `LookupError` | The store lacks the artifact and the mode refuses to produce it. The message names what missed, for a plan the program, capacity and lanes the key was made of, and the modes that would allow producing it. |
 | Objective capture | `ObjectiveError` | A training objective violates the scalar-loss and result contract. |
 | Call input validation | `InputGuardError` | Runtime inputs differ from the fixed planning template. No task has run and no state was mutated. |
-| Allocation inside a task | `torch.OutOfMemoryError`, or `RuntimeError` | ShadowSpill's allocator refused a request inside the provider's allocation call: an out-of-memory refusal raises the first, any other refusal the second. The message is ShadowSpill's diagnosis. |
+| Allocation inside a task | `torch.OutOfMemoryError`, or `RuntimeError` | LocalMotion's allocator refused a request inside the provider's allocation call: an out-of-memory refusal raises the first, any other refusal the second. The message is LocalMotion's diagnosis. |
 | Planned execution | `RuntimeExecutionError` | The runtime, worker, or a task-specific execution contract rejected a runtime call. |
 
 `PlanningError` covers capture, compilation, measurement, admission, search
@@ -57,7 +57,7 @@ and objective failures. `CompilationError` and `ProfilingError` share
 `TaskPhaseError`; `PlanInfeasibleError` derives from `AdmissionError`.
 Runtime construction, input validation, store misses and execution failures are
 outside this hierarchy.
-The low-level `shadowspill.runtime.admission_replay` helper raises
+The low-level `localmotion.runtime.admission_replay` helper raises
 `PhysicalAdmissionError`, a `ValueError` with the failed operation's capacity,
 free-range and live-lease evidence. It directly probes the production memory-pool
 policy; see [`run_admission_replay`](../../reference/internals/runtime.rst).
@@ -131,7 +131,7 @@ The runtime status names are:
 | `task_allocation_contract_mismatch` | Allocation operation, order, geometry, or ownership differed from the admitted task contract. |
 
 `RuntimeFailureDiagnostics.is_allocator_oom` and
-`.is_shadowspill_contract_failure` classify one of those statuses without
+`.is_localmotion_contract_failure` classify one of those statuses without
 requiring applications to parse exception text.
 
 ## No-progress OOM
@@ -143,7 +143,7 @@ allocator raises it as the provider's out-of-memory exception, from inside the
 allocation call, with a task-attributed message:
 
 ```text
-ShadowSpill out of memory in the execution pool (device 0), with nothing left to release
+LocalMotion out of memory in the execution pool (device 0), with nothing left to release
 reason: no range is large enough and nothing remains to release for one
 semantic_task: example_0000.stage_0017.recompute.backward
 canonical_task: task_000042
@@ -166,15 +166,15 @@ runtime scope that made the request.
 
 ## Contract failures versus provider failures
 
-ShadowSpill's allocator refuses a request inside the provider's allocation
+LocalMotion's allocator refuses a request inside the provider's allocation
 call, so no compiled code receives a null pointer. A no-progress OOM raises the
 provider's out-of-memory exception; an allocation-envelope violation or an
 allocation-contract mismatch raises its generic error. Either carries
-ShadowSpill's diagnosis as its message, so a later invalid-address or
+LocalMotion's diagnosis as its message, so a later invalid-address or
 null-pointer device error cannot hide the actionable failure.
 
 An unrelated kernel, compiler, device-backend, or provider failure remains the primary
-exception. ShadowSpill records cleanup problems as notes but does not relabel a
+exception. LocalMotion records cleanup problems as notes but does not relabel a
 bad kernel as an allocator OOM.
 
 ## Execution rollback

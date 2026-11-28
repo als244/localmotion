@@ -4,9 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -15,12 +16,11 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
     ValidationError,
 )
-from shadowspill.ir.schedule import first_use_initial_order
+from localmotion.ir.schedule import first_use_initial_order
 
 from ._examples import SAVE_SELECTION, representative_plan, representative_program
 
@@ -65,8 +65,8 @@ def test_schedule_reaches_declared_final_residency() -> None:
     )
 
 
-def _retained_spill_output_program() -> ShadowSpillProgram:
-    return ShadowSpillProgram(
+def _retained_spill_output_program() -> LocalMotionProgram:
+    return LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("state_storage", "cuda_0", 64, retain_spill_copy=True),
@@ -148,8 +148,8 @@ def test_first_use_initial_order_follows_the_task_sequence() -> None:
 
 
 def test_a_write_back_round_trips_and_indexes_after_the_other_kinds() -> None:
-    from shadowspill.ir import MemoryAction, MemoryActionKind
-    from shadowspill.ir.indexing import MEMORY_ACTION_CODE
+    from localmotion.ir import MemoryAction, MemoryActionKind
+    from localmotion.ir.indexing import MEMORY_ACTION_CODE
 
     action = MemoryAction("update", "state_storage", MemoryActionKind.WRITE_BACK)
     assert action.to_dict()["kind"] == "write_back"

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import make_dataclass
 
-from shadowspill.planning.plan_store.records import record_layout
+from localmotion.planning.plan_store.records import record_layout
 
 
 def layout(leaf_fields):

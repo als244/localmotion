@@ -10,10 +10,10 @@ from engine_tests.execution.test_chunked_saved_plan import (
     _verify_saved,
 )
 from engine_tests.pytorch.chunking.test_regions import RegionChunks
-from shadowspill.build import build_forward, build_forward_backward, build_step
-from shadowspill.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
-from shadowspill.pytorch.chunking import ChunkRegions
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.build import build_forward, build_forward_backward, build_step
+from localmotion.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
+from localmotion.pytorch.chunking import ChunkRegions
+from localmotion.pytorch.partition import IsolateOperations
 
 
 class MixerBlock(torch.nn.Module):

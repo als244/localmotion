@@ -2,20 +2,20 @@
 
 from dataclasses import replace
 
-from shadowspill.artifacts.budgets import MemoryBudgets
-from shadowspill.artifacts.profiled_program import ProfiledProgram
-from shadowspill.communication.info import CommunicationInfo
-from shadowspill.planning.admission.program import program_admission
-from shadowspill.planning.costs import simulation_inputs
-from shadowspill.planning.memory_search.program_inputs import ShadowSpillPlanningProblem
-from shadowspill.planning.training.bind import bind_training
+from localmotion.artifacts.budgets import MemoryBudgets
+from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.communication.info import CommunicationInfo
+from localmotion.planning.admission.program import program_admission
+from localmotion.planning.costs import simulation_inputs
+from localmotion.planning.memory_search.program_inputs import LocalMotionPlanningProblem
+from localmotion.planning.training.bind import bind_training
 
 from .config import FrontierConfig
 
 
 def planning_problem(
     source: ProfiledProgram, config: FrontierConfig
-) -> ShadowSpillPlanningProblem:
+) -> LocalMotionPlanningProblem:
     """Bind saved compute/memory evidence to this sweep's explicit limits."""
     if (
         source.program.parallelism is not None
@@ -41,7 +41,7 @@ def planning_problem(
     )
     if facts is None:
         raise ValueError("planning evaluation requires measured allocation evidence")
-    return ShadowSpillPlanningProblem(
+    return LocalMotionPlanningProblem(
         role="step",
         program=costed,
         initial_residency=profiled.program.initial_residency,

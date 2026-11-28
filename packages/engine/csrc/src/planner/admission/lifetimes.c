@@ -18,9 +18,9 @@
 #include "internal.h"
 
 #define TASK_ALLOCATION_ALLOCATE 0U
-#define NO_INDEX SHADOWSPILL_PLANNER_NO_INDEX
-#define NO_LEASE SHADOWSPILL_ADMISSION_NO_LEASE
-#define NO_OPERATION SHADOWSPILL_ADMISSION_NO_OPERATION
+#define NO_INDEX LOCALMOTION_PLANNER_NO_INDEX
+#define NO_LEASE LOCALMOTION_ADMISSION_NO_LEASE
+#define NO_OPERATION LOCALMOTION_ADMISSION_NO_OPERATION
 
 /* --------------------------------------------------------------- lookups */
 
@@ -34,8 +34,8 @@
  * step that allocated its slot rather than from the operation that created it.
  */
 typedef struct {
-    const ShadowSpillTaskInterval **task_interval;
-    const ShadowSpillTransferInterval **transfer_of_action;
+    const LocalMotionTaskInterval **task_interval;
+    const LocalMotionTransferInterval **transfer_of_action;
     uint32_t *latest_step;
     uint64_t *lease_of_slot;
     uint32_t *step_of_lease;
@@ -53,7 +53,7 @@ static void lease_index_destroy(LeaseIndex *index)
 
 /* Tasks and transfers report their own index, so both invert by scatter. */
 static int index_intervals(
-    const ShadowSpillLeaseLifetimeProblem *context, LeaseIndex *index
+    const LocalMotionLeaseLifetimeProblem *context, LeaseIndex *index
 )
 {
     const uint32_t tasks = context->admission->task_count;
@@ -65,7 +65,7 @@ static int index_intervals(
         return -1;
     }
     for (uint32_t item = 0U; item < context->task_interval_count; ++item) {
-        const ShadowSpillTaskInterval *interval = &context->task_intervals[item];
+        const LocalMotionTaskInterval *interval = &context->task_intervals[item];
         if (interval->task < tasks) {
             index->task_interval[interval->task] = interval;
         }
@@ -75,13 +75,13 @@ static int index_intervals(
      * directions number densely from zero, so invert by scatter and then walk
      * the schedule once to recover the pairing. */
     const uint32_t transfers = context->transfer_interval_count;
-    const ShadowSpillTransferInterval **by_sequence =
+    const LocalMotionTransferInterval **by_sequence =
         calloc(transfers ? transfers * 2U : 2U, sizeof(*by_sequence));
     if (by_sequence == NULL) {
         return -1;
     }
     for (uint32_t item = 0U; item < transfers; ++item) {
-        const ShadowSpillTransferInterval *interval =
+        const LocalMotionTransferInterval *interval =
             &context->transfer_intervals[item];
         if (interval->direction < 2U && interval->sequence < transfers) {
             by_sequence[interval->direction * transfers + interval->sequence] =
@@ -93,15 +93,15 @@ static int index_intervals(
     uint32_t sequence[2] = {0U, 0U};
     for (uint32_t action = 0U; action < actions; ++action) {
         const uint8_t kind = context->schedule->action_kinds[action];
-        if (kind == SHADOWSPILL_MEMORY_RELEASE) {
+        if (kind == LOCALMOTION_MEMORY_RELEASE) {
             continue;
         }
         /* A write-back shares the evict lane with evictions, so it takes the
          * next transfer measured on that lane rather than the next fetch. */
-        const uint8_t direction = (kind == SHADOWSPILL_MEMORY_EVICT ||
-                                   kind == SHADOWSPILL_MEMORY_WRITE_BACK)
-            ? SHADOWSPILL_TRANSFER_EVICT
-            : SHADOWSPILL_TRANSFER_FETCH;
+        const uint8_t direction = (kind == LOCALMOTION_MEMORY_EVICT ||
+                                   kind == LOCALMOTION_MEMORY_WRITE_BACK)
+            ? LOCALMOTION_TRANSFER_EVICT
+            : LOCALMOTION_TRANSFER_FETCH;
         const uint32_t wanted = sequence[direction]++;
         if (wanted >= transfers) {
             status = -1;
@@ -120,11 +120,11 @@ static int index_intervals(
 
 /* Which allocation step owns each lease, and which lease each slot holds. */
 static int index_allocation_steps(
-    const ShadowSpillLeaseLifetimeProblem *context, LeaseIndex *index
+    const LocalMotionLeaseLifetimeProblem *context, LeaseIndex *index
 )
 {
-    const ShadowSpillAdmissionOperations *operations = context->operations;
-    const ShadowSpillAdmissionFacts *topology = context->admission;
+    const LocalMotionAdmissionOperations *operations = context->operations;
+    const LocalMotionAdmissionFacts *topology = context->admission;
     const uint32_t slots = topology->allocation_slot_count;
     const uint64_t leases = operations->lease_count;
     index->latest_step = malloc((slots ? slots : 1U) * sizeof(*index->latest_step));
@@ -164,7 +164,7 @@ static int index_allocation_steps(
 /* The task an allocation step belongs to. Steps are flattened per task, so
  * the owning task is the range containing the step. */
 static uint32_t task_of_step(
-    const ShadowSpillAdmissionFacts *topology, uint32_t step
+    const LocalMotionAdmissionFacts *topology, uint32_t step
 )
 {
     uint32_t low = 0U;
@@ -182,19 +182,19 @@ static uint32_t task_of_step(
 
 /* Anonymous scratch, a fresh output, or the generation one supersedes. */
 static uint8_t allocation_purpose(
-    const ShadowSpillAdmissionFacts *topology, uint32_t task, uint32_t alias
+    const LocalMotionAdmissionFacts *topology, uint32_t task, uint32_t alias
 )
 {
     if (alias == NO_INDEX) {
-        return SHADOWSPILL_ADMISSION_PURPOSE_TASK_WORKSPACE;
+        return LOCALMOTION_ADMISSION_PURPOSE_TASK_WORKSPACE;
     }
     for (uint32_t item = topology->replacement_offsets[task];
          item < topology->replacement_offsets[task + 1U]; ++item) {
         if (topology->replacement_aliases[item] == alias) {
-            return SHADOWSPILL_ADMISSION_PURPOSE_MUTATION_REPLACEMENT;
+            return LOCALMOTION_ADMISSION_PURPOSE_MUTATION_REPLACEMENT;
         }
     }
-    return SHADOWSPILL_ADMISSION_PURPOSE_TASK_OUTPUT;
+    return LOCALMOTION_ADMISSION_PURPOSE_TASK_OUTPUT;
 }
 
 /*
@@ -207,14 +207,14 @@ static uint8_t allocation_purpose(
  * triggering task, and initial residency names neither.
  */
 static void lease_identity(
-    const ShadowSpillLeaseLifetimeProblem *context,
+    const LocalMotionLeaseLifetimeProblem *context,
     const LeaseIndex *index,
     uint64_t lease,
-    ShadowSpillLeaseIdentity *identity
+    LocalMotionLeaseIdentity *identity
 )
 {
-    const ShadowSpillAdmissionOperations *operations = context->operations;
-    const ShadowSpillAdmissionFacts *topology = context->admission;
+    const LocalMotionAdmissionOperations *operations = context->operations;
+    const LocalMotionAdmissionFacts *topology = context->admission;
     const uint64_t start = operations->lease_starts[lease];
     const uint32_t own_step = index->step_of_lease[lease];
 
@@ -237,12 +237,12 @@ static void lease_identity(
     identity->purpose = operations->purposes[start];
     const uint32_t at = operations->indices[start];
     switch (operations->boundaries[start]) {
-    case SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER:
-    case SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION:
+    case LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER:
+    case LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION:
         identity->task = context->schedule->action_trigger_tasks[at];
         identity->action = at;
         break;
-    case SHADOWSPILL_ADMISSION_BOUNDARY_INITIAL:
+    case LOCALMOTION_ADMISSION_BOUNDARY_INITIAL:
         /* Initial residency names neither a task nor an action, and the
          * operation's index carries no meaning. */
         break;
@@ -261,22 +261,22 @@ static void lease_identity(
  * its triggering task ends; everything else from when its task starts. */
 static int predicted_start(
     const LeaseIndex *index,
-    const ShadowSpillLeaseIdentity *identity,
+    const LocalMotionLeaseIdentity *identity,
     uint64_t *when
 )
 {
-    if (identity->purpose == SHADOWSPILL_ADMISSION_PURPOSE_INITIAL_OBJECT) {
+    if (identity->purpose == LOCALMOTION_ADMISSION_PURPOSE_INITIAL_OBJECT) {
         *when = 0U;
         return 0;
     }
     if (identity->task == NO_INDEX) {
         return -1;
     }
-    const ShadowSpillTaskInterval *task = index->task_interval[identity->task];
+    const LocalMotionTaskInterval *task = index->task_interval[identity->task];
     if (task == NULL) {
         return -1;
     }
-    *when = identity->purpose == SHADOWSPILL_ADMISSION_PURPOSE_FETCH_DESTINATION
+    *when = identity->purpose == LOCALMOTION_ADMISSION_PURPOSE_FETCH_DESTINATION
         ? task->end_ns
         : task->start_ns;
     return 0;
@@ -285,21 +285,21 @@ static int predicted_start(
 /* An eviction frees its address once the copy lands; anything else frees it
  * when the task it is retired at ends. */
 static int predicted_end(
-    const ShadowSpillLeaseLifetimeProblem *context,
+    const LocalMotionLeaseLifetimeProblem *context,
     const LeaseIndex *index,
     uint64_t retire,
     uint64_t *when
 )
 {
-    const ShadowSpillAdmissionOperations *operations = context->operations;
+    const LocalMotionAdmissionOperations *operations = context->operations;
     const uint8_t purpose = operations->purposes[retire];
     const uint8_t boundary = operations->boundaries[retire];
     const uint32_t at = operations->indices[retire];
     const int at_action =
-        boundary == SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER ||
-        boundary == SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION;
+        boundary == LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER ||
+        boundary == LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION;
 
-    if (purpose == SHADOWSPILL_ADMISSION_PURPOSE_EVICTION) {
+    if (purpose == LOCALMOTION_ADMISSION_PURPOSE_EVICTION) {
         if (!at_action || index->transfer_of_action[at] == NULL) {
             return -1;
         }
@@ -309,7 +309,7 @@ static int predicted_end(
     uint32_t task;
     if (at_action) {
         task = context->schedule->action_trigger_tasks[at];
-    } else if (boundary == SHADOWSPILL_ADMISSION_BOUNDARY_INITIAL) {
+    } else if (boundary == LOCALMOTION_ADMISSION_BOUNDARY_INITIAL) {
         return -1;
     } else {
         task = at;
@@ -330,7 +330,7 @@ static int predicted_end(
  * over them in one pass and the dynamic ones are appended from scratch.
  */
 static int partition_dynamic(
-    ShadowSpillLeaseLifetimeResult *result, const uint8_t *dynamic, uint64_t count
+    LocalMotionLeaseLifetimeResult *result, const uint8_t *dynamic, uint64_t count
 )
 {
     uint64_t dynamic_count = 0U;
@@ -342,9 +342,9 @@ static int partition_dynamic(
         return 0;
     }
 
-    ShadowSpillLeaseLifetime *held_lifetimes =
+    LocalMotionLeaseLifetime *held_lifetimes =
         malloc(dynamic_count * sizeof(*held_lifetimes));
-    ShadowSpillLeaseIdentity *held_identities =
+    LocalMotionLeaseIdentity *held_identities =
         malloc(dynamic_count * sizeof(*held_identities));
     if (held_lifetimes == NULL || held_identities == NULL) {
         free(held_lifetimes);
@@ -376,15 +376,15 @@ static int partition_dynamic(
 
 /* ----------------------------------------------------------------- entry */
 
-static ShadowSpillStatus build_lifetimes(
-    const ShadowSpillLeaseLifetimeProblem *context,
-    ShadowSpillLeaseLifetimeResult *result,
+static LocalMotionStatus build_lifetimes(
+    const LocalMotionLeaseLifetimeProblem *context,
+    LocalMotionLeaseLifetimeResult *result,
     LeaseIndex *index,
     uint8_t *dynamic
 )
 {
-    const ShadowSpillAdmissionOperations *operations = context->operations;
-    const ShadowSpillAdmissionFacts *topology = context->admission;
+    const LocalMotionAdmissionOperations *operations = context->operations;
+    const LocalMotionAdmissionFacts *topology = context->admission;
     const uint64_t count = operations->lease_count;
     const uint64_t terminal_time = context->makespan_ns + 1U;
     const uint64_t terminal_boundary = operations->operation_count + 1U;
@@ -394,7 +394,7 @@ static ShadowSpillStatus build_lifetimes(
     }
 
     for (uint64_t lease = 0U; lease < count; ++lease) {
-        ShadowSpillLeaseIdentity *identity = &result->identities[lease];
+        LocalMotionLeaseIdentity *identity = &result->identities[lease];
         lease_identity(context, index, lease, identity);
 
         const uint64_t retire = operations->lease_retires[lease];
@@ -409,17 +409,17 @@ static ShadowSpillStatus build_lifetimes(
             }
         } else {
             if (predicted_end(context, index, retire, &ends) != 0) {
-                return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+                return LOCALMOTION_STATUS_INVALID_ARGUMENT;
             }
             identity->causal_end = retire;
         }
 
         uint64_t begins;
         if (predicted_start(index, identity, &begins) != 0 || ends < begins) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         const uint64_t start = identity->causal_start;
-        result->lifetimes[lease] = (ShadowSpillLeaseLifetime){
+        result->lifetimes[lease] = (LocalMotionLeaseLifetime){
             .bytes = operations->bytes[start],
             .alignment = operations->alignments[start],
             .start_ns = begins,
@@ -445,7 +445,7 @@ static ShadowSpillStatus build_lifetimes(
         const uint32_t alias = context->dynamic_aliases[item];
         if (alias >= topology->alias_count ||
             result->alias_leases[alias] == NO_LEASE) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         dynamic[result->alias_leases[alias]] = 1U;
     }
@@ -458,24 +458,24 @@ static ShadowSpillStatus build_lifetimes(
             : NO_LEASE;
     }
     result->lifetime_count = count;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_build_lease_lifetimes(
-    const ShadowSpillLeaseLifetimeProblem *context,
-    ShadowSpillLeaseLifetimeResult *result
+LocalMotionStatus localmotion_build_lease_lifetimes(
+    const LocalMotionLeaseLifetimeProblem *context,
+    LocalMotionLeaseLifetimeResult *result
 )
 {
     if (context == NULL || result == NULL ||
-        context->abi_version != SHADOWSPILL_ABI_VERSION ||
+        context->abi_version != LOCALMOTION_ABI_VERSION ||
         context->operations == NULL || context->admission == NULL ||
         context->schedule == NULL || result->lifetimes == NULL ||
         result->identities == NULL || result->allocation_step_leases == NULL ||
         result->alias_leases == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (context->dynamic_alias_count > 0U && context->dynamic_aliases == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     result->lifetime_count = 0U;
     result->fixed_count = 0U;
@@ -484,18 +484,18 @@ ShadowSpillStatus shadowspill_build_lease_lifetimes(
     LeaseIndex index;
     memset(&index, 0, sizeof(index));
     uint8_t *dynamic = malloc(count ? count : 1U);
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    LocalMotionStatus status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
     if (dynamic == NULL || index_intervals(context, &index) != 0 ||
         index_allocation_steps(context, &index) != 0) {
         goto done;
     }
     status = build_lifetimes(context, result, &index, dynamic);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    if (status != LOCALMOTION_STATUS_OK) {
         goto done;
     }
     status = partition_dynamic(result, dynamic, count) == 0
-        ? SHADOWSPILL_STATUS_OK
-        : SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        ? LOCALMOTION_STATUS_OK
+        : LOCALMOTION_STATUS_INTERNAL_FAILURE;
 
 done:
     free(dynamic);

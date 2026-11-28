@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.communication import placement
-from shadowspill.communication.measure import measure_communication
+from localmotion.communication import placement
+from localmotion.communication.measure import measure_communication
 
 
 class Function:
@@ -23,9 +23,9 @@ def library(monkeypatch, *, opened=0, acquired=0):
     calls = []
 
     class Library:
-        shadowspill_pytorch_spill_probe_open = Function("open", opened, calls)
-        shadowspill_pytorch_spill_probe_acquire = Function("acquire", acquired, calls)
-        shadowspill_pytorch_spill_probe_destroy = Function("destroy", None, calls)
+        localmotion_pytorch_spill_probe_open = Function("open", opened, calls)
+        localmotion_pytorch_spill_probe_acquire = Function("acquire", acquired, calls)
+        localmotion_pytorch_spill_probe_destroy = Function("destroy", None, calls)
 
     monkeypatch.setattr(placement, "resolve_library", lambda name: Path("/lib") / name)
     monkeypatch.setattr(ct, "CDLL", lambda path: Library)
@@ -38,7 +38,7 @@ def test_binding_creates_a_bound_probe_runtime_and_destroys_it(monkeypatch):
     assert [name for name, _ in calls] == ["open", "acquire", "destroy"]
     backend, device, extension, _ = calls[0][1]
     assert (backend, device, extension) == (
-        b"/lib/libshadowspill_backend_cuda.so",
+        b"/lib/liblocalmotion_backend_cuda.so",
         3,
         None,
     )
@@ -63,7 +63,7 @@ def test_missing_libraries_and_symbols_are_reasons_not_errors(monkeypatch):
     assert "unavailable" in placement.bind_to_device(0)
     monkeypatch.setattr(placement, "resolve_library", lambda name: Path("/lib") / name)
     monkeypatch.setattr(ct, "CDLL", lambda path: object())
-    assert "shadowspill_pytorch_spill_probe_open" in placement.bind_to_device(0)
+    assert "localmotion_pytorch_spill_probe_open" in placement.bind_to_device(0)
 
     def unloadable(path):
         raise OSError("cannot open shared object file")

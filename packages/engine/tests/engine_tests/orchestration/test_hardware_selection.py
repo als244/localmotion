@@ -4,10 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.orchestration.launch.admission import ResourcesUnavailable
-from shadowspill.orchestration.nodes.selection import select_hardware
-from shadowspill_client import Resources
-from shadowspill_client.protocol.hardware import (
+from localmotion.orchestration.launch.admission import ResourcesUnavailable
+from localmotion.orchestration.nodes.selection import select_hardware
+from localmotion_client import Resources
+from localmotion_client.protocol.hardware import (
     HardwareDevice,
     HardwareInventory,
     HardwareNode,

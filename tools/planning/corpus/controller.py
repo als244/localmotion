@@ -1,4 +1,4 @@
-"""Sequential subprocess controller for long-running ShadowSpillProgram collection."""
+"""Sequential subprocess controller for long-running LocalMotionProgram collection."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .settings import CollectionConfig
 
 @dataclass(frozen=True, slots=True)
 class ControllerOptions:
-    """Invocation-level controls that do not affect ShadowSpillProgram identity."""
+    """Invocation-level controls that do not affect LocalMotionProgram identity."""
 
     #: The revision every case this run produces records.
     revision: str
@@ -41,7 +41,7 @@ def run_collection(
     output_root: Path,
     options: ControllerOptions,
 ) -> dict[str, object]:
-    """Collect every selected ShadowSpillProgram, recording failures and continuing."""
+    """Collect every selected LocalMotionProgram, recording failures and continuing."""
 
     paths = CollectionPaths.initialize(output_root, config)
     _preflight_resume(paths, selected, options)

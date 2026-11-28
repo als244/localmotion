@@ -3,9 +3,10 @@ from __future__ import annotations
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryLocation,
     MemorySchedule,
     ObjectRole,
@@ -13,7 +14,6 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
     index_program,
@@ -69,7 +69,7 @@ def test_linear_programs_round_trip_with_stable_plan_indexs(
         )
         for index in range(count)
     )
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=aliases,
         objects=objects,
@@ -81,7 +81,7 @@ def test_linear_programs_round_trip_with_stable_plan_indexs(
         actions=(),
     )
 
-    restored = ShadowSpillProgram.from_json(program.to_json())
+    restored = LocalMotionProgram.from_json(program.to_json())
 
     assert restored == program
     assert index_program(restored) == index_program(program)

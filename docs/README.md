@@ -1,8 +1,8 @@
-# ShadowSpill documentation
+# LocalMotion documentation
 
 ## Start here
 
-[Install ShadowSpill](development/repository.md#setup), then run the
+[Install LocalMotion](development/repository.md#setup), then run the
 [text-training example](examples/client-training.md). The service prepares the
 model and workers; the client submits batches and reads results.
 

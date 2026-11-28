@@ -4,12 +4,12 @@ import json
 import sys
 from pathlib import Path
 
+from localmotion import Executor, Plan
+from localmotion.runtime.plan.annotations import set_profiler_annotations
 from qualification.pipeline.observe import Observe
 from qualification.pipeline.state import initialize, load_inputs
 from qualification.runtime_evidence import check_physical_budget
 from qualification.spill import resolve
-from shadowspill import Executor, Plan
-from shadowspill.runtime.plan.annotations import set_profiler_annotations
 
 from .baseline import regression_comparison
 from .phases import measure_groups, optimizer_steps, warm_step
@@ -19,7 +19,7 @@ from .verdict import measured_result
 
 def run(directory: Path) -> None:
     arguments, manifest = read_request(directory)
-    plan = Plan.load(directory / "plan.ssp")
+    plan = Plan.load(directory / "plan.lmp")
     inputs = load_inputs(directory)
     settings = json.loads((directory / "settings.json").read_text())
     regression = regression_comparison(

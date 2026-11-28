@@ -2,7 +2,7 @@
 
 import argparse
 
-from shadowspill import PlanningInputs
+from localmotion import PlanningInputs
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("measurements", help="exported preparation measurements.zip")

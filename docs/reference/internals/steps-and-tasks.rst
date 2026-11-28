@@ -9,30 +9,30 @@ arguments (`TaskInputRole`), the storage it promises to use
 (`TaskStorageContract`), the allocations its profiled runs made
 (`TaskAllocationContract`), and its measurement (`TaskMeasurement`).
 
-.. autoclass:: shadowspill.step.StepDataOrdering
+.. autoclass:: localmotion.step.StepDataOrdering
 
-.. autoclass:: shadowspill.task.TaskInputRole
+.. autoclass:: localmotion.task.TaskInputRole
 
-.. autodata:: shadowspill.task.inputs.REPRESENTATIVE_VALUE_POLICY
+.. autodata:: localmotion.task.inputs.REPRESENTATIVE_VALUE_POLICY
 
-.. autoclass:: shadowspill.task.storage.TaskStorageContract
+.. autoclass:: localmotion.task.storage.TaskStorageContract
 
-.. autoclass:: shadowspill.task.storage.StorageRoot
+.. autoclass:: localmotion.task.storage.StorageRoot
 
-.. autoclass:: shadowspill.task.storage.StorageRootKind
+.. autoclass:: localmotion.task.storage.StorageRootKind
 
-.. autoclass:: shadowspill.task.storage.OutputView
+.. autoclass:: localmotion.task.storage.OutputView
 
-.. autoclass:: shadowspill.task.storage.MutationBinding
+.. autoclass:: localmotion.task.storage.MutationBinding
 
-.. autoclass:: shadowspill.task.allocations.contract.TaskAllocationContract
+.. autoclass:: localmotion.task.allocations.contract.TaskAllocationContract
 
-.. autoclass:: shadowspill.task.allocations.contract.TaskAllocationContractStep
+.. autoclass:: localmotion.task.allocations.contract.TaskAllocationContractStep
 
-.. autoclass:: shadowspill.task.allocations.events.TaskAllocationEvent
+.. autoclass:: localmotion.task.allocations.events.TaskAllocationEvent
 
-.. autoclass:: shadowspill.task.allocations.events.TaskAllocationOperation
+.. autoclass:: localmotion.task.allocations.events.TaskAllocationOperation
 
-.. autoclass:: shadowspill.task.profiles.TaskMeasurement
+.. autoclass:: localmotion.task.profiles.TaskMeasurement
 
-.. autoclass:: shadowspill.task.profiles.TaskOutputInputBinding
+.. autoclass:: localmotion.task.profiles.TaskOutputInputBinding

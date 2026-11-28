@@ -8,16 +8,18 @@ for name in (
     "torch",
     "triton",
     "mlops",
-    "shadowspill_workloads",
-    "shadowspill.build",
-    "shadowspill.profiling.measure",
-    "shadowspill.planning.plan",
+    "localmotion_workloads",
+    "localmotion.build",
+    "localmotion.profiling.measure",
+    "localmotion.planning.plan",
 ):
     sys.modules[name] = None
 
-from shadowspill.training.components import load_registry  # noqa: E402
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle  # noqa: E402
-from shadowspill.training.preparation.phases.job import (  # noqa: E402
+from localmotion.training.components import load_registry  # noqa: E402
+from localmotion.training.preparation.artifacts.bundle import (  # noqa: E402
+    TrainingBundle,
+)
+from localmotion.training.preparation.phases.job import (  # noqa: E402
     JOB_NAME,
     PreparationJob,
 )

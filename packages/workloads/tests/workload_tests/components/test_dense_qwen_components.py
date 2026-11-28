@@ -6,11 +6,11 @@ from importlib import import_module
 import pytest
 import torch
 
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     LoRA,
@@ -21,16 +21,16 @@ from shadowspill_client import (
     Preparation,
     Weights,
 )
-from shadowspill_workloads.lora import configure_lora
-from shadowspill_workloads.models.qwen3.training import Settings as Qwen3Settings
-from shadowspill_workloads.models.qwen35.training import Settings as Qwen35Settings
+from localmotion_workloads.lora import configure_lora
+from localmotion_workloads.models.qwen3.training import Settings as Qwen3Settings
+from localmotion_workloads.models.qwen35.training import Settings as Qwen35Settings
 from workload_tests.components.test_llama_component import bound, datums
 
 FAMILIES = ("qwen3", "qwen35")
 
 
 def settings(family, *, dtype="float32", lora=False, tied=False):
-    catalog = import_module(f"shadowspill_workloads.models.{family}.config")
+    catalog = import_module(f"localmotion_workloads.models.{family}.config")
     overrides = dict(
         n_layers=2,
         d_model=32,
@@ -63,7 +63,7 @@ def settings(family, *, dtype="float32", lora=False, tied=False):
 
 
 def prepared(family, *, lora=False, dtype="float32", tied=False):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=settings(family, lora=lora, dtype=dtype, tied=tied),
@@ -87,7 +87,7 @@ def prepared(family, *, lora=False, dtype="float32", tied=False):
 @pytest.mark.parametrize("family", FAMILIES)
 def test_all_presets_resolve_and_dense_build_has_no_expert_provider(family):
     registry, setup, layouts = prepared(family)
-    catalog = import_module(f"shadowspill_workloads.models.{family}.config")
+    catalog = import_module(f"localmotion_workloads.models.{family}.config")
     for preset, config in catalog.PRESETS.items():
         resolved = registry.resolve_model(family, config={"preset": preset})
         assert resolved.config["architecture"] == asdict(config)
@@ -116,7 +116,7 @@ def test_packed_weighted_loss_and_gradients_match_full_projection_reference(
     _, setup, layouts = prepared(family, lora=lora, tied=tied)
     model = setup.model.create()
     reference_class = import_module(
-        f"shadowspill_workloads.models.{family}.implementations.pytorch"
+        f"localmotion_workloads.models.{family}.implementations.pytorch"
     ).Model
     reference = reference_class(model.config)
     if lora:
@@ -159,7 +159,7 @@ def test_bfloat16_construction_preserves_catalog_storage_and_default_dtype(famil
     previous = torch.get_default_dtype()
     with torch.device("meta"):
         model = (
-            load_registry(["shadowspill-workloads"])
+            load_registry(["localmotion-workloads"])
             .resolve_model(family, settings=requested)
             .create()
         )

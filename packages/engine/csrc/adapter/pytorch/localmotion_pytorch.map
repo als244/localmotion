@@ -1,0 +1,6 @@
+LOCALMOTION_PYTORCH_1.0 {
+  global:
+    localmotion_pytorch_*;
+  local:
+    *;
+};

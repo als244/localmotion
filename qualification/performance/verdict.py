@@ -9,14 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from localmotion import Plan
+from localmotion.runtime import Runtime
+from localmotion.schema import artifact_schema
 from qualification.performance.cases import FullModelManifest
 from qualification.runtime_evidence import (
     adapter_statistics,
     statistics_dict,
 )
-from shadowspill import Plan
-from shadowspill.runtime import Runtime
-from shadowspill.schema import artifact_schema
 
 from .baseline import RegressionComparison
 from .phases import Measurements, WarmStep
@@ -158,7 +158,7 @@ def plan_result(plan: Plan, directory: Path) -> dict[str, Any]:
         "predicted_spill_peak_bytes": summary["spill_peak_bytes"],
         "transfer_bytes_evicted": summary["evict_bytes"],
         "transfer_bytes_fetched": summary["fetch_bytes"],
-        "plan_artifact": _artifact_identity(directory / "plan.ssp"),
+        "plan_artifact": _artifact_identity(directory / "plan.lmp"),
         "phase_artifacts": str(directory),
         "communication_info": plan.communication_info.to_dict(),
     }

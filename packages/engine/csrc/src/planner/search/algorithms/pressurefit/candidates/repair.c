@@ -3,9 +3,9 @@
 #include "internal.h"
 #include "../trace.h"
 
-void shadowspill_candidate_copy_simulation_error(
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic,
-    const ShadowSpillSimulationResult *simulation
+void localmotion_candidate_copy_simulation_error(
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic,
+    const LocalMotionSimulationResult *simulation
 ) {
     diagnostic->simulation_status = simulation->status;
     diagnostic->error_task = simulation->error_task;
@@ -18,11 +18,11 @@ void shadowspill_candidate_copy_simulation_error(
     diagnostic->error_requested_bytes = simulation->error_requested_bytes;
 }
 
-void shadowspill_candidate_copy_analytic_error(
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic,
-    const ShadowSpillPressureFitResidencyResult *residency
+void localmotion_candidate_copy_analytic_error(
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic,
+    const LocalMotionPressureFitResidencyResult *residency
 ) {
-    diagnostic->status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_ANALYTIC_INFEASIBLE;
+    diagnostic->status = LOCALMOTION_PRESSUREFIT_CANDIDATE_ANALYTIC_INFEASIBLE;
     diagnostic->error_device = residency->error_device;
     diagnostic->error_boundary = residency->error_boundary;
     diagnostic->error_required_bytes = residency->required_bytes;
@@ -43,39 +43,39 @@ void shadowspill_candidate_copy_analytic_error(
  * reports what the ask added over the shortfall, so a reduction that cannot
  * meet the larger ask can take exactly that back.
  */
-int shadowspill_candidate_add_repair_pressure(
-    const ShadowSpillPressureFitProblem *problem,
+int localmotion_candidate_add_repair_pressure(
+    const LocalMotionPressureFitProblem *problem,
     CandidateWorkspace *workspace,
-    const ShadowSpillSimulationResult *failure,
+    const LocalMotionSimulationResult *failure,
     uint32_t escalation,
     uint64_t *asked_beyond_shortfall
 ) {
     *asked_beyond_shortfall = 0U;
-    if (failure->status != SHADOWSPILL_STATUS_INITIAL_DEVICE_CAPACITY &&
-        failure->status != SHADOWSPILL_STATUS_FETCH_DEVICE_CAPACITY &&
-        failure->status != SHADOWSPILL_STATUS_TASK_DEVICE_CAPACITY) {
+    if (failure->status != LOCALMOTION_STATUS_INITIAL_DEVICE_CAPACITY &&
+        failure->status != LOCALMOTION_STATUS_FETCH_DEVICE_CAPACITY &&
+        failure->status != LOCALMOTION_STATUS_TASK_DEVICE_CAPACITY) {
         return 0;
     }
-    if (failure->error_device == SHADOWSPILL_SIMULATOR_NO_INDEX ||
+    if (failure->error_device == LOCALMOTION_SIMULATOR_NO_INDEX ||
         failure->error_device >= problem->residency->device_count) {
         return 0;
     }
     int32_t boundary = -1;
-    if (failure->status == SHADOWSPILL_STATUS_TASK_DEVICE_CAPACITY) {
-        if (failure->error_task == SHADOWSPILL_SIMULATOR_NO_INDEX) {
+    if (failure->status == LOCALMOTION_STATUS_TASK_DEVICE_CAPACITY) {
+        if (failure->error_task == LOCALMOTION_SIMULATOR_NO_INDEX) {
             return 0;
         }
         boundary = (int32_t)failure->error_task - 1;
     } else if (failure->status ==
-               SHADOWSPILL_STATUS_FETCH_DEVICE_CAPACITY) {
-        if (failure->error_task == SHADOWSPILL_SIMULATOR_NO_INDEX) {
+               LOCALMOTION_STATUS_FETCH_DEVICE_CAPACITY) {
+        if (failure->error_task == LOCALMOTION_SIMULATOR_NO_INDEX) {
             return 0;
         }
         boundary = (int32_t)failure->error_task;
     }
     uint64_t capacity = failure->error_capacity_bytes != 0U
         ? failure->error_capacity_bytes
-        : shadowspill_boundary_capacity(
+        : localmotion_boundary_capacity(
             problem->residency,
             failure->error_device,
             (uint32_t)(boundary + 1)
@@ -119,46 +119,46 @@ int shadowspill_candidate_add_repair_pressure(
     return 1;
 }
 
-int shadowspill_candidate_simulation_failure_may_be_repairable(
-    ShadowSpillStatus status
+int localmotion_candidate_simulation_failure_may_be_repairable(
+    LocalMotionStatus status
 ) {
-    return status == SHADOWSPILL_STATUS_INITIAL_DEVICE_CAPACITY ||
-        status == SHADOWSPILL_STATUS_FETCH_DEVICE_CAPACITY ||
-        status == SHADOWSPILL_STATUS_TASK_DEVICE_CAPACITY;
+    return status == LOCALMOTION_STATUS_INITIAL_DEVICE_CAPACITY ||
+        status == LOCALMOTION_STATUS_FETCH_DEVICE_CAPACITY ||
+        status == LOCALMOTION_STATUS_TASK_DEVICE_CAPACITY;
 }
 
 static int admission_failure_boundary(
-    const ShadowSpillPressureFitProblem *problem,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillAdmissionAnnotation annotation,
+    const LocalMotionPressureFitProblem *problem,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionAdmissionAnnotation annotation,
     uint32_t *task,
     uint32_t *pressure_index,
     uint32_t *alias
 ) {
-    const uint32_t no_index = SHADOWSPILL_SIMULATOR_NO_INDEX;
+    const uint32_t no_index = LOCALMOTION_SIMULATOR_NO_INDEX;
     *task = no_index;
     *pressure_index = no_index;
     *alias = no_index;
-    switch ((ShadowSpillAdmissionBoundaryKind)annotation.boundary) {
-        case SHADOWSPILL_ADMISSION_BOUNDARY_INITIAL:
+    switch ((LocalMotionAdmissionBoundaryKind)annotation.boundary) {
+        case LOCALMOTION_ADMISSION_BOUNDARY_INITIAL:
             *pressure_index = 0U;
             return 1;
-        case SHADOWSPILL_ADMISSION_BOUNDARY_TASK_START:
+        case LOCALMOTION_ADMISSION_BOUNDARY_TASK_START:
             if (annotation.index >= problem->context.simulation->task_count) {
                 return -1;
             }
             *task = annotation.index;
             *pressure_index = annotation.index;
             return 1;
-        case SHADOWSPILL_ADMISSION_BOUNDARY_TASK_COMPLETION:
+        case LOCALMOTION_ADMISSION_BOUNDARY_TASK_COMPLETION:
             if (annotation.index >= problem->context.simulation->task_count) {
                 return -1;
             }
             *task = annotation.index;
             *pressure_index = annotation.index + 1U;
             return 1;
-        case SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER:
-        case SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION:
+        case LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER:
+        case LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION:
             if (annotation.index >= schedule->action_count) {
                 return -1;
             }
@@ -174,15 +174,15 @@ static int admission_failure_boundary(
     }
 }
 
-int shadowspill_candidate_delay_admission_fetch(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillAdmissionReplayResult *failure,
-    ShadowSpillAdmissionAnnotation annotation,
-    ShadowSpillScheduleStorage *schedule,
-    ShadowSpillFetchTriggerConstraint *constraint
+int localmotion_candidate_delay_admission_fetch(
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionAdmissionReplayResult *failure,
+    LocalMotionAdmissionAnnotation annotation,
+    LocalMotionScheduleStorage *schedule,
+    LocalMotionFetchTriggerConstraint *constraint
 ) {
-    ShadowSpillSimulationResult projected = {
-        .error_alias = SHADOWSPILL_SIMULATOR_NO_INDEX,
+    LocalMotionSimulationResult projected = {
+        .error_alias = LOCALMOTION_SIMULATOR_NO_INDEX,
         .error_device = 0U,
         .error_capacity_bytes = facts->problem->context.admission->pool_capacity_bytes,
         .error_used_bytes =
@@ -190,19 +190,19 @@ int shadowspill_candidate_delay_admission_fetch(
             failure->error_free_bytes,
         .error_requested_bytes = failure->error_requested_bytes,
     };
-    if (annotation.boundary == SHADOWSPILL_ADMISSION_BOUNDARY_TASK_START) {
+    if (annotation.boundary == LOCALMOTION_ADMISSION_BOUNDARY_TASK_START) {
         if (annotation.index >= facts->task_count) {
             return -1;
         }
-        projected.status = SHADOWSPILL_STATUS_TASK_DEVICE_CAPACITY;
+        projected.status = LOCALMOTION_STATUS_TASK_DEVICE_CAPACITY;
         projected.error_task = annotation.index;
     } else if (
-        annotation.boundary == SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER &&
+        annotation.boundary == LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER &&
         annotation.index < schedule->value.action_count &&
         schedule->value.action_kinds[annotation.index] ==
-            SHADOWSPILL_MEMORY_FETCH
+            LOCALMOTION_MEMORY_FETCH
     ) {
-        projected.status = SHADOWSPILL_STATUS_FETCH_DEVICE_CAPACITY;
+        projected.status = LOCALMOTION_STATUS_FETCH_DEVICE_CAPACITY;
         projected.error_task =
             schedule->value.action_trigger_tasks[annotation.index];
         projected.error_alias =
@@ -210,40 +210,40 @@ int shadowspill_candidate_delay_admission_fetch(
     } else {
         return 0;
     }
-    return shadowspill_delay_indexed_fetch(
+    return localmotion_delay_indexed_fetch(
         facts, &projected, schedule, constraint
     );
 }
 
-int shadowspill_candidate_advance_admission_fetch(
-    const ShadowSpillScheduleFacts *facts,
-    ShadowSpillAdmissionAnnotation annotation,
-    ShadowSpillScheduleStorage *schedule,
-    ShadowSpillFetchTriggerConstraint *constraint
+int localmotion_candidate_advance_admission_fetch(
+    const LocalMotionScheduleFacts *facts,
+    LocalMotionAdmissionAnnotation annotation,
+    LocalMotionScheduleStorage *schedule,
+    LocalMotionFetchTriggerConstraint *constraint
 ) {
     if (annotation.boundary !=
-            SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER ||
+            LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER ||
         annotation.index >= schedule->value.action_count ||
         schedule->value.action_kinds[annotation.index] !=
-            SHADOWSPILL_MEMORY_FETCH) {
+            LOCALMOTION_MEMORY_FETCH) {
         return 0;
     }
-    return shadowspill_advance_indexed_fetch_to_release(
+    return localmotion_advance_indexed_fetch_to_release(
         facts, annotation.index, schedule, constraint
     );
 }
 
-int shadowspill_candidate_add_admission_repair_pressure(
-    const ShadowSpillPressureFitProblem *problem,
+int localmotion_candidate_add_admission_repair_pressure(
+    const LocalMotionPressureFitProblem *problem,
     CandidateWorkspace *workspace,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    const ShadowSpillAdmissionReplayResult *failure,
-    ShadowSpillAdmissionAnnotation annotation,
-    const ShadowSpillIndexedSchedule *schedule
+    const LocalMotionPressureFitResidencyOptions *options,
+    const LocalMotionAdmissionReplayResult *failure,
+    LocalMotionAdmissionAnnotation annotation,
+    const LocalMotionIndexedSchedule *schedule
 ) {
-    uint32_t task = SHADOWSPILL_SIMULATOR_NO_INDEX;
-    uint32_t pressure_index = SHADOWSPILL_SIMULATOR_NO_INDEX;
-    uint32_t alias = SHADOWSPILL_SIMULATOR_NO_INDEX;
+    uint32_t task = LOCALMOTION_SIMULATOR_NO_INDEX;
+    uint32_t pressure_index = LOCALMOTION_SIMULATOR_NO_INDEX;
+    uint32_t alias = LOCALMOTION_SIMULATOR_NO_INDEX;
     const int boundary = admission_failure_boundary(
         problem,
         schedule,
@@ -263,7 +263,7 @@ int shadowspill_candidate_add_admission_repair_pressure(
         : 1U;
     const uint64_t position = pressure_index;
     uint64_t resident_pressure = 0U;
-    if (shadowspill_residency_pressure_at(
+    if (localmotion_residency_pressure_at(
             problem->residency,
             options,
             &workspace->resident,
@@ -280,7 +280,7 @@ int shadowspill_candidate_add_admission_repair_pressure(
     } else {
         current_pressure += workspace->extra_pressure[position];
     }
-    const uint64_t capacity = shadowspill_boundary_capacity(
+    const uint64_t capacity = localmotion_boundary_capacity(
         problem->residency,
         0U,
         pressure_index
@@ -301,8 +301,8 @@ int shadowspill_candidate_add_admission_repair_pressure(
         workspace->extra_pressure[position] += pressure_increment;
     }
     if (workspace->trace != NULL) {
-        const uint64_t reason[] = {2U, SHADOWSPILL_STATUS_REPLAY_INFEASIBLE,
-            task, alias, SHADOWSPILL_MEMORY_DEVICE,
+        const uint64_t reason[] = {2U, LOCALMOTION_STATUS_REPLAY_INFEASIBLE,
+            task, alias, LOCALMOTION_MEMORY_DEVICE,
             failure->error_requested_bytes,
             problem->context.admission->pool_capacity_bytes - failure->error_free_bytes,
             problem->context.admission->pool_capacity_bytes, required_reduction};
@@ -312,16 +312,16 @@ int shadowspill_candidate_add_admission_repair_pressure(
 }
 
 
-void shadowspill_candidate_copy_admission_error(
-    const ShadowSpillPressureFitProblem *problem,
-    const ShadowSpillIndexedSchedule *schedule,
-    const ShadowSpillAdmissionReplayResult *failure,
-    ShadowSpillAdmissionAnnotation annotation,
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic
+void localmotion_candidate_copy_admission_error(
+    const LocalMotionPressureFitProblem *problem,
+    const LocalMotionIndexedSchedule *schedule,
+    const LocalMotionAdmissionReplayResult *failure,
+    LocalMotionAdmissionAnnotation annotation,
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic
 ) {
-    uint32_t task = SHADOWSPILL_SIMULATOR_NO_INDEX;
-    uint32_t pressure_index = SHADOWSPILL_SIMULATOR_NO_INDEX;
-    uint32_t alias = SHADOWSPILL_SIMULATOR_NO_INDEX;
+    uint32_t task = LOCALMOTION_SIMULATOR_NO_INDEX;
+    uint32_t pressure_index = LOCALMOTION_SIMULATOR_NO_INDEX;
+    uint32_t alias = LOCALMOTION_SIMULATOR_NO_INDEX;
     (void)admission_failure_boundary(
         problem,
         schedule,
@@ -330,12 +330,12 @@ void shadowspill_candidate_copy_admission_error(
         &pressure_index,
         &alias
     );
-    diagnostic->status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_ADMISSION_INFEASIBLE;
+    diagnostic->status = LOCALMOTION_PRESSUREFIT_CANDIDATE_ADMISSION_INFEASIBLE;
     diagnostic->error_task = task;
     diagnostic->error_alias = alias;
     diagnostic->error_device = 0U;
     diagnostic->error_boundary = pressure_index ==
-            SHADOWSPILL_SIMULATOR_NO_INDEX
+            LOCALMOTION_SIMULATOR_NO_INDEX
         ? INT32_MIN
         : (int32_t)pressure_index - 1;
     diagnostic->error_capacity_bytes = problem->context.admission->pool_capacity_bytes;
@@ -349,15 +349,15 @@ void shadowspill_candidate_copy_admission_error(
         : 0U;
 }
 
-int shadowspill_candidate_reduce_repaired_candidate(
-    const ShadowSpillPressureFitProblem *problem,
+int localmotion_candidate_reduce_repaired_candidate(
+    const LocalMotionPressureFitProblem *problem,
     CandidateWorkspace *workspace,
-    const ShadowSpillPressureFitResidencyOptions *options,
+    const LocalMotionPressureFitResidencyOptions *options,
     uint8_t strategy,
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic
 ) {
-    ShadowSpillPressureFitResidencyResult residency;
-    const ShadowSpillStatus status = shadowspill_candidate_reduce_residency(
+    LocalMotionPressureFitResidencyResult residency;
+    const LocalMotionStatus status = localmotion_candidate_reduce_residency(
         problem,
         workspace,
         options,
@@ -365,27 +365,27 @@ int shadowspill_candidate_reduce_repaired_candidate(
         &workspace->resident,
         &residency
     );
-    if (status == SHADOWSPILL_STATUS_ANALYTIC_INFEASIBLE) {
-        shadowspill_candidate_copy_analytic_error(diagnostic, &residency);
+    if (status == LOCALMOTION_STATUS_ANALYTIC_INFEASIBLE) {
+        localmotion_candidate_copy_analytic_error(diagnostic, &residency);
         return 0;
     }
-    return status == SHADOWSPILL_STATUS_OK ? 1 : -1;
+    return status == LOCALMOTION_STATUS_OK ? 1 : -1;
 }
 
-void shadowspill_candidate_initialize_diagnostic(
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic,
+void localmotion_candidate_initialize_diagnostic(
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic,
     uint8_t strategy,
     uint8_t rule
 ) {
     memset(diagnostic, 0, sizeof(*diagnostic));
     diagnostic->repairs_at_best = UINT32_MAX;
-    diagnostic->status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_INTERNAL_ERROR;
+    diagnostic->status = LOCALMOTION_PRESSUREFIT_CANDIDATE_INTERNAL_ERROR;
     diagnostic->residency_strategy = strategy;
     diagnostic->fetch_rule = rule;
-    diagnostic->simulation_status = SHADOWSPILL_STATUS_OK;
-    diagnostic->error_task = SHADOWSPILL_SIMULATOR_NO_INDEX;
-    diagnostic->error_alias = SHADOWSPILL_SIMULATOR_NO_INDEX;
-    diagnostic->error_device = SHADOWSPILL_SIMULATOR_NO_INDEX;
+    diagnostic->simulation_status = LOCALMOTION_STATUS_OK;
+    diagnostic->error_task = LOCALMOTION_SIMULATOR_NO_INDEX;
+    diagnostic->error_alias = LOCALMOTION_SIMULATOR_NO_INDEX;
+    diagnostic->error_device = LOCALMOTION_SIMULATOR_NO_INDEX;
     diagnostic->error_boundary = INT32_MIN;
 }
 
@@ -398,14 +398,14 @@ void shadowspill_candidate_initialize_diagnostic(
  * something to gain, and cutting it off there would abandon the plans most
  * worth finding.
  *
- * A candidate that runs out reports `SHADOWSPILL_PRESSUREFIT_CANDIDATE_REPAIR_EXHAUSTED`,
+ * A candidate that runs out reports `LOCALMOTION_PRESSUREFIT_CANDIDATE_REPAIR_EXHAUSTED`,
  * which says the effort ran out, never that there is no plan.
  */
-int shadowspill_candidate_may_repair_again(
-    const ShadowSpillPressureFitOptions *candidate_options,
-    const ShadowSpillPressureFitCandidateDiagnostic *diagnostic
+int localmotion_candidate_may_repair_again(
+    const LocalMotionPressureFitOptions *candidate_options,
+    const LocalMotionPressureFitCandidateDiagnostic *diagnostic
 ) {
-    return shadowspill_candidate_repair_total(&diagnostic->repairs) <
+    return localmotion_candidate_repair_total(&diagnostic->repairs) <
         candidate_options->max_repair_attempts;
 }
 

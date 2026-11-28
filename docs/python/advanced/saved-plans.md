@@ -13,7 +13,7 @@ an existing preview's resolved configuration:
 ```python
 plans = service.plan_training(config=preview.config, progress=True).result()
 plans.report().result().download("plan.html").result()
-plans.download("plans.ssp").result()
+plans.download("plans.lmp").result()
 
 training = service.create_training_client(
     config=preview.config, plans=plans, progress=True,
@@ -39,14 +39,14 @@ After `create_training_client(...).result()`, even before the first step:
 import json
 from pathlib import Path
 
-training.plans.download("plans.ssp").result()
+training.plans.download("plans.lmp").result()
 Path("training-config.json").write_text(json.dumps(training.get_config().to_dict()))
 training.plans.report().result().download("plan.html").result()
 training.close().result()
 service.close()
 ```
 
-Keep `plans.ssp` and its configuration together. `plan.html` is an independent,
+Keep `plans.lmp` and its configuration together. `plan.html` is an independent,
 offline inspection page. Plans do not contain your dataset or initialized weights.
 
 ## Start on one GPU
@@ -63,11 +63,11 @@ The service uses physical GPU 3 as its one visible device. From the laptop:
 ```python
 import json
 from pathlib import Path
-from shadowspill_client import SSH, ResolvedTraining, ServiceClient
+from localmotion_client import SSH, ResolvedTraining, ServiceClient
 
 service = ServiceClient(ssh=SSH("target-host", 8000))
 config = ResolvedTraining.from_dict(json.loads(Path("training-config.json").read_text()))
-plans = service.artifacts.upload("plans.ssp").result()
+plans = service.artifacts.upload("plans.lmp").result()
 training = service.create_training_client(config=config, plans=plans).result()
 
 result = training.step(batch, optim={"lr": 0.0001}, runtime_trace=True).result()

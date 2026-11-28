@@ -6,9 +6,9 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.training.components import load_registry
-from shadowspill_workloads.components import source
-from shadowspill_workloads.models import families
+from localmotion.training.components import load_registry
+from localmotion_workloads.components import source
+from localmotion_workloads.models import families
 
 
 def test_catalog_and_family_metadata_load_without_framework_or_engine():
@@ -17,12 +17,12 @@ import builtins, sys, json
 from dataclasses import asdict
 original = builtins.__import__
 def guarded(name, *args, **kwargs):
-    if name.split('.')[0] in ('torch', 'triton', 'mlops', 'shadowspill'):
+    if name.split('.')[0] in ('torch', 'triton', 'mlops', 'localmotion'):
         raise AssertionError('metadata imported runtime code: ' + name)
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded
-from shadowspill_workloads.models import catalog
-from shadowspill_workloads.models.families import families, checkpoint_families
+from localmotion_workloads.models import catalog
+from localmotion_workloads.models.families import families, checkpoint_families
 assert catalog.names() and checkpoint_families()
 assert all(family.name for family in families())
 for name in catalog.names():
@@ -39,7 +39,7 @@ assert not any('.implementations.' in name for name in sys.modules)
     ["llama3", "qwen3", "qwen35", "olmoe", "qwen3moe", "qwen35moe", "regression"],
 )
 def test_family_registration_changes_invalidate_saved_model_source(monkeypatch, family):
-    original = load_registry(["shadowspill-workloads"])
+    original = load_registry(["localmotion-workloads"])
     resolved = original.resolve_model(family)
     other = original.resolve_model("qwen3" if family != "qwen3" else "llama3")
     add = source._add
@@ -50,13 +50,13 @@ def test_family_registration_changes_invalidate_saved_model_source(monkeypatch, 
             digest.update(b"changed family declaration")
 
     monkeypatch.setattr(source, "_add", changed)
-    current = load_registry(["shadowspill-workloads"])
+    current = load_registry(["localmotion-workloads"])
     with pytest.raises(ValueError, match="source changed"):
         current.resolve_model(family, source=resolved.source)
     assert current.resolve_model(other.component.id).source == other.source
-    _, old_source = original.model_reference("shadowspill/huggingface@1")
+    _, old_source = original.model_reference("localmotion/huggingface@1")
     with pytest.raises(ValueError, match="source changed"):
-        current.model_reference("shadowspill/huggingface@1", source=old_source)
+        current.model_reference("localmotion/huggingface@1", source=old_source)
 
 
 def test_duplicate_pretrained_identifiers_fail_instead_of_selecting_a_family(
@@ -87,6 +87,6 @@ def test_duplicate_pretrained_identifiers_fail_instead_of_selecting_a_family(
     ],
 )
 def test_glm_checkpoint_identification_uses_the_family_declaration(metadata, family):
-    from shadowspill_workloads.models.catalog.sources import checkpoint_family
+    from localmotion_workloads.models.catalog.sources import checkpoint_family
 
     assert checkpoint_family(metadata) == family

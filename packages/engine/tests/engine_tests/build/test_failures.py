@@ -9,7 +9,7 @@ from torch._inductor import config
 
 from engine_tests.execution._oracle import oracle
 from engine_tests.execution.helpers import run_worker
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     Program,
@@ -18,13 +18,13 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill.errors import (
+from localmotion.errors import (
     CaptureError,
     CompilationError,
     PlanInfeasibleError,
     ProfilingError,
 )
-from shadowspill.runtime.bootstrap import installed_runtime
+from localmotion.runtime.bootstrap import installed_runtime
 
 from . import _failure_models as models
 
@@ -49,24 +49,24 @@ def build_failures(inputs):
         pytest.raises(CompilationError, match="missing lowering") as caught,
     ):
         build_forward(models.Opaque(), example_args=(inputs,))
-    check_task_error(caught.value, "shadowspill_phase_failure.opaque")
+    check_task_error(caught.value, "localmotion_phase_failure.opaque")
 
     with pytest.raises(CompilationError, match="kernel finalization") as caught:
         build_forward(models.Opaque(missing_backend=True), example_args=(inputs,))
-    check_task_error(caught.value, "shadowspill_phase_failure.cpu_only")
+    check_task_error(caught.value, "localmotion_phase_failure.cpu_only")
     assert isinstance(caught.value.__cause__, RuntimeError)
 
 
 def profile_failure(tmp_path, inputs):
     program = build_forward(models.Opaque(), example_args=(inputs,))
-    program.save(tmp_path / "program.ssp")
-    program = Program.load(tmp_path / "program.ssp")
+    program.save(tmp_path / "program.lmp")
+    program = Program.load(tmp_path / "program.lmp")
     options = dict(warmup_seconds=0.001, measure_seconds=0.002)
     models.profiling_failure = True
     try:
         with pytest.raises(ProfilingError, match="injected provider") as caught:
             measure_program(program, **options)
-        check_task_error(caught.value, "shadowspill_phase_failure.opaque")
+        check_task_error(caught.value, "localmotion_phase_failure.opaque")
         assert isinstance(caught.value.__cause__, torch.OutOfMemoryError)
     finally:
         models.profiling_failure = False
@@ -110,6 +110,6 @@ def test_phase_failures_leave_preparation_reusable(tmp_path):
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=communication,
     )
-    plan.save(tmp_path / "plan.ssp")
+    plan.save(tmp_path / "plan.lmp")
     torch.save(oracle(model, [((inputs,), {})], "forward"), tmp_path / "oracle.pt")
     run_worker(tmp_path)

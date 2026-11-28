@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from shadowspill.schema import ARTIFACT_VERSION
-from shadowspill.store import ArtifactStore
+from localmotion.schema import ARTIFACT_VERSION
+from localmotion.store import ArtifactStore
 
 
 def test_planning_cache_has_stable_human_readable_layout(tmp_path: Path) -> None:
@@ -79,7 +79,7 @@ def test_a_plan_store_roots_the_planning_kinds_apart(tmp_path: Path) -> None:
 def test_the_home_cache_is_the_default_store() -> None:
     cache = ArtifactStore.resolve(None)
 
-    assert cache.root == (Path.home() / ".cache" / "shadowspill").resolve() / (
+    assert cache.root == (Path.home() / ".cache" / "localmotion").resolve() / (
         f"v{ARTIFACT_VERSION}"
     )
     assert cache.plan_store is None

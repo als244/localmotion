@@ -12,13 +12,13 @@ from engine_tests.server.test_metrics import finish
 from engine_tests.server.test_request_records import request, store
 from engine_tests.server.test_service_client import address
 from engine_tests.server.test_training_client import runtime
-from shadowspill.server.records import Journal
-from shadowspill_client import ServiceClient
-from shadowspill_client.metrics import MetricQueries
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.metrics import MetricAnnotation
-from shadowspill_client.protocol.results import Failure
-from shadowspill_client.transport.http import RemoteError
+from localmotion.server.records import Journal
+from localmotion_client import ServiceClient
+from localmotion_client.metrics import MetricQueries
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.metrics import MetricAnnotation
+from localmotion_client.protocol.results import Failure
+from localmotion_client.transport.http import RemoteError
 
 
 def test_late_caller_metrics_keep_original_history_and_a_separate_snapshot_position(

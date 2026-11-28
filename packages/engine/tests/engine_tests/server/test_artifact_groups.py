@@ -11,10 +11,10 @@ import pytest
 
 from engine_tests.server.test_artifact_writer import spec
 from engine_tests.server.test_artifacts import reference, store
-from shadowspill.server.artifact_writer import ProducedArtifacts
-from shadowspill.server.artifacts import INDEX_BYTES, MAX_GROUP_ARTIFACTS
-from shadowspill.server.records.artifact_index import ArtifactAlias
-from shadowspill_client.buffers import BufferBudget
+from localmotion.server.artifact_writer import ProducedArtifacts
+from localmotion.server.artifacts import INDEX_BYTES, MAX_GROUP_ARTIFACTS
+from localmotion.server.records.artifact_index import ArtifactAlias
+from localmotion_client.buffers import BufferBudget
 
 
 def generation(prefix="save", count=3):
@@ -231,10 +231,10 @@ def test_process_loss_after_one_rank_is_not_a_partial_generation(tmp_path):
             """
 import hashlib, os, sys
 from pathlib import Path
-from shadowspill.server.artifacts import ArtifactStore
-from shadowspill.orchestration.launch.publication import OutputSpec
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.server.artifacts import ArtifactStore
+from localmotion.orchestration.launch.publication import OutputSpec
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 root = Path(sys.argv[1])
 store = ArtifactStore(root/'artifacts', owner_id='owner', cache_root=root,
                       memory=BufferBudget(8 << 20, 10), max_bytes=100, max_artifacts=10)

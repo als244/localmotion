@@ -9,8 +9,8 @@ from engine_tests.checkpoint.test_weights import mixed_executor
 from engine_tests.execution.test_checkpoint import MemoryExecutor
 from engine_tests.execution.test_partial_checkpoint import executor as partial_executor
 from engine_tests.execution.test_sharded_checkpoint import ShardedExecutor
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.checkpoint import checkpoint_size, write_checkpoint
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint import checkpoint_size, write_checkpoint
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,7 @@
 
 import pytest
 
-from shadowspill.communication.binding import groups as module
+from localmotion.communication.binding import groups as module
 
 
 @pytest.fixture

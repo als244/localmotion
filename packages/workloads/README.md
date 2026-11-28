@@ -1,8 +1,8 @@
-# ShadowSpill workloads
+# LocalMotion workloads
 
 Optional model architectures, checkpoint mappings, input processors and registered
 training components, including the MLOps AdamW optimizer. Import them as
-`shadowspill_workloads`. The engine can prepare and run custom models without
+`localmotion_workloads`. The engine can prepare and run custom models without
 installing this catalog.
 
 The catalog uses the MLOps operation library, which this package owns:

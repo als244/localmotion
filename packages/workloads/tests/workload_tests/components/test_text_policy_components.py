@@ -6,14 +6,14 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.configuration.policies import (
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.configuration.policies import (
     materialize_build_options,
 )
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     BuildCase,
@@ -24,7 +24,7 @@ from shadowspill_client import (
     Policy,
     Preparation,
 )
-from shadowspill_workloads.components import source
+from localmotion_workloads.components import source
 
 
 def preparation():
@@ -35,11 +35,11 @@ def preparation():
                     size,
                     BuildOptions(
                         chunking=Policy(
-                            "shadowspill/text_chunks@1",
+                            "localmotion/text_chunks@1",
                             {"token_capacity": size, "chunk_size": size // 2},
                         ),
                         graph_pair_policy=Policy(
-                            "shadowspill/text_retention@1",
+                            "localmotion/text_retention@1",
                             {"name": "cost-attention", "chunked": True},
                         ),
                     ),
@@ -52,12 +52,12 @@ def preparation():
 
 
 def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
-    from shadowspill.parallelism import Parallelism
-    from shadowspill_client import Model, Optimizer, Weights
-    from shadowspill_client.parallelism import data_parallel
-    from shadowspill_client.text import build_candidates
+    from localmotion.parallelism import Parallelism
+    from localmotion_client import Model, Optimizer, Weights
+    from localmotion_client.parallelism import data_parallel
+    from localmotion_client.text import build_candidates
 
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=Model(
@@ -124,7 +124,7 @@ def test_explicit_token_candidates_derive_counts_but_explicit_counts_win():
         ),
         memory=Memory(1, 1),
     )
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     candidates = BuildCandidates(microbatch_sizes=[8, 32])
     inferred = resolve_training(
         registry, **options, prepare=Preparation(candidates=candidates)
@@ -143,11 +143,11 @@ def test_explicit_token_candidates_derive_counts_but_explicit_counts_win():
 def test_complete_packed_cases_keep_geometry_policy_sources_and_scheduled_cap():
     from workload_tests.components.test_moe_components import settings
 
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=settings("qwen3moe"),
-        objective=Objective("shadowspill/cross_entropy@1"),
+        objective=Objective("localmotion/cross_entropy@1"),
         operations={"forward_backward": ["metrics"], "forward": ["logprobs"]},
         batch=BatchConfig(
             limits={"token_capacity": 16, "max_sequence_length": 4, "max_sequences": 4}
@@ -185,11 +185,11 @@ def test_complete_packed_cases_keep_geometry_policy_sources_and_scheduled_cap():
 @pytest.mark.parametrize("name", ["cost-input", "cost-attention", "attention-input"])
 @pytest.mark.parametrize("chunked", [False, True])
 def test_retention_component_keeps_existing_recipe_choices(name, chunked):
-    from shadowspill_workloads.policies.text import build_options
+    from localmotion_workloads.policies.text import build_options
 
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     policy = registry.resolve_policy(
-        "shadowspill/text_retention@1",
+        "localmotion/text_retention@1",
         kind="graph_pair_policy",
         config={"name": name, "chunked": chunked},
     )
@@ -215,20 +215,20 @@ def test_retention_component_keeps_existing_recipe_choices(name, chunked):
     ],
 )
 def test_invalid_chunk_geometry_fails_before_policy_construction(config):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     with pytest.raises(ValueError, match="text chunk geometry"):
         registry.resolve_policy(
-            "shadowspill/text_chunks@1", kind="chunking", config=config
+            "localmotion/text_chunks@1", kind="chunking", config=config
         )
 
 
 def test_policy_provider_change_invalidates_saved_source(monkeypatch):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     policy = registry.resolve_policy(
-        "shadowspill/text_retention@1", kind="graph_pair_policy"
+        "localmotion/text_retention@1", kind="graph_pair_policy"
     )
     monkeypatch.setattr(source, "_provider_digest", lambda name: b"changed provider")
-    changed = load_registry(["shadowspill-workloads"])
+    changed = load_registry(["localmotion-workloads"])
     with pytest.raises(ValueError, match="source changed"):
         changed.resolve_policy(
             policy.component.id,
@@ -247,9 +247,9 @@ def test_policy_provider_change_invalidates_saved_source(monkeypatch):
 def test_policy_description_and_resolution_import_no_repository_or_framework():
     script = """
 import sys
-from shadowspill.training.components import load_registry
+from localmotion.training.components import load_registry
 from workload_tests.components.test_text_policy_components import preparation
-registry = load_registry(['shadowspill-workloads'])
+registry = load_registry(['localmotion-workloads'])
 for case in preparation().candidates.cases:
     for name, value in case.build.to_dict().items():
         resolved = registry.resolve_policy(

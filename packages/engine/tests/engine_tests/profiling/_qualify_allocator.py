@@ -11,27 +11,27 @@ from engine_tests.profiling._allocator import (
     AllocatorBoundary,
     output_allocation_views,
 )
-from shadowspill import Profiles, Program
-from shadowspill.artifacts._values import plain
-from shadowspill.libraries import resolve_library
-from shadowspill.pytorch.executable import restore_executable
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.pytorch.task_inputs import prepare_inputs
-from shadowspill.runtime.abi import runtime_library
-from shadowspill.runtime.bootstrap import install_runtime
-from shadowspill.runtime.telemetry import (
+from localmotion import Profiles, Program
+from localmotion.artifacts._values import plain
+from localmotion.libraries import resolve_library
+from localmotion.pytorch.executable import restore_executable
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.pytorch.task_inputs import prepare_inputs
+from localmotion.runtime.abi import runtime_library
+from localmotion.runtime.bootstrap import install_runtime
+from localmotion.runtime.telemetry import (
     read_allocation_telemetry,
     start_allocation_telemetry,
     stop_allocation_telemetry,
     summarize_task_workspace,
 )
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.storage import TaskStorageContract
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.storage import TaskStorageContract
 
 
 def main():
     installed = install_runtime(
-        resolve_library("libshadowspill_pytorch.so"),
+        resolve_library("liblocalmotion_pytorch.so"),
         frontend=PyTorchFrontend(),
         device_ordinal=0,
         device_budget_bytes=2 << 30,
@@ -41,7 +41,7 @@ def main():
     )
     plan_id = ctypes.c_uint64()
     assert (
-        runtime_library().shadowspill_runtime_next_plan_id(
+        runtime_library().localmotion_runtime_next_plan_id(
             installed.runtime_handle, ctypes.byref(plan_id)
         )
         == 0

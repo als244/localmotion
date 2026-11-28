@@ -3,15 +3,15 @@
 from dataclasses import replace
 
 from engine_tests.offline._example import profiled
-from shadowspill import apply_profiles
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import (
+from localmotion import apply_profiles
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
-from shadowspill.task.layout import reconcile_compiled_task_layout
-from shadowspill.task.profiles import TaskMeasurement
-from shadowspill.task.storage import TaskStorageContract
+from localmotion.task.layout import reconcile_compiled_task_layout
+from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.storage import TaskStorageContract
 
 
 def measured(original=None):

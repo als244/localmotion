@@ -1,15 +1,15 @@
 /* When each reload fires: as late as is safe, or packed. */
 #include "internal.h"
 
-uint32_t shadowspill_schedule_event_min_task(
-    const ShadowSpillScheduleFacts *facts,
+uint32_t localmotion_schedule_event_min_task(
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     const Span *span
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     const uint32_t last = problem->anchor_offsets[alias + 1U];
     uint32_t selected = UINT32_MAX;
-    for (uint32_t index = shadowspill_anchor_lower_bound(
+    for (uint32_t index = localmotion_anchor_lower_bound(
              problem->anchor_positions, problem->anchor_offsets[alias], last, span->start
          );
          index < last && problem->anchor_positions[index] <= span->end;
@@ -22,15 +22,15 @@ uint32_t shadowspill_schedule_event_min_task(
     return selected;
 }
 
-uint32_t shadowspill_schedule_event_max_task(
-    const ShadowSpillScheduleFacts *facts,
+uint32_t localmotion_schedule_event_max_task(
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     const Span *span
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     const uint32_t last = problem->anchor_offsets[alias + 1U];
     uint32_t selected = UINT32_MAX;
-    for (uint32_t index = shadowspill_anchor_lower_bound(
+    for (uint32_t index = localmotion_anchor_lower_bound(
              problem->anchor_positions, problem->anchor_offsets[alias], last, span->start
          );
          index < last && problem->anchor_positions[index] <= span->end;
@@ -43,8 +43,8 @@ uint32_t shadowspill_schedule_event_max_task(
     return selected;
 }
 
-int shadowspill_schedule_has_write_since(
-    const ShadowSpillScheduleFacts *facts,
+int localmotion_schedule_has_write_since(
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     int32_t refreshed_at,
     int32_t through
@@ -58,9 +58,9 @@ int shadowspill_schedule_has_write_since(
     }
     /* A write at boundary b + 1 follows the task at boundary b, so the
      * question is whether any write boundary lies in [first + 1, through + 1]. */
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     const uint32_t last = problem->write_offsets[alias + 1U];
-    const uint32_t index = shadowspill_anchor_lower_bound(
+    const uint32_t index = localmotion_anchor_lower_bound(
         problem->write_boundaries, problem->write_offsets[alias], last, (uint32_t)first + 1U
     );
     return index < last && problem->write_boundaries[index] <= (uint32_t)through + 1U;
@@ -81,7 +81,7 @@ static int reload_compare_descending(const void *left_value, const void *right_v
     return 0;
 }
 
-int shadowspill_schedule_reload_rank_compare(const void *left_value, const void *right_value) {
+int localmotion_schedule_reload_rank_compare(const void *left_value, const void *right_value) {
     const ReloadRank *left = left_value;
     const ReloadRank *right = right_value;
     if (left->entry_boundary != right->entry_boundary) {
@@ -99,7 +99,7 @@ int shadowspill_schedule_reload_rank_compare(const void *left_value, const void 
     return 0;
 }
 
-void shadowspill_schedule_clear_active_reload(
+void localmotion_schedule_clear_active_reload(
     uint64_t *active,
     uint32_t word_count,
     uint32_t rank,
@@ -113,7 +113,7 @@ void shadowspill_schedule_clear_active_reload(
     }
 }
 
-uint32_t shadowspill_schedule_first_active_reload(
+uint32_t localmotion_schedule_first_active_reload(
     const uint64_t *active,
     uint32_t word_count,
     uint32_t boundary,
@@ -131,18 +131,18 @@ uint32_t shadowspill_schedule_first_active_reload(
 }
 
 static uint64_t ideal_trigger_time(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyProblem *problem,
     uint32_t trigger
 ) {
     return problem->task_ideal_end_ns[trigger];
 }
 
-void shadowspill_schedule_choose_latest_safe_triggers(
-    const ShadowSpillScheduleFacts *facts,
+void localmotion_schedule_choose_latest_safe_triggers(
+    const LocalMotionScheduleFacts *facts,
     Reload *reloads,
     uint32_t reload_count
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     for (uint32_t index = 0U; index < reload_count; ++index) {
         Reload *reload = &reloads[index];
         const uint64_t deadline = ideal_trigger_time(
@@ -151,7 +151,7 @@ void shadowspill_schedule_choose_latest_safe_triggers(
         );
         const uint64_t runtime = problem->fetch_runtime_ns[reload->alias];
         const uint64_t desired = deadline > runtime ? deadline - runtime : 0U;
-        reload->trigger = shadowspill_latest_safe_trigger(
+        reload->trigger = localmotion_latest_safe_trigger(
             problem->task_ideal_end_ns,
             reload->earliest_trigger,
             reload->latest_trigger,
@@ -160,12 +160,12 @@ void shadowspill_schedule_choose_latest_safe_triggers(
     }
 }
 
-void shadowspill_schedule_choose_packed_triggers(
-    const ShadowSpillScheduleFacts *facts,
+void localmotion_schedule_choose_packed_triggers(
+    const LocalMotionScheduleFacts *facts,
     Reload *reloads,
     uint32_t reload_count
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     qsort(reloads, reload_count, sizeof(*reloads), reload_compare_descending);
     uint64_t *packed_start = calloc(facts->device_count, sizeof(*packed_start));
     uint8_t *has_packed_start = calloc(
@@ -190,7 +190,7 @@ void shadowspill_schedule_choose_packed_triggers(
             : deadline;
         uint64_t runtime = problem->fetch_runtime_ns[reload->alias];
         uint64_t desired = finish > runtime ? finish - runtime : 0U;
-        reload->trigger = shadowspill_latest_safe_trigger(
+        reload->trigger = localmotion_latest_safe_trigger(
             problem->task_ideal_end_ns,
             reload->earliest_trigger,
             reload->latest_trigger,

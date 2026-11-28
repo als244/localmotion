@@ -8,7 +8,7 @@ from torch import nn
 from torch.utils._pytree import tree_map
 
 from engine_tests.execution.helpers import run_worker
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
@@ -78,9 +78,9 @@ def test_saved_forward_counts_in_cold_worker(tmp_path, preserve):
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )
-        plan.save(tmp_path / f"{name}.ssp")
-    source.save(tmp_path / "source.ssp")
-    profile.save(tmp_path / "profiles.ssp")
+        plan.save(tmp_path / f"{name}.lmp")
+    source.save(tmp_path / "source.lmp")
+    profile.save(tmp_path / "profiles.lmp")
     model = CountedOutputs()
     with torch.no_grad():
         model.weight.copy_(torch.arange(16).reshape(4, 4) / 32)

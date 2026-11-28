@@ -4,7 +4,7 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill.build import training_capture
+from localmotion.build import training_capture
 
 
 @pytest.mark.parametrize("mixed", [False, True])

@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.ir import MemoryLocation, ResidencySpec
-from shadowspill.runtime.failures import RuntimeExecutionError
-from shadowspill.runtime.plan.bridge import RuntimeBridge
+from localmotion.ir import MemoryLocation, ResidencySpec
+from localmotion.runtime.failures import RuntimeExecutionError
+from localmotion.runtime.plan.bridge import RuntimeBridge
 
 
 @pytest.mark.parametrize(
@@ -35,7 +35,7 @@ def test_declared_device_copy_must_exist_and_be_current(
 
     bridge = SimpleNamespace(
         runtime=SimpleNamespace(_runtime_handle=1),
-        runtime_library=SimpleNamespace(shadowspill_object_snapshot=snapshot),
+        runtime_library=SimpleNamespace(localmotion_object_snapshot=snapshot),
         objects=SimpleNamespace(
             requires_storage=lambda alias: True, runtime_object_id=lambda alias: alias
         ),

@@ -7,7 +7,7 @@ import torch
 import torch._inductor.compile_fx as compiler
 import triton
 
-from shadowspill import Profiles, Program
+from localmotion import Profiles, Program
 
 
 def no_compilation(*args, **kwargs):
@@ -19,10 +19,10 @@ class BlockRuntime(importlib.abc.MetaPathFinder):
         if any(
             fullname == name or fullname.startswith(name + ".")
             for name in (
-                "shadowspill.runtime",
-                "shadowspill.store",
-                "shadowspill.pytorch.capture",
-                "shadowspill.build",
+                "localmotion.runtime",
+                "localmotion.store",
+                "localmotion.pytorch.capture",
+                "localmotion.build",
             )
         ):
             raise AssertionError(
@@ -32,7 +32,7 @@ class BlockRuntime(importlib.abc.MetaPathFinder):
 
 compiler.compile_fx = compiler.compile_fx_inner = triton.compile = no_compilation
 sys.meta_path.insert(0, BlockRuntime())
-from shadowspill import measure_program  # noqa: E402
+from localmotion import measure_program  # noqa: E402
 
 program = Program.load(sys.argv[1])
 profiles = measure_program(program, warmup_seconds=0, measure_seconds=0.001)

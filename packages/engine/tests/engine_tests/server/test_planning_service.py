@@ -13,13 +13,13 @@ from engine_tests.server.test_plan_reports import data
 from engine_tests.server.test_preparation_service import no_initializer
 from engine_tests.server.test_service_client import address
 from engine_tests.server.test_storage import storage
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill.server.startup import creation as module
-from shadowspill.server.startup import initialization
-from shadowspill_client import ServiceClient
-from shadowspill_client._async import ConnectionClosed
-from shadowspill_client.creation import CreationError
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.server.records.requests import RunIdentity
+from localmotion.server.startup import creation as module
+from localmotion.server.startup import initialization
+from localmotion_client import ServiceClient
+from localmotion_client._async import ConnectionClosed
+from localmotion_client.creation import CreationError
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 @pytest.mark.parametrize("disconnect", [False, True])

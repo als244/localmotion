@@ -2,9 +2,9 @@
 
 import pytest
 
-from shadowspill import Parallelism, ParameterStorage, Sharded
-from shadowspill.parallelism.reductions import gradient_reduction
-from shadowspill.parallelism.resolve import ParameterGeometry, resolve_parameters
+from localmotion import Parallelism, ParameterStorage, Sharded
+from localmotion.parallelism.reductions import gradient_reduction
+from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
 
 
 def reduction_cases():

@@ -5,8 +5,8 @@ from collections.abc import Sequence
 
 import torch
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.accelerator import accelerator_device, is_accelerator
+from localmotion.errors import CaptureError
+from localmotion.pytorch.accelerator import accelerator_device, is_accelerator
 
 
 def materialize_example_arguments(

@@ -4,8 +4,8 @@ import json
 import time
 from pathlib import Path
 
-from shadowspill.orchestration.capture.nsys import NsysCapture
-from shadowspill.orchestration.launch.processes import worker_command
+from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.launch.processes import worker_command
 from tools._serialization import atomic_json
 
 from .process import launch, stamp, worker_environment

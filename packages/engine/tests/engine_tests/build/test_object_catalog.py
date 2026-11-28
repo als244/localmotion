@@ -2,8 +2,8 @@
 
 import torch
 
-from shadowspill.build.lowering.objects import ObjectCatalog
-from shadowspill.ir import ObjectRole, Persistence, SharedResidencyPolicy
+from localmotion.build.lowering.objects import ObjectCatalog
+from localmotion.ir import ObjectRole, Persistence, SharedResidencyPolicy
 
 
 def test_shared_residency_is_read_only_unless_emitted_tasks_write_it() -> None:

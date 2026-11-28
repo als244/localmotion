@@ -15,8 +15,8 @@ import torch
 from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.utils._pytree import tree_flatten
 
-from shadowspill.build.compilation import compile_task
-from shadowspill.pytorch.executable import restore_executable
+from localmotion.build.compilation import compile_task
+from localmotion.pytorch.executable import restore_executable
 from tools._serialization import atomic_json
 
 from .inputs import materialize

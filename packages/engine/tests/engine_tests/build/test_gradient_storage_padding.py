@@ -6,15 +6,15 @@ import pytest
 import torch
 from torch._subclasses.fake_tensor import FakeTensorMode
 
-from shadowspill import Parallelism
-from shadowspill.build.gradient_ops import GradientOperations, _padding
-from shadowspill.build.lowering.objects import ObjectCatalog
-from shadowspill.build.lowering.training.gradients import gradient_templates
-from shadowspill.build.lowering.training.records import GradientBinding, TrainingObjects
-from shadowspill.build.parallelism import model_parallelism
-from shadowspill.ir import ObjectRole, Persistence
-from shadowspill.parallelism.reductions import gradient_reduction
-from shadowspill.pytorch.operators.materialize import PAD_STORAGE
+from localmotion import Parallelism
+from localmotion.build.gradient_ops import GradientOperations, _padding
+from localmotion.build.lowering.objects import ObjectCatalog
+from localmotion.build.lowering.training.gradients import gradient_templates
+from localmotion.build.lowering.training.records import GradientBinding, TrainingObjects
+from localmotion.build.parallelism import model_parallelism
+from localmotion.ir import ObjectRole, Persistence
+from localmotion.parallelism.reductions import gradient_reduction
+from localmotion.pytorch.operators.materialize import PAD_STORAGE
 
 
 @pytest.mark.parametrize(

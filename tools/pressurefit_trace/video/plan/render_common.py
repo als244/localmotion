@@ -17,7 +17,7 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import MaxNLocator
 
-from shadowspill.diagnostics.occupancy import WORKSPACE
+from localmotion.diagnostics.occupancy import WORKSPACE
 
 from ...data import GIB, ROLE_COLORS, byte_label, short_task
 from ...pressure import ROLE_GROUPS

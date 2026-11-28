@@ -13,11 +13,11 @@ from engine_tests.server.test_artifacts import store
 from engine_tests.training.test_worker_group import commands
 from engine_tests.training.test_worker_loop import SCOPE
 from engine_tests.training.test_worker_stream import SIZE
-from shadowspill.orchestration.launch.publication import OutputSpec
-from shadowspill.training.session.dispatch import ExecutionNotStarted
-from shadowspill.training.worker.connection import WorkerConnection
-from shadowspill.training.worker.group import WorkerGroup
-from shadowspill_client.protocol.codec import ProtocolError
+from localmotion.orchestration.launch.publication import OutputSpec
+from localmotion.training.session.dispatch import ExecutionNotStarted
+from localmotion.training.worker.connection import WorkerConnection
+from localmotion.training.worker.group import WorkerGroup
+from localmotion_client.protocol.codec import ProtocolError
 
 
 @contextmanager

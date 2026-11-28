@@ -2,8 +2,8 @@
 
 import pytest
 
-from shadowspill.orchestration.launch.processes import worker_command
-from shadowspill.orchestration.launch.workers import workers
+from localmotion.orchestration.launch.processes import worker_command
+from localmotion.orchestration.launch.workers import workers
 
 
 def test_worker_commands_use_one_process_until_distributed_execution():
@@ -13,7 +13,7 @@ def test_worker_commands_use_one_process_until_distributed_execution():
     assert "--nproc-per-node=2" in distributed
     assert distributed[-6:] == [
         "-m",
-        "shadowspill.orchestration.launch.rank_device",
+        "localmotion.orchestration.launch.rank_device",
         "-m",
         "a.b",
         "phase",

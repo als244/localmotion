@@ -19,16 +19,16 @@ from torch.fx.experimental.symbolic_shapes import ShapeEnv
 from torch.fx.passes.fake_tensor_prop import FakeTensorProp
 
 from engine_tests.pytorch.graph_pairs.test_graph_pairs import _RepeatedNetwork
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.objective import capture_training
-from shadowspill.pytorch.capture.pointwise import (
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.objective import capture_training
+from localmotion.pytorch.capture.pointwise import (
     pointwise_precision_barrier,
     saved_outputs,
 )
-from shadowspill.pytorch.capture.serialized_graph import SerializedFxGraph
-from shadowspill.pytorch.capture.torch_deprecations import copy_graph_module
-from shadowspill.pytorch.graph_pairs import GraphPairStore, partition_training_capture
+from localmotion.pytorch.capture.serialized_graph import SerializedFxGraph
+from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
+from localmotion.pytorch.graph_pairs import GraphPairStore, partition_training_capture
 
 
 def _pointwise(x, y, z):

@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from shadowspill import Parallelism, Resource
-from shadowspill_workloads.components.expert_parallel import describe, ownership
-from shadowspill_workloads.models.shared.expert_parallel import resources
+from localmotion import Parallelism, Resource
+from localmotion_workloads.components.expert_parallel import describe, ownership
+from localmotion_workloads.models.shared.expert_parallel import resources
 
 
 def dimensions(**changes):
@@ -105,8 +105,8 @@ class Block(importlib.abc.MetaPathFinder):
                 or 'recipes' in name):
             raise AssertionError('description imported ' + name)
 sys.meta_path.insert(0, Block())
-from shadowspill import Parallelism, Resource
-from shadowspill_workloads.components.expert_parallel import describe, ownership
+from localmotion import Parallelism, Resource
+from localmotion_workloads.components.expert_parallel import describe, ownership
 config = SimpleNamespace(n_layers=2, n_experts=8, top_k=2, d_model=128,
                          d_ff_expert=256, initializer_range=0.017)
 value = describe(config, 'qwen3moe', ownership(2, 1),

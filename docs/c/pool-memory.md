@@ -1,12 +1,12 @@
 # Pool memory contract
 
-`<shadowspill/runtime/pool_memory.h>` — where a pool's memory comes from,
+`<localmotion/runtime/pool_memory.h>` — where a pool's memory comes from,
 and how the runtime finds out. A kind of memory implements it; the runtime
 calls it and never asks what kind it is.
 
 The contract is **runtime-owned**, the way the [backend contract](backends.md)
 and the [lane contract](lanes.md) are: the type is a field on
-`ShadowSpillRuntimeConfig`, and a kind implemented elsewhere is built against
+`LocalMotionRuntimeConfig`, and a kind implemented elsewhere is built against
 these headers with nothing else in view.
 
 For why a pool's memory is a contract at all, see
@@ -16,8 +16,8 @@ For why a pool's memory is a contract at all, see
 
 | type | |
 |---|---|
-| `ShadowSpillPoolMemoryDescription` | one entry in `ShadowSpillRuntimeConfig.pool_memory`: a kind, an `acquire`, a `release`, an optional `write`/`read` pair, and a `configuration` |
-| `ShadowSpillPoolKind` | the kinds shipped here. **A list, not a bound** — nothing validates a kind by comparing against the last value |
+| `LocalMotionPoolMemoryDescription` | one entry in `LocalMotionRuntimeConfig.pool_memory`: a kind, an `acquire`, a `release`, an optional `write`/`read` pair, and a `configuration` |
+| `LocalMotionPoolKind` | the kinds shipped here. **A list, not a bound** — nothing validates a kind by comparing against the last value |
 
 ## Operations
 
@@ -60,9 +60,9 @@ dereference the region, so the runtime moves bytes with an ordinary copy; the
 pinned-host kind does that. A kind whose region is not in this address space
 implements both, and must, because the alternative is a fault on the first
 byte. The built-in device kind is the exception: it leaves both NULL although
-its region is device memory, so `shadowspill_write_object()` and
-`shadowspill_read_object()` on a device pool refuse with
-`SHADOWSPILL_STATUS_UNSUPPORTED`.
+its region is device memory, so `localmotion_write_object()` and
+`localmotion_read_object()` on a device pool refuse with
+`LOCALMOTION_STATUS_UNSUPPORTED`.
 
 `source` and `destination` are pointers **in the runtime process**. That is the
 honest statement of it: not "host memory", which would promise something about
@@ -86,8 +86,8 @@ synchronous: when one returns 0 the bytes have landed.
 ## Registering one
 
 ```c
-typedef struct ShadowSpillPoolMemoryDescription {
-    uint8_t kind;                /* a ShadowSpillPoolKind value */
+typedef struct LocalMotionPoolMemoryDescription {
+    uint8_t kind;                /* a LocalMotionPoolKind value */
     int (*acquire)(void *configuration, uint64_t capacity,
                    void **base, void **state);
     int (*release)(void *state, void *base, uint64_t capacity);
@@ -96,13 +96,13 @@ typedef struct ShadowSpillPoolMemoryDescription {
     int (*read)(void *state, uint64_t offset,
                 void *destination, uint64_t bytes);
     void *configuration;
-} ShadowSpillPoolMemoryDescription;
+} LocalMotionPoolMemoryDescription;
 ```
 
-Put entries in `ShadowSpillRuntimeConfig.pool_memory` with
+Put entries in `LocalMotionRuntimeConfig.pool_memory` with
 `pool_memory_count`. The runtime seeds its built-ins first and appends these,
 so **one lookup by kind resolves both**. Two entries claiming one kind fails
-`shadowspill_runtime_create()` with `SHADOWSPILL_STATUS_INVALID_ARGUMENT` —
+`localmotion_runtime_create()` with `LOCALMOTION_STATUS_INVALID_ARGUMENT` —
 order must never decide it silently, because whichever lost would be invisible
 and every allocation in that pool would quietly come from the other. Create
 returns a status and carries no message, so which kind collided is not
@@ -114,8 +114,8 @@ reported; a caller that registers kinds knows which it supplied.
 
 | field | what it is |
 |---|---|
-| `ShadowSpillPoolMemoryDescription.configuration` | the kind's default, from whoever registered the entry |
-| `ShadowSpillMemoryPoolDescription.configuration` | **this pool's**, and what `acquire` receives when it is non-NULL |
+| `LocalMotionPoolMemoryDescription.configuration` | the kind's default, from whoever registered the entry |
+| `LocalMotionMemoryPoolDescription.configuration` | **this pool's**, and what `acquire` receives when it is non-NULL |
 
 Two pools of one kind that differ — two remote pools on different machines,
 say — share the entry and differ only here. That is why no description field
@@ -124,13 +124,13 @@ needs through a pointer only it and its caller understand.
 
 ## Validity
 
-`shadowspill_runtime_create()` refuses an entry with a NULL `acquire` or
+`localmotion_runtime_create()` refuses an entry with a NULL `acquire` or
 `release`, one that supplies exactly one of `write` and `read`, or a kind
 another entry already claims. The pair is checked here rather than left to
 whichever direction is used first: a kind that could take state and not give it
 back would import a model and then fail to export it, at the point the values
 were wanted rather than at the create that registered it. It refuses a **pool** whose
 kind no entry serves — which is the only place a kind is judged. There is no
-range check on `ShadowSpillPoolKind`, deliberately: a bound would have to widen
+range check on `LocalMotionPoolKind`, deliberately: a bound would have to widen
 for every kind a library adds, and it would be a second opinion about a
 question the lookup already answers.

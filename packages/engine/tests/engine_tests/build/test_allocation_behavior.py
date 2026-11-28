@@ -7,7 +7,7 @@ import torch
 from torch._inductor.codegen import wrapper
 from torch._inductor.utils import LineContext
 
-from shadowspill.build.allocation_behavior import (
+from localmotion.build.allocation_behavior import (
     composed_allocation_behavior,
     wrapper_allocation_behavior,
 )
@@ -91,9 +91,9 @@ def test_compiled_large_packed_offsets_keep_runtime_lengths_and_fixed_workspace(
         pytest.skip("requires CUDA")
     from torch.fx.experimental.proxy_tensor import make_fx
 
-    from shadowspill.build.compilation import compile_task
-    from shadowspill.pytorch.capture.artifacts import GraphArtifact
-    from shadowspill.pytorch.executable import restore_executable
+    from localmotion.build.compilation import compile_task
+    from localmotion.pytorch.capture.artifacts import GraphArtifact
+    from localmotion.pytorch.executable import restore_executable
 
     def function(lengths):
         return (lengths.cumsum(0),)
@@ -163,9 +163,9 @@ def test_compiled_router_counts_reuse_fixed_geometry_across_assignment_values(de
         pytest.skip("requires CUDA")
     from torch.fx.experimental.proxy_tensor import make_fx
 
-    from shadowspill.build.compilation import compile_task
-    from shadowspill.pytorch.capture.artifacts import GraphArtifact
-    from shadowspill.pytorch.executable import restore_executable
+    from localmotion.build.compilation import compile_task
+    from localmotion.pytorch.capture.artifacts import GraphArtifact
+    from localmotion.pytorch.executable import restore_executable
 
     def function(indices, active):
         counts = torch.zeros(4, dtype=torch.int64, device=indices.device)

@@ -7,25 +7,25 @@ from functools import partial
 import pytest
 import torch
 
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.pytorch.contracts import ObjectiveResult
-from shadowspill.training.components import (
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.pytorch.contracts import ObjectiveResult
+from localmotion.training.components import (
     ModelComponent,
     ObjectiveComponent,
     ObjectiveEvaluation,
     Registry,
 )
-from shadowspill.training.preparation.configuration.operations import OperationContract
-from shadowspill_client import Objective
-from shadowspill_client.protocol.components import (
+from localmotion.training.preparation.configuration.operations import OperationContract
+from localmotion_client import Objective
+from localmotion_client.protocol.components import (
     ComponentSource,
     OutputSet,
     Participation,
     TensorOutput,
 )
-from shadowspill_client.protocol.controls import ControlSchema, ScalarControl
-from shadowspill_client.protocol.inputs import InputSchema, TensorField
-from shadowspill_client.protocol.operations import OperationKey
+from localmotion_client.protocol.controls import ControlSchema, ScalarControl
+from localmotion_client.protocol.inputs import InputSchema, TensorField
+from localmotion_client.protocol.operations import OperationKey
 
 SOURCE = ComponentSource("external-composition", "1", "a" * 64)
 
@@ -341,7 +341,7 @@ def test_forward_metrics_does_not_report_a_partial_loss_for_output_only_child():
 def test_normalized_setup_roundtrip_and_child_source_change_are_checked():
     registry, model, _, objective = fixture()
     normalized = Objective.from_dict(
-        Objective("shadowspill/sum@1", objective.config, objective.defaults).to_dict()
+        Objective("localmotion/sum@1", objective.config, objective.defaults).to_dict()
     )
     replay = registry.resolve_objective(
         normalized.name,

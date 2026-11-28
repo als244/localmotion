@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill import OverlapProfileCache, Profiles, TaskProfile
-from shadowspill.artifacts import TaskDefinition
-from shadowspill.profiling.overlap import _OverlapSession
+from localmotion import OverlapProfileCache, Profiles, TaskProfile
+from localmotion.artifacts import TaskDefinition
+from localmotion.profiling.overlap import _OverlapSession
 
 
 def observation():

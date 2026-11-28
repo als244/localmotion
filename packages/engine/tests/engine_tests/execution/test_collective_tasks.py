@@ -10,8 +10,8 @@ def _worker(worker, rendezvous, cuda, world_size):
     import torch
     import torch.distributed as dist
 
-    from shadowspill.communication.binding.groups import GroupBindings
-    from shadowspill.execution.distributed.collectives import CollectiveTask
+    from localmotion.communication.binding.groups import GroupBindings
+    from localmotion.execution.distributed.collectives import CollectiveTask
 
     device = torch.device("cuda", worker) if cuda else torch.device("cpu")
     if cuda:
@@ -129,7 +129,7 @@ def _partial_gradient_roundtrips(bindings, groups, replicas, device):
     """
     import torch
 
-    from shadowspill.execution.distributed.collectives import CollectiveTask
+    from localmotion.execution.distributed.collectives import CollectiveTask
 
     logical = bindings.logical_rank
     members = next(group for group in groups if logical in group)

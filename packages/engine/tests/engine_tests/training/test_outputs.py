@@ -8,17 +8,17 @@ import numpy as np
 import pytest
 
 from engine_tests.training.test_packing import batch, limits, schema, shape
-from shadowspill.parallelism import GroupRef, InputPlacement, OutputPlacement
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.outputs import OutputLayout
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.packing import pack_batch
-from shadowspill_client.inputs.shapes import BufferShape, PackingSchedule
-from shadowspill_client.inputs.validation import validate_batch
-from shadowspill_client.protocol.components import OutputSet, TensorOutput
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion.parallelism import GroupRef, InputPlacement, OutputPlacement
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.outputs import OutputLayout
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.packing import pack_batch
+from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
+from localmotion_client.inputs.validation import validate_batch
+from localmotion_client.protocol.components import OutputSet, TensorOutput
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import snapshot_batch
 
 
 def assemble(layout, assignment, workers):

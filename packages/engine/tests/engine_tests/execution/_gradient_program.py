@@ -5,7 +5,7 @@ from dataclasses import replace
 
 def gradient_program(shard_ranks, world_size, dtype="torch.bfloat16"):
     from engine_tests.execution._sharded_storage import program
-    from shadowspill.artifacts._values import plain
+    from localmotion.artifacts._values import plain
 
     source = program(shard_ranks, world_size)
     bindings = plain(source.bindings)

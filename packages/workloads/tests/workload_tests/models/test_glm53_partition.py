@@ -6,8 +6,8 @@ from torch import nn
 
 pytest.importorskip("mlops")
 
-from shadowspill.pytorch.partition.policy import resolve_partition_assignments
-from shadowspill_workloads.models.shared.glm.partitioning import GLMStages
+from localmotion.pytorch.partition.policy import resolve_partition_assignments
+from localmotion_workloads.models.shared.glm.partitioning import GLMStages
 from workload_tests.cases.glm import glm53_flash as experiment
 
 

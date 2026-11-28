@@ -14,7 +14,7 @@ from tempfile import mkdtemp
 
 import numpy as np
 
-from shadowspill_client import (
+from localmotion_client import (
     SSH,
     BatchConfig,
     BuildCandidates,
@@ -28,8 +28,8 @@ from shadowspill_client import (
     ServiceClient,
     Weights,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def check_reused_training(client, settings, prepared, initial, *, local=None):
@@ -64,7 +64,7 @@ def check_reused_training(client, settings, prepared, initial, *, local=None):
         assert planned.returncode == 0, planned.stdout + planned.stderr
         proposed = json.loads((root / "proposal.json").read_text())
         uploaded = client.artifacts.upload(
-            root / "local-plans.ssp",
+            root / "local-plans.lmp",
             reference=ArtifactRef.from_dict(proposed["reference"]),
         ).result(60)
         training = client.create_training_client(
@@ -128,8 +128,8 @@ def main():
             if fullname.split(".")[0] in {
                 "torch",
                 "triton",
-                "shadowspill",
-                "shadowspill_workloads",
+                "localmotion",
+                "localmotion_workloads",
                 "mlops",
             }:
                 raise AssertionError("framework/engine import in client: " + fullname)
@@ -141,13 +141,13 @@ def main():
         if options.get("ssh_host")
         else {"base_url": f"http://127.0.0.1:{options['port']}"}
     )
-    root = Path(mkdtemp(prefix="shadowspill-preparation-client-"))
+    root = Path(mkdtemp(prefix="localmotion-preparation-client-"))
     with ServiceClient(
         **connection, token=options["token"], session_id="measurements", timeout=30
     ) as client:
         settings = dict(
-            model=Model("shadowspill/regression@1"),
-            objective=Objective("shadowspill/weighted_squared_error@1"),
+            model=Model("localmotion/regression@1"),
+            objective=Objective("localmotion/weighted_squared_error@1"),
             optimizer=Optimizer(
                 "mlops/adamw@1",
                 precision={

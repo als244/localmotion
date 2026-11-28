@@ -16,8 +16,8 @@ from __future__ import annotations
 import pytest
 
 from engine_tests.planning.memory_search.test_annotated_plan import _pressurefit_program
-from shadowspill.errors import PlanInfeasibleError
-from shadowspill.ir import shared_residency_footprint
+from localmotion.errors import PlanInfeasibleError
+from localmotion.ir import shared_residency_footprint
 
 
 def test_a_spill_budget_above_the_profiled_pool_is_planned() -> None:

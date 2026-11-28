@@ -8,17 +8,17 @@ import numpy as np
 import pytest
 
 from engine_tests.training.test_packing import batch, limits, schedule, schema
-from shadowspill.parallelism import GroupRef, InputPlacement
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.coverage import CoverageCertificate, certify_coverage
-from shadowspill_client.inputs.coverage_bounds import CoverageError
-from shadowspill_client.inputs.packing import PackingError
-from shadowspill_client.inputs.shapes import BufferShape, PackingSchedule
-from shadowspill_client.inputs.validation import validate_batch
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion.parallelism import GroupRef, InputPlacement
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.coverage import CoverageCertificate, certify_coverage
+from localmotion_client.inputs.coverage_bounds import CoverageError
+from localmotion_client.inputs.packing import PackingError
+from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
+from localmotion_client.inputs.validation import validate_batch
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import snapshot_batch
 
 
 def test_fragmented_128k_requires_requested_larger_shape_not_count_overflow():
@@ -100,7 +100,7 @@ def test_exhaustive_small_domain_constructs_without_heuristic_or_repair(kind):
 
 
 def test_guaranteed_construction_survives_bounded_search_failure(monkeypatch):
-    from shadowspill_client.inputs import coverage
+    from localmotion_client.inputs import coverage
 
     bound = limits(6, 2, records=3)
     choice = schedule("slots", 2, count=3, slots=3)

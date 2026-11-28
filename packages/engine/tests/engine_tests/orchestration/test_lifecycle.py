@@ -3,7 +3,7 @@
 import json
 from contextlib import contextmanager
 
-from shadowspill.orchestration.monitoring.lifecycle import Lifecycle
+from localmotion.orchestration.monitoring.lifecycle import Lifecycle
 
 
 def _events(path):

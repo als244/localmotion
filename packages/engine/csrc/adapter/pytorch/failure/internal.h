@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_PYTORCH_FAILURE_INTERNAL_H
-#define SHADOWSPILL_PYTORCH_FAILURE_INTERNAL_H
+#ifndef LOCALMOTION_PYTORCH_FAILURE_INTERNAL_H
+#define LOCALMOTION_PYTORCH_FAILURE_INTERNAL_H
 
 /*
  * What is latched when a call fails, and how it is told. latch.c records --
@@ -12,34 +12,34 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <shadowspill/pytorch_adapter.h>
+#include <localmotion/pytorch_adapter.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* Forget the first failure; the caller holds the adapter's lock. */
-void shadowspill_pytorch_failure_clear_locked(int32_t device_ordinal);
+void localmotion_pytorch_failure_clear_locked(int32_t device_ordinal);
 
 /* Latch a physical-budget refusal as the first failure, unless one is
    already latched; the caller holds the adapter's lock. Such a refusal has
    no address and no runtime record, only the bytes asked for and the bytes
    there were. */
-void shadowspill_pytorch_failure_latch_physical_locked(
-    ShadowSpillStatus status,
+void localmotion_pytorch_failure_latch_physical_locked(
+    LocalMotionStatus status,
     uint64_t requested_bytes,
     uint64_t free_bytes
 );
 
-void shadowspill_pytorch_latch_failure(
-    ShadowSpillStatus status,
+void localmotion_pytorch_latch_failure(
+    LocalMotionStatus status,
     int32_t device_ordinal,
     const void *address,
     uint64_t requested_bytes
 );
 
 /* The report for the allocator call that just failed. */
-ShadowSpillStatus shadowspill_pytorch_backend_malloc_failure_message(
+LocalMotionStatus localmotion_pytorch_backend_malloc_failure_message(
     char *destination,
     size_t destination_bytes
 );

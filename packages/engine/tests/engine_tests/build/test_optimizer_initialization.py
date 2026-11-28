@@ -4,10 +4,10 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill.build.optimizer import capture_update
-from shadowspill.build.training_capture import capture_training_model
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.optimizer import trace
+from localmotion.build.optimizer import capture_update
+from localmotion.build.training_capture import capture_training_model
+from localmotion.errors import CaptureError
+from localmotion.pytorch.optimizer import trace
 
 
 def capture(model):

@@ -15,8 +15,8 @@ from typing import Any
 
 import numpy as np
 
-from shadowspill.diagnostics.occupancy import ROLE_PRIORITY
-from shadowspill.diagnostics.pressurefit_trace import PressureFitTrace, boundary_labels
+from localmotion.diagnostics.occupancy import ROLE_PRIORITY
+from localmotion.diagnostics.pressurefit_trace import PressureFitTrace, boundary_labels
 
 GIB = 2**30
 MIB = 2**20

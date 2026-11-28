@@ -4,12 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.execution.distributed.sequence import (
+from localmotion.execution.distributed.sequence import (
     check_collective_order,
     independent_plans,
 )
-from shadowspill.ir import MemoryActionKind
-from shadowspill.planning.collectives import collective_sequence, first_difference
+from localmotion.ir import MemoryActionKind
+from localmotion.planning.collectives import collective_sequence, first_difference
 
 FETCH, EVICT = MemoryActionKind.FETCH, MemoryActionKind.EVICT
 
@@ -91,7 +91,7 @@ class Groups:
     def gather(self, value):
         self.calls += 1
         if self.calls == 1:
-            from shadowspill.artifacts._values import digest
+            from localmotion.artifacts._values import digest
 
             return [
                 digest({k: [list(r) for r in v] for k, v in item.items()})

@@ -1,4 +1,4 @@
-"""Sphinx configuration for the ShadowSpill reference.
+"""Sphinx configuration for the LocalMotion reference.
 
 The reference is generated from the public docstrings, written in NumPy style.
 Build it with ``sphinx-build -W -b html docs docs/_build/html``.
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 for package in ("client", "engine"):
     sys.path.insert(0, str(ROOT / "packages" / package / "src"))
 
-project = "ShadowSpill"
+project = "LocalMotion"
 author = "Andrew Sheinberg"
 root_doc = "index"
 
@@ -77,7 +77,7 @@ numpydoc_validation_checks = {
 #: shown, and their docstrings describe the object, not its internal
 #: constructor arguments.
 RETURNED_ONLY = {
-    "shadowspill_client": (
+    "localmotion_client": (
         "TrainingClient",
         "RequestQueries",
         "CallFuture",
@@ -98,7 +98,7 @@ RETURNED_ONLY = {
         "NsightCapture",
         "TrainingResult",
     ),
-    "shadowspill": (
+    "localmotion": (
         "RuntimeFrontend",
         "ChunkPolicy",
         "PartitionPolicy",
@@ -187,14 +187,14 @@ Validator.signature_parameters = property(
 )
 
 html_theme = "furo"
-html_title = "ShadowSpill"
+html_title = "LocalMotion"
 # No theme credit or empty copyright line at the foot of each page.
 html_show_sphinx = False
 html_show_copyright = False
 templates_path = ["_templates"]
 html_static_path: list[str] = []
 html_theme_options = {
-    "source_repository": "https://github.com/als244/shadowspill",
+    "source_repository": "https://github.com/als244/localmotion",
     "source_branch": "master",
     "source_directory": "docs/",
 }
@@ -423,8 +423,8 @@ def _source_module(app, modname, attribute):
         return None
     found = getattr(value, "__module__", None)
     ours = isinstance(found, str) and found.split(".")[0] in (
-        "shadowspill",
-        "shadowspill_client",
+        "localmotion",
+        "localmotion_client",
     )
     return found if ours else modname
 

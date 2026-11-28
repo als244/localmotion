@@ -6,14 +6,14 @@ from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.gradients import accumulate_gradient_outputs
-from shadowspill.pytorch.capture.padding import pad_output_storage
-from shadowspill.pytorch.chunking import AxisChunks, ChunkAxis
-from shadowspill.pytorch.chunking.transform import chunk_artifact
-from shadowspill.pytorch.operations import ACCUMULATE_MATMUL
-from shadowspill.pytorch.operators.materialize import PAD_STORAGE
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.gradients import accumulate_gradient_outputs
+from localmotion.pytorch.capture.padding import pad_output_storage
+from localmotion.pytorch.chunking import AxisChunks, ChunkAxis
+from localmotion.pytorch.chunking.transform import chunk_artifact
+from localmotion.pytorch.operations import ACCUMULATE_MATMUL
+from localmotion.pytorch.operators.materialize import PAD_STORAGE
 
 
 @pytest.mark.parametrize("transpose", [False, True])

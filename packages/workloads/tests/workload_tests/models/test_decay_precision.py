@@ -7,12 +7,12 @@ import torch
 from torch import nn
 
 from engine_tests.precision import bf16_step
-from shadowspill.pytorch.precision import apply_parameter_dtypes
-from shadowspill_workloads.models.qwen35.config import PRESETS as DENSE
-from shadowspill_workloads.models.qwen35.implementations.pytorch import linear_attention
-from shadowspill_workloads.models.qwen35moe.config import PRESETS as MOE
-from shadowspill_workloads.models.shared.delta_net import GatedDeltaNet as DenseMLOps
-from shadowspill_workloads.models.shared.qwen_moe.attention import GatedDeltaNet as MoE
+from localmotion.pytorch.precision import apply_parameter_dtypes
+from localmotion_workloads.models.qwen35.config import PRESETS as DENSE
+from localmotion_workloads.models.qwen35.implementations.pytorch import linear_attention
+from localmotion_workloads.models.qwen35moe.config import PRESETS as MOE
+from localmotion_workloads.models.shared.delta_net import GatedDeltaNet as DenseMLOps
+from localmotion_workloads.models.shared.qwen_moe.attention import GatedDeltaNet as MoE
 
 
 @pytest.fixture(params=["dense_pytorch", "dense_mlops", "moe_mlops"])

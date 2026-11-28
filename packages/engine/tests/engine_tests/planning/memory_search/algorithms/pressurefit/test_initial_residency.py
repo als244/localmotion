@@ -6,10 +6,11 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.errors import PlanInfeasibleError
-from shadowspill.ir import (
+from localmotion.errors import PlanInfeasibleError
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryActionKind,
     MemoryLocation,
     MutationSpec,
@@ -17,16 +18,15 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, pressurefit
-from shadowspill.simulator import SimulationConfig
+from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
+from localmotion.simulator import SimulationConfig
 
 
-def _program() -> ShadowSpillProgram:
-    return ShadowSpillProgram(
+def _program() -> LocalMotionProgram:
+    return LocalMotionProgram(
         devices=(DeviceSpec("device"),),
         alias_groups=(
             AliasGroupSpec("value", "device", 100, retain_spill_copy=True),
@@ -60,7 +60,7 @@ def _program() -> ShadowSpillProgram:
     )
 
 
-def _plan(program: ShadowSpillProgram, location: MemoryLocation):
+def _plan(program: LocalMotionProgram, location: MemoryLocation):
     return pressurefit(
         program,
         initial_residency=(ResidencySpec("value", location),),

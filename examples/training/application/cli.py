@@ -4,7 +4,7 @@ import argparse
 from dataclasses import fields, replace
 from pathlib import Path
 
-from shadowspill_client import SSH, ServiceClient
+from localmotion_client import SSH, ServiceClient
 
 from .setup import read_resume
 

@@ -20,7 +20,7 @@ identically structured experts can be ten stage occurrences and share a small
 number of compiled contracts. A policy cannot demand a particular number of
 unique contracts: geometry, constants, mutations, and boundary roles also matter.
 
-The policy chooses **where boundaries go**. ShadowSpill derives which objects
+The policy chooses **where boundaries go**. LocalMotion derives which objects
 cross each boundary, constructs backward dependencies, compiles the alternatives,
 and measures their workspace. The planner then chooses alternatives, microbatch
 ordering, placement and transfers under the supplied budgets.
@@ -32,7 +32,7 @@ forward/backward task graph after the checkpoint graph pair is constructed.
 ## Public contract
 
 `PartitionSpec` is `"auto"`, `"whole"`, or an object implementing
-`shadowspill.pytorch.PartitionPolicy`:
+`localmotion.pytorch.PartitionPolicy`:
 
 ```python
 def assign_stages(self, graph_module, module) -> Mapping[str, int]:

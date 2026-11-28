@@ -33,7 +33,7 @@ or optimizer ordering. Compiler caches use their normal external paths.
 <output>/
 ├── cases/<provider-model>/<geometry>/<digest>/
 │   ├── manifest.json          identity, provenance and checksum
-│   └── profiled_program.ssp   Program, task code, timings and memory evidence
+│   └── profiled_program.lmp   Program, task code, timings and memory evidence
 └── _collections/<name>-<config-digest>/
     ├── config.json
     ├── collection.log

@@ -10,11 +10,11 @@ class Block(importlib.abc.MetaPathFinder):
         if any(
             fullname == name or fullname.startswith(name + ".")
             for name in (
-                "shadowspill.runtime",
-                "shadowspill.execution",
-                "shadowspill.store",
-                "shadowspill.build",
-                "shadowspill.pytorch.capture",
+                "localmotion.runtime",
+                "localmotion.execution",
+                "localmotion.store",
+                "localmotion.build",
+                "localmotion.pytorch.capture",
             )
         ):
             raise AssertionError(f"calibration must not import {fullname}")
@@ -28,8 +28,8 @@ import torch  # noqa: E402
 
 from engine_tests.offline._example import program  # noqa: E402
 from engine_tests.spill_pool import spill_pool  # noqa: E402
-from shadowspill import CommunicationInfo, measure_communication  # noqa: E402
-from shadowspill.pytorch.toolchain import build_setup  # noqa: E402
+from localmotion import CommunicationInfo, measure_communication  # noqa: E402
+from localmotion.pytorch.toolchain import build_setup  # noqa: E402
 
 baseline = torch.cuda.memory_allocated()
 spill = spill_pool(64 << 20)

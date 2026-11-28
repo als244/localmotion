@@ -22,19 +22,19 @@ import pytest
 from engine_tests.server.test_request_records import IDENTITY, request, store
 from engine_tests.training.test_controller import configured
 from engine_tests.training.test_prepared_requests import upload
-from shadowspill.server import http as http_module
-from shadowspill.server.artifacts import ArtifactStore
-from shadowspill.server.authentication import BearerTokens
-from shadowspill.server.http import HTTP_SCRATCH_BYTES, HTTPService, RunAccess
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import MAX_METADATA_BYTES, decode
-from shadowspill_client.protocol.requests import ArtifactRef, OperationRequest
-from shadowspill_client.protocol.service import (
+from localmotion.server import http as http_module
+from localmotion.server.artifacts import ArtifactStore
+from localmotion.server.authentication import BearerTokens
+from localmotion.server.http import HTTP_SCRATCH_BYTES, HTTPService, RunAccess
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import MAX_METADATA_BYTES, decode
+from localmotion_client.protocol.requests import ArtifactRef, OperationRequest
+from localmotion_client.protocol.service import (
     CONTROL_MEDIA_TYPE,
     ServiceError,
     ServiceInfo,
 )
-from shadowspill_client.transport.http import HTTPTransport, RemoteError, TransportError
+from localmotion_client.transport.http import HTTPTransport, RemoteError, TransportError
 
 TOKEN = "owner-test-" + "a" * 32
 OTHER_TOKEN = "other-test-" + "b" * 32
@@ -537,11 +537,11 @@ def test_http_controller_imports_without_framework_or_catalog():
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'pynvml', 'mlops', 'shadowspill_workloads',
-             'shadowspill.runtime'):
+for name in ('torch', 'triton', 'pynvml', 'mlops', 'localmotion_workloads',
+             'localmotion.runtime'):
     sys.modules[name] = None
-from shadowspill.server.http import HTTPService, RunAccess
-from shadowspill.server.authentication import BearerTokens
+from localmotion.server.http import HTTPService, RunAccess
+from localmotion.server.authentication import BearerTokens
 """,
         ],
         capture_output=True,

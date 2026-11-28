@@ -9,7 +9,7 @@ import shlex
 import sys
 from pathlib import Path
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 from tools._serialization import atomic_text
 from tools.planning.evaluation.manifest import BaselinePaths
 from tools.planning.journals import append_log, read_object, utc_now
@@ -142,8 +142,8 @@ def main() -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Run PressureFit over a frozen ShadowSpillProgram corpus. Every point is "
-            "atomically persisted and ShadowSpillProgram workers are crash-isolated."
+            "Run PressureFit over a frozen LocalMotionProgram corpus. Every point is "
+            "atomically persisted and LocalMotionProgram workers are crash-isolated."
         )
     )
     parser.add_argument("--config", type=Path, required=True)
@@ -182,7 +182,7 @@ def _select_cases(
         or any(fnmatch.fnmatchcase(case.case_id, item) for item in patterns)
     )
     if patterns and not selected:
-        raise ValueError("--case patterns selected no ShadowSpillProgram cases")
+        raise ValueError("--case patterns selected no LocalMotionProgram cases")
     if start_at is not None:
         matches = tuple(
             index for index, case in enumerate(selected) if case.case_id == start_at
@@ -195,7 +195,7 @@ def _select_cases(
             raise ValueError("--limit must be positive")
         selected = selected[:limit]
     if not selected:
-        raise ValueError("no ShadowSpillProgram cases remain after filtering")
+        raise ValueError("no LocalMotionProgram cases remain after filtering")
     return selected
 
 

@@ -1,8 +1,8 @@
 """A tiny update with analytically known copies, compute and peak memory."""
 
-from shadowspill import CommunicationInfo, Profiles, TaskProfile, apply_profiles
-from shadowspill.artifacts import Program, TaskDefinition
-from shadowspill.ir import (
+from localmotion import CommunicationInfo, Profiles, TaskProfile, apply_profiles
+from localmotion.artifacts import Program, TaskDefinition
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
     MemoryLocation,
@@ -13,7 +13,7 @@ from shadowspill.ir import (
     ResourceSpec,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
 
 
 def program(*, workspace=None):

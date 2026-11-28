@@ -1,18 +1,18 @@
-#ifndef SHADOWSPILL_PLANNER_RESIDENCY_INTERNAL_H
-#define SHADOWSPILL_PLANNER_RESIDENCY_INTERNAL_H
+#ifndef LOCALMOTION_PLANNER_RESIDENCY_INTERNAL_H
+#define LOCALMOTION_PLANNER_RESIDENCY_INTERNAL_H
 
-#include <shadowspill/planner.h>
-#include <shadowspill/pressurefit/pressurefit.h>
+#include <localmotion/planner.h>
+#include <localmotion/pressurefit/pressurefit.h>
 
 #include <stddef.h>
 #include <stdint.h>
 
 /* What the program does to an alias at one of its anchors. */
-enum ShadowSpillPressureFitAnchorFlags {
+enum LocalMotionPressureFitAnchorFlags {
     /* The task at the boundary reads the alias. */
-    SHADOWSPILL_ANCHOR_INPUT = 1U << 0U,
+    LOCALMOTION_ANCHOR_INPUT = 1U << 0U,
     /* The task before the boundary produces the alias fresh. */
-    SHADOWSPILL_ANCHOR_PRODUCED = 1U << 1U,
+    LOCALMOTION_ANCHOR_PRODUCED = 1U << 1U,
 };
 
 /* PressureFit's residency reducer works on this form of the problem: the
@@ -21,14 +21,14 @@ enum ShadowSpillPressureFitAnchorFlags {
  * boundaries, never an array over every boundary: a step of tens of
  * thousands of tasks and aliases touches each alias at a handful of them,
  * and anything sized alias by boundary would be billions of cells. It is
- * derived from a ShadowSpillIndexedProblem inside the search and never
+ * derived from a LocalMotionIndexedProblem inside the search and never
  * crosses the library boundary. */
 /* PressureFit's own input, never seen by a caller: the residency problem
  * its reducer works on, the seeds it starts from, and the resolved problem
  * one candidate is placed against. A caller supplies a
- * ShadowSpillIndexedProblem; these are derived from it inside the search.
+ * LocalMotionIndexedProblem; these are derived from it inside the search.
  */
-typedef struct ShadowSpillPressureFitResidencyProblem {
+typedef struct LocalMotionPressureFitResidencyProblem {
     uint32_t abi_version;
     uint32_t alias_count;
     uint32_t boundary_count;
@@ -79,16 +79,16 @@ typedef struct ShadowSpillPressureFitResidencyProblem {
        the task after which it is fetched, chosen once at preparation so the
        resident slice is sized for it. UINT32_MAX elsewhere. */
     const uint32_t *fixed_fetch_trigger;
-} ShadowSpillPressureFitResidencyProblem;
+} LocalMotionPressureFitResidencyProblem;
 
 /* One alias's residency: its spans, ascending and disjoint, as inclusive
  * [start, end] boundary pairs at bounds[2i] and bounds[2i + 1]. Two spans
  * that touch are two spans; that is what a break between them is. */
-typedef struct ShadowSpillSpanList {
+typedef struct LocalMotionSpanList {
     uint32_t *bounds;
     uint32_t count;
     uint32_t capacity;
-} ShadowSpillSpanList;
+} LocalMotionSpanList;
 
 /* A residency: which boundaries each alias is held resident at, as one span
  * list per alias. Everything the search holds about residency -- the seed,
@@ -97,44 +97,44 @@ typedef struct ShadowSpillSpanList {
  * made, never the number of alias-boundary cells. There is no separate
  * record of breaks and nothing to canonicalize: the list of spans is the
  * one spelling of a residency. */
-typedef struct ShadowSpillResidency {
+typedef struct LocalMotionResidency {
     uint32_t alias_count;
     uint32_t boundary_count;
-    ShadowSpillSpanList *aliases;
-} ShadowSpillResidency;
+    LocalMotionSpanList *aliases;
+} LocalMotionResidency;
 
-int shadowspill_residency_create(
-    ShadowSpillResidency *residency, uint32_t alias_count, uint32_t boundary_count
+int localmotion_residency_create(
+    LocalMotionResidency *residency, uint32_t alias_count, uint32_t boundary_count
 );
-void shadowspill_residency_destroy(ShadowSpillResidency *residency);
+void localmotion_residency_destroy(LocalMotionResidency *residency);
 /* `destination` takes `source`'s spans; both must have the same geometry. */
-int shadowspill_residency_copy(
-    ShadowSpillResidency *destination, const ShadowSpillResidency *source
+int localmotion_residency_copy(
+    LocalMotionResidency *destination, const LocalMotionResidency *source
 );
 /* Append [start, end] after `alias`'s last span, which it must follow. */
-int shadowspill_residency_append_span(
-    ShadowSpillResidency *residency, uint32_t alias, uint32_t start, uint32_t end
+int localmotion_residency_append_span(
+    LocalMotionResidency *residency, uint32_t alias, uint32_t start, uint32_t end
 );
 /* Take the cells [first, last] out of `alias`'s residency: spans are
  * trimmed, split or dropped as the range covers them. */
-int shadowspill_residency_clear_cells(
-    ShadowSpillResidency *residency, uint32_t alias, uint32_t first, uint32_t last
+int localmotion_residency_clear_cells(
+    LocalMotionResidency *residency, uint32_t alias, uint32_t first, uint32_t last
 );
 /* End the span holding `boundary` there, so the cell after it starts a new
  * span; nothing happens when the cell is not resident or already last. */
-int shadowspill_residency_split_after(
-    ShadowSpillResidency *residency, uint32_t alias, uint32_t boundary
+int localmotion_residency_split_after(
+    LocalMotionResidency *residency, uint32_t alias, uint32_t boundary
 );
 /* Two independent 64-bit hashes of the residency's spans. */
-uint64_t shadowspill_residency_hash(
-    const ShadowSpillResidency *residency, uint64_t hash, uint64_t prime
+uint64_t localmotion_residency_hash(
+    const LocalMotionResidency *residency, uint64_t hash, uint64_t prime
 );
 
 /* The index of `alias`'s span holding `boundary`, or UINT32_MAX. */
-static inline uint32_t shadowspill_residency_span_index(
-    const ShadowSpillResidency *residency, uint32_t alias, uint32_t boundary
+static inline uint32_t localmotion_residency_span_index(
+    const LocalMotionResidency *residency, uint32_t alias, uint32_t boundary
 ) {
-    const ShadowSpillSpanList *list = &residency->aliases[alias];
+    const LocalMotionSpanList *list = &residency->aliases[alias];
     uint32_t low = 0U;
     uint32_t high = list->count;
     while (low < high) {
@@ -150,23 +150,23 @@ static inline uint32_t shadowspill_residency_span_index(
         : UINT32_MAX;
 }
 
-static inline int shadowspill_residency_resident_at(
-    const ShadowSpillResidency *residency, uint32_t alias, uint32_t boundary
+static inline int localmotion_residency_resident_at(
+    const LocalMotionResidency *residency, uint32_t alias, uint32_t boundary
 ) {
-    return shadowspill_residency_span_index(residency, alias, boundary) != UINT32_MAX;
+    return localmotion_residency_span_index(residency, alias, boundary) != UINT32_MAX;
 }
 
-typedef struct ShadowSpillPressureFitResidencyOptions {
+typedef struct LocalMotionPressureFitResidencyOptions {
     uint8_t minimize_transfer;
     uint8_t fetch_headroom;
     /* The residency every reduction starts from. */
-    const ShadowSpillResidency *seed;
+    const LocalMotionResidency *seed;
     const uint64_t *extra_pressure_bytes;
-} ShadowSpillPressureFitResidencyOptions;
+} LocalMotionPressureFitResidencyOptions;
 
-typedef struct ShadowSpillPressureFitTrace ShadowSpillPressureFitTrace;
+typedef struct LocalMotionPressureFitTrace LocalMotionPressureFitTrace;
 
-typedef struct ShadowSpillPressureFitResidencyResult {
+typedef struct LocalMotionPressureFitResidencyResult {
     uint32_t status;
     uint32_t error_device;
     int32_t error_boundary;
@@ -174,17 +174,17 @@ typedef struct ShadowSpillPressureFitResidencyResult {
     uint64_t capacity_bytes;
     /* Caller-owned, with the problem's geometry; the reduction writes the
        residency it reached into it. */
-    ShadowSpillResidency *residency;
+    LocalMotionResidency *residency;
     /* Optional: the aliases this reduction cut, in the order it cut them.
        NULL asks for no record, which is what planning normally wants. */
     uint32_t *cut_aliases;
     uint64_t cut_capacity;
     uint64_t cut_count;
-    ShadowSpillPressureFitTrace *trace;
-} ShadowSpillPressureFitResidencyResult;
+    LocalMotionPressureFitTrace *trace;
+} LocalMotionPressureFitResidencyResult;
 
-static inline uint64_t shadowspill_boundary_capacity(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+static inline uint64_t localmotion_boundary_capacity(
+    const LocalMotionPressureFitResidencyProblem *problem,
     uint32_t device,
     uint32_t boundary
 ) {
@@ -197,13 +197,13 @@ static inline uint64_t shadowspill_boundary_capacity(
  * index = alias * boundary_count + boundary, least significant bit first
  * within a byte. Every bitmap the planner passes between its stages --
  * workspace residencies, breaks, seeds -- uses this layout. */
-static inline size_t shadowspill_packed_cells(uint64_t cells) {
+static inline size_t localmotion_packed_cells(uint64_t cells) {
     return (size_t)(cells / 8U + (cells % 8U != 0U));
 }
 
 /* Whether the reducer may cut an alias; NULL eligibility means every alias. */
-static inline int shadowspill_alias_may_cut(
-    const ShadowSpillPressureFitResidencyProblem *problem, uint32_t alias
+static inline int localmotion_alias_may_cut(
+    const LocalMotionPressureFitResidencyProblem *problem, uint32_t alias
 ) {
     return problem->alias_evict_eligible == NULL ||
         problem->alias_evict_eligible[alias] != 0U;
@@ -212,7 +212,7 @@ static inline int shadowspill_alias_may_cut(
 /* The latest task in [earliest, latest] whose ideal end is at or before
  * target_ns, or earliest when none is: the trigger that starts a fetch as
  * late as the ideal timeline allows. */
-static inline uint32_t shadowspill_latest_safe_trigger(
+static inline uint32_t localmotion_latest_safe_trigger(
     const uint64_t *task_ideal_end_ns,
     uint32_t earliest,
     uint32_t latest,
@@ -228,7 +228,7 @@ static inline uint32_t shadowspill_latest_safe_trigger(
 /* The static home a resident lease takes: the first offset at or past the
  * cursor that satisfies the alignment, which then moves past the lease.
  * Nonzero when the arithmetic overflows. */
-static inline int shadowspill_resident_home(
+static inline int localmotion_resident_home(
     uint64_t *cursor, uint64_t bytes, uint64_t alignment, uint64_t *offset
 ) {
     const uint64_t step = alignment == 0U ? 1U : alignment;
@@ -245,7 +245,7 @@ static inline int shadowspill_resident_home(
 }
 
 /* The first index in [begin, end) whose anchor position is >= boundary. */
-static inline uint32_t shadowspill_anchor_lower_bound(
+static inline uint32_t localmotion_anchor_lower_bound(
     const uint32_t *positions, uint32_t begin, uint32_t end, uint32_t boundary
 ) {
     while (begin < end) {
@@ -260,13 +260,13 @@ static inline uint32_t shadowspill_anchor_lower_bound(
 }
 
 /* The index of the anchor `alias` has at `boundary`, or UINT32_MAX. */
-static inline uint32_t shadowspill_anchor_at(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+static inline uint32_t localmotion_anchor_at(
+    const LocalMotionPressureFitResidencyProblem *problem,
     uint32_t alias,
     uint32_t boundary
 ) {
     const uint32_t last = problem->anchor_offsets[alias + 1U];
-    const uint32_t index = shadowspill_anchor_lower_bound(
+    const uint32_t index = localmotion_anchor_lower_bound(
         problem->anchor_positions, problem->anchor_offsets[alias], last, boundary
     );
     return index < last && problem->anchor_positions[index] == boundary
@@ -275,32 +275,32 @@ static inline uint32_t shadowspill_anchor_at(
 }
 
 /* Whether a produced output of `alias` enters at `boundary`. */
-static inline int shadowspill_produced_at(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+static inline int localmotion_produced_at(
+    const LocalMotionPressureFitResidencyProblem *problem,
     uint32_t alias,
     uint32_t boundary
 ) {
-    const uint32_t anchor = shadowspill_anchor_at(problem, alias, boundary);
+    const uint32_t anchor = localmotion_anchor_at(problem, alias, boundary);
     return anchor != UINT32_MAX &&
-        (problem->anchor_flags[anchor] & SHADOWSPILL_ANCHOR_PRODUCED) != 0U;
+        (problem->anchor_flags[anchor] & LOCALMOTION_ANCHOR_PRODUCED) != 0U;
 }
 
 /* Whether `alias` reserves `boundary` for an output. */
-static inline int shadowspill_reserved_at(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+static inline int localmotion_reserved_at(
+    const LocalMotionPressureFitResidencyProblem *problem,
     uint32_t alias,
     uint32_t boundary
 ) {
     const uint32_t last = problem->reserved_offsets[alias + 1U];
-    const uint32_t index = shadowspill_anchor_lower_bound(
+    const uint32_t index = localmotion_anchor_lower_bound(
         problem->reserved_positions, problem->reserved_offsets[alias], last, boundary
     );
     return index < last && problem->reserved_positions[index] == boundary;
 }
 
 /* Whether `alias` has been written at or before `boundary`. */
-static inline int shadowspill_written_by(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+static inline int localmotion_written_by(
+    const LocalMotionPressureFitResidencyProblem *problem,
     uint32_t alias,
     uint32_t boundary
 ) {
@@ -312,15 +312,15 @@ static inline int shadowspill_written_by(
 /* Whether some anchor of `alias` within [start, end] has a task later
  * than `after`, the same question as scanning the latest task at each of
  * the span's cells. */
-static inline int shadowspill_span_accessed_after(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+static inline int localmotion_span_accessed_after(
+    const LocalMotionPressureFitResidencyProblem *problem,
     uint32_t alias,
     uint32_t start,
     uint32_t end,
     int32_t after
 ) {
     const uint32_t last = problem->anchor_offsets[alias + 1U];
-    uint32_t index = shadowspill_anchor_lower_bound(
+    uint32_t index = localmotion_anchor_lower_bound(
         problem->anchor_positions, problem->anchor_offsets[alias], last, start
     );
     for (; index < last && problem->anchor_positions[index] <= end; ++index) {
@@ -332,12 +332,12 @@ static inline int shadowspill_span_accessed_after(
     return 0;
 }
 
-typedef struct ShadowSpillPressureFitResidencyWorkspace ShadowSpillPressureFitResidencyWorkspace;
+typedef struct LocalMotionPressureFitResidencyWorkspace LocalMotionPressureFitResidencyWorkspace;
 
 /* The per-alias lists of the residency problem, owned by whoever prepared
  * it: the anchors, the output reservations and the writes, each a sorted
  * list per alias behind an offset array. */
-typedef struct ShadowSpillPressureFitResidencySparseLists {
+typedef struct LocalMotionPressureFitResidencySparseLists {
     uint32_t *anchor_offsets;
     uint32_t *anchor_positions;
     uint32_t *anchor_tasks;
@@ -347,15 +347,15 @@ typedef struct ShadowSpillPressureFitResidencySparseLists {
     uint32_t *reserved_positions;
     uint32_t *write_offsets;
     uint32_t *write_boundaries;
-} ShadowSpillPressureFitResidencySparseLists;
+} LocalMotionPressureFitResidencySparseLists;
 
-void shadowspill_residency_sparse_lists_destroy(ShadowSpillPressureFitResidencySparseLists *lists);
+void localmotion_residency_sparse_lists_destroy(LocalMotionPressureFitResidencySparseLists *lists);
 
 /* The next span of `alias` at or after `*cursor`: from its first resident
  * cell at or after the cursor to the span's end. Leaves `*cursor` past the
  * span, or at the end when there is none, which is also when it returns 0. */
-int shadowspill_residency_next_span(
-    const ShadowSpillResidency *residency,
+int localmotion_residency_next_span(
+    const LocalMotionResidency *residency,
     uint32_t alias,
     uint32_t *cursor,
     uint32_t *start,
@@ -367,46 +367,46 @@ int shadowspill_residency_next_span(
  * as ascending, disjoint (start, end) pairs. The buffer must hold two
  * entries per span plus per reservation, which `2 * boundary_count` pairs
  * always does. Returns how many pairs were written. */
-uint32_t shadowspill_residency_charged_intervals(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+uint32_t localmotion_residency_charged_intervals(
+    const LocalMotionPressureFitResidencyProblem *problem,
     int fetch_headroom,
-    const ShadowSpillResidency *residency,
+    const LocalMotionResidency *residency,
     uint32_t alias,
     uint32_t *intervals
 );
 
 /* Add the residency charge of every alias the reducer may cut to
  * `pressure`, one entry per [device][boundary], on top of what it holds. */
-int shadowspill_residency_add_charges(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+int localmotion_residency_add_charges(
+    const LocalMotionPressureFitResidencyProblem *problem,
     int fetch_headroom,
-    const ShadowSpillResidency *residency,
+    const LocalMotionResidency *residency,
     uint64_t *pressure
 );
 
-int shadowspill_residency_workspace_create(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    ShadowSpillPressureFitResidencyWorkspace **workspace
+int localmotion_residency_workspace_create(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    LocalMotionPressureFitResidencyWorkspace **workspace
 );
 
-void shadowspill_residency_workspace_destroy(
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+void localmotion_residency_workspace_destroy(
+    LocalMotionPressureFitResidencyWorkspace *workspace
 );
 
-int shadowspill_residency_pressure_at(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    const ShadowSpillResidency *residency,
+int localmotion_residency_pressure_at(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    const LocalMotionResidency *residency,
     uint32_t device,
     uint32_t boundary,
     uint64_t *pressure_bytes
 );
 
-ShadowSpillStatus shadowspill_pressurefit_reduce_residency_reusing(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyResult *result,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+LocalMotionStatus localmotion_pressurefit_reduce_residency_reusing(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyResult *result,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 );
 
 #endif

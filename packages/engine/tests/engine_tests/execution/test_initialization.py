@@ -6,8 +6,8 @@ import pytest
 import torch
 
 from engine_tests.execution._spill import MemorySpill
-from shadowspill.execution.controls import Controls
-from shadowspill.execution.tensors import verify_initialization, visit_tensors
+from localmotion.execution.controls import Controls
+from localmotion.execution.tensors import verify_initialization, visit_tensors
 
 
 def storage(bindings, geometry, values):

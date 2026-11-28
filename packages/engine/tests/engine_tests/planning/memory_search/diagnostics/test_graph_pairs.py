@@ -8,7 +8,7 @@ from engine_tests.planning.memory_search._examples import (
     recomputation_program,
     representative_result,
 )
-from shadowspill.planning.memory_search.diagnostics import (
+from localmotion.planning.memory_search.diagnostics import (
     AlternativeCosts,
     GraphPairOutcome,
     graph_pair_outcomes,

@@ -1,6 +1,6 @@
 """PyTorch reference for independent master and accumulation dtypes.
 
-This implements the public training contract without using ShadowSpill's
+This implements the public training contract without using LocalMotion's
 capture, state import, or execution code.
 """
 

@@ -12,17 +12,17 @@ from engine_tests.integration.pytorch.runtime_helpers import (
     begin_task,
     two_pool_topology,
 )
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.runtime.abi import (
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.runtime.abi import (
     AdapterFailure,
     AdapterStatistics,
     PlanDescription,
     TaskDescription,
     runtime_library,
 )
-from shadowspill.runtime.bootstrap import install_runtime
-from shadowspill.runtime.failures import format_bytes, read_allocator_failure
-from shadowspill.status import Status
+from localmotion.runtime.bootstrap import install_runtime
+from localmotion.runtime.failures import format_bytes, read_allocator_failure
+from localmotion.status import Status
 
 NO_PROGRESS = Status.NO_PROGRESS
 # Above the whole device budget, so it cannot fit whatever the context baseline costs.
@@ -32,7 +32,7 @@ LABEL = "example_0000.stage_0003.save.forward"
 
 def _runtime_handle(library: object) -> int:
     handle = ctypes.c_size_t()
-    status = int(library.shadowspill_pytorch_runtime_handle(ctypes.byref(handle)))
+    status = int(library.localmotion_pytorch_runtime_handle(ctypes.byref(handle)))
     if status != 0 or handle.value == 0:
         raise AssertionError(f"runtime handle unavailable (status {status})")
     return int(handle.value)
@@ -48,7 +48,7 @@ def _plan_description(library: object) -> PlanDescription:
 
     plan_id = ctypes.c_uint64()
     status = int(
-        runtime_library().shadowspill_runtime_next_plan_id(
+        runtime_library().localmotion_runtime_next_plan_id(
             _runtime_handle(library), ctypes.byref(plan_id)
         )
     )
@@ -66,7 +66,7 @@ def _plan_description(library: object) -> PlanDescription:
 def _admit_task(library: object, description: TaskDescription) -> tuple[int, int]:
     plan = ctypes.c_size_t()
     status = int(
-        runtime_library().shadowspill_plan_create(
+        runtime_library().localmotion_plan_create(
             _runtime_handle(library),
             ctypes.byref(_plan_description(library)),
             ctypes.byref(plan),
@@ -76,7 +76,7 @@ def _admit_task(library: object, description: TaskDescription) -> tuple[int, int
         raise AssertionError(f"failed to create OOM canary plan: status={status}")
     task = ctypes.c_size_t()
     status = int(
-        runtime_library().shadowspill_plan_admit_task(
+        runtime_library().localmotion_plan_admit_task(
             plan.value, ctypes.byref(description), ctypes.byref(task)
         )
     )
@@ -128,7 +128,7 @@ def main() -> int:
     statistics = AdapterStatistics()
     if (
         int(
-            installed.library.shadowspill_pytorch_allocator_statistics(
+            installed.library.localmotion_pytorch_allocator_statistics(
                 ctypes.byref(statistics)
             )
         )
@@ -158,7 +158,7 @@ def main() -> int:
                 f"direct OOM split the task label: {message}"
             ) from error
         status = int(
-            installed.library.shadowspill_pytorch_abort_task_handle(task_handle)
+            installed.library.localmotion_pytorch_abort_task_handle(task_handle)
         )
         if status != 0:
             raise AssertionError(f"failed to abort OOM task: status={status}") from None
@@ -166,7 +166,7 @@ def main() -> int:
         raise AssertionError("failed callback returned a tensor to its caller")
     failure = AdapterFailure()
     status = int(
-        installed.library.shadowspill_pytorch_allocator_failure(ctypes.byref(failure))
+        installed.library.localmotion_pytorch_allocator_failure(ctypes.byref(failure))
     )
     if status != NO_PROGRESS or failure.status != NO_PROGRESS:
         raise AssertionError(f"unexpected adapter failure status: {status}")
@@ -190,11 +190,11 @@ def main() -> int:
             f"public failure translation lost the task or the request: {diagnostics}"
         )
     torch.cuda.synchronize()
-    if int(installed.library.shadowspill_pytorch_recover_no_progress()) != 0:
+    if int(installed.library.localmotion_pytorch_recover_no_progress()) != 0:
         raise AssertionError("failed to recover no-progress for teardown")
     if (
         int(
-            installed.library.shadowspill_pytorch_allocator_failure(
+            installed.library.localmotion_pytorch_allocator_failure(
                 ctypes.byref(failure)
             )
         )
@@ -204,9 +204,9 @@ def main() -> int:
     probe = torch.empty((1024,), dtype=torch.uint8, device="cuda")
     if probe.data_ptr() == 0:
         raise AssertionError("allocator remained unusable after recovery")
-    if int(runtime_library().shadowspill_plan_close(plan_handle)) != 0:
+    if int(runtime_library().localmotion_plan_close(plan_handle)) != 0:
         raise AssertionError("failed to close OOM canary plan")
-    runtime_library().shadowspill_plan_destroy(plan_handle)
+    runtime_library().localmotion_plan_destroy(plan_handle)
     return 0
 
 

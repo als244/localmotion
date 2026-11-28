@@ -5,7 +5,7 @@ shows its model, optimizer, batch limits and memory budget, then submits steps
 through the public client API. Model weights stay on the server.
 
 Install `packages/client`, [start a service](../../README.md#start-the-service),
-and set the same `SHADOWSPILL_TOKEN` on both machines. Use your server's OpenSSH
+and set the same `LOCALMOTION_TOKEN` on both machines. Use your server's OpenSSH
 alias in `--host`. Prepare or copy the
 [tokenized datasets](../../docs/examples/client-training.md) onto the client.
 
@@ -40,7 +40,7 @@ so a disconnected client can reattach to the same preparation or training run.
 
 ## Reuse saved Plans
 
-The training demos also save `plans.ssp` and `training-config.json`. To start
+The training demos also save `plans.lmp` and `training-config.json`. To start
 another Qwen3.5-35B-A3B UltraChat run from those Plans:
 
 ```bash
@@ -61,7 +61,7 @@ Install the optional CPU planner on your client:
 
 ```bash
 python -m pip install ./packages/engine \
-    --config-setting cmake.define.SHADOWSPILL_CPU_ONLY=ON
+    --config-setting cmake.define.LOCALMOTION_CPU_ONLY=ON
 python -m examples.demos.offline_sweep measurements.zip
 ```
 

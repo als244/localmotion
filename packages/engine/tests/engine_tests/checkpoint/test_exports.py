@@ -11,10 +11,10 @@ from blake3 import blake3
 from engine_tests.checkpoint.test_conversion import HostRank, family
 from engine_tests.checkpoint.test_logical import model_spec, shaped
 from engine_tests.checkpoint.test_state import plan
-from shadowspill.checkpoint import load_checkpoint, weights_size, write_weights
-from shadowspill.checkpoint.archive import read_manifest
-from shadowspill.checkpoint.state import PlanState
-from shadowspill.ir import MutationSpec, ResourceKind, ResourceSpec, TaskSpec
+from localmotion.checkpoint import load_checkpoint, weights_size, write_weights
+from localmotion.checkpoint.archive import read_manifest
+from localmotion.checkpoint.state import PlanState
+from localmotion.ir import MutationSpec, ResourceKind, ResourceSpec, TaskSpec
 
 
 def decode(body):
@@ -62,7 +62,7 @@ def test_exact_size_authoritative_weights_owned_views_and_frozen_base(
         assert len(stream.getvalue()) == weights_size(state, **options)
         manifest, values = decode(stream.getvalue())
         assert manifest == returned
-        assert manifest["format"] == "shadowspill.weights" and manifest["version"] == 1
+        assert manifest["format"] == "localmotion.weights" and manifest["version"] == 1
         assert {
             row["tensor"]["identity"]["role"] for row in manifest["model_tensors"]
         } <= {"parameter", "buffer", "master"}
@@ -181,7 +181,7 @@ def test_model_export_does_not_require_unrelated_optimizer_logical_placement():
 
 def test_weights_archive_cannot_be_mistaken_for_optimizer_resume(tmp_path):
     worker = HostRank(family(1, 0)[0], initialize=True)
-    path = tmp_path / "weights.ssp"
+    path = tmp_path / "weights.lmp"
     with path.open("wb") as stream:
         write_weights(worker, stream, chunk_bytes=16)
     with pytest.raises(ValueError, match="format"):

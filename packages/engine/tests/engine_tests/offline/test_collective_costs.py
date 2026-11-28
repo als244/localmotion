@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import CommunicationInfo
-from shadowspill.communication.collectives import collective_cost
+from localmotion import CommunicationInfo
+from localmotion.communication.collectives import collective_cost
 
 
 def info():
@@ -53,8 +53,8 @@ def test_measurement_requires_exact_group_geometry_dtype_and_setup(tmp_path):
         duration_seconds=0.001,
     )
     calibrated = replace(info(), measurements=(measurement,))
-    calibrated.save(tmp_path / "communication.ssp")
-    loaded = CommunicationInfo.load(tmp_path / "communication.ssp")
+    calibrated.save(tmp_path / "communication.lmp")
+    loaded = CommunicationInfo.load(tmp_path / "communication.lmp")
     assert cost(loaded).source == "measurement"
     assert cost(loaded).duration_seconds == 0.001
     estimated = replace(

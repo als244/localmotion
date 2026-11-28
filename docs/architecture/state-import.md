@@ -19,9 +19,9 @@ Create Executor in a fresh process from a saved Plan. It admits the physical
 layout, allocates persistent storage and accepts a bounded initializer.
 
 ```python
-from shadowspill import Executor, Plan
+from localmotion import Executor, Plan
 
-plan = Plan.load("training.ssp")
+plan = Plan.load("training.lmp")
 
 def fill_tensor(request, destination):
     # Application-owned reader fills exactly this physical storage region.
@@ -100,7 +100,7 @@ into their destinations. The callback supplies externally initialized tensors,
 including model parameters and buffers. Restore uses saved values instead of
 initialization defaults.
 
-Models can mix BF16, FP32 and compressed storage. ShadowSpill does not widen frozen
+Models can mix BF16, FP32 and compressed storage. LocalMotion does not widen frozen
 weights or choose quantization schemes. Frozen parameters still consume storage
 and participate in forward/backward but have no masters, parameter gradients or
 optimizer moments.
@@ -114,7 +114,7 @@ loader computes their requested ranges. Executor does not invoke a module's
 Registered tensors can implement PyTorch's `__tensor_flatten__` /
 `__tensor_unflatten__` protocol to expose ordinary physical tensors: for example,
 integer payloads, scales and transposed payloads. Nested wrappers use the same
-traversal. ShadowSpill accounts for the components and their aliases; a wrapper's
+traversal. LocalMotion accounts for the components and their aliases; a wrapper's
 advertised dtype does not determine its storage size.
 
 Build uses wrapper operations to capture the computation. Saved tasks take
@@ -142,7 +142,7 @@ The caller fills all three through bounded requests. Arbitrary physical componen
 do not define a universal chunkwise dequantizer, so Executor cannot infer the
 master's initial contents. After updates, the wrapper's traceable
 `wrapped.copy_(dense)` operation publishes every changed component. The tensor
-library owns that math; ShadowSpill does not choose or reinterpret it.
+library owns that math; LocalMotion does not choose or reinterpret it.
 
 Owned optimizer updates support a single contiguous physical payload when the
 wrapper preserves its logical shape through reshape, slicing and copy. Its
@@ -164,7 +164,7 @@ them.
 Each checkpoint is an uncompressed TAR archive containing a JSON manifest and
 packed tensor payloads, including layout metadata and BLAKE3 content hashes.
 The manifest has its own small content hash. TAR checks only its headers, so
-there is no second full-payload CRC pass. This is a ShadowSpill archive, not a
+there is no second full-payload CRC pass. This is a LocalMotion archive, not a
 `torch.load` state dictionary. By default, `weights="master"` stores each ordinary
 master weight once and reconstructs its compute copy on load. Parameters without a
 separate master are stored normally. `weights="compute"` instead saves the
@@ -215,13 +215,13 @@ chunk-sized byte-string copy. The immutable Program identity is cached, so
 repeated saves do not serialize the entire graph again merely for provenance.
 
 ```python
-from shadowspill import load_checkpoint, save_checkpoint
+from localmotion import load_checkpoint, save_checkpoint
 
-save_checkpoint(executor, "step.ssp", chunk_bytes=64 << 20)
-load_checkpoint(executor, "step.ssp", chunk_bytes=64 << 20)
+save_checkpoint(executor, "step.lmp", chunk_bytes=64 << 20)
+load_checkpoint(executor, "step.lmp", chunk_bytes=64 << 20)
 
 # Optional smaller checkpoint: restoring masters loses compute-rounding bits.
-save_checkpoint(executor, "compute-step.ssp", weights="compute")
+save_checkpoint(executor, "compute-step.lmp", weights="compute")
 ```
 
 Restore validates the logical rank and the training state, not the Program: the

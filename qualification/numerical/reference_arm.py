@@ -1,4 +1,4 @@
-"""The reference arm: one step, fully compiled, without ShadowSpill.
+"""The reference arm: one step, fully compiled, without LocalMotion.
 
 This is the numerical authority the planned arm is compared against, so it
 trains at the same rate and records the same losses, the same state, and the
@@ -14,8 +14,8 @@ from typing import Any
 
 import torch
 
+from localmotion.pytorch.accelerator import DEVICE_TYPE
 from qualification.precision import dtype_overrides
-from shadowspill.pytorch.accelerator import DEVICE_TYPE
 from tools.planning.cases.full_model import LEARNING_RATE
 
 from . import kernel_selection

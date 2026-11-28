@@ -2,8 +2,8 @@
 
 from types import SimpleNamespace
 
-from shadowspill.artifacts import TaskDefinition
-from shadowspill.artifacts.task_names import (
+from localmotion.artifacts import TaskDefinition
+from localmotion.artifacts.task_names import (
     ProfileName,
     describe,
     part,
@@ -11,7 +11,7 @@ from shadowspill.artifacts.task_names import (
     profile_names,
     task_parts,
 )
-from shadowspill.ir import (
+from localmotion.ir import (
     MutationSpec,
     ObjectSpec,
     ResourceKind,

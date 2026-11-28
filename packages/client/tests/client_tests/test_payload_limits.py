@@ -6,12 +6,12 @@ from io import BytesIO
 import numpy as np
 import pytest
 
-from shadowspill_client import Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.payload import MEDIA_TYPE, snapshot_batch
-from shadowspill_client.protocol.payload_io import read_payload
-from shadowspill_client.protocol.payload_sizes import PayloadSize
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client import Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.payload import MEDIA_TYPE, snapshot_batch
+from localmotion_client.protocol.payload_io import read_payload
+from localmotion_client.protocol.payload_sizes import PayloadSize
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def payload():

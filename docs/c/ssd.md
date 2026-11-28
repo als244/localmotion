@@ -1,6 +1,6 @@
 # SSD pool and lanes
 
-`libshadowspill_ssd.so` adds temporary SSD spill storage through the existing
+`liblocalmotion_ssd.so` adds temporary SSD spill storage through the existing
 [pool-memory](pool-memory.md) and [lane](lanes.md) contracts. It registers one
 pool kind and two directional lanes: SSD → device (fetch) and device → SSD
 (evict). Allocation, admission, object lifetimes and scheduling remain the
@@ -14,38 +14,38 @@ selected backend must support pinned-host registration and stream value
 waits/writes. Unsupported filesystem or backend operations fail setup; there
 is no silent buffered-I/O fallback.
 
-Load the library and resolve `SHADOWSPILL_LIBRARY_DESCRIBE_SYMBOL`
-(`shadowspill_library_describe`) using the types in
-[`shadowspill/runtime/library.h`](../../packages/engine/csrc/include/shadowspill/runtime/library.h).
-Check the returned `ShadowSpillLibraryDescription.abi_version` against
-`SHADOWSPILL_ABI_VERSION`. Append its `pool_memory` and `lanes` entries to
-`ShadowSpillRuntimeConfig`, preserving other registered extensions. Keep the
+Load the library and resolve `LOCALMOTION_LIBRARY_DESCRIBE_SYMBOL`
+(`localmotion_library_describe`) using the types in
+[`localmotion/runtime/library.h`](../../packages/engine/csrc/include/localmotion/runtime/library.h).
+Check the returned `LocalMotionLibraryDescription.abi_version` against
+`LOCALMOTION_ABI_VERSION`. Append its `pool_memory` and `lanes` entries to
+`LocalMotionRuntimeConfig`, preserving other registered extensions. Keep the
 library loaded until the runtime has been destroyed. Loading or describing it
 performs no allocation or device probing; runtime creation does that.
 
 ## Configuration
 
-[`shadowspill/ssd.h`](../../packages/engine/csrc/include/shadowspill/ssd.h) declares:
+[`localmotion/ssd.h`](../../packages/engine/csrc/include/localmotion/ssd.h) declares:
 
 ```c
-#define SHADOWSPILL_SSD_POOL_KIND 3U
+#define LOCALMOTION_SSD_POOL_KIND 3U
 
-typedef struct ShadowSpillSSDConfiguration {
+typedef struct LocalMotionSSDConfiguration {
     const char *directory;
     uint64_t staging_bytes;
     uint64_t chunk_bytes;
     uint32_t queue_depth;
-} ShadowSpillSSDConfiguration;
+} LocalMotionSSDConfiguration;
 ```
 
-Set a spill pool's `kind` to `SHADOWSPILL_SSD_POOL_KIND`, its `capacity_bytes`
+Set a spill pool's `kind` to `LOCALMOTION_SSD_POOL_KIND`, its `capacity_bytes`
 to the SSD byte budget, and its `configuration` to this struct. Supply every
 field; the C struct has no implicit defaults. These values match the Python
 defaults:
 
 ```c
-ShadowSpillSSDConfiguration ssd = {
-    .directory = "/local/ssd/shadowspill",
+LocalMotionSSDConfiguration ssd = {
+    .directory = "/local/ssd/localmotion",
     .staging_bytes = UINT64_C(256) << 20,
     .chunk_bytes = UINT64_C(2) << 20,
     .queue_depth = 16,

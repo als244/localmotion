@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from shadowspill.profiling.observation.native import observe_allocations
+from localmotion.profiling.observation.native import observe_allocations
 
 
 @pytest.mark.cuda

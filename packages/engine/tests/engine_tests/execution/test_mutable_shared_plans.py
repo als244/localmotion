@@ -10,7 +10,7 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
@@ -22,7 +22,7 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill.planning.training.operations import optimizer_program
+from localmotion.planning.training.operations import optimizer_program
 
 
 class Model(nn.Module):
@@ -115,7 +115,7 @@ def test_mutable_operation_families_in_cold_worker(tmp_path):
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )
-        plan.save(tmp_path / f"{name}.ssp")
+        plan.save(tmp_path / f"{name}.lmp")
         variants = {
             "step0": ("count_repeat", [0, 0, 0]),
             "complete": ("count_mixed", [1, 0, 1]),
@@ -129,7 +129,7 @@ def test_mutable_operation_families_in_cold_worker(tmp_path):
                 apply_profiles(derived, profile),
                 memory_budgets=plan.memory_budgets,
                 communication_info=plan.communication_info,
-            ).save(tmp_path / f"{variant}.ssp")
+            ).save(tmp_path / f"{variant}.lmp")
         if name == "step0":
             backward = backward_program(program)
             for variant, repeated in (
@@ -140,7 +140,7 @@ def test_mutable_operation_families_in_cold_worker(tmp_path):
                     apply_profiles(repeated, profile),
                     memory_budgets=plan.memory_budgets,
                     communication_info=plan.communication_info,
-                ).save(tmp_path / f"{variant}.ssp")
+                ).save(tmp_path / f"{variant}.lmp")
             derived = optimizer_program(program)
             assert {task.phase for task in derived.tasks} == {"control", "optimizer"}
             assert all(
@@ -150,7 +150,7 @@ def test_mutable_operation_families_in_cold_worker(tmp_path):
                 apply_profiles(derived, profile),
                 memory_budgets=plan.memory_budgets,
                 communication_info=plan.communication_info,
-            ).save(tmp_path / "optim.ssp")
+            ).save(tmp_path / "optim.lmp")
     reference = Model()
     with torch.no_grad():
         reference.weight.copy_(torch.arange(16).reshape(4, 4) / 32)

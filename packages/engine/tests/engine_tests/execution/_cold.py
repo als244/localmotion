@@ -11,11 +11,11 @@ def _within(fullname, names):
 class _BlockPreparation(importlib.abc.MetaPathFinder):
     def __init__(self, extra, allowed):
         self.names = (
-            "shadowspill.build",
-            "shadowspill.store",
-            "shadowspill.profiling.measure",
-            "shadowspill.planning.plan",
-            "shadowspill.pytorch.capture",
+            "localmotion.build",
+            "localmotion.store",
+            "localmotion.profiling.measure",
+            "localmotion.planning.plan",
+            "localmotion.pytorch.capture",
             *extra,
         )
         self.allowed = allowed
@@ -34,7 +34,7 @@ def forbid_preparation(*extra, allowed=()):
     inside a refused one that a worker may still import."""
     import torch._inductor.compile_fx as compiler
 
-    from shadowspill.runtime import Runtime
+    from localmotion.runtime import Runtime
 
     compiler.compile_fx = compiler.compile_fx_inner = Runtime._calibrate = forbidden
     sys.meta_path.insert(0, _BlockPreparation(extra, allowed))

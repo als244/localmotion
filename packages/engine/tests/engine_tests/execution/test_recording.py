@@ -5,12 +5,12 @@ from typing import Any, cast
 
 import pytest
 
-import shadowspill.execution.recording.timing as timing_module
-import shadowspill.runtime.plan.annotations as annotations_module
+import localmotion.execution.recording.timing as timing_module
+import localmotion.runtime.plan.annotations as annotations_module
 from engine_tests.runtime._timing import TimingLibrary, install
-from shadowspill.execution.recording.timing import ExecutionTiming
-from shadowspill.runtime.plan.annotations import TaskBoundaryAnnotations
-from shadowspill.runtime.plan.tracing import TraceCapacities
+from localmotion.execution.recording.timing import ExecutionTiming
+from localmotion.runtime.plan.annotations import TaskBoundaryAnnotations
+from localmotion.runtime.plan.tracing import TraceCapacities
 
 _CAPACITIES = TraceCapacities(events=1, allocation_events=1)
 

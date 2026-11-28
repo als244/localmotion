@@ -3,9 +3,9 @@
 
 #include "internal.h"
 
-uint64_t shadowspill_device_used_bytes(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+uint64_t localmotion_device_used_bytes(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t device
 ) {
     if (program->use_admission_accounting != 0U) {
@@ -15,8 +15,8 @@ uint64_t shadowspill_device_used_bytes(
         work->device_workspace_bytes[device];
 }
 
-int shadowspill_resolve_physical_delta(
-    const ShadowSpillSimulationProgram *program,
+int localmotion_resolve_physical_delta(
+    const LocalMotionSimulationProgram *program,
     const int64_t *deltas,
     uint32_t index,
     int64_t default_delta,
@@ -34,24 +34,24 @@ int shadowspill_resolve_physical_delta(
     return 1;
 }
 
-int shadowspill_physical_delta_fits(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_physical_delta_fits(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t device,
     int64_t delta
 ) {
     if (delta <= 0) {
         return 1;
     }
-    uint64_t used = shadowspill_device_used_bytes(program, work, device);
+    uint64_t used = localmotion_device_used_bytes(program, work, device);
     uint64_t requested = (uint64_t)delta;
     return requested <= program->devices[device].capacity_bytes &&
         used <= program->devices[device].capacity_bytes - requested;
 }
 
-int shadowspill_apply_physical_delta(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
+int localmotion_apply_physical_delta(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
     uint32_t device,
     int64_t delta
 ) {
@@ -74,8 +74,8 @@ int shadowspill_apply_physical_delta(
 }
 
 static int dependencies_complete(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t successor,
     int successor_is_task
 ) {
@@ -93,30 +93,30 @@ static int dependencies_complete(
     for (uint32_t index = offsets[successor]; index < offsets[successor + 1U]; ++index) {
         const uint32_t edge = predecessors[index];
         const uint32_t task = program->reuse_predecessor_tasks == NULL
-            ? SHADOWSPILL_SIMULATOR_NO_INDEX : program->reuse_predecessor_tasks[edge];
-        if (task != SHADOWSPILL_SIMULATOR_NO_INDEX) {
-            if (work->tasks[task].state != SHADOWSPILL_TASK_COMPLETE) {
+            ? LOCALMOTION_SIMULATOR_NO_INDEX : program->reuse_predecessor_tasks[edge];
+        if (task != LOCALMOTION_SIMULATOR_NO_INDEX) {
+            if (work->tasks[task].state != LOCALMOTION_TASK_COMPLETE) {
                 return 0;
             }
         } else if (work->transfers[program->reuse_predecessor_actions[edge]].state !=
-                   SHADOWSPILL_TRANSFER_COMPLETE) {
+                   LOCALMOTION_TRANSFER_COMPLETE) {
             return 0;
         }
     }
     return 1;
 }
 
-int shadowspill_task_reuse_dependencies_complete(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_task_reuse_dependencies_complete(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t task
 ) {
     return dependencies_complete(program, work, task, 1);
 }
 
-int shadowspill_action_reuse_dependencies_complete(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_action_reuse_dependencies_complete(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t action
 ) {
     return dependencies_complete(program, work, action, 0);

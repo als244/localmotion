@@ -1,6 +1,6 @@
 # Integrating an operator library
 
-ShadowSpill captures a model's computation through PyTorch and compiles explicit
+LocalMotion captures a model's computation through PyTorch and compiles explicit
 forward/backward tasks. Providers expose ordinary operators; the compiler owns execution-region
 chunk loops. Ordinary supported PyTorch operations use
 the frontend's built-in contracts. Opaque operators need explicit additional
@@ -33,7 +33,7 @@ allocations or process-global state do not become safe merely by supplying a
 shape rule. Qualify the complete task under physical admission.
 
 An operation can work in an unchunked task without an axis rule. Unknown operations
-inside a selected chunked region are refused; ShadowSpill does not silently run
+inside a selected chunked region are refused; LocalMotion does not silently run
 the requested region unchunked. A rule cannot split work hidden inside an opaque
 call. To chunk projections around a whole-sequence attention operation, expose
 them as distinct graph operations and choose execution regions accordingly.
@@ -48,9 +48,9 @@ the cost policy and its interaction with saved-state declarations.
 The workload's `ChunkPolicy.configure_stage(stage)` chooses the region, its input
 axes and chunk size by returning `AxisChunks`. Providers supply semantic facts;
 workloads choose where to use them. Keep reusable provider facts independent of
-any execution engine. Put the adapter that constructs ShadowSpill rules in this
+any execution engine. Put the adapter that constructs LocalMotion rules in this
 repository or the caller's integration package. For example,
-[`shadowspill_workloads.integrations.mlops`](../../integrations/mlops.md) converts standalone `mlops.operator_metadata`
+[`localmotion_workloads.integrations.mlops`](../../integrations/mlops.md) converts standalone `mlops.operator_metadata`
 records without duplicating their operator semantics. The engine does not
 discover libraries or select policies by architecture name.
 
@@ -105,11 +105,11 @@ features and the other dimensions contain independent positions. Weight and
 bias are shared; their backward outputs sum over those positions.
 
 The caller-side integration can construct these rules without creating kernels
-or tensors. The operation library itself need not import ShadowSpill:
+or tensors. The operation library itself need not import LocalMotion:
 
 ```python
 def affine_chunk_rules():
-    from shadowspill.pytorch import AxisFrom, OperatorRule
+    from localmotion.pytorch import AxisFrom, OperatorRule
 
     return (
         OperatorRule(
@@ -127,7 +127,7 @@ For this example only, region inputs zero and one are ordered `[B, S, D]`
 activation tensors; any remaining inputs are shared parameters:
 
 ```python
-from shadowspill.pytorch import AxisChunks
+from localmotion.pytorch import AxisChunks
 
 def affine_region():
     return AxisChunks(
@@ -177,7 +177,7 @@ the separate [execution-lifetime controls](../../reference/engine/frontend.rst).
    Resolve retention and execution policies, propagate domains, then transform
    selected regions into bounded loops. Compile the required full/tail and
    creator/accumulator forms. Providers still implement ordinary operators;
-   ShadowSpill owns this composition.
+   LocalMotion owns this composition.
 2. **Identity and reuse:** resolved axes, rule versions, chunk sizes, geometry,
    aliases and child contracts participate in executable identity. Structurally
    equivalent forms can share compilation. Change contract versions when their

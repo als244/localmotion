@@ -1,12 +1,12 @@
 """Reuse planner IR fixtures in offline phase tests without shipping an adapter."""
 
-from shadowspill.artifacts.profiles import Profiles, TaskProfile
-from shadowspill.artifacts.program import Program, TaskDefinition
-from shadowspill.ir import ResidencySpec, ShadowSpillProgram
+from localmotion.artifacts.profiles import Profiles, TaskProfile
+from localmotion.artifacts.program import Program, TaskDefinition
+from localmotion.ir import LocalMotionProgram, ResidencySpec
 
 
 def split_costed_program(
-    captured: ShadowSpillProgram,
+    captured: LocalMotionProgram,
     *,
     initial_residency: tuple[ResidencySpec, ...],
     final_residency: tuple[ResidencySpec, ...] = (),

@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import Program
-from shadowspill.communication.requests import CollectiveRequest, collective_requests
+from localmotion import Program
+from localmotion.communication.requests import CollectiveRequest, collective_requests
 
 from .test_sharded_forward import forward
 
@@ -23,8 +23,8 @@ def test_saved_program_derives_unique_gathers_with_logical_order(tmp_path):
             },
         },
     )
-    source.save(tmp_path / "program.ssp")
-    requests = collective_requests(Program.load(tmp_path / "program.ssp"), None)
+    source.save(tmp_path / "program.lmp")
+    requests = collective_requests(Program.load(tmp_path / "program.lmp"), None)
     assert requests == (
         CollectiveRequest("all_gather", (3, 1, 0, 2), 64, "torch.uint8", inplace=True),
     )

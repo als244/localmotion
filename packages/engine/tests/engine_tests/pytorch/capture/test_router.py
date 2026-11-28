@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from shadowspill.pytorch.capture.objective import capture_training
-from shadowspill.pytorch.representations import tensor_components
+from localmotion.pytorch.capture.objective import capture_training
+from localmotion.pytorch.representations import tensor_components
 
 
 def test_packed_router_save_and_recompute_preserve_gradients():

@@ -4,9 +4,9 @@ import json
 from itertools import repeat
 
 from examples.training.text_data import ConversationBatches
-from shadowspill_client import SSH, ResolvedTraining, ServiceClient
-from shadowspill_client.display import CommandTable
-from shadowspill_client.text import text_batch_statistics
+from localmotion_client import SSH, ResolvedTraining, ServiceClient
+from localmotion_client.display import CommandTable
+from localmotion_client.text import text_batch_statistics
 
 from ._options import arguments
 
@@ -24,7 +24,7 @@ service = (
     if options.url
     else ServiceClient(ssh=SSH(options.host, options.port))
 )
-plans = service.artifacts.upload(options.prepared / "plans.ssp").result()
+plans = service.artifacts.upload(options.prepared / "plans.lmp").result()
 creation = service.create_training_client(config=config, plans=plans, progress=True)
 (options.output / "run.json").write_text(
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)

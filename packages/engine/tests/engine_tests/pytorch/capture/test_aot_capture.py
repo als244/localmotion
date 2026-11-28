@@ -5,25 +5,25 @@ import torch
 import torch.nn as nn
 from torch._subclasses.fake_tensor import FakeTensorMode
 
-from shadowspill.errors import (
+from localmotion.errors import (
     CaptureError,
     ObjectiveError,
 )
-from shadowspill.pytorch import (
+from localmotion.pytorch import (
     ObjectiveResult,
 )
-from shadowspill.pytorch.capture.artifacts import (
+from localmotion.pytorch.capture.artifacts import (
     GraphArtifact,
     TaskInputProvenance,
 )
-from shadowspill.pytorch.capture.export import capture_forward, inference_artifact
-from shadowspill.pytorch.capture.fake import fake_device_inputs, fake_device_model
-from shadowspill.pytorch.capture.objective import (
+from localmotion.pytorch.capture.export import capture_forward, inference_artifact
+from localmotion.pytorch.capture.fake import fake_device_inputs, fake_device_model
+from localmotion.pytorch.capture.objective import (
     capture_training,
     capture_training_objective,
 )
-from shadowspill.pytorch.capture.provenance import _saved_input_view_provenance
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.pytorch.capture.provenance import _saved_input_view_provenance
+from localmotion.task.inputs import TaskInputRole
 
 
 class _Network(nn.Module):
@@ -75,7 +75,7 @@ def test_objective_export_does_not_construct_a_whole_model_vjp(
     replica = fake_device_model(model, mode)
     inputs = fake_device_inputs([torch.randn(4, 8), torch.randn(4, 8), 2], mode)
     monkeypatch.setattr(
-        "shadowspill.pytorch.capture.objective._capture_pair",
+        "localmotion.pytorch.capture.objective._capture_pair",
         lambda *arguments, **options: pytest.fail(
             f"unexpected whole-model AOT capture {arguments}, {options}"
         ),
@@ -241,7 +241,7 @@ def test_input_compatibility_digest_is_offline_and_alias_sensitive(
     assert aliased != distinct
 
 
-@torch.library.custom_op("shadowspill_test::affine", mutates_args=())
+@torch.library.custom_op("localmotion_test::affine", mutates_args=())
 def _affine(value: torch.Tensor, bias: float) -> torch.Tensor:
     return value + bias
 
@@ -256,7 +256,7 @@ class _CustomOperationModule(nn.Module):
         return _affine(value, 1.25)
 
 
-@torch.library.custom_op("shadowspill_test::saved_square", mutates_args=())
+@torch.library.custom_op("localmotion_test::saved_square", mutates_args=())
 def _saved_square(value: torch.Tensor) -> torch.Tensor:
     return value.square()
 
@@ -300,7 +300,7 @@ def test_unrelated_registered_custom_operation_exports_as_opaque() -> None:
     with mode, torch.no_grad():
         artifact = inference_artifact(capture_forward(model, inputs))
     assert any(
-        "shadowspill_test.affine" in target for target in artifact.operator_targets
+        "localmotion_test.affine" in target for target in artifact.operator_targets
     )
 
 

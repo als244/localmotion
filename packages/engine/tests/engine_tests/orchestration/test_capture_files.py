@@ -8,17 +8,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.orchestration.capture.files import CaptureFiles, CollectorLimits
-from shadowspill.orchestration.capture.nsys import NsysCapture
-from shadowspill.orchestration.capture.progress import write_progress
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.capture.files import CaptureFiles, CollectorLimits
+from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.progress import write_progress
+from localmotion.orchestration.launch.admission import (
     NodeAdmission,
     NodeCapacity,
     ResourceRequest,
 )
-from shadowspill.orchestration.launch.publication import OutputFiles
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.captures import NsightWindow
+from localmotion.orchestration.launch.publication import OutputFiles
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.captures import NsightWindow
 
 
 @contextmanager

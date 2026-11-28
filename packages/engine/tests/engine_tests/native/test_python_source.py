@@ -11,13 +11,13 @@ INTEGRATION = ROOT / "packages/engine/tests/engine_tests/integration"
 BOOTSTRAP = INTEGRATION / "source_bootstrap/sitecustomize.py"
 
 
-def test_canary_bootstrap_overrides_only_the_shadowspill_editable_finder():
+def test_canary_bootstrap_overrides_only_the_localmotion_editable_finder():
     code = f"""
 import runpy, sys
 class WrongCheckout:
-    __module__ = '_shadowspill_editable'
+    __module__ = '_localmotion_editable'
     def find_spec(self, fullname, *args):
-        if fullname == 'shadowspill':
+        if fullname == 'localmotion':
             raise AssertionError('selected the installed checkout')
 class Unrelated:
     def find_spec(self, *args):
@@ -26,8 +26,8 @@ wrong, unrelated = WrongCheckout(), Unrelated()
 sys.meta_path[:0] = [wrong, unrelated]
 runpy.run_path({str(BOOTSTRAP)!r})
 assert wrong not in sys.meta_path and unrelated in sys.meta_path
-import shadowspill
-assert shadowspill.__file__.startswith({str(ROOT / "packages/engine/src")!r})
+import localmotion
+assert localmotion.__file__.startswith({str(ROOT / "packages/engine/src")!r})
 assert 'torch' not in sys.modules
 """
     subprocess.run([sys.executable, "-c", code], check=True, timeout=30)
@@ -36,12 +36,12 @@ assert 'torch' not in sys.modules
 def test_canary_wrapper_inherits_source_selection_and_removes_caches(tmp_path):
     code = """
 import json, os, subprocess, sys
-import shadowspill
+import localmotion
 child = subprocess.check_output(
-    [sys.executable, '-c', 'import shadowspill; print(shadowspill.__file__)'],
+    [sys.executable, '-c', 'import localmotion; print(localmotion.__file__)'],
     text=True,
 ).strip()
-print(json.dumps({'parent': shadowspill.__file__, 'child': child,
+print(json.dumps({'parent': localmotion.__file__, 'child': child,
                   'cache': os.environ['TORCHINDUCTOR_CACHE_DIR']}))
 """
     result = subprocess.run(

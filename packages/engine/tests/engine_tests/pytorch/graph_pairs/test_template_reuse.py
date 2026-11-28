@@ -6,9 +6,9 @@ from torch import nn
 from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx import GraphModule
 
-from shadowspill.pytorch.capture.fake import fake_device_inputs, fake_device_model
-from shadowspill.pytorch.capture.objective import capture_training
-from shadowspill.pytorch.graph_pairs import partition_training_capture
+from localmotion.pytorch.capture.fake import fake_device_inputs, fake_device_model
+from localmotion.pytorch.capture.objective import capture_training
+from localmotion.pytorch.graph_pairs import partition_training_capture
 
 
 class _MultiLinearModel(nn.Module):
@@ -75,10 +75,10 @@ def test_examples_reuse_split_and_preserve_aliases(
     model_type: type[nn.Module],
     partition: object,
 ) -> None:
-    import shadowspill.pytorch.partition.api as partition_api
-    import shadowspill.pytorch.partition.split as split_owner
-    from shadowspill.pytorch.capture.artifacts import TensorGeometry
-    from shadowspill.pytorch.capture.objective import rebind_training_objective
+    import localmotion.pytorch.partition.api as partition_api
+    import localmotion.pytorch.partition.split as split_owner
+    from localmotion.pytorch.capture.artifacts import TensorGeometry
+    from localmotion.pytorch.capture.objective import rebind_training_objective
 
     splits = 0
     replays = 0

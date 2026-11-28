@@ -15,16 +15,16 @@ from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
 from engine_tests.server.test_storage import storage
 from engine_tests.training.test_setup_resolution import installed
-from shadowspill.orchestration.launch.phases import PhaseInvocation
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill.server.startup import creation as module
-from shadowspill.server.startup import initialization
-from shadowspill.training.preparation.phases import job
-from shadowspill_client import ServiceClient
-from shadowspill_client._async import ConnectionClosed
-from shadowspill_client.creation import CreationError
-from shadowspill_client.protocol.creation import TrainingCreation
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.phases import PhaseInvocation
+from localmotion.server.records.requests import RunIdentity
+from localmotion.server.startup import creation as module
+from localmotion.server.startup import initialization
+from localmotion.training.preparation.phases import job
+from localmotion_client import ServiceClient
+from localmotion_client._async import ConnectionClosed
+from localmotion_client.creation import CreationError
+from localmotion_client.protocol.creation import TrainingCreation
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def measurement_phases(monkeypatch, *, fail=False):
@@ -58,7 +58,7 @@ def measurement_phases(monkeypatch, *, fail=False):
         for stage in ("programs", "profiled", "calibrated", "communication"):
             (root / stage).mkdir(exist_ok=True)
             for key in inventory.templates:
-                (root / stage / f"{key}.ssp").write_bytes(f"{stage}:{key}".encode())
+                (root / stage / f"{key}.lmp").write_bytes(f"{stage}:{key}".encode())
 
     def forbidden(*args, **kwargs):
         raise AssertionError("measurement-only job attempted planning/initialization")

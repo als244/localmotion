@@ -17,7 +17,7 @@ def build(path, kind, ownership="sharded"):
         objective,
         oracle,
     )
-    from shadowspill import (
+    from localmotion import (
         Parallelism,
         build_forward,
         build_forward_backward,
@@ -106,7 +106,7 @@ def build(path, kind, ownership="sharded"):
             )
         else:
             program = build_forward_backward(template, **common)
-    program.save(path / "program.ssp")
+    program.save(path / "program.lmp")
     torch.save(fixture, path / "oracle.pt")
     if kind == "step":
         build_forward(
@@ -115,21 +115,21 @@ def build(path, kind, ownership="sharded"):
             forward_fn=(None if masters else lambda model, x: model.predict(x)),
             parallelism=common["parallelism"],
             partition="auto",
-        ).save(path / "evaluation-program.ssp")
+        ).save(path / "evaluation-program.lmp")
     assert not torch.distributed.is_initialized()
 
 
 def profile(path):
-    from shadowspill import Program, apply_profiles, measure_program
+    from localmotion import Program, apply_profiles, measure_program
 
     for prefix in ("", "evaluation-"):
-        archive = path / f"{prefix}program.ssp"
+        archive = path / f"{prefix}program.lmp"
         if archive.exists():
             program = Program.load(archive)
             profiles = measure_program(
                 program, warmup_seconds=0.001, measure_seconds=0.002
             )
-            apply_profiles(program, profiles).save(path / f"{prefix}profiled.ssp")
+            apply_profiles(program, profiles).save(path / f"{prefix}profiled.lmp")
 
 
 def communicate(path):
@@ -139,12 +139,12 @@ def communicate(path):
     import torch.distributed as dist
 
     from engine_tests.spill_pool import spill_pool
-    from shadowspill import Program, measure_communication
+    from localmotion import Program, measure_communication
 
     dist.init_process_group("gloo", timeout=timedelta(seconds=90))
     try:
         info = measure_communication(
-            program=Program.load(path / "program.ssp"),
+            program=Program.load(path / "program.lmp"),
             rank_map={0: 1, 1: 0},
             device=f"cuda:{os.environ['LOCAL_RANK']}",
             sizes_bytes=(1024, 1 << 20),
@@ -153,7 +153,7 @@ def communicate(path):
             spill=spill_pool(64 << 20),
         )
         if dist.get_rank() == 0:
-            info.save(path / "communication.ssp")
+            info.save(path / "communication.lmp")
             print(
                 "Measured communication:",
                 info.fixed_device_bytes,
@@ -188,17 +188,17 @@ def select_variants(profiled, variant):
 
 
 def plan(path, variant="auto", memory_policy="default"):
-    from shadowspill import (
+    from localmotion import (
         CommunicationInfo,
         MemoryBudgets,
         ProfiledProgram,
         plan_program,
     )
 
-    info = CommunicationInfo.load(path / "communication.ssp")
+    info = CommunicationInfo.load(path / "communication.lmp")
     assert memory_policy in {"default", "gradient_spill"}
     for prefix in ("", "evaluation-"):
-        archive = path / f"{prefix}profiled.ssp"
+        archive = path / f"{prefix}profiled.lmp"
         if archive.exists():
             profiled = ProfiledProgram.load(archive)
             if prefix == "" and variant != "auto":
@@ -221,7 +221,7 @@ def plan(path, variant="auto", memory_policy="default"):
 
                 assert variant == "recompute"
                 result = constrain_gradient_memory(profiled, info, result, path)
-            result.save(path / f"{prefix}plan.ssp")
+            result.save(path / f"{prefix}plan.lmp")
     assert "torch" not in sys.modules, "planning imported PyTorch"
 
 

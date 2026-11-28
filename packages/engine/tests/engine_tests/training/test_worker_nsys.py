@@ -6,13 +6,13 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.training.test_worker_loop import SCOPE
-from shadowspill.orchestration.capture import _nsys_runtime as module
-from shadowspill.orchestration.capture._nsys_runtime import UpdateCapture
-from shadowspill.orchestration.capture.nsys import NsysCapture
-from shadowspill.orchestration.capture.progress import read_progress, write_progress
-from shadowspill.training.worker.execution import WorkerExecution
-from shadowspill.training.worker.protocol import WorkerOutputError
-from shadowspill_client.buffers import BufferBudget
+from localmotion.orchestration.capture import _nsys_runtime as module
+from localmotion.orchestration.capture._nsys_runtime import UpdateCapture
+from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.progress import read_progress, write_progress
+from localmotion.training.worker.execution import WorkerExecution
+from localmotion.training.worker.protocol import WorkerOutputError
+from localmotion_client.buffers import BufferBudget
 
 
 @pytest.fixture

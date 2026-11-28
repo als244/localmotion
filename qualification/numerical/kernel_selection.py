@@ -3,7 +3,7 @@
 Only warm-up may tune. Reference execution and build captures pin the recorded
 choices; profile/execute replay the choices already packaged by build. This
 controls external autotuners, not every Inductor fusion or vendor BLAS heuristic.
-Provider-specific configuration remains outside the ShadowSpill engine.
+Provider-specific configuration remains outside the LocalMotion engine.
 """
 
 import hashlib
@@ -58,7 +58,7 @@ def _provider(request: Any) -> Any:
 
 @contextmanager
 def capture(request: Any) -> Iterator[dict[str, Any]]:
-    from shadowspill.pytorch.tuning import capture_choices
+    from localmotion.pytorch.tuning import capture_choices
 
     provider = _provider(request)
     with ExitStack() as stack:
@@ -92,7 +92,7 @@ def load(path: Path, request: Any) -> dict[str, Any]:
 
 @contextmanager
 def frozen(selection: dict[str, Any], request: Any) -> Iterator[None]:
-    from shadowspill.pytorch.tuning import pin_choices
+    from localmotion.pytorch.tuning import pin_choices
 
     if selection["target"] != _target():
         raise RuntimeError(

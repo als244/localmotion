@@ -13,15 +13,15 @@ from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
-from shadowspill.server.records.artifact_index import ArtifactAlias
-from shadowspill_client import ServiceClient
-from shadowspill_client.plans import PlansHandle
-from shadowspill_client.protocol.plans import SavedPlans
-from shadowspill_client.transport.http import RemoteError
+from localmotion.server.records.artifact_index import ArtifactAlias
+from localmotion_client import ServiceClient
+from localmotion_client.plans import PlansHandle
+from localmotion_client.protocol.plans import SavedPlans
+from localmotion_client.transport.http import RemoteError
 
 
 @pytest.mark.skipif(
-    not os.environ.get("SHADOWSPILL_DEMO_CLIENT_PLANS_SCRIPT"),
+    not os.environ.get("LOCALMOTION_DEMO_CLIENT_PLANS_SCRIPT"),
     reason="requires the prepared separate NumPy-only demo client",
 )
 def test_separate_demo_client_saves_and_reuses_plans(tmp_path, monkeypatch):
@@ -31,10 +31,10 @@ def test_separate_demo_client_saves_and_reuses_plans(tmp_path, monkeypatch):
                 "ssh",
                 "-o",
                 "BatchMode=yes",
-                os.environ["SHADOWSPILL_DEMO_CLIENT_HOST"],
-                os.environ["SHADOWSPILL_DEMO_CLIENT_PYTHON"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_HOST"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_PYTHON"],
                 "-I",
-                os.environ["SHADOWSPILL_DEMO_CLIENT_PLANS_SCRIPT"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_PLANS_SCRIPT"],
             ],
             input=json.dumps(
                 {
@@ -105,7 +105,7 @@ def test_public_named_plans_survive_close_reconnect_restart_and_skip_preparation
         assert saved.reference == reference
         saved.save(name="after restart").result(5)
         assert saved.summary().result(5).plans == reference
-        path = saved.download(tmp_path / "saved.ssp").result(5)
+        path = saved.download(tmp_path / "saved.lmp").result(5)
         assert path.stat().st_size == reference.size_bytes
         assert not ctx.owners and not ctx.phases and ctx.jobs.used == (0, 0)
         resumed = client.create_training_client(config=ctx.config, plans=saved).result(

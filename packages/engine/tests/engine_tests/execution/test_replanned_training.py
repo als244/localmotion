@@ -11,7 +11,7 @@ import pytest
 import torch
 
 from engine_tests.execution._replanned_model import fixture
-from shadowspill import apply_profiles, build_step, measure_program
+from localmotion import apply_profiles, build_step, measure_program
 
 
 def child(arguments, **options):
@@ -43,7 +43,7 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
         num_examples=len(oracle["calls"]),
     )
     profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-    apply_profiles(program, profiles).save(tmp_path / "profiled.ssp")
+    apply_profiles(program, profiles).save(tmp_path / "profiled.lmp")
     child(
         [
             "-c",
@@ -56,19 +56,19 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
                 def find_spec(self, fullname, path=None, target=None):
                     if fullname == "torch" or any(
                         fullname == key or fullname.startswith(key + ".") for key in (
-                            "shadowspill.build", "shadowspill.profiling.measure",
-                            "shadowspill.execution", "shadowspill.runtime",
+                            "localmotion.build", "localmotion.profiling.measure",
+                            "localmotion.execution", "localmotion.runtime",
                         )
                     ):
                         raise AssertionError("offline planning imported " + fullname)
 
             sys.meta_path.insert(0, Block())
-            from shadowspill import (
+            from localmotion import (
                 CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program,
             )
             directory = Path(sys.argv[1])
-            profiled = ProfiledProgram.load(directory / "profiled.ssp")
-            original = (directory / "profiled.ssp").read_bytes()
+            profiled = ProfiledProgram.load(directory / "profiled.lmp")
+            original = (directory / "profiled.lmp").read_bytes()
             for gib in (2, 3):
                 plan = plan_program(
                     profiled, memory_budgets=MemoryBudgets(gib << 30, 64 << 20),
@@ -83,8 +83,8 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
                 assert plan.fixed_device_bytes > 0
                 required = plan.memory_layout.required_bytes + plan.fixed_device_bytes
                 assert required <= gib << 30
-                plan.save(directory / f"plan-{gib}.ssp")
-            assert (directory / "profiled.ssp").read_bytes() == original
+                plan.save(directory / f"plan-{gib}.lmp")
+            assert (directory / "profiled.lmp").read_bytes() == original
         """),
             str(tmp_path),
         ],

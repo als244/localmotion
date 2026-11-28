@@ -12,11 +12,11 @@ without loading training state or submitting updates. No dataset is needed for
 preparation. Run on the client with the server's SSH alias and port:
 
 ```python
-from shadowspill_client import (
+from localmotion_client import (
     SSH, BatchConfig, LoRA, Memory, Model, Objective, Optimizer,
     Preparation, ServiceClient,
 )
-from shadowspill_client.text import build_candidates
+from localmotion_client.text import build_candidates
 
 service = ServiceClient(ssh=SSH("training-host", 8000))
 prepared = service.prepare_training(
@@ -47,13 +47,13 @@ compiler):
 
 ```bash
 python -m pip install ./packages/client ./packages/engine \
-    -Ccmake.define.SHADOWSPILL_CPU_ONLY=ON
+    -Ccmake.define.LOCALMOTION_CPU_ONLY=ON
 ```
 
 Then run:
 
 ```python
-from shadowspill import PlanningInputs
+from localmotion import PlanningInputs
 
 inputs = PlanningInputs.load("measurements.zip")
 sweep = inputs.sweep(device_gib=[12, 16, 24], transfer_scale=[0.5, 1, 2])

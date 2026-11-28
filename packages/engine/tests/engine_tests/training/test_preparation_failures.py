@@ -3,8 +3,8 @@
 import pytest
 
 from engine_tests.training.test_preparation_templates import inventory
-from shadowspill.errors import PlanInfeasibleError
-from shadowspill.training.preparation.capture.failures import (
+from localmotion.errors import PlanInfeasibleError
+from localmotion.training.preparation.capture.failures import (
     PreparationFailure,
     prune_failed_templates,
 )
@@ -20,7 +20,7 @@ def test_training_failure_prunes_every_dependent_operation_without_lowering_capa
         if t.kind == "step" and t.binding.inputs.layout.buffer.max_datums == 4
     )
     failure = PreparationFailure(key, "profile", "device exhausted")
-    path = tmp_path / "failure.ssp"
+    path = tmp_path / "failure.lmp"
     failure.save(path)
     assert PreparationFailure.load(path) == failure
     actual, rejected = prune_failed_templates(prepared, {key: failure})

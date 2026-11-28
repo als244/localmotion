@@ -39,7 +39,7 @@ static void append_failure_task(
     size_t *offset,
     uint64_t task_id
 ) {
-    const uint64_t profiling_base = SHADOWSPILL_PYTORCH_PROFILING_SCOPE_BASE;
+    const uint64_t profiling_base = LOCALMOTION_PYTORCH_PROFILING_SCOPE_BASE;
     if (task_id >= profiling_base) {
         append_failure_message(
             destination,
@@ -50,7 +50,7 @@ static void append_failure_task(
         );
         return;
     }
-    char label[SHADOWSPILL_RUNTIME_TRACE_LABEL_MAX_BYTES + 1U] = {0};
+    char label[LOCALMOTION_RUNTIME_TRACE_LABEL_MAX_BYTES + 1U] = {0};
     pthread_mutex_lock(&adapter.mutex);
     if (adapter.failure_task_label[0] != '\0') {
         (void)snprintf(
@@ -111,10 +111,10 @@ static void append_bytes(
 }
 
 static const char *allocation_operation_name(uint8_t operation) {
-    if (operation == SHADOWSPILL_TASK_ALLOCATION_ALLOCATE) {
+    if (operation == LOCALMOTION_TASK_ALLOCATION_ALLOCATE) {
         return "allocate";
     }
-    if (operation == SHADOWSPILL_TASK_ALLOCATION_FREE) {
+    if (operation == LOCALMOTION_TASK_ALLOCATION_FREE) {
         return "free";
     }
     if (operation == UINT8_MAX) {
@@ -128,21 +128,21 @@ static const char *allocation_operation_name(uint8_t operation) {
    says nothing about this one, and reporting its operands beside this
    call's makes every number in the message unattributable. Says whether an
    earlier first failure is what this call is really failing on. */
-static ShadowSpillStatus reported_failure(
-    ShadowSpillPytorchAdapterFailure *failure,
+static LocalMotionStatus reported_failure(
+    LocalMotionPytorchAdapterFailure *failure,
     int *superseded_by_first_failure
 ) {
-    ShadowSpillStatus status = shadowspill_pytorch_allocator_failure(failure);
+    LocalMotionStatus status = localmotion_pytorch_allocator_failure(failure);
     pthread_mutex_lock(&adapter.mutex);
     const int have_recent = adapter.recent_valid != 0U;
-    const ShadowSpillPytorchAdapterFailure recent = adapter.recent;
+    const LocalMotionPytorchAdapterFailure recent = adapter.recent;
     pthread_mutex_unlock(&adapter.mutex);
     *superseded_by_first_failure = 0;
     if (have_recent) {
         *superseded_by_first_failure =
-            failure->status != SHADOWSPILL_STATUS_OK &&
+            failure->status != LOCALMOTION_STATUS_OK &&
             failure->status != recent.status;
-        status = (ShadowSpillStatus)recent.status;
+        status = (LocalMotionStatus)recent.status;
         failure->device_ordinal = recent.device_ordinal;
         failure->requested_bytes = recent.requested_bytes;
     }
@@ -155,7 +155,7 @@ static const char *pool_name(uint32_t pool_id) {
     if (pool_id == UINT32_MAX) {
         return "no pool";
     }
-    return pool_id == shadowspill_pytorch_allocator_pool_id()
+    return pool_id == localmotion_pytorch_allocator_pool_id()
         ? "execution pool"
         : "spill pool";
 }
@@ -164,31 +164,31 @@ static void append_headline(
     char *destination,
     size_t destination_bytes,
     size_t *offset,
-    ShadowSpillStatus status,
-    const ShadowSpillPytorchAdapterFailure *failure
+    LocalMotionStatus status,
+    const LocalMotionPytorchAdapterFailure *failure
 ) {
     const char *pool = pool_name(failure->runtime.pool_id);
-    if (status == SHADOWSPILL_STATUS_NO_PROGRESS) {
+    if (status == LOCALMOTION_STATUS_NO_PROGRESS) {
         append_failure_message(
             destination, destination_bytes, offset,
-            "ShadowSpill out of memory in the %s (device %d), with nothing "
+            "LocalMotion out of memory in the %s (device %d), with nothing "
             "left to release\n",
             pool, failure->device_ordinal
         );
-    } else if (status == SHADOWSPILL_STATUS_OUT_OF_MEMORY) {
+    } else if (status == LOCALMOTION_STATUS_OUT_OF_MEMORY) {
         append_failure_message(
             destination, destination_bytes, offset,
-            "ShadowSpill out of memory in the %s (device %d)\n",
+            "LocalMotion out of memory in the %s (device %d)\n",
             pool, failure->device_ordinal
         );
     } else {
         append_failure_message(
             destination, destination_bytes, offset,
-            "ShadowSpill %s (device %d)\nstatus: %u (%s)\n",
-            shadowspill_status_string(status),
+            "LocalMotion %s (device %d)\nstatus: %u (%s)\n",
+            localmotion_status_string(status),
             failure->device_ordinal,
             (unsigned int)status,
-            shadowspill_status_string(status)
+            localmotion_status_string(status)
         );
     }
 }
@@ -197,7 +197,7 @@ static void append_envelope(
     char *destination,
     size_t destination_bytes,
     size_t *offset,
-    const ShadowSpillRuntimeFailure *runtime
+    const LocalMotionRuntimeFailure *runtime
 ) {
     append_failure_message(
         destination,
@@ -225,7 +225,7 @@ static void append_contract_mismatch(
     char *destination,
     size_t destination_bytes,
     size_t *offset,
-    const ShadowSpillRuntimeFailure *runtime
+    const LocalMotionRuntimeFailure *runtime
 ) {
     append_failure_message(
         destination,
@@ -262,36 +262,36 @@ static void append_contract_mismatch(
     );
 }
 
-ShadowSpillStatus shadowspill_pytorch_backend_malloc_failure_message(
+LocalMotionStatus localmotion_pytorch_backend_malloc_failure_message(
     char *destination,
     size_t destination_bytes
 ) {
     if (destination == NULL || destination_bytes == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     destination[0] = '\0';
-    ShadowSpillPytorchAdapterFailure failure = {0};
+    LocalMotionPytorchAdapterFailure failure = {0};
     int superseded = 0;
-    const ShadowSpillStatus status = reported_failure(&failure, &superseded);
+    const LocalMotionStatus status = reported_failure(&failure, &superseded);
     size_t offset = 0U;
-    if (status == SHADOWSPILL_STATUS_OK) {
+    if (status == LOCALMOTION_STATUS_OK) {
         /* Nothing recorded this call. Say so rather than inventing a status:
          * a made-up diagnosis is worse than an admitted absence. */
         append_failure_message(
             destination,
             destination_bytes,
             &offset,
-            "ShadowSpill allocator returned no memory and recorded no reason\n"
+            "LocalMotion allocator returned no memory and recorded no reason\n"
         );
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    const ShadowSpillRuntimeFailure *runtime = &failure.runtime;
+    const LocalMotionRuntimeFailure *runtime = &failure.runtime;
     append_headline(destination, destination_bytes, &offset, status, &failure);
-    if (runtime->reason != SHADOWSPILL_FAILURE_REASON_UNSPECIFIED) {
+    if (runtime->reason != LOCALMOTION_FAILURE_REASON_UNSPECIFIED) {
         append_failure_message(
             destination, destination_bytes, &offset, "reason: %s\n",
-            shadowspill_failure_reason_string(
-                (ShadowSpillFailureReason)runtime->reason
+            localmotion_failure_reason_string(
+                (LocalMotionFailureReason)runtime->reason
             )
         );
     }
@@ -300,7 +300,7 @@ ShadowSpillStatus shadowspill_pytorch_backend_malloc_failure_message(
             destination, destination_bytes, &offset,
             "note: an earlier failure (%s) had already stopped this runtime; "
             "later calls fail because of it, not on their own\n",
-            shadowspill_status_string((ShadowSpillStatus)failure.status)
+            localmotion_status_string((LocalMotionStatus)failure.status)
         );
     }
     if (runtime->task_id != UINT64_MAX) {
@@ -320,9 +320,9 @@ ShadowSpillStatus shadowspill_pytorch_backend_malloc_failure_message(
         append_bytes(destination, destination_bytes, &offset,
             "largest free range", runtime->largest_free_range_bytes);
     }
-    if (status == SHADOWSPILL_STATUS_TASK_ALLOCATION_ENVELOPE_EXCEEDED) {
+    if (status == LOCALMOTION_STATUS_TASK_ALLOCATION_ENVELOPE_EXCEEDED) {
         append_envelope(destination, destination_bytes, &offset, runtime);
-    } else if (status == SHADOWSPILL_STATUS_TASK_ALLOCATION_CONTRACT_MISMATCH) {
+    } else if (status == LOCALMOTION_STATUS_TASK_ALLOCATION_CONTRACT_MISMATCH) {
         append_contract_mismatch(
             destination, destination_bytes, &offset, runtime
         );

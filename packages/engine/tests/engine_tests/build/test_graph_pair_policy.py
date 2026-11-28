@@ -4,9 +4,9 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill import build_forward_backward, build_step
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch import GradientDestinationRule
+from localmotion import build_forward_backward, build_step
+from localmotion.errors import CaptureError
+from localmotion.pytorch import GradientDestinationRule
 
 
 @pytest.mark.parametrize("builder", [build_forward_backward, build_step])

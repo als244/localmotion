@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -16,11 +17,10 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.simulator import (
+from localmotion.simulator import (
     SimulationConfig,
     SimulationInfeasibleError,
     TransferDirection,
@@ -28,9 +28,9 @@ from shadowspill.simulator import (
 )
 
 
-def _program() -> ShadowSpillProgram:
+def _program() -> LocalMotionProgram:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("resident_model_state", "cuda_0", 20),

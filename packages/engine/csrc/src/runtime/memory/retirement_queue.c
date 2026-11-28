@@ -4,24 +4,24 @@
 #include <string.h>
 
 static int release_event_requirements(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillLeaseUseRecord *requirements,
+    LocalMotionRuntime *runtime,
+    LocalMotionLeaseUseRecord *requirements,
     uint64_t allocation_id
 ) {
     int status = 0;
-    for (ShadowSpillLeaseUseRecord *requirement = requirements;
+    for (LocalMotionLeaseUseRecord *requirement = requirements;
          requirement != NULL; requirement = requirement->next) {
         if (requirement->event == NULL) {
             continue;
         }
-        if (shadowspill_event_lease_release(
+        if (localmotion_event_lease_release(
                 runtime, requirement->event
             ) != 0) {
-            shadowspill_latch_failure_locked(
+            localmotion_latch_failure_locked(
                 runtime,
-                SHADOWSPILL_STATUS_BACKEND_FAILURE,
-                SHADOWSPILL_FAILURE_REASON_EVENT_RELEASE_REJECTED,
-                SHADOWSPILL_RUNTIME_NO_ID,
+                LOCALMOTION_STATUS_BACKEND_FAILURE,
+                LOCALMOTION_FAILURE_REASON_EVENT_RELEASE_REJECTED,
+                LOCALMOTION_RUNTIME_NO_ID,
                 allocation_id,
                 0U
             );
@@ -34,8 +34,8 @@ static int release_event_requirements(
 }
 
 static void release_retirement_requirements(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRetirementRecord *record
+    LocalMotionRuntime *runtime,
+    LocalMotionRetirementRecord *record
 ) {
     if (record == NULL) {
         return;
@@ -46,19 +46,19 @@ static void release_retirement_requirements(
         record->allocation_id
     );
     if (record->requirements != NULL) {
-        shadowspill_memory_pool_lock_foreground(record->pool);
+        localmotion_memory_pool_lock_foreground(record->pool);
         const int release_status =
-            shadowspill_memory_pool_release_use_records_locked(
+            localmotion_memory_pool_release_use_records_locked(
                 record->pool, record->requirements
             );
-        shadowspill_memory_pool_unlock_foreground(record->pool);
+        localmotion_memory_pool_unlock_foreground(record->pool);
         if (release_status != 0) {
-            shadowspill_latch_pool_failure_locked(
+            localmotion_latch_pool_failure_locked(
                 runtime,
                 record->pool,
-                SHADOWSPILL_STATUS_INVALID_STATE,
-                SHADOWSPILL_FAILURE_REASON_USE_RECORD_RETURN_REJECTED,
-                SHADOWSPILL_RUNTIME_NO_ID,
+                LOCALMOTION_STATUS_INVALID_STATE,
+                LOCALMOTION_FAILURE_REASON_USE_RECORD_RETURN_REJECTED,
+                LOCALMOTION_RUNTIME_NO_ID,
                 record->allocation_id,
                 0U
             );
@@ -66,14 +66,14 @@ static void release_retirement_requirements(
             record->requirements = NULL;
         }
     }
-    if (shadowspill_event_lease_release(
+    if (localmotion_event_lease_release(
             runtime, record->task_completion_event
         ) != 0) {
-        shadowspill_latch_failure_locked(
+        localmotion_latch_failure_locked(
             runtime,
-            SHADOWSPILL_STATUS_BACKEND_FAILURE,
-            SHADOWSPILL_FAILURE_REASON_EVENT_RELEASE_REJECTED,
-            SHADOWSPILL_RUNTIME_NO_ID,
+            LOCALMOTION_STATUS_BACKEND_FAILURE,
+            LOCALMOTION_FAILURE_REASON_EVENT_RELEASE_REJECTED,
+            LOCALMOTION_RUNTIME_NO_ID,
             record->allocation_id,
             0U
         );
@@ -82,14 +82,14 @@ static void release_retirement_requirements(
 }
 
 static void detach_borrowed_requirements_for_teardown(
-    ShadowSpillRetirementRecord *record
+    LocalMotionRetirementRecord *record
 ) {
     if (record == NULL || record->allocation == NULL ||
         record->pool == NULL) {
         return;
     }
-    ShadowSpillMemoryLease *allocation = record->allocation;
-    shadowspill_memory_pool_lock_foreground(record->pool);
+    LocalMotionMemoryLease *allocation = record->allocation;
+    localmotion_memory_pool_lock_foreground(record->pool);
     if (allocation->pool == record->pool &&
         allocation->generation == record->allocation_generation) {
         if (allocation->retirement_requirements == record->requirements) {
@@ -102,14 +102,14 @@ static void detach_borrowed_requirements_for_teardown(
             allocation->retirement_event = NULL;
         }
     }
-    shadowspill_memory_pool_unlock_foreground(record->pool);
+    localmotion_memory_pool_unlock_foreground(record->pool);
 }
 
-static ShadowSpillRetirementRecord *acquire_retirement_record(
-    ShadowSpillRetirementQueue *queue
+static LocalMotionRetirementRecord *acquire_retirement_record(
+    LocalMotionRetirementQueue *queue
 ) {
     pthread_mutex_lock(&queue->lock);
-    ShadowSpillRetirementRecord *record = queue->free_head;
+    LocalMotionRetirementRecord *record = queue->free_head;
     const uint8_t sealed = queue->sealed;
     if (record != NULL) {
         queue->free_head = record->free_next;
@@ -130,8 +130,8 @@ static ShadowSpillRetirementRecord *acquire_retirement_record(
 }
 
 static void release_retirement_record(
-    ShadowSpillRetirementQueue *queue,
-    ShadowSpillRetirementRecord *record
+    LocalMotionRetirementQueue *queue,
+    LocalMotionRetirementRecord *record
 ) {
     if (!record->pool_owned) {
         free(record);
@@ -150,19 +150,19 @@ static void release_retirement_record(
 }
 
 static void destroy_retirement_record(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRetirementRecord *record
+    LocalMotionRuntime *runtime,
+    LocalMotionRetirementRecord *record
 ) {
     if (record == NULL) {
         return;
     }
-    ShadowSpillMemoryLease *allocation = record->allocation;
-    ShadowSpillPlan *plan_owner = record->plan_owner;
+    LocalMotionMemoryLease *allocation = record->allocation;
+    LocalMotionPlan *plan_owner = record->plan_owner;
     record->allocation = NULL;
     record->plan_owner = NULL;
     release_retirement_requirements(runtime, record);
     release_retirement_record(&runtime->retirements, record);
-    shadowspill_memory_lease_release(allocation);
+    localmotion_memory_lease_release(allocation);
     if (plan_owner != NULL) {
         (void)atomic_fetch_sub_explicit(
             &plan_owner->pending_retirements, 1U, memory_order_release
@@ -170,13 +170,13 @@ static void destroy_retirement_record(
     }
 }
 
-int shadowspill_retirement_queue_initialize(
-    ShadowSpillRetirementQueue *queue
+int localmotion_retirement_queue_initialize(
+    LocalMotionRetirementQueue *queue
 ) {
     if (queue == NULL) {
         return -1;
     }
-    *queue = (ShadowSpillRetirementQueue){0};
+    *queue = (LocalMotionRetirementQueue){0};
     if (pthread_mutex_init(&queue->lock, NULL) != 0) {
         return -1;
     }
@@ -185,34 +185,34 @@ int shadowspill_retirement_queue_initialize(
     return 0;
 }
 
-ShadowSpillStatus shadowspill_retirement_queue_reserve(
-    ShadowSpillRetirementQueue *queue,
+LocalMotionStatus localmotion_retirement_queue_reserve(
+    LocalMotionRetirementQueue *queue,
     uint64_t minimum_free_records
 ) {
     if (queue == NULL || !queue->lock_initialized ||
         minimum_free_records == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&queue->lock);
     if (queue->available >= minimum_free_records) {
         queue->sealed = 1U;
         pthread_mutex_unlock(&queue->lock);
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     const uint64_t additional = minimum_free_records - queue->available;
     pthread_mutex_unlock(&queue->lock);
 
-    if (additional > SIZE_MAX / sizeof(ShadowSpillRetirementRecord)) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    if (additional > SIZE_MAX / sizeof(LocalMotionRetirementRecord)) {
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
-    ShadowSpillRetirementRecordBlock *block = calloc(1U, sizeof(*block));
-    ShadowSpillRetirementRecord *records = calloc(
+    LocalMotionRetirementRecordBlock *block = calloc(1U, sizeof(*block));
+    LocalMotionRetirementRecord *records = calloc(
         (size_t)additional, sizeof(*records)
     );
     if (block == NULL || records == NULL) {
         free(records);
         free(block);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     block->records = records;
     block->count = additional;
@@ -229,26 +229,26 @@ ShadowSpillStatus shadowspill_retirement_queue_reserve(
     queue->available += additional;
     queue->sealed = 1U;
     pthread_mutex_unlock(&queue->lock);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-void shadowspill_retirement_queue_destroy(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRetirementQueue *queue
+void localmotion_retirement_queue_destroy(
+    LocalMotionRuntime *runtime,
+    LocalMotionRetirementQueue *queue
 ) {
     if (runtime == NULL || queue == NULL || !queue->lock_initialized) {
         return;
     }
-    ShadowSpillRetirementRecord *record = queue->head;
+    LocalMotionRetirementRecord *record = queue->head;
     while (record != NULL) {
-        ShadowSpillRetirementRecord *next = record->next;
-        ShadowSpillMemoryLease *allocation = record->allocation;
-        ShadowSpillPlan *plan_owner = record->plan_owner;
+        LocalMotionRetirementRecord *next = record->next;
+        LocalMotionMemoryLease *allocation = record->allocation;
+        LocalMotionPlan *plan_owner = record->plan_owner;
         detach_borrowed_requirements_for_teardown(record);
         record->allocation = NULL;
         record->plan_owner = NULL;
         release_retirement_requirements(runtime, record);
-        shadowspill_memory_lease_release(allocation);
+        localmotion_memory_lease_release(allocation);
         if (plan_owner != NULL) {
             (void)atomic_fetch_sub_explicit(
                 &plan_owner->pending_retirements, 1U, memory_order_release
@@ -259,9 +259,9 @@ void shadowspill_retirement_queue_destroy(
         }
         record = next;
     }
-    ShadowSpillRetirementRecordBlock *block = queue->blocks;
+    LocalMotionRetirementRecordBlock *block = queue->blocks;
     while (block != NULL) {
-        ShadowSpillRetirementRecordBlock *next = block->next;
+        LocalMotionRetirementRecordBlock *next = block->next;
         free(block->records);
         free(block);
         block = next;
@@ -273,29 +273,29 @@ void shadowspill_retirement_queue_destroy(
     queue->lock_initialized = 0U;
 }
 
-ShadowSpillStatus shadowspill_retirement_enqueue_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryLease *allocation
+LocalMotionStatus localmotion_retirement_enqueue_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryLease *allocation
 ) {
     if (runtime == NULL || allocation == NULL ||
         !allocation->logical_freed || allocation->pointer == NULL ||
         (allocation->retirement_requirements == NULL &&
          allocation->retirement_event == NULL)) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
     if (allocation->retirement_enqueued_generation == allocation->generation) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
 
-    ShadowSpillRetirementRecord *record = acquire_retirement_record(
+    LocalMotionRetirementRecord *record = acquire_retirement_record(
         &runtime->retirements
     );
     if (record == NULL) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     record->allocation = allocation;
-    record->plan_owner = shadowspill_current_plan(runtime);
-    shadowspill_memory_lease_retain(allocation);
+    record->plan_owner = localmotion_current_plan(runtime);
+    localmotion_memory_lease_retain(allocation);
     record->pool = allocation->pool;
     record->allocation_id = allocation->allocation_id;
     record->allocation_generation = allocation->generation;
@@ -310,7 +310,7 @@ ShadowSpillStatus shadowspill_retirement_enqueue_locked(
         );
     }
 
-    ShadowSpillRetirementQueue *queue = &runtime->retirements;
+    LocalMotionRetirementQueue *queue = &runtime->retirements;
     pthread_mutex_lock(&queue->lock);
     if (queue->tail == NULL) {
         queue->head = record;
@@ -322,15 +322,15 @@ ShadowSpillStatus shadowspill_retirement_enqueue_locked(
         &queue->count, 1U, memory_order_release
     );
     pthread_mutex_unlock(&queue->lock);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-static int retirement_complete(const ShadowSpillRetirementRecord *record) {
+static int retirement_complete(const LocalMotionRetirementRecord *record) {
     if (record->task_completion_event != NULL &&
-        !shadowspill_event_lease_is_complete(record->task_completion_event)) {
+        !localmotion_event_lease_is_complete(record->task_completion_event)) {
         return 0;
     }
-    for (const ShadowSpillLeaseUseRecord *requirement = record->requirements;
+    for (const LocalMotionLeaseUseRecord *requirement = record->requirements;
          requirement != NULL; requirement = requirement->next) {
         if (requirement->event != NULL && atomic_load_explicit(
                 &requirement->event->backend_complete,
@@ -343,9 +343,9 @@ static int retirement_complete(const ShadowSpillRetirementRecord *record) {
 }
 
 static void append_retry(
-    ShadowSpillRetirementRecord **head,
-    ShadowSpillRetirementRecord **tail,
-    ShadowSpillRetirementRecord *record
+    LocalMotionRetirementRecord **head,
+    LocalMotionRetirementRecord **tail,
+    LocalMotionRetirementRecord *record
 ) {
     record->next = NULL;
     if (*tail == NULL) {
@@ -356,24 +356,24 @@ static void append_retry(
     *tail = record;
 }
 
-ShadowSpillRetirementWork shadowspill_handle_retirements(
-    ShadowSpillRuntime *runtime
+LocalMotionRetirementWork localmotion_handle_retirements(
+    LocalMotionRuntime *runtime
 ) {
-    ShadowSpillRetirementWork work = {0};
+    LocalMotionRetirementWork work = {0};
     if (runtime == NULL) {
         return work;
     }
-    ShadowSpillRetirementQueue *queue = &runtime->retirements;
+    LocalMotionRetirementQueue *queue = &runtime->retirements;
     pthread_mutex_lock(&queue->lock);
-    ShadowSpillRetirementRecord *record = queue->head;
+    LocalMotionRetirementRecord *record = queue->head;
     queue->head = NULL;
     queue->tail = NULL;
     pthread_mutex_unlock(&queue->lock);
 
-    ShadowSpillRetirementRecord *retry_head = NULL;
-    ShadowSpillRetirementRecord *retry_tail = NULL;
+    LocalMotionRetirementRecord *retry_head = NULL;
+    LocalMotionRetirementRecord *retry_tail = NULL;
     while (record != NULL) {
-        ShadowSpillRetirementRecord *next = record->next;
+        LocalMotionRetirementRecord *next = record->next;
         const int complete = retirement_complete(record);
         if (!complete) {
             append_retry(&retry_head, &retry_tail, record);
@@ -388,19 +388,19 @@ ShadowSpillRetirementWork shadowspill_handle_retirements(
          * client is waiting.  Requeue the remaining completed records and let
          * the foreground call run before another background attempt.
          */
-        ShadowSpillMemoryPool *pool = record->pool;
-        if (!shadowspill_memory_pool_try_lock_reclamation(pool)) {
+        LocalMotionMemoryPool *pool = record->pool;
+        if (!localmotion_memory_pool_try_lock_reclamation(pool)) {
             work.pool_busy = 1U;
             append_retry(&retry_head, &retry_tail, record);
             while (next != NULL) {
-                ShadowSpillRetirementRecord *remaining = next->next;
+                LocalMotionRetirementRecord *remaining = next->next;
                 append_retry(&retry_head, &retry_tail, next);
                 next = remaining;
             }
             break;
         }
         int released = 0;
-        ShadowSpillMemoryLease *allocation = record->allocation;
+        LocalMotionMemoryLease *allocation = record->allocation;
         if (allocation->pool == pool &&
             allocation->generation == record->allocation_generation &&
             allocation->logical_freed && allocation->pointer != NULL &&
@@ -411,17 +411,17 @@ ShadowSpillRetirementWork shadowspill_handle_retirements(
             }
             allocation->retirement_requirements = NULL;
             allocation->retirement_event = NULL;
-            shadowspill_append_trace_event_locked(
+            localmotion_append_trace_event_locked(
                 runtime,
-                SHADOWSPILL_TRACE_RETIREMENT_COMPLETED,
+                LOCALMOTION_TRACE_RETIREMENT_COMPLETED,
                 allocation->release_task_id,
-                SHADOWSPILL_RUNTIME_NO_ID,
+                LOCALMOTION_RUNTIME_NO_ID,
                 allocation->allocation_id,
                 allocation->requested_bytes,
                 allocation->offset,
                 allocation->charged_bytes
             );
-            shadowspill_release_lease_locked(runtime, allocation);
+            localmotion_release_lease_locked(runtime, allocation);
             released = 1;
         }
         if (allocation->pool == pool &&
@@ -442,12 +442,12 @@ ShadowSpillRetirementWork shadowspill_handle_retirements(
          * the pool lock: a fixed-slot allocator may still need to enqueue a
          * wait on them. destroy_retirement_record releases the events and use
          * records after unlocking, without racing that foreground reader. */
-        shadowspill_memory_pool_unlock_reclamation(pool);
+        localmotion_memory_pool_unlock_reclamation(pool);
 
         if (released && atomic_fetch_sub_explicit(
                 &runtime->pending_retirements, 1U, memory_order_release
             ) == 1U) {
-            shadowspill_idle_notify(runtime);
+            localmotion_idle_notify(runtime);
         }
         if (released) {
             (void)atomic_fetch_sub_explicit(
@@ -474,7 +474,7 @@ ShadowSpillRetirementWork shadowspill_handle_retirements(
     return work;
 }
 
-int shadowspill_has_actionable_retirement(ShadowSpillRuntime *runtime) {
+int localmotion_has_actionable_retirement(LocalMotionRuntime *runtime) {
     return runtime != NULL && atomic_load_explicit(
         &runtime->retirements.count, memory_order_acquire
     ) != 0U;

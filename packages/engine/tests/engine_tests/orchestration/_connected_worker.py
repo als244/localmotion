@@ -7,11 +7,11 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.protocol import WorkerScope, WorkerStartup
-from shadowspill.training.worker.startup import await_start, report_ready
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.protocol import WorkerScope, WorkerStartup
+from localmotion.training.worker.startup import await_start, report_ready
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 
 fd, mode, marker = int(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
 expected = WorkerStartup(

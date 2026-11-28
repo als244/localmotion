@@ -6,14 +6,14 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.server.records import Journal
-from shadowspill.server.records.requests import RequestRecords, RunIdentity
-from shadowspill_client.protocol.requests import (
+from localmotion.server.records import Journal
+from localmotion.server.records.requests import RequestRecords, RunIdentity
+from localmotion_client.protocol.requests import (
     ArtifactRef,
     OperationRequest,
     RequestIdentity,
 )
-from shadowspill_client.protocol.results import (
+from localmotion_client.protocol.results import (
     Acceptance,
     ExecutionReceipt,
     Failure,
@@ -218,11 +218,11 @@ def test_record_layer_has_no_framework_runtime_or_catalog_dependency(tmp_path):
     code = """
 import sys
 from pathlib import Path
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads',
-             'shadowspill.runtime', 'shadowspill.training'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads',
+             'localmotion.runtime', 'localmotion.training'):
     sys.modules[name] = None
-from shadowspill.server.records.requests import RequestRecords, RunIdentity
-from shadowspill_client.protocol.requests import OperationRequest, RequestIdentity
+from localmotion.server.records.requests import RequestRecords, RunIdentity
+from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
 root = Path(sys.argv[1])
 with RequestRecords(root/'journal', identity=RunIdentity('o','s','r'),
                     cache_root=root) as records:

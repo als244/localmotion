@@ -12,7 +12,7 @@ give up, every thread's Python stack is printed and the process exits. The
 difference between a silent kill and a printed stack is the difference
 between a day of bisecting and a minute of reading, and it costs one timer.
 
-The watchdog fires at ``SHADOWSPILL_CANARY_TIMEOUT`` seconds minus a margin;
+The watchdog fires at ``LOCALMOTION_CANARY_TIMEOUT`` seconds minus a margin;
 CMake sets that from the same value it gives CTest, so the two never drift.
 Without it the watchdog is off, which is what a canary run by hand wants.
 """
@@ -47,7 +47,7 @@ def phase(name: str) -> None:
 def _arm_watchdog() -> None:
     """Dump every thread and exit if this canary outlives its budget."""
 
-    budget = os.environ.get("SHADOWSPILL_CANARY_TIMEOUT")
+    budget = os.environ.get("LOCALMOTION_CANARY_TIMEOUT")
     if not budget:
         return
     try:

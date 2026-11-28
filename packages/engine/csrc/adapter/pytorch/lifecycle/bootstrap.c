@@ -10,10 +10,10 @@
 static uint8_t process_exit_registered;
 
 static int bootstrap_config_is_valid(
-    const ShadowSpillPytorchAdapterConfig *config
+    const LocalMotionPytorchAdapterConfig *config
 ) {
     if (config == NULL ||
-        config->abi_version != SHADOWSPILL_PYTORCH_ADAPTER_ABI_VERSION ||
+        config->abi_version != LOCALMOTION_PYTORCH_ADAPTER_ABI_VERSION ||
         config->backend_library == NULL || config->backend_library[0] == '\0' ||
         config->device_ordinal < 0 || config->device_budget_bytes == 0U ||
         (config->physical_limit_bytes == 0U &&
@@ -29,7 +29,7 @@ static int bootstrap_config_is_valid(
     }
     uint32_t device_pool_count = 0U;
     for (uint32_t index = 0U; index < config->pool_count; ++index) {
-        const ShadowSpillPytorchPoolConfig *pool = &config->pools[index];
+        const LocalMotionPytorchPoolConfig *pool = &config->pools[index];
         /*
          * Nothing here judges the kind. Which kinds exist is what the loaded
          * libraries say, and the runtime's lookup is the one place that knows
@@ -40,7 +40,7 @@ static int bootstrap_config_is_valid(
         if (pool->pool_id != index) {
             return 0;
         }
-        if (pool->kind == SHADOWSPILL_POOL_DEVICE) {
+        if (pool->kind == LOCALMOTION_POOL_DEVICE) {
             ++device_pool_count;
             if (index != config->allocator_pool_id) {
                 return 0;
@@ -53,7 +53,7 @@ static int bootstrap_config_is_valid(
         return 0;
     }
     for (uint32_t index = 0U; index < config->route_count; ++index) {
-        const ShadowSpillPytorchRouteConfig *route = &config->routes[index];
+        const LocalMotionPytorchRouteConfig *route = &config->routes[index];
         if (route->route_id != index || route->name == NULL ||
             route->source_pool_id >= config->pool_count ||
             route->destination_pool_id >= config->pool_count ||
@@ -72,8 +72,8 @@ static int bootstrap_config_is_valid(
 }
 
 static uint64_t effective_limit(
-    const ShadowSpillPytorchAdapterConfig *config,
-    const ShadowSpillBackendPhysicalMemory *physical
+    const LocalMotionPytorchAdapterConfig *config,
+    const LocalMotionBackendPhysicalMemory *physical
 ) {
     uint64_t limit = config->device_budget_bytes;
     if (config->physical_limit_bytes != 0U) {
@@ -94,8 +94,8 @@ static uint64_t effective_limit(
    storage that offline admission counted. Driver allocation padding remains
    visible to the physical ledger and consumes external headroom. */
 static uint64_t allocator_pool_bytes(
-    const ShadowSpillPytorchAdapterConfig *config,
-    const ShadowSpillBackendPhysicalMemory *physical,
+    const LocalMotionPytorchAdapterConfig *config,
+    const LocalMotionBackendPhysicalMemory *physical,
     uint64_t alignment
 ) {
     const uint64_t limit = effective_limit(config, physical);
@@ -112,28 +112,28 @@ static uint64_t allocator_pool_bytes(
     return available - available % alignment;
 }
 
-static ShadowSpillStatus build_runtime_topology(
-    const ShadowSpillPytorchAdapterConfig *config,
-    const ShadowSpillBackend *backend,
-    const ShadowSpillBackendCapabilities *capabilities,
-    const ShadowSpillPytorchLoadedLibrary *libraries,
+static LocalMotionStatus build_runtime_topology(
+    const LocalMotionPytorchAdapterConfig *config,
+    const LocalMotionBackend *backend,
+    const LocalMotionBackendCapabilities *capabilities,
+    const LocalMotionPytorchLoadedLibrary *libraries,
     uint64_t allocator_pool_bytes,
-    ShadowSpillRuntime **runtime
+    LocalMotionRuntime **runtime
 ) {
-    ShadowSpillMemoryPoolDescription *pools = calloc(
+    LocalMotionMemoryPoolDescription *pools = calloc(
         config->pool_count, sizeof(*pools)
     );
-    ShadowSpillTransferRouteDescription *routes = config->route_count == 0U
+    LocalMotionTransferRouteDescription *routes = config->route_count == 0U
         ? NULL : calloc(config->route_count, sizeof(*routes));
     if (pools == NULL || (config->route_count != 0U && routes == NULL)) {
         free(routes);
         free(pools);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     for (uint32_t index = 0U; index < config->pool_count; ++index) {
-        const ShadowSpillPytorchPoolConfig *source = &config->pools[index];
-        const int is_device = source->kind == SHADOWSPILL_POOL_DEVICE;
-        pools[index] = (ShadowSpillMemoryPoolDescription){
+        const LocalMotionPytorchPoolConfig *source = &config->pools[index];
+        const int is_device = source->kind == LOCALMOTION_POOL_DEVICE;
+        pools[index] = (LocalMotionMemoryPoolDescription){
             .pool_id = index,
             .kind = source->kind,
             .capacity_bytes = is_device
@@ -144,25 +144,25 @@ static ShadowSpillStatus build_runtime_topology(
         };
     }
     for (uint32_t index = 0U; index < config->route_count; ++index) {
-        const ShadowSpillPytorchRouteConfig *source = &config->routes[index];
-        routes[index] = (ShadowSpillTransferRouteDescription){
+        const LocalMotionPytorchRouteConfig *source = &config->routes[index];
+        routes[index] = (LocalMotionTransferRouteDescription){
             .route_id = index,
             .name = source->name,
             .source_pool_id = source->source_pool_id,
             .destination_pool_id = source->destination_pool_id,
         };
     }
-    ShadowSpillPoolMemoryDescription *pool_memory = NULL;
-    ShadowSpillLaneDescription *lanes = NULL;
+    LocalMotionPoolMemoryDescription *pool_memory = NULL;
+    LocalMotionLaneDescription *lanes = NULL;
     uint32_t pool_memory_count = 0U;
     uint32_t lane_count = 0U;
-    ShadowSpillStatus status = shadowspill_pytorch_library_entries(
+    LocalMotionStatus status = localmotion_pytorch_library_entries(
         libraries, config->library_count, &pool_memory, &pool_memory_count,
         &lanes, &lane_count
     );
-    if (status == SHADOWSPILL_STATUS_OK) {
-        const ShadowSpillRuntimeConfig runtime_config = {
-            .abi_version = SHADOWSPILL_ABI_VERSION,
+    if (status == LOCALMOTION_STATUS_OK) {
+        const LocalMotionRuntimeConfig runtime_config = {
+            .abi_version = LOCALMOTION_ABI_VERSION,
             .backend = backend,
             .pools = pools,
             .pool_count = config->pool_count,
@@ -175,7 +175,7 @@ static ShadowSpillStatus build_runtime_topology(
             .worker_poll_nanoseconds = config->worker_poll_nanoseconds,
             .disable_numa_binding = config->disable_numa_binding,
         };
-        status = shadowspill_runtime_create(&runtime_config, runtime);
+        status = localmotion_runtime_create(&runtime_config, runtime);
     }
     /* The runtime copied both lists; the libraries they point into stay open,
        which is what a pool's release and a lane's destroy need at close. */
@@ -188,24 +188,24 @@ static ShadowSpillStatus build_runtime_topology(
 
 /* Size the pool against what the device holds now, and create the runtime
    over it. */
-static ShadowSpillStatus create_runtime(
-    const ShadowSpillPytorchAdapterConfig *config,
-    const ShadowSpillBackend *backend,
-    const ShadowSpillPytorchLoadedLibrary *libraries,
-    ShadowSpillBackendPhysicalMemory *baseline,
+static LocalMotionStatus create_runtime(
+    const LocalMotionPytorchAdapterConfig *config,
+    const LocalMotionBackend *backend,
+    const LocalMotionPytorchLoadedLibrary *libraries,
+    LocalMotionBackendPhysicalMemory *baseline,
     uint64_t *pool_bytes,
-    ShadowSpillRuntime **runtime
+    LocalMotionRuntime **runtime
 ) {
-    ShadowSpillBackendCapabilities capabilities = {0};
+    LocalMotionBackendCapabilities capabilities = {0};
     if (backend->capabilities(backend->state, &capabilities) != 0 ||
         capabilities.minimum_alignment == 0U ||
         backend->physical_memory(backend->state, baseline) != 0) {
-        return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+        return LOCALMOTION_STATUS_BACKEND_FAILURE;
     }
     if (baseline->process_bytes > baseline->device_used_bytes ||
         baseline->device_used_bytes > baseline->device_total_bytes ||
         baseline->device_total_bytes == 0U) {
-        return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+        return LOCALMOTION_STATUS_BACKEND_FAILURE;
     }
     *pool_bytes = allocator_pool_bytes(
         config, baseline, capabilities.minimum_alignment
@@ -217,16 +217,16 @@ static ShadowSpillStatus create_runtime(
            pool, so the refusal can say so instead of reading as "out of
            memory". */
         pthread_mutex_lock(&adapter.mutex);
-        if (adapter.failure.status == SHADOWSPILL_STATUS_OK) {
-            shadowspill_pytorch_failure_latch_physical_locked(
-                SHADOWSPILL_STATUS_OUT_OF_MEMORY,
+        if (adapter.failure.status == LOCALMOTION_STATUS_OK) {
+            localmotion_pytorch_failure_latch_physical_locked(
+                LOCALMOTION_STATUS_OUT_OF_MEMORY,
                 baseline->process_bytes,
                 effective_limit(config, baseline)
             );
             adapter.failure.runtime.pool_id = config->allocator_pool_id;
         }
         pthread_mutex_unlock(&adapter.mutex);
-        return SHADOWSPILL_STATUS_OUT_OF_MEMORY;
+        return LOCALMOTION_STATUS_OUT_OF_MEMORY;
     }
     return build_runtime_topology(
         config, backend, &capabilities, libraries, *pool_bytes, runtime
@@ -244,23 +244,23 @@ static ShadowSpillStatus create_runtime(
  * Failing to read the memory at all is a backend failure rather than a refusal; the
  * two were reported identically before, which made an unreadable device look like an
  * exhausted one. */
-static ShadowSpillStatus confirm_budget(
-    const ShadowSpillPytorchAdapterConfig *config,
-    const ShadowSpillBackend *backend,
-    ShadowSpillBackendPhysicalMemory *bootstrapped
+static LocalMotionStatus confirm_budget(
+    const LocalMotionPytorchAdapterConfig *config,
+    const LocalMotionBackend *backend,
+    LocalMotionBackendPhysicalMemory *bootstrapped
 ) {
     if (backend->physical_memory(backend->state, bootstrapped) != 0) {
-        return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+        return LOCALMOTION_STATUS_BACKEND_FAILURE;
     }
     if (bootstrapped->process_bytes <= config->device_budget_bytes) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     if (config->reject_overbudget == 0U) {
         /* Enforcement is independent of the headroom used to size the pool.
            Keep measuring and reporting memory when overruns are allowed. */
         (void)fprintf(
             stderr,
-            "ShadowSpill: the process holds %llu bytes on device %d against a "
+            "LocalMotion: the process holds %llu bytes on device %d against a "
             "declared execution budget of %llu, exceeding it by %llu. "
             "reject_overbudget is false, so the budget is reported and not "
             "enforced.\n",
@@ -272,38 +272,38 @@ static ShadowSpillStatus confirm_budget(
             )
         );
         (void)fflush(stderr);
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     pthread_mutex_lock(&adapter.mutex);
-    shadowspill_pytorch_failure_latch_physical_locked(
-        SHADOWSPILL_STATUS_OUT_OF_MEMORY,
+    localmotion_pytorch_failure_latch_physical_locked(
+        LOCALMOTION_STATUS_OUT_OF_MEMORY,
         bootstrapped->process_bytes,
         config->device_budget_bytes
     );
     pthread_mutex_unlock(&adapter.mutex);
-    return SHADOWSPILL_STATUS_OUT_OF_MEMORY;
+    return LOCALMOTION_STATUS_OUT_OF_MEMORY;
 }
 
 /* Everything the rest of the adapter reads, written under the lock, with the
    runtime published last so a reader that sees it sees all of it. */
-static ShadowSpillStatus publish(
-    const ShadowSpillPytorchAdapterConfig *config,
-    const ShadowSpillPytorchLoadedBackend *backend,
-    ShadowSpillPytorchLoadedLibrary *libraries,
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillBackendPhysicalMemory *baseline,
-    const ShadowSpillBackendPhysicalMemory *bootstrapped,
+static LocalMotionStatus publish(
+    const LocalMotionPytorchAdapterConfig *config,
+    const LocalMotionPytorchLoadedBackend *backend,
+    LocalMotionPytorchLoadedLibrary *libraries,
+    LocalMotionRuntime *runtime,
+    const LocalMotionBackendPhysicalMemory *baseline,
+    const LocalMotionBackendPhysicalMemory *bootstrapped,
     uint64_t pool_bytes
 ) {
     pthread_mutex_lock(&adapter.mutex);
     if (adapter.runtime != NULL) {
         pthread_mutex_unlock(&adapter.mutex);
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
     if (!process_exit_registered) {
-        if (on_exit(shadowspill_pytorch_process_exit, NULL) != 0) {
+        if (on_exit(localmotion_pytorch_process_exit, NULL) != 0) {
             pthread_mutex_unlock(&adapter.mutex);
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
         process_exit_registered = 1U;
     }
@@ -315,8 +315,8 @@ static ShadowSpillStatus publish(
     adapter.closed = 0U;
     adapter.device_ordinal = config->device_ordinal;
     adapter.allocator_pool_id = config->allocator_pool_id;
-    adapter.admission = (ShadowSpillPytorchPhysicalAdmission){
-        .abi_version = SHADOWSPILL_PYTORCH_ADAPTER_ABI_VERSION,
+    adapter.admission = (LocalMotionPytorchPhysicalAdmission){
+        .abi_version = LOCALMOTION_PYTORCH_ADAPTER_ABI_VERSION,
         .device_ordinal = config->device_ordinal,
         .device_budget_bytes = config->device_budget_bytes,
         .baseline_bytes = baseline->process_bytes,
@@ -344,7 +344,7 @@ static ShadowSpillStatus publish(
         ? bootstrapped->process_bytes - baseline->process_bytes - pool_bytes
         : 0U;
     adapter.physical_budget_sealed = 0U;
-    shadowspill_pytorch_failure_clear_locked(config->device_ordinal);
+    localmotion_pytorch_failure_clear_locked(config->device_ordinal);
     atomic_store_explicit(
         &adapter.published_device_ordinal,
         config->device_ordinal,
@@ -359,61 +359,61 @@ static ShadowSpillStatus publish(
         &adapter.published_runtime, runtime, memory_order_release
     );
     pthread_mutex_unlock(&adapter.mutex);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_pytorch_allocator_bootstrap(
-    const ShadowSpillPytorchAdapterConfig *config
+LocalMotionStatus localmotion_pytorch_allocator_bootstrap(
+    const LocalMotionPytorchAdapterConfig *config
 ) {
     if (!bootstrap_config_is_valid(config)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&adapter.mutex);
     const int bootstrapped_already = adapter.bootstrapped;
     pthread_mutex_unlock(&adapter.mutex);
     if (bootstrapped_already) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    ShadowSpillPytorchLoadedBackend backend = {0};
-    ShadowSpillStatus status = shadowspill_pytorch_backend_load(
+    LocalMotionPytorchLoadedBackend backend = {0};
+    LocalMotionStatus status = localmotion_pytorch_backend_load(
         config->backend_library, config->device_ordinal, &backend
     );
-    if (status != SHADOWSPILL_STATUS_OK) {
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
-    ShadowSpillPytorchLoadedLibrary *libraries = NULL;
-    status = shadowspill_pytorch_libraries_load(
+    LocalMotionPytorchLoadedLibrary *libraries = NULL;
+    status = localmotion_pytorch_libraries_load(
         config->libraries, config->library_count, &libraries
     );
-    if (status != SHADOWSPILL_STATUS_OK) {
-        shadowspill_pytorch_backend_unload(&backend);
+    if (status != LOCALMOTION_STATUS_OK) {
+        localmotion_pytorch_backend_unload(&backend);
         return status;
     }
-    ShadowSpillBackendPhysicalMemory baseline = {0};
-    ShadowSpillBackendPhysicalMemory bootstrapped = {0};
+    LocalMotionBackendPhysicalMemory baseline = {0};
+    LocalMotionBackendPhysicalMemory bootstrapped = {0};
     uint64_t pool_bytes = 0U;
-    ShadowSpillRuntime *runtime = NULL;
+    LocalMotionRuntime *runtime = NULL;
     status = create_runtime(
         config, &backend.table, libraries, &baseline, &pool_bytes, &runtime
     );
-    if (status == SHADOWSPILL_STATUS_OK) {
+    if (status == LOCALMOTION_STATUS_OK) {
         status = confirm_budget(config, &backend.table, &bootstrapped);
     }
-    if (status == SHADOWSPILL_STATUS_OK) {
+    if (status == LOCALMOTION_STATUS_OK) {
         status = publish(
             config, &backend, libraries, runtime, &baseline, &bootstrapped,
             pool_bytes
         );
     }
-    if (status != SHADOWSPILL_STATUS_OK) {
+    if (status != LOCALMOTION_STATUS_OK) {
         /* Reverse of the order above: the runtime's pools and lanes call into
            the libraries as they close, so those go last. */
         if (runtime != NULL) {
-            shadowspill_runtime_destroy(runtime);
+            localmotion_runtime_destroy(runtime);
         }
-        shadowspill_pytorch_libraries_unload(libraries, config->library_count);
+        localmotion_pytorch_libraries_unload(libraries, config->library_count);
         free(libraries);
-        shadowspill_pytorch_backend_unload(&backend);
+        localmotion_pytorch_backend_unload(&backend);
     }
     return status;
 }

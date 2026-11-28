@@ -5,40 +5,40 @@ Reports of planned work, what a traced run measured, and the errors the
 phases raise. A failure in a live runtime raises `RuntimeExecutionError`
 instead.
 
-.. autofunction:: shadowspill.write_report
+.. autofunction:: localmotion.write_report
 
-.. autoclass:: shadowspill.diagnostics.StepDiagnostics
+.. autoclass:: localmotion.diagnostics.StepDiagnostics
 
-.. autoclass:: shadowspill.diagnostics.StepTimingSummary
+.. autoclass:: localmotion.diagnostics.StepTimingSummary
 
-.. autoclass:: shadowspill.diagnostics.Timelines
+.. autoclass:: localmotion.diagnostics.Timelines
 
-.. autoexception:: shadowspill.errors.PlanningError
+.. autoexception:: localmotion.errors.PlanningError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.CaptureError
+.. autoexception:: localmotion.errors.CaptureError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.TaskPhaseError
+.. autoexception:: localmotion.errors.TaskPhaseError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.CompilationError
+.. autoexception:: localmotion.errors.CompilationError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.ProfilingError
+.. autoexception:: localmotion.errors.ProfilingError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.AdmissionError
+.. autoexception:: localmotion.errors.AdmissionError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.PlanInfeasibleError
+.. autoexception:: localmotion.errors.PlanInfeasibleError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.PlanSearchExhaustedError
+.. autoexception:: localmotion.errors.PlanSearchExhaustedError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.ObjectiveError
+.. autoexception:: localmotion.errors.ObjectiveError
    :show-inheritance:
 
-.. autoexception:: shadowspill.errors.InputGuardError
+.. autoexception:: localmotion.errors.InputGuardError
    :show-inheritance:

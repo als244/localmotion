@@ -4,7 +4,7 @@ import io
 
 from engine_tests.server.test_jobs import until
 from engine_tests.server.test_training_client import records, runtime
-from shadowspill_client.display import CommandTable
+from localmotion_client.display import CommandTable
 
 
 def test_http_whole_split_optimizer_and_forward_share_one_command_table(tmp_path):

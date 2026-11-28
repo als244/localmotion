@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import ctypes
 
-from shadowspill.runtime.abi import ObjectBinding
-from shadowspill.runtime.bootstrap import (
+from localmotion.runtime.abi import ObjectBinding
+from localmotion.runtime.bootstrap import (
     PoolBootstrap,
     RouteBootstrap,
 )
@@ -50,7 +50,7 @@ def begin_task(
     bindings = ctypes.POINTER(ObjectBinding)()
     count = ctypes.c_uint32()
     status = int(
-        library.shadowspill_pytorch_before_task_handle(
+        library.localmotion_pytorch_before_task_handle(
             task_handle,
             stream_address,
             ctypes.byref(bindings),

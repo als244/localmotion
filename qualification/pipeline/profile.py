@@ -6,14 +6,14 @@ from pathlib import Path
 
 from mlops.dispatch import deterministic_kernels
 
+from localmotion import Program, apply_profiles, measure_communication, measure_program
+from localmotion.orchestration.profiling import profiling_options
 from qualification.spill import resolve
-from shadowspill import Program, apply_profiles, measure_communication, measure_program
-from shadowspill.orchestration.profiling import profiling_options
 
 
 def run(directory: Path) -> None:
     settings = json.loads((directory / "settings.json").read_text())
-    program = Program.load(directory / "program.ssp")
+    program = Program.load(directory / "program.lmp")
     timing = {"options": profiling_options(settings)}
     with deterministic_kernels(settings.get("deterministic", False)):
         profiles = measure_program(
@@ -21,10 +21,10 @@ def run(directory: Path) -> None:
             external_headroom_bytes=settings.get("external_headroom_bytes", 512 << 20),
             **timing,
         )
-    profiles.save(directory / "profiles.ssp")
-    apply_profiles(program, profiles).save(directory / "profiled.ssp")
+    profiles.save(directory / "profiles.lmp")
+    apply_profiles(program, profiles).save(directory / "profiled.lmp")
     measure_communication(spill=resolve(settings), **timing).save(
-        directory / "communication.ssp"
+        directory / "communication.lmp"
     )
 
 

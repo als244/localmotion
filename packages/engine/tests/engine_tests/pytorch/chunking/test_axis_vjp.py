@@ -4,12 +4,12 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.chunking import AxisChunks
-from shadowspill.pytorch.chunking.executable import ChunkedExecutable
-from shadowspill.pytorch.chunking.geometry import ChunkAxis
-from shadowspill.pytorch.chunking.transform import chunk_artifact
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.chunking import AxisChunks
+from localmotion.pytorch.chunking.executable import ChunkedExecutable
+from localmotion.pytorch.chunking.geometry import ChunkAxis
+from localmotion.pytorch.chunking.transform import chunk_artifact
 
 
 def executable(artifact):

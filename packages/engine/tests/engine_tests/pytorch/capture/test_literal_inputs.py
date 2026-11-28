@@ -5,8 +5,8 @@ from torch import nn
 from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.export.graph_signature import InputKind
 
-from shadowspill.pytorch.capture.export import capture_forward
-from shadowspill.pytorch.capture.inputs import flat_runtime_arguments
+from localmotion.pytorch.capture.export import capture_forward
+from localmotion.pytorch.capture.inputs import flat_runtime_arguments
 
 
 class Literal(nn.Module):

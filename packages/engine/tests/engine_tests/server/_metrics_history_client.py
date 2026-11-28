@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from tempfile import mkdtemp
 
-from shadowspill_client import SSH, ServiceClient
+from localmotion_client import SSH, ServiceClient
 
 
 class Block(importlib.abc.MetaPathFinder):
@@ -15,8 +15,8 @@ class Block(importlib.abc.MetaPathFinder):
         if fullname.split(".")[0] in {
             "torch",
             "triton",
-            "shadowspill",
-            "shadowspill_workloads",
+            "localmotion",
+            "localmotion_workloads",
         }:
             raise AssertionError("framework import in metrics client: " + fullname)
 
@@ -83,7 +83,7 @@ with ServiceClient(
         first, rows = read_records(service)
         assert rows.count(annotation) == 1
     destination = (
-        Path(mkdtemp(prefix="shadowspill-retained-metrics-")) / "metrics.jsonl"
+        Path(mkdtemp(prefix="localmotion-retained-metrics-")) / "metrics.jsonl"
     )
     training.metrics.export_jsonl(destination, through=first.through, limit=2).result(
         30
@@ -143,7 +143,7 @@ with ServiceClient(
 assert again._memory.used == again._work.pending.used == (0, 0)
 assert not any(
     name in sys.modules
-    for name in ("torch", "triton", "shadowspill", "shadowspill_workloads")
+    for name in ("torch", "triton", "localmotion", "localmotion_workloads")
 )
 print(
     json.dumps(

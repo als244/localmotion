@@ -2,21 +2,21 @@
 #include "../../tasks/internal.h"
 #include <c10/cuda/CUDAStream.h>
 
-namespace shadowspill_pytorch_storage {
+namespace localmotion_pytorch_storage {
 
 void wait_task_allocations(int64_t task_handle, int64_t device_ordinal) {
   TORCH_CHECK(task_handle > 0, "task handle must be positive");
   TORCH_CHECK(device_ordinal >= 0, "device ordinal must be nonnegative");
   const c10::cuda::CUDAStream stream =
       c10::cuda::getCurrentCUDAStream(static_cast<c10::DeviceIndex>(device_ordinal));
-  const ShadowSpillStatus status =
-      shadowspill_pytorch_wait_task_allocations(
+  const LocalMotionStatus status =
+      localmotion_pytorch_wait_task_allocations(
           static_cast<uintptr_t>(task_handle),
           reinterpret_cast<uintptr_t>(stream.stream()));
   TORCH_CHECK(
-      status == SHADOWSPILL_STATUS_OK,
+      status == LOCALMOTION_STATUS_OK,
       "task allocation dependency wait failed: ",
-      shadowspill_status_string(status));
+      localmotion_status_string(status));
 }
 
 // Open one task boundary with the runtime. The stream comes from the ordinal
@@ -25,27 +25,27 @@ void wait_task_allocations(int64_t task_handle, int64_t device_ordinal) {
 void acquire_task_boundary(
     int64_t task_handle,
     int64_t device_ordinal,
-    const ShadowSpillObjectBinding** bindings,
+    const LocalMotionObjectBinding** bindings,
     uint32_t* binding_count
 ) {
   TORCH_CHECK(task_handle > 0, "task handle must be positive");
   TORCH_CHECK(device_ordinal >= 0, "device ordinal must be nonnegative");
   const c10::cuda::CUDAStream stream =
       c10::cuda::getCurrentCUDAStream(static_cast<c10::DeviceIndex>(device_ordinal));
-  const ShadowSpillStatus status =
-      shadowspill_pytorch_before_task_handle(
+  const LocalMotionStatus status =
+      localmotion_pytorch_before_task_handle(
           static_cast<uintptr_t>(task_handle),
           reinterpret_cast<uintptr_t>(stream.stream()),
           bindings,
           binding_count);
   TORCH_CHECK(
-      status == SHADOWSPILL_STATUS_OK,
+      status == LOCALMOTION_STATUS_OK,
       "task acquisition failed: ",
-      shadowspill_status_string(status));
+      localmotion_status_string(status));
 }
 
 void before_task_boundary(int64_t task_handle, int64_t device_ordinal) {
-  const ShadowSpillObjectBinding* bindings = nullptr;
+  const LocalMotionObjectBinding* bindings = nullptr;
   uint32_t binding_count = 0U;
   acquire_task_boundary(task_handle, device_ordinal, &bindings, &binding_count);
   TORCH_CHECK(
@@ -68,7 +68,7 @@ void before_task_storages(
         "task acquisition tensor is on the wrong CUDA device");
   }
 
-  const ShadowSpillObjectBinding* bindings = nullptr;
+  const LocalMotionObjectBinding* bindings = nullptr;
   uint32_t binding_count = 0U;
   acquire_task_boundary(task_handle, device_ordinal, &bindings, &binding_count);
   TORCH_CHECK(
@@ -80,13 +80,13 @@ void before_task_storages(
     bool active = true;
     ~TaskScopeGuard() {
       if (active) {
-        (void)shadowspill_pytorch_abort_task_handle(task_handle);
+        (void)localmotion_pytorch_abort_task_handle(task_handle);
       }
     }
   } scope_guard{static_cast<uintptr_t>(task_handle)};
   for (const auto index : c10::irange(count)) {
     const at::Tensor& tensor = tensors[index];
-    const ShadowSpillObjectBinding& binding = bindings[index];
+    const LocalMotionObjectBinding& binding = bindings[index];
     const uint64_t target_address = static_cast<uint64_t>(
         reinterpret_cast<uintptr_t>(binding.pointer));
     TORCH_CHECK(target_address != 0U, "task acquired a null device address");
@@ -114,11 +114,11 @@ void before_task_storages(
   scope_guard.active = false;
 }
 
-}  // namespace shadowspill_pytorch_storage
+}  // namespace localmotion_pytorch_storage
 
-using namespace shadowspill_pytorch_storage;
+using namespace localmotion_pytorch_storage;
 
-TORCH_LIBRARY_FRAGMENT(shadowspill, library) {
+TORCH_LIBRARY_FRAGMENT(localmotion, library) {
   library.def(
       "_before_task_storages(Tensor(a!)[] tensors, int task_handle, "
       "int device_ordinal) -> ()");
@@ -131,6 +131,6 @@ TORCH_LIBRARY_FRAGMENT(shadowspill, library) {
       TORCH_FN(before_task_boundary));
 }
 
-TORCH_LIBRARY_IMPL(shadowspill, CUDA, library) {
+TORCH_LIBRARY_IMPL(localmotion, CUDA, library) {
   library.impl("_before_task_storages", TORCH_FN(before_task_storages));
 }

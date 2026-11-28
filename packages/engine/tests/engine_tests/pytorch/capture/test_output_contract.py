@@ -6,18 +6,18 @@ import torch.nn as nn
 from torch.fx.experimental.proxy_tensor import make_fx
 from torch.utils._pytree import tree_flatten
 
-from shadowspill.pytorch.capture.storage import (
+from localmotion.pytorch.capture.storage import (
     ExplicitMutation,
     StorageRootKind,
     TaskStorageContract,
     capture_task_storage_contract,
 )
 
-_custom_definitions = torch.library.Library("shadowspill_contract_test", "DEF")
+_custom_definitions = torch.library.Library("localmotion_contract_test", "DEF")
 _custom_definitions.define("alias(Tensor(a) value) -> Tensor(a)")
 _custom_definitions.define("alias_list(Tensor(a) value) -> Tensor(a)[]")
 _custom_definitions.define("mutate(Tensor(a!) value) -> Tensor(a!)")
-_custom_implementations = torch.library.Library("shadowspill_contract_test", "IMPL")
+_custom_implementations = torch.library.Library("localmotion_contract_test", "IMPL")
 _custom_implementations.impl(
     "alias", lambda value: value[1:], "CompositeExplicitAutograd"
 )
@@ -241,7 +241,7 @@ def test_contract_deserialization_rejects_modified_contents() -> None:
 
 def test_registered_custom_alias_schema_controls_semantic_root() -> None:
     def function(value: torch.Tensor) -> torch.Tensor:
-        return torch.ops.shadowspill_contract_test.alias(value)
+        return torch.ops.localmotion_contract_test.alias(value)
 
     value = torch.randn(8)
     contract = capture_task_storage_contract(make_fx(function)(value), (value,))
@@ -252,7 +252,7 @@ def test_registered_custom_alias_schema_controls_semantic_root() -> None:
 
 def test_list_valued_alias_schema_controls_every_element_root() -> None:
     def function(value: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        pieces = torch.ops.shadowspill_contract_test.alias_list(value)
+        pieces = torch.ops.localmotion_contract_test.alias_list(value)
         return pieces[0], pieces[1]
 
     value = torch.randn(8)
@@ -279,7 +279,7 @@ def test_split_elements_alias_the_input_root() -> None:
 
 def test_registered_custom_mutation_schema_controls_semantic_write() -> None:
     def function(value: torch.Tensor) -> torch.Tensor:
-        return torch.ops.shadowspill_contract_test.mutate(value)
+        return torch.ops.localmotion_contract_test.mutate(value)
 
     value = torch.randn(8)
     contract = capture_task_storage_contract(make_fx(function)(value), (value,))
@@ -292,7 +292,7 @@ def test_registered_custom_mutation_schema_controls_semantic_write() -> None:
 def test_semantic_extraction_has_no_compiler_profiler_or_allocator_dependency() -> None:
     import inspect
 
-    import shadowspill.pytorch.capture.storage as module
+    import localmotion.pytorch.capture.storage as module
 
     source = inspect.getsource(module)
     assert "torch._inductor" not in source

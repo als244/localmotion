@@ -12,8 +12,8 @@ from dataclasses import fields
 
 import pytest
 
-from shadowspill.diagnostics.collection.summary import _idle_composition
-from shadowspill.diagnostics.step import TaskRecord
+from localmotion.diagnostics.collection.summary import _idle_composition
+from localmotion.diagnostics.step import TaskRecord
 
 
 def _task(

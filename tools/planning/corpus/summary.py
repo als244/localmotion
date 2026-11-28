@@ -9,7 +9,7 @@ from .journal import load_case_status
 from .matrix import ProgramRequest
 from .paths import CollectionPaths
 
-_SUMMARY_SCHEMA = "shadowspill.program_corpus_collection.summary/v1"
+_SUMMARY_SCHEMA = "localmotion.program_corpus_collection.summary/v1"
 
 
 def write_summary(

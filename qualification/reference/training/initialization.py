@@ -4,9 +4,9 @@ from contextlib import ExitStack, contextmanager
 
 import torch
 
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.pytorch.initialization import reset_parameters
 from qualification.reference.training import config
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.pytorch.initialization import reset_parameters
 
 
 @contextmanager

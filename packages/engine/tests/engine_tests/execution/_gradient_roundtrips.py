@@ -2,7 +2,7 @@
 
 import torch
 
-from shadowspill.ir import (
+from localmotion.ir import (
     MemoryAction,
     MemoryActionKind,
     MutationSpec,
@@ -10,12 +10,12 @@ from shadowspill.ir import (
     ResourceSpec,
     TaskSpec,
 )
-from shadowspill.pytorch.runtime_adapter.boundaries import (
+from localmotion.pytorch.runtime_adapter.boundaries import (
     after_task_and_update,
     before_task_and_acquire,
 )
-from shadowspill.runtime.plan.admission import admit_task, clear_tasks
-from shadowspill.runtime.plan.bridge import abort_task
+from localmotion.runtime.plan.admission import admit_task, clear_tasks
+from localmotion.runtime.plan.bridge import abort_task
 
 
 def roundtrips(state, groups):

@@ -7,10 +7,10 @@ from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.export.graph_signature import InputKind
 
 from engine_tests.integration.pytorch.training_oracle import ObjectivePairExecutor
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch import ObjectiveResult
-from shadowspill.pytorch.capture.fake import fake_device_inputs, fake_device_model
-from shadowspill.pytorch.capture.objective import TrainingCapture, capture_training
+from localmotion.errors import CaptureError
+from localmotion.pytorch import ObjectiveResult
+from localmotion.pytorch.capture.fake import fake_device_inputs, fake_device_model
+from localmotion.pytorch.capture.objective import TrainingCapture, capture_training
 
 
 class _Model(nn.Module):

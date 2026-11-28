@@ -6,10 +6,10 @@ import pytest
 import torch
 
 from engine_tests.training.test_preparation_templates import inventory
-from shadowspill.diagnostics.progress import Progress
-from shadowspill.training.preparation.capture.failures import PreparationFailure
-from shadowspill.training.preparation.phases.artifacts import attempt
-from shadowspill.training.preparation.phases.progress import (
+from localmotion.diagnostics.progress import Progress
+from localmotion.training.preparation.capture.failures import PreparationFailure
+from localmotion.training.preparation.phases.artifacts import attempt
+from localmotion.training.preparation.phases.progress import (
     candidate_title,
     describe_candidate,
 )
@@ -41,7 +41,7 @@ def test_attempt_returns_rejection_and_keeps_the_failure_record(tmp_path):
         raise torch.cuda.OutOfMemoryError("test head workspace")
 
     assert not attempt(tmp_path, key, "build", exhausted, workers)
-    path = tmp_path / "failures" / f"{key}.ssp"
+    path = tmp_path / "failures" / f"{key}.lmp"
     failure = PreparationFailure.load(path)
     assert "test head workspace" in failure.reason
     assert attempt(tmp_path, key, "build", lambda: None, workers)

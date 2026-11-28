@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.profiling.timing import collect_timing_samples, condition_task
-from shadowspill.task.profiling import ProfilingOptions, TimingWindow
+from localmotion.profiling.timing import collect_timing_samples, condition_task
+from localmotion.task.profiling import ProfilingOptions, TimingWindow
 
 
 class Clock:
@@ -221,8 +221,8 @@ def test_policy_refuses_conflicting_count_bounds_and_round_trips():
 
 
 def test_public_options_and_duration_shortcuts_have_one_effective_policy():
-    from shadowspill import ProfilingOptions as PublicOptions
-    from shadowspill.task.profiling import resolve_options
+    from localmotion import ProfilingOptions as PublicOptions
+    from localmotion.task.profiling import resolve_options
 
     assert PublicOptions is ProfilingOptions
     options = ProfilingOptions(conditioning_seconds=0.01, maximum_samples=9)

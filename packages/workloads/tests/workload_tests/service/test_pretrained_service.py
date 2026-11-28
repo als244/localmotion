@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 import torch
 
-from shadowspill_client import Model
-from shadowspill_workloads.models.llama3.config import Config
-from shadowspill_workloads.models.llama3.implementations.pytorch import (
+from localmotion_client import Model
+from localmotion_workloads.models.llama3.config import Config
+from localmotion_workloads.models.llama3.implementations.pytorch import (
     Model as Reference,
 )
 from workload_tests.initialization._hub_server import serve_hub

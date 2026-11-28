@@ -13,21 +13,21 @@ from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
-from shadowspill.server.checkpoints import publish_checkpoint
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill.server.startup import creation as local_creation
-from shadowspill.server.startup import initialization
-from shadowspill.server.startup.checkpoint import (
+from localmotion.server.checkpoints import publish_checkpoint
+from localmotion.server.records.requests import RunIdentity
+from localmotion.server.startup import creation as local_creation
+from localmotion.server.startup import initialization
+from localmotion.server.startup.checkpoint import (
     CheckpointResolver,
     validate_resume_optimizer,
 )
-from shadowspill.server.startup.records import CreationRecord
-from shadowspill.training.worker import runtime
-from shadowspill_client import ServiceClient, Weights
-from shadowspill_client.creation import CreationError
-from shadowspill_client.protocol.checkpoints import CheckpointConversion, SaveInfo
-from shadowspill_client.protocol.creation import TrainingCreation
-from shadowspill_client.protocol.plans import summary_id
+from localmotion.server.startup.records import CreationRecord
+from localmotion.training.worker import runtime
+from localmotion_client import ServiceClient, Weights
+from localmotion_client.creation import CreationError
+from localmotion_client.protocol.checkpoints import CheckpointConversion, SaveInfo
+from localmotion_client.protocol.creation import TrainingCreation
+from localmotion_client.protocol.plans import summary_id
 
 
 def checkpoint(ctx):
@@ -77,7 +77,7 @@ def test_native_resume_reads_checkpoint_defaults_without_a_generated_plan_summar
         ):
             plans = service.artifact(ctx.saved)
             if reupload:
-                path = plans.download(tmp_path / "saved-plan.ssp").result(5)
+                path = plans.download(tmp_path / "saved-plan.lmp").result(5)
                 plans = service.artifacts.upload(path).result(5)
                 assert plans.reference.id != ctx.saved.id
                 with ctx.service.artifacts("owner") as artifacts:
@@ -202,7 +202,7 @@ def test_failed_checkpoint_delivery_never_publishes_initialized_lineage(
     with configured(tmp_path, monkeypatch, saved=True) as ctx:
         source = checkpoint(ctx)
         with ctx.service.artifacts("owner") as artifacts:
-            from shadowspill_client.protocol.codec import decode
+            from localmotion_client.protocol.codec import decode
 
             with artifacts.open(source) as stream:
                 manifest = decode(stream.read())

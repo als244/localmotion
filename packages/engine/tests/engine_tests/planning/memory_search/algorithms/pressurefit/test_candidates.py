@@ -9,15 +9,15 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_initial,
     training_chain_program,
 )
-from shadowspill.libraries import shadowspill_library_path
-from shadowspill.planning.memory_search import GenericPlanningOptions, pressurefit
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.libraries import localmotion_library_path
+from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
 
 pytestmark = pytest.mark.skipif(
-    shadowspill_library_path() is None,
+    localmotion_library_path() is None,
     reason="the library is not installed",
 )
 
@@ -26,7 +26,7 @@ def test_pressurefit_fails_closed_without_the_library(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     implementation = importlib.import_module(
-        "shadowspill.planning.memory_search.algorithms.pressurefit"
+        "localmotion.planning.memory_search.algorithms.pressurefit"
     )
 
     def missing_library() -> None:

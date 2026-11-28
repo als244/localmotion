@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.errors import AdmissionError
-from shadowspill.execution.distributed.checks import check_external_budget
-from shadowspill.runtime.abi import PhysicalMemory
+from localmotion.errors import AdmissionError
+from localmotion.execution.distributed.checks import check_external_budget
+from localmotion.runtime.abi import PhysicalMemory
 
 
 @pytest.mark.parametrize("available", [True, False])
@@ -20,8 +20,8 @@ def test_overbudget_check_reports_memory_without_masking_failure(available):
     runtime = SimpleNamespace(
         _installed=SimpleNamespace(
             library=SimpleNamespace(
-                shadowspill_pytorch_check_physical_budget=lambda: 43,
-                shadowspill_pytorch_physical_memory=physical,
+                localmotion_pytorch_check_physical_budget=lambda: 43,
+                localmotion_pytorch_physical_memory=physical,
             ),
             admission=SimpleNamespace(
                 baseline_bytes=100,
@@ -44,7 +44,7 @@ def test_overbudget_check_reports_memory_without_masking_failure(available):
 def test_within_budget_does_not_query_extra_memory():
     runtime = SimpleNamespace(
         _installed=SimpleNamespace(
-            library=SimpleNamespace(shadowspill_pytorch_check_physical_budget=lambda: 0)
+            library=SimpleNamespace(localmotion_pytorch_check_physical_budget=lambda: 0)
         )
     )
     check_external_budget(runtime)
@@ -57,10 +57,10 @@ def test_a_worker_reports_overruns_unless_told_to_reject(
 ):
     import torch
 
-    from shadowspill import PoolMemoryProfile
-    from shadowspill.execution import setup
-    from shadowspill.memory import PinnedHostPool
-    from shadowspill.profiling import pool_identity
+    from localmotion import PoolMemoryProfile
+    from localmotion.execution import setup
+    from localmotion.memory import PinnedHostPool
+    from localmotion.profiling import pool_identity
 
     seen, spill_sizes = [], []
 

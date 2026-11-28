@@ -6,8 +6,8 @@ from itertools import pairwise
 import pytest
 import torch
 
-from shadowspill.checkpoint.initialization import fill_generated
-from shadowspill.execution.tensors import TensorChunk
+from localmotion.checkpoint.initialization import fill_generated
+from localmotion.execution.tensors import TensorChunk
 
 
 @pytest.mark.parametrize("source_dtype", [torch.float32, torch.bfloat16])

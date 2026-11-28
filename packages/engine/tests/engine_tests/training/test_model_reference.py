@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.training.components import ModelReferenceComponent
-from shadowspill_client import Model, Weights
+from localmotion.training.components import ModelReferenceComponent
+from localmotion_client import Model, Weights
 
 
 def resolver(field, values):

@@ -9,7 +9,7 @@ models. For a first training run, start with the [text example](../../examples/c
 ## Start the server
 
 [Start the service](../../../README.md#start-the-service) on the training host.
-Use the same `SHADOWSPILL_TOKEN` on the server and client. The
+Use the same `LOCALMOTION_TOKEN` on the server and client. The
 [connection reference](service-client.md#connection-and-setup) covers allocation
 and extension-package settings.
 
@@ -26,7 +26,7 @@ client; the runtime section below has no build or worker initialization code.
 ```python
 import numpy as np
 
-from shadowspill_client import (
+from localmotion_client import (
     SSH, BatchConfig, BuildCandidates, Datum, Memory, Model, Objective,
     Optimizer, PlanningOptions, Preparation, ServiceClient, Weights,
 )

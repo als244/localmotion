@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PYTHON_ROOT = ROOT / "packages" / "engine" / "src" / "shadowspill"
+PYTHON_ROOT = ROOT / "packages" / "engine" / "src" / "localmotion"
 C_ROOT = ROOT / "packages" / "engine" / "csrc"
 
 
@@ -31,7 +31,7 @@ def test_production_does_not_import_reference_implementations() -> None:
         path.relative_to(ROOT)
         for path in PYTHON_ROOT.rglob("*.py")
         if re.search(
-            r"(?:from|import)\s+(?:reference|shadowspill\.reference)(?:\.|\s|$)",
+            r"(?:from|import)\s+(?:reference|localmotion\.reference)(?:\.|\s|$)",
             path.read_text(encoding="utf-8"),
         )
     ]
@@ -42,7 +42,7 @@ def test_avoided_vocabulary_stays_out_of_production_sources() -> None:
     """The words docs/development/naming.md tells us not to use."""
     avoided = re.compile(r"\bnative\b", re.IGNORECASE)
     # "native" is PyTorch's actual allocator backend, observed during the GPU
-    # profiling phase; it must not become a synonym for ShadowSpill's C library.
+    # profiling phase; it must not become a synonym for LocalMotion's C library.
     allocator_sources = (
         PYTHON_ROOT / "profiling",
         PYTHON_ROOT / "communication",
@@ -73,7 +73,7 @@ def test_neutral_runtime_calls_go_through_the_configured_library() -> None:
         for path in (PYTHON_ROOT / "pytorch").rglob("*.py")
         for number, line in enumerate(path.read_text().splitlines(), start=1)
         for match in re.findall(
-            r"_installed\.library\.(shadowspill_(?!pytorch_)\w+)", line
+            r"_installed\.library\.(localmotion_(?!pytorch_)\w+)", line
         )
     ]
     assert offenders == []
@@ -99,18 +99,18 @@ def test_frontend_vocabulary_stays_out_of_the_c_sources() -> None:
 
 def test_removed_compatibility_names_do_not_return() -> None:
     forbidden = (
-        "shadowspill_before_task(",
-        "shadowspill_after_task(",
-        "shadowspill_abort_task(",
-        "shadowspill_pytorch_before_task(",
-        "shadowspill_pytorch_after_task(",
-        "shadowspill_pytorch_abort_task(",
-        "shadowspill_pytorch_allocator_wait_idle(",
-        "shadowspill_pytorch_calibrate_transfer_capabilities(",
-        "shadowspill_pytorch_transfer_profiles(",
-        "shadowspill_pytorch_validate_task_replacement_binding(",
-        "shadowspill_pytorch_register_object(",
-        "shadowspill_pytorch_register_placeholder_object(",
+        "localmotion_before_task(",
+        "localmotion_after_task(",
+        "localmotion_abort_task(",
+        "localmotion_pytorch_before_task(",
+        "localmotion_pytorch_after_task(",
+        "localmotion_pytorch_abort_task(",
+        "localmotion_pytorch_allocator_wait_idle(",
+        "localmotion_pytorch_calibrate_transfer_capabilities(",
+        "localmotion_pytorch_transfer_profiles(",
+        "localmotion_pytorch_validate_task_replacement_binding(",
+        "localmotion_pytorch_register_object(",
+        "localmotion_pytorch_register_placeholder_object(",
         "resize_spill_pool",
         "relocate_model_state",
         "externalize_model_state",
@@ -139,6 +139,6 @@ def test_worker_hot_loop_has_no_sleeping_wait_primitive() -> None:
     assert offenders == []
 
 
-def test_only_shadowspill_is_installed_from_the_source_tree() -> None:
+def test_only_localmotion_is_installed_from_the_source_tree() -> None:
     project = (ROOT / "packages/engine/pyproject.toml").read_text(encoding="utf-8")
-    assert 'wheel.packages = ["src/shadowspill"]' in project
+    assert 'wheel.packages = ["src/localmotion"]' in project

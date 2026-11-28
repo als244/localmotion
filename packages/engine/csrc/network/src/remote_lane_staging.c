@@ -37,7 +37,7 @@
  */
 
 int remote_lane_stage_create(RemoteLane *lane) {
-    const ShadowSpillBackend *const backend = lane->base.backend;
+    const LocalMotionBackend *const backend = lane->base.backend;
     lane->ring_bytes = lane->tuning.chunk_bytes * lane->tuning.ring_slots;
     lane->ring = mmap(
         NULL, (size_t)lane->ring_bytes, PROT_READ | PROT_WRITE,
@@ -56,13 +56,13 @@ int remote_lane_stage_create(RemoteLane *lane) {
     }
     /* Host memory, so the region registers it plainly; NULL backend says so.
        The region keeps the registration for its own life. */
-    lane->ring_registration = shadowspill_remote_region_register_local(
+    lane->ring_registration = localmotion_remote_region_register_local(
         lane->region, NULL, lane->ring, lane->ring_bytes
     );
     if (lane->ring_registration == NULL) {
         fprintf(
             stderr,
-            "shadowspill network: the NIC would not register the staging "
+            "localmotion network: the NIC would not register the staging "
             "ring, %llu bytes\n",
             (unsigned long long)lane->ring_bytes
         );
@@ -101,8 +101,8 @@ void *remote_lane_stage_slot(const RemoteLane *lane, uint64_t chunk) {
  * and both then store the device's word for the piece.
  */
 int remote_lane_stage_enqueue(RemoteLane *lane, const Work *plan) {
-    const ShadowSpillBackend *const backend = lane->base.backend;
-    const ShadowSpillBackendStream stream = lane->base.stream;
+    const LocalMotionBackend *const backend = lane->base.backend;
+    const LocalMotionBackendStream stream = lane->base.stream;
     const uint64_t chunk_bytes = lane->tuning.chunk_bytes;
     const uint32_t slots = lane->tuning.ring_slots;
     for (uint32_t index = 0U; index < plan->chunks; ++index) {

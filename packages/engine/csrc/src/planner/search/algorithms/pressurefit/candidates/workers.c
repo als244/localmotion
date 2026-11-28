@@ -13,7 +13,7 @@ static uint32_t problem_of_task(
         }
     }
     *candidate = 0U;
-    return SHADOWSPILL_PLANNER_NO_INDEX;
+    return LOCALMOTION_PLANNER_NO_INDEX;
 }
 
 /* Give this worker a workspace sized for `index`, reusing the one it has when
@@ -22,11 +22,11 @@ static int worker_workspace_for(SearchWorker *worker, uint32_t index) {
     if (worker->workspace_problem == index) {
         return 0;
     }
-    if (worker->workspace_problem != SHADOWSPILL_PLANNER_NO_INDEX) {
-        shadowspill_candidate_candidate_workspace_destroy(&worker->workspace);
-        worker->workspace_problem = SHADOWSPILL_PLANNER_NO_INDEX;
+    if (worker->workspace_problem != LOCALMOTION_PLANNER_NO_INDEX) {
+        localmotion_candidate_candidate_workspace_destroy(&worker->workspace);
+        worker->workspace_problem = LOCALMOTION_PLANNER_NO_INDEX;
     }
-    if (shadowspill_candidate_candidate_workspace_create(
+    if (localmotion_candidate_candidate_workspace_create(
             worker->search->problems[index].problem, &worker->workspace
         ) != 0) {
         return -1;
@@ -45,20 +45,20 @@ static int offer_problem_winner(
     SearchedProblem *problem,
     uint32_t candidate,
     uint64_t makespan_ns,
-    const ShadowSpillScheduleStorage *schedule
+    const LocalMotionScheduleStorage *schedule
 ) {
     while (atomic_flag_test_and_set_explicit(&problem->guard, memory_order_acquire)) {
         /* Held only for a schedule copy, and taken only by a worker that has
          * already beaten the record, so spinning beats descheduling. */
-        shadowspill_thread_yield();
+        localmotion_thread_yield();
     }
     int failed = 0;
-    if (problem->selected_candidate == SHADOWSPILL_PLANNER_NO_INDEX ||
+    if (problem->selected_candidate == LOCALMOTION_PLANNER_NO_INDEX ||
         makespan_ns < problem->selected_makespan_ns ||
         (makespan_ns == problem->selected_makespan_ns &&
          problem->selected_candidate != INCUMBENT_CANDIDATE &&
          candidate < problem->selected_candidate)) {
-        failed = shadowspill_schedule_storage_copy(
+        failed = localmotion_schedule_storage_copy(
             &problem->selected, schedule
         ) != 0;
         if (!failed) {
@@ -76,19 +76,19 @@ static int offer_problem_winner(
  * that failed internally does not: it ends the whole search, and there is
  * no candidate left to describe. */
 static void finish_task(
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic,
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic,
     const ProgramSearch *search,
     CandidateWorkspace *workspace,
-    ShadowSpillPressureFitWorkDiagnostics before,
+    LocalMotionPressureFitWorkDiagnostics before,
     uint64_t started
 ) {
-    diagnostic->work = shadowspill_candidate_work_delta(shadowspill_candidate_workspace_work(workspace), before);
-    shadowspill_candidate_section_close_total(&diagnostic->work.sections, started);
+    diagnostic->work = localmotion_candidate_work_delta(localmotion_candidate_workspace_work(workspace), before);
+    localmotion_candidate_section_close_total(&diagnostic->work.sections, started);
     /* Both ends are stamped here, at the end, because evaluating a candidate
      * initializes the diagnostic again and would erase a start written
      * before it. */
     diagnostic->started_ns = started - search->origin_ns;
-    diagnostic->finished_ns = shadowspill_monotonic_ns() - search->origin_ns;
+    diagnostic->finished_ns = localmotion_monotonic_ns() - search->origin_ns;
 }
 
 /* Evaluate one candidate. Returns -1 only for an internal failure; a
@@ -97,7 +97,7 @@ static int worker_evaluate_task(SearchWorker *worker, uint32_t task) {
     ProgramSearch *search = worker->search;
     uint32_t candidate = 0U;
     const uint32_t index = problem_of_task(search, task, &candidate);
-    if (index == SHADOWSPILL_PLANNER_NO_INDEX) {
+    if (index == LOCALMOTION_PLANNER_NO_INDEX) {
         return -1;
     }
     if (worker_workspace_for(worker, index) != 0) {
@@ -105,21 +105,21 @@ static int worker_evaluate_task(SearchWorker *worker, uint32_t task) {
     }
     SearchedProblem *problem = &search->problems[index];
     CandidateWorkspace *workspace = &worker->workspace;
-    const ShadowSpillPressureFitOptions *options = search->options;
+    const LocalMotionPressureFitOptions *options = search->options;
     const uint32_t rules = options->fetch_rule_count;
     const uint8_t rule = options->fetch_rules[candidate % rules];
     const uint8_t strategy = options->residency_strategies[candidate / rules];
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic =
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic =
         &problem->result->candidates[candidate];
-    shadowspill_candidate_initialize_diagnostic(diagnostic, strategy, rule);
+    localmotion_candidate_initialize_diagnostic(diagnostic, strategy, rule);
 
     /* Everything from here on is this candidate's, the base reduction
      * included: it is work a worker does for this task and nobody else's. */
-    const ShadowSpillPressureFitWorkDiagnostics before = shadowspill_candidate_workspace_work(workspace);
-    const uint64_t started = shadowspill_monotonic_ns();
+    const LocalMotionPressureFitWorkDiagnostics before = localmotion_candidate_workspace_work(workspace);
+    const uint64_t started = localmotion_monotonic_ns();
 
     if (options->trace_directory != NULL) {
-        workspace->trace = shadowspill_candidate_trace_open(
+        workspace->trace = localmotion_candidate_trace_open(
             options->trace_directory, index, strategy, rule,
             problem->problem->residency, workspace->seed);
         if (workspace->trace == NULL) { return -1; }
@@ -134,11 +134,11 @@ static int worker_evaluate_task(SearchWorker *worker, uint32_t task) {
         0,
         (size_t)pressure_cells * sizeof(*workspace->extra_pressure)
     );
-    ShadowSpillPressureFitResidencyOptions reduce_options;
-    shadowspill_candidate_residency_options(workspace, strategy, &reduce_options);
-    ShadowSpillPressureFitResidencyResult base;
-    const Section reduce = shadowspill_candidate_section_open(&workspace->sections.reduce_ns);
-    const ShadowSpillStatus base_status = shadowspill_candidate_reduce_residency(
+    LocalMotionPressureFitResidencyOptions reduce_options;
+    localmotion_candidate_residency_options(workspace, strategy, &reduce_options);
+    LocalMotionPressureFitResidencyResult base;
+    const Section reduce = localmotion_candidate_section_open(&workspace->sections.reduce_ns);
+    const LocalMotionStatus base_status = localmotion_candidate_reduce_residency(
         problem->problem,
         workspace,
         &reduce_options,
@@ -146,26 +146,26 @@ static int worker_evaluate_task(SearchWorker *worker, uint32_t task) {
         &workspace->base_resident,
         &base
     );
-    shadowspill_candidate_section_close(reduce);
+    localmotion_candidate_section_close(reduce);
     workspace->base_residency = workspace->current_residency;
-    if (base_status == SHADOWSPILL_STATUS_ANALYTIC_INFEASIBLE) {
-        shadowspill_candidate_copy_analytic_error(diagnostic, &base);
+    if (base_status == LOCALMOTION_STATUS_ANALYTIC_INFEASIBLE) {
+        localmotion_candidate_copy_analytic_error(diagnostic, &base);
         finish_task(diagnostic, search, workspace, before, started);
         if (workspace->trace != NULL) {
-            const int closed = shadowspill_candidate_trace_close(workspace->trace, diagnostic);
+            const int closed = localmotion_candidate_trace_close(workspace->trace, diagnostic);
             workspace->trace = NULL;
             if (closed != 0) { return -1; }
         }
         return 0;
     }
-    if (base_status != SHADOWSPILL_STATUS_OK) {
+    if (base_status != LOCALMOTION_STATUS_OK) {
         if (workspace->trace != NULL) {
-            (void)shadowspill_candidate_trace_close(workspace->trace, diagnostic);
+            (void)localmotion_candidate_trace_close(workspace->trace, diagnostic);
             workspace->trace = NULL;
         }
         return -1;
     }
-    const int valid = shadowspill_candidate_evaluate_candidate(
+    const int valid = localmotion_candidate_evaluate_candidate(
         problem->problem,
         &problem->facts,
         options,
@@ -176,7 +176,7 @@ static int worker_evaluate_task(SearchWorker *worker, uint32_t task) {
     );
     finish_task(diagnostic, search, workspace, before, started);
     if (workspace->trace != NULL) {
-        const int closed = shadowspill_candidate_trace_close(workspace->trace, diagnostic);
+        const int closed = localmotion_candidate_trace_close(workspace->trace, diagnostic);
         workspace->trace = NULL;
         if (closed != 0) { return -1; }
     }
@@ -204,27 +204,27 @@ static int worker_evaluate_task(SearchWorker *worker, uint32_t task) {
  * changes for it. Runs on the calling thread, so its workspace is worker
  * zero's, which the first task resizes as it would anyway.
  */
-int shadowspill_candidate_evaluate_incumbent(SearchWorker *worker, uint32_t index) {
+int localmotion_candidate_evaluate_incumbent(SearchWorker *worker, uint32_t index) {
     ProgramSearch *search = worker->search;
     SearchedProblem *problem = &search->problems[index];
-    ShadowSpillPressureFitResult *result = problem->result;
-    const ShadowSpillIndexedSchedule *incumbent = problem->problem->incumbent;
+    LocalMotionPressureFitResult *result = problem->result;
+    const LocalMotionIndexedSchedule *incumbent = problem->problem->incumbent;
     if (incumbent == NULL) {
         return 0;
     }
     result->incumbent_given = 1U;
-    result->incumbent_status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_INTERNAL_ERROR;
+    result->incumbent_status = LOCALMOTION_PRESSUREFIT_CANDIDATE_INTERNAL_ERROR;
     if (worker_workspace_for(worker, index) != 0) {
         return -1;
     }
     CandidateWorkspace *workspace = &worker->workspace;
-    if (shadowspill_schedule_storage_assign(&workspace->schedule, incumbent) != 0) {
+    if (localmotion_schedule_storage_assign(&workspace->schedule, incumbent) != 0) {
         return -1;
     }
-    ShadowSpillSimulationResult simulation;
-    ShadowSpillStatus admission_status = SHADOWSPILL_STATUS_OK;
-    ShadowSpillAdmissionReplayResult replay = {0};
-    if (shadowspill_candidate_simulate_schedule(
+    LocalMotionSimulationResult simulation;
+    LocalMotionStatus admission_status = LOCALMOTION_STATUS_OK;
+    LocalMotionAdmissionReplayResult replay = {0};
+    if (localmotion_candidate_simulate_schedule(
             problem->problem,
             &workspace->schedule.value,
             &workspace->simulation,
@@ -236,49 +236,49 @@ int shadowspill_candidate_evaluate_incumbent(SearchWorker *worker, uint32_t inde
         ) != 0) {
         return -1;
     }
-    if (admission_status == SHADOWSPILL_STATUS_REPLAY_INFEASIBLE) {
-        result->incumbent_status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_ADMISSION_INFEASIBLE;
+    if (admission_status == LOCALMOTION_STATUS_REPLAY_INFEASIBLE) {
+        result->incumbent_status = LOCALMOTION_PRESSUREFIT_CANDIDATE_ADMISSION_INFEASIBLE;
         return 0;
     }
-    if (simulation.status != SHADOWSPILL_STATUS_OK || simulation.makespan_ns == 0U) {
-        result->incumbent_status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_SIMULATION_INFEASIBLE;
+    if (simulation.status != LOCALMOTION_STATUS_OK || simulation.makespan_ns == 0U) {
+        result->incumbent_status = LOCALMOTION_PRESSUREFIT_CANDIDATE_SIMULATION_INFEASIBLE;
         return 0;
     }
     result->incumbent_makespan_ns = simulation.makespan_ns;
-    const ShadowSpillAdmissionFacts *placement = problem->problem->context.placement;
+    const LocalMotionAdmissionFacts *placement = problem->problem->context.placement;
     if (placement != NULL) {
         uint64_t required_bytes = 0U;
-        if (shadowspill_candidate_place_plan(problem->problem, workspace, &simulation, &required_bytes) != 0) {
-            result->incumbent_status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_UNPLACEABLE;
+        if (localmotion_candidate_place_plan(problem->problem, workspace, &simulation, &required_bytes) != 0) {
+            result->incumbent_status = LOCALMOTION_PRESSUREFIT_CANDIDATE_UNPLACEABLE;
             return 0;
         }
         result->incumbent_required_bytes = required_bytes;
         if (required_bytes > placement->pool_capacity_bytes) {
-            result->incumbent_status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_UNPLACEABLE;
+            result->incumbent_status = LOCALMOTION_PRESSUREFIT_CANDIDATE_UNPLACEABLE;
             return 0;
         }
-        ShadowSpillPressureFitBestPlacedRecord record = {
+        LocalMotionPressureFitBestPlacedRecord record = {
             .makespan_ns = simulation.makespan_ns,
             .object_capacity_bytes = placement->object_capacity_bytes,
         };
-        shadowspill_schedule_digest(
+        localmotion_schedule_digest(
             &problem->problem->context,
             &workspace->schedule.value,
             record.schedule_digest
         );
-        (void)shadowspill_best_placed_offer(
+        (void)localmotion_best_placed_offer(
             search->options->best_placed, &record, &workspace->schedule
         );
     }
-    result->incumbent_status = SHADOWSPILL_PRESSUREFIT_CANDIDATE_VALID;
+    result->incumbent_status = LOCALMOTION_PRESSUREFIT_CANDIDATE_VALID;
     return offer_problem_winner(
         problem, INCUMBENT_CANDIDATE, simulation.makespan_ns, &workspace->schedule
     );
 }
 
-void *shadowspill_candidate_worker_main(void *argument) {
+void *localmotion_candidate_worker_main(void *argument) {
     SearchWorker *worker = argument;
-    shadowspill_name_current_thread("shadowspill.pln");
+    localmotion_name_current_thread("localmotion.pln");
     while (worker->failed == 0) {
         const uint32_t task = atomic_fetch_add_explicit(
             &worker->search->next_task, 1U, memory_order_relaxed
@@ -298,33 +298,33 @@ void *shadowspill_candidate_worker_main(void *argument) {
  * nor how they simulate. It does change how many candidates the shared
  * record lets a search skip, which is why per-candidate counters move with
  * it. Never more threads than there is work to give them. */
-uint32_t shadowspill_candidate_worker_count_for(
-    const ShadowSpillPressureFitOptions *options, uint32_t tasks
+uint32_t localmotion_candidate_worker_count_for(
+    const LocalMotionPressureFitOptions *options, uint32_t tasks
 ) {
     if (tasks <= 1U || options->workers == 1U) {
         return 1U;
     }
     const uint32_t wanted = options->workers != 0U
         ? options->workers
-        : shadowspill_logical_cpu_count();
+        : localmotion_logical_cpu_count();
     return wanted < tasks ? wanted : tasks;
 }
 
 /* Release everything the search allocated, whatever it managed to finish. */
-void shadowspill_candidate_program_search_destroy(
+void localmotion_candidate_program_search_destroy(
     ProgramSearch *search, SearchWorker *workers, uint32_t worker_count
 ) {
     for (uint32_t index = 0U; index < worker_count; ++index) {
-        if (workers[index].workspace_problem != SHADOWSPILL_PLANNER_NO_INDEX) {
-            shadowspill_candidate_candidate_workspace_destroy(&workers[index].workspace);
+        if (workers[index].workspace_problem != LOCALMOTION_PLANNER_NO_INDEX) {
+            localmotion_candidate_candidate_workspace_destroy(&workers[index].workspace);
         }
     }
     free(workers);
     for (uint32_t index = 0U; index < search->problem_count; ++index) {
         SearchedProblem *problem = &search->problems[index];
         if (problem->ready) {
-            shadowspill_schedule_facts_destroy(&problem->facts);
-            shadowspill_schedule_storage_destroy(&problem->selected);
+            localmotion_schedule_facts_destroy(&problem->facts);
+            localmotion_schedule_storage_destroy(&problem->selected);
         }
     }
     free(search->problems);

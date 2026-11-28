@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.orchestration.launch.host_memory import host_memory
+from localmotion.orchestration.launch.host_memory import host_memory
 
 
 def fixture(root, *, kind="cgroup2", membership="/job/step", mounted_root="/"):

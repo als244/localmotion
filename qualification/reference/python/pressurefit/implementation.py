@@ -8,22 +8,21 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 
-from qualification.reference.python.simulator import simulate_python
-from shadowspill.errors import PlanInfeasibleError, PlanSearchExhaustedError
-from shadowspill.ir import (
+from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
+from localmotion.ir import (
+    LocalMotionProgram,
     MemorySchedule,
     ResidencySpec,
-    ShadowSpillProgram,
     TaskAlternativeChoice,
 )
-from shadowspill.ir.validation import ValidationError
-from shadowspill.planning.memory_search.admission import AdmissionFacts
-from shadowspill.planning.memory_search.algorithm import SearchOptions
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.ir.validation import ValidationError
+from localmotion.planning.memory_search.admission import AdmissionFacts
+from localmotion.planning.memory_search.algorithm import SearchOptions
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.planning.memory_search.diagnostics import (
+from localmotion.planning.memory_search.diagnostics import (
     CandidateDiagnostic,
     PlanningDiagnostics,
     PlanningRepairDiagnostics,
@@ -32,14 +31,15 @@ from shadowspill.planning.memory_search.diagnostics import (
     ResolvedProgramDiagnostics,
     TaskAlternativeChoiceDiagnostic,
 )
-from shadowspill.planning.memory_search.request import GenericPlanningOptions
-from shadowspill.planning.memory_search.result import ProgramPlanResult
-from shadowspill.planning.memory_search.toolkit.resolution import resolutions
-from shadowspill.simulator import (
+from localmotion.planning.memory_search.request import GenericPlanningOptions
+from localmotion.planning.memory_search.result import ProgramPlanResult
+from localmotion.planning.memory_search.toolkit.resolution import resolutions
+from localmotion.simulator import (
     SimulationConfig,
     SimulationInfeasibleError,
     SimulationResult,
 )
+from qualification.reference.python.simulator import simulate_python
 
 from .actions import action_priority, emit_schedule
 from .facts import PlanningFacts, build_facts
@@ -143,7 +143,7 @@ def _selection_id(selections: tuple[TaskAlternativeChoice, ...]) -> str:
 
 
 def validate_schedule_feasibility(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     *,
     initial_residency: tuple[ResidencySpec, ...],
     final_residency: tuple[ResidencySpec, ...] = (),
@@ -159,8 +159,8 @@ def validate_schedule_feasibility(
     retains the same checks internally as defensive invariants.
     """
 
-    if not isinstance(program, ShadowSpillProgram):
-        raise TypeError("program must be a ShadowSpillProgram")
+    if not isinstance(program, LocalMotionProgram):
+        raise TypeError("program must be a LocalMotionProgram")
     if not isinstance(initial_residency, tuple):
         raise TypeError("initial_residency must be a tuple")
     if not isinstance(final_residency, tuple):
@@ -545,7 +545,7 @@ def _evaluate_candidate(
 
 
 def _build_problems(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     initial_residency: tuple[ResidencySpec, ...],
     final_residency: tuple[ResidencySpec, ...],
     config: SimulationConfig,
@@ -647,7 +647,7 @@ def _run_candidates(
 
 
 def _pressurefit_once(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     *,
     initial_residency: tuple[ResidencySpec, ...],
     final_residency: tuple[ResidencySpec, ...] = (),
@@ -665,8 +665,8 @@ def _pressurefit_once(
     move an action after candidate selection.
     """
 
-    if not isinstance(program, ShadowSpillProgram):
-        raise TypeError("program must be a ShadowSpillProgram")
+    if not isinstance(program, LocalMotionProgram):
+        raise TypeError("program must be a LocalMotionProgram")
     if not isinstance(initial_residency, tuple):
         raise TypeError("initial_residency must be a tuple")
     if not isinstance(final_residency, tuple):
@@ -840,7 +840,7 @@ def _pressurefit_once(
 
 
 def pressurefit(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     *,
     initial_residency: tuple[ResidencySpec, ...],
     final_residency: tuple[ResidencySpec, ...] = (),

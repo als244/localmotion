@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.artifacts._values import digest, encoded, freeze, plain
+from localmotion.artifacts._values import digest, encoded, freeze, plain
 
 from ._example import profiled
 

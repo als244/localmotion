@@ -9,16 +9,16 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from engine_tests.execution.test_checkpoint import MemoryExecutor
-from shadowspill.orchestration.launch.file_grants import resolve_file
-from shadowspill.training.session.controls import CallControls
-from shadowspill.training.worker.bindings import BoundWorkerCall
-from shadowspill.training.worker.checkpoint_reader import WorkerCheckpointReader
-from shadowspill.training.worker.checkpoint_writer import WorkerCheckpointWriter
-from shadowspill.training.worker.execution import WorkerExecution
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.protocol import WorkerScope
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.file_grants import resolve_file
+from localmotion.training.session.controls import CallControls
+from localmotion.training.worker.bindings import BoundWorkerCall
+from localmotion.training.worker.checkpoint_reader import WorkerCheckpointReader
+from localmotion.training.worker.checkpoint_writer import WorkerCheckpointWriter
+from localmotion.training.worker.execution import WorkerExecution
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.protocol import WorkerScope
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 
 rank, marker, mode = int(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 executor = MemoryExecutor()

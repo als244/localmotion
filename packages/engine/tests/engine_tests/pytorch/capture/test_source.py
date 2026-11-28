@@ -7,17 +7,17 @@ import torch
 from torch.fx import Graph, GraphModule
 
 from engine_tests.pytorch.graph_pairs.test_graph_pairs import _RepeatedNetwork
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.objective import capture_training
-from shadowspill.pytorch.capture.source import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.objective import capture_training
+from localmotion.pytorch.capture.source import (
     SourceOperation,
     bind_source_metadata,
     set_source_operation,
     source_operation,
     traceable_source_graph,
 )
-from shadowspill.pytorch.graph_pairs import GraphPairStore, partition_training_capture
-from shadowspill.pytorch.partition.metadata import module_paths
+from localmotion.pytorch.graph_pairs import GraphPairStore, partition_training_capture
+from localmotion.pytorch.partition.metadata import module_paths
 
 
 @pytest.mark.parametrize("disk_restore", [False, True])
@@ -78,8 +78,8 @@ def test_source_modules_belong_to_each_reused_stage(tmp_path, disk_restore):
 @pytest.mark.parametrize("variant", ["save", "recompute"])
 def test_execution_policy_observes_current_source_module_after_reuse(variant):
     from engine_tests.pytorch.chunking.test_regions import region_executable
-    from shadowspill.pytorch.chunking import AxisChunks, ChunkRegions
-    from shadowspill.pytorch.chunking.regions import region_artifact
+    from localmotion.pytorch.chunking import AxisChunks, ChunkRegions
+    from localmotion.pytorch.chunking.regions import region_artifact
 
     torch.manual_seed(71)
     model = _RepeatedNetwork().double()

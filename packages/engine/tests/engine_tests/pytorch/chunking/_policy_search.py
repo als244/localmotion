@@ -17,14 +17,14 @@ from engine_tests.execution._distributed_regions import (
 )
 from engine_tests.execution._oracle import optimizer_values
 from engine_tests.pytorch.chunking.test_regions import RegionChunks
-from shadowspill.pytorch import (
+from localmotion.pytorch import (
     AxisChunks,
     ChunkRegions,
     GraphPairPolicy,
     RetentionPolicy,
     RetentionRule,
 )
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.pytorch.partition import IsolateOperations
 
 GEOMETRIES = ((3, 7, 11), (5, 9, 13))
 

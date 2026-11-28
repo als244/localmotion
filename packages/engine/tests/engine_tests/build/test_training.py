@@ -13,10 +13,10 @@ from torch import nn
 from torch._inductor.standalone_compile import AOTCompiledArtifact
 from torch.utils._pytree import tree_flatten
 
-from shadowspill import Program
-from shadowspill.build.training import build_forward_backward
-from shadowspill.planning.training.bind import bind_training
-from shadowspill.step.ordering import StepDataOrdering
+from localmotion import Program
+from localmotion.build.training import build_forward_backward
+from localmotion.planning.training.bind import bind_training
+from localmotion.step.ordering import StepDataOrdering
 
 
 class Network(nn.Module):
@@ -129,8 +129,8 @@ def test_training_forms_and_orderings_match_autograd(tmp_path, tied, network):
         example_kwargs={"labels": torch.empty(4, 8)},
         num_examples=2,
     )
-    program.save(tmp_path / "training.ssp")
-    program = Program.load(tmp_path / "training.ssp")
+    program.save(tmp_path / "training.lmp")
+    program = Program.load(tmp_path / "training.lmp")
     actual_model = network(tied=tied).cuda()
     examples = [
         (
@@ -175,21 +175,21 @@ def test_training_forms_and_orderings_match_autograd(tmp_path, tied, network):
         _check_cpu_planning(tmp_path)
 
 
-def _check_cpu_planning(directory, filename="training.ssp"):
+def _check_cpu_planning(directory, filename="training.lmp"):
     code = textwrap.dedent("""
         import importlib.abc, sys
         class NoExecutionImports(importlib.abc.MetaPathFinder):
             def find_spec(self, name, *args):
-                blocked = ('torch', 'mlops', 'shadowspill.runtime',
-                           'shadowspill.pytorch', 'shadowspill.compilation',
-                           'shadowspill.store')
+                blocked = ('torch', 'mlops', 'localmotion.runtime',
+                           'localmotion.pytorch', 'localmotion.compilation',
+                           'localmotion.store')
                 if any(name == part or name.startswith(part + '.') for part in blocked):
                     raise AssertionError('CPU planning imported ' + name)
         sys.meta_path.insert(0, NoExecutionImports())
-        from shadowspill import (Program, Profiles, TaskProfile, MemoryBudgets,
+        from localmotion import (Program, Profiles, TaskProfile, MemoryBudgets,
             CommunicationInfo, apply_profiles, plan_program, write_report, Plan)
-        from shadowspill.step.ordering import StepDataOrdering
-        from shadowspill.planning.memory_search import (
+        from localmotion.step.ordering import StepDataOrdering
+        from localmotion.planning.memory_search import (
             GenericPlanningOptions, SearchOptions)
         p = Program.load(sys.argv[1])
         profiles = Profiles(setup=dict(p.setup), fixed_device_bytes=0, tasks={
@@ -209,8 +209,8 @@ def _check_cpu_planning(directory, filename="training.ssp"):
             signatures.append(tuple(t.task_id for t in plan.program.tasks))
             assert plan.program.executables == p.executables
             assert plan.program.bindings['ordering'] == ordering.to_dict()
-            plan.save(f'plan-{index}.ssp')
-            restored = Plan.load(f'plan-{index}.ssp')
+            plan.save(f'plan-{index}.lmp')
+            restored = Plan.load(f'plan-{index}.lmp')
             assert restored.to_dict() == plan.to_dict()
             write_report(restored, f'report-{index}')
         assert len(set(signatures)) == 3

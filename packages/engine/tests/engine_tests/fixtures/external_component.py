@@ -3,18 +3,18 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from shadowspill.training.components import (
+from localmotion.training.components import (
     ModelComponent,
     ModelInitialization,
     ObjectiveComponent,
 )
-from shadowspill_client.protocol.components import (
+from localmotion_client.protocol.components import (
     ComponentSource,
     OutputSet,
     Participation,
 )
-from shadowspill_client.protocol.controls import ControlSchema, ScalarControl
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.controls import ControlSchema, ScalarControl
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
 
 SOURCE = ComponentSource("external-classifier-fixture", "1", "a" * 64)
 
@@ -50,7 +50,7 @@ def initialization(config, context):
     def open_loader(runtime):
         import torch
 
-        from shadowspill.checkpoint.initialization import fill_generated
+        from localmotion.checkpoint.initialization import fill_generated
 
         shapes = {
             "head.weight": (config.num_classes, 4),
@@ -79,7 +79,7 @@ def initialization(config, context):
 def classification_loss(model, inputs, loss_inputs, loss_params):
     import torch
 
-    from shadowspill.pytorch.contracts import ObjectiveResult
+    from localmotion.pytorch.contracts import ObjectiveResult
 
     logits = model(**inputs) / loss_params["temperature"]
     valid = loss_inputs["valid"]

@@ -7,10 +7,10 @@ import pytest
 import torch
 
 from engine_tests.offline._example import program
-from shadowspill import Parallelism, Program, Resource
-from shadowspill.resources.factories import sources
-from shadowspill.resources.inventory import resource_inventory
-from shadowspill.resources.lifecycle import ResourceBindings
+from localmotion import Parallelism, Program, Resource
+from localmotion.resources.factories import sources
+from localmotion.resources.inventory import resource_inventory
+from localmotion.resources.lifecycle import ResourceBindings
 
 
 def test_description_roundtrip_does_not_import_provider(tmp_path):
@@ -21,8 +21,8 @@ def test_description_roundtrip_does_not_import_provider(tmp_path):
         {"team": parallel.group("all_ranks")},
     )
     artifact = replace(program(), parallelism=parallel, resources={"lookup": resource})
-    artifact.save(tmp_path / "program.ssp")
-    restored = Program.load(tmp_path / "program.ssp")
+    artifact.save(tmp_path / "program.lmp")
+    restored = Program.load(tmp_path / "program.lmp")
     assert restored.resources == artifact.resources
     assert restored.digest == artifact.digest
     with pytest.raises(TypeError):

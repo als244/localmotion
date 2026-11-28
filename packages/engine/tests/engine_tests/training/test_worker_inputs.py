@@ -9,25 +9,25 @@ import torch
 from engine_tests.fixtures.component_operations import components, records
 from engine_tests.training.test_prepared_requests import family, upload
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.parallelism import (
+from localmotion.parallelism import (
     GroupRef,
     InputFieldPlacement,
     InputPlacement,
     OutputPlacement,
     Parallelism,
 )
-from shadowspill.pytorch.guards import capture_input_signature
-from shadowspill.training.inputs.adapters import InputAdapter
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.inputs.routing import route_buffer
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.session.prepared import PreparedRequests
-from shadowspill.training.session.worker_inputs import ReadyInputLoader
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.inputs import TensorField
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion.pytorch.guards import capture_input_signature
+from localmotion.training.inputs.adapters import InputAdapter
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.inputs.routing import route_buffer
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.session.prepared import PreparedRequests
+from localmotion.training.session.worker_inputs import ReadyInputLoader
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.inputs import TensorField
+from localmotion_client.protocol.payload import snapshot_batch
 
 
 @pytest.mark.parametrize("workers", [2, 3])

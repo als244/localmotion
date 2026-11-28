@@ -12,22 +12,22 @@ import numpy as np
 import pytest
 
 from engine_tests.fixtures.component_operations import components, records
-from shadowspill.parallelism import GroupRef, InputFieldPlacement, InputPlacement
-from shadowspill.training.inputs.adapters import InputAdapter, InputBinding, InputLayout
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.inputs.routing import route_buffer
-from shadowspill.training.inputs.staging import admit_input_staging, input_envelope
-from shadowspill_client import BatchConfig, Datum, Execution
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.coverage_bounds import CoverageError
-from shadowspill_client.inputs.packing import pack_batch
-from shadowspill_client.inputs.shapes import BufferShape, PackingSchedule
-from shadowspill_client.inputs.validation import combined_schema, validate_batch
-from shadowspill_client.inputs.values import VALIDATION_SCRATCH_BYTES
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import MEDIA_TYPE, snapshot_batch
-from shadowspill_client.protocol.payload_io import read_payload
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.parallelism import GroupRef, InputFieldPlacement, InputPlacement
+from localmotion.training.inputs.adapters import InputAdapter, InputBinding, InputLayout
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.inputs.routing import route_buffer
+from localmotion.training.inputs.staging import admit_input_staging, input_envelope
+from localmotion_client import BatchConfig, Datum, Execution
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.coverage_bounds import CoverageError
+from localmotion_client.inputs.packing import pack_batch
+from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
+from localmotion_client.inputs.validation import combined_schema, validate_batch
+from localmotion_client.inputs.values import VALIDATION_SCRATCH_BYTES
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import MEDIA_TYPE, snapshot_batch
+from localmotion_client.protocol.payload_io import read_payload
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 class ObservedBudget(BufferBudget):
@@ -322,7 +322,7 @@ def test_matrix_elements_use_aggregate_axes_and_bounded_inspection_imports():
     assert bound.snapshot.tensors == 5 * 7 * 8
     code = """
 import sys
-for name in ('torch', 'triton', 'shadowspill_workloads', 'mlops'):
+for name in ('torch', 'triton', 'localmotion_workloads', 'mlops'):
     sys.modules[name] = None
 from engine_tests.training.test_input_staging import classifier_staging
 assert classifier_staging()[-1].staging_bytes > 0

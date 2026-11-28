@@ -13,19 +13,19 @@ from engine_tests.server.test_request_records import request
 from engine_tests.server.test_request_records import store as records_store
 from engine_tests.training.test_worker_checkpoints import dispatch, running, save_call
 from engine_tests.training.test_worker_frozen_checkpoint import fixture, info
-from shadowspill.checkpoint import checkpoint_size
-from shadowspill.checkpoint.identity import state_identity
-from shadowspill.server.checkpoints import publish_checkpoint
-from shadowspill.server.startup.checkpoint import (
+from localmotion.checkpoint import checkpoint_size
+from localmotion.checkpoint.identity import state_identity
+from localmotion.server.checkpoints import publish_checkpoint
+from localmotion.server.startup.checkpoint import (
     CheckpointResolver,
     require_checkpoint_dependencies,
 )
-from shadowspill.training.session.dispatch import RequestDispatcher
-from shadowspill.training.session.state import OperationState
-from shadowspill.training.worker.checkpoint_records import RankRestore, RankSave
-from shadowspill_client import Weights
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.requests import OperationRequest
+from localmotion.training.session.dispatch import RequestDispatcher
+from localmotion.training.session.state import OperationState
+from localmotion.training.worker.checkpoint_records import RankRestore, RankSave
+from localmotion_client import Weights
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.requests import OperationRequest
 
 
 def generation(artifacts, value, base, name):
@@ -122,7 +122,7 @@ def test_ordered_restore_delivers_base_and_later_saves_adopt_or_clear_it(tmp_pat
                 manifest = decode(stream.read())
             assert manifest.info.frozen_base == expected_base
             row = manifest.ranks[0]
-            path = tmp_path / f"verify-{index}.ssp"
+            path = tmp_path / f"verify-{index}.lmp"
             with artifacts.open(row.archive) as stream:
                 path.write_bytes(stream.read())
             files[row.archive] = path

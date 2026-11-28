@@ -2,8 +2,8 @@
 
 import pytest
 
-from shadowspill import MemoryBudgets, Plan, plan_program
-from shadowspill.errors import PlanInfeasibleError
+from localmotion import MemoryBudgets, Plan, plan_program
+from localmotion.errors import PlanInfeasibleError
 
 from ._example import communication, options, profiled
 
@@ -23,8 +23,8 @@ def test_the_search_plans_within_the_budget_less_the_reservation(tmp_path):
     plan = planned(128, 64)
     assert plan.reserved_spill_bytes == 64
     assert plan.timeline.spill_peak_bytes <= 128 - 64
-    plan.save(tmp_path / "plan.ssp")
-    assert Plan.load(tmp_path / "plan.ssp").reserved_spill_bytes == 64
+    plan.save(tmp_path / "plan.lmp")
+    assert Plan.load(tmp_path / "plan.lmp").reserved_spill_bytes == 64
     with pytest.raises(PlanInfeasibleError):
         planned(128, 65)
 

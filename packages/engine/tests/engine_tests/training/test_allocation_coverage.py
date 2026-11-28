@@ -10,11 +10,11 @@ from engine_tests.fixtures.component_operations import components
 from engine_tests.offline._example import program
 from engine_tests.training.test_model_build import prepare
 from engine_tests.training.test_preparation_templates import inventory
-from shadowspill.artifacts._values import plain
-from shadowspill.artifacts.program import TaskDefinition
-from shadowspill.training.components import ModelBuild
-from shadowspill.training.components.allocations import allocation_invariants
-from shadowspill.training.preparation.capture.allocation_coverage import (
+from localmotion.artifacts._values import plain
+from localmotion.artifacts.program import TaskDefinition
+from localmotion.training.components import ModelBuild
+from localmotion.training.components.allocations import allocation_invariants
+from localmotion.training.preparation.capture.allocation_coverage import (
     allocation_coverage,
     validate_allocation_coverage,
 )
@@ -84,14 +84,14 @@ def test_measured_bytes_cannot_supply_missing_all_value_allocation_evidence():
 @pytest.mark.parametrize(
     "operator, contract",
     [
-        (name, "shadowspill/aten-dense-matmul-allocation@1")
+        (name, "localmotion/aten-dense-matmul-allocation@1")
         for name in ("extern_kernels.mm", "extern_kernels.mm_dtype")
     ]
     + [
-        (name, "shadowspill/gradient-storage-allocation@1")
+        (name, "localmotion/gradient-storage-allocation@1")
         for name in (
-            "torch.ops.shadowspill.materialize_gradient.default",
-            "torch.ops.shadowspill.pad_storage.default",
+            "torch.ops.localmotion.materialize_gradient.default",
+            "torch.ops.localmotion.pad_storage.default",
         )
     ],
 )
@@ -217,7 +217,7 @@ def test_allocation_proof_is_inspectable_without_frameworks_or_provider_imports(
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'provider', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'provider', 'localmotion_workloads'):
     sys.modules[name] = None
 from engine_tests.training.test_allocation_coverage import (
     prepare, model_contract, compiler_fixture, certify, validate_allocation_coverage,
@@ -238,7 +238,7 @@ validate_allocation_coverage(template, saved)
 def test_compiler_seed_fill_has_an_exact_contract_and_retains_output_storage():
     import torch
 
-    from shadowspill.pytorch._rng import preserve_rng
+    from localmotion.pytorch._rng import preserve_rng
 
     template = next(iter(inventory().templates.values()))
     saved = certify(
@@ -249,7 +249,7 @@ def test_compiler_seed_fill_has_an_exact_contract_and_retains_output_storage():
         "contracts"
     ]
     assert contracts == {
-        "aten.randint.low_out": "shadowspill/aten-randint-out-allocation@1"
+        "aten.randint.low_out": "localmotion/aten-randint-out-allocation@1"
     }
     with pytest.raises(ValueError, match="missing all-value"):
         allocation_coverage(

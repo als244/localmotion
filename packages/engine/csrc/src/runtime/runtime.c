@@ -8,9 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-int shadowspill_backend_is_valid(const ShadowSpillBackend *backend) {
+int localmotion_backend_is_valid(const LocalMotionBackend *backend) {
     return backend != NULL &&
-        backend->abi_version == SHADOWSPILL_BACKEND_ABI_VERSION &&
+        backend->abi_version == LOCALMOTION_BACKEND_ABI_VERSION &&
         backend->state != NULL && backend->allocate_device != NULL &&
         backend->free_device != NULL && backend->register_host_memory != NULL &&
         backend->unregister_host_memory != NULL &&
@@ -30,17 +30,17 @@ int shadowspill_backend_is_valid(const ShadowSpillBackend *backend) {
         backend->statistics != NULL;
 }
 
-static int runtime_config_is_valid(const ShadowSpillRuntimeConfig *config) {
+static int runtime_config_is_valid(const LocalMotionRuntimeConfig *config) {
     if (config == NULL ||
-        config->abi_version != SHADOWSPILL_ABI_VERSION ||
+        config->abi_version != LOCALMOTION_ABI_VERSION ||
         config->pools == NULL || config->pool_count == 0U ||
         (config->routes == NULL && config->route_count != 0U) ||
         config->disable_numa_binding > 1U ||
-        !shadowspill_backend_is_valid(config->backend)) {
+        !localmotion_backend_is_valid(config->backend)) {
         return 0;
     }
     for (uint32_t pool_id = 0U; pool_id < config->pool_count; ++pool_id) {
-        const ShadowSpillMemoryPoolDescription *pool = &config->pools[pool_id];
+        const LocalMotionMemoryPoolDescription *pool = &config->pools[pool_id];
         if (pool->pool_id != pool_id || pool->minimum_alignment == 0U) {
             return 0;
         }
@@ -50,7 +50,7 @@ static int runtime_config_is_valid(const ShadowSpillRuntimeConfig *config) {
            would have to be widened for every kind a library adds. */
     }
     for (uint32_t route_id = 0U; route_id < config->route_count; ++route_id) {
-        const ShadowSpillTransferRouteDescription *route =
+        const LocalMotionTransferRouteDescription *route =
             &config->routes[route_id];
         if (route->route_id != route_id || route->name == NULL ||
             route->source_pool_id >= config->pool_count ||
@@ -61,7 +61,7 @@ static int runtime_config_is_valid(const ShadowSpillRuntimeConfig *config) {
             return 0;
         }
         for (uint32_t previous = 0U; previous < route_id; ++previous) {
-            const ShadowSpillTransferRouteDescription *candidate =
+            const LocalMotionTransferRouteDescription *candidate =
                 &config->routes[previous];
             if (candidate->source_pool_id == route->source_pool_id &&
                 candidate->destination_pool_id == route->destination_pool_id) {
@@ -78,23 +78,23 @@ static int runtime_config_is_valid(const ShadowSpillRuntimeConfig *config) {
  * `release_primitives`, each skipping what was never created. One way to give
  * up, in place of an unwind at each of the nine places creation can fail.
  */
-static ShadowSpillStatus abandon_runtime(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillStatus status
+static LocalMotionStatus abandon_runtime(
+    LocalMotionRuntime *runtime,
+    LocalMotionStatus status
 ) {
-    shadowspill_runtime_release_resources(runtime);
-    shadowspill_runtime_release_primitives(runtime);
+    localmotion_runtime_release_resources(runtime);
+    localmotion_runtime_release_primitives(runtime);
     free(runtime);
     return status;
 }
 
 /* What the configuration says the runtime is, before anything is created. */
 static void describe_runtime(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillRuntimeConfig *config
+    LocalMotionRuntime *runtime,
+    const LocalMotionRuntimeConfig *config
 ) {
     for (uint32_t route_id = 0U; route_id < config->route_count; ++route_id) {
-        const ShadowSpillTransferRouteDescription *route = &config->routes[route_id];
+        const LocalMotionTransferRouteDescription *route = &config->routes[route_id];
         runtime->routes[route_id].source_pool_id = route->source_pool_id;
         runtime->routes[route_id].destination_pool_id = route->destination_pool_id;
     }
@@ -103,13 +103,13 @@ static void describe_runtime(
     atomic_init(&runtime->next_allocation_id, 1U);
     atomic_init(&runtime->next_generation, 1U);
     atomic_init(&runtime->next_event_generation, 1U);
-    runtime->failure.object_id = SHADOWSPILL_RUNTIME_NO_ID;
-    runtime->failure.allocation_id = SHADOWSPILL_RUNTIME_NO_ID;
+    runtime->failure.object_id = LOCALMOTION_RUNTIME_NO_ID;
+    runtime->failure.allocation_id = LOCALMOTION_RUNTIME_NO_ID;
     runtime->failure.pool_id = UINT32_MAX;
     atomic_init(&runtime->closing, 0U);
     atomic_init(&runtime->closed, 0U);
     atomic_init(&runtime->worker_stop, 0U);
-    atomic_init(&runtime->failure_status, SHADOWSPILL_STATUS_OK);
+    atomic_init(&runtime->failure_status, LOCALMOTION_STATUS_OK);
     atomic_init(&runtime->pending_retirements, 0U);
     atomic_init(&runtime->pending_capacity_actions, 0U);
     atomic_init(&runtime->registered_objects, 0U);
@@ -133,25 +133,25 @@ static void describe_runtime(
 }
 
 /* The pools the runtime allocates from, and the lanes it transfers over. */
-static ShadowSpillStatus open_pools_and_routes(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillRuntimeConfig *config
+static LocalMotionStatus open_pools_and_routes(
+    LocalMotionRuntime *runtime,
+    const LocalMotionRuntimeConfig *config
 ) {
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_BACKEND_FAILURE;
+    LocalMotionStatus status = LOCALMOTION_STATUS_BACKEND_FAILURE;
     for (uint32_t pool_id = 0U; pool_id < runtime->pool_count; ++pool_id) {
-        const ShadowSpillMemoryPoolDescription *pool = &config->pools[pool_id];
-        const ShadowSpillPoolMemoryDescription *memory =
-            shadowspill_pool_memory_for_kind(&runtime->pool_memory, pool->kind);
+        const LocalMotionMemoryPoolDescription *pool = &config->pools[pool_id];
+        const LocalMotionPoolMemoryDescription *memory =
+            localmotion_pool_memory_for_kind(&runtime->pool_memory, pool->kind);
         if (memory == NULL) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         /* The description's configuration is the pool's, not the kind's: two
            Remote pools on different machines share an entry and differ here. */
-        ShadowSpillPoolMemoryDescription resolved = *memory;
+        LocalMotionPoolMemoryDescription resolved = *memory;
         if (pool->configuration != NULL) {
             resolved.configuration = pool->configuration;
         }
-        if (shadowspill_memory_pool_initialize(
+        if (localmotion_memory_pool_initialize(
                 &runtime->pools[pool_id],
                 pool_id,
                 &resolved,
@@ -159,26 +159,26 @@ static ShadowSpillStatus open_pools_and_routes(
                 pool->capacity_bytes,
                 pool->minimum_alignment
             ) != 0) {
-            status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
             return status;
         }
     }
     for (uint32_t pool_id = 0U; pool_id < runtime->pool_count; ++pool_id) {
-        shadowspill_publish_pool_geometry_locked(&runtime->pools[pool_id]);
+        localmotion_publish_pool_geometry_locked(&runtime->pools[pool_id]);
     }
     for (uint32_t route_id = 0U; route_id < runtime->route_count; ++route_id) {
-        ShadowSpillRouteState *route = &runtime->routes[route_id];
-        if (shadowspill_transfer_queue_initialize(&route->queue) != 0) {
-            status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        LocalMotionRouteState *route = &runtime->routes[route_id];
+        if (localmotion_transfer_queue_initialize(&route->queue) != 0) {
+            status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
             return status;
         }
         if (runtime->backend.create_stream(
                 runtime->backend.state, &route->stream
             ) != 0) {
-            return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+            return LOCALMOTION_STATUS_BACKEND_FAILURE;
         }
         route->stream_created = 1U;
-        shadowspill_profiler_name_stream(
+        localmotion_profiler_name_stream(
             &runtime->backend, route->stream, config->routes[route_id].name
         );
         /*
@@ -187,13 +187,13 @@ static ShadowSpillStatus open_pools_and_routes(
          * both belong; a lane whose bytes move elsewhere still waits and
          * signals here, so downstream sees an ordinary event either way.
          */
-        const ShadowSpillLaneDescription *description = shadowspill_lane_for_kinds(
+        const LocalMotionLaneDescription *description = localmotion_lane_for_kinds(
             &runtime->lanes,
             runtime->pools[route->source_pool_id].kind,
             runtime->pools[route->destination_pool_id].kind
         );
         if (description == NULL) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         /*
          * The common struct is built here and copied in by `create`, so a
@@ -201,11 +201,11 @@ static ShadowSpillStatus open_pools_and_routes(
          * list. Every field is something the runtime already holds -- the pair
          * of kinds included, which is where a lane reads its direction.
          */
-        const ShadowSpillMemoryPool *const source =
+        const LocalMotionMemoryPool *const source =
             &runtime->pools[route->source_pool_id];
-        const ShadowSpillMemoryPool *const destination =
+        const LocalMotionMemoryPool *const destination =
             &runtime->pools[route->destination_pool_id];
-        const ShadowSpillLane base = {
+        const LocalMotionLane base = {
             .runtime = runtime,
             .backend = &runtime->backend,
             .stream = route->stream,
@@ -217,176 +217,176 @@ static ShadowSpillStatus open_pools_and_routes(
         if (description->create(
                 &base, description->configuration, &route->lane
             ) != 0) {
-            return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+            return LOCALMOTION_STATUS_BACKEND_FAILURE;
         }
         route->operations = description->operations;
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_runtime_create(
-    const ShadowSpillRuntimeConfig *config,
-    ShadowSpillRuntime **output
+LocalMotionStatus localmotion_runtime_create(
+    const LocalMotionRuntimeConfig *config,
+    LocalMotionRuntime **output
 ) {
     if (output == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     *output = NULL;
     if (!runtime_config_is_valid(config)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillRuntime *runtime = calloc(1U, sizeof(*runtime));
+    LocalMotionRuntime *runtime = calloc(1U, sizeof(*runtime));
     if (runtime == NULL) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     runtime->pools = calloc(config->pool_count, sizeof(*runtime->pools));
     runtime->routes = config->route_count == 0U
         ? NULL : calloc(config->route_count, sizeof(*runtime->routes));
     if (runtime->pools == NULL ||
         (config->route_count != 0U && runtime->routes == NULL)) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     runtime->pool_count = config->pool_count;
     runtime->route_count = config->route_count;
     runtime->backend = *config->backend;
     describe_runtime(runtime, config);
-    runtime->host_numa_node = shadowspill_numa_initialize(
+    runtime->host_numa_node = localmotion_numa_initialize(
         &runtime->backend, config->disable_numa_binding
     );
     /* Before any route resolves one. The built-ins are seeded here, so a
        registered lane is found by the same lookup and a pair claimed twice
        fails now rather than at the first transfer. */
-    if (shadowspill_lane_table_initialize(
+    if (localmotion_lane_table_initialize(
             &runtime->lanes, runtime, config->lanes, config->lane_count
-        ) != 0 || shadowspill_pool_memory_table_initialize(
+        ) != 0 || localmotion_pool_memory_table_initialize(
             &runtime->pool_memory,
             runtime,
             config->pool_memory,
             config->pool_memory_count
         ) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INVALID_ARGUMENT);
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INVALID_ARGUMENT);
     }
     const uint64_t object_index_bucket_count = 16384U;
     if (pthread_mutex_init(&runtime->plans_lock, NULL) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     runtime->plans_lock_initialized = 1U;
-    if (shadowspill_plan_registry_initialize(runtime) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+    if (localmotion_plan_registry_initialize(runtime) != 0) {
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
-    if (shadowspill_event_pool_initialize(&runtime->events, 0U) != 0 ||
-        shadowspill_event_pool_initialize(&runtime->timing_events, 1U) != 0 ||
-        shadowspill_object_table_initialize(
+    if (localmotion_event_pool_initialize(&runtime->events, 0U) != 0 ||
+        localmotion_event_pool_initialize(&runtime->timing_events, 1U) != 0 ||
+        localmotion_object_table_initialize(
             &runtime->objects, object_index_bucket_count
-        ) != 0 || shadowspill_completion_tracker_initialize(
+        ) != 0 || localmotion_completion_tracker_initialize(
             &runtime->completions
         ) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     runtime->completions_initialized = 1U;
-    if (shadowspill_transfer_profiles_initialize(runtime) != 0 ||
-        shadowspill_retirement_queue_initialize(&runtime->retirements) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+    if (localmotion_transfer_profiles_initialize(runtime) != 0 ||
+        localmotion_retirement_queue_initialize(&runtime->retirements) != 0) {
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     if (pthread_mutex_init(&runtime->actions.lock, NULL) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     runtime->actions.lock_initialized = 1U;
     if (pthread_mutex_init(&runtime->failure_lock, NULL) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     runtime->failure_lock_initialized = 1U;
     if (pthread_mutex_init(&runtime->mutex, NULL) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     runtime->mutex_initialized = 1U;
-    if (shadowspill_idle_wakeup_initialize(&runtime->idle_wakeup) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+    if (localmotion_idle_wakeup_initialize(&runtime->idle_wakeup) != 0) {
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     runtime->idle_wakeup_initialized = 1U;
-    const ShadowSpillStatus opened = open_pools_and_routes(runtime, config);
-    if (opened != SHADOWSPILL_STATUS_OK) {
+    const LocalMotionStatus opened = open_pools_and_routes(runtime, config);
+    if (opened != LOCALMOTION_STATUS_OK) {
         return abandon_runtime(runtime, opened);
     }
     if (pthread_create(
-            &runtime->worker_thread, NULL, shadowspill_worker_main, runtime
+            &runtime->worker_thread, NULL, localmotion_worker_main, runtime
         ) != 0) {
-        return abandon_runtime(runtime, SHADOWSPILL_STATUS_INTERNAL_FAILURE);
+        return abandon_runtime(runtime, LOCALMOTION_STATUS_INTERNAL_FAILURE);
     }
     runtime->worker_started = 1;
     *output = runtime;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_runtime_reserve_event_leases(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_runtime_reserve_event_leases(
+    LocalMotionRuntime *runtime,
     uint64_t minimum_free_leases
 ) {
     if (runtime == NULL || minimum_free_leases == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (atomic_load_explicit(&runtime->closing, memory_order_acquire) != 0U) {
-        return SHADOWSPILL_STATUS_CLOSED;
+        return LOCALMOTION_STATUS_CLOSED;
     }
-    ShadowSpillStatus status = shadowspill_runtime_wait_idle(runtime);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus status = localmotion_runtime_wait_idle(runtime);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
-    return shadowspill_event_pool_reserve(
+    return localmotion_event_pool_reserve(
         runtime, &runtime->events, minimum_free_leases
     );
 }
 
-ShadowSpillStatus shadowspill_runtime_reserve_retirement_records(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_runtime_reserve_retirement_records(
+    LocalMotionRuntime *runtime,
     uint64_t minimum_free_records
 ) {
     if (runtime == NULL || minimum_free_records == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (atomic_load_explicit(&runtime->closing, memory_order_acquire) != 0U) {
-        return SHADOWSPILL_STATUS_CLOSED;
+        return LOCALMOTION_STATUS_CLOSED;
     }
-    ShadowSpillStatus status = shadowspill_runtime_wait_idle(runtime);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus status = localmotion_runtime_wait_idle(runtime);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
-    return shadowspill_retirement_queue_reserve(
+    return localmotion_retirement_queue_reserve(
         &runtime->retirements, minimum_free_records
     );
 }
 
-ShadowSpillStatus shadowspill_runtime_reserve_memory_lease_records(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_runtime_reserve_memory_lease_records(
+    LocalMotionRuntime *runtime,
     uint32_t pool_id,
     uint64_t minimum_free_records
 ) {
-    ShadowSpillMemoryPool *pool = shadowspill_runtime_pool(runtime, pool_id);
+    LocalMotionMemoryPool *pool = localmotion_runtime_pool(runtime, pool_id);
     if (pool == NULL || minimum_free_records == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (atomic_load_explicit(&runtime->closing, memory_order_acquire) != 0U) {
-        return SHADOWSPILL_STATUS_CLOSED;
+        return LOCALMOTION_STATUS_CLOSED;
     }
-    ShadowSpillStatus status = shadowspill_runtime_wait_idle(runtime);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus status = localmotion_runtime_wait_idle(runtime);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
-    return shadowspill_memory_pool_reserve_lease_records(
+    return localmotion_memory_pool_reserve_lease_records(
         pool, minimum_free_records
     );
 }
 
-ShadowSpillStatus shadowspill_runtime_next_plan_id(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_runtime_next_plan_id(
+    LocalMotionRuntime *runtime,
     uint64_t *plan_id
 ) {
     if (runtime == NULL || plan_id == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     *plan_id = 0U;
-    ShadowSpillStatus status = shadowspill_current_status_locked(runtime);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus status = localmotion_current_status_locked(runtime);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
     /* Monotonic and never reissued, so an id identifies one plan for the life
@@ -394,26 +394,26 @@ ShadowSpillStatus shadowspill_runtime_next_plan_id(
     *plan_id = atomic_fetch_add_explicit(
         &runtime->next_plan_id, 1U, memory_order_relaxed
     );
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_runtime_wait_idle(
-    ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_runtime_wait_idle(
+    LocalMotionRuntime *runtime
 ) {
     if (runtime == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillIdleWakeup *wakeup = &runtime->idle_wakeup;
+    LocalMotionIdleWakeup *wakeup = &runtime->idle_wakeup;
     pthread_mutex_lock(&wakeup->lock);
     while (atomic_load_explicit(&runtime->closed, memory_order_acquire) == 0U &&
-           shadowspill_failure_status(runtime) == SHADOWSPILL_STATUS_OK &&
+           localmotion_failure_status(runtime) == LOCALMOTION_STATUS_OK &&
            (atomic_load_explicit(
                 &runtime->actions.count, memory_order_acquire
             ) != 0U ||
             runtime->pending_retirements != 0U)) {
         pthread_cond_wait(&wakeup->condition, &wakeup->lock);
     }
-    ShadowSpillStatus status = shadowspill_failure_status(runtime);
+    LocalMotionStatus status = localmotion_failure_status(runtime);
     pthread_mutex_unlock(&wakeup->lock);
     return status;
 }

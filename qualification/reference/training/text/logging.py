@@ -2,9 +2,9 @@
 
 import json
 
+from localmotion.training.observations import MetricSummary, parameter_scalars
 from qualification.reference.training import config
 from qualification.reference.training.logger import Wandb
-from shadowspill.training.observations import MetricSummary, parameter_scalars
 
 
 def reducer(options, sizes):

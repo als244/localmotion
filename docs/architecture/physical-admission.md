@@ -69,7 +69,7 @@ how far it missed by instead of catching an exception to find out.
 the reuse dependencies, assembles the certificate, and re-simulates under
 those dependencies. This is the half that produces what the runtime enforces.
 The library recovers the dependencies from the measurement's own arrays
-(`shadowspill_recover_layout_reuse`), the certificate is assembled from those
+(`localmotion_recover_layout_reuse`), the certificate is assembled from those
 arrays without naming a lease, and the re-simulation replays on the
 measurement's template rather than indexing the program again.
 
@@ -197,20 +197,20 @@ workspace for their real lifetime. A nonempty workspace, fresh output, or
 replacement without corresponding allocation steps fails before the search
 runs.
 
-A hand-authored logical `ShadowSpillProgram` can still be planned and simulated
+A hand-authored logical `LocalMotionProgram` can still be planned and simulated
 without an `AdmissionFacts`. It becomes executable only after a frontend
 provides complete physical evidence. The serialized facts use the
-`shadowspill.admission_facts/v1` schema; anything else is rejected.
+`localmotion.admission_facts/v1` schema; anything else is rejected.
 
 ### What every problem embeds
 
 Certifying a schedule, digesting it, and replaying it through the pool are the
 same questions whichever search produced the schedule, so those entry points
-take a `ShadowSpillScheduleContext` rather than any search's own problem
+take a `LocalMotionScheduleContext` rather than any search's own problem
 struct. It carries the machine (`simulation`), the facts a schedule must fit
 (`admission`), the same facts supplied for placement alone (`placement`), and
 the alias and task names identifiers are written under.
-`ShadowSpillIndexedProblem` is the generic problem a search is handed, and it
+`LocalMotionIndexedProblem` is the generic problem a search is handed, and it
 embeds one context, so a search passes the context down and generic code never
 sees the search's own structures.
 
@@ -317,7 +317,7 @@ and
 0 \le o_l, \qquad o_l+s_l \le L.
 \]
 
-`shadowspill_place_lifetimes` in the planner library solves this. The
+`localmotion_place_lifetimes` in the planner library solves this. The
 assignment, the structure that chooses each offset, and the two numbers that
 judge the result are specified in
 [fixed-offset placement](fixed-placement.md).
@@ -453,10 +453,10 @@ state a slice-relative address.
 
 Runtime adoption has two cold-path phases:
 
-1. `shadowspill_plan_admit_fixed_layout()` copies the pointer-free certificate
+1. `localmotion_plan_admit_fixed_layout()` copies the pointer-free certificate
    and reserves the parent execution-pool slice.
 2. After objects and immutable task records exist,
-   `shadowspill_plan_seal_fixed_layout()` resolves every placement and
+   `localmotion_plan_seal_fixed_layout()` resolves every placement and
    dependency.
 
 Sealing verifies:
@@ -512,7 +512,7 @@ step's. Each Plan of a set is searched within the spill budget less its
 which it does not hold itself. The simulator holds a Plan's own persistent
 leases for its whole schedule, so Plans admitted one by one fit together. The
 C runtime validates every layout against that slice through
-`shadowspill_plan_admit_fixed_layout_in()`.
+`localmotion_plan_admit_fixed_layout_in()`.
 
 Plans execute sequentially. Each invocation waits for the previous invocation
 and requires an empty execution layout before placing values into it. The plan
@@ -622,19 +622,19 @@ the supported contract.
 
 | Module | Responsibility |
 |---|---|
-| `shadowspill.planning.memory_search.admission` | Immutable framework-neutral task and pool facts. |
-| `shadowspill.planning.memory_search.admission.setup` | Compile the schedule-invariant half of one resolved program. |
-| `shadowspill.planning.memory_search.admission.indexing` | Index the facts against one resolved program and encode a schedule against them. |
-| `shadowspill.planning.memory_search.admission.operations` | Derive the pool operations a schedule implies, through the planner library. |
-| `shadowspill.planning.memory_search.admission.lifetimes` | Combine those operations with the selected task and transfer intervals into lease lifetimes. |
-| `shadowspill.planning.memory_search.admission.admission_replay` | The replay's record types: lease purposes, ownership transitions and causal dependencies. |
-| `shadowspill.planning.memory_search.admission.layout.lifetimes` | Name the leases the library reported, decoding an index only when asked. |
-| `shadowspill.planning.memory_search.admission.placement` | Deterministic aligned interval placement. |
-| `shadowspill.planning.memory_search.admission.layout.dependencies` | Prove shared-range reuse and project the simulator edges that cross between compute and transfer. |
-| `shadowspill.planning.memory_search.admission.layout.build` | Measure a layout, certify it, or both. |
-| `shadowspill.planning.memory_search.admission.refinement` | Certify the fixed layout of the plan the search placed. |
-| `shadowspill.runtime.plan.layout` | Translate semantic placements to indexed runtime identities. |
-| `packages/engine/csrc/src/planner/admission/` | Operations, lifetimes, placement, and the pool replay, over a `ShadowSpillScheduleContext`. |
+| `localmotion.planning.memory_search.admission` | Immutable framework-neutral task and pool facts. |
+| `localmotion.planning.memory_search.admission.setup` | Compile the schedule-invariant half of one resolved program. |
+| `localmotion.planning.memory_search.admission.indexing` | Index the facts against one resolved program and encode a schedule against them. |
+| `localmotion.planning.memory_search.admission.operations` | Derive the pool operations a schedule implies, through the planner library. |
+| `localmotion.planning.memory_search.admission.lifetimes` | Combine those operations with the selected task and transfer intervals into lease lifetimes. |
+| `localmotion.planning.memory_search.admission.admission_replay` | The replay's record types: lease purposes, ownership transitions and causal dependencies. |
+| `localmotion.planning.memory_search.admission.layout.lifetimes` | Name the leases the library reported, decoding an index only when asked. |
+| `localmotion.planning.memory_search.admission.placement` | Deterministic aligned interval placement. |
+| `localmotion.planning.memory_search.admission.layout.dependencies` | Prove shared-range reuse and project the simulator edges that cross between compute and transfer. |
+| `localmotion.planning.memory_search.admission.layout.build` | Measure a layout, certify it, or both. |
+| `localmotion.planning.memory_search.admission.refinement` | Certify the fixed layout of the plan the search placed. |
+| `localmotion.runtime.plan.layout` | Translate semantic placements to indexed runtime identities. |
+| `packages/engine/csrc/src/planner/admission/` | Operations, lifetimes, placement, and the pool replay, over a `LocalMotionScheduleContext`. |
 | `packages/engine/csrc/src/runtime/plan/fixed_layout.c` | Reserve the parent slice, seal identities, adopt subleases, and insert dependency waits. |
 | `packages/engine/csrc/src/runtime/memory/memory_pool/` | Own dynamic ranges outside the fixed slice and enforce physical accounting. |
 

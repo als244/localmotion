@@ -5,19 +5,19 @@
 #include <stddef.h>
 #include <stdint.h>
 
-ShadowSpillStatus shadowspill_memory_pool_live_allocations(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_memory_pool_live_allocations(
+    LocalMotionRuntime *runtime,
     uint32_t pool_id,
-    ShadowSpillLiveAllocation *out,
+    LocalMotionLiveAllocation *out,
     uint64_t capacity,
     uint64_t *count
 ) {
     if (runtime == NULL || count == NULL || (out == NULL && capacity != 0U)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillMemoryPool *pool = shadowspill_runtime_pool(runtime, pool_id);
+    LocalMotionMemoryPool *pool = localmotion_runtime_pool(runtime, pool_id);
     if (pool == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     /* Every entry is copied out under the pool's lock, so a caller reads one
        consistent moment rather than a list mutating under it. The count is
@@ -25,10 +25,10 @@ ShadowSpillStatus shadowspill_memory_pool_live_allocations(
        needs instead of a silently truncated answer. */
     uint64_t live = 0U;
     pthread_mutex_lock(&pool->lock);
-    for (ShadowSpillMemoryLease *lease = pool->active_leases; lease != NULL;
+    for (LocalMotionMemoryLease *lease = pool->active_leases; lease != NULL;
          lease = lease->active_next) {
         if (live < capacity) {
-            out[live] = (ShadowSpillLiveAllocation){
+            out[live] = (LocalMotionLiveAllocation){
                 .allocation_id = lease->allocation_id,
                 .offset = lease->offset,
                 .charged_bytes = lease->charged_bytes,
@@ -39,7 +39,7 @@ ShadowSpillStatus shadowspill_memory_pool_live_allocations(
                 .origin_task_allocation_ordinal =
                     lease->origin_task_allocation_ordinal,
                 .object_id = lease->bound_object == NULL
-                    ? SHADOWSPILL_RUNTIME_NO_ID
+                    ? LOCALMOTION_RUNTIME_NO_ID
                     : lease->bound_object->object_id,
                 .references = atomic_load_explicit(
                     &lease->references, memory_order_acquire
@@ -58,24 +58,24 @@ ShadowSpillStatus shadowspill_memory_pool_live_allocations(
     }
     pthread_mutex_unlock(&pool->lock);
     *count = live;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_memory_pool_statistics(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_memory_pool_statistics(
+    LocalMotionRuntime *runtime,
     uint32_t pool_id,
-    ShadowSpillMemoryPoolStatistics *statistics
+    LocalMotionMemoryPoolStatistics *statistics
 ) {
-    ShadowSpillMemoryPool *pool = shadowspill_runtime_pool(runtime, pool_id);
+    LocalMotionMemoryPool *pool = localmotion_runtime_pool(runtime, pool_id);
     if (pool == NULL || statistics == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&pool->lock);
     const uint64_t free_bytes =
-        shadowspill_memory_pool_free_bytes_locked(pool);
+        localmotion_memory_pool_free_bytes_locked(pool);
     const uint64_t largest_free =
-        shadowspill_memory_pool_largest_free_locked(pool);
-    *statistics = (ShadowSpillMemoryPoolStatistics){
+        localmotion_memory_pool_largest_free_locked(pool);
+    *statistics = (LocalMotionMemoryPoolStatistics){
         .pool_id = pool_id,
         .kind = pool->kind,
         .capacity_bytes = pool->ranges.capacity,
@@ -85,7 +85,7 @@ ShadowSpillStatus shadowspill_memory_pool_statistics(
         .peak_allocated_bytes = pool->ranges.peak_allocated,
         .free_bytes = free_bytes,
         .free_prefix_bytes =
-            shadowspill_memory_pool_free_prefix_locked(pool),
+            localmotion_memory_pool_free_prefix_locked(pool),
         .largest_free_range_bytes = largest_free,
         .external_fragmentation_bytes = free_bytes - largest_free,
         .live_allocations = pool->live_allocations,
@@ -102,5 +102,5 @@ ShadowSpillStatus shadowspill_memory_pool_statistics(
             pool->use_record_growth_rejections,
     };
     pthread_mutex_unlock(&pool->lock);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }

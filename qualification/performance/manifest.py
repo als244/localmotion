@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import cast
 
+from localmotion_workloads.providers import ModelImplementation
 from qualification.performance.cases import FullModelManifest, manifest_for
-from shadowspill_workloads.providers import ModelImplementation
 
 
 def _manifest_with_overrides(

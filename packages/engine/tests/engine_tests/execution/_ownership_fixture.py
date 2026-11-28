@@ -6,7 +6,7 @@ import torch
 from torch import nn
 
 from engine_tests.execution._oracle import optimizer_values
-from shadowspill import Parallelism, ParameterStorage, Sharded
+from localmotion import Parallelism, ParameterStorage, Sharded
 
 
 class Network(nn.Module):

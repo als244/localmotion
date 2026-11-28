@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 
-from shadowspill_workloads.providers import ModelImplementation
+from localmotion_workloads.providers import ModelImplementation
 from tools.planning.cases.full_model import FullModelSpec, spec
 
 _GIB = 1 << 30
@@ -39,7 +39,7 @@ _REGRESSION_TOKENS_PER_SECOND = {
 }
 
 #: What the predecessor `dataflow` system measured on the same geometry, in
-#: tokens per second. ShadowSpill replaces that system, so these are a parity
+#: tokens per second. LocalMotion replaces that system, so these are a parity
 #: target rather than a regression floor: the harness reports the ratio and
 #: never fails a cell on it.
 #:
@@ -50,7 +50,7 @@ _REGRESSION_TOKENS_PER_SECOND = {
 #: budget - and the transfer bandwidths agree within 3%, so the comparison is
 #: like for like.
 #:
-#: ShadowSpill measures 88-90% of these as of 2026-08-23. That gap is the open
+#: LocalMotion measures 88-90% of these as of 2026-08-23. That gap is the open
 #: plan-quality item, and it is the reason these are kept: re-basing them onto
 #: current numbers would erase the only standing measure of it.
 _PREDECESSOR_TOKENS_PER_SECOND = {

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from localmotion.memory import device
 from qualification.device_defaults import numerical_defaults, performance_defaults
 from qualification.numerical.run import _parser as numerical_parser
 from qualification.numerical.verdict import _budget_checks
@@ -13,7 +14,6 @@ from qualification.performance.manifest import _manifest_with_overrides
 from qualification.performance.matrix.arguments import (
     create_parser as performance_parser,
 )
-from shadowspill.memory import device
 
 
 @pytest.mark.parametrize("bf16", [False, True])
@@ -146,7 +146,7 @@ def test_default_reservation_and_enforcement_are_independent():
 @pytest.mark.parametrize("reject", [False, True])
 def test_plan_round_trip_preserves_the_enforcement_flag(reject):
     from engine_tests.ir._examples import representative_plan
-    from shadowspill.ir import ExecutionPlan, index_execution_plan
+    from localmotion.ir import ExecutionPlan, index_execution_plan
 
     plan = representative_plan()
     plan = replace(plan, admission=replace(plan.admission, reject_overbudget=reject))

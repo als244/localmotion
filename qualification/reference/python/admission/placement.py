@@ -2,7 +2,7 @@
 
 Leases are placed largest first, longest-lived first among equals, and each
 takes the lowest aligned offset that clears every lease it overlaps in time.
-This is the algorithm `shadowspill_place_lifetimes` implements, written for
+This is the algorithm `localmotion_place_lifetimes` implements, written for
 reading rather than speed: it is the oracle the compiled placement is
 differentially tested against, and the baseline its speedup is measured
 against.

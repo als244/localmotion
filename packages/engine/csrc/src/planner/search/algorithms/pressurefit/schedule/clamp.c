@@ -82,15 +82,15 @@ static int grow(void **values, uint32_t *capacity, uint32_t needed, size_t eleme
 }
 
 static int clamp_create(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     uint32_t reload_count,
     int fetch_headroom,
     Clamp *clamp
 ) {
     memset(clamp, 0, sizeof(*clamp));
     size_t pressure_cells = 0U;
-    if (shadowspill_schedule_checked_cells(
+    if (localmotion_schedule_checked_cells(
             facts->device_count, facts->boundary_count, &pressure_cells
         ) != 0) {
         return -1;
@@ -106,7 +106,7 @@ static int clamp_create(
         clamp->rank_by_reload == NULL || clamp->bucket_head == NULL ||
         grow((void **)&clamp->node_reload, &clamp->node_capacity, reload_count,
              sizeof(*clamp->node_reload)) != 0 ||
-        shadowspill_schedule_build_pressure(facts, residency, fetch_headroom, clamp->used) != 0) {
+        localmotion_schedule_build_pressure(facts, residency, fetch_headroom, clamp->used) != 0) {
         return -1;
     }
     /* The two node arrays grow together; `node_next` follows the capacity
@@ -144,13 +144,13 @@ static int window_compare(const void *left_value, const void *right_value) {
  * window. That is checked rather than assumed, because the charge would be
  * silently wrong without it. */
 static int charge_fetch_windows(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     const Reload *reloads,
     uint32_t reload_count,
     Clamp *clamp
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     Window *windows = malloc((reload_count == 0U ? 1U : (size_t)reload_count) * sizeof(*windows));
     if (windows == NULL) {
         return -1;
@@ -186,7 +186,7 @@ static int charge_fetch_windows(
         for (uint32_t boundary = reload->trigger;
              boundary < reload->entry_boundary;
              ++boundary) {
-            if (shadowspill_residency_resident_at(residency, reload->alias, boundary + 1U)) {
+            if (localmotion_residency_resident_at(residency, reload->alias, boundary + 1U)) {
                 continue;
             }
             clamp->used[(uint64_t)device * facts->boundary_count + boundary + 1U] +=
@@ -197,7 +197,7 @@ static int charge_fetch_windows(
 }
 
 static void rank_reloads(uint32_t reload_count, Clamp *clamp) {
-    qsort(clamp->ranked, reload_count, sizeof(*clamp->ranked), shadowspill_schedule_reload_rank_compare);
+    qsort(clamp->ranked, reload_count, sizeof(*clamp->ranked), localmotion_schedule_reload_rank_compare);
     for (uint32_t rank = 0U; rank < reload_count; ++rank) {
         clamp->rank_by_reload[clamp->ranked[rank].index] = rank;
     }
@@ -314,7 +314,7 @@ static int admit_entrants(const Reload *reloads, uint32_t boundary, Clamp *clamp
  * UINT32_MAX when the boundary has nothing to give up; -1 is reported
  * through `failed`. */
 static uint32_t first_movable(
-    const ShadowSpillResidency *residency,
+    const LocalMotionResidency *residency,
     const Reload *reloads,
     uint32_t boundary,
     Clamp *clamp,
@@ -331,7 +331,7 @@ static uint32_t first_movable(
             heap_pop(clamp->heap, &clamp->heap_count);
             continue;
         }
-        if (shadowspill_residency_resident_at(residency, reload->alias, boundary + 1U)) {
+        if (localmotion_residency_resident_at(residency, reload->alias, boundary + 1U)) {
             heap_pop(clamp->heap, &clamp->heap_count);
             if (grow((void **)&clamp->aside, &clamp->aside_capacity,
                      clamp->aside_count + 1U, sizeof(*clamp->aside)) != 0) {
@@ -358,14 +358,14 @@ static uint32_t first_movable(
  * was holding. Its heap entry is left behind as stale; it joins again at
  * the new trigger when that is not its last. */
 static int delay_reload(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     Reload *reload,
     uint32_t index,
     uint32_t boundary,
     Clamp *clamp
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     const uint32_t old_trigger = reload->trigger;
     uint32_t new_trigger = boundary + 1U;
     if (new_trigger > reload->latest_trigger) {
@@ -373,7 +373,7 @@ static int delay_reload(
     }
     reload->trigger = new_trigger;
     for (uint32_t retired = old_trigger; retired < new_trigger; ++retired) {
-        if (shadowspill_residency_resident_at(residency, reload->alias, retired + 1U)) {
+        if (localmotion_residency_resident_at(residency, reload->alias, retired + 1U)) {
             continue;
         }
         const uint32_t device = problem->alias_device[reload->alias];
@@ -390,18 +390,18 @@ static int delay_reload(
  * delay is not an error: the boundary is as relieved as moving fetches can
  * make it, and what remains is the reducer's problem rather than this one. */
 static int relieve_boundary(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     Reload *reloads,
     uint32_t device,
     uint32_t boundary,
     Clamp *clamp
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     const uint64_t position =
         (uint64_t)device * facts->boundary_count + boundary + 1U;
     while (clamp->used[position] >
-           shadowspill_boundary_capacity(problem, device, boundary + 1U)) {
+           localmotion_boundary_capacity(problem, device, boundary + 1U)) {
         int failed = 0;
         const uint32_t selected = first_movable(
             residency, reloads, boundary, clamp, &failed
@@ -419,9 +419,9 @@ static int relieve_boundary(
     return 0;
 }
 
-int shadowspill_schedule_clamp_triggers_to_fit(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+int localmotion_schedule_clamp_triggers_to_fit(
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     Reload *reloads,
     uint32_t reload_count,
     int fetch_headroom

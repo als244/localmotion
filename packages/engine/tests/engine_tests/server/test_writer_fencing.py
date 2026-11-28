@@ -5,8 +5,8 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.server.test_request_records import IDENTITY, request, result, store
-from shadowspill.server.records.requests import RequestRecords
-from shadowspill_client.protocol.results import ExecutionReceipt
+from localmotion.server.records.requests import RequestRecords
+from localmotion_client.protocol.results import ExecutionReceipt
 
 
 def test_takeover_fences_pending_and_new_work_but_preserves_accepted_work(tmp_path):

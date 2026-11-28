@@ -11,7 +11,7 @@
  * completion dependency; a layout where either fails is refused.
  */
 
-#include <shadowspill/planner.h>
+#include <localmotion/planner.h>
 
 #include "internal.h"
 
@@ -67,7 +67,7 @@ static void owner_tree_destroy(OwnerTree *tree)
 
 static int owner_tree_create(
     OwnerTree *tree,
-    const ShadowSpillLeaseLifetime *lifetimes,
+    const LocalMotionLeaseLifetime *lifetimes,
     const uint64_t *offsets,
     uint64_t count
 )
@@ -214,7 +214,7 @@ typedef struct {
 } Pair;
 
 typedef struct {
-    const ShadowSpillLayoutReuseProblem *problem;
+    const LocalMotionLayoutReuseProblem *problem;
     Pair *pairs;
     uint64_t count;
     uint64_t capacity;
@@ -284,48 +284,48 @@ typedef struct {
 
 /* Decodes a predecessor's retirement, or names the refusal. */
 static uint32_t retirement(
-    const ShadowSpillLayoutReuseProblem *problem,
+    const LocalMotionLayoutReuseProblem *problem,
     uint64_t lease_id,
     Retirement *retired
 )
 {
-    const ShadowSpillAdmissionOperations *operations = problem->operations;
+    const LocalMotionAdmissionOperations *operations = problem->operations;
     if (lease_id >= operations->lease_count) {
-        return SHADOWSPILL_LAYOUT_REUSE_REFUSAL_NO_DEPENDENCY;
+        return LOCALMOTION_LAYOUT_REUSE_REFUSAL_NO_DEPENDENCY;
     }
     const uint64_t retire = operations->lease_retires[lease_id];
-    if (retire == SHADOWSPILL_ADMISSION_NO_OPERATION ||
+    if (retire == LOCALMOTION_ADMISSION_NO_OPERATION ||
         retire >= operations->operation_count ||
-        operations->dependency_ids[retire] == SHADOWSPILL_ADMISSION_NO_DEPENDENCY) {
-        return SHADOWSPILL_LAYOUT_REUSE_REFUSAL_NO_DEPENDENCY;
+        operations->dependency_ids[retire] == LOCALMOTION_ADMISSION_NO_DEPENDENCY) {
+        return LOCALMOTION_LAYOUT_REUSE_REFUSAL_NO_DEPENDENCY;
     }
     const uint8_t boundary = operations->boundaries[retire];
     const uint32_t position = operations->indices[retire];
     retired->dependency_id = operations->dependency_ids[retire];
     retired->purpose = operations->purposes[retire];
-    if (boundary == SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER ||
-        boundary == SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION) {
+    if (boundary == LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER ||
+        boundary == LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION) {
         if (position >= problem->schedule->action_count) {
-            return SHADOWSPILL_LAYOUT_REUSE_REFUSAL_PREDECESSOR_WITHOUT_TASK;
+            return LOCALMOTION_LAYOUT_REUSE_REFUSAL_PREDECESSOR_WITHOUT_TASK;
         }
         retired->task = problem->schedule->action_trigger_tasks[position];
         retired->action = position;
-    } else if (boundary == SHADOWSPILL_ADMISSION_BOUNDARY_INITIAL) {
-        return SHADOWSPILL_LAYOUT_REUSE_REFUSAL_PREDECESSOR_WITHOUT_TASK;
+    } else if (boundary == LOCALMOTION_ADMISSION_BOUNDARY_INITIAL) {
+        return LOCALMOTION_LAYOUT_REUSE_REFUSAL_PREDECESSOR_WITHOUT_TASK;
     } else {
         retired->task = position;
-        retired->action = SHADOWSPILL_PLANNER_NO_INDEX;
+        retired->action = LOCALMOTION_PLANNER_NO_INDEX;
     }
-    return SHADOWSPILL_LAYOUT_REUSE_REFUSAL_NONE;
+    return LOCALMOTION_LAYOUT_REUSE_REFUSAL_NONE;
 }
 
-static int valid_problem(const ShadowSpillLayoutReuseProblem *problem)
+static int valid_problem(const LocalMotionLayoutReuseProblem *problem)
 {
-    if (problem == NULL || problem->abi_version != SHADOWSPILL_ABI_VERSION ||
+    if (problem == NULL || problem->abi_version != LOCALMOTION_ABI_VERSION ||
         problem->operations == NULL || problem->schedule == NULL) {
         return 0;
     }
-    const ShadowSpillAdmissionOperations *operations = problem->operations;
+    const LocalMotionAdmissionOperations *operations = problem->operations;
     if (operations->lease_retires == NULL || operations->boundaries == NULL ||
         operations->indices == NULL || operations->purposes == NULL ||
         operations->dependency_ids == NULL ||
@@ -341,7 +341,7 @@ static int valid_problem(const ShadowSpillLayoutReuseProblem *problem)
     return problem->lifetime_count <= UINT32_MAX;
 }
 
-static int valid_result(const ShadowSpillLayoutReuseResult *result)
+static int valid_result(const LocalMotionLayoutReuseResult *result)
 {
     if (result == NULL) {
         return 0;
@@ -356,7 +356,7 @@ static int valid_result(const ShadowSpillLayoutReuseResult *result)
 }
 
 static void refuse(
-    ShadowSpillLayoutReuseResult *result,
+    LocalMotionLayoutReuseResult *result,
     uint32_t refusal,
     uint64_t predecessor,
     uint64_t successor
@@ -367,23 +367,23 @@ static void refuse(
     result->refusal_successor = successor;
 }
 
-ShadowSpillStatus shadowspill_recover_layout_reuse(
-    const ShadowSpillLayoutReuseProblem *problem,
-    ShadowSpillLayoutReuseResult *result
+LocalMotionStatus localmotion_recover_layout_reuse(
+    const LocalMotionLayoutReuseProblem *problem,
+    LocalMotionLayoutReuseResult *result
 )
 {
     if (!valid_problem(problem) || !valid_result(result)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     result->count = 0U;
-    refuse(result, SHADOWSPILL_LAYOUT_REUSE_REFUSAL_NONE, 0U, 0U);
+    refuse(result, LOCALMOTION_LAYOUT_REUSE_REFUSAL_NONE, 0U, 0U);
     const uint32_t count = (uint32_t)problem->lifetime_count;
     if (count == 0U) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
-    const ShadowSpillLeaseIdentity *identities = problem->identities;
+    const LocalMotionLeaseIdentity *identities = problem->identities;
 
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    LocalMotionStatus status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
     OwnerTree tree;
     memset(&tree, 0, sizeof(tree));
     Found found = {0};
@@ -420,21 +420,21 @@ ShadowSpillStatus shadowspill_recover_layout_reuse(
             const uint64_t predecessor_id = identities[predecessor].lease_id;
             const uint64_t successor_id = identities[successor].lease_id;
             if (identities[predecessor].causal_end > identities[successor].causal_start) {
-                refuse(result, SHADOWSPILL_LAYOUT_REUSE_REFUSAL_OVERLAP, predecessor_id, successor_id);
-                status = SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+                refuse(result, LOCALMOTION_LAYOUT_REUSE_REFUSAL_OVERLAP, predecessor_id, successor_id);
+                status = LOCALMOTION_STATUS_INVALID_OPERATIONS;
                 goto done;
             }
             Retirement retired;
             const uint32_t refusal = retirement(problem, predecessor_id, &retired);
-            if (refusal != SHADOWSPILL_LAYOUT_REUSE_REFUSAL_NONE) {
+            if (refusal != LOCALMOTION_LAYOUT_REUSE_REFUSAL_NONE) {
                 refuse(result, refusal, predecessor_id, successor_id);
-                status = SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+                status = LOCALMOTION_STATUS_INVALID_OPERATIONS;
                 goto done;
             }
-            if (identities[successor].task == SHADOWSPILL_PLANNER_NO_INDEX &&
-                identities[successor].action == SHADOWSPILL_PLANNER_NO_INDEX) {
-                refuse(result, SHADOWSPILL_LAYOUT_REUSE_REFUSAL_SUCCESSOR_WITHOUT_CONSUMER, predecessor_id, successor_id);
-                status = SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+            if (identities[successor].task == LOCALMOTION_PLANNER_NO_INDEX &&
+                identities[successor].action == LOCALMOTION_PLANNER_NO_INDEX) {
+                refuse(result, LOCALMOTION_LAYOUT_REUSE_REFUSAL_SUCCESSOR_WITHOUT_CONSUMER, predecessor_id, successor_id);
+                status = LOCALMOTION_STATUS_INVALID_OPERATIONS;
                 goto done;
             }
             if (pairs_add(&pairs, (Pair){
@@ -453,7 +453,7 @@ ShadowSpillStatus shadowspill_recover_layout_reuse(
     if (pairs.count > result->capacity) {
         /* The caller's arrays are too small; `count` says how many entries
          * a second call needs. */
-        status = SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
         goto done;
     }
     qsort(pairs.pairs, (size_t)pairs.count, sizeof(*pairs.pairs), compare_pair);
@@ -470,7 +470,7 @@ ShadowSpillStatus shadowspill_recover_layout_reuse(
         result->successor_tasks[index] = identities[pair.successor].task;
         result->successor_actions[index] = identities[pair.successor].action;
     }
-    status = SHADOWSPILL_STATUS_OK;
+    status = LOCALMOTION_STATUS_OK;
 
 done:
     free(visits);

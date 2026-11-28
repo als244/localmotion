@@ -1,7 +1,7 @@
 /* The remote lane's private shape, shared by its three files. */
 
-#ifndef SHADOWSPILL_NETWORK_REMOTE_LANE_INTERNAL_H
-#define SHADOWSPILL_NETWORK_REMOTE_LANE_INTERNAL_H
+#ifndef LOCALMOTION_NETWORK_REMOTE_LANE_INTERNAL_H
+#define LOCALMOTION_NETWORK_REMOTE_LANE_INTERNAL_H
 
 #include "../internal.h"
 
@@ -20,7 +20,7 @@
  *                           pool: a host ring, and the device copies that
  *                           move each piece through it
  *   remote_lane_timeline.c  the measuring instrument behind
- *                           SHADOWSPILL_NETWORK_MEASURE, which records every
+ *                           LOCALMOTION_NETWORK_MEASURE, which records every
  *                           instant of a transfer that had the lane to itself
  *
  * Everything the three share is here, and nothing else includes this.
@@ -135,8 +135,8 @@ typedef struct RemoteLane {
     /* Runtime, backend, the route's stream, this lane's two kinds, where its
        two pools live, and the seven counters every lane keeps. Filled by the
        runtime and copied in by `create`. */
-    ShadowSpillLane base;
-    ShadowSpillNetworkTuning tuning;
+    LocalMotionLane base;
+    LocalMotionNetworkTuning tuning;
 
     /*
      * The one remote pool this route reaches, the queue pair this lane took
@@ -144,7 +144,7 @@ typedef struct RemoteLane {
      * A route joins a device or host pool to a remote one, so a lane serves
      * exactly one region and never has to ask which.
      */
-    const ShadowSpillRemoteRegion *region;
+    const LocalMotionRemoteRegion *region;
     int queue_pair;
     uint64_t piece_bytes;
 
@@ -157,7 +157,7 @@ typedef struct RemoteLane {
     uint8_t stages;
 
     /* The three words; see the top of this header. */
-    ShadowSpillBackendSignals signals;
+    LocalMotionBackendSignals signals;
     uint64_t *signal_host;
 
     /* Pieces planned over this lane's life. Written and read under the lane's
@@ -185,7 +185,7 @@ typedef struct RemoteLane {
     /*
      * Whether to read the clock on the transfer path: for the per-piece
      * interval `timing` reports, the completion-queue counts, and the
-     * timeline. `SHADOWSPILL_NETWORK_MEASURE` sets it.
+     * timeline. `LOCALMOTION_NETWORK_MEASURE` sets it.
      */
     uint8_t measuring;
     _Atomic uint64_t stat_completion_micros;
@@ -233,7 +233,7 @@ static inline double remote_lane_seconds_now(void) {
 }
 
 /* The clock a transfer's instants are read on, and the one the runtime stamps
-   its trace events with -- so `shadowspill_lane_origin_instant` can place them
+   its trace events with -- so `localmotion_lane_origin_instant` can place them
    on the origin's axis. */
 static inline uint64_t remote_lane_monotonic_ns(void) {
     struct timespec now;
@@ -308,4 +308,4 @@ void remote_lane_watch_device(RemoteLane *lane, const Work *work);
 /* What measuring found, to stderr, at destroy. */
 void remote_lane_report(const RemoteLane *lane);
 
-#endif /* SHADOWSPILL_NETWORK_REMOTE_LANE_INTERNAL_H */
+#endif /* LOCALMOTION_NETWORK_REMOTE_LANE_INTERNAL_H */

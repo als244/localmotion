@@ -10,7 +10,7 @@ order, and measures what it built.
 A route is a directed copy path: a source pool and a destination pool, whose
 two kinds imply the direction -- with the built-in kinds, pinned host to device
 is a fetch and device to pinned host an evict. Routes are declared to
-`shadowspill_runtime_create()` by pool ids, and it refuses three things: a
+`localmotion_runtime_create()` by pool ids, and it refuses three things: a
 route whose two pools share a kind, a second route over a pair it already has,
 and **a route whose directional kind pair no lane serves**. The third is what a
 route to a pool kind no registered lane copies to runs into, and it is refused

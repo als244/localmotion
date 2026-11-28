@@ -10,10 +10,10 @@ from threading import Event
 
 import pytest
 
-from shadowspill.orchestration.launch.staging import COPY_BYTES, FileDelivery
-from shadowspill.server.artifacts import INDEX_BYTES, ArtifactStore
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.staging import COPY_BYTES, FileDelivery
+from localmotion.server.artifacts import INDEX_BYTES, ArtifactStore
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def reference(data=b"result", name="output"):
@@ -56,11 +56,11 @@ import importlib.abc, sys
 from pathlib import Path
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
-        if name.split('.')[0] in {'torch', 'triton', 'pynvml', 'shadowspill_workloads'}:
+        if name.split('.')[0] in {'torch', 'triton', 'pynvml', 'localmotion_workloads'}:
             raise AssertionError('framework in artifact service: ' + name)
 sys.meta_path.insert(0, Block())
-from shadowspill.server.artifacts import ArtifactStore
-from shadowspill_client.buffers import BufferBudget
+from localmotion.server.artifacts import ArtifactStore
+from localmotion_client.buffers import BufferBudget
 root = Path(sys.argv[1])
 with ArtifactStore(root/'artifacts', owner_id='owner', cache_root=root,
                    memory=BufferBudget(8 << 20, 10), max_bytes=100,
@@ -267,9 +267,9 @@ def test_crashed_copy_partials_are_private_and_never_recovered_as_results(tmp_pa
             """
 import io, os, sys
 from pathlib import Path
-from shadowspill.server.artifacts import ArtifactStore
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.server.artifacts import ArtifactStore
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 class Crash(io.BytesIO):
     def read(self, size=-1):
         os._exit(47)

@@ -10,16 +10,16 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.parallelism import Parallelism
-from shadowspill.training.components import (
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.parallelism import Parallelism
+from localmotion.training.components import (
     InitializationContext,
     InitializationRuntime,
     load_registry,
 )
-from shadowspill_client import LoRA, Model, Weights
-from shadowspill_workloads.initialization import headers, hub, hub_files, weight_files
-from shadowspill_workloads.initialization.decoder import Initialize
+from localmotion_client import LoRA, Model, Weights
+from localmotion_workloads.initialization import headers, hub, hub_files, weight_files
+from localmotion_workloads.initialization.decoder import Initialize
 from workload_tests.components.test_dense_qwen_components import (
     settings as dense_settings,
 )
@@ -39,12 +39,12 @@ def settings(family, *, lora=False):
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_exported_weights_derived_buffers_require_no_weight_source(tmp_path, family):
-    from shadowspill.training.worker.initialization import (
+    from localmotion.training.worker.initialization import (
         PreparedInitialization,
         open_initialization,
     )
 
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = settings(family)
     requested = replace(requested, initialize=Weights.artifact("model-export"))
     resolved = registry.resolve_model(requested.name, settings=requested)
@@ -90,7 +90,7 @@ def fill(loader, name, tensor, chunk):
 
 
 def checkpoint(directory, family, model):
-    module = importlib.import_module(f"shadowspill_workloads.models.{family}.config")
+    module = importlib.import_module(f"localmotion_workloads.models.{family}.config")
     metadata = module.to_huggingface(model.config)
     (directory / "config.json").write_text(json.dumps(metadata))
     values = huggingface_state(family, model, model.config)
@@ -123,7 +123,7 @@ def test_pretrained_chunks_reproduce_weights_rotary_and_fresh_lora(
 ):
     import huggingface_hub as provider
 
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     lora = lora_seed is not None
     desired = settings(family, lora=lora)
     base = registry.resolve_model(

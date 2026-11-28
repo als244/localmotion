@@ -13,9 +13,9 @@ from engine_tests.checkpoint.archive_helpers import write_contents
 from engine_tests.checkpoint.test_conversion import WEIGHT, HostRank, family
 from engine_tests.checkpoint.test_mapping import view
 from engine_tests.checkpoint.test_transfer import outputs
-from shadowspill.checkpoint import save_checkpoint, write_weights
-from shadowspill.checkpoint.transfer import SourceView, transfer_tensor
-from shadowspill.checkpoint.weights_reading import read_weights
+from localmotion.checkpoint import save_checkpoint, write_weights
+from localmotion.checkpoint.transfer import SourceView, transfer_tensor
+from localmotion.checkpoint.weights_reading import read_weights
 
 
 def save(state, path, *, weights="master", frozen_state_id=None):
@@ -42,7 +42,7 @@ def test_native_weights_reads_preserve_shards_ties_copies_and_omitted_base(
 ):
     identity = "exact-base" if frozen else None
     for state in family(count, dim, master=master, frozen=frozen):
-        path = tmp_path / f"rank-{state.logical_rank}.ssp"
+        path = tmp_path / f"rank-{state.logical_rank}.lmp"
         worker = save(state, path, weights=weights, frozen_state_id=identity)
         allocated = []
         empty = torch.empty
@@ -93,7 +93,7 @@ def test_native_weights_reads_preserve_shards_ties_copies_and_omitted_base(
 )
 def test_changed_native_weight_metadata_fails_before_yield(tmp_path, fault):
     state = family(1, 0)[0]
-    path = tmp_path / "weights.ssp"
+    path = tmp_path / "weights.lmp"
     save(state, path)
     with tarfile.open(path) as archive:
         contents = {
@@ -101,7 +101,7 @@ def test_changed_native_weight_metadata_fails_before_yield(tmp_path, fault):
         }
     manifest = json.loads(contents["manifest.json"])
     if fault == "format":
-        manifest["format"] = "shadowspill.checkpoint"
+        manifest["format"] = "localmotion.checkpoint"
     elif fault == "rank":
         manifest["logical_rank"] += 1
     elif fault == "views":
@@ -124,7 +124,7 @@ def test_changed_native_weight_metadata_fails_before_yield(tmp_path, fault):
 
 def test_corrupt_unrequested_weights_fail_before_yield(tmp_path):
     state = family(1, 0, frozen=True)[0]
-    path = tmp_path / "weights.ssp"
+    path = tmp_path / "weights.lmp"
     save(state, path)
     with tarfile.open(path) as archive:
         offset = archive.getmember("tensors/1").offset_data
@@ -142,7 +142,7 @@ def test_corrupt_unrequested_weights_fail_before_yield(tmp_path):
 
 def test_checkpoint_cannot_be_mistaken_for_fresh_weight_initialization(tmp_path):
     state = family(1, 0)[0]
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     save_checkpoint(HostRank(state, initialize=True), path, chunk_bytes=17)
     with (
         pytest.raises(ValueError, match="weights archive differs"),
@@ -154,7 +154,7 @@ def test_checkpoint_cannot_be_mistaken_for_fresh_weight_initialization(tmp_path)
 @pytest.mark.parametrize("identity", [None, "different-base"])
 def test_omitted_weights_require_the_exact_base(tmp_path, identity):
     state = family(1, 0, frozen=True)[0]
-    path = tmp_path / "weights.ssp"
+    path = tmp_path / "weights.lmp"
     save(state, path, frozen_state_id="exact-base")
     with (
         pytest.raises(ValueError, match="frozen base"),
@@ -165,7 +165,7 @@ def test_omitted_weights_require_the_exact_base(tmp_path, identity):
 
 def test_borrowed_stream_position_and_mutation_checks_are_preserved(tmp_path):
     state = family(1, 0)[0]
-    path = tmp_path / "weights.ssp"
+    path = tmp_path / "weights.lmp"
     save(state, path)
     with path.open("rb") as stream:
         stream.seek(37)
@@ -195,7 +195,7 @@ def test_existing_transfer_maps_weight_rows_to_three_column_owners(
     with ExitStack() as stack:
         sources = []
         for state in family(count, 0):
-            path = tmp_path / f"rank-{state.logical_rank}.ssp"
+            path = tmp_path / f"rank-{state.logical_rank}.lmp"
             save(state, path, weights=weights)
             reader = stack.enter_context(read_weights(state, path, chunk_bytes=17))
             logical = next(
@@ -224,7 +224,7 @@ def test_existing_transfer_maps_weight_rows_to_three_column_owners(
 @pytest.mark.parametrize("budget", [0, -1, True, 3.0, 3])
 def test_invalid_weight_read_budget_is_rejected(tmp_path, budget):
     state = family(1, 0)[0]
-    path = tmp_path / "weights.ssp"
+    path = tmp_path / "weights.lmp"
     save(state, path)
     with (
         pytest.raises(ValueError, match=r"positive integer|one element"),
@@ -234,10 +234,10 @@ def test_invalid_weight_read_budget_is_rejected(tmp_path, budget):
 
 
 def test_weight_metadata_limit_precedes_decoding(tmp_path, monkeypatch):
-    from shadowspill.checkpoint import weights_reading
+    from localmotion.checkpoint import weights_reading
 
     state = family(1, 0)[0]
-    path = tmp_path / "weights.ssp"
+    path = tmp_path / "weights.lmp"
     save(state, path)
     monkeypatch.setattr(
         weights_reading,

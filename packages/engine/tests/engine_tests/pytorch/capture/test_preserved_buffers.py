@@ -5,9 +5,9 @@ import torch
 from torch import nn
 from torch.export.graph_signature import OutputKind
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.buffers import preserve_buffers, preserved_buffer_names
-from shadowspill.pytorch.capture.export import capture_forward, inference_artifact
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.buffers import preserve_buffers, preserved_buffer_names
+from localmotion.pytorch.capture.export import capture_forward, inference_artifact
 
 
 class Counted(nn.Module):

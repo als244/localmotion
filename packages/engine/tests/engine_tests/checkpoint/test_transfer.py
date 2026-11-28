@@ -8,10 +8,10 @@ import pytest
 import torch
 
 from engine_tests.checkpoint.test_mapping import view
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.checkpoint import save_checkpoint
-from shadowspill.checkpoint.reading import read_rank
-from shadowspill.checkpoint.transfer import SourceView, TargetView, transfer_tensor
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint import save_checkpoint
+from localmotion.checkpoint.reading import read_rank
+from localmotion.checkpoint.transfer import SourceView, TargetView, transfer_tensor
 
 
 class StoredView:
@@ -66,7 +66,7 @@ def open_sources(stack, tmp_path, mappings, logical, *, change=None):
         if change is not None:
             change(rank, owned)
         state = StoredView(mapping, owned, rank)
-        path = tmp_path / f"rank-{rank}.ssp"
+        path = tmp_path / f"rank-{rank}.lmp"
         save_checkpoint(state, path, chunk_bytes=32)
         reader = stack.enter_context(read_rank(state, path, chunk_bytes=32))
         result.append(SourceView(reader, reader.chunks["state"], mapping))

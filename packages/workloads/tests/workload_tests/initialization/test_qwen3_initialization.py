@@ -6,11 +6,11 @@ import math
 import numpy as np
 import torch
 
+from localmotion.execution.tensors import TensorChunk
+from localmotion_workloads.initialization.decoder import Initialize
+from localmotion_workloads.models.qwen3moe.config import PRESETS
+from localmotion_workloads.models.shared.decoder import RotaryEmbedding
 from qualification.reference.training.data.calls import Inputs
-from shadowspill.execution.tensors import TensorChunk
-from shadowspill_workloads.initialization.decoder import Initialize
-from shadowspill_workloads.models.qwen3moe.config import PRESETS
-from shadowspill_workloads.models.shared.decoder import RotaryEmbedding
 
 
 def test_initializer_reconstructs_identical_shards_and_rotary_tables():

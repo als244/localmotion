@@ -7,8 +7,8 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_initial,
     training_chain_program,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, pressurefit
-from shadowspill.planning.memory_search.diagnostics import (
+from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
+from localmotion.planning.memory_search.diagnostics import (
     CandidateDiagnostic,
     PlanningDiagnostics,
 )

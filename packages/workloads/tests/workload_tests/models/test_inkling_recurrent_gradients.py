@@ -8,9 +8,9 @@ from dataclasses import replace
 import pytest
 import torch
 
-from shadowspill_workloads.lora import configure_lora
-from shadowspill_workloads.models.inkling2_mini.config import PRESETS
-from shadowspill_workloads.models.inkling2_mini.implementations.mlops import Model
+from localmotion_workloads.lora import configure_lora
+from localmotion_workloads.models.inkling2_mini.config import PRESETS
+from localmotion_workloads.models.inkling2_mini.implementations.mlops import Model
 
 
 class IndependentVisits(torch.nn.Module):

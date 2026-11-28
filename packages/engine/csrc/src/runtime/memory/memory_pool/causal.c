@@ -2,13 +2,13 @@
 #include "internal.h"
 
 static int lease_is_causally_releasable(
-    const ShadowSpillMemoryLease *lease
+    const LocalMotionMemoryLease *lease
 ) {
-    return lease->state == SHADOWSPILL_LEASE_RETIRE_PENDING;
+    return lease->state == LOCALMOTION_LEASE_RETIRE_PENDING;
 }
 
 static int lease_can_publish_causal_dependency(
-    const ShadowSpillMemoryLease *lease
+    const LocalMotionMemoryLease *lease
 ) {
     if (!lease_is_causally_releasable(lease)) {
         return 0;
@@ -25,8 +25,8 @@ static int lease_can_publish_causal_dependency(
 }
 
 static int causal_candidate_precedes(
-    const ShadowSpillMemoryLease *candidate,
-    const ShadowSpillMemoryLease *selected
+    const LocalMotionMemoryLease *candidate,
+    const LocalMotionMemoryLease *selected
 ) {
     if (selected == NULL) {
         return 1;
@@ -50,10 +50,10 @@ static int release_sequence_compare(
     const void *left_value,
     const void *right_value
 ) {
-    const ShadowSpillMemoryLease *left =
-        *(ShadowSpillMemoryLease *const *)left_value;
-    const ShadowSpillMemoryLease *right =
-        *(ShadowSpillMemoryLease *const *)right_value;
+    const LocalMotionMemoryLease *left =
+        *(LocalMotionMemoryLease *const *)left_value;
+    const LocalMotionMemoryLease *right =
+        *(LocalMotionMemoryLease *const *)right_value;
     if (left->release_sequence != right->release_sequence) {
         return left->release_sequence < right->release_sequence ? -1 : 1;
     }
@@ -63,21 +63,21 @@ static int release_sequence_compare(
     return 0;
 }
 
-int shadowspill_memory_pool_reserve_causal_successor_locked(
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillMemoryLease *successor,
+int localmotion_memory_pool_reserve_causal_successor_locked(
+    LocalMotionMemoryPool *pool,
+    LocalMotionMemoryLease *successor,
     uint64_t bytes,
     uint64_t alignment
 ) {
     if (pool == NULL || successor == NULL || successor->pool != NULL ||
-        successor->state != SHADOWSPILL_LEASE_FREE || bytes == 0U) {
+        successor->state != LOCALMOTION_LEASE_FREE || bytes == 0U) {
         return -1;
     }
     if (alignment < pool->minimum_alignment) {
         alignment = pool->minimum_alignment;
     }
-    ShadowSpillMemoryLease *selected = NULL;
-    for (ShadowSpillMemoryLease *candidate = pool->range_leases;
+    LocalMotionMemoryLease *selected = NULL;
+    for (LocalMotionMemoryLease *candidate = pool->range_leases;
          candidate != NULL; candidate = candidate->pool_next) {
         if (!candidate->owns_pool_range ||
             !lease_can_publish_causal_dependency(candidate) ||
@@ -102,7 +102,7 @@ int shadowspill_memory_pool_reserve_causal_successor_locked(
      * reusable too early.
      */
     successor->pool = pool;
-    successor->state = SHADOWSPILL_LEASE_SUCCESSOR_RESERVED;
+    successor->state = LOCALMOTION_LEASE_SUCCESSOR_RESERVED;
     successor->requested_bytes = bytes;
     successor->charged_bytes = selected->charged_bytes;
     successor->alignment_bytes = alignment;
@@ -119,8 +119,8 @@ int shadowspill_memory_pool_reserve_causal_successor_locked(
     return 0;
 }
 
-int shadowspill_memory_pool_can_reserve_after_releases_locked(
-    const ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_can_reserve_after_releases_locked(
+    const LocalMotionMemoryPool *pool,
     uint64_t bytes,
     uint64_t alignment
 ) {
@@ -128,7 +128,7 @@ int shadowspill_memory_pool_can_reserve_after_releases_locked(
         return -1;
     }
     uint64_t candidate_count = 0U;
-    for (const ShadowSpillMemoryLease *lease = pool->range_leases;
+    for (const LocalMotionMemoryLease *lease = pool->range_leases;
          lease != NULL; lease = lease->pool_next) {
         if (lease->owns_pool_range &&
             lease_can_publish_causal_dependency(lease) &&
@@ -145,7 +145,7 @@ int shadowspill_memory_pool_can_reserve_after_releases_locked(
         return -1;
     }
     uint64_t frontier_count = 0U;
-    return shadowspill_memory_pool_find_release_frontier_locked(
+    return localmotion_memory_pool_find_release_frontier_locked(
         pool,
         bytes,
         alignment,
@@ -155,11 +155,11 @@ int shadowspill_memory_pool_can_reserve_after_releases_locked(
     );
 }
 
-int shadowspill_memory_pool_find_release_frontier_locked(
-    const ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_find_release_frontier_locked(
+    const LocalMotionMemoryPool *pool,
     uint64_t bytes,
     uint64_t alignment,
-    ShadowSpillMemoryLease **frontier,
+    LocalMotionMemoryLease **frontier,
     uint64_t frontier_capacity,
     uint64_t *frontier_count
 ) {
@@ -178,8 +178,8 @@ int shadowspill_memory_pool_find_release_frontier_locked(
         pool->release_range_capacity == 0U) {
         return -1;
     }
-    ShadowSpillRangeAllocator future = {0};
-    if (shadowspill_range_clone_extended_with_nodes(
+    LocalMotionRangeAllocator future = {0};
+    if (localmotion_range_clone_extended_with_nodes(
             &pool->ranges,
             pool->ranges.capacity,
             &future,
@@ -189,7 +189,7 @@ int shadowspill_memory_pool_find_release_frontier_locked(
         return -1;
     }
     uint64_t candidate_count = 0U;
-    for (ShadowSpillMemoryLease *lease = pool->range_leases;
+    for (LocalMotionMemoryLease *lease = pool->range_leases;
          lease != NULL; lease = lease->pool_next) {
         if (!lease->owns_pool_range ||
             !lease_can_publish_causal_dependency(lease) ||
@@ -197,7 +197,7 @@ int shadowspill_memory_pool_find_release_frontier_locked(
             continue;
         }
         if (candidate_count >= frontier_capacity) {
-            shadowspill_range_destroy(&future);
+            localmotion_range_destroy(&future);
             return -1;
         }
         frontier[candidate_count++] = lease;
@@ -212,15 +212,15 @@ int shadowspill_memory_pool_find_release_frontier_locked(
     }
     int reserve_status = 1;
     for (uint64_t index = 0U; index < candidate_count; ++index) {
-        ShadowSpillMemoryLease *lease = frontier[index];
-        if (shadowspill_range_free(
+        LocalMotionMemoryLease *lease = frontier[index];
+        if (localmotion_range_free(
                 &future, lease->offset, lease->charged_bytes
             ) != 0) {
-            shadowspill_range_destroy(&future);
+            localmotion_range_destroy(&future);
             return -1;
         }
         uint64_t ignored_offset = 0U;
-        reserve_status = shadowspill_range_allocate_best_fit_low(
+        reserve_status = localmotion_range_allocate_best_fit_low(
             &future, bytes, alignment, &ignored_offset
         );
         if (reserve_status <= 0) {
@@ -228,21 +228,21 @@ int shadowspill_memory_pool_find_release_frontier_locked(
             break;
         }
     }
-    shadowspill_range_destroy(&future);
+    localmotion_range_destroy(&future);
     return reserve_status == 0 ? 1 : reserve_status > 0 ? 0 : -1;
 }
 
-int shadowspill_pool_handoff_causal_range_locked(
-    ShadowSpillMemoryLease *successor,
-    ShadowSpillMemoryLeaseState successor_state,
-    ShadowSpillEventLease **dependency_event
+int localmotion_pool_handoff_causal_range_locked(
+    LocalMotionMemoryLease *successor,
+    LocalMotionMemoryLeaseState successor_state,
+    LocalMotionEventLease **dependency_event
 ) {
-    ShadowSpillMemoryLease *predecessor = successor == NULL
+    LocalMotionMemoryLease *predecessor = successor == NULL
         ? NULL
         : successor->causal_predecessor;
-    ShadowSpillMemoryPool *pool = successor == NULL ? NULL : successor->pool;
+    LocalMotionMemoryPool *pool = successor == NULL ? NULL : successor->pool;
     if (predecessor == NULL || pool == NULL ||
-        successor->state != SHADOWSPILL_LEASE_SUCCESSOR_RESERVED ||
+        successor->state != LOCALMOTION_LEASE_SUCCESSOR_RESERVED ||
         predecessor->pool != pool ||
         predecessor->generation != successor->causal_predecessor_generation ||
         predecessor->causal_successor != successor ||
@@ -251,14 +251,14 @@ int shadowspill_pool_handoff_causal_range_locked(
         successor->pool_previous_link != NULL || successor->pool_next != NULL) {
         return -1;
     }
-    if (successor_state == SHADOWSPILL_LEASE_IN_USE) {
+    if (successor_state == LOCALMOTION_LEASE_IN_USE) {
         if (predecessor->causal_event == NULL || dependency_event == NULL) {
             return 1;
         }
         if (pool->reserved_bytes < successor->charged_bytes) {
             return -1;
         }
-        shadowspill_event_lease_retain(predecessor->causal_event);
+        localmotion_event_lease_retain(predecessor->causal_event);
         *dependency_event = predecessor->causal_event;
     }
 
@@ -271,7 +271,7 @@ int shadowspill_pool_handoff_causal_range_locked(
     predecessor->pool_previous_link = NULL;
     predecessor->pool_next = NULL;
     predecessor->pool = NULL;
-    predecessor->state = SHADOWSPILL_LEASE_PREDECESSOR_TRANSFERRED;
+    predecessor->state = LOCALMOTION_LEASE_PREDECESSOR_TRANSFERRED;
     predecessor->owns_pool_range = 0U;
     predecessor->retired_pointer = predecessor->pointer;
     predecessor->causal_successor = NULL;
@@ -280,7 +280,7 @@ int shadowspill_pool_handoff_causal_range_locked(
     successor->causal_predecessor = NULL;
     successor->causal_predecessor_generation = 0U;
     successor->state = successor_state;
-    if (successor_state == SHADOWSPILL_LEASE_IN_USE) {
+    if (successor_state == LOCALMOTION_LEASE_IN_USE) {
         pool->reserved_bytes -= successor->charged_bytes;
     }
     (void)atomic_fetch_add_explicit(

@@ -14,40 +14,40 @@ from engine_tests.training.test_allocation_coverage import certify, compiler_fix
 from engine_tests.training.test_measurement_reuse import REUSE
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
-from shadowspill import Profiles, TaskProfile, apply_profiles
-from shadowspill.artifacts._values import plain
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement, Parallelism
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import (
+from localmotion import Profiles, TaskProfile, apply_profiles
+from localmotion.artifacts._values import plain
+from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
-from shadowspill.task.layout import reconcile_compiled_task_layout
-from shadowspill.task.profiles import TaskMeasurement
-from shadowspill.task.storage import (
+from localmotion.task.layout import reconcile_compiled_task_layout
+from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.storage import (
     OutputView,
     StorageRoot,
     StorageRootKind,
     TaskStorageContract,
 )
-from shadowspill.training.components import ModelReferenceComponent
-from shadowspill.training.preparation.artifacts.cost_evidence import (
+from localmotion.training.components import ModelReferenceComponent
+from localmotion.training.preparation.artifacts.cost_evidence import (
     communication_edits,
     profile_edits,
 )
-from shadowspill.training.preparation.artifacts.measurement_export import (
+from localmotion.training.preparation.artifacts.measurement_export import (
     export_measurements,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.offline.inputs import PlanningInputs
-from shadowspill.training.preparation.offline.plans import LocalPlans
-from shadowspill.training.preparation.offline.reconciliation import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.offline.inputs import PlanningInputs
+from localmotion.training.preparation.offline.plans import LocalPlans
+from localmotion.training.preparation.offline.reconciliation import (
     reconcile_local_plans,
 )
-from shadowspill.training.preparation.phases import job
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.phases import job
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     Memory,
@@ -173,10 +173,10 @@ def measured(tmp_path, monkeypatch, request):
                 },
             ),
         )
-        program.save(root / "programs" / f"{key}.ssp")
+        program.save(root / "programs" / f"{key}.lmp")
         for stage in ("profiled", "calibrated"):
-            source.save(root / stage / f"{key}.ssp")
-        communication().save(root / "communication" / f"{key}.ssp")
+            source.save(root / stage / f"{key}.lmp")
+        communication().save(root / "communication" / f"{key}.lmp")
     path = export_measurements(
         root, tmp_path / "measured.zip", max_disk_bytes=16 << 20, max_files=100
     )
@@ -253,12 +253,12 @@ def test_local_cpu_plans_roundtrip_and_reconcile_original_memory_without_binarie
         for key, value in inputs.communication.items()
     }
     proposal = inputs.plan(config=config, profiles=profiles, communication=comm)
-    ref = proposal.write(tmp_path / "local.ssp")
-    with zipfile.ZipFile(tmp_path / "local.ssp") as archive:
+    ref = proposal.write(tmp_path / "local.lmp")
+    with zipfile.ZipFile(tmp_path / "local.lmp") as archive:
         assert set(archive.namelist()) == {"manifest.json", "artifact.bin"}
         assert not json.loads(archive.read("manifest.json"))["blobs"]
-    assert ref.media_type == "application/vnd.shadowspill.local-plans+zip"
-    restored = LocalPlans.load(tmp_path / "local.ssp")
+    assert ref.media_type == "application/vnd.localmotion.local-plans+zip"
+    restored = LocalPlans.load(tmp_path / "local.lmp")
     bundle, edits = reconcile_local_plans(restored, root, target)
     assert edits and all(
         row["tasks"] and row["communication"] for row in edits.values()
@@ -285,7 +285,7 @@ def test_local_cpu_plans_roundtrip_and_reconcile_original_memory_without_binarie
 def test_local_shared_plans_decode_and_validate_once_without_sharing_mutable_values(
     measured, tmp_path, monkeypatch
 ):
-    from shadowspill.training.preparation.artifacts import (
+    from localmotion.training.preparation.artifacts import (
         validation as bundle_validation,
     )
 
@@ -293,8 +293,8 @@ def test_local_shared_plans_decode_and_validate_once_without_sharing_mutable_val
     proposal = inputs.plan(config=target.layouts.setup.config)
     assert len(proposal.plans) == 4
     assert len({id(value) for value in proposal.plans.values()}) == 2
-    proposal.write(tmp_path / "shared.ssp")
-    restored = LocalPlans.load(tmp_path / "shared.ssp")
+    proposal.write(tmp_path / "shared.lmp")
+    restored = LocalPlans.load(tmp_path / "shared.lmp")
     assert len({id(value) for value in restored.plans.values()}) == 2
     bundle, edits = reconcile_local_plans(restored, root, target)
     assert not edits
@@ -386,10 +386,10 @@ def test_cpu_planning_needs_no_framework_catalog_or_component_factory(
     config.write_text(json.dumps(target.layouts.setup.config.to_dict()))
     code = """
 import json, sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill.training.preparation.offline.inputs import PlanningInputs
-from shadowspill_client.protocol.training import ResolvedTraining
+from localmotion.training.preparation.offline.inputs import PlanningInputs
+from localmotion_client.protocol.training import ResolvedTraining
 inputs = PlanningInputs.load(sys.argv[1])
 config = ResolvedTraining.from_dict(json.load(open(sys.argv[2])))
 proposal = inputs.plan(config=config)

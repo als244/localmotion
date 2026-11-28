@@ -7,7 +7,7 @@ under test, and keeping everything else identical is what makes a pass mean
 something -- a disagreement can only be the pool.
 
 It is not in the default gate run. It needs a memory daemon reachable at
-``SHADOWSPILL_NETWORK_PEER`` (``host:port``) and **skips cleanly without one**,
+``LOCALMOTION_NETWORK_PEER`` (``host:port``) and **skips cleanly without one**,
 writing a summary that says so rather than failing: a machine with no peer is
 not a machine with a broken runtime.
 
@@ -25,19 +25,19 @@ import os
 import sys
 from pathlib import Path
 
-from shadowspill.network import remote
+from localmotion.network import remote
 
 
 def peer_from_environment() -> tuple[str, int] | None:
     """Where the daemon is, or ``None`` when nobody said."""
 
-    configured = os.environ.get("SHADOWSPILL_NETWORK_PEER", "").strip()
+    configured = os.environ.get("LOCALMOTION_NETWORK_PEER", "").strip()
     if not configured:
         return None
     host, separator, port = configured.rpartition(":")
     if not separator or not host or not port.isdigit():
         raise SystemExit(
-            f"SHADOWSPILL_NETWORK_PEER must read host:port, not {configured!r}"
+            f"LOCALMOTION_NETWORK_PEER must read host:port, not {configured!r}"
         )
     return host, int(port)
 
@@ -71,7 +71,7 @@ def main() -> int:
     if peer is None:
         return _skip(
             output_directory,
-            "SHADOWSPILL_NETWORK_PEER names no daemon",
+            "LOCALMOTION_NETWORK_PEER names no daemon",
         )
     host, port = peer
 

@@ -2,12 +2,12 @@
 #include "internal.h"
 
 static void initialize_memory_lease_record(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillMemoryLease *record,
-    ShadowSpillAllocationOrigin origin
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionMemoryLease *record,
+    LocalMotionAllocationOrigin origin
 ) {
-    ShadowSpillMemoryLease *ownership_next = record->ownership_next;
+    LocalMotionMemoryLease *ownership_next = record->ownership_next;
     memset(record, 0, sizeof(*record));
     record->metadata_owner = pool;
     record->ownership_next = ownership_next;
@@ -21,18 +21,18 @@ static void initialize_memory_lease_record(
     );
     record->origin_plan_id = origin.plan_id;
     record->origin_task_id = origin.task_id;
-    record->origin_task_allocation_sequence = SHADOWSPILL_RUNTIME_NO_ID;
-    record->origin_task_allocation_ordinal = SHADOWSPILL_RUNTIME_NO_ID;
+    record->origin_task_allocation_sequence = LOCALMOTION_RUNTIME_NO_ID;
+    record->origin_task_allocation_ordinal = LOCALMOTION_RUNTIME_NO_ID;
     record->origin_task_allocation_is_scratch = 0U;
-    record->release_task_id = SHADOWSPILL_RUNTIME_NO_ID;
+    record->release_task_id = LOCALMOTION_RUNTIME_NO_ID;
 }
 
-ShadowSpillMemoryLease *shadowspill_memory_pool_acquire_lease_record_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillAllocationOrigin origin
+LocalMotionMemoryLease *localmotion_memory_pool_acquire_lease_record_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionAllocationOrigin origin
 ) {
-    ShadowSpillMemoryLease *record = pool->free_lease_records;
+    LocalMotionMemoryLease *record = pool->free_lease_records;
     if (record != NULL) {
         pool->free_lease_records = record->free_record_next;
         record->free_record_next = NULL;
@@ -73,11 +73,11 @@ ShadowSpillMemoryLease *shadowspill_memory_pool_acquire_lease_record_locked(
 }
 
 static int memory_lease_record_is_recyclable(
-    const ShadowSpillMemoryLease *record
+    const LocalMotionMemoryLease *record
 ) {
     return record != NULL && record->metadata_owner != NULL &&
         record->metadata_in_use && record->pool == NULL &&
-        record->state == SHADOWSPILL_LEASE_FREE &&
+        record->state == LOCALMOTION_LEASE_FREE &&
         record->pointer == NULL && record->active_previous_link == NULL &&
         !record->in_id_index && !record->in_pointer_index &&
         !record->in_reusable_index && !record->task_retirement_linked &&
@@ -90,14 +90,14 @@ static int memory_lease_record_is_recyclable(
         atomic_load_explicit(&record->references, memory_order_acquire) == 1U;
 }
 
-void shadowspill_memory_pool_try_recycle_lease_record_locked(
-    ShadowSpillMemoryLease *record
+void localmotion_memory_pool_try_recycle_lease_record_locked(
+    LocalMotionMemoryLease *record
 ) {
     if (!memory_lease_record_is_recyclable(record)) {
         return;
     }
-    ShadowSpillMemoryPool *owner = record->metadata_owner;
-    ShadowSpillMemoryLease *ownership_next = record->ownership_next;
+    LocalMotionMemoryPool *owner = record->metadata_owner;
+    LocalMotionMemoryLease *ownership_next = record->ownership_next;
     memset(record, 0, sizeof(*record));
     record->metadata_owner = owner;
     record->ownership_next = ownership_next;
@@ -110,7 +110,7 @@ void shadowspill_memory_pool_try_recycle_lease_record_locked(
     }
 }
 
-void shadowspill_memory_lease_retain(ShadowSpillMemoryLease *lease) {
+void localmotion_memory_lease_retain(LocalMotionMemoryLease *lease) {
     if (lease != NULL) {
         (void)atomic_fetch_add_explicit(
             &lease->references, 1U, memory_order_relaxed
@@ -118,7 +118,7 @@ void shadowspill_memory_lease_retain(ShadowSpillMemoryLease *lease) {
     }
 }
 
-void shadowspill_memory_lease_release(ShadowSpillMemoryLease *lease) {
+void localmotion_memory_lease_release(LocalMotionMemoryLease *lease) {
     if (lease == NULL || lease->metadata_owner == NULL) {
         return;
     }
@@ -136,8 +136,8 @@ void shadowspill_memory_lease_release(ShadowSpillMemoryLease *lease) {
     if (references != 2U) {
         return;
     }
-    ShadowSpillMemoryPool *owner = lease->metadata_owner;
+    LocalMotionMemoryPool *owner = lease->metadata_owner;
     pthread_mutex_lock(&owner->lock);
-    shadowspill_memory_pool_try_recycle_lease_record_locked(lease);
+    localmotion_memory_pool_try_recycle_lease_record_locked(lease);
     pthread_mutex_unlock(&owner->lock);
 }

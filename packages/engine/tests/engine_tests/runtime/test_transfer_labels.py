@@ -4,7 +4,7 @@ from engine_tests.ir._examples import (
     representative_program,
     representative_schedule,
 )
-from shadowspill.runtime.transfer_labels import TransferLabelIndex
+from localmotion.runtime.transfer_labels import TransferLabelIndex
 
 
 def test_transfer_labels_describe_object_relationships_and_execution_tasks() -> None:
@@ -21,13 +21,13 @@ def test_transfer_labels_describe_object_relationships_and_execution_tasks() -> 
     ).labels_for(schedule.actions[:2])
 
     assert labels[0] == (
-        "shadowspill.runtime.transfer.evict.activation_storage."
+        "localmotion.runtime.transfer.evict.activation_storage."
         "role_activation.bytes_128.from_output."
         "execution_000000.forward.encoder.trigger."
         "execution_000000.forward.encoder"
     )
     assert labels[1] == (
-        "shadowspill.runtime.transfer.fetch.activation_storage."
+        "localmotion.runtime.transfer.fetch.activation_storage."
         "role_activation.bytes_128.for_input."
         "execution_000003.backward.encoder.trigger."
         "execution_000001.control.backward_marker"

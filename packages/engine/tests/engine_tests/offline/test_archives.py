@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill import (
+from localmotion import (
     MemoryBudgets,
     Plan,
     Profiles,
@@ -69,7 +69,7 @@ def test_bounded_archive_save_preserves_original_and_never_overwrites_allowance(
     tmp_path, monkeypatch, limit
 ):
     source = program()
-    path = tmp_path / "program.ssp"
+    path = tmp_path / "program.lmp"
     source.save(path)
     original = path.read_bytes()
     limit = len(original) - 1 if limit == "almost" else limit
@@ -77,7 +77,7 @@ def test_bounded_archive_save_preserves_original_and_never_overwrites_allowance(
     unlink = Path.unlink
 
     def check_cleanup(file, *args, **kwargs):
-        if file.name.startswith(".program.ssp."):
+        if file.name.startswith(".program.lmp."):
             removed.append(file.stat().st_size)
         return unlink(file, *args, **kwargs)
 
@@ -92,7 +92,7 @@ def test_bounded_archive_save_preserves_original_and_never_overwrites_allowance(
 
 
 def test_save_syncs_the_file_and_then_its_directory(tmp_path, monkeypatch):
-    from shadowspill.artifacts import archive
+    from localmotion.artifacts import archive
 
     events = []
     real_open, real_fsync, real_replace = os.open, os.fsync, os.replace
@@ -117,7 +117,7 @@ def test_save_syncs_the_file_and_then_its_directory(tmp_path, monkeypatch):
     monkeypatch.setattr(archive.os, "open", opened)
     monkeypatch.setattr(archive.os, "fsync", synced)
     monkeypatch.setattr(archive.os, "replace", replaced)
-    path = tmp_path / "nested" / "program.ssp"
+    path = tmp_path / "nested" / "program.lmp"
     program().save(path)
     # The rename is durable once the directory naming the archive is synced.
     assert events == [
@@ -129,7 +129,7 @@ def test_save_syncs_the_file_and_then_its_directory(tmp_path, monkeypatch):
 
 
 def test_archive_rejects_wrong_kind_and_corrupt_payload(tmp_path):
-    path = tmp_path / "program.ssp"
+    path = tmp_path / "program.lmp"
     program().save(path)
     with pytest.raises(ValueError, match="unsupported archive"):
         Profiles.load(path)
@@ -154,7 +154,7 @@ def test_nested_payloads_are_packed_once_and_checked(tmp_path):
         communication_info=communication(),
         search_options=options(),
     )
-    path = tmp_path / "sweep.ssp"
+    path = tmp_path / "sweep.lmp"
     sweep.save(path)
     restored = type(sweep).load(path)
     assert restored.to_dict() == sweep.to_dict()
@@ -178,8 +178,8 @@ def test_report_from_restored_plan_has_numeric_rows_and_figures(tmp_path):
         communication_info=communication(2e-6),
         search_options=options(),
     )
-    plan.save(tmp_path / "plan.ssp")
-    restored = Plan.load(tmp_path / "plan.ssp")
+    plan.save(tmp_path / "plan.lmp")
+    restored = Plan.load(tmp_path / "plan.lmp")
     index = write_report(restored, tmp_path / "report")
     assert "linear.weight update" in index.read_text()
     assert "Simulation only" in index.read_text()
@@ -201,7 +201,7 @@ def test_report_from_restored_plan_has_numeric_rows_and_figures(tmp_path):
 def test_archive_size_limits_precede_any_content_read(tmp_path, monkeypatch, limit):
     source = program()
     source = replace(source, executables={"one": b"x" * 4096})
-    path = tmp_path / "bounded.ssp"
+    path = tmp_path / "bounded.lmp"
     source.save(path)
     with zipfile.ZipFile(path) as archive:
         metadata = sum(
@@ -236,7 +236,7 @@ def test_archive_size_limits_precede_any_content_read(tmp_path, monkeypatch, lim
 def test_archive_rejects_ambiguous_metadata_even_with_valid_checksum(
     tmp_path, data, message
 ):
-    path = tmp_path / "invalid.ssp"
+    path = tmp_path / "invalid.lmp"
     source = program()
     source.save(path)
     with zipfile.ZipFile(path) as archive:

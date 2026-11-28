@@ -1,6 +1,6 @@
 """Real-versus-simulated gap report over a performance matrix's traced warm steps.
 
-Reads each cell's saved step diagnostics (``shadowspill.step_diagnostics``)
+Reads each cell's saved step diagnostics (``localmotion.step_diagnostics``)
 and its plan record, and prints, per model, where the step's time went
 against the simulation: the span, task, and idle deltas; task-duration error
 by phase; task start drift along the compute lane; each transfer lane's
@@ -26,7 +26,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 
 _LARGE_COPY_BYTES = 64 << 20
 _SOLO_OVERLAP = 0.05

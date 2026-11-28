@@ -17,6 +17,6 @@ forbid_preparation()
 # Keep the provider's source-verified wrapper intact and refuse its timer.
 Autotuner.do_bench = property(lambda self: forbidden)
 
-from shadowspill.training.worker.bootstrap import main  # noqa: E402
+from localmotion.training.worker.bootstrap import main  # noqa: E402
 
 main()

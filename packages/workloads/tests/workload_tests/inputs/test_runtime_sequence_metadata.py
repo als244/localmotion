@@ -10,9 +10,9 @@ import pytest
 import torch
 from torch.export.graph_signature import InputKind
 
-from shadowspill.pytorch.capture.export import capture_forward
-from shadowspill_workloads.models.shared.decoder import packed_metadata
-from shadowspill_workloads.models.shared.sequence_geometry import sequence_length_bound
+from localmotion.pytorch.capture.export import capture_forward
+from localmotion_workloads.models.shared.decoder import packed_metadata
+from localmotion_workloads.models.shared.sequence_geometry import sequence_length_bound
 
 GEOMETRIES = ((65, 0, 64, 0), (1, 127, 1, 0), (129, 0, 0, 0), (0, 65, 0, 64))
 
@@ -113,7 +113,7 @@ def test_saved_plan_reuses_runtime_lengths_in_a_worker_without_preparation(tmp_p
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
     from engine_tests.execution.helpers import save_plan
-    from shadowspill import build_forward
+    from localmotion import build_forward
 
     program = build_forward(
         Metadata(), example_args=arguments(GEOMETRIES[0]), partition="whole"

@@ -4,9 +4,9 @@ import ctypes
 
 import pytest
 
-from shadowspill.runtime import telemetry as telemetry_module
-from shadowspill.runtime.abi import AllocationEvent as CAllocationEvent
-from shadowspill.runtime.telemetry import (
+from localmotion.runtime import telemetry as telemetry_module
+from localmotion.runtime.abi import AllocationEvent as CAllocationEvent
+from localmotion.runtime.telemetry import (
     AllocationCategory,
     AllocationEventKind,
     AllocationTelemetryError,
@@ -199,7 +199,7 @@ class _RuntimeLibrary:
     """Stands in for the neutral runtime the reader now calls."""
 
     def __init__(self, events: tuple[CAllocationEvent, ...]) -> None:
-        self.shadowspill_allocation_telemetry_read = _ReadFunction(events)
+        self.localmotion_allocation_telemetry_read = _ReadFunction(events)
 
 
 def test_read_decodes_no_task_and_validates_sequence(

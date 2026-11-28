@@ -185,7 +185,7 @@ def test_network_c_canaries_pass(capsys: pytest.CaptureFixture[str]) -> None:
     extension and its CTest targets were not built.
     """
 
-    if not os.environ.get("SHADOWSPILL_NETWORK_PEER"):
+    if not os.environ.get("LOCALMOTION_NETWORK_PEER"):
         pytest.skip("no network memory peer configured")
     with capsys.disabled():
         _run_ctest("--label-regex", "network")

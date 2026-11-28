@@ -8,8 +8,8 @@ import pytest
 import torch
 
 from engine_tests.checkpoint.archive_helpers import write_contents
-from shadowspill import load_checkpoint, save_checkpoint
-from shadowspill.execution.tensors import TensorChunk
+from localmotion import load_checkpoint, save_checkpoint
+from localmotion.execution.tensors import TensorChunk
 
 
 class MemoryExecutor:
@@ -70,7 +70,7 @@ class MemoryExecutor:
 def test_streams_strided_and_mixed_dtype_storage_with_different_chunk_sizes(tmp_path):
     executor = MemoryExecutor()
     expected = {name: tensor.clone() for name, tensor in executor.values.items()}
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     save_checkpoint(executor, path, metadata={"updates": 7}, chunk_bytes=16)
     assert max(executor.chunks) <= 16
     with tarfile.open(path) as archive:
@@ -87,7 +87,7 @@ def test_streams_strided_and_mixed_dtype_storage_with_different_chunk_sizes(tmp_
 
 @pytest.mark.parametrize("large", [False, True])
 def test_partial_write_preserves_existing_checkpoint(tmp_path, large):
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     path.write_bytes(b"existing checkpoint")
     executor = MemoryExecutor()
     if large:
@@ -122,7 +122,7 @@ def test_large_export_buffers_can_be_reused_as_soon_as_callback_returns(tmp_path
         export(write, **kwargs)
 
     executor.export_tensors = reuse
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     save_checkpoint(executor, path, chunk_bytes=1 << 20)
     assert not executor.values["large"].count_nonzero()
     executor.export_tensors = export
@@ -132,7 +132,7 @@ def test_large_export_buffers_can_be_reused_as_soon_as_callback_returns(tmp_path
 
 def test_corrupted_tensor_cannot_be_used_after_restore(tmp_path):
     executor = MemoryExecutor()
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     save_checkpoint(executor, path, chunk_bytes=16)
     with tarfile.open(path) as archive:
         contents = {
@@ -151,7 +151,7 @@ def test_another_program_of_the_same_state_restores(tmp_path):
     """A checkpoint binds to the tensors, not to the Program that saved it: a
     rebuild with other kernels or another geometry has the same state."""
     executor = MemoryExecutor()
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     save_checkpoint(executor, path, metadata={"updates": 3})
     with tarfile.open(path) as archive:
         manifest = json.loads(archive.extractfile("manifest.json").read())
@@ -165,7 +165,7 @@ def test_another_program_of_the_same_state_restores(tmp_path):
 
 def test_refuses_a_different_state_before_touching_executor(tmp_path):
     executor = MemoryExecutor()
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     save_checkpoint(executor, path)
     other = MemoryExecutor()
     other.values["fp8"] = other.values["fp8"][:30].clone()

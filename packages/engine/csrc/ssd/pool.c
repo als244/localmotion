@@ -26,10 +26,10 @@ static int temporary_file(const char *directory) {
     if (errno != EOPNOTSUPP && errno != EISDIR && errno != EINVAL) return -1;
     /* The fallback is unlinked before any allocation or transfer. There is
        no named pool to mistake for a checkpoint or leave after a crash. */
-    const size_t length = strlen(directory) + sizeof("/.shadowspill-XXXXXX");
+    const size_t length = strlen(directory) + sizeof("/.localmotion-XXXXXX");
     char *path = malloc(length);
     if (path == NULL) return -1;
-    (void)snprintf(path, length, "%s/.shadowspill-XXXXXX", directory);
+    (void)snprintf(path, length, "%s/.localmotion-XXXXXX", directory);
     fd = mkostemp(path, O_DIRECT | O_CLOEXEC);
     if (fd >= 0 && unlink(path) != 0) {
         const int failure = errno;
@@ -55,7 +55,7 @@ int ssd_staging_reserve(SSDRegion *region, uint64_t bytes) {
     if (fits) region->staging_reserved += bytes;
     pthread_mutex_unlock(&region->staging_lock);
     if (!fits) {
-        fprintf(stderr, "shadowspill SSD: staging budget exhausted requesting "
+        fprintf(stderr, "localmotion SSD: staging budget exhausted requesting "
                 "%" PRIu64 " bytes\n", bytes);
         return -1;
     }
@@ -79,7 +79,7 @@ int ssd_direct_io(int fd, void *buffer, uint64_t bytes, uint64_t offset,
                          : pread(fd, buffer, (size_t)bytes, (off_t)offset);
     } while (result < 0 && errno == EINTR);
     if (result < 0 || (uint64_t)result != bytes) {
-        fprintf(stderr, "shadowspill SSD: direct %s at %" PRIu64
+        fprintf(stderr, "localmotion SSD: direct %s at %" PRIu64
                 " for %" PRIu64 " bytes failed: %s\n",
                 writing ? "write" : "read", offset, bytes,
                 result < 0 ? strerror(errno) : "short completion");
@@ -112,13 +112,13 @@ static int acquire(void *configuration, uint64_t capacity,
                    void **base, void **state) {
     if (base != NULL) *base = NULL;
     if (state != NULL) *state = NULL;
-    const ShadowSpillSSDConfiguration *config = configuration;
+    const LocalMotionSSDConfiguration *config = configuration;
     if (base == NULL || state == NULL || config == NULL ||
         config->directory == NULL || capacity == 0U || capacity > SIZE_MAX ||
         capacity > (uint64_t)INT64_MAX || config->chunk_bytes == 0U ||
         config->chunk_bytes > SIZE_MAX ||
         config->chunk_bytes > (uint64_t)SSIZE_MAX || config->queue_depth == 0U) {
-        fprintf(stderr, "shadowspill SSD: invalid pool configuration\n");
+        fprintf(stderr, "localmotion SSD: invalid pool configuration\n");
         return -1;
     }
     SSDRegion *region = calloc(1U, sizeof(*region));
@@ -138,7 +138,7 @@ static int acquire(void *configuration, uint64_t capacity,
     }
     region->fd = temporary_file(config->directory);
     if (region->fd < 0) {
-        fprintf(stderr, "shadowspill SSD: cannot create a direct-I/O temporary "
+        fprintf(stderr, "localmotion SSD: cannot create a direct-I/O temporary "
                 "file in %s: %s\n", config->directory, strerror(errno));
         goto fail;
     }
@@ -147,7 +147,7 @@ static int acquire(void *configuration, uint64_t capacity,
     if (statx(region->fd, "", AT_EMPTY_PATH, STATX_DIOALIGN, &details) == 0 &&
         (details.stx_mask & STATX_DIOALIGN) != 0U) {
         if (details.stx_dio_mem_align == 0U || details.stx_dio_offset_align == 0U) {
-            fprintf(stderr, "shadowspill SSD: filesystem does not support direct I/O\n");
+            fprintf(stderr, "localmotion SSD: filesystem does not support direct I/O\n");
             goto fail;
         }
         if (details.stx_dio_mem_align > region->alignment)
@@ -160,21 +160,21 @@ static int acquire(void *configuration, uint64_t capacity,
         (region->alignment & (region->alignment - 1U)) != 0U ||
         config->chunk_bytes % region->alignment != 0U ||
         config->chunk_bytes < region->alignment) {
-        fprintf(stderr, "shadowspill SSD: chunk size must satisfy direct-I/O alignment\n");
+        fprintf(stderr, "localmotion SSD: chunk size must satisfy direct-I/O alignment\n");
         goto fail;
     }
     region->scratch_bytes = config->chunk_bytes;
     if (region->scratch_bytes > config->staging_bytes ||
         posix_memalign(&region->scratch, (size_t)region->alignment,
                        (size_t)region->scratch_bytes) != 0) {
-        fprintf(stderr, "shadowspill SSD: cannot reserve bounded import staging\n");
+        fprintf(stderr, "localmotion SSD: cannot reserve bounded import staging\n");
         goto fail;
     }
     region->staging_reserved = region->scratch_bytes;
     region->file_bytes = round_up(capacity, region->alignment);
     const int allocated = reserve_file(region, region->file_bytes);
     if (allocated != 0) {
-        fprintf(stderr, "shadowspill SSD: cannot reserve %" PRIu64
+        fprintf(stderr, "localmotion SSD: cannot reserve %" PRIu64
                 " bytes in %s: %s\n", region->file_bytes, config->directory,
                 strerror(allocated));
         goto fail;
@@ -265,8 +265,8 @@ static int read_state(void *state, uint64_t offset, void *destination,
     return state_io(state, offset, destination, bytes, 0);
 }
 
-const ShadowSpillPoolMemoryDescription shadowspill_ssd_pool_memory = {
-    .kind = SHADOWSPILL_SSD_POOL_KIND,
+const LocalMotionPoolMemoryDescription localmotion_ssd_pool_memory = {
+    .kind = LOCALMOTION_SSD_POOL_KIND,
     .acquire = acquire,
     .release = release,
     .write = write_state,

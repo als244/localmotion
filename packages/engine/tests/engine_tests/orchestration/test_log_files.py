@@ -5,16 +5,16 @@ import sys
 
 import pytest
 
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
     ResourceRequest,
 )
-from shadowspill.orchestration.launch.host_arena import HostArena
-from shadowspill.orchestration.launch.log_files import LogFiles
-from shadowspill.orchestration.launch.staging import FileDelivery
-from shadowspill_client.buffers import BufferBudget
+from localmotion.orchestration.launch.host_arena import HostArena
+from localmotion.orchestration.launch.log_files import LogFiles
+from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion_client.buffers import BufferBudget
 
 
 def resources():

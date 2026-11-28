@@ -19,8 +19,8 @@ class Block(importlib.abc.MetaPathFinder):
             "torch",
             "triton",
             "mlops",
-            "shadowspill",
-            "shadowspill_workloads",
+            "localmotion",
+            "localmotion_workloads",
         }:
             raise AssertionError("client imported " + fullname)
 
@@ -35,8 +35,8 @@ from _regression_service_client import Oracle  # noqa: E402
 
 from examples.regression_training import main  # noqa: E402
 from examples.training.regression.data import SyntheticBatches  # noqa: E402
-from shadowspill_client import SSH, ServiceClient  # noqa: E402
-from shadowspill_client.protocol.requests import ArtifactRef  # noqa: E402
+from localmotion_client import SSH, ServiceClient  # noqa: E402
+from localmotion_client.protocol.requests import ArtifactRef  # noqa: E402
 
 
 def completed_run(service, directory):
@@ -59,7 +59,7 @@ def final_checkpoint(service, directory, destination, initial, ranks):
     covered = {name: np.zeros(value.shape, bool) for name, value in values.items()}
     hashes = {}
     for rank in range(ranks):
-        with tarfile.open(destination / f"ranks/rank-{rank:05d}.ssp") as archive:
+        with tarfile.open(destination / f"ranks/rank-{rank:05d}.lmp") as archive:
             manifest = json.load(archive.extractfile("manifest.json"))
             assert not manifest["derived_tensors"] and not manifest["gathered_tensors"]
             for row in manifest["tensors"]:
@@ -88,7 +88,7 @@ def final_checkpoint(service, directory, destination, initial, ranks):
 
 
 def qualify(options):
-    os.environ["SHADOWSPILL_TOKEN"] = options["token"]
+    os.environ["LOCALMOTION_TOKEN"] = options["token"]
     connection = (
         {"ssh": SSH(options["ssh_host"], options["port"])}
         if options.get("ssh_host")
@@ -100,7 +100,7 @@ def qualify(options):
         else ["--server", connection["base_url"]]
     )
     with (
-        TemporaryDirectory(prefix="shadowspill-regression-example-") as temporary,
+        TemporaryDirectory(prefix="localmotion-regression-example-") as temporary,
         ServiceClient(**connection, token=options["token"]) as service,
     ):
         root = Path(temporary)

@@ -4,16 +4,16 @@ from functools import partial
 
 from torch._inductor import config as inductor_config
 
-from shadowspill_workloads.models.glm53.checkpoint import (
+from localmotion_workloads.models.glm53.checkpoint import (
     GLMCheckpoint as GLM53Checkpoint,
 )
-from shadowspill_workloads.models.glm53.config import Config as GLM53Config
-from shadowspill_workloads.models.glm53.implementations.mlops import Model as GLM53Model
-from shadowspill_workloads.models.glm53_flash.checkpoint import (
+from localmotion_workloads.models.glm53.config import Config as GLM53Config
+from localmotion_workloads.models.glm53.implementations.mlops import Model as GLM53Model
+from localmotion_workloads.models.glm53_flash.checkpoint import (
     GLMCheckpoint as FlashCheckpoint,
 )
-from shadowspill_workloads.models.glm53_flash.config import Config as FlashConfig
-from shadowspill_workloads.models.glm53_flash.implementations.mlops import (
+from localmotion_workloads.models.glm53_flash.config import Config as FlashConfig
+from localmotion_workloads.models.glm53_flash.implementations.mlops import (
     Model as FlashModel,
 )
 

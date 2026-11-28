@@ -18,38 +18,38 @@ from engine_tests.server.test_storage import IDENTITY
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
 from engine_tests.training.test_worker_startup import prepared_worker
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
     ResourceRequest,
 )
-from shadowspill.orchestration.launch.host_arena import HostArena
-from shadowspill.orchestration.launch.phases import PhaseInvocation
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement, Parallelism
-from shadowspill.server import plan_summaries
-from shadowspill.server.deployment import ServerLimits
-from shadowspill.server.jobs import RunJobs
-from shadowspill.server.startup import configuration as configuration_module
-from shadowspill.server.startup import creation as module
-from shadowspill.server.startup.configuration import (
+from localmotion.orchestration.launch.host_arena import HostArena
+from localmotion.orchestration.launch.phases import PhaseInvocation
+from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
+from localmotion.server import plan_summaries
+from localmotion.server.deployment import ServerLimits
+from localmotion.server.jobs import RunJobs
+from localmotion.server.startup import configuration as configuration_module
+from localmotion.server.startup import creation as module
+from localmotion.server.startup.configuration import (
     LocalCreationFactory,
     LocalCreationLimits,
 )
-from shadowspill.server.startup.records import CreationRecord
-from shadowspill.server.storage import ServiceStorage
-from shadowspill.training.preparation.phases.job import (
+from localmotion.server.startup.records import CreationRecord
+from localmotion.server.storage import ServiceStorage
+from localmotion.training.preparation.phases.job import (
     BUNDLE_NAME,
     JOB_NAME,
     PreparationJob,
 )
-from shadowspill.training.worker import launch as launch_module
-from shadowspill.training.worker.node import WorkerNode
-from shadowspill.training.worker.resources import WorkerHost
-from shadowspill_client import BatchConfig, Memory, Weights
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.creation import TrainingCreation
-from shadowspill_client.protocol.requests import (
+from localmotion.training.worker import launch as launch_module
+from localmotion.training.worker.node import WorkerNode
+from localmotion.training.worker.resources import WorkerHost
+from localmotion_client import BatchConfig, Memory, Weights
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.creation import TrainingCreation
+from localmotion_client.protocol.requests import (
     ArtifactRef,
     OperationRequest,
     RequestIdentity,

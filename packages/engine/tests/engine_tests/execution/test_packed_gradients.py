@@ -10,7 +10,7 @@ import torch
 from torch import nn
 
 from engine_tests.execution.test_tensor_representations import objective, save_plan
-from shadowspill import build_step
+from localmotion import build_step
 
 
 class Network(nn.Module):
@@ -52,7 +52,7 @@ def test_packed_parameter_gradients_in_cold_worker(tmp_path):
         example_args=(sample,),
         partition="whole",
     )
-    save_plan(program, tmp_path / "plan.ssp")
+    save_plan(program, tmp_path / "plan.lmp")
     torch.save(
         dict(
             initial=initial,

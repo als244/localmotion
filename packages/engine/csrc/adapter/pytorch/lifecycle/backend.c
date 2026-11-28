@@ -2,45 +2,45 @@
 
 #include <dlfcn.h>
 
-ShadowSpillStatus shadowspill_pytorch_backend_load(
+LocalMotionStatus localmotion_pytorch_backend_load(
     const char *path,
     int32_t device_ordinal,
-    ShadowSpillPytorchLoadedBackend *loaded
+    LocalMotionPytorchLoadedBackend *loaded
 ) {
     void *const library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (library == NULL) {
-        return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+        return LOCALMOTION_STATUS_BACKEND_FAILURE;
     }
     union {
         void *object;
-        ShadowSpillBackendCreate create;
-    } create = {.object = dlsym(library, SHADOWSPILL_BACKEND_CREATE_SYMBOL)};
+        LocalMotionBackendCreate create;
+    } create = {.object = dlsym(library, LOCALMOTION_BACKEND_CREATE_SYMBOL)};
     union {
         void *object;
-        ShadowSpillBackendDestroy destroy;
-    } destroy = {.object = dlsym(library, SHADOWSPILL_BACKEND_DESTROY_SYMBOL)};
+        LocalMotionBackendDestroy destroy;
+    } destroy = {.object = dlsym(library, LOCALMOTION_BACKEND_DESTROY_SYMBOL)};
     if (create.object == NULL || destroy.object == NULL) {
         (void)dlclose(library);
-        return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+        return LOCALMOTION_STATUS_BACKEND_FAILURE;
     }
-    const ShadowSpillBackendConfig config = {
-        .abi_version = SHADOWSPILL_BACKEND_ABI_VERSION,
+    const LocalMotionBackendConfig config = {
+        .abi_version = LOCALMOTION_BACKEND_ABI_VERSION,
         .device_ordinal = device_ordinal,
     };
-    *loaded = (ShadowSpillPytorchLoadedBackend){
+    *loaded = (LocalMotionPytorchLoadedBackend){
         .library = library,
         .destroy = destroy.destroy,
     };
     if (create.create(&config, &loaded->table) != 0 ||
-        !shadowspill_backend_is_valid(&loaded->table)) {
-        shadowspill_pytorch_backend_unload(loaded);
-        return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+        !localmotion_backend_is_valid(&loaded->table)) {
+        localmotion_pytorch_backend_unload(loaded);
+        return LOCALMOTION_STATUS_BACKEND_FAILURE;
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-void shadowspill_pytorch_backend_unload(
-    ShadowSpillPytorchLoadedBackend *loaded
+void localmotion_pytorch_backend_unload(
+    LocalMotionPytorchLoadedBackend *loaded
 ) {
     if (loaded->table.state != NULL && loaded->destroy != NULL) {
         loaded->destroy(&loaded->table);
@@ -48,5 +48,5 @@ void shadowspill_pytorch_backend_unload(
     if (loaded->library != NULL) {
         (void)dlclose(loaded->library);
     }
-    *loaded = (ShadowSpillPytorchLoadedBackend){0};
+    *loaded = (LocalMotionPytorchLoadedBackend){0};
 }

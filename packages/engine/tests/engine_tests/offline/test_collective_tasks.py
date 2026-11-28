@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     Parallelism,
@@ -17,9 +17,9 @@ from shadowspill import (
     plan_program,
     write_report,
 )
-from shadowspill.artifacts.program import TaskDefinition
-from shadowspill.communication.requests import collective_requests
-from shadowspill.ir import (
+from localmotion.artifacts.program import TaskDefinition
+from localmotion.communication.requests import collective_requests
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
     MemoryLocation,
@@ -30,7 +30,7 @@ from shadowspill.ir import (
     ResourceSpec,
     TaskSpec,
 )
-from shadowspill.reporting.rows import task_rows
+from localmotion.reporting.rows import task_rows
 
 from ._example import options
 
@@ -175,8 +175,8 @@ def test_collective_memory_can_be_deferred_to_communication_info():
 def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path):
     source = collective_program(workspace=8)
     profiled = apply_profiles(source, compute_profiles())
-    profiled.save(tmp_path / "profiled.ssp")
-    profiled = ProfiledProgram.load(tmp_path / "profiled.ssp")
+    profiled.save(tmp_path / "profiled.lmp")
+    profiled = ProfiledProgram.load(tmp_path / "profiled.lmp")
     assert profiled.task_profiles["reduce"].duration_seconds is None
     assert collective_requests(source, None)[0].ranks == (1, 0)
     results = [
@@ -206,8 +206,8 @@ def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path)
         assert row["resource"] == "communication"
         assert row["collective_cost_source"] == "measurement"
         assert row["collective_ring_equivalent_bytes"] == 16
-        result.save(tmp_path / "plan.ssp")
-        assert Plan.load(tmp_path / "plan.ssp").summary == result.summary
+        result.save(tmp_path / "plan.lmp")
+        assert Plan.load(tmp_path / "plan.lmp").summary == result.summary
     assert (
         results[1].summary["duration_seconds"] > results[0].summary["duration_seconds"]
     )

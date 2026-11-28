@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_RESIDENCY_INTERNAL_H
-#define SHADOWSPILL_RESIDENCY_INTERNAL_H
+#ifndef LOCALMOTION_RESIDENCY_INTERNAL_H
+#define LOCALMOTION_RESIDENCY_INTERNAL_H
 
 /*
  * Reducing what a step holds resident, one cut at a time.
@@ -77,18 +77,18 @@ typedef struct CutIndex {
     uint64_t ref_count;
 } CutIndex;
 
-void shadowspill_residency_reset_residency_result(ShadowSpillPressureFitResidencyResult *result);
+void localmotion_residency_reset_residency_result(LocalMotionPressureFitResidencyResult *result);
 
-int shadowspill_residency_seed_residency(
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyResult *result
+int localmotion_residency_seed_residency(
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyResult *result
 );
 
-int shadowspill_residency_reset_cut_candidates(ShadowSpillPressureFitResidencyWorkspace *workspace);
+int localmotion_residency_reset_cut_candidates(LocalMotionPressureFitResidencyWorkspace *workspace);
 
-void shadowspill_residency_span_charge(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
+void localmotion_residency_span_charge(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
     uint32_t alias,
     uint32_t start,
     uint32_t end,
@@ -97,39 +97,39 @@ void shadowspill_residency_span_charge(
 );
 
 /* The span of `alias` holding cell `inside`, which must be resident. */
-void shadowspill_residency_span_around(
-    const ShadowSpillResidency *residency,
+void localmotion_residency_span_around(
+    const LocalMotionResidency *residency,
     uint32_t alias,
     uint32_t inside,
     uint32_t *start,
     uint32_t *end
 );
 
-int shadowspill_residency_compare_score(
+int localmotion_residency_compare_score(
     const CutScore *left,
     const CutScore *right,
     int minimize_transfer
 );
 
-CutScore shadowspill_residency_score_cut(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+CutScore localmotion_residency_score_cut(
+    const LocalMotionPressureFitResidencyProblem *problem,
     const ResidencyCut *cut
 );
 
-CutTiming shadowspill_residency_cut_timing(
-    const ShadowSpillPressureFitResidencyProblem *problem, const ResidencyCut *cut
+CutTiming localmotion_residency_cut_timing(
+    const LocalMotionPressureFitResidencyProblem *problem, const ResidencyCut *cut
 );
 
 /* Boundary is a position: task boundary is about to start. At the terminal
  * position both task clocks equal the end of the compute timeline. */
-CutScore shadowspill_residency_score_at(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+CutScore localmotion_residency_score_at(
+    const LocalMotionPressureFitResidencyProblem *problem,
     const IndexedCut *cut, uint32_t boundary, int minimize_transfer
 );
 
-int shadowspill_residency_candidate_cut(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillResidency *residency,
+int localmotion_residency_candidate_cut(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionResidency *residency,
     const uint32_t *first_required,
     const uint32_t *run_offsets,
     const int32_t *run_bounds,
@@ -138,10 +138,10 @@ int shadowspill_residency_candidate_cut(
     ResidencyCut *cut
 );
 
-int shadowspill_residency_same_cut(const ResidencyCut *left, const ResidencyCut *right);
+int localmotion_residency_same_cut(const ResidencyCut *left, const ResidencyCut *right);
 
-int shadowspill_residency_select_cut(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+int localmotion_residency_select_cut(
+    const LocalMotionPressureFitResidencyProblem *problem,
     uint32_t device,
     int32_t boundary,
     int minimize_transfer,
@@ -152,9 +152,9 @@ int shadowspill_residency_select_cut(
     uint32_t *selected_id
 );
 
-void shadowspill_residency_refresh_alias_candidates(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillResidency *residency,
+void localmotion_residency_refresh_alias_candidates(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionResidency *residency,
     const uint32_t *first_required,
     const uint32_t *run_offsets,
     const int32_t *run_bounds,
@@ -165,47 +165,47 @@ void shadowspill_residency_refresh_alias_candidates(
 
 /* Take the cut out of the residency: the cells it names, or, for a cut
  * that names none, a split after its boundary. */
-int shadowspill_residency_apply_cut(
-    ShadowSpillResidency *residency,
+int localmotion_residency_apply_cut(
+    LocalMotionResidency *residency,
     const ResidencyCut *cut
 );
 
-void shadowspill_residency_destroy_cut_index(CutIndex *index);
+void localmotion_residency_destroy_cut_index(CutIndex *index);
 
-int shadowspill_residency_prepare_seed_geometry(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+int localmotion_residency_prepare_seed_geometry(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 );
 
-int shadowspill_residency_prepare_base_pressure(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+int localmotion_residency_prepare_base_pressure(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 );
 
-int shadowspill_residency_valid_problem(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    const ShadowSpillPressureFitResidencyResult *result
+int localmotion_residency_valid_problem(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    const LocalMotionPressureFitResidencyResult *result
 );
 
-uint64_t shadowspill_residency_tree_pressure_at(
-    ShadowSpillPressureFitResidencyWorkspace *workspace, uint32_t device, uint32_t boundary
+uint64_t localmotion_residency_tree_pressure_at(
+    LocalMotionPressureFitResidencyWorkspace *workspace, uint32_t device, uint32_t boundary
 );
 
-void shadowspill_residency_pressure_add(
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+void localmotion_residency_pressure_add(
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     uint32_t device,
     uint32_t first,
     uint32_t last,
     uint64_t delta
 );
 
-void shadowspill_residency_reset_working_pressure(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+void localmotion_residency_reset_working_pressure(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 );
 
 /*
@@ -223,7 +223,7 @@ typedef struct {
     uint32_t device;
 } ExcessEntry;
 
-struct ShadowSpillPressureFitResidencyWorkspace {
+struct LocalMotionPressureFitResidencyWorkspace {
     uint32_t alias_count;
     uint32_t boundary_count;
     uint32_t device_count;
@@ -237,7 +237,7 @@ struct ShadowSpillPressureFitResidencyWorkspace {
     uint64_t run_count;
     uint64_t run_capacity;
     /* The seed the geometry was built from: the options' own. */
-    const ShadowSpillResidency *seed;
+    const LocalMotionResidency *seed;
     uint64_t *base_pressure[2];
     /* Per cut-index node, how far its list has been scanned this reduction:
        everything before the cursor is a cut that has gone inactive. */
@@ -249,28 +249,28 @@ struct ShadowSpillPressureFitResidencyWorkspace {
     uint64_t excess_count;
     uint64_t excess_capacity;
     CutIndex cut_index;
-    const ShadowSpillPressureFitResidencyProblem *geometry_problem;
+    const LocalMotionPressureFitResidencyProblem *geometry_problem;
     uint8_t pressure_valid[2];
 };
 
-int shadowspill_residency_excess_heap_push(
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+int localmotion_residency_excess_heap_push(
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     ExcessEntry entry
 );
 
-int shadowspill_residency_seed_excess_heap(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+int localmotion_residency_seed_excess_heap(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 );
 
-int shadowspill_residency_pop_worst_boundary(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+int localmotion_residency_pop_worst_boundary(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     uint32_t *device,
     uint32_t *boundary,
     uint64_t *used_bytes
 );
 
-#endif  /* SHADOWSPILL_RESIDENCY_INTERNAL_H */
+#endif  /* LOCALMOTION_RESIDENCY_INTERNAL_H */

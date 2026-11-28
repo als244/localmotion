@@ -1,4 +1,4 @@
-"""Run one full-model ShadowSpill-only throughput qualification cell.
+"""Run one full-model LocalMotion-only throughput qualification cell.
 
 Separate workers build, profile, plan and execute the cell. :mod:`.verdict`
 judges the execution results.
@@ -12,6 +12,7 @@ import traceback
 from dataclasses import replace
 from pathlib import Path
 
+from localmotion.schema import artifact_schema
 from qualification.device_defaults import (
     add_memory_budget_arguments,
     performance_defaults,
@@ -20,7 +21,6 @@ from qualification.pipeline.process import profile_and_plan, run_phase
 from qualification.pipeline.retention import remove_execution_files
 from qualification.precision import add_dtype_arguments
 from qualification.spill import parse_remote, record
-from shadowspill.schema import artifact_schema
 
 from .manifest import _planning_spill_budget
 from .prepare import manifest_for_run
@@ -59,12 +59,12 @@ def _run(arguments: argparse.Namespace) -> dict[str, object]:
     run_phase(directory, "build", "qualification.performance.prepare", directory)
     profile_and_plan(directory)
     if arguments.plan_only:
-        from shadowspill import Plan
+        from localmotion import Plan
 
         from .verdict import plan_result
 
         return {
-            **plan_result(Plan.load(directory / "plan.ssp"), directory),
+            **plan_result(Plan.load(directory / "plan.lmp"), directory),
             "schema": artifact_schema("full_model_qualification"),
             "manifest": manifest.as_dict(),
             "plan_only": True,
@@ -119,7 +119,7 @@ def main() -> int:
         "--retain-execution-files",
         action="store_true",
         help=(
-            "keep inputs.pt and checkpoint.ssp in the cell's .phases/ after its "
+            "keep inputs.pt and checkpoint.lmp in the cell's .phases/ after its "
             "verdict, for an execution-only rerun; they are most of the archive"
         ),
     )
@@ -235,7 +235,7 @@ def main() -> int:
             if isinstance(ratio, float):
                 print(f"  REGRESSION RATIO: {ratio:.2%}")
             # Reported, never gated: how close this run is to the predecessor
-            # system ShadowSpill replaces. See tools.planning.cases.full_model for the
+            # system LocalMotion replaces. See tools.planning.cases.full_model for the
             # provenance.
             ratio = result["predecessor_throughput_ratio"]
             if isinstance(ratio, float):

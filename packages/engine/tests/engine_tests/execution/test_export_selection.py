@@ -9,11 +9,11 @@ import torch
 
 from engine_tests.checkpoint.test_staging import descriptor
 from engine_tests.execution.test_shard_initialization import fixture, host_storage
-from shadowspill.checkpoint.conversion import ConvertedRank
-from shadowspill.checkpoint.staging import stage_tensors, staging_bytes
-from shadowspill.execution.controls import Controls
-from shadowspill.execution.executor import Executor
-from shadowspill.execution.tensors import visit_tensors
+from localmotion.checkpoint.conversion import ConvertedRank
+from localmotion.checkpoint.staging import stage_tensors, staging_bytes
+from localmotion.execution.controls import Controls
+from localmotion.execution.executor import Executor
+from localmotion.execution.tensors import visit_tensors
 
 
 def executor(rank=0):

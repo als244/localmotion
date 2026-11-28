@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.training.components import load_registry
-from shadowspill_workloads.components import source
+from localmotion.training.components import load_registry
+from localmotion_workloads.components import source
 
 
 def test_provider_python_and_binary_changes_invalidate_fresh_source_identity(
@@ -74,9 +74,9 @@ def test_shared_training_changes_invalidate_every_using_model(monkeypatch, share
         "olmoe",
         "regression",
     )
-    original = load_registry(["shadowspill-workloads"])
+    original = load_registry(["localmotion-workloads"])
     saved = {
-        name: original.resolve_model(f"shadowspill/{name}@1").source for name in names
+        name: original.resolve_model(f"localmotion/{name}@1").source for name in names
     }
     add = source._add
 
@@ -86,9 +86,9 @@ def test_shared_training_changes_invalidate_every_using_model(monkeypatch, share
             digest.update(b"changed shared implementation")
 
     monkeypatch.setattr(source, "_add", changed)
-    current = load_registry(["shadowspill-workloads"])
+    current = load_registry(["localmotion-workloads"])
     for name in names:
-        component = f"shadowspill/{name}@1"
+        component = f"localmotion/{name}@1"
         if name == "regression":
             assert current.resolve_model(component).source == saved[name]
         else:

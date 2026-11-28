@@ -4,12 +4,12 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill.pytorch.initialization import initialize_model
-from shadowspill.pytorch.objectives import ScaledObjective
+from localmotion.pytorch.initialization import initialize_model
+from localmotion.pytorch.objectives import ScaledObjective
 
 
 def test_scaled_tuple_objective_is_accepted_by_capture():
-    from shadowspill.pytorch.capture.objective import capture_training_objective
+    from localmotion.pytorch.capture.objective import capture_training_objective
 
     model = nn.Linear(3, 2)
 

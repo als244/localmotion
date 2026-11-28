@@ -61,7 +61,7 @@ One JSON file, validated strictly — an unknown or missing key is an error.
 
 | Field | Meaning |
 |---|---|
-| `schema` | Must be `shadowspill.search_frontier_config/v1`. |
+| `schema` | Must be `localmotion.search_frontier_config/v1`. |
 | `name` | Names the baseline, with the config digest and revision. |
 | `expected_programs` | The corpus size this config is written for; a corpus of another size is refused. |
 | `expected_points_per_program` | Must equal the expanded grid size, so a grid edit that changes the point count fails at load rather than mid-sweep. |

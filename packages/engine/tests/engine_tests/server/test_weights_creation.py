@@ -10,20 +10,20 @@ import pytest
 from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured, submit
 from engine_tests.server.test_storage import IDENTITY
-from shadowspill.orchestration.launch.file_grants import verify_file
-from shadowspill.server.startup import creation as module
-from shadowspill.server.startup import initialization
-from shadowspill.server.startup.weights import ResolvedWeights
-from shadowspill_client import Weights
-from shadowspill_client.protocol.checkpoints import (
+from localmotion.orchestration.launch.file_grants import verify_file
+from localmotion.server.startup import creation as module
+from localmotion.server.startup import initialization
+from localmotion.server.startup.weights import ResolvedWeights
+from localmotion_client import Weights
+from localmotion_client.protocol.checkpoints import (
     WEIGHTS_MEDIA_TYPE,
     WEIGHTS_RANK_MEDIA_TYPE,
     SavedRank,
     SaveInfo,
     WeightsManifest,
 )
-from shadowspill_client.protocol.codec import encode
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.codec import encode
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def selected(config):

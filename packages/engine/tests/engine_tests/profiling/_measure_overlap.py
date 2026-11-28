@@ -7,7 +7,7 @@ from pathlib import Path
 
 import torch
 
-from shadowspill import (
+from localmotion import (
     MemoryBudgets,
     OverlapProfileCache,
     Parallelism,
@@ -35,14 +35,14 @@ def main(mode, root):
             partition="whole",
         )
         profiles = measure_program(program, warmup_seconds=0.005, measure_seconds=0.01)
-        apply_profiles(program, profiles).save(root / "profiled.ssp")
+        apply_profiles(program, profiles).save(root / "profiled.lmp")
         return
 
     import torch.distributed as dist
 
     dist.init_process_group("gloo", timeout=timedelta(seconds=180))
     try:
-        profiled = ProfiledProgram.load(root / "profiled.ssp")
+        profiled = ProfiledProgram.load(root / "profiled.lmp")
         info = measure_communication(
             program=profiled.program,
             device="cuda:0",
@@ -130,11 +130,11 @@ def main(mode, root):
         ]
         assert all(cost.timing_class in classes for cost in costs)
         if dist.get_rank() == 0:
-            overlap.save(root / "overlap.ssp")
-            assert Profiles.load(root / "overlap.ssp").to_dict() == overlap.to_dict()
-            merged.save(root / "profiled-overlap.ssp")
-            info.save(root / "communication.ssp")
-            plan.save(root / "plan.ssp")
+            overlap.save(root / "overlap.lmp")
+            assert Profiles.load(root / "overlap.lmp").to_dict() == overlap.to_dict()
+            merged.save(root / "profiled-overlap.lmp")
+            info.save(root / "communication.lmp")
+            plan.save(root / "plan.lmp")
             result = {
                 "status": "PASS",
                 "task_forms": len(overlap.tasks),

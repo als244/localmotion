@@ -7,37 +7,37 @@ a process runs one Executor, and after `Executor.close` or a failed run the
 next needs a new process. The spill pool it opens (`SpillPool` and its kinds)
 must match the one the Plan's transfers were measured with.
 
-.. autoclass:: shadowspill.Executor
+.. autoclass:: localmotion.Executor
 
-.. autoclass:: shadowspill.TrainingResult
+.. autoclass:: localmotion.TrainingResult
 
-.. autoclass:: shadowspill.TensorChunk
+.. autoclass:: localmotion.TensorChunk
 
-.. autofunction:: shadowspill.save_checkpoint
+.. autofunction:: localmotion.save_checkpoint
 
-.. autofunction:: shadowspill.load_checkpoint
+.. autofunction:: localmotion.load_checkpoint
 
-.. autofunction:: shadowspill.checkpoint.write_checkpoint
+.. autofunction:: localmotion.checkpoint.write_checkpoint
 
-.. autofunction:: shadowspill.checkpoint.checkpoint_size
+.. autofunction:: localmotion.checkpoint.checkpoint_size
 
-.. autofunction:: shadowspill.checkpoint.write_weights
+.. autofunction:: localmotion.checkpoint.write_weights
 
-.. autofunction:: shadowspill.checkpoint.weights_size
+.. autofunction:: localmotion.checkpoint.weights_size
 
-.. autoclass:: shadowspill.memory.SpillPool
+.. autoclass:: localmotion.memory.SpillPool
 
-.. autoclass:: shadowspill.memory.PinnedHostPool
+.. autoclass:: localmotion.memory.PinnedHostPool
    :show-inheritance:
 
-.. autofunction:: shadowspill.memory.pinned_host
+.. autofunction:: localmotion.memory.pinned_host
 
-.. autoclass:: shadowspill.ssd.SSDPool
+.. autoclass:: localmotion.ssd.SSDPool
    :show-inheritance:
 
-.. autofunction:: shadowspill.ssd.ssd
+.. autofunction:: localmotion.ssd.ssd
 
-.. autoclass:: shadowspill.network.RemotePool
+.. autoclass:: localmotion.network.RemotePool
    :show-inheritance:
 
-.. autofunction:: shadowspill.network.remote
+.. autofunction:: localmotion.network.remote

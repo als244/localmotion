@@ -5,7 +5,7 @@ from fractions import Fraction
 from math import isfinite
 from pathlib import Path
 
-from shadowspill_client import (
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     Execution,
@@ -15,7 +15,7 @@ from shadowspill_client import (
     Preparation,
     ProfilingOptions,
 )
-from shadowspill_client.text import build_candidates
+from localmotion_client.text import build_candidates
 
 
 @dataclass(frozen=True, kw_only=True)

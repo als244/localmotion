@@ -5,8 +5,8 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_composition import compose, executable
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.chunking import ChunkAxis
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.chunking import ChunkAxis
 
 
 @pytest.mark.parametrize("save", [False, True])

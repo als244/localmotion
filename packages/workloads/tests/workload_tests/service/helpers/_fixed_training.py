@@ -10,10 +10,10 @@ from engine_tests.execution._cold import forbid_preparation
 
 forbid_preparation()
 
+from localmotion import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
+from localmotion.checkpoint import metadata_values  # noqa: E402
+from localmotion_client.schedules import WarmupCosine  # noqa: E402
 from qualification.reference.training.data.calls import Inputs  # noqa: E402
-from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
-from shadowspill.checkpoint import metadata_values  # noqa: E402
-from shadowspill_client.schedules import WarmupCosine  # noqa: E402
 
 root, output = map(Path, sys.argv[1:3])
 options = json.loads((root / "config.json").read_text())
@@ -33,8 +33,8 @@ checkpoints.mkdir()
 data = Inputs(options)
 
 with Executor(
-    Plan.load(root / "training.ssp"),
-    plans={"evaluation": Plan.load(root / "evaluation.ssp")},
+    Plan.load(root / "training.lmp"),
+    plans={"evaluation": Plan.load(root / "evaluation.lmp")},
 ) as executor:
     position = 0
     if len(sys.argv) > 3:
@@ -84,13 +84,13 @@ with Executor(
                 )
             save_checkpoint(
                 executor,
-                checkpoints / f"step_{position:08d}.ssp",
+                checkpoints / f"step_{position:08d}.lmp",
                 frozen_state_id=frozen,
                 metadata={
                     "step": position,
                     "data": metadata_values.encode(data.state_dict()),
                 },
             )
-            for path in sorted(checkpoints.glob("step_*.ssp"))[:-2]:
+            for path in sorted(checkpoints.glob("step_*.lmp"))[:-2]:
                 path.unlink()
     assert data.data.next_step == position == 5

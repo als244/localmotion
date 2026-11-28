@@ -10,11 +10,11 @@ from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
-from shadowspill.server.artifacts import ArtifactStore
-from shadowspill_client import ServiceClient
-from shadowspill_client.plans import PlansHandle
-from shadowspill_client.protocol.plans import PlanReportRequest
-from shadowspill_client.transport.http import RemoteError
+from localmotion.server.artifacts import ArtifactStore
+from localmotion_client import ServiceClient
+from localmotion_client.plans import PlansHandle
+from localmotion_client.protocol.plans import PlanReportRequest
+from localmotion_client.transport.http import RemoteError
 
 
 def data(path):

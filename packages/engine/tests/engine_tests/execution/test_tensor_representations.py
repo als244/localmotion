@@ -9,7 +9,7 @@ import pytest
 import torch
 
 from engine_tests.pytorch.representation_fixtures import model
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
@@ -18,7 +18,7 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill.ir import TaskAlternativeChoice
+from localmotion.ir import TaskAlternativeChoice
 
 
 def objective(net, sample):
@@ -54,7 +54,7 @@ def test_quantized_training_evaluation_and_cold_checkpoint(
         )
 
     monkeypatch.setattr(
-        "shadowspill.planning.memory_search.algorithms.pressurefit.resolutions", choices
+        "localmotion.planning.memory_search.algorithms.pressurefit.resolutions", choices
     )
     sample = torch.arange(24, dtype=torch.float32).reshape(3, 8) / 24
     with torch.device("meta"):
@@ -84,12 +84,12 @@ def test_quantized_training_evaluation_and_cold_checkpoint(
     assert bindings["compute.weight.payload"]["component_path"] == ("payload",)
     assert bindings["compute.weight.scale"]["component_path"] == ("scale",)
     assert bindings["weight"]["initialization"]["kind"] == "external"
-    selected = save_plan(training, tmp_path / "training.ssp")
+    selected = save_plan(training, tmp_path / "training.lmp")
     assert selected.selections and all(
         c.option_id == variant for c in selected.selections
     )
     evaluation = build_forward(template, example_args=(sample,), partition="whole")
-    save_plan(evaluation, tmp_path / "evaluation.ssp")
+    save_plan(evaluation, tmp_path / "evaluation.lmp")
 
     reference = model()
     master = torch.nn.Parameter(reference.weight.dense().detach())

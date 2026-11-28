@@ -23,17 +23,17 @@ Operator setup and storage are in [Service deployment](deployment.md).
 
 ## Connection and setup
 
-Connect to a running endpoint with a client credential in `SHADOWSPILL_TOKEN`.
+Connect to a running endpoint with a client credential in `LOCALMOTION_TOKEN`.
 Client and service exchange protocol version 1 and reject any other version.
 For listener setup, storage, component packages and local checkpoint lookup, see
 [Service deployment](deployment.md). Those operator settings are separate from
 the training configuration below.
 
 ```python
-from shadowspill_client import SSH, ServiceClient
+from localmotion_client import SSH, ServiceClient
 
-# Read the deployment credential from SHADOWSPILL_TOKEN, or pass token explicitly.
-from shadowspill_client import BatchConfig, Memory, Model, Objective, Optimizer, Weights
+# Read the deployment credential from LOCALMOTION_TOKEN, or pass token explicitly.
+from localmotion_client import BatchConfig, Memory, Model, Objective, Optimizer, Weights
 
 service = ServiceClient(ssh=SSH(host="training-host", server_port=8000))
 preview = service.describe_training(
@@ -171,7 +171,7 @@ unless requested. Inspect all resolved choices before building with
 Override the candidate sizes and counts explicitly when needed:
 
 ```python
-from shadowspill_client import BuildCandidates, PlanningOptions, Preparation
+from localmotion_client import BuildCandidates, PlanningOptions, Preparation
 
 prepare = Preparation(
     candidates=BuildCandidates(microbatch_sizes=[8192, 16384, 32768]),
@@ -189,7 +189,7 @@ For text models, the helper keeps chunk sizes paired with their input shapes and
 uses chunk-aware retention automatically:
 
 ```python
-from shadowspill_client.text import build_candidates
+from localmotion_client.text import build_candidates
 
 prepare = Preparation(candidates=build_candidates(
     microbatch_tokens=[8192, 16384, 32768],
@@ -255,7 +255,7 @@ For memory and bandwidth comparisons without starting training, use
 [offline sweeps](offline-sweeps.md):
 
 ```python
-from shadowspill import PlanningInputs
+from localmotion import PlanningInputs
 
 inputs = PlanningInputs.load("measured-inputs.zip")
 inputs.sweep(device_gib=[12, 16, 24]).write_report("memory.html")
@@ -266,15 +266,15 @@ schedules through the ordinary artifact and creation methods:
 
 ```python
 from dataclasses import replace
-from shadowspill import PlanningInputs
+from localmotion import PlanningInputs
 
 # Keep the measured shapes/counts; choose initialization and budgets in setup.
 setup["prepare"] = replace(setup["prepare"], reuse=prepared.reuse)
 config = service.describe_training(**setup).result().config
 inputs = PlanningInputs.load("measured-inputs.zip")
 proposal = inputs.plan(config=config)
-reference = proposal.write("local-plans.ssp")
-uploaded = service.artifacts.upload("local-plans.ssp", reference=reference).result()
+reference = proposal.write("local-plans.lmp")
+uploaded = service.artifacts.upload("local-plans.lmp", reference=reference).result()
 training = service.create_training_client(config=config, plans=uploaded).result()
 ```
 
@@ -460,7 +460,7 @@ settings for the same fixed snapshot retrieves the same immutable artifact.
 
 For large files, use `artifact.download(local_path, resume=True).result()` from
 the first attempt. An interrupted transfer retains bounded progress metadata and
-partial bytes in `<local_path>.shadowspill-download`. After reconnecting, attach
+partial bytes in `<local_path>.localmotion-download`. After reconnecting, attach
 the same reference with `service.artifact(reference)` and explicitly repeat the
 download with `resume=True`. The client verifies the retained prefix before
 requesting the remaining bytes and checks the complete file checksum before
@@ -512,7 +512,7 @@ unchanged frozen parameters are represented by the exact base dependency. Modifi
 frozen state remains in the export; without known base provenance all model weights
 are retained.
 
-The supported `format="shadowspill"` records logical tensor names, tied views and
+The supported `format="localmotion"` records logical tensor names, tied views and
 owned shard coordinates. Export accepts this format; unsupported formats fail
 before worker execution. The result has
 `.manifest()` and explicit `.download(path, resume=True)` methods, and a downloaded
@@ -535,7 +535,7 @@ For the same computation, reuse the saved Plans and change only initialization:
 
 ```python
 from dataclasses import replace
-from shadowspill_client import Weights
+from localmotion_client import Weights
 
 weights = training.export_weights().result()
 plans = training.plans

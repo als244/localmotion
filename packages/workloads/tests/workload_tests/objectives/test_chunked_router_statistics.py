@@ -5,12 +5,12 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_composition import executable
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import TaskInputProvenance
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.task.inputs import TaskInputRole
-from shadowspill_workloads.models.shared.router_statistics import masked_statistics
-from shadowspill_workloads.policies.text import chunks
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import TaskInputProvenance
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.task.inputs import TaskInputRole
+from localmotion_workloads.models.shared.router_statistics import masked_statistics
+from localmotion_workloads.policies.text import chunks
 
 
 @pytest.mark.parametrize("save", [False, True])

@@ -1,5 +1,5 @@
 """Ordinary eager EP steps and independent FP32 AdamW updates, each taken from
-the state ShadowSpill held before it and compared with the step it took.
+the state LocalMotion held before it and compared with the step it took.
 
 The first step starts from this arm's own initialization, filled as the
 Executor's is; every later step starts from the weights, masters and moments
@@ -18,12 +18,12 @@ import torch.distributed as dist
 from torch import nn
 
 from engine_tests.execution.expert_parallel.preparation import experiment, read
+from localmotion import Plan
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.execution.storage import dtype_of
+from localmotion.orchestration.launch.workers import workers
+from localmotion.resources.preparation import prepare_resources
 from qualification.numerical.tolerances import STEP_QUANTUM_DISAGREEMENTS
-from shadowspill import Plan
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.execution.storage import dtype_of
-from shadowspill.orchestration.launch.workers import workers
-from shadowspill.resources.preparation import prepare_resources
 
 
 def payloads(model):
@@ -46,7 +46,7 @@ def payloads(model):
 def constants(program):
     """The Program's lifted constants, named as the Executor exports them.
 
-    Mirrors shadowspill.execution.tensors: a step program scopes each
+    Mirrors localmotion.execution.tensors: a step program scopes each
     example's constants by example index, a forward program does not.
     """
 
@@ -256,7 +256,7 @@ def compare(tensors, expected, rate):
 
 def reference(root, request, group):
     setup = experiment(request, logical_rank=group.logical_rank)
-    plan = Plan.load(root / "plan.ssp")
+    plan = Plan.load(root / "plan.lmp")
     rank = group.logical_rank
     states = [
         torch.load(root / f"state-{index}.pt", weights_only=True)

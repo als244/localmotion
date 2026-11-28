@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from engine_tests.pytorch.representation_fixtures import ScaledWeight, model
-from shadowspill.checkpoint.representations import (
+from localmotion.checkpoint.representations import (
     decode_tensor_state,
     encode_tensor_state,
 )

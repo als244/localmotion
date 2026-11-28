@@ -14,8 +14,8 @@ from engine_tests.training.test_request_inputs import (
     register,
     uploaded,
 )
-from shadowspill.training.session.writers import WriterOwnership
-from shadowspill_client.protocol.results import OperationResult
+from localmotion.training.session.writers import WriterOwnership
+from localmotion_client.protocol.results import OperationResult
 
 
 def with_lease(command, lease):

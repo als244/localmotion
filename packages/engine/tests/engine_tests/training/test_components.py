@@ -8,9 +8,9 @@ import pytest
 import torch
 
 from engine_tests.fixtures import external_component
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import Registry, simple_loss
-from shadowspill_client.protocol.components import (
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import Registry, simple_loss
+from localmotion_client.protocol.components import (
     ComponentSource,
     OutputSet,
     Participation,
@@ -103,11 +103,11 @@ def test_extension_lookup_never_imports_the_catalog():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
-        if fullname.split('.')[0] in {'shadowspill_workloads', 'mlops', 'transformers'}:
+        if fullname.split('.')[0] in {'localmotion_workloads', 'mlops', 'transformers'}:
             raise AssertionError('forbidden catalog dependency: '+fullname)
 sys.meta_path.insert(0, Block())
 from engine_tests.fixtures.external_component import register
-from shadowspill.training.components import Registry
+from localmotion.training.components import Registry
 registry = Registry()
 register(registry)
 model = registry.resolve_model('image_classifier')

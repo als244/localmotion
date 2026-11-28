@@ -14,30 +14,30 @@ from engine_tests.checkpoint.test_state import plan
 from engine_tests.execution.test_checkpoint import MemoryExecutor
 from engine_tests.offline.test_state_inventory import training
 from engine_tests.training.test_worker_startup import prepared_worker
-from shadowspill.checkpoint import save_checkpoint
-from shadowspill.checkpoint.identity import state_identity
-from shadowspill.checkpoint.random_streams import (
+from localmotion.checkpoint import save_checkpoint
+from localmotion.checkpoint.identity import state_identity
+from localmotion.checkpoint.random_streams import (
     RandomState,
     default_streams,
     snapshot,
 )
-from shadowspill.checkpoint.state import PlanState
-from shadowspill.training.components import InitializationRuntime
-from shadowspill.training.worker.channel import read_message, write_message
-from shadowspill.training.worker.checkpoint_reader import WorkerCheckpointReader
-from shadowspill.training.worker.checkpoint_records import RankRestore
-from shadowspill.training.worker.protocol import CODEC, WorkerBoot, WorkerLaunch
-from shadowspill.training.worker.runtime import PreparedWorker
-from shadowspill_client import Weights
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.checkpoints import (
+from localmotion.checkpoint.state import PlanState
+from localmotion.training.components import InitializationRuntime
+from localmotion.training.worker.channel import read_message, write_message
+from localmotion.training.worker.checkpoint_reader import WorkerCheckpointReader
+from localmotion.training.worker.checkpoint_records import RankRestore
+from localmotion.training.worker.protocol import CODEC, WorkerBoot, WorkerLaunch
+from localmotion.training.worker.runtime import PreparedWorker
+from localmotion_client import Weights
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.checkpoints import (
     CHECKPOINT_MEDIA_TYPE,
     RANK_MEDIA_TYPE,
     SavedRank,
     SaveInfo,
 )
-from shadowspill_client.protocol.frozen import FrozenBase
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.frozen import FrozenBase
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def source(tmp_path, *, corrupt=False):
@@ -65,7 +65,7 @@ def source(tmp_path, *, corrupt=False):
         worker.startup.bundle,
         sys.byteorder,
     )
-    path = tmp_path / "rank.ssp"
+    path = tmp_path / "rank.lmp"
     save_checkpoint(
         executor,
         path,

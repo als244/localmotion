@@ -12,16 +12,16 @@ from engine_tests.integration.pytorch.runtime_helpers import (
     begin_task,
     two_pool_topology,
 )
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.runtime.abi import (
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.runtime.abi import (
     PlanDescription,
     TaskAllocationContractStep,
     TaskDescription,
     runtime_library,
 )
-from shadowspill.runtime.bootstrap import install_runtime
-from shadowspill.runtime.failures import read_allocator_failure
-from shadowspill.status import Status
+from localmotion.runtime.bootstrap import install_runtime
+from localmotion.runtime.failures import read_allocator_failure
+from localmotion.status import Status
 
 TASK_ID = 17
 LABEL = "example_0001.stage_0017.recompute.backward"
@@ -30,7 +30,7 @@ CONTRACT_MISMATCH = Status.TASK_ALLOCATION_CONTRACT_MISMATCH
 
 def _runtime_handle(library: object) -> int:
     handle = ctypes.c_size_t()
-    status = int(library.shadowspill_pytorch_runtime_handle(ctypes.byref(handle)))
+    status = int(library.localmotion_pytorch_runtime_handle(ctypes.byref(handle)))
     if status != 0 or handle.value == 0:
         raise AssertionError(f"runtime handle unavailable (status {status})")
     return int(handle.value)
@@ -46,7 +46,7 @@ def _plan_description(library: object) -> PlanDescription:
 
     plan_id = ctypes.c_uint64()
     status = int(
-        runtime_library().shadowspill_runtime_next_plan_id(
+        runtime_library().localmotion_runtime_next_plan_id(
             _runtime_handle(library), ctypes.byref(plan_id)
         )
     )
@@ -64,7 +64,7 @@ def _plan_description(library: object) -> PlanDescription:
 def _admit_task(library: object, description: TaskDescription) -> int:
     plan = ctypes.c_size_t()
     status = int(
-        runtime_library().shadowspill_plan_create(
+        runtime_library().localmotion_plan_create(
             _runtime_handle(library),
             ctypes.byref(_plan_description(library)),
             ctypes.byref(plan),
@@ -76,7 +76,7 @@ def _admit_task(library: object, description: TaskDescription) -> int:
         )
     task = ctypes.c_size_t()
     status = int(
-        runtime_library().shadowspill_plan_admit_task(
+        runtime_library().localmotion_plan_admit_task(
             plan.value, ctypes.byref(description), ctypes.byref(task)
         )
     )
@@ -157,7 +157,7 @@ def main() -> int:
             raise AssertionError(
                 f"direct contract failure split the task label: {message}"
             ) from cause
-        status = int(library.shadowspill_pytorch_abort_task_handle(task_handle))
+        status = int(library.localmotion_pytorch_abort_task_handle(task_handle))
         if status != 0:
             raise AssertionError(
                 f"failed to abort allocation-contract task: status={status}"

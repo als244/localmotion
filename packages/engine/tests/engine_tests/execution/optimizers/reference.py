@@ -24,7 +24,7 @@ def objective(model, features):
 def wide_gradients(model, gradient_dtype):
     """Observe linear cotangents before autograd rounds weight.grad to BF16.
 
-    ShadowSpill writes these GEMM results directly at the requested gradient
+    LocalMotion writes these GEMM results directly at the requested gradient
     dtype. The oracle evaluates that multiplication from ordinary eager inputs
     and cotangents, independently of capture or graph transformations.
     """

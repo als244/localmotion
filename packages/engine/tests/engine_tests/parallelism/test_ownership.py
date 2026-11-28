@@ -5,8 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import Parallelism, ParameterStorage, Replicated, Sharded
-from shadowspill.parallelism.resolve import ParameterGeometry, resolve_parameters
+from localmotion import Parallelism, ParameterStorage, Replicated, Sharded
+from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
 
 
 def resolve(spec, names=("weight",), shape=(11,), trainable=True):

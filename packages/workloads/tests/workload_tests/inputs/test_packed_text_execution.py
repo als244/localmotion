@@ -5,16 +5,16 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_composition import executable
-from shadowspill.pytorch.capture.artifacts import (
+from localmotion.pytorch.capture.artifacts import (
     GraphArtifact,
     capture_forward_stage_artifacts,
 )
-from shadowspill.pytorch.capture.export import capture_forward
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.pytorch.partition import partition_export
-from shadowspill_workloads.models.shared.decoder import packed_metadata
-from shadowspill_workloads.models.shared.token_head import target_logprobs
-from shadowspill_workloads.policies.text.execution import text_execution_chunks
+from localmotion.pytorch.capture.export import capture_forward
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.partition import partition_export
+from localmotion_workloads.models.shared.decoder import packed_metadata
+from localmotion_workloads.models.shared.token_head import target_logprobs
+from localmotion_workloads.policies.text.execution import text_execution_chunks
 
 
 @pytest.mark.parametrize("lengths", [(7, 0, 10), (1, 15, 1), (17, 0, 0)])

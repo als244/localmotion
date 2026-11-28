@@ -19,14 +19,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill_client import SSH
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import encode
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.service import CONTROL_MEDIA_TYPE, ServiceInfo
-from shadowspill_client.transport._ssh_process import SSHCommand
-from shadowspill_client.transport.http import HTTPTransport, TransportError
-from shadowspill_client.transport.ssh import SSH_BYTES, SSHTunnel
+from localmotion_client import SSH
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import encode
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.service import CONTROL_MEDIA_TYPE, ServiceInfo
+from localmotion_client.transport._ssh_process import SSHCommand
+from localmotion_client.transport.http import HTTPTransport, TransportError
+from localmotion_client.transport.ssh import SSH_BYTES, SSHTunnel
 
 TOKEN = "test-token-" + "a" * 32
 

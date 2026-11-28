@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 import torch
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.training.components import load_registry
-from shadowspill_client import Objective
-from shadowspill_workloads.initialization.decoder import Initialize
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.training.components import load_registry
+from localmotion_client import Objective
+from localmotion_workloads.initialization.decoder import Initialize
 from workload_tests.components.test_moe_components import (
     FAMILIES,
     balancing,
@@ -23,7 +23,7 @@ from workload_tests.objectives.test_moe_objective import independent
 
 def options(family="qwen3moe", *, lora=False):
     requested = settings(family, lora=lora)
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     description = registry.resolve_model(requested.name, settings=requested)
     initial = description.create()
     fill = Initialize(family, initial.config, seed=17)
@@ -130,7 +130,7 @@ def options(family="qwen3moe", *, lora=False):
         "model": requested.to_dict(),
         "objective": Objective.sum(
             {
-                "tokens": Objective("shadowspill/cross_entropy@1"),
+                "tokens": Objective("localmotion/cross_entropy@1"),
                 "balance": balancing(family),
             },
             weights={"balance": 0.001},

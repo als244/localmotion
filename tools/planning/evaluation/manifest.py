@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 from tools._serialization import atomic_json, atomic_text, canonical_json_value
 from tools.planning.journals import read_object, utc_now
 
@@ -31,7 +31,7 @@ program/budget/bandwidth input. Successful points link to a complete canonical
 `annotated-plans/` tree. The frozen source corpus is never modified by a
 frontier run. Each plan artifact contains the selected schedule, simulator
 intervals and memory timeline, physical admission certificate, diagnostics,
-and source ShadowSpillProgram.
+and source LocalMotionProgram.
 """
 
 

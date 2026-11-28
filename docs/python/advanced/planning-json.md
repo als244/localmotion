@@ -5,21 +5,21 @@ Public phase artifacts use self-contained archives; see
 content-addressed JSON records. They are canonical, schema-tagged, validated on load, and designed
 for corpus collection, budget sweeps, inspection, and reproducible planning.
 Every schema below carries the one artifact version
-(`shadowspill.schema.ARTIFACT_VERSION`, see `artifact-store.md`), so a change
+(`localmotion.schema.ARTIFACT_VERSION`, see `artifact-store.md`), so a change
 to any stored structure moves them all together.
 
 | Python value | Schema | Boundary |
 |---|---|---|
-| `ShadowSpillProgram` | `shadowspill.program/v1` | Framework-neutral logical tasks, objects, costs, sharing policies, and task alternatives. |
-| `ShadowSpillPlanningProblem` | `shadowspill.plan_program/v1` | One program plus residency, machine inputs, and admission topology. It carries no search options: a program is a problem, and how to search it is the caller's. |
-| `AnnotatedProgramPlan` | `shadowspill.annotated_program_plan/v1` | The winning plan, physical admission, and simulator evidence for one budget/bandwidth point. |
+| `LocalMotionProgram` | `localmotion.program/v1` | Framework-neutral logical tasks, objects, costs, sharing policies, and task alternatives. |
+| `LocalMotionPlanningProblem` | `localmotion.plan_program/v1` | One program plus residency, machine inputs, and admission topology. It carries no search options: a program is a problem, and how to search it is the caller's. |
+| `AnnotatedProgramPlan` | `localmotion.annotated_program_plan/v1` | The winning plan, physical admission, and simulator evidence for one budget/bandwidth point. |
 
 Each one round-trips through `to_json()` and `from_json()`:
 
 ```python
 from pathlib import Path
 
-from shadowspill.planning.memory_search.program import AnnotatedProgramPlan
+from localmotion.planning.memory_search.program import AnnotatedProgramPlan
 Path("annotated-plan.json").write_text(annotated.to_json(), encoding="utf-8")
 loaded_plan = AnnotatedProgramPlan.from_json(
     Path("annotated-plan.json").read_text(encoding="utf-8")
@@ -35,7 +35,7 @@ for tasks, actions, allocation operations, and attempts.
 
 Two identity rules matter:
 
-1. A `ShadowSpillProgram.digest` covers the complete logical program.
+1. A `LocalMotionProgram.digest` covers the complete logical program.
 2. An `AnnotatedProgramPlan.digest` covers what was planned, not how it was
    found: it excludes the derived `summary`, `selection.from_store`, the search
    diagnostics at both levels (`selection.diagnostics` and each attempt's
@@ -48,11 +48,11 @@ validates embedded identities and rejects inconsistent content.
 
 ## Program format
 
-An abridged `ShadowSpillProgram` has this shape:
+An abridged `LocalMotionProgram` has this shape:
 
 ```json
 {
-  "schema": "shadowspill.program/v1",
+  "schema": "localmotion.program/v1",
   "devices": [
     {"device_id": "device_0"}
   ],
@@ -148,17 +148,17 @@ Exactly one option must be selected from every group before schedule
 validation. Graph-pair construction may emit save/recompute alternatives, but
 the IR permits more than two options.
 
-## ShadowSpillPlanningProblem format
+## LocalMotionPlanningProblem format
 
-`ShadowSpillPlanningProblem` packages a `ShadowSpillProgram` for independent calls to
+`LocalMotionPlanningProblem` packages a `LocalMotionProgram` for independent calls to
 `plan_program()`:
 
 ```text
-shadowspill.plan_program/v1
+localmotion.plan_program/v1
 ├── role
 ├── program
 │   ├── digest
-│   └── value                 complete shadowspill.program/v1
+│   └── value                 complete localmotion.program/v1
 ├── residency
 │   ├── initial
 │   └── final
@@ -174,7 +174,7 @@ shadowspill.plan_program/v1
 | `residency.initial`, `residency.final` | Required alias-group location/version at the phase boundaries. |
 | `capacity_contract` | Source/max execution and spill budgets plus fixed, object, and dynamic-scratch deductions. |
 | `simulation_config` | Logical device object capacity, spill capacity, directional bandwidth, and latency. |
-| `admission_facts` | Current-schema (`shadowspill.admission_facts/v1`) per-task allocation traces, derived anonymous peaks, ownership transitions, handoffs, and physical capacity. |
+| `admission_facts` | Current-schema (`localmotion.admission_facts/v1`) per-task allocation traces, derived anonymous peaks, ownership transitions, handoffs, and physical capacity. |
 
 Residency entries identify `alias_group_id` and `location` (`device` or `host`,
 the schema-v1 spelling of the spill pool
@@ -206,7 +206,7 @@ The capacity contract keys are:
 An annotated plan is one admitted planning point:
 
 ```text
-shadowspill.annotated_program_plan/v1
+localmotion.annotated_program_plan/v1
 ├── summary
 ├── source_program
 ├── memory_budgets
@@ -222,7 +222,7 @@ shadowspill.annotated_program_plan/v1
 | Key | Meaning |
 |---|---|
 | `summary` | The point's `PlanSummary`, as the [field reference](plan-report-fields.md#plansummary) describes it. Derived, so loading does not read it. |
-| `source_program` | Complete `ShadowSpillPlanningProblem` from which the point was selected. |
+| `source_program` | Complete `LocalMotionPlanningProblem` from which the point was selected. |
 | `memory_budgets` | Requested physical execution and spill capacities. |
 | `transfer_bandwidths` | Exact fetch/evict rates and calibration identity used for the point. |
 | `selection` | The winning resolved program and candidate, schedule, residency, and search diagnostics. |
@@ -252,7 +252,7 @@ shadowspill.annotated_program_plan/v1
 | `initial_residency`, `final_residency` | Selected boundary state. |
 | `search_options` | Everything the search was told: `generic`, and the `algorithm` that ran with its own `options`. `workers` is absent, since it changes how long an answer takes rather than which answer is right. |
 | `resident_slice` | The slice reserved for the objects `minimum_object_bytes_evict_eligible` kept resident: its `bytes`, the sum of the static homes their leases take, and the `aliases` it holds; empty when it kept none. |
-| `schedule` | `shadowspill.memory_schedule/v1` with ordered actions. |
+| `schedule` | `localmotion.memory_schedule/v1` with ordered actions. |
 | `selections` | One chosen option per task-alternative group. |
 
 The schedule contains `initial_residency`, ordered `actions`, and
@@ -383,7 +383,7 @@ from the start.
 | Key | Meaning |
 |---|---|
 | `effective_facts` | Capacity-adjusted topology used by the accepted attempt. |
-| `fixed_layout` | Complete `shadowspill.fixed_physical_layout/v1` certificate. |
+| `fixed_layout` | Complete `localmotion.fixed_physical_layout/v1` certificate. |
 | `fixed_layout_digest` | Integrity identity of that certificate. |
 | `attempts` | Ordered capacity-refinement trials and optional search diagnostics. |
 
@@ -452,8 +452,8 @@ strip validation evidence to make an artifact load.
 
 | Goal | Use |
 |---|---|
-| Inspect or hand-author a framework-neutral workload | `ShadowSpillProgram` |
-| Sweep budgets or bandwidths for one step or forward | `ShadowSpillPlanningProblem` |
+| Inspect or hand-author a framework-neutral workload | `LocalMotionProgram` |
+| Sweep budgets or bandwidths for one step or forward | `LocalMotionPlanningProblem` |
 | Preserve built code and applied profiles | `ProfiledProgram.save(path)` |
 | Preserve one selected, simulated, physically admitted point | `AnnotatedProgramPlan` |
 | Preserve one planning call's explanatory tree | `Plan.diagnostics.to_dict()` |

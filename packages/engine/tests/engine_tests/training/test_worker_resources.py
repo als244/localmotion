@@ -5,15 +5,15 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.training.test_worker_startup import prepared_worker
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
     ResourcesUnavailable,
 )
-from shadowspill.orchestration.launch.host_arena import HostArena
-from shadowspill.training.worker.resources import WorkerHost, worker_request
-from shadowspill_client.protocol.codec import MAX_METADATA_BYTES
+from localmotion.orchestration.launch.host_arena import HostArena
+from localmotion.training.worker.resources import WorkerHost, worker_request
+from localmotion_client.protocol.codec import MAX_METADATA_BYTES
 
 
 def startup(rank):

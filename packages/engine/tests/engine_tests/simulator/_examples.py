@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -14,11 +15,10 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.simulator import SimulationConfig
+from localmotion.simulator import SimulationConfig
 
 
 def calibrated_config(
@@ -37,9 +37,9 @@ def calibrated_config(
     )
 
 
-def overlap_program() -> ShadowSpillProgram:
+def overlap_program() -> LocalMotionProgram:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("input_storage", "cuda_0", 64),
@@ -121,10 +121,10 @@ def overlap_schedule() -> MemorySchedule:
     )
 
 
-def concurrent_lane_program() -> ShadowSpillProgram:
+def concurrent_lane_program() -> LocalMotionProgram:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
     communication = ResourceSpec("cuda_0", ResourceKind.COMMUNICATION)
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("input_storage", "cuda_0", 64),),
         objects=(ObjectSpec("input", "input_storage", 0, 64, ObjectRole.INPUT),),
@@ -156,10 +156,10 @@ def initial_only_schedule() -> MemorySchedule:
     )
 
 
-def ordered_action_program() -> ShadowSpillProgram:
+def ordered_action_program() -> LocalMotionProgram:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
     communication = ResourceSpec("cuda_0", ResourceKind.COMMUNICATION)
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("long_storage", "cuda_0", 64),

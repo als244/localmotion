@@ -15,7 +15,7 @@ def compiler_cache(
     *,
     empty: bool = False,
     parent: Path | None = None,
-    prefix: str = "shadowspill-",
+    prefix: str = "localmotion-",
 ) -> Iterator[dict[str, str] | None]:
     """Yield subprocess settings; remove only this scope's compiler caches."""
 

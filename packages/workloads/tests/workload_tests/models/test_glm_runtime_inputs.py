@@ -7,11 +7,11 @@ import pytest
 import torch
 from torch.export.graph_signature import InputKind
 
-from shadowspill.pytorch.capture.export import capture_forward
-from shadowspill_workloads.models.glm53.implementations.mlops.attention import (
+from localmotion.pytorch.capture.export import capture_forward
+from localmotion_workloads.models.glm53.implementations.mlops.attention import (
     positions_for,
 )
-from shadowspill_workloads.models.shared.glm.inputs import packed_inputs, token_features
+from localmotion_workloads.models.shared.glm.inputs import packed_inputs, token_features
 
 GEOMETRIES = ((65, 0, 64, 0), (1, 127, 1, 0), (129, 0, 0, 0), (0, 65, 0, 64))
 
@@ -94,7 +94,7 @@ def test_token_features_preserves_head_and_shapes_and_one_metadata_description()
 @pytest.mark.parametrize("family", ["glm53", "glm53_flash"])
 def test_both_glm_families_expose_shared_head_features(family):
     module = import_module(
-        f"shadowspill_workloads.models.{family}.implementations.mlops"
+        f"localmotion_workloads.models.{family}.implementations.mlops"
     )
     assert module.Model.token_features is token_features
 
@@ -106,9 +106,9 @@ def test_glm_runtime_packing_matches_compiled_host_metadata_loss_and_lora_gradie
 ):
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
-    config = import_module(f"shadowspill_workloads.models.{family}.config").Config
+    config = import_module(f"localmotion_workloads.models.{family}.config").Config
     model_class = import_module(
-        f"shadowspill_workloads.models.{family}.implementations.mlops"
+        f"localmotion_workloads.models.{family}.implementations.mlops"
     ).Model
     torch.manual_seed(20261117)
     model = model_class(

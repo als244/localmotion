@@ -11,16 +11,16 @@ import torch
 
 from engine_tests.build.test_training import Network, ResidualNetwork, objective
 from engine_tests.execution._oracle import oracle
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     Program,
     apply_profiles,
     measure_program,
 )
-from shadowspill.build import build_forward, build_forward_backward, build_step
-from shadowspill.pytorch.chunking import AxisChunks
-from shadowspill.pytorch.partition import IsolateOperations
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.build import build_forward, build_forward_backward, build_step
+from localmotion.pytorch.chunking import AxisChunks
+from localmotion.pytorch.partition import IsolateOperations
+from localmotion.task.inputs import TaskInputRole
 
 
 class ChunkRows:
@@ -219,13 +219,13 @@ def _verify_saved(
     host_output_leaves=(),
     bf16_reduction=None,
 ):
-    program.save(tmp_path / "program.ssp")
-    program = Program.load(tmp_path / "program.ssp")
+    program.save(tmp_path / "program.lmp")
+    program = Program.load(tmp_path / "program.lmp")
     profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(tmp_path / "profiles.ssp")
-    apply_profiles(program, profiles).save(tmp_path / "profiled.ssp")
+    profiles.save(tmp_path / "profiles.lmp")
+    apply_profiles(program, profiles).save(tmp_path / "profiled.lmp")
     CommunicationInfo(fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10).save(
-        tmp_path / "communication.ssp"
+        tmp_path / "communication.lmp"
     )
     (tmp_path / "settings.json").write_text(
         json.dumps({"execution_bytes": 2 << 30, "spill_bytes": 64 << 20})

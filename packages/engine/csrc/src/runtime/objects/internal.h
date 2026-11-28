@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_RUNTIME_OBJECTS_INTERNAL_H
-#define SHADOWSPILL_RUNTIME_OBJECTS_INTERNAL_H
+#ifndef LOCALMOTION_RUNTIME_OBJECTS_INTERNAL_H
+#define LOCALMOTION_RUNTIME_OBJECTS_INTERNAL_H
 
 /*
  * Logical objects and the actions queued against them.
@@ -13,32 +13,32 @@
 #include <stdatomic.h>
 #include <stdint.h>
 
-#include <shadowspill/runtime.h>
+#include <localmotion/runtime.h>
 
 #include "../memory/internal.h"
 
 /* Objects and transfers refer to each other: a queued action names the route
  * that will carry it, and a queue holds the actions waiting on that route. */
-typedef struct ShadowSpillTaskRecord ShadowSpillTaskRecord;
+typedef struct LocalMotionTaskRecord LocalMotionTaskRecord;
 
-typedef struct ShadowSpillTaskRecord ShadowSpillTaskRecord;
+typedef struct LocalMotionTaskRecord LocalMotionTaskRecord;
 
-typedef struct ShadowSpillQueuedAction ShadowSpillQueuedAction;
+typedef struct LocalMotionQueuedAction LocalMotionQueuedAction;
 
-typedef struct ShadowSpillRouteState ShadowSpillRouteState;
+typedef struct LocalMotionRouteState LocalMotionRouteState;
 
-struct ShadowSpillObject {
-    ShadowSpillRuntime *runtime;
+struct LocalMotionObject {
+    LocalMotionRuntime *runtime;
     uint64_t object_id;
     uint64_t size_bytes;
     uint8_t has_transfer;
-    ShadowSpillObjectTransfer transfer;
+    LocalMotionObjectTransfer transfer;
     _Atomic uint32_t references;
     _Atomic uint32_t owners;
     _Atomic uint8_t registration_owned;
     _Atomic uint8_t detached;
     pthread_mutex_t lock;
-    ShadowSpillObjectLocation *locations;
+    LocalMotionObjectLocation *locations;
     uint32_t location_count;
     uint64_t generation;
     uint64_t authoritative_version;
@@ -52,48 +52,48 @@ struct ShadowSpillObject {
      * for the same object is still in flight.
      */
     _Atomic uint32_t unpublished_fetch_count;
-    ShadowSpillEventLease *readiness_event;
+    LocalMotionEventLease *readiness_event;
     uint8_t has_readiness_event;
     uint64_t retired_generation;
     void *retired_execution_pointer;
-    ShadowSpillQueuedAction *action_head;
-    ShadowSpillQueuedAction *action_tail;
-    struct ShadowSpillObject *ownership_next;
-    struct ShadowSpillObject **ownership_previous_link;
-    struct ShadowSpillObject *id_index_next;
+    LocalMotionQueuedAction *action_head;
+    LocalMotionQueuedAction *action_tail;
+    struct LocalMotionObject *ownership_next;
+    struct LocalMotionObject **ownership_previous_link;
+    struct LocalMotionObject *id_index_next;
 };
 
-static inline uint64_t shadowspill_object_spill_bytes(const ShadowSpillObject *object) {
+static inline uint64_t localmotion_object_spill_bytes(const LocalMotionObject *object) {
     return object->has_transfer ? object->transfer.spill_size_bytes : object->size_bytes;
 }
 
-static inline uint64_t shadowspill_object_pool_bytes(
-    const ShadowSpillObject *object, const ShadowSpillMemoryPool *pool
+static inline uint64_t localmotion_object_pool_bytes(
+    const LocalMotionObject *object, const LocalMotionMemoryPool *pool
 ) {
-    return pool->kind == SHADOWSPILL_POOL_DEVICE
-        ? object->size_bytes : shadowspill_object_spill_bytes(object);
+    return pool->kind == LOCALMOTION_POOL_DEVICE
+        ? object->size_bytes : localmotion_object_spill_bytes(object);
 }
 
-struct ShadowSpillObjectHandle {
-    ShadowSpillRuntime *runtime;
-    ShadowSpillObject *object;
+struct LocalMotionObjectHandle {
+    LocalMotionRuntime *runtime;
+    LocalMotionObject *object;
 };
 
-typedef struct ShadowSpillObjectTable {
+typedef struct LocalMotionObjectTable {
     pthread_rwlock_t lock;
     uint8_t lock_initialized;
-    ShadowSpillObject *owned_head;
-    ShadowSpillObject **by_id;
+    LocalMotionObject *owned_head;
+    LocalMotionObject **by_id;
     uint64_t bucket_count;
-} ShadowSpillObjectTable;
+} LocalMotionObjectTable;
 
-typedef enum ShadowSpillQueuedActionState {
-    SHADOWSPILL_ACTION_QUEUED = 0,
-    SHADOWSPILL_ACTION_IN_FLIGHT = 1,
-    SHADOWSPILL_ACTION_FINISHED = 2,
-} ShadowSpillQueuedActionState;
+typedef enum LocalMotionQueuedActionState {
+    LOCALMOTION_ACTION_QUEUED = 0,
+    LOCALMOTION_ACTION_IN_FLIGHT = 1,
+    LOCALMOTION_ACTION_FINISHED = 2,
+} LocalMotionQueuedActionState;
 
-struct ShadowSpillQueuedAction {
+struct LocalMotionQueuedAction {
     uint64_t task_id;
     uint64_t plan_object_id;
     uint64_t action_ordinal;
@@ -102,16 +102,16 @@ struct ShadowSpillQueuedAction {
     uint64_t collective_sequence;
     uint8_t kind;
     uint8_t state;
-    ShadowSpillMemoryLease *destination_lease;
-    ShadowSpillObject *object;
-    ShadowSpillPlan *plan_owner;
-    ShadowSpillRouteState *route;
-    ShadowSpillEventLease *trigger_event;
-    ShadowSpillEventLease *completion_event;
-    ShadowSpillEventLease *dependency_event;
+    LocalMotionMemoryLease *destination_lease;
+    LocalMotionObject *object;
+    LocalMotionPlan *plan_owner;
+    LocalMotionRouteState *route;
+    LocalMotionEventLease *trigger_event;
+    LocalMotionEventLease *completion_event;
+    LocalMotionEventLease *dependency_event;
     /* A compound operation includes conversion/collectives beyond physical I/O.
        Its interval encloses both on the lane stream, only while tracing. */
-    ShadowSpillStreamInterval compound_interval;
+    LocalMotionStreamInterval compound_interval;
     uint64_t compound_issued_ns;
     /*
      * What the lane called this transfer, from `copy`, or 0 when the lane kept
@@ -134,7 +134,7 @@ struct ShadowSpillQueuedAction {
      * resolves the release action directly; publication records the exact
      * lease generation here without building an object-ID handoff chain.
      */
-    ShadowSpillMemoryLease *handoff_lease;
+    LocalMotionMemoryLease *handoff_lease;
     uint64_t handoff_generation;
     /*
      * A final fetch may be handed to the caller after its readiness event is
@@ -142,15 +142,15 @@ struct ShadowSpillQueuedAction {
      * the execution lease immediately; this retained metadata lets the worker
      * finish source cleanup without keeping the logical object resident.
      */
-    ShadowSpillMemoryLease *caller_handoff_lease;
+    LocalMotionMemoryLease *caller_handoff_lease;
     uint64_t caller_handoff_generation;
     uint64_t scheduled_version;
-    struct ShadowSpillQueuedAction *previous;
-    struct ShadowSpillQueuedAction *next;
-    struct ShadowSpillQueuedAction *object_previous;
-    struct ShadowSpillQueuedAction *object_next;
-    struct ShadowSpillQueuedAction *queue_previous;
-    struct ShadowSpillQueuedAction *queue_next;
+    struct LocalMotionQueuedAction *previous;
+    struct LocalMotionQueuedAction *next;
+    struct LocalMotionQueuedAction *object_previous;
+    struct LocalMotionQueuedAction *object_next;
+    struct LocalMotionQueuedAction *queue_previous;
+    struct LocalMotionQueuedAction *queue_next;
     uint8_t queue_state;
     /* A write-back scheduled while the spill copy was already current:
        nothing to copy, so it never enters the queue. */
@@ -161,138 +161,138 @@ struct ShadowSpillQueuedAction {
     uint8_t retires_when_processed;
 };
 
-typedef struct ShadowSpillActionQueue {
+typedef struct LocalMotionActionQueue {
     pthread_mutex_t lock;
-    ShadowSpillQueuedAction *head;
-    ShadowSpillQueuedAction *tail;
+    LocalMotionQueuedAction *head;
+    LocalMotionQueuedAction *tail;
     _Atomic uint64_t count;
     uint8_t lock_initialized;
-} ShadowSpillActionQueue;
+} LocalMotionActionQueue;
 
-ShadowSpillObject *shadowspill_find_object(
-    ShadowSpillRuntime *runtime,
+LocalMotionObject *localmotion_find_object(
+    LocalMotionRuntime *runtime,
     uint64_t object_id
 );
 
-int shadowspill_object_table_initialize(
-    ShadowSpillObjectTable *table,
+int localmotion_object_table_initialize(
+    LocalMotionObjectTable *table,
     uint64_t bucket_count
 );
 
-void shadowspill_object_table_destroy(ShadowSpillObjectTable *table);
+void localmotion_object_table_destroy(LocalMotionObjectTable *table);
 
-ShadowSpillObject *shadowspill_object_table_find(
-    const ShadowSpillObjectTable *table,
+LocalMotionObject *localmotion_object_table_find(
+    const LocalMotionObjectTable *table,
     uint64_t object_id
 );
 
-ShadowSpillObject *shadowspill_object_table_acquire(
-    ShadowSpillObjectTable *table,
+LocalMotionObject *localmotion_object_table_acquire(
+    LocalMotionObjectTable *table,
     uint64_t object_id
 );
 
-int shadowspill_object_table_insert(
-    ShadowSpillObjectTable *table,
-    ShadowSpillObject *object
+int localmotion_object_table_insert(
+    LocalMotionObjectTable *table,
+    LocalMotionObject *object
 );
 
-int shadowspill_object_table_remove(
-    ShadowSpillObjectTable *table,
-    ShadowSpillObject *object
+int localmotion_object_table_remove(
+    LocalMotionObjectTable *table,
+    LocalMotionObject *object
 );
 
-int shadowspill_object_table_rekey(
-    ShadowSpillObjectTable *table,
-    ShadowSpillObject *object,
+int localmotion_object_table_rekey(
+    LocalMotionObjectTable *table,
+    LocalMotionObject *object,
     uint64_t replacement_object_id
 );
 
-void shadowspill_object_retain(ShadowSpillObject *object);
+void localmotion_object_retain(LocalMotionObject *object);
 
-void shadowspill_object_release(ShadowSpillObject *object);
+void localmotion_object_release(LocalMotionObject *object);
 
-ShadowSpillStatus shadowspill_object_owner_retain(
-    ShadowSpillObject *object
+LocalMotionStatus localmotion_object_owner_retain(
+    LocalMotionObject *object
 );
 
-ShadowSpillStatus shadowspill_object_owner_release(
-    ShadowSpillObject *object
+LocalMotionStatus localmotion_object_owner_release(
+    LocalMotionObject *object
 );
 
-ShadowSpillStatus shadowspill_object_schedule_action_locked(
-    ShadowSpillObject *object,
-    ShadowSpillQueuedAction *action
+LocalMotionStatus localmotion_object_schedule_action_locked(
+    LocalMotionObject *object,
+    LocalMotionQueuedAction *action
 );
 
-int shadowspill_object_action_is_head_locked(
-    const ShadowSpillObject *object,
-    const ShadowSpillQueuedAction *action
+int localmotion_object_action_is_head_locked(
+    const LocalMotionObject *object,
+    const LocalMotionQueuedAction *action
 );
 
-int shadowspill_object_reset_admitted_action_locked(
-    ShadowSpillObject *object,
-    ShadowSpillQueuedAction *action
+int localmotion_object_reset_admitted_action_locked(
+    LocalMotionObject *object,
+    LocalMotionQueuedAction *action
 );
 
-void shadowspill_object_note_fetch_queued_locked(ShadowSpillObject *object);
+void localmotion_object_note_fetch_queued_locked(LocalMotionObject *object);
 
-int shadowspill_object_note_fetch_published_locked(ShadowSpillObject *object);
+int localmotion_object_note_fetch_published_locked(LocalMotionObject *object);
 
-int shadowspill_object_note_fetch_discarded_locked(ShadowSpillObject *object);
+int localmotion_object_note_fetch_discarded_locked(LocalMotionObject *object);
 
-int shadowspill_object_has_unpublished_fetch_locked(
-    const ShadowSpillObject *object
+int localmotion_object_has_unpublished_fetch_locked(
+    const LocalMotionObject *object
 );
 
-int shadowspill_object_remove_action_locked(
-    ShadowSpillObject *object,
-    ShadowSpillQueuedAction *action
+int localmotion_object_remove_action_locked(
+    LocalMotionObject *object,
+    LocalMotionQueuedAction *action
 );
 
-void shadowspill_object_acquisitions_clear(ShadowSpillPlan *plan);
+void localmotion_object_acquisitions_clear(LocalMotionPlan *plan);
 
-ShadowSpillStatus shadowspill_acquire_object_bindings(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillPlan *plan,
+LocalMotionStatus localmotion_acquire_object_bindings(
+    LocalMotionRuntime *runtime,
+    const LocalMotionPlan *plan,
     uint64_t trace_task_id,
-    ShadowSpillObject *const *unique_objects,
+    LocalMotionObject *const *unique_objects,
     uint32_t unique_object_count,
     const uint32_t *object_unique_indices,
     const uint32_t *unique_first_positions,
     uint32_t object_count,
-    ShadowSpillBackendStream consumer_stream,
-    ShadowSpillObjectBinding *bindings,
+    LocalMotionBackendStream consumer_stream,
+    LocalMotionObjectBinding *bindings,
     uint32_t binding_capacity
 );
 
-ShadowSpillStatus shadowspill_object_transfer_to_caller(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *execution_pool,
-    ShadowSpillMemoryPool *spill_pool,
-    ShadowSpillObject *object,
-    ShadowSpillBackendStream consumer_stream,
+LocalMotionStatus localmotion_object_transfer_to_caller(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *execution_pool,
+    LocalMotionMemoryPool *spill_pool,
+    LocalMotionObject *object,
+    LocalMotionBackendStream consumer_stream,
     const void *expected_pointer,
     uint64_t expected_generation,
     uint64_t expected_allocation_id,
     uint8_t validate_expected,
-    ShadowSpillAllocation *allocation
+    LocalMotionAllocation *allocation
 );
 
-ShadowSpillStatus shadowspill_object_bind_allocation(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillObject *object,
+LocalMotionStatus localmotion_object_bind_allocation(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionObject *object,
     const void *pointer,
-    const ShadowSpillTaskRecord *task,
-    ShadowSpillObjectBinding *binding
+    const LocalMotionTaskRecord *task,
+    LocalMotionObjectBinding *binding
 );
 
-ShadowSpillStatus shadowspill_object_replace_allocation(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillObject *object,
+LocalMotionStatus localmotion_object_replace_allocation(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionObject *object,
     const void *pointer,
-    ShadowSpillObjectBinding *binding
+    LocalMotionObjectBinding *binding
 );
 
 #endif

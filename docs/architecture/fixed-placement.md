@@ -206,14 +206,14 @@ into a range someone still holds.
 Four numbers describe a layout, each held where the information exists:
 
 - `slack_bytes` on the fixed layout (`FixedPhysicalLayout.slack_bytes`,
-  `packages/engine/src/shadowspill/planning/memory_search/admission/layout/model.py`) is the pool capacity
+  `packages/engine/src/localmotion/planning/memory_search/admission/layout/model.py`) is the pool capacity
   minus the bytes the assignment requires: how much of the pool the layout
   leaves untouched.
 - `predicted_fragmentation_bytes` in the execution plan's admission block is
   a declared estimate of slab bytes that lifetimes will leave unusable; it can
   never exceed the slab, and the planner leaves it at zero.
 - `peak_fragmentation_bytes` from admission replay
-  (`<shadowspill/admission_replay.h>`) is the largest gap the replayed
+  (`<localmotion/admission_replay.h>`) is the largest gap the replayed
   allocator actually left between live ranges while honouring the layout.
 - `external_fragmentation_bytes` in a pool's statistics is the same quantity
   observed on the real pool: free bytes that no single request can use because

@@ -1,7 +1,7 @@
 /* Every candidate cut, ordered so the best is cheap to find. */
 #include "internal.h"
 
-void shadowspill_residency_destroy_cut_index(CutIndex *index) {
+void localmotion_residency_destroy_cut_index(CutIndex *index) {
     free(index->cuts);
     free(index->alias_offsets);
     free(index->node_offsets);
@@ -11,7 +11,7 @@ void shadowspill_residency_destroy_cut_index(CutIndex *index) {
 }
 
 static int append_indexed_cut(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyProblem *problem,
     CutIndex *index,
     ResidencyCut cut,
     uint32_t first_boundary,
@@ -33,8 +33,8 @@ static int append_indexed_cut(
     }
     index->cuts[index->cut_count++] = (IndexedCut){
         .cut = cut,
-        .score = shadowspill_residency_score_cut(problem, &cut),
-        .timing = shadowspill_residency_cut_timing(problem, &cut),
+        .score = localmotion_residency_score_cut(problem, &cut),
+        .timing = localmotion_residency_cut_timing(problem, &cut),
         .first_boundary = first_boundary,
         .last_boundary = last_boundary,
     };
@@ -48,7 +48,7 @@ static _Thread_local int sort_minimize_transfer;
 static int cut_ref_compare(const void *left_value, const void *right_value) {
     uint32_t left = *(const uint32_t *)left_value;
     uint32_t right = *(const uint32_t *)right_value;
-    int comparison = shadowspill_residency_compare_score(
+    int comparison = localmotion_residency_compare_score(
         &sort_cuts[left].score,
         &sort_cuts[right].score,
         sort_minimize_transfer
@@ -72,7 +72,7 @@ typedef struct CutStretch {
 } CutStretch;
 
 static int offer_cut_stretch(
-    const ShadowSpillPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyProblem *problem,
     CutIndex *index,
     CutStretch *stretch,
     uint32_t first,
@@ -81,7 +81,7 @@ static int offer_cut_stretch(
     const ResidencyCut *candidate
 ) {
     if (valid != 0 && stretch->active != 0 &&
-        shadowspill_residency_same_cut(candidate, &stretch->current) &&
+        localmotion_residency_same_cut(candidate, &stretch->current) &&
         first == stretch->last + 1U) {
         stretch->last = last;
         return 0;
@@ -106,8 +106,8 @@ static int offer_cut_stretch(
  * the run's cut, and an anchor yields its own, so one evaluation per
  * stretch is the whole walk. */
 static int offer_evaluated_stretch(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+    const LocalMotionPressureFitResidencyProblem *problem,
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     CutIndex *index,
     CutStretch *stretch,
     uint32_t alias,
@@ -115,7 +115,7 @@ static int offer_evaluated_stretch(
     uint32_t last
 ) {
     ResidencyCut candidate;
-    const int valid = shadowspill_residency_candidate_cut(
+    const int valid = localmotion_residency_candidate_cut(
         problem,
         workspace->seed,
         workspace->first_required,
@@ -132,13 +132,13 @@ static int offer_evaluated_stretch(
  * spans, and within each span the anchors and the anchor-free runs
  * between them. */
 static int index_alias_cuts(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+    const LocalMotionPressureFitResidencyProblem *problem,
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     CutIndex *index,
     uint32_t alias
 ) {
-    const ShadowSpillResidency *seed = workspace->seed;
-    const ShadowSpillSpanList *spans = &seed->aliases[alias];
+    const LocalMotionResidency *seed = workspace->seed;
+    const LocalMotionSpanList *spans = &seed->aliases[alias];
     const uint32_t begin = problem->anchor_offsets[alias];
     const uint32_t end = problem->anchor_offsets[alias + 1U];
     /* An alias that starts the step in spill yet is resident from the first
@@ -146,9 +146,9 @@ static int index_alias_cuts(
      * before its first required anchor, whatever else is at them. */
     const uint32_t required = workspace->first_required[alias];
     const uint32_t prefix =
-        shadowspill_residency_resident_at(seed, alias, 0U) &&
+        localmotion_residency_resident_at(seed, alias, 0U) &&
             problem->initial_location[alias] == 1 &&
-            shadowspill_anchor_at(problem, alias, 0U) == UINT32_MAX &&
+            localmotion_anchor_at(problem, alias, 0U) == UINT32_MAX &&
             required != UINT32_MAX
         ? required
         : 0U;
@@ -156,7 +156,7 @@ static int index_alias_cuts(
     for (uint32_t span = 0U; span < spans->count; ++span) {
         const uint32_t span_start = spans->bounds[2U * span];
         const uint32_t span_end = spans->bounds[2U * span + 1U];
-        uint32_t anchor = shadowspill_anchor_lower_bound(
+        uint32_t anchor = localmotion_anchor_lower_bound(
             problem->anchor_positions, begin, end, span_start
         );
         uint32_t boundary = span_start;
@@ -246,27 +246,27 @@ static void fill_node(uint32_t node, void *argument) {
 }
 
 static int build_cut_index(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+    const LocalMotionPressureFitResidencyProblem *problem,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 ) {
     CutIndex *index = &workspace->cut_index;
-    shadowspill_residency_destroy_cut_index(index);
+    localmotion_residency_destroy_cut_index(index);
 
     index->alias_offsets = malloc(
         ((size_t)problem->alias_count + 1U) * sizeof(*index->alias_offsets)
     );
     if (index->alias_offsets == NULL) {
-        shadowspill_residency_destroy_cut_index(index);
+        localmotion_residency_destroy_cut_index(index);
         return -1;
     }
     for (uint32_t alias = 0U; alias < problem->alias_count; ++alias) {
         index->alias_offsets[alias] = index->cut_count;
-        if (!shadowspill_alias_may_cut(problem, alias)) {
+        if (!localmotion_alias_may_cut(problem, alias)) {
             index->alias_offsets[alias + 1U] = index->cut_count;
             continue;
         }
         if (index_alias_cuts(problem, workspace, index, alias) != 0) {
-            shadowspill_residency_destroy_cut_index(index);
+            localmotion_residency_destroy_cut_index(index);
             return -1;
         }
         index->alias_offsets[alias + 1U] = index->cut_count;
@@ -281,12 +281,12 @@ static int build_cut_index(
     index->node_count = 2U * index->leaf_base;
     const uint64_t slots = (uint64_t)problem->device_count * index->node_count;
     if (slots > SIZE_MAX / sizeof(*index->node_offsets) - 1U) {
-        shadowspill_residency_destroy_cut_index(index);
+        localmotion_residency_destroy_cut_index(index);
         return -1;
     }
     index->node_offsets = calloc((size_t)slots + 1U, sizeof(*index->node_offsets));
     if (index->node_offsets == NULL) {
-        shadowspill_residency_destroy_cut_index(index);
+        localmotion_residency_destroy_cut_index(index);
         return -1;
     }
     for (uint32_t cut_id = 0U; cut_id < index->cut_count; ++cut_id) {
@@ -302,7 +302,7 @@ static int build_cut_index(
     }
     index->ref_count = index->node_offsets[slots];
     if (index->ref_count > SIZE_MAX / sizeof(*index->refs[0])) {
-        shadowspill_residency_destroy_cut_index(index);
+        localmotion_residency_destroy_cut_index(index);
         return -1;
     }
     index->refs[0] = malloc(
@@ -324,7 +324,7 @@ static int build_cut_index(
         ranked == NULL) {
         free(cursor);
         free(ranked);
-        shadowspill_residency_destroy_cut_index(index);
+        localmotion_residency_destroy_cut_index(index);
         return -1;
     }
     /* Writing the cuts into their nodes in rank order leaves every node's
@@ -356,7 +356,7 @@ static int build_cut_index(
 }
 
 static int append_run(
-    ShadowSpillPressureFitResidencyWorkspace *workspace, uint32_t start, uint32_t end
+    LocalMotionPressureFitResidencyWorkspace *workspace, uint32_t start, uint32_t end
 ) {
     if (workspace->run_count == workspace->run_capacity) {
         uint64_t capacity = workspace->run_capacity == 0U
@@ -381,31 +381,31 @@ static int append_run(
  * the residency: the maximal stretches of a span that no anchor touches. An
  * alias that may not be cut has neither. */
 static int build_cut_geometry(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+    const LocalMotionPressureFitResidencyProblem *problem,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 ) {
-    const ShadowSpillResidency *seed = workspace->seed;
+    const LocalMotionResidency *seed = workspace->seed;
     workspace->run_count = 0U;
     for (uint32_t alias = 0U; alias < problem->alias_count; ++alias) {
         workspace->run_offsets[alias] = (uint32_t)workspace->run_count;
         workspace->first_required[alias] = UINT32_MAX;
-        if (!shadowspill_alias_may_cut(problem, alias)) {
+        if (!localmotion_alias_may_cut(problem, alias)) {
             continue;
         }
         const uint32_t begin = problem->anchor_offsets[alias];
         const uint32_t end = problem->anchor_offsets[alias + 1U];
-        const uint32_t required = shadowspill_anchor_lower_bound(
+        const uint32_t required = localmotion_anchor_lower_bound(
             problem->anchor_positions, begin, end, 1U
         );
         if (required < end) {
             workspace->first_required[alias] = problem->anchor_positions[required];
         }
-        const ShadowSpillSpanList *spans = &seed->aliases[alias];
+        const LocalMotionSpanList *spans = &seed->aliases[alias];
         for (uint32_t span = 0U; span < spans->count; ++span) {
             const uint32_t span_start = spans->bounds[2U * span];
             const uint32_t span_end = spans->bounds[2U * span + 1U];
             /* The runs are what lies between the span's anchors. */
-            uint32_t anchor = shadowspill_anchor_lower_bound(
+            uint32_t anchor = localmotion_anchor_lower_bound(
                 problem->anchor_positions, begin, end, span_start
             );
             uint32_t cursor = span_start;
@@ -429,10 +429,10 @@ static int build_cut_geometry(
     return 0;
 }
 
-int shadowspill_residency_prepare_seed_geometry(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+int localmotion_residency_prepare_seed_geometry(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 ) {
     if (workspace->geometry_problem == problem) {
         return 0;
@@ -461,10 +461,10 @@ int shadowspill_residency_prepare_seed_geometry(
     return 0;
 }
 
-int shadowspill_residency_prepare_base_pressure(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+int localmotion_residency_prepare_base_pressure(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 ) {
     uint32_t variant = options->fetch_headroom != 0U ? 1U : 0U;
     if (workspace->pressure_valid[variant] != 0U) {
@@ -476,7 +476,7 @@ int shadowspill_residency_prepare_base_pressure(
     memset(pressure, 0, pressure_cells * sizeof(*pressure));
     /* An alias the reducer may not cut lives in the resident slice, which
      * the capacity here already excludes, so it adds no pressure. */
-    if (shadowspill_residency_add_charges(
+    if (localmotion_residency_add_charges(
             problem, options->fetch_headroom != 0U, workspace->seed, pressure
         ) != 0) {
         return -1;

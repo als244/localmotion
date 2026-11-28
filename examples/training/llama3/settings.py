@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
 
-from shadowspill_client import (
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     Memory,
@@ -17,7 +17,7 @@ from shadowspill_client import (
     Weights,
 )
 
-APPLICATION = "shadowspill.example.llama3@1"
+APPLICATION = "localmotion.example.llama3@1"
 
 
 @dataclass(frozen=True)
@@ -72,7 +72,7 @@ class Settings:
         update = "step" if self.backward_pieces == 1 else "forward_backward"
         return dict(
             model=Model(
-                "shadowspill/llama3@1",
+                "localmotion/llama3@1",
                 config={
                     "preset": self.model.removeprefix("llama3-"),
                     "architecture": {"max_seq_len": self.sequence_length},
@@ -80,7 +80,7 @@ class Settings:
                 precision={"compute_dtype": "bfloat16", "grad_dtype": "float32"},
                 initialize=Weights.random(seed=self.seed),
             ),
-            objective=Objective("shadowspill/cross_entropy@1"),
+            objective=Objective("localmotion/cross_entropy@1"),
             optimizer=Optimizer(
                 "mlops/adamw@1",
                 defaults={"lr": self.learning_rate},

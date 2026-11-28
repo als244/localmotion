@@ -5,13 +5,13 @@ import torch
 from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.pytorch.capture.torch_deprecations import copy_graph_module
-from shadowspill.pytorch.chunking.observations import (
+from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
+from localmotion.pytorch.chunking.observations import (
     SplitObservations,
     split_output_values,
 )
-from shadowspill.pytorch.chunking.transform_cache import execution_analysis_scope
-from shadowspill.pytorch.partition.policy import resolve_partition_assignments
+from localmotion.pytorch.chunking.transform_cache import execution_analysis_scope
+from localmotion.pytorch.partition.policy import resolve_partition_assignments
 
 
 def assignments_for(graph):
@@ -21,7 +21,7 @@ def assignments_for(graph):
 def test_observation_rebinds_mutated_input_views_and_current_graph_metadata(
     monkeypatch,
 ):
-    from shadowspill.pytorch.chunking import observations
+    from localmotion.pytorch.chunking import observations
 
     def operation(x):
         value = x[:, 1:]

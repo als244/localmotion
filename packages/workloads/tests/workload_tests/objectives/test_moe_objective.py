@@ -7,18 +7,18 @@ import pytest
 import torch
 from torch.nn import functional as F
 
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import InputAdapter, ModelComponent, Registry
-from shadowspill.training.preparation.configuration.operations import OperationContract
-from shadowspill_client import Objective
-from shadowspill_client.protocol.components import ComponentSource
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_client.text import text_batch
-from shadowspill_workloads.components import moe_objective, token
-from shadowspill_workloads.lora import configure_lora
-from shadowspill_workloads.models.olmoe.config import Config as OLMoEConfig
-from shadowspill_workloads.models.olmoe.implementations.mlops import Model as OLMoE
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import InputAdapter, ModelComponent, Registry
+from localmotion.training.preparation.configuration.operations import OperationContract
+from localmotion_client import Objective
+from localmotion_client.protocol.components import ComponentSource
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_client.text import text_batch
+from localmotion_workloads.components import moe_objective, token
+from localmotion_workloads.lora import configure_lora
+from localmotion_workloads.models.olmoe.config import Config as OLMoEConfig
+from localmotion_workloads.models.olmoe.implementations.mlops import Model as OLMoE
 from workload_tests.models.test_qwen_moe import (
     Qwen3MoE,
     Qwen3MoEConfig,
@@ -96,11 +96,11 @@ def resolve(model, *, include_padding=False, policy=False, weight_field="weights
     settings = Objective.sum(
         {
             "primary": Objective(
-                "shadowspill/clipped_policy@1"
+                "localmotion/clipped_policy@1"
                 if policy
-                else "shadowspill/cross_entropy@1"
+                else "localmotion/cross_entropy@1"
             ),
-            "balance": Objective("shadowspill/moe_balance@1", config=config),
+            "balance": Objective("localmotion/moe_balance@1", config=config),
         },
         weights={"balance": 0.001},
     )
@@ -479,7 +479,7 @@ def test_generic_registration_replaces_family_specific_objective(model):
     registry, description, _ = resolve(model)
     with pytest.raises(ValueError, match="not installed"):
         registry.resolve_objective(
-            "shadowspill/qwen_moe_cross_entropy@1", model=description
+            "localmotion/qwen_moe_cross_entropy@1", model=description
         )
     for invalid in (
         {"include_padding": "yes"},
@@ -491,14 +491,14 @@ def test_generic_registration_replaces_family_specific_objective(model):
     ):
         with pytest.raises((TypeError, ValueError)):
             registry.resolve_objective(
-                "shadowspill/moe_balance@1", model=description, config=invalid
+                "localmotion/moe_balance@1", model=description, config=invalid
             )
     without = replace(
         description,
         component=replace(description.component, capabilities=("target_logprobs",)),
     )
     with pytest.raises(ValueError, match="capabilit"):
-        registry.resolve_objective("shadowspill/moe_balance@1", model=without)
+        registry.resolve_objective("localmotion/moe_balance@1", model=without)
 
 
 def test_materializer_masks_only_artificial_rows_for_default_router_statistics(model):

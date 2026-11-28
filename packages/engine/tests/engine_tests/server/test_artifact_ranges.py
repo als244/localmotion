@@ -8,9 +8,9 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.server.test_http import OTHER_TOKEN, TOKEN, endpoint
-from shadowspill_client.protocol.codec import ProtocolError, decode
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.transport.http import RemoteError
+from localmotion_client.protocol.codec import ProtocolError, decode
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.transport.http import RemoteError
 
 PAYLOAD = bytes(range(256)) * 1025
 REFERENCE = ArtifactRef("download", hashlib.sha256(PAYLOAD).hexdigest(), len(PAYLOAD))

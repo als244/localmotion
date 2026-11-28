@@ -76,11 +76,11 @@ def _refuse_a_stale_library() -> str | None:
     """Why the gates must not run, if the build is older than its sources."""
 
     try:
-        from shadowspill.libraries import resolve_library
+        from localmotion.libraries import resolve_library
     except Exception:  # pragma: no cover - the suite gate reports this better
         return None
     try:
-        library = resolve_library("libshadowspill.so")
+        library = resolve_library("liblocalmotion.so")
     except Exception:
         return None
     sources = Path("packages/engine/csrc")

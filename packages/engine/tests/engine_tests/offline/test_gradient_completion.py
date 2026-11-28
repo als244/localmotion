@@ -4,10 +4,10 @@ from itertools import pairwise
 
 import pytest
 
-from shadowspill.ir import MutationSpec, ResourceKind, ResourceSpec, TaskSpec
-from shadowspill.planning.training.communication import order_collectives
-from shadowspill.planning.training.optimizer import place_optimizer
-from shadowspill.planning.training.tasks import TrainingSequence
+from localmotion.ir import MutationSpec, ResourceKind, ResourceSpec, TaskSpec
+from localmotion.planning.training.communication import order_collectives
+from localmotion.planning.training.optimizer import place_optimizer
+from localmotion.planning.training.tasks import TrainingSequence
 
 
 @pytest.mark.parametrize("ordering", ["tail", "stage_interleaved"])

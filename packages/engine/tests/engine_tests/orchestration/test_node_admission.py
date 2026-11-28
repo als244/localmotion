@@ -7,8 +7,8 @@ from threading import Event, Thread
 
 import pytest
 
-from shadowspill.orchestration.launch import admission
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch import admission
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,

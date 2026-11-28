@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from shadowspill.communication.binding.ranks import RankAssignment, validate_topology
+from localmotion.communication.binding.ranks import RankAssignment, validate_topology
 
 
 def test_complete_mapping_and_topology_are_validated():
@@ -30,9 +30,9 @@ def _group_worker(worker, rendezvous):
     import torch.distributed as dist
 
     from engine_tests.parallelism.test_reductions import reduction_cases
-    from shadowspill import GroupRef
-    from shadowspill.communication.binding.groups import GroupBindings
-    from shadowspill.parallelism.reductions import gradient_reduction
+    from localmotion import GroupRef
+    from localmotion.communication.binding.groups import GroupBindings
+    from localmotion.parallelism.reductions import gradient_reduction
 
     dist.init_process_group(
         "gloo",

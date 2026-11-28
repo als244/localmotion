@@ -12,9 +12,9 @@ from tests.qualification.reference.training._text_config import _config, _record
 def test_reference_uses_shared_bounded_initializer_and_plan_schedule_names(tmp_path):
     import torch
 
+    from localmotion.artifacts.tensors import TensorChunk
+    from localmotion.pytorch.initialization import initialize_model
     from qualification.reference.training.initialization import initializer
-    from shadowspill.artifacts.tensors import TensorChunk
-    from shadowspill.pytorch.initialization import initialize_model
     from tests.integration._text import TinyModel, fill_tiny_tensor
 
     options = {"initialize": "@tests.integration._text:fill_tiny_tensor"}
@@ -49,8 +49,8 @@ import importlib.abc
 import sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        for name in ('shadowspill.build', 'shadowspill.profiling.measure',
-                     'shadowspill.execution'):
+        for name in ('localmotion.build', 'localmotion.profiling.measure',
+                     'localmotion.execution'):
             if fullname == name or fullname.startswith(name + '.'):
                 raise AssertionError('reference imported ' + fullname)
 sys.meta_path.insert(0, Block())

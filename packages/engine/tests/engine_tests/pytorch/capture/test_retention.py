@@ -18,16 +18,16 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 from torch.utils.flop_counter import register_flop_formula
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import AotGraphPair
-from shadowspill.pytorch.capture.retention import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import AotGraphPair
+from localmotion.pytorch.capture.retention import (
     MEMORY_BOUND_FLOPS_PER_BYTE,
     OperatorClass,
     RetentionPolicy,
     RetentionRule,
 )
-from shadowspill.pytorch.graph_pairs import GraphPairVariant, saved_value_footprint
+from localmotion.pytorch.graph_pairs import GraphPairVariant, saved_value_footprint
 
 ROWS = 256
 WIDTH = 256
@@ -35,7 +35,7 @@ BYTES = ROWS * WIDTH * 4
 
 
 # A memory-bound operator with a formula: one pass over its bytes.
-@torch.library.custom_op("shadowspill_retention_test::pass_over", mutates_args=())
+@torch.library.custom_op("localmotion_retention_test::pass_over", mutates_args=())
 def _pass_over(value: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
     return value * weight
 
@@ -56,13 +56,13 @@ def _pass_over_backward(ctx: object, grad: torch.Tensor) -> tuple:
 
 
 _pass_over.register_autograd(_pass_over_backward, setup_context=_pass_over_setup)
-register_flop_formula(torch.ops.shadowspill_retention_test.pass_over, get_raw=True)(
+register_flop_formula(torch.ops.localmotion_retention_test.pass_over, get_raw=True)(
     lambda value, weight, *_rest, out_val=None, **_kwargs: value.numel()
 )
 
 
 # A compute-bound operator with a formula: a matrix product.
-@torch.library.custom_op("shadowspill_retention_test::product", mutates_args=())
+@torch.library.custom_op("localmotion_retention_test::product", mutates_args=())
 def _product(value: torch.Tensor, weight: torch.Tensor) -> torch.Tensor:
     return value @ weight
 
@@ -83,7 +83,7 @@ def _product_backward(ctx: object, grad: torch.Tensor) -> tuple:
 
 
 _product.register_autograd(_product_backward, setup_context=_product_setup)
-register_flop_formula(torch.ops.shadowspill_retention_test.product, get_raw=True)(
+register_flop_formula(torch.ops.localmotion_retention_test.product, get_raw=True)(
     lambda value, weight, *_rest, out_val=None, **_kwargs: (
         2 * value.shape[0] * value.shape[1] * weight.shape[1]
     )
@@ -101,7 +101,7 @@ def _square_backward(ctx: object, grad: torch.Tensor) -> torch.Tensor:
     return grad * 2 * value
 
 
-@torch.library.custom_op("shadowspill_retention_test::priced_square", mutates_args=())
+@torch.library.custom_op("localmotion_retention_test::priced_square", mutates_args=())
 def _priced_square(value: torch.Tensor) -> torch.Tensor:
     return value * value
 
@@ -112,12 +112,12 @@ def _(value: torch.Tensor) -> torch.Tensor:
 
 
 _priced_square.register_autograd(_square_backward, setup_context=_square_setup)
-register_flop_formula(torch.ops.shadowspill_retention_test.priced_square, get_raw=True)(
+register_flop_formula(torch.ops.localmotion_retention_test.priced_square, get_raw=True)(
     lambda value, *_rest, out_val=None, **_kwargs: value.numel()
 )
 
 
-@torch.library.custom_op("shadowspill_retention_test::unpriced_square", mutates_args=())
+@torch.library.custom_op("localmotion_retention_test::unpriced_square", mutates_args=())
 def _unpriced_square(value: torch.Tensor) -> torch.Tensor:
     return value * value
 
@@ -130,7 +130,7 @@ def _(value: torch.Tensor) -> torch.Tensor:
 _unpriced_square.register_autograd(_square_backward, setup_context=_square_setup)
 
 
-@torch.library.custom_op("shadowspill_retention_test::sincos", mutates_args=())
+@torch.library.custom_op("localmotion_retention_test::sincos", mutates_args=())
 def _sincos(value: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     return value.sin(), value.cos()
 
@@ -153,7 +153,7 @@ _sincos.register_autograd(_sincos_backward, setup_context=_sincos_setup)
 
 
 # A formula that cannot price the call it is asked about.
-@torch.library.custom_op("shadowspill_retention_test::mispriced", mutates_args=())
+@torch.library.custom_op("localmotion_retention_test::mispriced", mutates_args=())
 def _mispriced(value: torch.Tensor) -> torch.Tensor:
     return value * value
 
@@ -170,7 +170,7 @@ def _refuse(*_args: object, **_kwargs: object) -> int:
     raise ValueError("no price for this call")
 
 
-register_flop_formula(torch.ops.shadowspill_retention_test.mispriced, get_raw=True)(
+register_flop_formula(torch.ops.localmotion_retention_test.mispriced, get_raw=True)(
     _refuse
 )
 
@@ -226,7 +226,7 @@ def test_a_memory_bound_operator_with_a_formula_is_regenerated() -> None:
 
     assert pair.retention.memory_bound_flops_per_byte == MEMORY_BOUND_FLOPS_PER_BYTE
     assert pair.retention.regenerated_operators == (
-        "shadowspill_retention_test.pass_over.default",
+        "localmotion_retention_test.pass_over.default",
     )
     assert pair.retention.unknown_operators == ()
     assert _internal_bytes(pair) == 0
@@ -247,7 +247,7 @@ def test_the_threshold_is_the_request_s_to_set() -> None:
 
     assert pair.retention.memory_bound_flops_per_byte == 1e6
     assert pair.retention.regenerated_operators == (
-        "shadowspill_retention_test.product.default",
+        "localmotion_retention_test.product.default",
     )
     assert _internal_bytes(pair) == 0
 
@@ -264,13 +264,13 @@ def test_an_unpriced_custom_operator_is_retained_as_unknown() -> None:
     regenerated = _pair(priced, inputs)
 
     assert retained.retention.unknown_operators == (
-        "shadowspill_retention_test.unpriced_square.default",
+        "localmotion_retention_test.unpriced_square.default",
     )
     assert retained.retention.regenerated_operators == ()
     assert _internal_bytes(retained) == BYTES
     assert regenerated.retention.unknown_operators == ()
     assert regenerated.retention.regenerated_operators == (
-        "shadowspill_retention_test.priced_square.default",
+        "localmotion_retention_test.priced_square.default",
     )
     assert _internal_bytes(regenerated) == 0
 
@@ -305,7 +305,7 @@ def test_the_recompute_variant_retains_the_inputs_alone() -> None:
     pair = _pair(_product_then_pass, inputs, memory_budget=0.0)
 
     assert pair.retention.regenerated_operators == (
-        "shadowspill_retention_test.product.default",
+        "localmotion_retention_test.product.default",
     )
     assert _internal_bytes(pair) == 0
 
@@ -335,10 +335,10 @@ def test_explicit_retention_preserves_a_selected_result_and_correct_gradients(
 
 
 def test_save_removals_and_recompute_additions_are_independent():
-    from shadowspill.pytorch import GraphPairPolicy
+    from localmotion.pytorch import GraphPairPolicy
 
     inputs = _inputs((ROWS, WIDTH), (WIDTH, WIDTH), (WIDTH,))
-    target = "shadowspill_retention_test.product.default"
+    target = "localmotion_retention_test.product.default"
     policy = GraphPairPolicy(
         save=RetentionPolicy(rules=(RetentionRule(target, "recompute"),)),
         recompute=RetentionPolicy(
@@ -363,7 +363,7 @@ def test_save_removals_and_recompute_additions_are_independent():
 
 
 def test_selected_only_save_and_inputs_only_recompute_have_independent_vjps():
-    from shadowspill.pytorch import GraphPairPolicy
+    from localmotion.pytorch import GraphPairPolicy
 
     def forward(value, first, second, scale):
         selected = _sincos(_product(value, first))[0]
@@ -374,7 +374,7 @@ def test_selected_only_save_and_inputs_only_recompute_have_independent_vjps():
         torch.randn(shape, dtype=torch.float64, requires_grad=True)
         for shape in ((17, 8), (8, 8), (8, 8), (8,))
     )
-    target = "shadowspill_retention_test.sincos.default"
+    target = "localmotion_retention_test.sincos.default"
     policy = GraphPairPolicy(
         save=RetentionPolicy(
             default="recompute", rules=(RetentionRule(target, "retain"),)
@@ -401,7 +401,7 @@ def test_selected_only_save_and_inputs_only_recompute_have_independent_vjps():
         assert (target in replayed) == (variant == "recompute")
         # The second product is expensive and needed by backward, but neither
         # policy retains it. SAVE keeps both required results of sincos alone.
-        assert "shadowspill_retention_test.product.default" in replayed
+        assert "localmotion_retention_test.product.default" in replayed
     assert saved_bytes == {"save": 2 * expected.numel() * 8, "recompute": 0}
 
 
@@ -415,11 +415,11 @@ def test_selective_cut_keeps_auxiliary_results_without_unnecessary_replay(
     inputs = _inputs((17, 8), (8, 8))
     policy = RetentionPolicy(
         default="recompute",
-        rules=(RetentionRule("shadowspill_retention_test.sincos.default", "retain"),),
+        rules=(RetentionRule("localmotion_retention_test.sincos.default", "retain"),),
     )
     pair = _pair(forward, inputs, retention=policy, memory_budget=memory_budget)
     replayed = pair.retention.regenerated_operators
-    assert "shadowspill_retention_test.sincos.default" not in replayed
+    assert "localmotion_retention_test.sincos.default" not in replayed
     # The selected operation's derivative uses only its two results.
     assert "aten.mm.default" not in replayed
     values = pair.forward.graph_module(*inputs)
@@ -485,7 +485,7 @@ def test_rule_identity_covers_builtin_overrides_and_is_order_independent():
 def test_conflicting_rules_and_model_annotations_are_refused():
     from torch.utils.checkpoint import CheckpointPolicy
 
-    from shadowspill.pytorch.capture.retention import _mark_retained
+    from localmotion.pytorch.capture.retention import _mark_retained
 
     target = "aten.sin.default"
     with pytest.raises(ValueError, match="at most once"):
@@ -557,13 +557,13 @@ def test_the_policy_classes_a_graph_s_custom_operators() -> None:
     policy = RetentionPolicy()
 
     assert policy.operator_classes(graph) == {
-        "shadowspill_retention_test.pass_over.default": OperatorClass.MEMORY_BOUND,
-        "shadowspill_retention_test.product.default": OperatorClass.COMPUTE_BOUND,
-        "shadowspill_retention_test.unpriced_square.default": OperatorClass.UNKNOWN,
+        "localmotion_retention_test.pass_over.default": OperatorClass.MEMORY_BOUND,
+        "localmotion_retention_test.product.default": OperatorClass.COMPUTE_BOUND,
+        "localmotion_retention_test.unpriced_square.default": OperatorClass.UNKNOWN,
     }
     generous = RetentionPolicy(memory_bound_flops_per_byte=1e6)
     assert (
-        generous.operator_classes(graph)["shadowspill_retention_test.product.default"]
+        generous.operator_classes(graph)["localmotion_retention_test.product.default"]
         == OperatorClass.MEMORY_BOUND
     )
     assert policy.digest(graph) != generous.digest(graph)

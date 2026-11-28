@@ -1,6 +1,6 @@
 # Pool occupancy over a step
 
-`python -m shadowspill.diagnostics.occupancy` reads a plan the store holds and says
+`python -m localmotion.diagnostics.occupancy` reads a plan the store holds and says
 what occupies the spill pool and the execution pool at every moment of the
 step, attributed to objects and to what those objects are for, as tables and
 as pages. It runs on the machine that planned the step or on any other: the
@@ -22,7 +22,7 @@ Some entries under `results/` name a plan without carrying its evidence (no
 `simulation_result`); the tool refuses those and says so.
 
 ```text
-python -m shadowspill.diagnostics.occupancy <selection.json>
+python -m localmotion.diagnostics.occupancy <selection.json>
     [--program program.json] [--step steps/12gib.json] [--tokens-per-step N]
     [--unconstrained] [--all-save] [--by category|role] [--at 5.46,11.05]
     [--html DIRECTORY] [--json]
@@ -257,10 +257,10 @@ backlog and physical placement construction, see the source-tree
 module's role attribution and interval accounting and accept the annotated
 plans written by the collection workflow.
 
-`shadowspill.diagnostics.occupancy.attribute(selection, program, *, diagnostics=None)`
+`localmotion.diagnostics.occupancy.attribute(selection, program, *, diagnostics=None)`
 takes the three files' contents as mappings (`unconstrained(program,
 selections)` takes the program and a plan's choices, `all_save(program)` the
-program alone); `shadowspill.planning.plan_store.reader.read_stored_selection(path)`
+program alone); `localmotion.planning.plan_store.reader.read_stored_selection(path)`
 gives a stored selection with its certificate merged in under
 `admission_certificate`, which is the mapping `attribute` reads. `attribute`
 returns a `PlanOccupancy` with `spill` and `execution` (`Occupancy` objects

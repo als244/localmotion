@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.memory import (
+from localmotion.memory import (
     PinnedHostPool,
     SpillPool,
     device,
     pinned_host,
     transfer_route,
 )
-from shadowspill.runtime.configuration import (
+from localmotion.runtime.configuration import (
     RuntimeConfigurationError,
     Topology,
     validate_topology,

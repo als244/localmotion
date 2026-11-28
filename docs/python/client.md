@@ -14,12 +14,12 @@ server startup, settings, input data and a training loop.
 Connect through an existing SSH alias:
 
 ```python
-from shadowspill_client import SSH, ServiceClient
+from localmotion_client import SSH, ServiceClient
 
 service = ServiceClient(ssh=SSH("training-host", 8000))
 ```
 
-Set `SHADOWSPILL_TOKEN` to the same credential on the server and client. For a
+Set `LOCALMOTION_TOKEN` to the same credential on the server and client. For a
 direct connection, use `ServiceClient(base_url="https://service.example")`.
 
 ## Create a training run
@@ -27,7 +27,7 @@ direct connection, use `ServiceClient(base_url="https://service.example")`.
 Pass the training choices as named arguments:
 
 ```python
-from shadowspill_client import BatchConfig, Memory, Model, Objective, Optimizer, Weights
+from localmotion_client import BatchConfig, Memory, Model, Objective, Optimizer, Weights
 
 training = service.create_training_client(
     model=Model(

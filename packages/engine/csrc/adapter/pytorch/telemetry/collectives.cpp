@@ -40,7 +40,7 @@ struct NcclEvents : c10d::ProcessGroupNCCL::WorkNCCL {
 };
 
 struct Record {
-  ShadowSpillTraceContext context{};
+  LocalMotionTraceContext context{};
   std::string operation;
   std::string group;
   int rank = 0;
@@ -53,7 +53,7 @@ struct Record {
 };
 
 struct Session {
-  ShadowSpillRuntime* runtime;
+  LocalMotionRuntime* runtime;
   size_t capacity;
   std::atomic<uint64_t> dropped{0};
   std::atomic<uint64_t> errors{0};
@@ -110,8 +110,8 @@ std::unique_ptr<at::ObserverContext> before(const at::RecordFunction& fn) {
     return nullptr;
   }
   try {
-    ShadowSpillTraceContext context{};
-    if (!shadowspill_trace_context(owner->runtime, &context)) {
+    LocalMotionTraceContext context{};
+    if (!localmotion_trace_context(owner->runtime, &context)) {
       return nullptr;
     }
     c10::intrusive_ptr<c10d::ProcessGroup> group;
@@ -195,7 +195,7 @@ void begin(int64_t capacity) {
   TORCH_CHECK(capacity > 0, "collective trace capacity must be positive");
   TORCH_CHECK(!std::atomic_load(&session), "a collective trace is already active");
   auto owner = std::make_shared<Session>();
-  owner->runtime = shadowspill_pytorch_bound_runtime();
+  owner->runtime = localmotion_pytorch_bound_runtime();
   TORCH_CHECK(owner->runtime != nullptr, "collective tracing needs a bound runtime");
   owner->capacity = static_cast<size_t>(capacity);
   owner->records.reserve(owner->capacity);
@@ -210,13 +210,13 @@ void begin(int64_t capacity) {
 }
 
 c10::IValue optional_id(uint64_t value) {
-  return value == SHADOWSPILL_RUNTIME_NO_ID ? c10::IValue{} : c10::IValue(static_cast<int64_t>(value));
+  return value == LOCALMOTION_RUNTIME_NO_ID ? c10::IValue{} : c10::IValue(static_cast<int64_t>(value));
 }
 
 c10::IValue instant(Session& owner, const std::shared_ptr<at::cuda::CUDAEvent>& event) {
   uint64_t ns = 0;
-  if (!event || !event->isCreated() || shadowspill_trace_event_instant(
-          owner.runtime, reinterpret_cast<ShadowSpillBackendEvent>(event->event()), &ns) != 0) {
+  if (!event || !event->isCreated() || localmotion_trace_event_instant(
+          owner.runtime, reinterpret_cast<LocalMotionBackendEvent>(event->event()), &ns) != 0) {
     return {};
   }
   return static_cast<int64_t>(ns);
@@ -260,7 +260,7 @@ Dict end() {
 
 } // namespace
 
-TORCH_LIBRARY_FRAGMENT(shadowspill, m) {
+TORCH_LIBRARY_FRAGMENT(localmotion, m) {
   m.def("_collective_trace_begin(int capacity) -> ()", &begin);
   m.def("_collective_trace_end() -> Dict(str, Any)", &end);
 }

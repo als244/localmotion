@@ -8,16 +8,16 @@ import sys
 import pytest
 import torch
 
-from shadowspill.parallelism import Parallelism
-from shadowspill.training.components import (
+from localmotion.parallelism import Parallelism
+from localmotion.training.components import (
     InitializationContext,
     InitializationRuntime,
     load_registry,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     LoRA,
     Memory,
@@ -26,7 +26,7 @@ from shadowspill_client import (
     Optimizer,
     Weights,
 )
-from shadowspill_workloads.models.shared.glm.checkpoint import physical_state
+from localmotion_workloads.models.shared.glm.checkpoint import physical_state
 from workload_tests.initialization.test_glm53_checkpoint import _materialized, _write
 from workload_tests.initialization.test_glm53_initialization import (
     mixed_checkpoint as mixed_checkpoint,
@@ -36,7 +36,7 @@ from workload_tests.initialization.test_pretrained_initialization import fill
 
 @pytest.mark.parametrize("family", ["glm53", "glm53_flash"])
 def test_public_random_setup_prepares_runtime_packing(family):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=Model(
@@ -75,10 +75,10 @@ def test_public_checkpoint_matches_existing_reader_without_base_conversion(
     tmp_path, family, fp8
 ):
     module = importlib.import_module(
-        f"shadowspill_workloads.models.{family}.checkpoint"
+        f"localmotion_workloads.models.{family}.checkpoint"
     )
     config = importlib.import_module(
-        f"shadowspill_workloads.models.{family}.config"
+        f"localmotion_workloads.models.{family}.config"
     ).Config.tiny(hidden_size=128)
     _write(
         tmp_path,
@@ -94,7 +94,7 @@ def test_public_checkpoint_matches_existing_reader_without_base_conversion(
 
 
 def check_checkpoint(directory, family):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = Model.from_pretrained(
         str(directory), lora=LoRA(4), precision={"lora_dtype": "bfloat16"}
     )
@@ -103,7 +103,7 @@ def check_checkpoint(directory, family):
     with torch.device("meta"):
         model = resolved.create()
     module = importlib.import_module(
-        f"shadowspill_workloads.models.{family}.checkpoint"
+        f"localmotion_workloads.models.{family}.checkpoint"
     )
     with module.GLMCheckpoint(directory) as reader:
         reference = reader.build_model(
@@ -158,9 +158,9 @@ def guarded(name, *args, **kwargs):
         raise AssertionError('description imported runtime: ' + name)
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded
-from shadowspill.training.components import load_registry
-from shadowspill_client import Model, LoRA
-registry = load_registry(['shadowspill-workloads'])
+from localmotion.training.components import load_registry
+from localmotion_client import Model, LoRA
+registry = load_registry(['localmotion-workloads'])
 requested = Model.from_pretrained(sys.argv[1], lora=LoRA(4))
 pinned, _, _ = registry.resolve_model_reference(requested)
 resolved = registry.resolve_model(pinned.name, settings=pinned)

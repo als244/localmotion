@@ -4,12 +4,12 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch import RetentionPolicy, RetentionRule
-from shadowspill.pytorch.capture.aot import capture_graph_pair
+from localmotion.errors import CaptureError
+from localmotion.pytorch import RetentionPolicy, RetentionRule
+from localmotion.pytorch.capture.aot import capture_graph_pair
 
 
-@torch.library.custom_op("shadowspill_test_retention::selected_value", mutates_args=())
+@torch.library.custom_op("localmotion_test_retention::selected_value", mutates_args=())
 def selected_value(value: torch.Tensor) -> torch.Tensor:
     return value.exp()
 
@@ -29,7 +29,7 @@ def backward(ctx, gradient):
 
 
 selected_value.register_autograd(backward, setup_context=setup_context)
-TARGET = torch.ops.shadowspill_test_retention.selected_value.default
+TARGET = torch.ops.localmotion_test_retention.selected_value.default
 
 
 def graph_and_values():

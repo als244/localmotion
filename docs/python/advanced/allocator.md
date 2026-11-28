@@ -6,7 +6,7 @@ reached when [Executor](../../reference/engine/execution.rst) creates its runtim
 timeline. The adapter boundary itself is specified in [the PyTorch adapter C
 API](../../c/pytorch-adapter.md).
 
-`Runtime` installs the ShadowSpill allocator through the PyTorch adapter
+`Runtime` installs the LocalMotion allocator through the PyTorch adapter
 library. Allocator selection is process-global and cannot be reversed after
 PyTorch initializes the accelerator, so construct exactly one runtime before
 any accelerator tensor allocation.

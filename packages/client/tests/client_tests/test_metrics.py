@@ -4,9 +4,9 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.metrics import MetricPage, MetricRecord
-from shadowspill_client.protocol.requests import RequestIdentity
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.metrics import MetricPage, MetricRecord
+from localmotion_client.protocol.requests import RequestIdentity
 
 
 def metric():

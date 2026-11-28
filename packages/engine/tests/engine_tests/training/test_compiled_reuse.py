@@ -7,15 +7,15 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.offline._example import program as example
-from shadowspill import Profiles, TaskProfile
-from shadowspill.artifacts._values import digest
-from shadowspill.artifacts.program import Program
-from shadowspill.profiling.distributed import combine_profiles
-from shadowspill.training.preparation.capture import build as capture
-from shadowspill.training.preparation.capture.compiled_reuse import (
+from localmotion import Profiles, TaskProfile
+from localmotion.artifacts._values import digest
+from localmotion.artifacts.program import Program
+from localmotion.profiling.distributed import combine_profiles
+from localmotion.training.preparation.capture import build as capture
+from localmotion.training.preparation.capture.compiled_reuse import (
     reuse_compiled_tasks,
 )
-from shadowspill.training.preparation.phases import operations as job_phases
+from localmotion.training.preparation.phases import operations as job_phases
 
 
 def fixture(tile, *, rank=0, contract=None):
@@ -81,8 +81,8 @@ def test_shared_binaries_restore_strict_profile_agreement_and_keep_rank_metadata
         assert shared.bindings[name] == local.bindings[name]
         assert shared.bindings[name] != canonical.bindings[name]
     assert shared.tasks == local.tasks and shared.objects == local.objects
-    shared.save(tmp_path / "rank1.ssp")
-    restored = Program.load(tmp_path / "rank1.ssp")
+    shared.save(tmp_path / "rank1.lmp")
+    restored = Program.load(tmp_path / "rank1.lmp")
     combine(canonical, restored)
     assert restored.executables == canonical.executables
     assert reuse_compiled_tasks(restored, canonical) is restored
@@ -189,8 +189,8 @@ def test_build_shares_frozen_binaries_and_refreshes_local_allocation_evidence(
     monkeypatch, tmp_path, resume
 ):
     canonical, local = fixture(256), fixture(128, rank=1)
-    canonical.save(tmp_path / "programs" / "rank0.ssp")
-    local_path = tmp_path / "programs" / "rank1.ssp"
+    canonical.save(tmp_path / "programs" / "rank0.lmp")
+    local_path = tmp_path / "programs" / "rank1.lmp"
     if resume:
         local.save(local_path)
     group = SimpleNamespace(

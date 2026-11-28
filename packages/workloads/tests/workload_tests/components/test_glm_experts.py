@@ -6,16 +6,16 @@ from importlib import import_module
 import pytest
 import torch
 
-from shadowspill import Parallelism
-from shadowspill.training.components import (
+from localmotion import Parallelism
+from localmotion.training.components import (
     InitializationContext,
     InitializationRuntime,
     load_registry,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     LoRA,
@@ -26,15 +26,15 @@ from shadowspill_client import (
     Preparation,
     Weights,
 )
-from shadowspill_client.parallelism import expert_parallel
-from shadowspill_workloads.models.shared.glm.checkpoint import physical_state
+from localmotion_client.parallelism import expert_parallel
+from localmotion_workloads.models.shared.glm.checkpoint import physical_state
 from workload_tests.components.test_glm_components import mark_family
 from workload_tests.initialization.test_glm53_checkpoint import _write
 from workload_tests.initialization.test_pretrained_initialization import fill
 
 
 def prepared(model, *, grad_dtype="float32"):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=model,
@@ -64,7 +64,7 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
 ):
     from mlops.expert_parallel.lora import parse_signature
 
-    from shadowspill.pytorch.representations import tensor_components
+    from localmotion.pytorch.representations import tensor_components
 
     setup, inventory = prepared(
         Model(
@@ -135,8 +135,8 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
 def test_native_checkpoint_expert_slices_and_lora_seeds_match_global_loader(
     tmp_path, family, fp8
 ):
-    module = import_module(f"shadowspill_workloads.models.{family}.checkpoint")
-    config = import_module(f"shadowspill_workloads.models.{family}.config").Config.tiny(
+    module = import_module(f"localmotion_workloads.models.{family}.checkpoint")
+    config = import_module(f"localmotion_workloads.models.{family}.config").Config.tiny(
         hidden_size=128
     )
     _write(
@@ -152,7 +152,7 @@ def test_native_checkpoint_expert_slices_and_lora_seeds_match_global_loader(
     setup, inventory = prepared(
         Model.from_pretrained(str(tmp_path), implementation="mlops_ep", lora=LoRA(16))
     )
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     dense_settings = replace(
         setup.config.model,
         implementation="mlops",

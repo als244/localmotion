@@ -2,11 +2,11 @@
 
 #include <stdlib.h>
 
-int shadowspill_event_pool_initialize(ShadowSpillEventPool *pool, uint8_t timing) {
+int localmotion_event_pool_initialize(LocalMotionEventPool *pool, uint8_t timing) {
     if (pool == NULL) {
         return -1;
     }
-    *pool = (ShadowSpillEventPool){0};
+    *pool = (LocalMotionEventPool){0};
     if (pthread_mutex_init(&pool->lock, NULL) != 0) {
         return -1;
     }
@@ -15,18 +15,18 @@ int shadowspill_event_pool_initialize(ShadowSpillEventPool *pool, uint8_t timing
     return 0;
 }
 
-void shadowspill_event_pool_destroy(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillEventPool *pool
+void localmotion_event_pool_destroy(
+    LocalMotionRuntime *runtime,
+    LocalMotionEventPool *pool
 ) {
     if (runtime == NULL || pool == NULL || !pool->initialized) {
         return;
     }
-    ShadowSpillEventPoolBlock *block = pool->blocks;
+    LocalMotionEventPoolBlock *block = pool->blocks;
     while (block != NULL) {
-        ShadowSpillEventPoolBlock *next = block->next;
+        LocalMotionEventPoolBlock *next = block->next;
         for (uint64_t index = 0U; index < block->count; ++index) {
-            ShadowSpillEventLease *lease = &block->leases[index];
+            LocalMotionEventLease *lease = &block->leases[index];
             if (lease->has_event) {
                 (void)runtime->backend.destroy_event(
                     runtime->backend.state, lease->event
@@ -39,33 +39,33 @@ void shadowspill_event_pool_destroy(
         block = next;
     }
     pthread_mutex_destroy(&pool->lock);
-    *pool = (ShadowSpillEventPool){0};
+    *pool = (LocalMotionEventPool){0};
 }
 
-ShadowSpillStatus shadowspill_event_pool_reserve(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillEventPool *pool,
+LocalMotionStatus localmotion_event_pool_reserve(
+    LocalMotionRuntime *runtime,
+    LocalMotionEventPool *pool,
     uint64_t minimum_free_leases
 ) {
     if (pool == NULL || !pool->initialized || minimum_free_leases == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&pool->lock);
     if (pool->available >= minimum_free_leases) {
         pool->sealed = 1U;
         pthread_mutex_unlock(&pool->lock);
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     const uint64_t additional = minimum_free_leases - pool->available;
     pthread_mutex_unlock(&pool->lock);
 
-    ShadowSpillEventPoolBlock *block = calloc(1U, sizeof(*block));
-    ShadowSpillEventLease *leases = additional > SIZE_MAX / sizeof(*leases)
+    LocalMotionEventPoolBlock *block = calloc(1U, sizeof(*block));
+    LocalMotionEventLease *leases = additional > SIZE_MAX / sizeof(*leases)
         ? NULL : calloc((size_t)additional, sizeof(*leases));
     if (block == NULL || leases == NULL) {
         free(leases);
         free(block);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     block->leases = leases;
     block->count = additional;
@@ -82,7 +82,7 @@ ShadowSpillStatus shadowspill_event_pool_reserve(
             }
             free(leases);
             free(block);
-            return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+            return LOCALMOTION_STATUS_BACKEND_FAILURE;
         }
         leases[index].has_event = 1U;
     }
@@ -100,14 +100,14 @@ ShadowSpillStatus shadowspill_event_pool_reserve(
     pool->driver_creates += additional;
     pool->sealed = 1U;
     pthread_mutex_unlock(&pool->lock);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-static ShadowSpillEventLease *acquire_event_record(
-    ShadowSpillEventPool *pool
+static LocalMotionEventLease *acquire_event_record(
+    LocalMotionEventPool *pool
 ) {
     pthread_mutex_lock(&pool->lock);
-    ShadowSpillEventLease *lease = pool->free_head;
+    LocalMotionEventLease *lease = pool->free_head;
     const uint8_t sealed = pool->sealed;
     if (lease != NULL) {
         pool->free_head = lease->free_next;
@@ -128,8 +128,8 @@ static ShadowSpillEventLease *acquire_event_record(
 }
 
 static void release_event_record(
-    ShadowSpillEventPool *pool,
-    ShadowSpillEventLease *lease
+    LocalMotionEventPool *pool,
+    LocalMotionEventLease *lease
 ) {
     if (!lease->pool_owned) {
         free(lease);
@@ -145,24 +145,24 @@ static void release_event_record(
     pthread_mutex_unlock(&pool->lock);
 }
 
-ShadowSpillStatus shadowspill_event_lease_acquire(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillEventPool *pool,
-    ShadowSpillEventLease **output
+LocalMotionStatus localmotion_event_lease_acquire(
+    LocalMotionRuntime *runtime,
+    LocalMotionEventPool *pool,
+    LocalMotionEventLease **output
 ) {
     if (runtime == NULL || pool == NULL || output == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillEventLease *lease = acquire_event_record(pool);
+    LocalMotionEventLease *lease = acquire_event_record(pool);
     if (lease == NULL) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     if (!lease->has_event) {
         if (runtime->backend.create_event(
                 runtime->backend.state, &lease->event, pool->timing
             ) != 0) {
             release_event_record(pool, lease);
-            return SHADOWSPILL_STATUS_BACKEND_FAILURE;
+            return LOCALMOTION_STATUS_BACKEND_FAILURE;
         }
         lease->has_event = 1U;
         pthread_mutex_lock(&pool->lock);
@@ -178,26 +178,26 @@ ShadowSpillStatus shadowspill_event_lease_acquire(
             &runtime->next_event_generation, 1U, memory_order_relaxed
         );
     }
-    lease->completion_object_id = SHADOWSPILL_RUNTIME_NO_ID;
-    lease->completion_allocation_id = SHADOWSPILL_RUNTIME_NO_ID;
+    lease->completion_object_id = LOCALMOTION_RUNTIME_NO_ID;
+    lease->completion_allocation_id = LOCALMOTION_RUNTIME_NO_ID;
     lease->completion_next = NULL;
     lease->completion_linked = 0U;
     atomic_init(&lease->references, 1U);
     atomic_init(&lease->backend_complete, 0U);
     *output = lease;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_event_lease_create_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillEventLease **output
+LocalMotionStatus localmotion_event_lease_create_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionEventLease **output
 ) {
     return runtime == NULL
-        ? SHADOWSPILL_STATUS_INVALID_ARGUMENT
-        : shadowspill_event_lease_acquire(runtime, &runtime->events, output);
+        ? LOCALMOTION_STATUS_INVALID_ARGUMENT
+        : localmotion_event_lease_acquire(runtime, &runtime->events, output);
 }
 
-void shadowspill_event_lease_retain(ShadowSpillEventLease *lease) {
+void localmotion_event_lease_retain(LocalMotionEventLease *lease) {
     if (lease != NULL) {
         (void)atomic_fetch_add_explicit(
             &lease->references, 1U, memory_order_relaxed
@@ -205,22 +205,22 @@ void shadowspill_event_lease_retain(ShadowSpillEventLease *lease) {
     }
 }
 
-int shadowspill_event_lease_is_complete(const ShadowSpillEventLease *lease) {
+int localmotion_event_lease_is_complete(const LocalMotionEventLease *lease) {
     return lease != NULL && atomic_load_explicit(
         &lease->backend_complete, memory_order_acquire
     ) != 0U;
 }
 
-int shadowspill_event_lease_release(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillEventLease *lease
+int localmotion_event_lease_release(
+    LocalMotionRuntime *runtime,
+    LocalMotionEventLease *lease
 ) {
     if (lease == NULL || atomic_fetch_sub_explicit(
             &lease->references, 1U, memory_order_acq_rel
         ) != 1U) {
         return 0;
     }
-    ShadowSpillEventPool *pool = lease->pool;
+    LocalMotionEventPool *pool = lease->pool;
     int status = 0;
     if (!lease->pool_owned && lease->has_event) {
         /* A record made outside the pool takes its event with it. */
@@ -228,10 +228,10 @@ int shadowspill_event_lease_release(
             runtime->backend.state, lease->event
         );
         lease->has_event = 0U;
-        lease->event = (ShadowSpillBackendEvent){0};
+        lease->event = (LocalMotionBackendEvent){0};
     }
-    lease->completion_object_id = SHADOWSPILL_RUNTIME_NO_ID;
-    lease->completion_allocation_id = SHADOWSPILL_RUNTIME_NO_ID;
+    lease->completion_object_id = LOCALMOTION_RUNTIME_NO_ID;
+    lease->completion_allocation_id = LOCALMOTION_RUNTIME_NO_ID;
     lease->completion_next = NULL;
     lease->completion_linked = 0U;
     atomic_store_explicit(&lease->backend_complete, 0U, memory_order_relaxed);
@@ -239,9 +239,9 @@ int shadowspill_event_lease_release(
     return status;
 }
 
-int shadowspill_event_lease_query(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillEventLease *lease,
+int localmotion_event_lease_query(
+    LocalMotionRuntime *runtime,
+    LocalMotionEventLease *lease,
     int *complete
 ) {
     if (runtime == NULL || lease == NULL || complete == NULL) {

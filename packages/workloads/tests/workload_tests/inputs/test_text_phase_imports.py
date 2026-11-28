@@ -14,9 +14,9 @@ def test_phase_planning_import_boundary():
             """
 import importlib
 import sys
-importlib.import_module("shadowspill.training.preparation.phases.plan")
+importlib.import_module("localmotion.training.preparation.phases.plan")
 assert "torch" not in sys.modules
-assert "shadowspill_workloads.models" not in sys.modules
+assert "localmotion_workloads.models" not in sys.modules
 """,
         ],
         env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},

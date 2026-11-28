@@ -12,8 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.runtime import Runtime, RuntimeConfigurationError, core
-from shadowspill.status import Status
+from localmotion.runtime import Runtime, RuntimeConfigurationError, core
+from localmotion.status import Status
 
 
 class _Adapter:
@@ -21,12 +21,12 @@ class _Adapter:
         self.refuse = refuse
         self.published = True
 
-    def shadowspill_pytorch_allocator_close(self) -> int:
+    def localmotion_pytorch_allocator_close(self) -> int:
         if not self.refuse:
             self.published = False
         return Status.INVALID_STATE
 
-    def shadowspill_pytorch_runtime_handle(self, pointer: object) -> int:
+    def localmotion_pytorch_runtime_handle(self, pointer: object) -> int:
         return Status.OK if self.published else Status.CLOSED
 
 
@@ -61,7 +61,7 @@ def test_a_close_that_observed_a_latched_invalid_state_released_the_runtime() ->
 
 
 class _ClosingAdapter:
-    def shadowspill_pytorch_allocator_close(self) -> int:
+    def localmotion_pytorch_allocator_close(self) -> int:
         return Status.OK
 
 

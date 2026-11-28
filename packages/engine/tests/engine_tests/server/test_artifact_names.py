@@ -7,8 +7,8 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.server.test_artifacts import reference, store
-from shadowspill.orchestration.launch.publication import OutputSpec
-from shadowspill.server.records.artifact_index import ArtifactAlias
+from localmotion.orchestration.launch.publication import OutputSpec
+from localmotion.server.records.artifact_index import ArtifactAlias
 
 
 def publish(artifacts):

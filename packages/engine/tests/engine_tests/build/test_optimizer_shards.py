@@ -5,20 +5,20 @@ import torch
 from torch import nn
 
 from engine_tests.pytorch.representation_fixtures import model as scaled_model
-from shadowspill import Parallelism
-from shadowspill.build.common import compile_artifacts
-from shadowspill.build.optimizer import capture_update
-from shadowspill.build.optimizer_parameters import local_optimizer_parameters
-from shadowspill.build.parallelism import model_parallelism
-from shadowspill.build.training_capture import capture_training_model
-from shadowspill.profiling.task import measure_task
-from shadowspill.pytorch.executable import restore_executable
-from shadowspill.pytorch.optimizer.sandbox import (
+from localmotion import Parallelism
+from localmotion.build.common import compile_artifacts
+from localmotion.build.optimizer import capture_update
+from localmotion.build.optimizer_parameters import local_optimizer_parameters
+from localmotion.build.parallelism import model_parallelism
+from localmotion.build.training_capture import capture_training_model
+from localmotion.profiling.task import measure_task
+from localmotion.pytorch.executable import restore_executable
+from localmotion.pytorch.optimizer.sandbox import (
     copy_optimizer_to_meta,
     optimizer_parameters,
 )
-from shadowspill.pytorch.representations import is_wrapper
-from shadowspill.task.profiling import ProfilingOptions
+from localmotion.pytorch.representations import is_wrapper
+from localmotion.task.profiling import ProfilingOptions
 
 
 def owned_parameters(model, optimizer, *, master_dtype):

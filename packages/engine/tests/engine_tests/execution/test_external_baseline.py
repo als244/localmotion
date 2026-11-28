@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.offline._example import profiles, program
-from shadowspill import ProfiledProgram, apply_profiles
-from shadowspill.execution.resources import worker_external_baseline
-from shadowspill.memory import DevicePool, device
+from localmotion import ProfiledProgram, apply_profiles
+from localmotion.execution.resources import worker_external_baseline
+from localmotion.memory import DevicePool, device
 
 
 def test_saved_profile_external_component_is_reserved_once_for_named_plans():
@@ -79,7 +79,7 @@ def test_pool_floor_does_not_change_headroom_or_enforcement_defaults():
 def test_worker_passes_external_floor_to_pool_without_changing_plan(monkeypatch):
     import torch
 
-    from shadowspill.execution import setup
+    from localmotion.execution import setup
 
     opened = []
 

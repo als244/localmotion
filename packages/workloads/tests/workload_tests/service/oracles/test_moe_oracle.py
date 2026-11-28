@@ -5,7 +5,7 @@ from copy import deepcopy
 import pytest
 import torch
 
-from shadowspill.training.components import load_registry
+from localmotion.training.components import load_registry
 from workload_tests.components.test_moe_components import settings
 from workload_tests.objectives.test_moe_objective import independent, physical
 from workload_tests.service.oracles._moe_oracle import WeightGradients, experts
@@ -15,7 +15,7 @@ def model(lora, dtype):
     torch.manual_seed(69)
     requested = settings("qwen3moe", lora=lora, dtype=dtype)
     result = (
-        load_registry(["shadowspill-workloads"])
+        load_registry(["localmotion-workloads"])
         .resolve_model(requested.name, settings=requested)
         .create()
     )

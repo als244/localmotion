@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from engine_tests.runtime._timing import Clock, TimingLibrary, install
-from shadowspill.diagnostics.timing import InvocationTimelines
+from localmotion.diagnostics.timing import InvocationTimelines
 
 STREAM = 11
 

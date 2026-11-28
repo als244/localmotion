@@ -7,9 +7,9 @@ from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill_client import ServiceClient
-from shadowspill_client.protocol.runs import RunInfo
+from localmotion.server.records.requests import RunIdentity
+from localmotion_client import ServiceClient
+from localmotion_client.protocol.runs import RunInfo
 
 
 def test_public_idle_expiry_releases_workers_without_polling_and_survives_restart(

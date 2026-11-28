@@ -11,9 +11,9 @@ import triton
 from engine_tests.execution._cold import forbid_preparation
 
 forbid_preparation(
-    "engine_tests.pytorch.representation_fixtures", "shadowspill_workloads.models"
+    "engine_tests.pytorch.representation_fixtures", "localmotion_workloads.models"
 )
-from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
+from localmotion import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
 
 
 def compilation_finished(**event):
@@ -23,7 +23,7 @@ def compilation_finished(**event):
 triton.knobs.compilation.listener = compilation_finished
 root, mode = Path(sys.argv[1]), sys.argv[2]
 plan, evaluation = (
-    Plan.load(root / f"{name}.ssp") for name in ("training", "evaluation")
+    Plan.load(root / f"{name}.lmp") for name in ("training", "evaluation")
 )
 oracle = torch.load(root / "oracle.pt", weights_only=True)
 for saved in (plan, evaluation):
@@ -69,7 +69,7 @@ def check(executor, index):
     return actual
 
 
-checkpoint = root / "checkpoint.ssp"
+checkpoint = root / "checkpoint.lmp"
 with Executor(plan, plans={"evaluation": evaluation}) as executor:
     if mode == "train":
         executor.initialize(fill, chunk_bytes=40)

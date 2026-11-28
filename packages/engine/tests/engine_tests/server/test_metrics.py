@@ -9,12 +9,12 @@ import pytest
 from engine_tests.server.test_http import OTHER_TOKEN, ROOT, TOKEN, endpoint
 from engine_tests.server.test_request_records import request, result, store
 from engine_tests.server.test_service_client import address
-from shadowspill_client import ServiceClient
-from shadowspill_client.metrics import MetricQueries
-from shadowspill_client.protocol.codec import MAX_METADATA_BYTES, encode
-from shadowspill_client.protocol.metrics import MetricRecord
-from shadowspill_client.protocol.results import ExecutionReceipt, Failure
-from shadowspill_client.transport.http import RemoteError
+from localmotion_client import ServiceClient
+from localmotion_client.metrics import MetricQueries
+from localmotion_client.protocol.codec import MAX_METADATA_BYTES, encode
+from localmotion_client.protocol.metrics import MetricRecord
+from localmotion_client.protocol.results import ExecutionReceipt, Failure
+from localmotion_client.transport.http import RemoteError
 
 
 def finish(records, command, *, loss=1.25, metrics=None, history="history", updates=1):

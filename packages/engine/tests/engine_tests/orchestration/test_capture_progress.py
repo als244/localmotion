@@ -2,10 +2,10 @@
 
 import pytest
 
-from shadowspill.orchestration.capture.nsys import NsysCapture
-from shadowspill.orchestration.capture.progress import read_progress, write_progress
-from shadowspill_client.protocol.captures import WINDOW_BYTES, NsightWindow
-from shadowspill_client.protocol.codec import ProtocolError
+from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.progress import read_progress, write_progress
+from localmotion_client.protocol.captures import WINDOW_BYTES, NsightWindow
+from localmotion_client.protocol.codec import ProtocolError
 
 
 def test_progress_replacement_is_bounded_and_rejects_changed_nonregular_input(tmp_path):

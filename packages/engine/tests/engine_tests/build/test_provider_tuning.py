@@ -9,7 +9,7 @@ import triton
 import triton.language as tl
 from triton.runtime.autotuner import Autotuner
 
-from shadowspill.pytorch.tuning import capture_choices, pin_choices, use_choices
+from localmotion.pytorch.tuning import capture_choices, pin_choices, use_choices
 
 
 @triton.autotune(

@@ -5,16 +5,16 @@ import sys
 import torch
 import torch.distributed as dist
 
-from shadowspill.communication.backend import backend_setup
-from shadowspill.communication.binding.groups import GroupBindings
-from shadowspill.communication.info import CommunicationInfo
-from shadowspill.communication.memory_measurement import measure_memory
-from shadowspill.communication.memory_session import CommunicationMemory
-from shadowspill.communication.probe import CollectiveProbe
-from shadowspill.communication.requests import CollectiveRequest
-from shadowspill.pytorch.toolchain import build_setup
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import TaskAllocationOperation
+from localmotion.communication.backend import backend_setup
+from localmotion.communication.binding.groups import GroupBindings
+from localmotion.communication.info import CommunicationInfo
+from localmotion.communication.memory_measurement import measure_memory
+from localmotion.communication.memory_session import CommunicationMemory
+from localmotion.communication.probe import CollectiveProbe
+from localmotion.communication.requests import CollectiveRequest
+from localmotion.pytorch.toolchain import build_setup
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import TaskAllocationOperation
 
 device = torch.device("cuda", 0)
 torch.cuda.set_device(device)

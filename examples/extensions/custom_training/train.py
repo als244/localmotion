@@ -1,8 +1,8 @@
-"""Run with only shadowspill-client and NumPy on the client machine."""
+"""Run with only localmotion-client and NumPy on the client machine."""
 
 import argparse
 
-from shadowspill_client import (
+from localmotion_client import (
     SSH,
     BatchConfig,
     Datum,

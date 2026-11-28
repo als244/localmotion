@@ -3,12 +3,12 @@
 import pytest
 import torch
 
-from qualification.reference.training.weights import Weights as _Masters
-from shadowspill.training.observations import (
+from localmotion.training.observations import (
     StepObservations,
     parameter_norms,
     parameter_scalars,
 )
+from qualification.reference.training.weights import Weights as _Masters
 
 
 def test_norms_read_compute_weights_and_accumulated_gradients_before_master_update():

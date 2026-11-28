@@ -2,8 +2,8 @@
 
 
 def axis_rules(batch):
-    from shadowspill.pytorch import ChunkAxis, OperatorRule
-    from shadowspill_workloads.integrations.mlops import sonicmoe_chunk_rules
+    from localmotion.pytorch import ChunkAxis, OperatorRule
+    from localmotion_workloads.integrations.mlops import sonicmoe_chunk_rules
 
     flat = ChunkAxis(0, before=batch)
     routing = (
@@ -26,7 +26,7 @@ class InnerChunks:
         self.variant, self.batch = variant, batch
 
     def configure_stage(self, stage):
-        from shadowspill.pytorch import AxisChunks
+        from localmotion.pytorch import AxisChunks
 
         axes = {
             index: domains["positions"]
@@ -48,8 +48,8 @@ class Chunks:
         self.variant, self.batch = variant, batch
 
     def configure_stage(self, stage):
-        from shadowspill.pytorch import AxisChunks, ChunkRegions
-        from shadowspill.task.inputs import TaskInputRole
+        from localmotion.pytorch import AxisChunks, ChunkRegions
+        from localmotion.task.inputs import TaskInputRole
 
         if stage.terminal:
             return None
@@ -82,7 +82,7 @@ class Chunks:
 
 
 def pair_policy():
-    from shadowspill.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
+    from localmotion.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
 
     # Opaque sorted rows cannot escape a chunk. Retain ordinary inputs/choices
     # while regenerating these provider-local values within a bounded child.

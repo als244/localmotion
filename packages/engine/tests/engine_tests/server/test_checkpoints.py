@@ -16,20 +16,20 @@ from engine_tests.checkpoint.test_weights import mixed_executor
 from engine_tests.execution.test_checkpoint import MemoryExecutor
 from engine_tests.execution.test_partial_checkpoint import executor as partial_executor
 from engine_tests.server.test_artifacts import reference, store
-from shadowspill.checkpoint import checkpoint_size, load_checkpoint, write_checkpoint
-from shadowspill.checkpoint.archive import WriteAll, read_manifest
-from shadowspill.checkpoint.identity import state_identity
-from shadowspill.server.checkpoints import (
+from localmotion.checkpoint import checkpoint_size, load_checkpoint, write_checkpoint
+from localmotion.checkpoint.archive import WriteAll, read_manifest
+from localmotion.checkpoint.identity import state_identity
+from localmotion.server.checkpoints import (
     publish_checkpoint,
     stage_checkpoint,
 )
-from shadowspill.training.worker.checkpoint_records import (
+from localmotion.training.worker.checkpoint_records import (
     RankSave,
     RankSaved,
     checkpoint_id,
 )
-from shadowspill_client.protocol.checkpoints import CheckpointManifest, SaveInfo
-from shadowspill_client.protocol.codec import decode
+from localmotion_client.protocol.checkpoints import CheckpointManifest, SaveInfo
+from localmotion_client.protocol.codec import decode
 
 
 def boundary(artifacts, *, count=2, request="save", weights="master"):
@@ -141,7 +141,7 @@ def test_complete_socket_generation_reopens_and_restores_every_rank(tmp_path, we
         assert isinstance(manifest, CheckpointManifest) and manifest.info == info
         assert len(manifest.ranks) == 2
         for rank in manifest.ranks:
-            path = tmp_path / f"restore-{rank.rank}.ssp"
+            path = tmp_path / f"restore-{rank.rank}.lmp"
             with artifacts.open(rank.archive) as stream, path.open("wb") as output:
                 while block := stream.read(64 << 10):
                     output.write(block)
@@ -249,14 +249,14 @@ def test_coordinator_and_generation_records_import_without_frameworks():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
-        if name.split('.')[0] in {'torch', 'triton', 'pynvml', 'shadowspill_workloads'}:
+        if name.split('.')[0] in {'torch', 'triton', 'pynvml', 'localmotion_workloads'}:
             raise AssertionError('framework in checkpoint coordinator: ' + name)
 sys.meta_path.insert(0, Block())
-from shadowspill.server.checkpoints import publish_checkpoint
-from shadowspill.training.worker.checkpoint_records import RankSave, RankSaved
-from shadowspill_client.protocol.checkpoints import CheckpointManifest
-assert 'shadowspill.checkpoint.save' not in sys.modules
-assert 'shadowspill.checkpoint.load' not in sys.modules
+from localmotion.server.checkpoints import publish_checkpoint
+from localmotion.training.worker.checkpoint_records import RankSave, RankSaved
+from localmotion_client.protocol.checkpoints import CheckpointManifest
+assert 'localmotion.checkpoint.save' not in sys.modules
+assert 'localmotion.checkpoint.load' not in sys.modules
 """,
         ],
         capture_output=True,
@@ -300,7 +300,7 @@ def test_selected_weights_and_momentum_continue_a_real_cpu_optimizer(tmp_path, w
         )
         with artifacts.open(saved) as stream:
             manifest = decode(stream.read())
-        path = tmp_path / "resume.ssp"
+        path = tmp_path / "resume.lmp"
         with (
             artifacts.open(manifest.ranks[0].archive) as source,
             path.open("wb") as dest,

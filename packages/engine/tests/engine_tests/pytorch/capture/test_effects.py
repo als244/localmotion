@@ -10,19 +10,19 @@ from torch import nn
 from torch._higher_order_ops.effects import _EffectType, _register_effectful_op
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.build.compilation import compile_task
-from shadowspill.pytorch import RetentionPolicy, RetentionRule
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.export import capture_forward, inference_artifact
-from shadowspill.pytorch.capture.objective import capture_training
-from shadowspill.pytorch.capture.pointwise import saved_outputs
-from shadowspill.pytorch.executable import restore_executable
-from shadowspill.pytorch.graph_pairs.serialization import CachedAotGraphPair
+from localmotion.build.compilation import compile_task
+from localmotion.pytorch import RetentionPolicy, RetentionRule
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.export import capture_forward, inference_artifact
+from localmotion.pytorch.capture.objective import capture_training
+from localmotion.pytorch.capture.pointwise import saved_outputs
+from localmotion.pytorch.executable import restore_executable
+from localmotion.pytorch.graph_pairs.serialization import CachedAotGraphPair
 
 _EVENTS: list[tuple[str, int]] = []
 
 
-@torch.library.custom_op("shadowspill_effect_test::product", mutates_args=())
+@torch.library.custom_op("localmotion_effect_test::product", mutates_args=())
 def _product(
     x: torch.Tensor, weight: torch.Tensor, label: int, ordered_backward: bool
 ) -> torch.Tensor:
@@ -35,7 +35,7 @@ def _product_fake(x, weight, label, ordered_backward):
     return x.new_empty((x.shape[0], weight.shape[1]))
 
 
-@torch.library.custom_op("shadowspill_effect_test::derivative", mutates_args=())
+@torch.library.custom_op("localmotion_effect_test::derivative", mutates_args=())
 def _derivative(
     dy: torch.Tensor, x: torch.Tensor, weight: torch.Tensor, label: int
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -65,7 +65,7 @@ def _backward(ctx, dy):
 _product.register_autograd(_backward, setup_context=_setup)
 
 
-@torch.library.custom_op("shadowspill_effect_test::marker", mutates_args=())
+@torch.library.custom_op("localmotion_effect_test::marker", mutates_args=())
 def _marker(x: torch.Tensor) -> None:
     _EVENTS.append(("marker", 0))
 
@@ -80,9 +80,9 @@ def _ordered_operators():
     handles = [
         _register_effectful_op(op, _EffectType.ORDERED)
         for op in (
-            torch.ops.shadowspill_effect_test.product.default,
-            torch.ops.shadowspill_effect_test.derivative.default,
-            torch.ops.shadowspill_effect_test.marker.default,
+            torch.ops.localmotion_effect_test.product.default,
+            torch.ops.localmotion_effect_test.derivative.default,
+            torch.ops.localmotion_effect_test.marker.default,
         )
     ]
     yield

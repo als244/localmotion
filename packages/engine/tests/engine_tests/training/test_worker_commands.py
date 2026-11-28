@@ -9,14 +9,14 @@ import pytest
 
 from engine_tests.server.test_request_records import request
 from engine_tests.training.test_prepared_requests import family, upload
-from shadowspill.training.session.prepared import PreparedRequests
-from shadowspill.training.session.state import OperationState
-from shadowspill.training.worker.bindings import WorkerBindings, worker_call
-from shadowspill.training.worker.protocol import CODEC, WorkerCall, WorkerScope
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError, decode
-from shadowspill_client.protocol.payload import snapshot_batch
-from shadowspill_client.protocol.requests import OperationRequest
+from localmotion.training.session.prepared import PreparedRequests
+from localmotion.training.session.state import OperationState
+from localmotion.training.worker.bindings import WorkerBindings, worker_call
+from localmotion.training.worker.protocol import CODEC, WorkerCall, WorkerScope
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError, decode
+from localmotion_client.protocol.payload import snapshot_batch
+from localmotion_client.protocol.requests import OperationRequest
 
 SCOPE = WorkerScope("run", "server", "process-1", 0)
 
@@ -209,13 +209,13 @@ def test_worker_binding_and_protocol_imports_do_not_load_gpu_or_catalog_modules(
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
-        if fullname.split('.')[0] in {'torch', 'triton', 'shadowspill_workloads'}:
+        if fullname.split('.')[0] in {'torch', 'triton', 'localmotion_workloads'}:
             raise AssertionError(fullname)
 sys.meta_path.insert(0, Block())
-from shadowspill.training.worker.bindings import WorkerBindings
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.execution import WorkerExecution
-from shadowspill.training.worker.protocol import CODEC
+from localmotion.training.worker.bindings import WorkerBindings
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.execution import WorkerExecution
+from localmotion.training.worker.protocol import CODEC
 """
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True

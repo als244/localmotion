@@ -8,38 +8,38 @@ and `measure_pool_memory` a spill pool's device memory. Each result is saved
 and passed to planning, which measures nothing; `apply_profiles` attaches the
 task profiles, with any overlap profiles merged in, on the CPU.
 
-.. autofunction:: shadowspill.measure_program
+.. autofunction:: localmotion.measure_program
 
-.. autoclass:: shadowspill.ProfilingOptions
+.. autoclass:: localmotion.ProfilingOptions
 
-.. autoclass:: shadowspill.task.profiling.TimingWindow
+.. autoclass:: localmotion.task.profiling.TimingWindow
 
-.. autoclass:: shadowspill.TaskProfileCache
+.. autoclass:: localmotion.TaskProfileCache
 
-.. autoclass:: shadowspill.profiling.cache.CachedTask
+.. autoclass:: localmotion.profiling.cache.CachedTask
 
-.. autoclass:: shadowspill.Profiles
+.. autoclass:: localmotion.Profiles
    :show-inheritance:
 
-.. autoclass:: shadowspill.TaskProfile
+.. autoclass:: localmotion.TaskProfile
 
-.. autofunction:: shadowspill.apply_profiles
+.. autofunction:: localmotion.apply_profiles
 
-.. autoclass:: shadowspill.ProfiledProgram
+.. autoclass:: localmotion.ProfiledProgram
    :show-inheritance:
 
-.. autofunction:: shadowspill.measure_communication
+.. autofunction:: localmotion.measure_communication
 
-.. autoclass:: shadowspill.CommunicationInfo
+.. autoclass:: localmotion.CommunicationInfo
    :show-inheritance:
 
-.. autofunction:: shadowspill.measure_overlap
+.. autofunction:: localmotion.measure_overlap
 
-.. autoclass:: shadowspill.OverlapProfileCache
+.. autoclass:: localmotion.OverlapProfileCache
 
-.. autofunction:: shadowspill.measure_pool_memory
+.. autofunction:: localmotion.measure_pool_memory
 
-.. autoclass:: shadowspill.PoolMemoryProfile
+.. autoclass:: localmotion.PoolMemoryProfile
    :show-inheritance:
 
-.. autoexception:: shadowspill.profiling.pool_memory.PoolMemoryMeasurementError
+.. autoexception:: localmotion.profiling.pool_memory.PoolMemoryMeasurementError

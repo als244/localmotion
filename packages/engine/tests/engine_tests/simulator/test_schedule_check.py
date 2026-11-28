@@ -13,9 +13,10 @@ from collections import Counter
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -24,18 +25,17 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.ir.program import MutationSpec, SharedResidencyPolicy
-from shadowspill.ir.validation import ValidationError
-from shadowspill.libraries import shadowspill_library_path
-from shadowspill.simulator import SimulationConfig
-from shadowspill.simulator.indexing import check_schedule, index_simulation_template
+from localmotion.ir.program import MutationSpec, SharedResidencyPolicy
+from localmotion.ir.validation import ValidationError
+from localmotion.libraries import localmotion_library_path
+from localmotion.simulator import SimulationConfig
+from localmotion.simulator.indexing import check_schedule, index_simulation_template
 
 pytestmark = pytest.mark.skipif(
-    shadowspill_library_path() is None,
+    localmotion_library_path() is None,
     reason="the simulator library is not installed",
 )
 
@@ -43,7 +43,7 @@ _KINDS = tuple(MemoryActionKind)
 _LOCATIONS = tuple(MemoryLocation)
 
 
-def _program(rng: random.Random) -> ShadowSpillProgram:
+def _program(rng: random.Random) -> LocalMotionProgram:
     """Alias groups of every sort -- plain, retained, empty and shared -- one
     object each, and a chain of tasks reading and writing them."""
 
@@ -103,7 +103,7 @@ def _program(rng: random.Random) -> ShadowSpillProgram:
         )
         if output:
             produced[output] = task_id
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DeviceSpec("device_0"),),
         alias_groups=tuple(groups),
         objects=tuple(objects),
@@ -112,7 +112,7 @@ def _program(rng: random.Random) -> ShadowSpillProgram:
     )
 
 
-def _schedule(rng: random.Random, program: ShadowSpillProgram) -> MemorySchedule:
+def _schedule(rng: random.Random, program: LocalMotionProgram) -> MemorySchedule:
     """A schedule that is plausible more often than not: movable groups,
     actions in trigger order, residency declared once per group -- with a
     small chance of each thing the rules refuse."""

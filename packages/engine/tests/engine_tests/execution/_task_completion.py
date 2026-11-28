@@ -4,38 +4,38 @@ import sys
 
 import torch
 
-from shadowspill.ir import (
+from localmotion.ir import (
     DeviceSpec,
+    LocalMotionProgram,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskSpec,
 )
-from shadowspill.memory import DevicePool, PinnedHostPool, TransferRoute
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.pytorch.runtime_adapter.boundaries import (
+from localmotion.memory import DevicePool, PinnedHostPool, TransferRoute
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.pytorch.runtime_adapter.boundaries import (
     after_task_and_update,
     before_task_and_acquire,
     wait_task_allocations,
 )
-from shadowspill.runtime import Runtime
-from shadowspill.runtime.admission_capi import NO_ID
-from shadowspill.runtime.fixed_layout import (
+from localmotion.runtime import Runtime
+from localmotion.runtime.admission_capi import NO_ID
+from localmotion.runtime.fixed_layout import (
     RuntimeFixedDependency,
     RuntimeFixedLayout,
     RuntimeFixedPlacement,
     RuntimePlacementKind,
 )
-from shadowspill.runtime.plan.admission import (
+from localmotion.runtime.plan.admission import (
     admit_fixed_layout,
     admit_task,
     seal_fixed_layout,
 )
-from shadowspill.runtime.plan.bridge import RuntimeBridge
-from shadowspill.runtime.plan.common import TaskMemoryEnvelope
-from shadowspill.runtime.plan.lifecycle import abort_plan, begin_plan
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import (
+from localmotion.runtime.plan.bridge import RuntimeBridge
+from localmotion.runtime.plan.common import TaskMemoryEnvelope
+from localmotion.runtime.plan.lifecycle import abort_plan, begin_plan
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
@@ -48,7 +48,7 @@ def new_plan(runtime):
         spill="spill",
         execution_device=0,
     )
-    ir = ShadowSpillProgram(
+    ir = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(),
         objects=(),

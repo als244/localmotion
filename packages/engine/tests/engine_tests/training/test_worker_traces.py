@@ -16,23 +16,23 @@ from engine_tests.diagnostics.test_step_file import (
 )
 from engine_tests.training.test_worker_commands import invocation
 from engine_tests.training.test_worker_loop import SCOPE, call
-from shadowspill.diagnostics.collection import DiagnosticAssemblyError
-from shadowspill.diagnostics.step_file import StepEvents, read_step_events
-from shadowspill.orchestration.launch.publication import OutputFiles, require_output
-from shadowspill.pytorch.invocation import InvocationResult
-from shadowspill.runtime.plan.tracing import TraceCapacities
-from shadowspill.training.worker.execution import WorkerExecution
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.protocol import (
+from localmotion.diagnostics.collection import DiagnosticAssemblyError
+from localmotion.diagnostics.step_file import StepEvents, read_step_events
+from localmotion.orchestration.launch.publication import OutputFiles, require_output
+from localmotion.pytorch.invocation import InvocationResult
+from localmotion.runtime.plan.tracing import TraceCapacities
+from localmotion.training.worker.execution import WorkerExecution
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.protocol import (
     CODEC,
     WorkerArtifacts,
     WorkerControl,
     WorkerReply,
     ticket,
 )
-from shadowspill.training.worker.trace_files import TraceBudget, TraceFiles
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.training.worker.trace_files import TraceBudget, TraceFiles
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def test_trace_batch_for_a_model_without_sequence_lengths(tmp_path):
@@ -245,7 +245,7 @@ def test_worker_loop_preserves_optional_trace_issue_and_never_replays():
 def test_execution_duration_excludes_output_and_trace_report_processing(
     monkeypatch, traced
 ):
-    from shadowspill.training.worker import execution as module
+    from localmotion.training.worker import execution as module
 
     clock = [100.0]
     monkeypatch.setattr(module, "monotonic", lambda: clock[0])

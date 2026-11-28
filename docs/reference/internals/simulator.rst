@@ -5,32 +5,32 @@ Price a schedule without running it: `simulate` replays it through the
 compiled simulator and returns a `SimulationResult` with every task's and
 transfer's interval and the memory peaks.
 
-.. autofunction:: shadowspill.simulator.simulate
+.. autofunction:: localmotion.simulator.simulate
 
-.. autoclass:: shadowspill.simulator.SimulationConfig
+.. autoclass:: localmotion.simulator.SimulationConfig
 
-.. autoclass:: shadowspill.simulator.DeviceSimulationConfig
+.. autoclass:: localmotion.simulator.DeviceSimulationConfig
 
-.. autoclass:: shadowspill.simulator.SimulationAdmission
+.. autoclass:: localmotion.simulator.SimulationAdmission
 
-.. autoclass:: shadowspill.simulator.SimulationResult
+.. autoclass:: localmotion.simulator.SimulationResult
 
-.. autoexception:: shadowspill.simulator.SimulationInfeasibleError
+.. autoexception:: localmotion.simulator.SimulationInfeasibleError
 
-.. autoclass:: shadowspill.simulator.TaskInterval
+.. autoclass:: localmotion.simulator.TaskInterval
 
-.. autoclass:: shadowspill.simulator.TransferInterval
+.. autoclass:: localmotion.simulator.TransferInterval
 
-.. autoclass:: shadowspill.simulator.TransferDirection
+.. autoclass:: localmotion.simulator.TransferDirection
 
-.. autoclass:: shadowspill.simulator.MemorySnapshot
+.. autoclass:: localmotion.simulator.MemorySnapshot
 
-.. autoclass:: shadowspill.simulator.DeviceMemoryPeak
+.. autoclass:: localmotion.simulator.DeviceMemoryPeak
 
-.. autoclass:: shadowspill.simulator.CapacityViolation
+.. autoclass:: localmotion.simulator.CapacityViolation
 
-.. autoclass:: shadowspill.simulator.ActionPhysicalDelta
+.. autoclass:: localmotion.simulator.ActionPhysicalDelta
 
-.. autoclass:: shadowspill.simulator.TaskPhysicalDelta
+.. autoclass:: localmotion.simulator.TaskPhysicalDelta
 
-.. autoclass:: shadowspill.simulator.MemoryReuseDependency
+.. autoclass:: localmotion.simulator.MemoryReuseDependency

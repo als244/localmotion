@@ -6,8 +6,8 @@ from threading import Event
 
 import pytest
 
-from shadowspill.server.owners import OwnerCache
-from shadowspill.server.records.requests import RequestRecords, RunIdentity
+from localmotion.server.owners import OwnerCache
+from localmotion.server.records.requests import RequestRecords, RunIdentity
 
 
 @dataclass

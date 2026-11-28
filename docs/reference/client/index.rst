@@ -1,9 +1,9 @@
 Client
 ======
 
-``shadowspill_client`` is the package a user installs to train against a
-ShadowSpill service. It needs Python 3.12 and NumPy, and nothing else from
-ShadowSpill.
+``localmotion_client`` is the package a user installs to train against a
+LocalMotion service. It needs Python 3.12 and NumPy, and nothing else from
+LocalMotion.
 
 .. toctree::
    :maxdepth: 1

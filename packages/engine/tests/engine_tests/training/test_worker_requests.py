@@ -9,16 +9,16 @@ import pytest
 
 from engine_tests.training.test_worker_commands import invocation
 from engine_tests.training.test_worker_output_frame import description, result
-from shadowspill.orchestration.launch.file_grants import FileGrants, resolve_file
-from shadowspill.orchestration.launch.publication import OutputFiles, require_output
-from shadowspill.training.session.dispatch import ExecutionNotStarted
-from shadowspill.training.worker.connection import WorkerConnection
-from shadowspill.training.worker.group import WorkerGroup
-from shadowspill.training.worker.output_files import FileOutputs
-from shadowspill.training.worker.output_frame import WorkerOutputFrame
-from shadowspill.training.worker.protocol import WorkerReply, ticket
-from shadowspill.training.worker.requests import NodeFiles, WorkerRequests
-from shadowspill_client.buffers import BufferBudget
+from localmotion.orchestration.launch.file_grants import FileGrants, resolve_file
+from localmotion.orchestration.launch.publication import OutputFiles, require_output
+from localmotion.training.session.dispatch import ExecutionNotStarted
+from localmotion.training.worker.connection import WorkerConnection
+from localmotion.training.worker.group import WorkerGroup
+from localmotion.training.worker.output_files import FileOutputs
+from localmotion.training.worker.output_frame import WorkerOutputFrame
+from localmotion.training.worker.protocol import WorkerReply, ticket
+from localmotion.training.worker.requests import NodeFiles, WorkerRequests
+from localmotion_client.buffers import BufferBudget
 
 
 @contextmanager

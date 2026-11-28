@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client import (
+from localmotion_client import (
     BuildCandidates,
     BuildCase,
     BuildOptions,
@@ -13,9 +13,9 @@ from shadowspill_client import (
     Preparation,
     ProfilingOptions,
 )
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.components import ComponentSource
-from shadowspill_client.protocol.preparation import ResolvedPreparation
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.components import ComponentSource
+from localmotion_client.protocol.preparation import ResolvedPreparation
 
 
 def test_preparation_roundtrip_keeps_explicit_unchunked_choices_and_counts():

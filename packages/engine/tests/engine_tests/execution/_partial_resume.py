@@ -7,7 +7,7 @@ from pathlib import Path
 
 import torch
 
-from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint
+from localmotion import Executor, Plan, load_checkpoint, save_checkpoint
 
 directory, mode = Path(sys.argv[1]), sys.argv[2]
 initial = torch.load(directory / "initial.pt", weights_only=True)
@@ -22,14 +22,14 @@ def fill(request, chunk):
 
 
 with Executor(
-    Plan.load(directory / "training.ssp"),
-    plans={"evaluation": Plan.load(directory / "evaluation.ssp")},
+    Plan.load(directory / "training.lmp"),
+    plans={"evaluation": Plan.load(directory / "evaluation.lmp")},
 ) as executor:
     position = 0
     if mode == "resume":
         metadata = load_checkpoint(
             executor,
-            directory / "partial.ssp",
+            directory / "partial.lmp",
             fill_tensor=fill,
             chunk_bytes=20,
             frozen_state_id="immutable-base-v1",
@@ -54,12 +54,12 @@ with Executor(
             ).result()
             save_checkpoint(
                 executor,
-                directory / "partial.ssp",
+                directory / "partial.lmp",
                 chunk_bytes=12,
                 frozen_state_id="immutable-base-v1",
                 metadata={"position": position},
             )
-            with tarfile.open(directory / "partial.ssp") as archive:
+            with tarfile.open(directory / "partial.lmp") as archive:
                 manifest = json.loads(archive.extractfile("manifest.json").read())
             assert manifest["omitted_parameters"] == [
                 "base",
@@ -95,6 +95,6 @@ with Executor(
         )
         assert losses == json.loads((directory / "losses.json").read_text())[1:]
 
-assert "shadowspill.build" not in sys.modules
-assert "shadowspill.profiling.measure" not in sys.modules
+assert "localmotion.build" not in sys.modules
+assert "localmotion.profiling.measure" not in sys.modules
 print(f"Qualified partial saved training {mode}", flush=True)

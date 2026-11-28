@@ -74,8 +74,8 @@ def test_search_candidate_regions_preserve_arbitrary_vjp(name, geometry, variant
         check_lifetime_reports,
     )
     from engine_tests.pytorch.chunking.test_composition import executable
-    from shadowspill.pytorch.capture.aot import capture_graph_pair
-    from shadowspill.pytorch.chunking.regions import region_artifact
+    from localmotion.pytorch.capture.aot import capture_graph_pair
+    from localmotion.pytorch.chunking.regions import region_artifact
 
     torch.manual_seed(731)
     model = Block(False, dtype=torch.float64, lifetime_mode="replay_compact")

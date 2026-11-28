@@ -4,13 +4,13 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.plans import (
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.plans import (
     PlanSummaryPage,
     PlanSummaryRow,
     SavedPlans,
 )
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def test_summary_wire_roundtrip_is_bounded_and_owned():

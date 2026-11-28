@@ -4,10 +4,10 @@ import json
 
 import pytest
 
+from localmotion.memory import PinnedHostPool
+from localmotion.network import RemotePool
+from localmotion.ssd import SSDPool
 from qualification.spill import record, resolve
-from shadowspill.memory import PinnedHostPool
-from shadowspill.network import RemotePool
-from shadowspill.ssd import SSDPool
 
 
 @pytest.mark.parametrize("kind", ["pinned", "ssd", "remote"])

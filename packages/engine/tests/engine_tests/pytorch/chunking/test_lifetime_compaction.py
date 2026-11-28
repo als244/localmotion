@@ -12,15 +12,15 @@ from engine_tests.pytorch.chunking._lifetime_ops import (
     layout_observer,
     logical_consumer,
 )
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.storage import capture_task_storage_contract
-from shadowspill.pytorch.chunking.lifetime_analysis import analyze_lifetimes
-from shadowspill.pytorch.chunking.lifetime_compaction import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.storage import capture_task_storage_contract
+from localmotion.pytorch.chunking.lifetime_analysis import analyze_lifetimes
+from localmotion.pytorch.chunking.lifetime_compaction import (
     LayoutIndependentOperator,
     compact_internal_views,
 )
-from shadowspill.pytorch.chunking.lifetime_policy import ReadonlyOperator
-from shadowspill.pytorch.chunking.lifetime_views import prepare_internal_views
+from localmotion.pytorch.chunking.lifetime_policy import ReadonlyOperator
+from localmotion.pytorch.chunking.lifetime_views import prepare_internal_views
 
 
 def compact(graph, inputs, *, names=None, barriers=(), readonly=(), layout=()):

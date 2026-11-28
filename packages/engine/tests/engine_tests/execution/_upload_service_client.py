@@ -11,10 +11,10 @@ from tempfile import mkdtemp
 
 import numpy as np
 
-from shadowspill_client import SSH, ServiceClient
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.training import ResolvedTraining
+from localmotion_client import SSH, ServiceClient
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.training import ResolvedTraining
 
 
 def main():
@@ -23,8 +23,8 @@ def main():
             if fullname.split(".")[0] in {
                 "torch",
                 "triton",
-                "shadowspill",
-                "shadowspill_workloads",
+                "localmotion",
+                "localmotion_workloads",
             }:
                 raise AssertionError("framework import in transfer client: " + fullname)
 
@@ -61,7 +61,7 @@ def main():
                 name="portable", metadata={"cursor": 3}
             ).result(120)
             manifest = checkpoint.manifest().result(30)
-            directory = Path(mkdtemp(prefix="shadowspill-training-upload-"))
+            directory = Path(mkdtemp(prefix="localmotion-training-upload-"))
             checkpoint.download(directory / "checkpoint").result(60)
             assert (manifest.info.frozen_base is not None) == (trainable is not None)
             if trainable is not None:
@@ -220,7 +220,7 @@ def main():
             assert before.info.frozen_base == after.info.frozen_base
         closed(client, training)
     assert memory.used == client._memory.used == client._work.pending.used == (0, 0)
-    assert not any(name in sys.modules for name in ("torch", "triton", "shadowspill"))
+    assert not any(name in sys.modules for name in ("torch", "triton", "localmotion"))
     print(
         json.dumps(
             {

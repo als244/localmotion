@@ -7,13 +7,13 @@ import numpy as np
 import pytest
 
 from engine_tests.training.test_packing import schema, shape
-from shadowspill.parallelism import GroupRef, InputPlacement
-from shadowspill.training.inputs.frames import InputFrame
-from shadowspill.training.outputs import OutputLayout
-from shadowspill.training.result_metrics import result_metrics
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.shapes import PackingSchedule
-from shadowspill_client.protocol.components import OutputSet
+from localmotion.parallelism import GroupRef, InputPlacement
+from localmotion.training.inputs.frames import InputFrame
+from localmotion.training.outputs import OutputLayout
+from localmotion.training.result_metrics import result_metrics
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.shapes import PackingSchedule
+from localmotion_client.protocol.components import OutputSet
 
 
 def configured(*, ownership="replicated", broken=None):

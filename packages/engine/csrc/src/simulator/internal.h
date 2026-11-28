@@ -1,19 +1,19 @@
-#ifndef SHADOWSPILL_SIMULATOR_INTERNAL_H
-#define SHADOWSPILL_SIMULATOR_INTERNAL_H
+#ifndef LOCALMOTION_SIMULATOR_INTERNAL_H
+#define LOCALMOTION_SIMULATOR_INTERNAL_H
 
-#include "shadowspill/simulator.h"
+#include "localmotion/simulator.h"
 
 enum {
-    SHADOWSPILL_TASK_UNLAUNCHED = 0,
-    SHADOWSPILL_TASK_ACTIVE = 1,
-    SHADOWSPILL_TASK_COMPLETE = 2,
-    SHADOWSPILL_TRANSFER_UNUSED = 0,
-    SHADOWSPILL_TRANSFER_QUEUED = 1,
-    SHADOWSPILL_TRANSFER_ACTIVE = 2,
-    SHADOWSPILL_TRANSFER_COMPLETE = 3,
+    LOCALMOTION_TASK_UNLAUNCHED = 0,
+    LOCALMOTION_TASK_ACTIVE = 1,
+    LOCALMOTION_TASK_COMPLETE = 2,
+    LOCALMOTION_TRANSFER_UNUSED = 0,
+    LOCALMOTION_TRANSFER_QUEUED = 1,
+    LOCALMOTION_TRANSFER_ACTIVE = 2,
+    LOCALMOTION_TRANSFER_COMPLETE = 3,
 };
 
-typedef struct ShadowSpillAliasState {
+typedef struct LocalMotionAliasState {
     uint8_t device_allocated;
     uint8_t device_ready;
     uint8_t spill_allocated;
@@ -23,9 +23,9 @@ typedef struct ShadowSpillAliasState {
     uint8_t write_back_pending;
     uint64_t device_version;
     uint64_t spill_version;
-} ShadowSpillAliasState;
+} LocalMotionAliasState;
 
-typedef struct ShadowSpillTaskState {
+typedef struct LocalMotionTaskState {
     uint8_t state;
     uint8_t ready_set;
     uint64_t ready_ns;
@@ -37,9 +37,9 @@ typedef struct ShadowSpillTaskState {
     uint64_t progress_ns;
     uint32_t task_phase_index;
     uint8_t task_phase_waiting;
-} ShadowSpillTaskState;
+} LocalMotionTaskState;
 
-typedef struct ShadowSpillTransferState {
+typedef struct LocalMotionTransferState {
     uint8_t state;
     uint8_t direction;
     uint32_t alias;
@@ -65,16 +65,16 @@ typedef struct ShadowSpillTransferState {
     long double remaining_work_ns;
     double work_rate;
     uint64_t work_progress_ns;
-} ShadowSpillTransferState;
+} LocalMotionTransferState;
 
-typedef struct ShadowSpillSimulationWork {
-    ShadowSpillAliasState *aliases;
-    ShadowSpillTaskState *tasks;
+typedef struct LocalMotionSimulationWork {
+    LocalMotionAliasState *aliases;
+    LocalMotionTaskState *tasks;
     uint32_t *lane_successors;
     uint64_t *lane_heads;
     uint64_t *active_tasks;
     uint32_t task_word_count;
-    ShadowSpillTransferState *transfers;
+    LocalMotionTransferState *transfers;
     /* The reuse dependencies indexed by successor, as offsets into a list of
      * predecessor actions: whether a task or an action may start reads only
      * its own predecessors rather than every dependency in the program. */
@@ -120,10 +120,10 @@ typedef struct ShadowSpillSimulationWork {
     uint64_t *transfer_resource_free_ns;
     uint64_t *transfer_resource_completed;
     uint64_t *task_phase_orders;
-} ShadowSpillSimulationWork;
+} LocalMotionSimulationWork;
 
-static inline uint64_t shadowspill_alias_spill_bytes(
-    const ShadowSpillSimulationProgram *program, uint32_t alias
+static inline uint64_t localmotion_alias_spill_bytes(
+    const LocalMotionSimulationProgram *program, uint32_t alias
 ) {
     return program->alias_spill_size_bytes == NULL
         ? program->alias_size_bytes[alias] : program->alias_spill_size_bytes[alias];
@@ -132,16 +132,16 @@ static inline uint64_t shadowspill_alias_spill_bytes(
 /* A spill lease an alias took (+1) or freed (-1): the transient count
  * follows when the lease is transient. It never exceeds spill_bytes, whose
  * own update is checked, so neither direction can wrap. */
-static inline void shadowspill_count_transient_spill(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
+static inline void localmotion_count_transient_spill(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
     uint32_t alias,
     int direction
 ) {
     if (work->alias_spill_persistent[alias] != 0U) {
         return;
     }
-    uint64_t bytes = shadowspill_alias_spill_bytes(program, alias);
+    uint64_t bytes = localmotion_alias_spill_bytes(program, alias);
     if (direction > 0) {
         work->spill_transient_bytes += bytes;
     } else {
@@ -149,56 +149,56 @@ static inline void shadowspill_count_transient_spill(
     }
 }
 
-int shadowspill_order_resource_phases(const ShadowSpillSimulationProgram *, ShadowSpillSimulationWork *);
-int shadowspill_phase_task_free(const ShadowSpillSimulationProgram *, const ShadowSpillSimulationWork *, uint32_t);
-int shadowspill_computing_task(const ShadowSpillSimulationProgram *, const ShadowSpillTaskState *, uint32_t);
-void shadowspill_start_task_phases(const ShadowSpillSimulationProgram *, ShadowSpillSimulationWork *, uint32_t);
-int shadowspill_advance_task_phase(const ShadowSpillSimulationProgram *, ShadowSpillSimulationWork *, uint32_t);
-void shadowspill_refresh_task_phases(const ShadowSpillSimulationProgram *, ShadowSpillSimulationWork *);
-void shadowspill_refresh_contention(const ShadowSpillSimulationProgram *, ShadowSpillSimulationWork *);
+int localmotion_order_resource_phases(const LocalMotionSimulationProgram *, LocalMotionSimulationWork *);
+int localmotion_phase_task_free(const LocalMotionSimulationProgram *, const LocalMotionSimulationWork *, uint32_t);
+int localmotion_computing_task(const LocalMotionSimulationProgram *, const LocalMotionTaskState *, uint32_t);
+void localmotion_start_task_phases(const LocalMotionSimulationProgram *, LocalMotionSimulationWork *, uint32_t);
+int localmotion_advance_task_phase(const LocalMotionSimulationProgram *, LocalMotionSimulationWork *, uint32_t);
+void localmotion_refresh_task_phases(const LocalMotionSimulationProgram *, LocalMotionSimulationWork *);
+void localmotion_refresh_contention(const LocalMotionSimulationProgram *, LocalMotionSimulationWork *);
 
-void shadowspill_start_transfer_timing(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillTransferState *transfer,
+void localmotion_start_transfer_timing(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionTransferState *transfer,
     uint64_t now
 );
 
-int shadowspill_advance_transfer_phase(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillTransferState *transfer
+int localmotion_advance_transfer_phase(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionTransferState *transfer
 );
 
-void shadowspill_refresh_transfer_rates(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work
+void localmotion_refresh_transfer_rates(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work
 );
 
-int shadowspill_add_overflow_u64(
+int localmotion_add_overflow_u64(
     uint64_t left,
     uint64_t right,
     uint64_t *result
 );
 
-int shadowspill_validate_program(
-    const ShadowSpillSimulationProgram *program
+int localmotion_validate_program(
+    const LocalMotionSimulationProgram *program
 );
 
-void shadowspill_initialize_result(ShadowSpillSimulationResult *result);
+void localmotion_initialize_result(LocalMotionSimulationResult *result);
 
-void shadowspill_set_error(
-    ShadowSpillSimulationResult *result,
-    ShadowSpillStatus status,
-    const ShadowSpillSimulationWork *work,
+void localmotion_set_error(
+    LocalMotionSimulationResult *result,
+    LocalMotionStatus status,
+    const LocalMotionSimulationWork *work,
     uint32_t task,
     uint32_t alias,
     uint32_t device
 );
 
-void shadowspill_record_capacity_violation(
-    ShadowSpillSimulationResult *result,
-    const ShadowSpillSimulationWork *work,
+void localmotion_record_capacity_violation(
+    LocalMotionSimulationResult *result,
+    const LocalMotionSimulationWork *work,
     uint8_t reason,
     uint32_t task,
     uint32_t alias,
@@ -209,10 +209,10 @@ void shadowspill_record_capacity_violation(
     uint64_t requested
 );
 
-void shadowspill_set_capacity_error(
-    ShadowSpillSimulationResult *result,
-    ShadowSpillStatus status,
-    const ShadowSpillSimulationWork *work,
+void localmotion_set_capacity_error(
+    LocalMotionSimulationResult *result,
+    LocalMotionStatus status,
+    const LocalMotionSimulationWork *work,
     uint32_t task,
     uint32_t alias,
     uint32_t device,
@@ -222,136 +222,136 @@ void shadowspill_set_capacity_error(
     uint64_t requested
 );
 
-int shadowspill_allocate_work(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work
+int localmotion_allocate_work(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work
 );
 
-void shadowspill_free_work(ShadowSpillSimulationWork *work);
+void localmotion_free_work(LocalMotionSimulationWork *work);
 
-void shadowspill_update_peaks(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work
+void localmotion_update_peaks(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work
 );
 
-int shadowspill_initialize_memory(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+int localmotion_initialize_memory(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 );
 
-int shadowspill_task_dependencies_complete(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_task_dependencies_complete(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t task,
     uint64_t *ready_ns
 );
 
-int shadowspill_inputs_ready(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_inputs_ready(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t task
 );
 
-int shadowspill_try_launch_tasks(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+int localmotion_try_launch_tasks(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 );
 
-uint64_t shadowspill_device_used_bytes(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+uint64_t localmotion_device_used_bytes(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t device
 );
 
-int shadowspill_resolve_physical_delta(
-    const ShadowSpillSimulationProgram *program,
+int localmotion_resolve_physical_delta(
+    const LocalMotionSimulationProgram *program,
     const int64_t *deltas,
     uint32_t index,
     int64_t default_delta,
     int64_t *result
 );
 
-int shadowspill_physical_delta_fits(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_physical_delta_fits(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t device,
     int64_t delta
 );
 
-int shadowspill_apply_physical_delta(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
+int localmotion_apply_physical_delta(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
     uint32_t device,
     int64_t delta
 );
 
-int shadowspill_task_reuse_dependencies_complete(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_task_reuse_dependencies_complete(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t task
 );
 
-int shadowspill_action_reuse_dependencies_complete(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+int localmotion_action_reuse_dependencies_complete(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t action
 );
 
-int shadowspill_complete_task(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result,
+int localmotion_complete_task(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result,
     uint32_t task
 );
 
-int shadowspill_submit_ready_actions(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result,
+int localmotion_submit_ready_actions(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result,
     int *submitted
 );
 
-int shadowspill_try_start_transfers(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work
+int localmotion_try_start_transfers(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work
 );
 
-int shadowspill_complete_transfer(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result,
+int localmotion_complete_transfer(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result,
     uint32_t device,
     uint8_t direction
 );
 
-int shadowspill_has_pending_work(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work
+int localmotion_has_pending_work(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work
 );
 
-uint64_t shadowspill_next_event_time(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work
+uint64_t localmotion_next_event_time(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work
 );
 
-int shadowspill_complete_events(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+int localmotion_complete_events(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 );
 
-int shadowspill_report_deadlock(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+int localmotion_report_deadlock(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 );
 
-int shadowspill_check_final_residency(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+int localmotion_check_final_residency(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 );
 
 #endif

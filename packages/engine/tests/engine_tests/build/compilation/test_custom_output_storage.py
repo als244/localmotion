@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import torch
 
-from shadowspill.build.compilation import compile_task
-from shadowspill.pytorch.capture.export import capture_forward, inference_artifact
-from shadowspill.pytorch.executable import restore_executable
+from localmotion.build.compilation import compile_task
+from localmotion.pytorch.capture.export import capture_forward, inference_artifact
+from localmotion.pytorch.executable import restore_executable
 
 
-@torch.library.custom_op("shadowspill_storage_test::padded", mutates_args=())
+@torch.library.custom_op("localmotion_storage_test::padded", mutates_args=())
 def _padded(value: torch.Tensor) -> list[torch.Tensor]:
     return [value.new_zeros(4, dtype=torch.int32)[:2]]
 

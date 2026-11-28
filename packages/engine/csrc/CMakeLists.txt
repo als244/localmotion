@@ -5,7 +5,7 @@
 # adapter links libtorch, which planning-only callers must not be made to
 # carry. README.md has the rest of the rationale.
 add_library(
-  shadowspill
+  localmotion
   SHARED
   src/common/platform.c
   src/common/status.c
@@ -129,36 +129,36 @@ add_library(
   src/runtime/transfers/transfer_profiles.c
 )
 target_include_directories(
-  shadowspill
+  localmotion
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:shadowspill/include>
+    $<INSTALL_INTERFACE:localmotion/include>
 )
-target_compile_definitions(shadowspill PRIVATE SHADOWSPILL_BUILDING)
+target_compile_definitions(localmotion PRIVATE LOCALMOTION_BUILDING)
 target_link_libraries(
-  shadowspill
-  PRIVATE Threads::Threads shadowspill_build_options
+  localmotion
+  PRIVATE Threads::Threads localmotion_build_options
 )
 set_property(
-  TARGET shadowspill
-  PROPERTY OUTPUT_NAME shadowspill
+  TARGET localmotion
+  PROPERTY OUTPUT_NAME localmotion
 )
-set_property(TARGET shadowspill PROPERTY VERSION ${PROJECT_VERSION})
-set_property(TARGET shadowspill PROPERTY SOVERSION 0)
+set_property(TARGET localmotion PROPERTY VERSION ${PROJECT_VERSION})
+set_property(TARGET localmotion PROPERTY SOVERSION 0)
 
 install(
-  TARGETS shadowspill
-  LIBRARY DESTINATION shadowspill/lib
-  RUNTIME DESTINATION shadowspill/lib
+  TARGETS localmotion
+  LIBRARY DESTINATION localmotion/lib
+  RUNTIME DESTINATION localmotion/lib
 )
 install(
-  DIRECTORY include/shadowspill
-  DESTINATION shadowspill/include
+  DIRECTORY include/localmotion
+  DESTINATION localmotion/include
 )
 
 add_subdirectory(backends)
 add_subdirectory(network)
 add_subdirectory(ssd)
-if(NOT SHADOWSPILL_CPU_ONLY)
+if(NOT LOCALMOTION_CPU_ONLY)
   add_subdirectory(adapter/pytorch)
 endif()

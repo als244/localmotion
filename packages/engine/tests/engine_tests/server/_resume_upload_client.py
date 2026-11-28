@@ -8,17 +8,17 @@ import sys
 from pathlib import Path
 from tempfile import mkdtemp
 
-from shadowspill_client import SSH, ServiceClient
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.transport.http import TransportError
+from localmotion_client import SSH, ServiceClient
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.transport.http import TransportError
 
 options = json.loads(sys.stdin.buffer.read((1 << 20) + 1))
 absent = {
     name: importlib.util.find_spec(name) is None
-    for name in ("torch", "triton", "shadowspill", "shadowspill_workloads")
+    for name in ("torch", "triton", "localmotion", "localmotion_workloads")
 }
 assert all(absent.values())
-directory = Path(mkdtemp(prefix="shadowspill-resumed-upload-"))
+directory = Path(mkdtemp(prefix="localmotion-resumed-upload-"))
 path = directory / "input.bin"
 path.write_bytes(bytes(range(256)) * 32769)
 checkpoint = ArtifactRef.from_dict(options["checkpoint"])

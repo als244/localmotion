@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 
 from .compare import Comparison
 from .execution import PlannedRun
@@ -45,7 +45,7 @@ def qualification_artifact(
 
     case_name = f"{request.case.model_implementation}/{request.case.family}"
     print(
-        f"shadowspill {case_name} assembling the case "
+        f"localmotion {case_name} assembling the case "
         "artifact: diagnostics, plan records, and the state digests",
         flush=True,
     )

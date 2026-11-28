@@ -7,7 +7,7 @@ import sysconfig
 from dataclasses import replace
 from pathlib import Path
 
-from shadowspill import MemoryBudgets, plan_program
+from localmotion import MemoryBudgets, plan_program
 
 from ._example import communication, options, profiled
 
@@ -23,7 +23,7 @@ def test_fresh_cpu_process_load_plan_replan_and_report(tmp_path):
         communication_info=communication(),
         search_options=options(),
     )
-    original.save(tmp_path / "input.ssp")
+    original.save(tmp_path / "input.lmp")
     root = Path(__file__).resolve().parents[5]
     env = dict(
         os.environ,
@@ -41,21 +41,21 @@ import importlib.abc, sys
 from pathlib import Path
 class NoExecutionImports(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
-        blocked = ('torch', 'triton', 'mlops', 'shadowspill_workloads',
-                   'shadowspill_client.service', 'shadowspill_client.training',
-                   'shadowspill_client.transport',
-                   'shadowspill.runtime', 'shadowspill.pytorch',
-                   'shadowspill.compilation', 'shadowspill.store')
+        blocked = ('torch', 'triton', 'mlops', 'localmotion_workloads',
+                   'localmotion_client.service', 'localmotion_client.training',
+                   'localmotion_client.transport',
+                   'localmotion.runtime', 'localmotion.pytorch',
+                   'localmotion.compilation', 'localmotion.store')
         if any(name == item or name.startswith(item + '.') for item in blocked):
             raise AssertionError('Offline pipeline imported ' + name)
 sys.meta_path.insert(0, NoExecutionImports())
-from shadowspill import (CommunicationInfo, Plan, Profiles, TaskProfile,
+from localmotion import (CommunicationInfo, Plan, Profiles, TaskProfile,
                          Parallelism, ParameterStorage, Sharded,
                          apply_profiles, plan_program, write_report)
-from shadowspill.parallelism.resolve import ParameterGeometry, resolve_parameters
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions
-from shadowspill.planning.shared import shared_memory
-plan = Plan.load('input.ssp')
+from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
+from localmotion.planning.shared import shared_memory
+plan = Plan.load('input.lmp')
 parallelism = Parallelism.dp(
     ranks_per_replica=8, num_replicas=2, min_shard_bytes=0
 )
@@ -74,11 +74,11 @@ result = plan_program(apply_profiles(plan.program, updated),
     search_options=SearchOptions(generic=GenericPlanningOptions(
         minimum_object_bytes_evict_eligible=0), workers=1))
 assert result.timeline.makespan_ns == 4000
-result.save('output.ssp')
-restored = Plan.load('output.ssp')
+result.save('output.lmp')
+restored = Plan.load('output.lmp')
 assert restored.program.executables == plan.program.executables
 write_report(restored, 'report')
-assert not Path('.shadowspill').exists()
+assert not Path('.localmotion').exists()
 print('CPU-only archive, profile override, planning and report passed')
 """
     result = subprocess.run(

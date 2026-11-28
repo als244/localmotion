@@ -3,14 +3,14 @@ Batches
 
 Build, describe and validate the batches a run trains on.
 
-.. autoclass:: shadowspill_client.Datum
+.. autoclass:: localmotion_client.Datum
 
-.. autofunction:: shadowspill_client.text.text_datum
+.. autofunction:: localmotion_client.text.text_datum
 
-.. autofunction:: shadowspill_client.text.text_batch
+.. autofunction:: localmotion_client.text.text_batch
 
-.. autofunction:: shadowspill_client.text.build_candidates
+.. autofunction:: localmotion_client.text.build_candidates
 
-.. autofunction:: shadowspill_client.text.text_batch_statistics
+.. autofunction:: localmotion_client.text.text_batch_statistics
 
-.. autoclass:: shadowspill_client.display.CommandTable
+.. autoclass:: localmotion_client.display.CommandTable

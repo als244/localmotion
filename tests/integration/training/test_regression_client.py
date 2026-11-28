@@ -13,12 +13,12 @@ from examples.regression_training import main
 from examples.training.application.setup import start
 from examples.training.regression.data import SyntheticBatches
 from examples.training.regression.settings import APPLICATION, Settings, parallelism
-from shadowspill.parallelism import Parallelism
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.setup import TrainingSetup
+from localmotion.parallelism import Parallelism
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.setup import TrainingSetup
 
 
 def test_global_inputs_are_repeatable_distinct_and_mean_normalized():
@@ -44,7 +44,7 @@ def test_settings_use_generic_dp_and_cover_the_global_scheduled_cap(ranks):
     generic = Parallelism.from_dict(record)
     assert generic == Parallelism.dp(ranks_per_replica=ranks, inputs=generic.inputs)
     setup = resolve_training(
-        load_registry(["shadowspill-workloads"]),
+        load_registry(["localmotion-workloads"]),
         TrainingSetup(**settings.request()),
     )
     layouts = prepare_layouts(setup)
@@ -113,7 +113,7 @@ def test_regression_cli_and_data_import_without_engine_or_frameworks():
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion', 'localmotion_workloads'):
     sys.modules[name] = None
 from examples.regression_training import arguments
 from examples.training.regression.data import SyntheticBatches

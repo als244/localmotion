@@ -6,11 +6,11 @@ from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.gradients import accumulate_gradient_outputs
-from shadowspill.pytorch.chunking import AxisChunks, ChunkAxis
-from shadowspill.pytorch.chunking.transform import chunk_artifact
-from shadowspill.pytorch.operations import ACCUMULATE_MATMUL
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.gradients import accumulate_gradient_outputs
+from localmotion.pytorch.chunking import AxisChunks, ChunkAxis
+from localmotion.pytorch.chunking.transform import chunk_artifact
+from localmotion.pytorch.operations import ACCUMULATE_MATMUL
 
 
 def test_nested_accumulation_names_do_not_collide_with_retained_prior_arguments():
@@ -20,7 +20,7 @@ def test_nested_accumulation_names_do_not_collide_with_retained_prior_arguments(
     x, prior = torch.randn(17, 5), torch.randn(5)
     graph = make_fx(backward)(x, prior)
     arguments = [node for node in graph.graph.nodes if node.op == "placeholder"]
-    arguments[1].target = "shadowspill_prior_grad_1"
+    arguments[1].target = "localmotion_prior_grad_1"
     graph.recompile()
     artifact = GraphArtifact.capture(
         kind="backward", graph_module=graph, example_inputs=(x, prior)

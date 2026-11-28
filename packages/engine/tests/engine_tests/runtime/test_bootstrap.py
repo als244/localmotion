@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.runtime.abi import (
+from localmotion.runtime.abi import (
     AdapterCapabilities,
     AdapterConfig,
     AdapterFailure,
@@ -36,8 +36,8 @@ from shadowspill.runtime.abi import (
     configure_adapter_library,
     configure_runtime_library,
 )
-from shadowspill.runtime.abi.signatures import _RUNTIME_SIGNATURES
-from shadowspill.runtime.bootstrap import (
+from localmotion.runtime.abi.signatures import _RUNTIME_SIGNATURES
+from localmotion.runtime.bootstrap import (
     PoolBootstrap,
     RouteBootstrap,
     RuntimeInstallError,
@@ -85,7 +85,7 @@ class _IdleRuntime:
     """The neutral runtime as a fake library whose drain always succeeds."""
 
     @staticmethod
-    def shadowspill_runtime_wait_idle(runtime_handle: int) -> int:
+    def localmotion_runtime_wait_idle(runtime_handle: int) -> int:
         del runtime_handle
         return 0
 
@@ -96,26 +96,26 @@ class _Function:
 
 
 class _Library:
-    shadowspill_pytorch_adapter_capabilities = _Function()
-    shadowspill_pytorch_runtime_handle = _Function()
-    shadowspill_pytorch_physical_admission = _Function()
-    shadowspill_pytorch_physical_memory = _Function()
-    shadowspill_pytorch_seal_physical_budget = _Function()
-    shadowspill_pytorch_check_physical_budget = _Function()
-    shadowspill_pytorch_allocator_bootstrap = _Function()
-    shadowspill_pytorch_allocator_close = _Function()
-    shadowspill_pytorch_allocator_statistics = _Function()
-    shadowspill_pytorch_allocator_failure = _Function()
-    shadowspill_pytorch_recover_no_progress = _Function()
-    shadowspill_pytorch_allocation_for_pointer = _Function()
-    shadowspill_pytorch_allocation_scope_begin = _Function()
-    shadowspill_pytorch_allocation_scope_end = _Function()
-    shadowspill_pytorch_allocation_scope_abort = _Function()
-    shadowspill_pytorch_transfer_acquired_object_to_caller = _Function()
-    shadowspill_pytorch_before_task_handle = _Function()
-    shadowspill_pytorch_after_task_handle = _Function()
-    shadowspill_pytorch_validate_object_binding = _Function()
-    shadowspill_pytorch_abort_task_handle = _Function()
+    localmotion_pytorch_adapter_capabilities = _Function()
+    localmotion_pytorch_runtime_handle = _Function()
+    localmotion_pytorch_physical_admission = _Function()
+    localmotion_pytorch_physical_memory = _Function()
+    localmotion_pytorch_seal_physical_budget = _Function()
+    localmotion_pytorch_check_physical_budget = _Function()
+    localmotion_pytorch_allocator_bootstrap = _Function()
+    localmotion_pytorch_allocator_close = _Function()
+    localmotion_pytorch_allocator_statistics = _Function()
+    localmotion_pytorch_allocator_failure = _Function()
+    localmotion_pytorch_recover_no_progress = _Function()
+    localmotion_pytorch_allocation_for_pointer = _Function()
+    localmotion_pytorch_allocation_scope_begin = _Function()
+    localmotion_pytorch_allocation_scope_end = _Function()
+    localmotion_pytorch_allocation_scope_abort = _Function()
+    localmotion_pytorch_transfer_acquired_object_to_caller = _Function()
+    localmotion_pytorch_before_task_handle = _Function()
+    localmotion_pytorch_after_task_handle = _Function()
+    localmotion_pytorch_validate_object_binding = _Function()
+    localmotion_pytorch_abort_task_handle = _Function()
 
 
 def test_declarative_adapter_abi_has_expected_c_layout() -> None:
@@ -166,39 +166,39 @@ def test_declarative_adapter_abi_has_expected_c_layout() -> None:
 def test_adapter_signatures_are_configured_together() -> None:
     library = _Library()
     configure_adapter_library(library)
-    assert library.shadowspill_pytorch_adapter_capabilities.restype is ctypes.c_uint32
-    assert library.shadowspill_pytorch_physical_admission.argtypes == [
+    assert library.localmotion_pytorch_adapter_capabilities.restype is ctypes.c_uint32
+    assert library.localmotion_pytorch_physical_admission.argtypes == [
         ctypes.POINTER(PhysicalAdmission)
     ]
-    assert library.shadowspill_pytorch_physical_memory.argtypes == [
+    assert library.localmotion_pytorch_physical_memory.argtypes == [
         ctypes.POINTER(PhysicalMemory)
     ]
-    assert library.shadowspill_pytorch_seal_physical_budget.argtypes == [
+    assert library.localmotion_pytorch_seal_physical_budget.argtypes == [
         ctypes.c_uint64,
         ctypes.c_uint64,
     ]
-    assert library.shadowspill_pytorch_check_physical_budget.argtypes == []
-    assert library.shadowspill_pytorch_allocator_bootstrap.argtypes == [
+    assert library.localmotion_pytorch_check_physical_budget.argtypes == []
+    assert library.localmotion_pytorch_allocator_bootstrap.argtypes == [
         ctypes.POINTER(AdapterConfig)
     ]
-    assert library.shadowspill_pytorch_allocator_close.argtypes == []
-    assert library.shadowspill_pytorch_allocator_statistics.argtypes == [
+    assert library.localmotion_pytorch_allocator_close.argtypes == []
+    assert library.localmotion_pytorch_allocator_statistics.argtypes == [
         ctypes.POINTER(AdapterStatistics)
     ]
-    assert library.shadowspill_pytorch_allocator_failure.argtypes == [
+    assert library.localmotion_pytorch_allocator_failure.argtypes == [
         ctypes.POINTER(AdapterFailure)
     ]
-    assert library.shadowspill_pytorch_allocation_for_pointer.argtypes == [
+    assert library.localmotion_pytorch_allocation_for_pointer.argtypes == [
         ctypes.c_uint64,
         ctypes.POINTER(Allocation),
     ]
-    assert library.shadowspill_pytorch_validate_object_binding.argtypes == [
+    assert library.localmotion_pytorch_validate_object_binding.argtypes == [
         ctypes.c_uint32,
         ctypes.c_uint64,
         ctypes.c_uint64,
         ctypes.c_uint64,
     ]
-    assert library.shadowspill_pytorch_transfer_acquired_object_to_caller.argtypes == [
+    assert library.localmotion_pytorch_transfer_acquired_object_to_caller.argtypes == [
         ctypes.c_size_t,
         ctypes.c_uint32,
         ctypes.c_size_t,
@@ -207,16 +207,16 @@ def test_adapter_signatures_are_configured_together() -> None:
         ctypes.c_uint64,
         ctypes.POINTER(Allocation),
     ]
-    assert library.shadowspill_pytorch_allocation_scope_begin.argtypes == [
+    assert library.localmotion_pytorch_allocation_scope_begin.argtypes == [
         ctypes.c_uint64,
         ctypes.c_uint64,
     ]
-    assert library.shadowspill_pytorch_allocation_scope_end.argtypes == [
+    assert library.localmotion_pytorch_allocation_scope_end.argtypes == [
         ctypes.c_uint64,
         ctypes.c_size_t,
     ]
-    assert library.shadowspill_pytorch_allocation_scope_abort.argtypes == []
-    assert library.shadowspill_pytorch_abort_task_handle.argtypes == [
+    assert library.localmotion_pytorch_allocation_scope_abort.argtypes == []
+    assert library.localmotion_pytorch_abort_task_handle.argtypes == [
         ctypes.c_size_t,
     ]
 
@@ -246,30 +246,30 @@ def test_runtime_signatures_are_configured_together() -> None:
 
     # Profiling is the runtime's: the adapter keeps no profiler of its own, so
     # these are declared here and take the runtime handle.
-    assert library.shadowspill_profiler_range_begin.argtypes == [
+    assert library.localmotion_profiler_range_begin.argtypes == [
         ctypes.c_size_t,
         ctypes.c_char_p,
     ]
-    assert library.shadowspill_profiler_range_end.argtypes == [
+    assert library.localmotion_profiler_range_end.argtypes == [
         ctypes.c_size_t,
         ctypes.c_uint64,
     ]
-    assert library.shadowspill_plan_wait_idle.argtypes == [ctypes.c_size_t]
-    assert library.shadowspill_plan_wait_idle.restype == ctypes.c_uint32
-    assert library.shadowspill_runtime_wait_idle.argtypes == [ctypes.c_size_t]
-    assert library.shadowspill_register_object.argtypes == [
+    assert library.localmotion_plan_wait_idle.argtypes == [ctypes.c_size_t]
+    assert library.localmotion_plan_wait_idle.restype == ctypes.c_uint32
+    assert library.localmotion_runtime_wait_idle.argtypes == [ctypes.c_size_t]
+    assert library.localmotion_register_object.argtypes == [
         ctypes.c_size_t,
         ctypes.POINTER(ObjectDescription),
     ]
-    assert library.shadowspill_plan_destroy.restype is None
-    assert library.shadowspill_plan_bind_object.argtypes == [
+    assert library.localmotion_plan_destroy.restype is None
+    assert library.localmotion_plan_bind_object.argtypes == [
         ctypes.c_size_t,
         ctypes.c_uint64,
         ctypes.c_size_t,
         ctypes.c_uint8,
     ]
-    assert library.shadowspill_object_handle_release.argtypes == [ctypes.c_size_t]
-    assert library.shadowspill_plan_publish_initial_allocation.argtypes == [
+    assert library.localmotion_object_handle_release.argtypes == [ctypes.c_size_t]
+    assert library.localmotion_plan_publish_initial_allocation.argtypes == [
         ctypes.c_size_t,
         ctypes.c_uint64,
         ctypes.c_uint64,
@@ -285,8 +285,8 @@ def test_missing_callback_symbol_has_field_specific_error() -> None:
 def test_installer_rejects_missing_library(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("shadowspill.runtime.bootstrap._installed", None)
-    missing = tmp_path / "libshadowspill_pytorch.so"
+    monkeypatch.setattr("localmotion.runtime.bootstrap._installed", None)
+    missing = tmp_path / "liblocalmotion_pytorch.so"
     with pytest.raises(RuntimeInstallError, match="does not exist"):
         install_runtime(
             missing,
@@ -342,7 +342,7 @@ class _LatchedFailure:
     def __init__(self, held: int, budget: int, pool_id: int) -> None:
         self.held, self.budget, self.pool_id = held, budget, pool_id
 
-    def shadowspill_pytorch_allocator_failure(self, failure: object) -> int:
+    def localmotion_pytorch_allocator_failure(self, failure: object) -> int:
         record = failure._obj
         record.status = record.runtime.status = 40
         record.runtime.requested_bytes = self.held

@@ -5,13 +5,13 @@ from dataclasses import replace
 import pytest
 import torch
 
-from shadowspill.parallelism import Parallelism
-from shadowspill.training.components import (
+from localmotion.parallelism import Parallelism
+from localmotion.training.components import (
     InitializationContext,
     InitializationRuntime,
     load_registry,
 )
-from shadowspill_workloads.initialization.decoder import LORA_LEAVES, Initialize
+from localmotion_workloads.initialization.decoder import LORA_LEAVES, Initialize
 from workload_tests.initialization.test_pretrained_initialization import fill
 from workload_tests.initialization.test_pretrained_initialization import (
     settings as text_settings,
@@ -27,7 +27,7 @@ def settings(family):
 def test_random_base_seed_and_adapter_seed_are_independent(tmp_path, family):
     requested = settings(family)
     requested = replace(requested, config={**requested.config, "lora_seed": 45})
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     resolved = registry.resolve_model(requested.name, settings=requested)
     model = resolved.create()
     initial = resolved.describe_initialization(
@@ -56,7 +56,7 @@ def test_random_base_seed_and_adapter_seed_are_independent(tmp_path, family):
 @pytest.mark.parametrize("family", FAMILIES)
 @pytest.mark.parametrize("seed", [-1, True, 1.5, "1"])
 def test_adapter_seed_is_a_nonnegative_integer(family, seed):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = settings(family)
     with pytest.raises((TypeError, ValueError), match="lora_seed"):
         registry.resolve_model(
@@ -67,7 +67,7 @@ def test_adapter_seed_is_a_nonnegative_integer(family, seed):
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_adapter_seed_without_adapters_is_rejected(family):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = settings(family)
     with pytest.raises(ValueError, match="lora_seed requires LoRA"):
         registry.resolve_model(

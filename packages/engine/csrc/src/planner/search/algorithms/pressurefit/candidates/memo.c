@@ -2,7 +2,7 @@
  * emitted or simulated twice. */
 #include "internal.h"
 
-int shadowspill_candidate_fingerprint_equal(Fingerprint left, Fingerprint right) {
+int localmotion_candidate_fingerprint_equal(Fingerprint left, Fingerprint right) {
     return left.low == right.low && left.high == right.high;
 }
 
@@ -23,11 +23,11 @@ static uint64_t hash_words(
     return hash;
 }
 
-uint64_t shadowspill_candidate_hash_bytes(uint64_t hash, const void *data, size_t size) {
+uint64_t localmotion_candidate_hash_bytes(uint64_t hash, const void *data, size_t size) {
     return hash_words(hash, data, size, UINT64_C(1099511628211));
 }
 
-uint64_t shadowspill_candidate_hash_bytes_high(uint64_t hash, const void *data, size_t size) {
+uint64_t localmotion_candidate_hash_bytes_high(uint64_t hash, const void *data, size_t size) {
     return hash_words(hash, data, size, UINT64_C(0x9E3779B97F4A7C15));
 }
 
@@ -102,14 +102,14 @@ static uint64_t schedule_memo_hash(
     uint8_t fetch_headroom
 ) {
     uint64_t hash = UINT64_C(1469598103934665603);
-    hash = shadowspill_candidate_hash_bytes(hash, &residency, sizeof(residency));
-    hash = shadowspill_candidate_hash_bytes(hash, &pressure, sizeof(pressure));
-    hash = shadowspill_candidate_hash_bytes(hash, &rule, sizeof(rule));
-    return shadowspill_candidate_hash_bytes(hash, &fetch_headroom, sizeof(fetch_headroom));
+    hash = localmotion_candidate_hash_bytes(hash, &residency, sizeof(residency));
+    hash = localmotion_candidate_hash_bytes(hash, &pressure, sizeof(pressure));
+    hash = localmotion_candidate_hash_bytes(hash, &rule, sizeof(rule));
+    return localmotion_candidate_hash_bytes(hash, &fetch_headroom, sizeof(fetch_headroom));
 }
 
 static uint64_t schedule_hash_with(
-    const ShadowSpillIndexedSchedule *schedule,
+    const LocalMotionIndexedSchedule *schedule,
     uint64_t hash,
     uint64_t (*step)(uint64_t, const void *, size_t)
 ) {
@@ -157,11 +157,11 @@ static uint64_t schedule_hash_with(
 }
 
 static Fingerprint indexed_schedule_fingerprint(
-    const ShadowSpillIndexedSchedule *schedule
+    const LocalMotionIndexedSchedule *schedule
 ) {
     return (Fingerprint){
-        .low = schedule_hash_with(schedule, UINT64_C(1469598103934665603), shadowspill_candidate_hash_bytes),
-        .high = schedule_hash_with(schedule, UINT64_C(1099511628211), shadowspill_candidate_hash_bytes_high),
+        .low = schedule_hash_with(schedule, UINT64_C(1469598103934665603), localmotion_candidate_hash_bytes),
+        .high = schedule_hash_with(schedule, UINT64_C(1099511628211), localmotion_candidate_hash_bytes_high),
     };
 }
 
@@ -178,15 +178,15 @@ static ScheduleMemoEntry *find_schedule_memo(
         ScheduleMemoEntry *entry = &cache->entries[index];
         if (entry->hash == hash && entry->rule == rule &&
             entry->fetch_headroom == fetch_headroom &&
-            shadowspill_candidate_fingerprint_equal(entry->residency, residency) &&
-            shadowspill_candidate_fingerprint_equal(entry->pressure, pressure)) {
+            localmotion_candidate_fingerprint_equal(entry->residency, residency) &&
+            localmotion_candidate_fingerprint_equal(entry->pressure, pressure)) {
             return entry;
         }
     }
     return NULL;
 }
 
-void shadowspill_candidate_free_indexed_schedule(ShadowSpillIndexedSchedule *schedule) {
+void localmotion_candidate_free_indexed_schedule(LocalMotionIndexedSchedule *schedule) {
     free(schedule->action_trigger_tasks);
     free(schedule->action_aliases);
     free(schedule->action_kinds);
@@ -198,8 +198,8 @@ void shadowspill_candidate_free_indexed_schedule(ShadowSpillIndexedSchedule *sch
 }
 
 static int clone_indexed_schedule(
-    const ShadowSpillIndexedSchedule *source,
-    ShadowSpillIndexedSchedule *destination
+    const LocalMotionIndexedSchedule *source,
+    LocalMotionIndexedSchedule *destination
 ) {
     memset(destination, 0, sizeof(*destination));
     uint32_t actions = source->action_count == 0U ? 1U : source->action_count;
@@ -285,9 +285,9 @@ static int clone_indexed_schedule(
 
 static SimulationMemoEntry *append_simulation_memo(
     CandidateWorkspace *workspace,
-    const ShadowSpillSimulationResult *result,
-    ShadowSpillStatus admission_status,
-    const ShadowSpillAdmissionReplayResult *admission,
+    const LocalMotionSimulationResult *result,
+    LocalMotionStatus admission_status,
+    const LocalMotionAdmissionReplayResult *admission,
     Fingerprint identity
 ) {
     SimulationMemo *cache = &workspace->simulation_memo;
@@ -338,13 +338,13 @@ static SimulationMemoEntry *append_simulation_memo(
     return entry;
 }
 
-int shadowspill_candidate_simulate_cached(
-    const ShadowSpillPressureFitProblem *problem,
+int localmotion_candidate_simulate_cached(
+    const LocalMotionPressureFitProblem *problem,
     CandidateWorkspace *workspace,
-    ShadowSpillSimulationResult *result,
-    ShadowSpillStatus *admission_status,
-    ShadowSpillAdmissionReplayResult *admission_result,
-    ShadowSpillAdmissionAnnotation *admission_error_annotation,
+    LocalMotionSimulationResult *result,
+    LocalMotionStatus *admission_status,
+    LocalMotionAdmissionReplayResult *admission_result,
+    LocalMotionAdmissionAnnotation *admission_error_annotation,
     SimulationMemoEntry **selected_entry
 ) {
     SimulationMemo *cache = &workspace->simulation_memo;
@@ -356,21 +356,21 @@ int shadowspill_candidate_simulate_cached(
         SimulationMemoEntry *entry =
             &cache->entries[indexed.entry_plus_one - 1U];
         if (indexed.hash == identity.low &&
-            shadowspill_candidate_fingerprint_equal(entry->identity, identity)) {
+            localmotion_candidate_fingerprint_equal(entry->identity, identity)) {
             *result = entry->result;
             workspace->first_violation = entry->first_violation;
             result->capacity_violations = &workspace->first_violation;
             *admission_status =
-                (ShadowSpillStatus)entry->admission_status;
+                (LocalMotionStatus)entry->admission_status;
             *admission_result = entry->admission;
-            *admission_error_annotation = (ShadowSpillAdmissionAnnotation){0};
+            *admission_error_annotation = (LocalMotionAdmissionAnnotation){0};
             *selected_entry = entry;
             ++workspace->simulation_cache_hits;
             return 0;
         }
         slot = hash_index_next(&cache->index, slot);
     }
-    if (shadowspill_candidate_simulate_schedule(
+    if (localmotion_candidate_simulate_schedule(
             problem,
             &workspace->schedule.value,
             &workspace->simulation,
@@ -382,8 +382,8 @@ int shadowspill_candidate_simulate_cached(
         ) != 0) {
         return -1;
     }
-    *admission_error_annotation = (ShadowSpillAdmissionAnnotation){0};
-    if (*admission_status == SHADOWSPILL_STATUS_REPLAY_INFEASIBLE) {
+    *admission_error_annotation = (LocalMotionAdmissionAnnotation){0};
+    if (*admission_status == LOCALMOTION_STATUS_REPLAY_INFEASIBLE) {
         const uint64_t operation = admission_result->error_operation_index;
         if (operation >= workspace->admission.operation_capacity) {
             return -1;
@@ -393,7 +393,7 @@ int shadowspill_candidate_simulate_cached(
         *selected_entry = NULL;
         return 0;
     }
-    if (*admission_status != SHADOWSPILL_STATUS_OK) {
+    if (*admission_status != LOCALMOTION_STATUS_OK) {
         return -1;
     }
     ++workspace->simulation_calls;
@@ -422,7 +422,7 @@ static ScheduleMemoEntry *append_schedule_memo(
     } else {
         entry = &cache->entries[cache->next];
         cache->next = (cache->next + 1U) % SCHEDULE_MEMO_CAPACITY;
-        shadowspill_candidate_free_indexed_schedule(&entry->schedule);
+        localmotion_candidate_free_indexed_schedule(&entry->schedule);
     }
     memset(entry, 0, sizeof(*entry));
     if (clone_indexed_schedule(&workspace->schedule.value, &entry->schedule) != 0) {
@@ -436,10 +436,10 @@ static ScheduleMemoEntry *append_schedule_memo(
     return entry;
 }
 
-int shadowspill_candidate_emit_cached(
-    const ShadowSpillScheduleFacts *facts,
+int localmotion_candidate_emit_cached(
+    const LocalMotionScheduleFacts *facts,
     CandidateWorkspace *workspace,
-    const ShadowSpillResidency *residency,
+    const LocalMotionResidency *residency,
     uint8_t rule,
     uint8_t fetch_headroom
 ) {
@@ -450,9 +450,9 @@ int shadowspill_candidate_emit_cached(
     const Fingerprint pressure = facts->extra_pressure == NULL
         ? (Fingerprint){0U, 0U}
         : (Fingerprint){
-            .low = shadowspill_candidate_hash_bytes(
+            .low = localmotion_candidate_hash_bytes(
                 UINT64_C(1469598103934665603), facts->extra_pressure, pressure_bytes),
-            .high = shadowspill_candidate_hash_bytes_high(
+            .high = localmotion_candidate_hash_bytes_high(
                 UINT64_C(1099511628211), facts->extra_pressure, pressure_bytes),
         };
     uint64_t hash = schedule_memo_hash(
@@ -471,15 +471,15 @@ int shadowspill_candidate_emit_cached(
     );
     if (entry != NULL) {
         ++workspace->schedule_cache_hits;
-        ShadowSpillScheduleStorage source = {
+        LocalMotionScheduleStorage source = {
             .value = entry->schedule,
             .action_capacity = entry->schedule.action_count,
             .initial_capacity = entry->schedule.initial_count,
             .final_capacity = entry->schedule.final_count,
         };
-        return shadowspill_schedule_storage_copy(&workspace->schedule, &source);
+        return localmotion_schedule_storage_copy(&workspace->schedule, &source);
     }
-    if (shadowspill_emit_indexed_schedule(
+    if (localmotion_emit_indexed_schedule(
             facts,
             residency,
             rule,

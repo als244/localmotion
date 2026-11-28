@@ -2,35 +2,35 @@ from __future__ import annotations
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     SharedResidencyPolicy,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.admission.facts import build_admission_facts
-from shadowspill.planning.admission.outputs import TaskOutputBinding
-from shadowspill.planning.memory_search import GenericPlanningOptions
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.admission.facts import build_admission_facts
+from localmotion.planning.admission.outputs import TaskOutputBinding
+from localmotion.planning.memory_search import GenericPlanningOptions
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.simulator import SimulationConfig
-from shadowspill.task.allocations.events import (
+from localmotion.simulator import SimulationConfig
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
 
 
-def _program() -> ShadowSpillProgram:
-    return ShadowSpillProgram(
+def _program() -> LocalMotionProgram:
+    return LocalMotionProgram(
         devices=(DeviceSpec("device_0"),),
         alias_groups=(
             AliasGroupSpec(

@@ -6,7 +6,7 @@ from torch import nn
 profiling_failure = False
 
 
-@torch.library.custom_op("shadowspill_phase_failure::opaque", mutates_args=())
+@torch.library.custom_op("localmotion_phase_failure::opaque", mutates_args=())
 def opaque(value: torch.Tensor) -> torch.Tensor:
     if profiling_failure:
         # Exercise OOM propagation without exhausting a shared physical device.
@@ -20,7 +20,7 @@ def opaque_fake(value):
 
 
 @torch.library.custom_op(
-    "shadowspill_phase_failure::cpu_only", mutates_args=(), device_types="cpu"
+    "localmotion_phase_failure::cpu_only", mutates_args=(), device_types="cpu"
 )
 def cpu_only(value: torch.Tensor) -> torch.Tensor:
     return value.sin()

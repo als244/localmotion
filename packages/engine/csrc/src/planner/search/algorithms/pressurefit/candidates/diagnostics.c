@@ -1,20 +1,20 @@
 /* Where a candidate's time and work went, section by section. */
 #include "internal.h"
 
-Section shadowspill_candidate_section_open(uint64_t *sink) {
-    return (Section){shadowspill_monotonic_ns(), sink};
+Section localmotion_candidate_section_open(uint64_t *sink) {
+    return (Section){localmotion_monotonic_ns(), sink};
 }
 
-void shadowspill_candidate_section_close(Section section) {
-    *section.sink += shadowspill_monotonic_ns() - section.started;
+void localmotion_candidate_section_close(Section section) {
+    *section.sink += localmotion_monotonic_ns() - section.started;
 }
 
 /* What the named sections did not claim. Reported so the parts add up. */
-void shadowspill_candidate_section_close_total(
-    ShadowSpillPressureFitSectionTiming *timing,
+void localmotion_candidate_section_close_total(
+    LocalMotionPressureFitSectionTiming *timing,
     uint64_t started
 ) {
-    timing->total_ns = shadowspill_monotonic_ns() - started;
+    timing->total_ns = localmotion_monotonic_ns() - started;
     const uint64_t named = timing->prepare_ns + timing->setup_ns +
         timing->reduce_ns + timing->emit_ns + timing->simulate_ns +
         timing->repair_ns + timing->digest_ns + timing->place_ns +
@@ -24,9 +24,9 @@ void shadowspill_candidate_section_close_total(
 }
 
 /* Append one step of a candidate's descent, growing the record as needed. */
-int shadowspill_candidate_record_step(
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic,
-    ShadowSpillPressureFitReductionStep step
+int localmotion_candidate_record_step(
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic,
+    LocalMotionPressureFitReductionStep step
 ) {
     if (diagnostic->step_count == diagnostic->step_capacity) {
         uint32_t capacity = diagnostic->step_capacity == 0U
@@ -35,7 +35,7 @@ int shadowspill_candidate_record_step(
         if (capacity < diagnostic->step_capacity) {
             return -1;
         }
-        ShadowSpillPressureFitReductionStep *grown = realloc(
+        LocalMotionPressureFitReductionStep *grown = realloc(
             diagnostic->steps, (size_t)capacity * sizeof(*grown)
         );
         if (grown == NULL) {
@@ -49,8 +49,8 @@ int shadowspill_candidate_record_step(
 }
 
 /* Move the cuts a reduction reported into the candidate's flat record. */
-int shadowspill_candidate_drain_cuts(
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic,
+int localmotion_candidate_drain_cuts(
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic,
     CandidateWorkspace *workspace
 ) {
     const uint64_t added = workspace->cut_scratch_count;
@@ -88,15 +88,15 @@ int shadowspill_candidate_drain_cuts(
 }
 
 /* Mark the last recorded step, for facts only known after it was taken. */
-void shadowspill_candidate_mark_last_step(
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic,
+void localmotion_candidate_mark_last_step(
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic,
     uint32_t flags,
     uint64_t required_bytes
 ) {
     if (diagnostic->step_count == 0U) {
         return;
     }
-    ShadowSpillPressureFitReductionStep *step =
+    LocalMotionPressureFitReductionStep *step =
         &diagnostic->steps[diagnostic->step_count - 1U];
     step->flags |= flags;
     if (required_bytes != 0U) {
@@ -104,8 +104,8 @@ void shadowspill_candidate_mark_last_step(
     }
 }
 
-uint64_t shadowspill_candidate_repair_total(
-    const ShadowSpillPressureFitRepairDiagnostics *repairs
+uint64_t localmotion_candidate_repair_total(
+    const LocalMotionPressureFitRepairDiagnostics *repairs
 ) {
     return repairs->admission_fetch_advance_attempts +
         repairs->admission_fetch_delay_attempts +
@@ -115,10 +115,10 @@ uint64_t shadowspill_candidate_repair_total(
         repairs->layout_fetch_delay_attempts;
 }
 
-ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_workspace_work(
+LocalMotionPressureFitWorkDiagnostics localmotion_candidate_workspace_work(
     const CandidateWorkspace *workspace
 ) {
-    return (ShadowSpillPressureFitWorkDiagnostics){
+    return (LocalMotionPressureFitWorkDiagnostics){
         .schedule_emissions = workspace->schedule_emissions,
         .schedule_cache_hits = workspace->schedule_cache_hits,
         .simulation_calls = workspace->simulation_calls,
@@ -128,11 +128,11 @@ ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_workspace_work(
     };
 }
 
-static ShadowSpillPressureFitSectionTiming section_delta(
-    ShadowSpillPressureFitSectionTiming after,
-    ShadowSpillPressureFitSectionTiming before
+static LocalMotionPressureFitSectionTiming section_delta(
+    LocalMotionPressureFitSectionTiming after,
+    LocalMotionPressureFitSectionTiming before
 ) {
-    return (ShadowSpillPressureFitSectionTiming){
+    return (LocalMotionPressureFitSectionTiming){
         .prepare_ns = after.prepare_ns - before.prepare_ns,
         .setup_ns = after.setup_ns - before.setup_ns,
         .reduce_ns = after.reduce_ns - before.reduce_ns,
@@ -147,11 +147,11 @@ static ShadowSpillPressureFitSectionTiming section_delta(
     };
 }
 
-ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_work_delta(
-    ShadowSpillPressureFitWorkDiagnostics after,
-    ShadowSpillPressureFitWorkDiagnostics before
+LocalMotionPressureFitWorkDiagnostics localmotion_candidate_work_delta(
+    LocalMotionPressureFitWorkDiagnostics after,
+    LocalMotionPressureFitWorkDiagnostics before
 ) {
-    return (ShadowSpillPressureFitWorkDiagnostics){
+    return (LocalMotionPressureFitWorkDiagnostics){
         .schedule_emissions =
             after.schedule_emissions - before.schedule_emissions,
         .schedule_cache_hits =
@@ -164,9 +164,9 @@ ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_work_delta(
     };
 }
 
-ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_add_work(
-    ShadowSpillPressureFitWorkDiagnostics total,
-    ShadowSpillPressureFitWorkDiagnostics part
+LocalMotionPressureFitWorkDiagnostics localmotion_candidate_add_work(
+    LocalMotionPressureFitWorkDiagnostics total,
+    LocalMotionPressureFitWorkDiagnostics part
 ) {
     total.schedule_emissions += part.schedule_emissions;
     total.schedule_cache_hits += part.schedule_cache_hits;
@@ -191,9 +191,9 @@ ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_add_work(
     return total;
 }
 
-void shadowspill_candidate_add_repairs(
-    ShadowSpillPressureFitRepairDiagnostics *destination,
-    const ShadowSpillPressureFitRepairDiagnostics *source
+void localmotion_candidate_add_repairs(
+    LocalMotionPressureFitRepairDiagnostics *destination,
+    const LocalMotionPressureFitRepairDiagnostics *source
 ) {
     destination->admission_fetch_advance_attempts +=
         source->admission_fetch_advance_attempts;

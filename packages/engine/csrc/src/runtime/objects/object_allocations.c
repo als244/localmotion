@@ -5,32 +5,32 @@
 #include <stdlib.h>
 #include <string.h>
 
-ShadowSpillStatus shadowspill_object_bind_allocation(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillObject *object,
+LocalMotionStatus localmotion_object_bind_allocation(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionObject *object,
     const void *pointer,
-    const ShadowSpillTaskRecord *task,
-    ShadowSpillObjectBinding *binding
+    const LocalMotionTaskRecord *task,
+    LocalMotionObjectBinding *binding
 ) {
     if (runtime == NULL || pool == NULL || object == NULL || pointer == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillStatus status = shadowspill_failure_status(runtime);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus status = localmotion_failure_status(runtime);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
 
     /* Snapshot the directly retained prior owner before taking object locks. */
-    shadowspill_memory_pool_lock_foreground(pool);
-    ShadowSpillMemoryLease *allocation =
-        shadowspill_find_lease_by_pointer(pool, pointer);
-    ShadowSpillObject *previous_owner = allocation == NULL
+    localmotion_memory_pool_lock_foreground(pool);
+    LocalMotionMemoryLease *allocation =
+        localmotion_find_lease_by_pointer(pool, pointer);
+    LocalMotionObject *previous_owner = allocation == NULL
         ? NULL : allocation->bound_object;
-    shadowspill_memory_pool_unlock_foreground(pool);
+    localmotion_memory_pool_unlock_foreground(pool);
 
-    ShadowSpillObject *first = object;
-    ShadowSpillObject *second = previous_owner;
+    LocalMotionObject *first = object;
+    LocalMotionObject *second = previous_owner;
     if (second != NULL && (uintptr_t)second < (uintptr_t)first) {
         first = previous_owner;
         second = object;
@@ -39,47 +39,47 @@ ShadowSpillStatus shadowspill_object_bind_allocation(
     if (second != NULL && second != first) {
         pthread_mutex_lock(&second->lock);
     }
-    shadowspill_memory_pool_lock_foreground(pool);
-    allocation = shadowspill_find_lease_by_pointer(pool, pointer);
-    ShadowSpillObjectLocation *location = shadowspill_object_location(
+    localmotion_memory_pool_lock_foreground(pool);
+    allocation = localmotion_find_lease_by_pointer(pool, pointer);
+    LocalMotionObjectLocation *location = localmotion_object_location(
         object, pool->pool_id
     );
-    status = shadowspill_failure_status(runtime);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    status = localmotion_failure_status(runtime);
+    if (status != LOCALMOTION_STATUS_OK) {
         goto done;
     }
     if (location == NULL || allocation == NULL || allocation->logical_freed ||
         allocation->pointer == NULL || object->allocation_id !=
-            SHADOWSPILL_RUNTIME_NO_ID ||
+            LOCALMOTION_RUNTIME_NO_ID ||
         allocation->requested_bytes < object->size_bytes ||
         allocation->bound_object != previous_owner) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
-    ShadowSpillQueuedAction *handoff_action = previous_owner == NULL
-        ? NULL : shadowspill_task_release_action(task, previous_owner);
-    const uint64_t task_id = shadowspill_current_task_id(runtime);
+    LocalMotionQueuedAction *handoff_action = previous_owner == NULL
+        ? NULL : localmotion_task_release_action(task, previous_owner);
+    const uint64_t task_id = localmotion_current_task_id(runtime);
     if (previous_owner != NULL &&
         (previous_owner == object ||
          previous_owner->allocation_id != allocation->allocation_id ||
          task == NULL || task->task_id != task_id ||
          handoff_action == NULL || handoff_action->active ||
          handoff_action->handoff_lease != NULL ||
-         (previous_owner->residency != SHADOWSPILL_OBJECT_EXECUTION_READY &&
-          previous_owner->residency != SHADOWSPILL_OBJECT_FETCHING))) {
-        status = SHADOWSPILL_STATUS_PLAN_VIOLATION;
+         (previous_owner->residency != LOCALMOTION_OBJECT_EXECUTION_READY &&
+          previous_owner->residency != LOCALMOTION_OBJECT_FETCHING))) {
+        status = LOCALMOTION_STATUS_PLAN_VIOLATION;
         goto done;
     }
     allocation->plan_owned = 1;
     allocation->ever_plan_owned = 1;
-    shadowspill_append_allocation_event_locked(
+    localmotion_append_allocation_event_locked(
         runtime,
         allocation,
-        SHADOWSPILL_ALLOCATION_PROMOTED,
-        SHADOWSPILL_ALLOCATION_PLANNED_OBJECT
+        LOCALMOTION_ALLOCATION_PROMOTED,
+        LOCALMOTION_ALLOCATION_PLANNED_OBJECT
     );
-    if (shadowspill_failure_status(runtime) != SHADOWSPILL_STATUS_OK) {
-        status = shadowspill_failure_status(runtime);
+    if (localmotion_failure_status(runtime) != LOCALMOTION_STATUS_OK) {
+        status = localmotion_failure_status(runtime);
         goto done;
     }
     if (previous_owner != NULL) {
@@ -92,9 +92,9 @@ ShadowSpillStatus shadowspill_object_bind_allocation(
     allocation->bound_object = object;
     object->generation = allocation->generation;
     location->version = object->authoritative_version;
-    object->residency = SHADOWSPILL_OBJECT_EXECUTION_READY;
+    object->residency = LOCALMOTION_OBJECT_EXECUTION_READY;
     if (binding != NULL) {
-        *binding = (ShadowSpillObjectBinding){
+        *binding = (LocalMotionObjectBinding){
             .object_id = object->object_id,
             .generation = object->generation,
             .allocation_id = object->allocation_id,
@@ -104,7 +104,7 @@ ShadowSpillStatus shadowspill_object_bind_allocation(
     }
 
 done:
-    shadowspill_memory_pool_unlock_foreground(pool);
+    localmotion_memory_pool_unlock_foreground(pool);
     if (second != NULL && second != first) {
         pthread_mutex_unlock(&second->lock);
     }
@@ -112,23 +112,23 @@ done:
     return status;
 }
 
-ShadowSpillStatus shadowspill_plan_publish_initial_allocation(
-    ShadowSpillPlan *plan,
+LocalMotionStatus localmotion_plan_publish_initial_allocation(
+    LocalMotionPlan *plan,
     uint64_t plan_object_id,
     const void *pointer,
-    ShadowSpillObjectBinding *binding
+    LocalMotionObjectBinding *binding
 ) {
     if (plan == NULL || pointer == NULL || binding == NULL ||
         plan->runtime == NULL || plan->execution_pool == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillObject *object = shadowspill_plan_object_acquire(
+    LocalMotionObject *object = localmotion_plan_object_acquire(
         plan, plan_object_id, NULL
     );
     if (object == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    const ShadowSpillStatus status = shadowspill_object_bind_allocation(
+    const LocalMotionStatus status = localmotion_object_bind_allocation(
         plan->runtime,
         plan->execution_pool,
         object,
@@ -136,41 +136,41 @@ ShadowSpillStatus shadowspill_plan_publish_initial_allocation(
         NULL,
         binding
     );
-    shadowspill_object_release(object);
+    localmotion_object_release(object);
     return status;
 }
 
-ShadowSpillStatus shadowspill_object_replace_allocation(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillObject *object,
+LocalMotionStatus localmotion_object_replace_allocation(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionObject *object,
     const void *pointer,
-    ShadowSpillObjectBinding *binding
+    LocalMotionObjectBinding *binding
 ) {
     if (runtime == NULL || pool == NULL || object == NULL || pointer == NULL ||
         binding == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    const uint64_t task_id = shadowspill_current_task_id(runtime);
-    if (task_id == SHADOWSPILL_RUNTIME_NO_ID) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+    const uint64_t task_id = localmotion_current_task_id(runtime);
+    if (task_id == LOCALMOTION_RUNTIME_NO_ID) {
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
 
-    ShadowSpillEventLease *retired_readiness = NULL;
-    ShadowSpillStatus status = shadowspill_current_status_locked(runtime);
+    LocalMotionEventLease *retired_readiness = NULL;
+    LocalMotionStatus status = localmotion_current_status_locked(runtime);
     pthread_mutex_lock(&object->lock);
-    shadowspill_memory_pool_lock_foreground(pool);
-    ShadowSpillMemoryLease *replacement =
-        shadowspill_find_lease_by_pointer(pool, pointer);
-    ShadowSpillObjectLocation *location = shadowspill_object_location(
+    localmotion_memory_pool_lock_foreground(pool);
+    LocalMotionMemoryLease *replacement =
+        localmotion_find_lease_by_pointer(pool, pointer);
+    LocalMotionObjectLocation *location = localmotion_object_location(
         object, pool->pool_id
     );
-    ShadowSpillMemoryLease *prior = location == NULL ? NULL : location->lease;
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionMemoryLease *prior = location == NULL ? NULL : location->lease;
+    if (status != LOCALMOTION_STATUS_OK) {
         goto done;
     }
-    if ((object->residency != SHADOWSPILL_OBJECT_EXECUTION_READY &&
-         object->residency != SHADOWSPILL_OBJECT_FETCHING) ||
+    if ((object->residency != LOCALMOTION_OBJECT_EXECUTION_READY &&
+         object->residency != LOCALMOTION_OBJECT_FETCHING) ||
         prior == NULL || prior->pointer == NULL || prior->logical_freed ||
         prior->allocation_id != object->allocation_id ||
         prior->generation != object->generation || replacement == NULL ||
@@ -178,22 +178,22 @@ ShadowSpillStatus shadowspill_object_replace_allocation(
         replacement->logical_freed || replacement->plan_owned ||
         replacement->bound_object != NULL ||
         replacement->requested_bytes < object->size_bytes) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
 
     replacement->plan_owned = 1;
     replacement->ever_plan_owned = 1;
     replacement->bound_object = object;
-    replacement->state = SHADOWSPILL_LEASE_IN_USE;
-    shadowspill_append_allocation_event_locked(
+    replacement->state = LOCALMOTION_LEASE_IN_USE;
+    localmotion_append_allocation_event_locked(
         runtime,
         replacement,
-        SHADOWSPILL_ALLOCATION_PROMOTED,
-        SHADOWSPILL_ALLOCATION_PLANNED_OBJECT
+        LOCALMOTION_ALLOCATION_PROMOTED,
+        LOCALMOTION_ALLOCATION_PLANNED_OBJECT
     );
-    if (shadowspill_failure_status(runtime) != SHADOWSPILL_STATUS_OK) {
-        status = shadowspill_failure_status(runtime);
+    if (localmotion_failure_status(runtime) != LOCALMOTION_STATUS_OK) {
+        status = localmotion_failure_status(runtime);
         replacement->plan_owned = 0;
         replacement->ever_plan_owned = 0;
         replacement->bound_object = NULL;
@@ -205,21 +205,21 @@ ShadowSpillStatus shadowspill_object_replace_allocation(
     prior->bound_object = NULL;
     prior->release_task_id = task_id;
     prior->logical_freed = 1;
-    if (shadowspill_memory_pool_begin_retirement_locked(
+    if (localmotion_memory_pool_begin_retirement_locked(
             prior, NULL, 1
         ) != 0) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
-    if (shadowspill_track_task_retirement(runtime, prior) != 0) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+    if (localmotion_track_task_retirement(runtime, prior) != 0) {
+        status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
     }
-    shadowspill_append_allocation_event_locked(
+    localmotion_append_allocation_event_locked(
         runtime,
         prior,
-        SHADOWSPILL_ALLOCATION_LOGICAL_FREED,
-        SHADOWSPILL_ALLOCATION_PLANNED_OBJECT
+        LOCALMOTION_ALLOCATION_LOGICAL_FREED,
+        LOCALMOTION_ALLOCATION_PLANNED_OBJECT
     );
     (void)atomic_fetch_add_explicit(
         &runtime->pending_retirements, 1U, memory_order_acq_rel
@@ -233,13 +233,13 @@ ShadowSpillStatus shadowspill_object_replace_allocation(
     location->current = 1U;
     object->allocation_id = replacement->allocation_id;
     object->generation = replacement->generation;
-    object->residency = SHADOWSPILL_OBJECT_EXECUTION_READY;
+    object->residency = LOCALMOTION_OBJECT_EXECUTION_READY;
     if (object->has_readiness_event) {
         retired_readiness = object->readiness_event;
         object->readiness_event = NULL;
         object->has_readiness_event = 0U;
     }
-    *binding = (ShadowSpillObjectBinding){
+    *binding = (LocalMotionObjectBinding){
         .object_id = object->object_id,
         .generation = object->generation,
         .allocation_id = object->allocation_id,
@@ -248,37 +248,37 @@ ShadowSpillStatus shadowspill_object_replace_allocation(
     };
 
 done:
-    shadowspill_memory_pool_unlock_foreground(pool);
+    localmotion_memory_pool_unlock_foreground(pool);
     pthread_mutex_unlock(&object->lock);
     if (retired_readiness != NULL &&
-        shadowspill_event_lease_release(runtime, retired_readiness) != 0 &&
-        status == SHADOWSPILL_STATUS_OK) {
-        status = SHADOWSPILL_STATUS_BACKEND_FAILURE;
+        localmotion_event_lease_release(runtime, retired_readiness) != 0 &&
+        status == LOCALMOTION_STATUS_OK) {
+        status = LOCALMOTION_STATUS_BACKEND_FAILURE;
     }
     return status;
 }
 
-ShadowSpillStatus shadowspill_task_publish_allocation(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *handle,
+LocalMotionStatus localmotion_task_publish_allocation(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *handle,
     uint32_t publication_ordinal,
     const void *pointer,
-    ShadowSpillObjectBinding *binding
+    LocalMotionObjectBinding *binding
 ) {
-    const ShadowSpillTaskRecord *record = handle;
+    const LocalMotionTaskRecord *record = handle;
     if (runtime == NULL || record == NULL || pointer == NULL || binding == NULL ||
         record->plan_owner == NULL || record->plan_owner->runtime != runtime ||
         publication_ordinal >= record->publication_count) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    if (shadowspill_current_plan(runtime) != record->plan_owner ||
-        shadowspill_current_task_id(runtime) != record->task_id) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+    if (localmotion_current_plan(runtime) != record->plan_owner ||
+        localmotion_current_task_id(runtime) != record->task_id) {
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    const ShadowSpillTaskPublication *publication =
+    const LocalMotionTaskPublication *publication =
         &record->publications[publication_ordinal];
-    if (publication->kind == SHADOWSPILL_TASK_PUBLICATION_REPLACE) {
-        return shadowspill_object_replace_allocation(
+    if (publication->kind == LOCALMOTION_TASK_PUBLICATION_REPLACE) {
+        return localmotion_object_replace_allocation(
             runtime,
             record->plan_owner->execution_pool,
             publication->object,
@@ -286,7 +286,7 @@ ShadowSpillStatus shadowspill_task_publish_allocation(
             binding
         );
     }
-    return shadowspill_object_bind_allocation(
+    return localmotion_object_bind_allocation(
         runtime,
         record->plan_owner->execution_pool,
         publication->object,
@@ -296,29 +296,29 @@ ShadowSpillStatus shadowspill_task_publish_allocation(
     );
 }
 
-ShadowSpillStatus shadowspill_task_validate_replacement_binding(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *handle,
+LocalMotionStatus localmotion_task_validate_replacement_binding(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *handle,
     uint32_t publication_ordinal,
     const void *retired_pointer,
     const void *successor_pointer
 ) {
-    const ShadowSpillTaskRecord *record = handle;
+    const LocalMotionTaskRecord *record = handle;
     if (runtime == NULL || record == NULL || retired_pointer == NULL ||
         successor_pointer == NULL ||
         record->plan_owner == NULL || record->plan_owner->runtime != runtime ||
         publication_ordinal >= record->publication_count ||
         record->publications[publication_ordinal].kind !=
-            SHADOWSPILL_TASK_PUBLICATION_REPLACE) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            LOCALMOTION_TASK_PUBLICATION_REPLACE) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    if (shadowspill_current_plan(runtime) != record->plan_owner ||
-        shadowspill_current_task_id(runtime) != record->task_id) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+    if (localmotion_current_plan(runtime) != record->plan_owner ||
+        localmotion_current_task_id(runtime) != record->task_id) {
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    ShadowSpillObject *object = record->publications[publication_ordinal].object;
+    LocalMotionObject *object = record->publications[publication_ordinal].object;
     pthread_mutex_lock(&object->lock);
-    const ShadowSpillObjectLocation *location = shadowspill_object_location(
+    const LocalMotionObjectLocation *location = localmotion_object_location(
         object, record->plan_owner->execution_pool->pool_id
     );
     const int matches = location != NULL && location->lease != NULL &&
@@ -327,6 +327,6 @@ ShadowSpillStatus shadowspill_task_validate_replacement_binding(
         object->retired_execution_pointer == retired_pointer;
     pthread_mutex_unlock(&object->lock);
     return matches
-        ? SHADOWSPILL_STATUS_OK
-        : SHADOWSPILL_STATUS_INVALID_STATE;
+        ? LOCALMOTION_STATUS_OK
+        : LOCALMOTION_STATUS_INVALID_STATE;
 }

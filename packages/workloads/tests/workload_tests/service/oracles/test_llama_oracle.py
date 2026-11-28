@@ -5,7 +5,7 @@ import torch
 from mlops.lora import LoRAConfig
 from mlops.lora.linear import LoRALinear
 
-from shadowspill_workloads.models.shared.decoder import RMSNorm
+from localmotion_workloads.models.shared.decoder import RMSNorm
 from workload_tests.service.oracles._llama_oracle import WeightGradients
 
 

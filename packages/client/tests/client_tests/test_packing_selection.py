@@ -6,15 +6,15 @@ import sys
 import numpy as np
 import pytest
 
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.packing import PackingError, pack_batch
-from shadowspill_client.inputs.selection import PackingCandidate, select_packing
-from shadowspill_client.inputs.shapes import BufferShape, PackingSchedule
-from shadowspill_client.inputs.validation import validate_batch
-from shadowspill_client.placement import GroupRef, InputFieldPlacement, InputPlacement
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.packing import PackingError, pack_batch
+from localmotion_client.inputs.selection import PackingCandidate, select_packing
+from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
+from localmotion_client.inputs.validation import validate_batch
+from localmotion_client.placement import GroupRef, InputFieldPlacement, InputPlacement
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import snapshot_batch
 
 
 def schema():
@@ -194,11 +194,11 @@ def test_client_validation_imports_without_engine_or_gpu_frameworks():
             "-c",
             """
 import sys
-for name in ('torch','triton','mlops','shadowspill','shadowspill_workloads'):
+for name in ('torch','triton','mlops','localmotion','localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill_client import TrainingClient
-from shadowspill_client.batch_validation import BatchValidator
-from shadowspill_client.inputs.selection import select_packing
+from localmotion_client import TrainingClient
+from localmotion_client.batch_validation import BatchValidator
+from localmotion_client.inputs.selection import select_packing
 assert callable(TrainingClient.validate_batch)
 """,
         ],

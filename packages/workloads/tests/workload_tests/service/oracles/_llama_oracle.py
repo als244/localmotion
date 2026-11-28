@@ -8,8 +8,8 @@ implementation is used. Ordinary autograd still computes activation derivatives.
 
 import torch
 
-from shadowspill_workloads.models.shared.decoder import RMSNorm
-from shadowspill_workloads.models.shared.qwen_moe.attention import RMSNorm as QwenNorm
+from localmotion_workloads.models.shared.decoder import RMSNorm
+from localmotion_workloads.models.shared.qwen_moe.attention import RMSNorm as QwenNorm
 
 
 class WeightGradients:

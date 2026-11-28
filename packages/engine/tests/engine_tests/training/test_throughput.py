@@ -6,10 +6,10 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.training.test_worker_loop import call
-from shadowspill.server.plan_summaries import _scheduled_tokens
-from shadowspill.training.session.prepared import PreparedCall
-from shadowspill.training.throughput import token_capacity
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion.server.plan_summaries import _scheduled_tokens
+from localmotion.training.session.prepared import PreparedCall
+from localmotion.training.throughput import token_capacity
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
 
 TOKENS = TensorField(("tokens",), "int64", ("position",), "pack", 0)
 SUMMED = Capacity("token_capacity", "tokens", "sum", ("tokens",), 0, scheduled=True)

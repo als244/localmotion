@@ -11,7 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 from urllib.parse import unquote
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 from tests.repository.files import repository_files
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,20 +24,20 @@ _MARKDOWN_LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
 _MARKDOWN_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
 _PYTHON_FENCE = re.compile(r"```python\n(.*?)\n```", re.DOTALL)
 _JSON_FENCE = re.compile(r"```json\n(.*?)\n```", re.DOTALL)
-_C_FUNCTION = re.compile(r"\b(shadowspill_[A-Za-z0-9_]+)\s*\(")
+_C_FUNCTION = re.compile(r"\b(localmotion_[A-Za-z0-9_]+)\s*\(")
 _REFERENCE_ENTRY = re.compile(
     r"^\.\. auto(?:class|exception|function|data|type):: (\S+)$", re.MULTILINE
 )
 
-_MEMORY_MODULE = ENGINE / "src" / "shadowspill" / "memory.py"
-_PYTORCH_MODULE = ENGINE / "src" / "shadowspill" / "pytorch" / "__init__.py"
-_REPORTING_MODULE = ENGINE / "src" / "shadowspill" / "reporting" / "__init__.py"
+_MEMORY_MODULE = ENGINE / "src" / "localmotion" / "memory.py"
+_PYTORCH_MODULE = ENGINE / "src" / "localmotion" / "pytorch" / "__init__.py"
+_REPORTING_MODULE = ENGINE / "src" / "localmotion" / "reporting" / "__init__.py"
 _CORE_PYTHON_MODULES = (
-    ENGINE / "src" / "shadowspill" / "errors.py",
-    ENGINE / "src" / "shadowspill" / "ir" / "__init__.py",
-    ENGINE / "src" / "shadowspill" / "planning" / "memory_search" / "__init__.py",
-    ENGINE / "src" / "shadowspill" / "simulator" / "__init__.py",
-    ENGINE / "src" / "shadowspill" / "runtime" / "__init__.py",
+    ENGINE / "src" / "localmotion" / "errors.py",
+    ENGINE / "src" / "localmotion" / "ir" / "__init__.py",
+    ENGINE / "src" / "localmotion" / "planning" / "memory_search" / "__init__.py",
+    ENGINE / "src" / "localmotion" / "simulator" / "__init__.py",
+    ENGINE / "src" / "localmotion" / "runtime" / "__init__.py",
 )
 _PUBLIC_PYTHON_MODULES = (
     _MEMORY_MODULE,
@@ -46,7 +46,7 @@ _PUBLIC_PYTHON_MODULES = (
     _REPORTING_MODULE,
 )
 
-_PUBLIC_HEADERS = ENGINE / "csrc" / "include" / "shadowspill"
+_PUBLIC_HEADERS = ENGINE / "csrc" / "include" / "localmotion"
 
 _PUBLIC_C_REFERENCES = {
     _PUBLIC_HEADERS / "runtime" / "vocabulary.h": DOCS / "c" / "runtime.md",
@@ -67,7 +67,7 @@ _PUBLIC_C_REFERENCES = {
     / "adapter"
     / "pytorch"
     / "include"
-    / "shadowspill"
+    / "localmotion"
     / "pytorch_adapter.h": DOCS / "c" / "pytorch-adapter.md",
 }
 
@@ -344,15 +344,15 @@ def test_normative_python_examples_compile_and_use_valid_public_keywords() -> No
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
-                        if alias.name == "shadowspill" or alias.name.startswith(
-                            "shadowspill."
+                        if alias.name == "localmotion" or alias.name.startswith(
+                            "localmotion."
                         ):
                             name = alias.asname or alias.name.split(".")[0]
                             modules[name] = importlib.import_module(
                                 alias.name if alias.asname else name
                             )
                 if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
-                    "shadowspill"
+                    "localmotion"
                 ):
                     module = importlib.import_module(node.module)
                     for alias in node.names:
@@ -519,7 +519,7 @@ def test_diagnostic_and_serialization_guides_cover_runtime_schemas() -> None:
     serialization = (DOCS / "python" / "advanced" / "planning-json.md").read_text()
     for required in (
         "## Program format",
-        "## ShadowSpillPlanningProblem format",
+        "## LocalMotionPlanningProblem format",
         "## AnnotatedProgramPlan format",
         "## Loading and validation",
         artifact_schema("program"),
@@ -535,7 +535,7 @@ def test_diagnostic_and_serialization_guides_cover_runtime_schemas() -> None:
 def test_current_contract_docs_avoid_historical_version_language() -> None:
     forbidden = re.compile(
         r"\b(?:initial release|initial provider|legacy|previous version|"
-        r"former implementation|ShadowSpill v[0-9]+)\b",
+        r"former implementation|LocalMotion v[0-9]+)\b",
         re.IGNORECASE,
     )
     violations = {
@@ -563,7 +563,7 @@ def test_current_contract_docs_are_backend_and_topology_neutral() -> None:
         )
         for path in _normative_markdown_files()
         if not path.is_relative_to(
-            ROOT / "packages/workloads/src/shadowspill_workloads"
+            ROOT / "packages/workloads/src/localmotion_workloads"
         )
         and not path.is_relative_to(ROOT / "packages/workloads/tests/workload_tests")
         and not path.is_relative_to(DOCS / "integrations")
@@ -575,7 +575,7 @@ def test_current_contract_docs_are_backend_and_topology_neutral() -> None:
             ROOT / "tools/stage_traces/README.md",
             ROOT / "tools/planning/corpus/README.md",
             ROOT / "tools/measure_plan/README.md",
-            ROOT / "packages/engine/src/shadowspill/orchestration/README.md",
+            ROOT / "packages/engine/src/localmotion/orchestration/README.md",
         }
     }
     violations = {path: values for path, values in violations.items() if values}
@@ -619,7 +619,7 @@ def test_every_step_diagnostics_field_is_described_in_its_guide() -> None:
     every field of every record, not only the timings.
     """
 
-    source = (ROOT / "packages/engine/src/shadowspill/diagnostics/step.py").read_text()
+    source = (ROOT / "packages/engine/src/localmotion/diagnostics/step.py").read_text()
     guide = (ROOT / "docs/python/advanced/step-diagnostics.md").read_text()
     undocumented: dict[str, list[str]] = {}
     for node in ast.walk(ast.parse(source)):
@@ -646,7 +646,7 @@ def test_step_diagnostics_names_instants_and_durations_apart() -> None:
     finished, reached, queued -- has to carry the instant suffix.
     """
 
-    source = (ROOT / "packages/engine/src/shadowspill/diagnostics/step.py").read_text()
+    source = (ROOT / "packages/engine/src/localmotion/diagnostics/step.py").read_text()
     moments = (
         "started",
         "finished",
@@ -682,11 +682,11 @@ def test_step_diagnostics_names_instants_and_durations_apart() -> None:
 def test_search_diagnostic_fields_are_described_in_the_reference() -> None:
     """Document the inspectable search records used by the current Plan."""
     modules = (
-        "packages/engine/src/shadowspill/planning/memory_search/diagnostics/plan_summary.py",
-        "packages/engine/src/shadowspill/planning/memory_search/diagnostics/summary.py",
-        "packages/engine/src/shadowspill/planning/memory_search/diagnostics/resolved_programs.py",
-        "packages/engine/src/shadowspill/planning/memory_search/diagnostics/candidates.py",
-        "packages/engine/src/shadowspill/planning/memory_search/diagnostics/counters.py",
+        "packages/engine/src/localmotion/planning/memory_search/diagnostics/plan_summary.py",
+        "packages/engine/src/localmotion/planning/memory_search/diagnostics/summary.py",
+        "packages/engine/src/localmotion/planning/memory_search/diagnostics/resolved_programs.py",
+        "packages/engine/src/localmotion/planning/memory_search/diagnostics/candidates.py",
+        "packages/engine/src/localmotion/planning/memory_search/diagnostics/counters.py",
     )
     reference = (ROOT / "docs/python/advanced/plan-report-fields.md").read_text()
     undocumented: dict[str, list[str]] = {}
@@ -711,11 +711,11 @@ def test_search_diagnostic_fields_are_described_in_the_reference() -> None:
 #: drawing that enumerates packages is also checked for completeness; the
 #: others say in their own text that they stop at one level.
 _DOCUMENTED_TREES = (
-    ("docs/development/repository.md", "shadowspill/", ".", False),
+    ("docs/development/repository.md", "localmotion/", ".", False),
     (
         "docs/development/repository.md",
-        "packages/engine/src/shadowspill/",
-        "packages/engine/src/shadowspill",
+        "packages/engine/src/localmotion/",
+        "packages/engine/src/localmotion",
         True,
     ),
     ("docs/development/repository.md", "tests/", "tests", False),

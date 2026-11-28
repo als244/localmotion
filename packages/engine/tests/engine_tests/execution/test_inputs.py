@@ -7,9 +7,9 @@ import pytest
 import torch
 from torch.utils._pytree import treespec_dumps
 
-from shadowspill.artifacts._values import freeze
-from shadowspill.execution.inputs import stage_inputs
-from shadowspill.pytorch.guards import capture_input_signature
+from localmotion.artifacts._values import freeze
+from localmotion.execution.inputs import stage_inputs
+from localmotion.pytorch.guards import capture_input_signature
 
 
 def test_only_consumed_nonempty_inputs_are_staged_but_all_inputs_are_guarded():

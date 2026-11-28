@@ -13,20 +13,20 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_initial,
     training_chain_program,
 )
-from shadowspill.diagnostics.pressurefit_trace import read_manifest
-from shadowspill.ir import (
+from localmotion.diagnostics.pressurefit_trace import read_manifest
+from localmotion.ir import (
     MemoryLocation,
     ObjectRole,
     ObjectSpec,
     Persistence,
     ResidencySpec,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit.tracing import (
+from localmotion.planning.memory_search.algorithms.pressurefit.tracing import (
     record_plan_trace,
 )
 from tools.pressurefit_trace.collect.budgets import execution_budget

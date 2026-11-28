@@ -1,6 +1,6 @@
 # MLOps integration
 
-`shadowspill_workloads.integrations.mlops` translates standalone `mlops.operator_metadata`
+`localmotion_workloads.integrations.mlops` translates standalone `mlops.operator_metadata`
 records into build options. It runs during configuration, performs no tensor
 computation and does not initialize CUDA. MLOps owns the operator semantics;
 this repository owns their translation and compiler integration tests.
@@ -28,7 +28,7 @@ chunk policy, and pass destination/preparation options to the builder:
 
 ```python
 import torch
-from shadowspill_workloads.integrations.mlops import (
+from localmotion_workloads.integrations.mlops import (
     operator_chunk_rules,
     operator_preparations,
     sonicmoe_chunk_rules,
@@ -103,8 +103,8 @@ The helper supplies readonly/layout declarations; its rules select actual
 transformations. For example:
 
 ```python
-from shadowspill_workloads.integrations.mlops import fla_execution_lifetimes
-from shadowspill.pytorch import LifetimeRule
+from localmotion_workloads.integrations.mlops import fla_execution_lifetimes
+from localmotion.pytorch import LifetimeRule
 
 lifetimes = fla_execution_lifetimes(rules=(
     LifetimeRule("aten.slice.Tensor", compact=True),
@@ -129,7 +129,7 @@ of chunk size, retention and gradient destination choices.
 
 Build packages selected BF16 Sonic/Quack kernels and configurations during
 normal task finalization, excluding autotuner candidates. Provider factories
-own cache formats, source checks, launchers and binary validation. ShadowSpill
+own cache formats, source checks, launchers and binary validation. LocalMotion
 stores their opaque manifests and uses the generic
 [preparation lifecycle](../python/advanced/operator-preparation.md).
 

@@ -13,18 +13,18 @@ import torch
 from engine_tests.checkpoint.test_conversion import WEIGHT, HostRank
 from engine_tests.checkpoint.test_weights_load import HostExecutor, family
 from engine_tests.training.test_worker_startup import prepared_worker
-from shadowspill.checkpoint import write_weights
-from shadowspill.checkpoint.identity import state_identity
-from shadowspill.training.components import InitializationRuntime, ModelInitialization
-from shadowspill.training.worker import runtime as module
-from shadowspill.training.worker.channel import read_message, write_message
-from shadowspill.training.worker.checkpoint_records import RankRestore, RankWeights
-from shadowspill.training.worker.protocol import CODEC, WorkerBoot, WorkerLaunch
-from shadowspill.training.worker.runtime import PreparedWorker
-from shadowspill.training.worker.weights_reader import initialize_weights, validate_rank
-from shadowspill_client import Weights
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.checkpoints import (
+from localmotion.checkpoint import write_weights
+from localmotion.checkpoint.identity import state_identity
+from localmotion.training.components import InitializationRuntime, ModelInitialization
+from localmotion.training.worker import runtime as module
+from localmotion.training.worker.channel import read_message, write_message
+from localmotion.training.worker.checkpoint_records import RankRestore, RankWeights
+from localmotion.training.worker.protocol import CODEC, WorkerBoot, WorkerLaunch
+from localmotion.training.worker.runtime import PreparedWorker
+from localmotion.training.worker.weights_reader import initialize_weights, validate_rank
+from localmotion_client import Weights
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.checkpoints import (
     CHECKPOINT_MEDIA_TYPE,
     RANK_MEDIA_TYPE,
     WEIGHTS_MEDIA_TYPE,
@@ -32,8 +32,8 @@ from shadowspill_client.protocol.checkpoints import (
     SavedRank,
     SaveInfo,
 )
-from shadowspill_client.protocol.frozen import FrozenBase
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.frozen import FrozenBase
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def source(tmp_path, *, partial=False, weights="master"):
@@ -69,7 +69,7 @@ def source(tmp_path, *, partial=False, weights="master"):
         frozen_state_id=None if base is None else base.identity,
         kind="weights",
     )
-    path = tmp_path / "rank.ssp"
+    path = tmp_path / "rank.lmp"
     with path.open("wb") as stream:
         write_weights(
             HostRank(state, initialize=True),
@@ -325,7 +325,7 @@ def test_worker_open_uses_fresh_randomness_and_preserves_full_export_provenance(
         executor.device = torch.device("cpu")
         executor.spill_capacity_bytes = worker.startup.spill_bytes
         monkeypatch.setattr(
-            "shadowspill.execution.executor.Executor",
+            "localmotion.execution.executor.Executor",
             lambda *a, executor=executor, **kw: nullcontext(executor),
         )
         with worker.open(

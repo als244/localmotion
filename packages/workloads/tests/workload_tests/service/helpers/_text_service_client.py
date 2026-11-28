@@ -14,7 +14,7 @@ from time import monotonic
 
 import numpy as np
 
-from shadowspill_client import (
+from localmotion_client import (
     SSH,
     BatchConfig,
     BuildCandidates,
@@ -30,15 +30,15 @@ from shadowspill_client import (
     ServiceClient,
     Weights,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.payload_io import read_payload
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.payload_io import read_payload
 
 
 def exported(
     training, trained, initial, *, separate_masters=True, parameter_dtypes=None
 ):
     handle = training.export_weights().result(120)
-    with TemporaryDirectory(prefix="shadowspill-llama-weights-") as directory:
+    with TemporaryDirectory(prefix="localmotion-llama-weights-") as directory:
         root = handle.download(Path(directory) / "weights").result(60)
         return read_weights(
             root,
@@ -59,7 +59,7 @@ def read_weights(
     than assuming every rank contains a complete contiguous parameter.
     """
     manifests = []
-    for path in sorted((root / "ranks").glob("rank-*.ssp")):
+    for path in sorted((root / "ranks").glob("rank-*.lmp")):
         with tarfile.open(path) as archive:
             manifest = json.loads(archive.extractfile("manifest.json").read())
             arrays = {}
@@ -160,8 +160,8 @@ def logprobs(training, records, budget, output_name="logprobs"):
     result = training.forward(values, outputs="logprobs").result(120)
     assert result.loss is None
     handle = result.outputs[output_name]
-    with TemporaryDirectory(prefix="shadowspill-llama-logprobs-") as directory:
-        path = handle.download(Path(directory) / "output.ssp").result(60)
+    with TemporaryDirectory(prefix="localmotion-llama-logprobs-") as directory:
+        path = handle.download(Path(directory) / "output.lmp").result(60)
         with (
             path.open("rb") as stream,
             read_payload(stream, handle.reference, budget) as decoded,
@@ -498,8 +498,8 @@ def main():
             if name.split(".")[0] in {
                 "torch",
                 "triton",
-                "shadowspill",
-                "shadowspill_workloads",
+                "localmotion",
+                "localmotion_workloads",
                 "mlops",
             }:
                 raise AssertionError("framework or engine import in client: " + name)

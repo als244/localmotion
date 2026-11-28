@@ -7,9 +7,9 @@ import pytest
 import torch
 
 from engine_tests.build.test_training import Network, objective
-from shadowspill import Profiles, Program, build_step, measure_program
-from shadowspill.profiling.session import MeasurementSession
-from shadowspill.runtime.bootstrap import installed_runtime
+from localmotion import Profiles, Program, build_step, measure_program
+from localmotion.profiling.session import MeasurementSession
+from localmotion.runtime.bootstrap import installed_runtime
 
 
 @pytest.mark.cuda
@@ -29,8 +29,8 @@ def test_pair_inputs_are_released_between_measurements_and_on_failure(
         example_kwargs={"labels": torch.empty(4, 8)},
         num_examples=2,
     )
-    program.save(tmp_path / "program.ssp")
-    program = Program.load(tmp_path / "program.ssp")
+    program.save(tmp_path / "program.lmp")
+    program = Program.load(tmp_path / "program.lmp")
     references, completed = [], []
     pair, measure = MeasurementSession.pair, MeasurementSession.measure
     failing_key = None
@@ -63,9 +63,9 @@ def test_pair_inputs_are_released_between_measurements_and_on_failure(
         assert len(set(completed)) > 1
         assert installed_runtime() is None
         assert torch.cuda.memory.get_allocator_backend() == "native"
-        profiles.save(tmp_path / f"profiles-{attempt}.ssp")
+        profiles.save(tmp_path / f"profiles-{attempt}.lmp")
         assert (
-            Profiles.load(tmp_path / f"profiles-{attempt}.ssp").to_dict()
+            Profiles.load(tmp_path / f"profiles-{attempt}.lmp").to_dict()
             == profiles.to_dict()
         )
 

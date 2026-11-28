@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from dataclasses import asdict
 
-from shadowspill.planning.serialization import _simulation_result_from_value
-from shadowspill.simulator.indexing import (
+from localmotion.planning.serialization import _simulation_result_from_value
+from localmotion.simulator.indexing import (
     IntervalArrays,
     index_simulation_template,
     interval_arrays_from_result,

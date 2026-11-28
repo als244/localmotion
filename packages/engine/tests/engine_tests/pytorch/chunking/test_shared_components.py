@@ -8,15 +8,15 @@ from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_composition import executable
 from engine_tests.pytorch.representation_fixtures import ScaledWeight
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
-from shadowspill.pytorch.chunking.inputs import resolve_input_axes
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.pytorch.chunking.transform import chunk_artifact
-from shadowspill.pytorch.partition import IsolateOperations
-from shadowspill.pytorch.representations import tensor_components
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
+from localmotion.pytorch.chunking.inputs import resolve_input_axes
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.chunking.transform import chunk_artifact
+from localmotion.pytorch.partition import IsolateOperations
+from localmotion.pytorch.representations import tensor_components
 
 
 class Tokens:

@@ -1,13 +1,13 @@
 """Portable phase records preserve the existing engine's option meanings."""
 
-from shadowspill.artifacts._values import encoded
-from shadowspill.parallelism import Parallelism
-from shadowspill.planning.memory_search import SearchOptions
-from shadowspill.task.profiling import ProfilingOptions
-from shadowspill_client import PlanningOptions
-from shadowspill_client import ProfilingOptions as PortableProfilingOptions
-from shadowspill_client.protocol.codec import encode
-from shadowspill_client.protocol.requests import OperationRequest, RequestIdentity
+from localmotion.artifacts._values import encoded
+from localmotion.parallelism import Parallelism
+from localmotion.planning.memory_search import SearchOptions
+from localmotion.task.profiling import ProfilingOptions
+from localmotion_client import PlanningOptions
+from localmotion_client import ProfilingOptions as PortableProfilingOptions
+from localmotion_client.protocol.codec import encode
+from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
 
 
 def test_portable_profiling_defaults_decode_to_exact_existing_policy():

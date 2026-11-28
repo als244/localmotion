@@ -21,7 +21,7 @@ contain workload names, model-specific rules, or experiment paths. Everything
 runs on the CPU; no profiling or training run is needed. NumPy and Matplotlib
 are project dependencies. MP4 rendering additionally requires `ffmpeg`.
 
-Run from a development checkout with the `shadowspill` environment active:
+Run from a development checkout with the `localmotion` environment active:
 
 ```sh
 python -m tools.pressurefit_trace.video.plan --help
@@ -35,7 +35,7 @@ logs are ignored by git; the source and this guide are tracked.
 
 ## Inputs and first render
 
-Save `shadowspill.planning.memory_search.plan_program(...).to_json()` to obtain an annotated
+Save `localmotion.planning.memory_search.plan_program(...).to_json()` to obtain an annotated
 plan, or use the `program_XXXX.plan.json` produced by
 [`tools.pressurefit_trace plan`](../../README.md). A cut trace
 alone does not contain physical allocations or transfer intervals.

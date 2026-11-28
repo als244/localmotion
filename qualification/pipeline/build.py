@@ -5,8 +5,8 @@ from typing import Any
 
 import torch
 
-from shadowspill import build_step
-from shadowspill_workloads.providers import operator_preparations
+from localmotion import build_step
+from localmotion_workloads.providers import operator_preparations
 from tools.planning.cases.full_model import LEARNING_RATE
 
 
@@ -51,7 +51,7 @@ def build_case(
         operator_preparation=operator_preparations(implementation, dtypes.model_dtype),
         **dtypes.plan_arguments(),
     )
-    program.save(directory / "program.ssp")
+    program.save(directory / "program.lmp")
     print(
         f"built {len(program.tasks)} tasks; "
         f"{len(program.task_definitions)} unique forms",

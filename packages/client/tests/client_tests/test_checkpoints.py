@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client.protocol.checkpoints import (
+from localmotion_client.protocol.checkpoints import (
     CHECKPOINT_MEDIA_TYPE,
     RANK_MEDIA_TYPE,
     CheckpointConversion,
@@ -12,8 +12,8 @@ from shadowspill_client.protocol.checkpoints import (
     SavedRank,
     SaveInfo,
 )
-from shadowspill_client.protocol.codec import ProtocolError, decode, encode
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.codec import ProtocolError, decode, encode
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def manifest():
@@ -130,10 +130,10 @@ def test_metadata_keeps_common_wire_bounds():
 
 
 def test_save_settings_are_owned_and_have_an_intentional_result_reference():
-    from shadowspill_client.protocol.checkpoint_settings import SaveSettings
-    from shadowspill_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
-    from shadowspill_client.protocol.requests import OperationRequest, RequestIdentity
-    from shadowspill_client.protocol.results import OperationResult
+    from localmotion_client.protocol.checkpoint_settings import SaveSettings
+    from localmotion_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
+    from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
+    from localmotion_client.protocol.results import OperationResult
 
     metadata = {"cursor": [1, 2]}
     settings = SaveSettings(name="latest", metadata=metadata, weights="compute")
@@ -157,9 +157,9 @@ def test_save_settings_are_owned_and_have_an_intentional_result_reference():
 
 
 def test_restore_records_pin_reference_separately_from_submitted_name():
-    from shadowspill_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
-    from shadowspill_client.protocol.requests import OperationRequest, RequestIdentity
-    from shadowspill_client.protocol.results import Acceptance, OperationResult
+    from localmotion_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
+    from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
+    from localmotion_client.protocol.results import Acceptance, OperationResult
 
     identity = RequestIdentity("load", "run", 2, "writer", 1, "server")
     command = OperationRequest(identity, "restore", restore="latest")

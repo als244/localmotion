@@ -6,9 +6,9 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.graph_pairs.serialization import CachedAotGraphPair
+from localmotion.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.graph_pairs.serialization import CachedAotGraphPair
 
 ATTENTION = (RetentionRule("mlops.flash_attention_builtin_aten_fwd.default", "retain"),)
 POLICIES = (

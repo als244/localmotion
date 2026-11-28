@@ -6,7 +6,7 @@ range-assignment tree names the latest lease to have owned each address, and
 every lease it names across a successor's range is a predecessor of that
 successor; the predecessor's retirement must precede the successor's
 acquisition in operation order and must publish a completion dependency.
-This is the algorithm `shadowspill_recover_layout_reuse` implements, written
+This is the algorithm `localmotion_recover_layout_reuse` implements, written
 for reading rather than speed: it is the oracle the compiled recovery is
 differentially tested against.
 
@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-#: Operation boundaries, as `ShadowSpillAdmissionBoundaryKind` numbers them.
+#: Operation boundaries, as `LocalMotionAdmissionBoundaryKind` numbers them.
 INITIAL_BOUNDARY = 0
 ACTION_BOUNDARIES = frozenset({3, 4})
 
@@ -67,7 +67,7 @@ class Reuse:
 
 class LayoutRefused(ValueError):
     """The layout is not safe to run; `kind` says why, as the library's
-    `ShadowSpillLayoutReuseRefusal` numbers it."""
+    `LocalMotionLayoutReuseRefusal` numbers it."""
 
     def __init__(self, kind: int, predecessor: int, successor: int, message: str):
         super().__init__(message)

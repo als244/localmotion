@@ -1,8 +1,8 @@
 from dataclasses import replace
 
-from shadowspill.planning.workspace import transient_output_workspace
-from shadowspill.task.allocations.events import TaskAllocationEvent as Event
-from shadowspill.task.allocations.events import TaskAllocationOperation as Op
+from localmotion.planning.workspace import transient_output_workspace
+from localmotion.task.allocations.events import TaskAllocationEvent as Event
+from localmotion.task.allocations.events import TaskAllocationOperation as Op
 
 from ._example import profiled
 
@@ -50,7 +50,7 @@ def test_observed_lifetimes_do_not_double_count_peak_workspace():
 
 
 def test_repeated_task_costs_keep_distinct_output_selections(monkeypatch):
-    from shadowspill.planning import workspace
+    from localmotion.planning import workspace
 
     source = profiled()
     begin, update, end = source.program.tasks

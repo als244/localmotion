@@ -8,7 +8,7 @@ from torch import nn
 
 from engine_tests.execution._oracle import optimizer_values
 from engine_tests.execution.helpers import run_worker, save_plan
-from shadowspill import build_forward, build_step
+from localmotion import build_forward, build_step
 
 
 class Network(nn.Module):

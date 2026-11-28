@@ -8,20 +8,20 @@ import pytest
 import torch
 
 from engine_tests.fixtures.component_operations import components, example, records
-from shadowspill.parallelism import GroupRef, InputFieldPlacement, InputPlacement
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.preparation.capture.binding import control_tensors
-from shadowspill.training.preparation.capture.operation_build import (
+from localmotion.parallelism import GroupRef, InputFieldPlacement, InputPlacement
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.preparation.capture.binding import control_tensors
+from localmotion.training.preparation.capture.operation_build import (
     build_operation,
 )
-from shadowspill.training.preparation.configuration.operations import (
+from localmotion.training.preparation.configuration.operations import (
     OperationContract,
     resolve_operations,
 )
-from shadowspill_client import Operation
-from shadowspill_client.inputs.validation import combined_schema
-from shadowspill_client.protocol.controls import ControlSchema, ScalarControl
-from shadowspill_client.protocol.operations import OperationKey
+from localmotion_client import Operation
+from localmotion_client.inputs.validation import combined_schema
+from localmotion_client.protocol.controls import ControlSchema, ScalarControl
+from localmotion_client.protocol.operations import OperationKey
 
 
 def test_operation_order_modes_defaults_and_optimizer_dependency():
@@ -214,11 +214,11 @@ def test_operation_builder_rejects_binding_overrides_before_gpu_access():
 def test_operation_inspection_imports_no_framework_or_catalog():
     script = """
 import sys
-for name in ('torch', 'triton', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'localmotion_workloads'):
     sys.modules[name] = None
 from engine_tests.fixtures.component_operations import components
-from shadowspill.training.preparation.configuration.operations import resolve_operations
-from shadowspill.training.preparation.capture.operation_build import build_operation
+from localmotion.training.preparation.configuration.operations import resolve_operations
+from localmotion.training.preparation.capture.operation_build import build_operation
 model, objective, optimizer = components()
 assert resolve_operations(objective, None, optimizer=True)[0].outputs == 'metrics'
 """

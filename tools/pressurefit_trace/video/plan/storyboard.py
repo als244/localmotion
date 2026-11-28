@@ -383,7 +383,7 @@ def _finish_story(mode, timing, scenes):
         scene["video_start_seconds"] = elapsed
         elapsed += scene["seconds"]
     return {
-        "schema": "shadowspill.plan_video.storyboard/v1",
+        "schema": "localmotion.plan_video.storyboard/v1",
         "mode": mode,
         "timing": asdict(timing),
         "seconds": elapsed,

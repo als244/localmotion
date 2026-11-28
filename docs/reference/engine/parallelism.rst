@@ -1,8 +1,8 @@
 Parallelism
 ===========
 
-`Parallelism.to_dict <shadowspill.Parallelism.to_dict>` and
-`Parallelism.from_dict <shadowspill.Parallelism.from_dict>` use the plain
+`Parallelism.to_dict <localmotion.Parallelism.to_dict>` and
+`Parallelism.from_dict <localmotion.Parallelism.from_dict>` use the plain
 form a client passes as a run's ``parallelism`` setting, which
 :ref:`the parallelism declaration <parallelism-declaration>` describes.
 
@@ -13,18 +13,18 @@ that hold copies of a parameter, never averaged: each rank's objective returns
 its share of the whole update, such as its loss sum divided by the update's
 global count.
 
-.. autoclass:: shadowspill.Parallelism
+.. autoclass:: localmotion.Parallelism
 
-.. autoclass:: shadowspill.Replicated
+.. autoclass:: localmotion.Replicated
 
-.. autoclass:: shadowspill.Sharded
+.. autoclass:: localmotion.Sharded
 
-.. autoclass:: shadowspill.ParameterStorage
+.. autoclass:: localmotion.ParameterStorage
 
-.. autoclass:: shadowspill.GroupRef
+.. autoclass:: localmotion.GroupRef
 
-.. autoclass:: shadowspill.parallelism.InputPlacement
+.. autoclass:: localmotion.parallelism.InputPlacement
 
-.. autoclass:: shadowspill.parallelism.InputFieldPlacement
+.. autoclass:: localmotion.parallelism.InputFieldPlacement
 
-.. autoclass:: shadowspill.parallelism.OutputPlacement
+.. autoclass:: localmotion.parallelism.OutputPlacement

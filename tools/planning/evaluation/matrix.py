@@ -1,4 +1,4 @@
-"""Stable point identities for one ShadowSpillProgram and planner-frontier grid."""
+"""Stable point identities for one LocalMotionProgram and planner-frontier grid."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ import hashlib
 import json
 from dataclasses import dataclass
 
-from shadowspill.planning.memory_search.program import (
-    ShadowSpillPlanningProblem,
+from localmotion.planning.memory_search.program import (
+    LocalMotionPlanningProblem,
     TransferBandwidths,
 )
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 
 from .config import BandwidthScale, FrontierGrid, TransferBandwidthBaseline
 
@@ -40,7 +40,7 @@ def _budget_label(value: int) -> str:
 
 @dataclass(frozen=True, slots=True)
 class FrontierPointRequest:
-    """One exact ShadowSpillProgram, budget, and calibrated-transfer planner input."""
+    """One exact LocalMotionProgram, budget, and calibrated-transfer planner input."""
 
     axes: FrontierAxes
     program_digest: str
@@ -128,7 +128,7 @@ def expand_grid_axes(grids: tuple[FrontierGrid, ...]) -> tuple[FrontierAxes, ...
 
 
 def expand_frontier_points(
-    program: ShadowSpillPlanningProblem,
+    program: LocalMotionPlanningProblem,
     grids: tuple[FrontierGrid, ...],
     *,
     transfer_baseline: TransferBandwidthBaseline,

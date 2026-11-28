@@ -5,9 +5,9 @@ The framework-neutral program a frontend lowers a model into, and the
 schedules planned for it. Nothing here imports a framework, so a saved program
 can be planned, simulated and admitted with no model and no device.
 
-- A `ShadowSpillProgram` holds the objects (`ObjectSpec`), the storage they
+- A `LocalMotionProgram` holds the objects (`ObjectSpec`), the storage they
   occupy (`AliasGroupSpec`), the tasks that read and write them (`TaskSpec`,
-  costed by `~shadowspill.ir.TaskProfile`), and the alternative task sequences
+  costed by `~localmotion.ir.TaskProfile`), and the alternative task sequences
   planning chooses between (`TaskAlternativeGroup`).
 - A `MemorySchedule` says where each storage starts, which `MemoryAction`
   moves it at each task boundary, and where it ends; an `ExecutionPlan` binds
@@ -16,76 +16,76 @@ can be planned, simulated and admitted with no model and no device.
   a value into arrays once, for a caller that plans or simulates it
   repeatedly.
 
-.. autoclass:: shadowspill.ir.ShadowSpillProgram
+.. autoclass:: localmotion.ir.LocalMotionProgram
 
-.. autoclass:: shadowspill.ir.DeviceSpec
+.. autoclass:: localmotion.ir.DeviceSpec
 
-.. autoclass:: shadowspill.ir.ObjectSpec
+.. autoclass:: localmotion.ir.ObjectSpec
 
-.. autoclass:: shadowspill.ir.ObjectRole
+.. autoclass:: localmotion.ir.ObjectRole
 
-.. autoclass:: shadowspill.ir.Persistence
+.. autoclass:: localmotion.ir.Persistence
 
-.. autoclass:: shadowspill.ir.AliasGroupSpec
+.. autoclass:: localmotion.ir.AliasGroupSpec
 
-.. autoclass:: shadowspill.ir.MutationSpec
+.. autoclass:: localmotion.ir.MutationSpec
 
-.. autoclass:: shadowspill.ir.TransferSpec
+.. autoclass:: localmotion.ir.TransferSpec
 
-.. autoclass:: shadowspill.ir.TransferPhase
+.. autoclass:: localmotion.ir.TransferPhase
 
-.. autoclass:: shadowspill.ir.SharedResidencyPolicy
+.. autoclass:: localmotion.ir.SharedResidencyPolicy
 
-.. autoclass:: shadowspill.ir.ResourceSpec
+.. autoclass:: localmotion.ir.ResourceSpec
 
-.. autoclass:: shadowspill.ir.ResourceKind
+.. autoclass:: localmotion.ir.ResourceKind
 
-.. autoclass:: shadowspill.ir.TaskSpec
+.. autoclass:: localmotion.ir.TaskSpec
 
-.. autoclass:: shadowspill.ir.TaskProfile
+.. autoclass:: localmotion.ir.TaskProfile
 
-.. autoclass:: shadowspill.ir.TaskResourcePhase
+.. autoclass:: localmotion.ir.TaskResourcePhase
 
-.. autoclass:: shadowspill.ir.TaskOverlapCost
+.. autoclass:: localmotion.ir.TaskOverlapCost
 
-.. autoclass:: shadowspill.ir.TaskAlternativeGroup
+.. autoclass:: localmotion.ir.TaskAlternativeGroup
 
-.. autoclass:: shadowspill.ir.TaskAlternativeOption
+.. autoclass:: localmotion.ir.TaskAlternativeOption
 
-.. autoclass:: shadowspill.ir.TaskAlternativeChoice
+.. autoclass:: localmotion.ir.TaskAlternativeChoice
 
-.. autoclass:: shadowspill.ir.MemorySchedule
+.. autoclass:: localmotion.ir.MemorySchedule
 
-.. autoclass:: shadowspill.ir.MemoryAction
+.. autoclass:: localmotion.ir.MemoryAction
 
-.. autoclass:: shadowspill.ir.MemoryActionKind
+.. autoclass:: localmotion.ir.MemoryActionKind
 
-.. autoclass:: shadowspill.ir.MemoryLocation
+.. autoclass:: localmotion.ir.MemoryLocation
 
-.. autoclass:: shadowspill.ir.ResidencySpec
+.. autoclass:: localmotion.ir.ResidencySpec
 
-.. autoclass:: shadowspill.ir.ExecutionPlan
+.. autoclass:: localmotion.ir.ExecutionPlan
 
-.. autoclass:: shadowspill.ir.EntrypointSpec
+.. autoclass:: localmotion.ir.EntrypointSpec
 
-.. autoclass:: shadowspill.ir.PhysicalAdmission
+.. autoclass:: localmotion.ir.PhysicalAdmission
 
-.. autoclass:: shadowspill.ir.PlanPrediction
+.. autoclass:: localmotion.ir.PlanPrediction
 
-.. autofunction:: shadowspill.ir.shared_residency_footprint
+.. autofunction:: localmotion.ir.shared_residency_footprint
 
-.. autoclass:: shadowspill.ir.SharedResidencyFootprint
+.. autoclass:: localmotion.ir.SharedResidencyFootprint
 
-.. autofunction:: shadowspill.ir.index_program
+.. autofunction:: localmotion.ir.index_program
 
-.. autoclass:: shadowspill.ir.IndexedProgram
+.. autoclass:: localmotion.ir.IndexedProgram
 
-.. autofunction:: shadowspill.ir.index_memory_schedule
+.. autofunction:: localmotion.ir.index_memory_schedule
 
-.. autoclass:: shadowspill.ir.IndexedMemorySchedule
+.. autoclass:: localmotion.ir.IndexedMemorySchedule
 
-.. autofunction:: shadowspill.ir.index_execution_plan
+.. autofunction:: localmotion.ir.index_execution_plan
 
-.. autoclass:: shadowspill.ir.IndexedExecutionPlan
+.. autoclass:: localmotion.ir.IndexedExecutionPlan
 
-.. autoexception:: shadowspill.ir.ValidationError
+.. autoexception:: localmotion.ir.ValidationError

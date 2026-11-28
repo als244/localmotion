@@ -34,7 +34,7 @@ produced it:
 | `collectives` | GPU collective issue/start/finish times, group membership, per-rank input/output bytes, and task or transfer links. |
 
 `StepDiagnostics.as_dict()` renders these seven under
-`shadowspill.step_diagnostics/v1`; see [Exporting diagnostics](#exporting-diagnostics).
+`localmotion.step_diagnostics/v1`; see [Exporting diagnostics](#exporting-diagnostics).
 
 The sections below follow that shape, one per view, and each names every
 field the view carries:
@@ -335,7 +335,7 @@ for lane, records in (
 | `direction`, `transfers`, `bytes` | The lane and its scheduled traffic. |
 | `simulated_busy_seconds` | Lane time the simulator priced for these transfers. |
 | `measured_transfers`, `lane_busy_seconds` | How many transfers carry a stream interval, and the lane time those intervals add up to. |
-| `effective_bandwidth_bytes_per_second` | Host payload bytes over the full measured lane time. For sharded transfers this includes collective time, so it is not host-copy bandwidth. Use the per-operation summary of `shadowspill.diagnostics.transfer_phases.transfer_phase_data` to compare copy and collective rates separately. `None` when nothing was measured. |
+| `effective_bandwidth_bytes_per_second` | Host payload bytes over the full measured lane time. For sharded transfers this includes collective time, so it is not host-copy bandwidth. Use the per-operation summary of `localmotion.diagnostics.transfer_phases.transfer_phase_data` to compare copy and collective rates separately. `None` when nothing was measured. |
 | `largest_start_delta_seconds`, `largest_start_delta_transfer_id` | The signed start delta furthest from zero on the lane, and the transfer that reached it: where the lane had drifted furthest from the simulation. |
 | `lane_statistics` | What the lane itself counted, over its whole life. Below. |
 
@@ -368,7 +368,7 @@ Two things make it a different question rather than a second opinion:
 something else and returns never observes the completion instant, so it reports
 no duration rather than a zero that reads as "instant"; a lane that can observe
 it may still record only while a trace is running, which is what
-`shadowspill_lane_trace_active()` lets it ask. **Read `timed` before reading a
+`localmotion_lane_trace_active()` lets it ask. **Read `timed` before reading a
 duration**, and read `None` as "not measured", never as "fast".
 
 The counters above are always present, because every lane keeps them in the
@@ -430,7 +430,7 @@ step end is not a healthy steady state.
 | `events` | Raw bounded runtime-event records, including the transfer events the lanes were built from. |
 
 Trace storage is preallocated and bounded, and each executor sizes it from its
-plan (`shadowspill.runtime.plan.tracing.trace_capacities`). Most of a step's records
+plan (`localmotion.runtime.plan.tracing.trace_capacities`). Most of a step's records
 are certain -- the session opens and closes, each task is entered and left,
 each action is queued, each copy reserves its destination, is dispatched and
 completes -- and the rest are bounded from the plan: a task waits at most once
@@ -491,7 +491,7 @@ holds one record per timed copy.
 ## Exporting diagnostics
 
 `StepDiagnostics.as_dict()` returns a JSON-friendly value with schema
-`shadowspill.step_diagnostics/v1` and the seven views above:
+`localmotion.step_diagnostics/v1` and the seven views above:
 
 ```python
 import json
@@ -511,10 +511,10 @@ constructor.
 `as_dict(events=False)` leaves out the two event ledgers, `runtime.events`
 and `allocator.events`, which grow with the step: a step of a hundred
 thousand tasks records millions of events. A step file keeps them beside
-itself instead. `shadowspill.diagnostics.step_file.write_step_diagnostics(path,
+itself instead. `localmotion.diagnostics.step_file.write_step_diagnostics(path,
 diagnostics)` writes that dictionary to `path` and the ledgers to
 `<name>.events.npz` next to it, one column per field as the runtime recorded
-it, under the schema `shadowspill.step_events/v1`; `read_step_events(path)`
+it, under the schema `localmotion.step_events/v1`; `read_step_events(path)`
 decodes them back into the `RuntimeTraceEvent` and `CapturedAllocationEvent`
 records the live trace produced.
 

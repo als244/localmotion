@@ -1,28 +1,28 @@
 /* The lease and use records a pool owns, reserved once. */
 #include "internal.h"
 
-static void free_unowned_lease_records(ShadowSpillMemoryLease *records) {
+static void free_unowned_lease_records(LocalMotionMemoryLease *records) {
     while (records != NULL) {
-        ShadowSpillMemoryLease *next = records->free_record_next;
+        LocalMotionMemoryLease *next = records->free_record_next;
         free(records);
         records = next;
     }
 }
 
-static void free_unowned_use_records(ShadowSpillLeaseUseRecord *records) {
+static void free_unowned_use_records(LocalMotionLeaseUseRecord *records) {
     while (records != NULL) {
-        ShadowSpillLeaseUseRecord *next = records->free_next;
+        LocalMotionLeaseUseRecord *next = records->free_next;
         free(records);
         records = next;
     }
 }
 
-ShadowSpillStatus shadowspill_memory_pool_reserve_lease_records(
-    ShadowSpillMemoryPool *pool,
+LocalMotionStatus localmotion_memory_pool_reserve_lease_records(
+    LocalMotionMemoryPool *pool,
     uint64_t minimum_free_records
 ) {
     if (pool == NULL || !pool->initialized || minimum_free_records == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&pool->lock);
     const uint64_t additional_leases = pool->lease_record_available <
@@ -35,20 +35,20 @@ ShadowSpillStatus shadowspill_memory_pool_reserve_lease_records(
         : 0U;
     if (additional_leases > UINT64_MAX - pool->lease_record_capacity) {
         pthread_mutex_unlock(&pool->lock);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     const uint64_t target_lease_capacity =
         pool->lease_record_capacity + additional_leases;
     if (target_lease_capacity > (UINT64_MAX - 2U) / 2U) {
         pthread_mutex_unlock(&pool->lock);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     const uint64_t target_range_capacity =
         2U * target_lease_capacity + 2U;
-    if (target_lease_capacity > SIZE_MAX / sizeof(ShadowSpillMemoryLease *) ||
-        target_range_capacity > SIZE_MAX / sizeof(ShadowSpillRange)) {
+    if (target_lease_capacity > SIZE_MAX / sizeof(LocalMotionMemoryLease *) ||
+        target_range_capacity > SIZE_MAX / sizeof(LocalMotionRange)) {
         pthread_mutex_unlock(&pool->lock);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     const int grow_frontier = pool->release_frontier_capacity <
         target_lease_capacity;
@@ -57,40 +57,40 @@ ShadowSpillStatus shadowspill_memory_pool_reserve_lease_records(
     if (additional_leases == 0U && additional_uses == 0U &&
         !grow_frontier && !grow_ranges) {
         pthread_mutex_unlock(&pool->lock);
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     pthread_mutex_unlock(&pool->lock);
 
-    ShadowSpillMemoryLease *created_leases = NULL;
+    LocalMotionMemoryLease *created_leases = NULL;
     uint64_t created_lease_count = 0U;
     while (created_lease_count < additional_leases) {
-        ShadowSpillMemoryLease *record = calloc(1U, sizeof(*record));
+        LocalMotionMemoryLease *record = calloc(1U, sizeof(*record));
         if (record == NULL) {
             free_unowned_lease_records(created_leases);
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
         record->free_record_next = created_leases;
         created_leases = record;
         ++created_lease_count;
     }
-    ShadowSpillLeaseUseRecord *created_uses = NULL;
+    LocalMotionLeaseUseRecord *created_uses = NULL;
     uint64_t created_use_count = 0U;
     while (created_use_count < additional_uses) {
-        ShadowSpillLeaseUseRecord *record = calloc(1U, sizeof(*record));
+        LocalMotionLeaseUseRecord *record = calloc(1U, sizeof(*record));
         if (record == NULL) {
             free_unowned_use_records(created_uses);
             free_unowned_lease_records(created_leases);
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
         record->free_next = created_uses;
         created_uses = record;
         ++created_use_count;
     }
 
-    ShadowSpillMemoryLease **frontier = grow_frontier
+    LocalMotionMemoryLease **frontier = grow_frontier
         ? calloc((size_t)target_lease_capacity, sizeof(*frontier))
         : NULL;
-    ShadowSpillRange *ranges = grow_ranges
+    LocalMotionRange *ranges = grow_ranges
         ? calloc((size_t)target_range_capacity, sizeof(*ranges))
         : NULL;
     if ((grow_frontier && frontier == NULL) ||
@@ -99,14 +99,14 @@ ShadowSpillStatus shadowspill_memory_pool_reserve_lease_records(
         free(frontier);
         free_unowned_use_records(created_uses);
         free_unowned_lease_records(created_leases);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
 
     pthread_mutex_lock(&pool->lock);
-    ShadowSpillMemoryLease **old_frontier = NULL;
-    ShadowSpillRange *old_ranges = NULL;
+    LocalMotionMemoryLease **old_frontier = NULL;
+    LocalMotionRange *old_ranges = NULL;
     while (created_leases != NULL) {
-        ShadowSpillMemoryLease *next = created_leases->free_record_next;
+        LocalMotionMemoryLease *next = created_leases->free_record_next;
         created_leases->metadata_owner = pool;
         atomic_init(&created_leases->references, 1U);
         created_leases->ownership_next = pool->owned_leases;
@@ -116,7 +116,7 @@ ShadowSpillStatus shadowspill_memory_pool_reserve_lease_records(
         created_leases = next;
     }
     while (created_uses != NULL) {
-        ShadowSpillLeaseUseRecord *next = created_uses->free_next;
+        LocalMotionLeaseUseRecord *next = created_uses->free_next;
         created_uses->ownership_next = pool->owned_use_records;
         pool->owned_use_records = created_uses;
         created_uses->free_next = pool->free_use_records;
@@ -140,16 +140,16 @@ ShadowSpillStatus shadowspill_memory_pool_reserve_lease_records(
     pthread_mutex_unlock(&pool->lock);
     free(old_ranges);
     free(old_frontier);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillLeaseUseRecord *shadowspill_memory_pool_acquire_use_record_locked(
-    ShadowSpillMemoryPool *pool
+LocalMotionLeaseUseRecord *localmotion_memory_pool_acquire_use_record_locked(
+    LocalMotionMemoryPool *pool
 ) {
     if (pool == NULL || !pool->initialized) {
         return NULL;
     }
-    ShadowSpillLeaseUseRecord *record = pool->free_use_records;
+    LocalMotionLeaseUseRecord *record = pool->free_use_records;
     if (record != NULL) {
         pool->free_use_records = record->free_next;
         record->free_next = NULL;
@@ -165,7 +165,7 @@ ShadowSpillLeaseUseRecord *shadowspill_memory_pool_acquire_use_record_locked(
         pool->owned_use_records = record;
         ++pool->use_record_capacity;
     }
-    ShadowSpillLeaseUseRecord *ownership_next = record->ownership_next;
+    LocalMotionLeaseUseRecord *ownership_next = record->ownership_next;
     memset(record, 0, sizeof(*record));
     record->ownership_next = ownership_next;
     ++pool->use_record_in_use;
@@ -175,22 +175,22 @@ ShadowSpillLeaseUseRecord *shadowspill_memory_pool_acquire_use_record_locked(
     return record;
 }
 
-int shadowspill_memory_pool_release_use_records_locked(
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillLeaseUseRecord *records
+int localmotion_memory_pool_release_use_records_locked(
+    LocalMotionMemoryPool *pool,
+    LocalMotionLeaseUseRecord *records
 ) {
     if (pool == NULL) {
         return -1;
     }
-    for (const ShadowSpillLeaseUseRecord *record = records;
+    for (const LocalMotionLeaseUseRecord *record = records;
          record != NULL; record = record->next) {
         if (record->event != NULL) {
             return -1;
         }
     }
     while (records != NULL) {
-        ShadowSpillLeaseUseRecord *next = records->next;
-        ShadowSpillLeaseUseRecord *ownership_next = records->ownership_next;
+        LocalMotionLeaseUseRecord *next = records->next;
+        LocalMotionLeaseUseRecord *ownership_next = records->ownership_next;
         memset(records, 0, sizeof(*records));
         records->ownership_next = ownership_next;
         records->free_next = pool->free_use_records;

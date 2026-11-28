@@ -7,18 +7,18 @@ import time
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from localmotion.schema import artifact_schema
 from qualification.device_defaults import performance_defaults
 from qualification.matrix_logging import MatrixConsole, utc_now
 from qualification.performance.cases import manifests
 from qualification.precision import dtype_overrides
-from shadowspill.schema import artifact_schema
 
 from .arguments import create_parser, default_cells, parse_cell_budgets
 from .case import run_cell
 from .report import protocol
 
 if TYPE_CHECKING:
-    from shadowspill.network import RemotePool
+    from localmotion.network import RemotePool
 
 
 def main(spill: RemotePool | None = None) -> int:

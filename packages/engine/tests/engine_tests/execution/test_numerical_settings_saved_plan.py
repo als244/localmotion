@@ -7,10 +7,10 @@ from engine_tests.build.test_training import objective
 from engine_tests.execution.test_chunked_saved_plan import _verify_saved
 from engine_tests.execution.test_region_saved_plan import RegionNetwork
 from engine_tests.pytorch.chunking.test_regions import RegionChunks
-from shadowspill import measure_program
-from shadowspill.build import build_step
-from shadowspill.pytorch import ChunkRegions
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion import measure_program
+from localmotion.build import build_step
+from localmotion.pytorch import ChunkRegions
+from localmotion.pytorch.partition import IsolateOperations
 
 
 @pytest.mark.cuda

@@ -1,5 +1,5 @@
 {
-  "schema": "shadowspill.program_corpus_collection/v2",
+  "schema": "localmotion.program_corpus_collection/v2",
   "name": "full-model-program-corpus-v2",
   "seed": 20260816,
   "expected_programs": 168,

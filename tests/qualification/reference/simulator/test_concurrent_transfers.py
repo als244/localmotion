@@ -8,10 +8,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from qualification.reference.python.simulator import simulate_python
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -20,12 +20,12 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.simulator import SimulationConfig, simulate
-from shadowspill.simulator.model import DeviceSimulationConfig
+from localmotion.simulator import SimulationConfig, simulate
+from localmotion.simulator.model import DeviceSimulationConfig
+from qualification.reference.python.simulator import simulate_python
 
 G = 1_000_000_000
 MAX = (1 << 64) - 1
@@ -53,7 +53,7 @@ def replay(copies, *, rates=(2 * G, G, 2 * G, G), latencies=(0, 0)):
         AliasGroupSpec(f"a{i}", device, size)
         for i, (_, size, _, device) in enumerate(copies)
     )
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=tuple(DeviceSpec(device) for device in device_ids),
         alias_groups=aliases,
         objects=tuple(

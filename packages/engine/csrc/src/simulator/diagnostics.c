@@ -3,14 +3,14 @@
 
 #include "internal.h"
 
-void shadowspill_initialize_result(ShadowSpillSimulationResult *result) {
-    ShadowSpillTaskInterval *task_intervals = result->task_intervals;
+void localmotion_initialize_result(LocalMotionSimulationResult *result) {
+    LocalMotionTaskInterval *task_intervals = result->task_intervals;
     uint32_t task_capacity = result->task_interval_capacity;
-    ShadowSpillTransferInterval *transfer_intervals = result->transfer_intervals;
+    LocalMotionTransferInterval *transfer_intervals = result->transfer_intervals;
     uint32_t transfer_capacity = result->transfer_interval_capacity;
-    ShadowSpillDevicePeak *device_peaks = result->device_peaks;
+    LocalMotionDevicePeak *device_peaks = result->device_peaks;
     uint32_t device_capacity = result->device_peak_capacity;
-    ShadowSpillCapacityViolation *violations = result->capacity_violations;
+    LocalMotionCapacityViolation *violations = result->capacity_violations;
     uint32_t violation_capacity = result->capacity_violation_capacity;
     memset(result, 0, sizeof(*result));
     result->task_intervals = task_intervals;
@@ -21,14 +21,14 @@ void shadowspill_initialize_result(ShadowSpillSimulationResult *result) {
     result->device_peak_capacity = device_capacity;
     result->capacity_violations = violations;
     result->capacity_violation_capacity = violation_capacity;
-    result->error_task = SHADOWSPILL_SIMULATOR_NO_INDEX;
-    result->error_alias = SHADOWSPILL_SIMULATOR_NO_INDEX;
-    result->error_device = SHADOWSPILL_SIMULATOR_NO_INDEX;
+    result->error_task = LOCALMOTION_SIMULATOR_NO_INDEX;
+    result->error_alias = LOCALMOTION_SIMULATOR_NO_INDEX;
+    result->error_device = LOCALMOTION_SIMULATOR_NO_INDEX;
 }
 
-void shadowspill_record_capacity_violation(
-    ShadowSpillSimulationResult *result,
-    const ShadowSpillSimulationWork *work,
+void localmotion_record_capacity_violation(
+    LocalMotionSimulationResult *result,
+    const LocalMotionSimulationWork *work,
     uint8_t reason,
     uint32_t task,
     uint32_t alias,
@@ -48,7 +48,7 @@ void shadowspill_record_capacity_violation(
         index >= result->capacity_violation_capacity) {
         return;
     }
-    result->capacity_violations[index] = (ShadowSpillCapacityViolation){
+    result->capacity_violations[index] = (LocalMotionCapacityViolation){
         .time_ns = work == NULL ? 0U : work->now_ns,
         .capacity_bytes = capacity,
         .used_bytes = used,
@@ -61,10 +61,10 @@ void shadowspill_record_capacity_violation(
     };
 }
 
-void shadowspill_set_error(
-    ShadowSpillSimulationResult *result,
-    ShadowSpillStatus status,
-    const ShadowSpillSimulationWork *work,
+void localmotion_set_error(
+    LocalMotionSimulationResult *result,
+    LocalMotionStatus status,
+    const LocalMotionSimulationWork *work,
     uint32_t task,
     uint32_t alias,
     uint32_t device
@@ -76,10 +76,10 @@ void shadowspill_set_error(
     result->error_device = device;
 }
 
-void shadowspill_set_capacity_error(
-    ShadowSpillSimulationResult *result,
-    ShadowSpillStatus status,
-    const ShadowSpillSimulationWork *work,
+void localmotion_set_capacity_error(
+    LocalMotionSimulationResult *result,
+    LocalMotionStatus status,
+    const LocalMotionSimulationWork *work,
     uint32_t task,
     uint32_t alias,
     uint32_t device,
@@ -88,7 +88,7 @@ void shadowspill_set_capacity_error(
     uint64_t used,
     uint64_t requested
 ) {
-    shadowspill_set_error(result, status, work, task, alias, device);
+    localmotion_set_error(result, status, work, task, alias, device);
     result->error_location = location;
     result->error_capacity_bytes = capacity;
     result->error_used_bytes = used;
@@ -103,44 +103,44 @@ void shadowspill_set_capacity_error(
  * transfers are examined.
  */
 static int report_unsubmitted_action(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 ) {
     if (work->submitted_actions < program->action_count) {
         uint32_t action = work->submitted_actions;
         uint32_t trigger = program->action_trigger_tasks[action];
         uint32_t alias = program->action_aliases[action];
         uint32_t device = program->alias_device[alias];
-        if (work->tasks[trigger].state == SHADOWSPILL_TASK_COMPLETE &&
-            program->action_kinds[action] == SHADOWSPILL_MEMORY_FETCH) {
-            shadowspill_set_capacity_error(
+        if (work->tasks[trigger].state == LOCALMOTION_TASK_COMPLETE &&
+            program->action_kinds[action] == LOCALMOTION_MEMORY_FETCH) {
+            localmotion_set_capacity_error(
                 result,
-                SHADOWSPILL_STATUS_FETCH_DEVICE_CAPACITY,
+                LOCALMOTION_STATUS_FETCH_DEVICE_CAPACITY,
                 work,
                 trigger,
                 alias,
                 device,
-                SHADOWSPILL_MEMORY_DEVICE,
+                LOCALMOTION_MEMORY_DEVICE,
                 program->devices[device].capacity_bytes,
-                shadowspill_device_used_bytes(program, work, device),
+                localmotion_device_used_bytes(program, work, device),
                 program->alias_size_bytes[alias]
             );
             return 1;
         }
-        if (work->tasks[trigger].state == SHADOWSPILL_TASK_COMPLETE &&
-            program->action_kinds[action] == SHADOWSPILL_MEMORY_EVICT) {
-            shadowspill_set_capacity_error(
+        if (work->tasks[trigger].state == LOCALMOTION_TASK_COMPLETE &&
+            program->action_kinds[action] == LOCALMOTION_MEMORY_EVICT) {
+            localmotion_set_capacity_error(
                 result,
-                SHADOWSPILL_STATUS_EVICT_SPILL_CAPACITY,
+                LOCALMOTION_STATUS_EVICT_SPILL_CAPACITY,
                 work,
                 trigger,
                 alias,
                 device,
-                SHADOWSPILL_MEMORY_SPILL,
+                LOCALMOTION_MEMORY_SPILL,
                 program->spill_capacity_bytes,
                 work->spill_bytes,
-                shadowspill_alias_spill_bytes(program, alias)
+                localmotion_alias_spill_bytes(program, alias)
             );
             return 1;
         }
@@ -150,35 +150,35 @@ static int report_unsubmitted_action(
 
 /* A transfer already on a lane that cannot finish: what it waits for. */
 static int report_stalled_transfer(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 ) {
     for (uint32_t index = 0; index < program->action_count; ++index) {
-        ShadowSpillTransferState *transfer = &work->transfers[index];
-        if (transfer->state != SHADOWSPILL_TRANSFER_QUEUED) {
+        LocalMotionTransferState *transfer = &work->transfers[index];
+        if (transfer->state != LOCALMOTION_TRANSFER_QUEUED) {
             continue;
         }
         uint32_t alias = transfer->alias;
         uint32_t device = transfer->device;
-        ShadowSpillAliasState *state = &work->aliases[alias];
-        if (transfer->direction == SHADOWSPILL_TRANSFER_FETCH &&
+        LocalMotionAliasState *state = &work->aliases[alias];
+        if (transfer->direction == LOCALMOTION_TRANSFER_FETCH &&
             state->device_allocated == 0U) {
-            uint64_t used = shadowspill_device_used_bytes(
+            uint64_t used = localmotion_device_used_bytes(
                 program, work, device
             );
             uint64_t total = 0U;
-            if (shadowspill_add_overflow_u64(
+            if (localmotion_add_overflow_u64(
                     used, program->alias_size_bytes[alias], &total
                 ) || total > program->devices[device].capacity_bytes) {
-                shadowspill_set_capacity_error(
+                localmotion_set_capacity_error(
                     result,
-                    SHADOWSPILL_STATUS_FETCH_DEVICE_CAPACITY,
+                    LOCALMOTION_STATUS_FETCH_DEVICE_CAPACITY,
                     work,
                     transfer->trigger_task,
                     alias,
                     device,
-                    SHADOWSPILL_MEMORY_DEVICE,
+                    LOCALMOTION_MEMORY_DEVICE,
                     program->devices[device].capacity_bytes,
                     used,
                     program->alias_size_bytes[alias]
@@ -186,25 +186,25 @@ static int report_stalled_transfer(
                 return 1;
             }
         }
-        if (transfer->direction == SHADOWSPILL_TRANSFER_EVICT &&
+        if (transfer->direction == LOCALMOTION_TRANSFER_EVICT &&
             state->spill_allocated == 0U) {
             uint64_t total = 0U;
-            if (shadowspill_add_overflow_u64(
+            if (localmotion_add_overflow_u64(
                     work->spill_bytes,
-                    shadowspill_alias_spill_bytes(program, alias),
+                    localmotion_alias_spill_bytes(program, alias),
                     &total
                 ) || total > program->spill_capacity_bytes) {
-                shadowspill_set_capacity_error(
+                localmotion_set_capacity_error(
                     result,
-                    SHADOWSPILL_STATUS_EVICT_SPILL_CAPACITY,
+                    LOCALMOTION_STATUS_EVICT_SPILL_CAPACITY,
                     work,
                     transfer->trigger_task,
                     alias,
                     device,
-                    SHADOWSPILL_MEMORY_SPILL,
+                    LOCALMOTION_MEMORY_SPILL,
                     program->spill_capacity_bytes,
                     work->spill_bytes,
-                    shadowspill_alias_spill_bytes(program, alias)
+                    localmotion_alias_spill_bytes(program, alias)
                 );
                 return 1;
             }
@@ -215,17 +215,17 @@ static int report_stalled_transfer(
 
 /* A task that never launched: which of its inputs never arrived. */
 static int report_unlaunched_task(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 ) {
     for (uint32_t task = 0; task < program->task_count; ++task) {
-        ShadowSpillTaskState *state = &work->tasks[task];
-        if (state->state != SHADOWSPILL_TASK_UNLAUNCHED) {
+        LocalMotionTaskState *state = &work->tasks[task];
+        if (state->state != LOCALMOTION_TASK_UNLAUNCHED) {
             continue;
         }
         uint64_t dependency_ready = 0U;
-        if (!shadowspill_task_dependencies_complete(
+        if (!localmotion_task_dependencies_complete(
                 program, work, task, &dependency_ready
             )) {
             continue;
@@ -237,9 +237,9 @@ static int report_unlaunched_task(
             if (work->aliases[alias].device_ready == 0U ||
                 work->aliases[alias].fetch_pending != 0U ||
                 work->aliases[alias].evict_pending != 0U) {
-                shadowspill_set_error(
+                localmotion_set_error(
                     result,
-                    SHADOWSPILL_STATUS_TASK_INPUT_DEADLOCK,
+                    LOCALMOTION_STATUS_TASK_INPUT_DEADLOCK,
                     work,
                     task,
                     alias,
@@ -255,7 +255,7 @@ static int report_unlaunched_task(
         for (uint32_t index = output_begin; index < output_end; ++index) {
             uint32_t alias = program->output_aliases[index];
             if (work->aliases[alias].device_allocated == 0U) {
-                if (shadowspill_add_overflow_u64(
+                if (localmotion_add_overflow_u64(
                         logical_requested,
                         program->alias_size_bytes[alias],
                         &logical_requested
@@ -267,39 +267,39 @@ static int report_unlaunched_task(
         }
         int64_t physical_delta = 0;
         if (logical_requested > (uint64_t)INT64_MAX ||
-            !shadowspill_resolve_physical_delta(
+            !localmotion_resolve_physical_delta(
                 program,
                 program->task_start_physical_deltas,
                 task,
                 (int64_t)logical_requested,
                 &physical_delta
             )) {
-            shadowspill_set_error(
+            localmotion_set_error(
                 result,
-                SHADOWSPILL_STATUS_SIMULATION_INTERNAL_ERROR,
+                LOCALMOTION_STATUS_SIMULATION_INTERNAL_ERROR,
                 work,
                 task,
-                SHADOWSPILL_SIMULATOR_NO_INDEX,
+                LOCALMOTION_SIMULATOR_NO_INDEX,
                 device
             );
             return 1;
         }
         uint64_t requested = physical_delta > 0
             ? (uint64_t)physical_delta : 0U;
-        uint64_t used = shadowspill_device_used_bytes(program, work, device);
+        uint64_t used = localmotion_device_used_bytes(program, work, device);
         uint64_t capacity = program->devices[device].capacity_bytes;
         uint64_t admitted_used = used > capacity ? capacity : used;
         if (requested > capacity - admitted_used) {
-            shadowspill_set_capacity_error(
+            localmotion_set_capacity_error(
                 result,
-                SHADOWSPILL_STATUS_TASK_DEVICE_CAPACITY,
+                LOCALMOTION_STATUS_TASK_DEVICE_CAPACITY,
                 work,
                 task,
                 output_begin < output_end
                     ? program->output_aliases[output_begin]
-                    : SHADOWSPILL_SIMULATOR_NO_INDEX,
+                    : LOCALMOTION_SIMULATOR_NO_INDEX,
                 device,
-                SHADOWSPILL_MEMORY_DEVICE,
+                LOCALMOTION_MEMORY_DEVICE,
                 capacity,
                 used,
                 requested
@@ -311,44 +311,44 @@ static int report_unlaunched_task(
 }
 
 /* The first of the three questions that has an answer is the one reported. */
-int shadowspill_report_deadlock(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+int localmotion_report_deadlock(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 ) {
     if (report_unsubmitted_action(program, work, result) ||
         report_stalled_transfer(program, work, result) ||
         report_unlaunched_task(program, work, result)) {
         return 0;
     }
-    shadowspill_set_error(
+    localmotion_set_error(
         result,
-        SHADOWSPILL_STATUS_TRANSFER_DEADLOCK,
+        LOCALMOTION_STATUS_TRANSFER_DEADLOCK,
         work,
-        SHADOWSPILL_SIMULATOR_NO_INDEX,
-        SHADOWSPILL_SIMULATOR_NO_INDEX,
-        SHADOWSPILL_SIMULATOR_NO_INDEX
+        LOCALMOTION_SIMULATOR_NO_INDEX,
+        LOCALMOTION_SIMULATOR_NO_INDEX,
+        LOCALMOTION_SIMULATOR_NO_INDEX
     );
     return 0;
 }
 
-int shadowspill_check_final_residency(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
-    ShadowSpillSimulationResult *result
+int localmotion_check_final_residency(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
+    LocalMotionSimulationResult *result
 ) {
     for (uint32_t index = 0; index < program->final_count; ++index) {
         uint32_t alias = program->final_aliases[index];
-        const ShadowSpillAliasState *state = &work->aliases[alias];
-        int ready = program->final_locations[index] == SHADOWSPILL_MEMORY_DEVICE
+        const LocalMotionAliasState *state = &work->aliases[alias];
+        int ready = program->final_locations[index] == LOCALMOTION_MEMORY_DEVICE
             ? state->device_ready != 0U
             : state->spill_ready != 0U;
         if (!ready) {
-            shadowspill_set_error(
+            localmotion_set_error(
                 result,
-                SHADOWSPILL_STATUS_FINAL_RESIDENCY,
+                LOCALMOTION_STATUS_FINAL_RESIDENCY,
                 work,
-                SHADOWSPILL_SIMULATOR_NO_INDEX,
+                LOCALMOTION_SIMULATOR_NO_INDEX,
                 alias,
                 program->alias_device[alias]
             );

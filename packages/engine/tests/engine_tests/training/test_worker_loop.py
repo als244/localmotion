@@ -12,9 +12,9 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.server.test_request_records import request
-from shadowspill.training.worker.channel import read_message, write_message
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.protocol import (
+from localmotion.training.worker.channel import read_message, write_message
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.protocol import (
     WorkerCall,
     WorkerControl,
     WorkerOutputError,
@@ -22,9 +22,9 @@ from shadowspill.training.worker.protocol import (
     WorkerScope,
     ticket,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError
-from shadowspill_client.protocol.requests import OperationRequest
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError
+from localmotion_client.protocol.requests import OperationRequest
 
 SCOPE = WorkerScope("run", "server", "process-1", 0)
 

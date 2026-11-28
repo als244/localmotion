@@ -2,30 +2,30 @@ from __future__ import annotations
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryLocation,
     MemorySchedule,
     ObjectSpec,
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     SharedResidencyPolicy,
     TaskProfile,
     TaskSpec,
     shared_residency_footprint,
 )
-from shadowspill.simulator import (
+from localmotion.simulator import (
     SimulationConfig,
     SimulationInfeasibleError,
     simulate,
 )
 
 
-def _shared_input_program(*, output_bytes: int) -> ShadowSpillProgram:
-    return ShadowSpillProgram(
+def _shared_input_program(*, output_bytes: int) -> LocalMotionProgram:
+    return LocalMotionProgram(
         devices=(DeviceSpec("device_0"),),
         alias_groups=(
             AliasGroupSpec(

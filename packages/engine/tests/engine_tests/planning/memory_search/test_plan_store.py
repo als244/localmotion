@@ -14,31 +14,31 @@ from engine_tests.planning.memory_search._examples import (
     exact_capacity_program,
     exact_capacity_residency,
 )
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
-    ShadowSpillProgram,
+    LocalMotionProgram,
     TaskAlternativeGroup,
     TaskAlternativeOption,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions
-from shadowspill.planning.memory_search.admission import (
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
+from localmotion.planning.memory_search.admission import (
     AdmissionFacts,
     TaskAdmissionSpec,
 )
-from shadowspill.planning.memory_search.admission.refinement import (
+from localmotion.planning.memory_search.admission.refinement import (
     resolve_fixed_layout_selection,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.planning.plan_store import PlanStore
-from shadowspill.planning.plan_store.reader import read_stored_selection
-from shadowspill.planning.serialization.certificate_file import CERTIFICATE_FILE
-from shadowspill.schema import artifact_schema
-from shadowspill.store import StorePolicy
+from localmotion.planning.plan_store import PlanStore
+from localmotion.planning.plan_store.reader import read_stored_selection
+from localmotion.planning.serialization.certificate_file import CERTIFICATE_FILE
+from localmotion.schema import artifact_schema
+from localmotion.store import StorePolicy
 
 FEW_CANDIDATES = SearchOptions(
     generic=GenericPlanningOptions(minimum_object_bytes_evict_eligible=0),
@@ -417,10 +417,10 @@ def test_the_worker_count_reaches_the_search_it_was_given_to(tmp_path: Path) -> 
     assert seen == [1]
 
 
-def _placeable_program() -> ShadowSpillProgram:
+def _placeable_program() -> LocalMotionProgram:
     """One task and no objects: a layout the admission builder places as is."""
 
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(),
         objects=(),
@@ -429,7 +429,7 @@ def _placeable_program() -> ShadowSpillProgram:
     )
 
 
-def _facts(program: ShadowSpillProgram, pool_bytes: int) -> AdmissionFacts:
+def _facts(program: LocalMotionProgram, pool_bytes: int) -> AdmissionFacts:
     return AdmissionFacts(
         "cuda_0",
         pool_bytes,
@@ -444,7 +444,7 @@ def test_a_stored_plan_is_read_back_without_simulating(
 ) -> None:
     """A hit trusts the record: the simulator is not run for it."""
 
-    from shadowspill.simulator.indexing import results as indexing
+    from localmotion.simulator.indexing import results as indexing
 
     initial, final = exact_capacity_residency()
     cache = PlanStore(tmp_path)
@@ -473,7 +473,7 @@ def test_a_certificate_is_written_beside_the_plan_and_read_back(
     """Certifying once writes the layout beside the plan; a later read for the
     same facts is served with it, and nothing is placed or simulated again."""
 
-    import shadowspill.planning.memory_search.admission.refinement as refinement
+    import localmotion.planning.memory_search.admission.refinement as refinement
 
     program = _placeable_program()
     cache = PlanStore(tmp_path)
@@ -516,7 +516,7 @@ def test_a_recorded_verdict_is_served_back(
     """A refusal is recorded under the plan's key and raised again from the
     record; with a plan to beat in hand the question is searched again."""
 
-    from shadowspill.errors import PlanInfeasibleError
+    from localmotion.errors import PlanInfeasibleError
 
     initial, final = exact_capacity_residency()
     program = exact_capacity_program()
@@ -588,7 +588,7 @@ def test_admission_facts_keep_their_digest_and_a_changed_copy_gets_a_new_one() -
 
 def _certified_placeable(
     tmp_path: Path,
-) -> tuple[PlanStore, ShadowSpillProgram, dict[str, object], str]:
+) -> tuple[PlanStore, LocalMotionProgram, dict[str, object], str]:
     """A placeable plan, resolved and certified."""
 
     program = _placeable_program()
@@ -613,7 +613,7 @@ def test_a_verdict_leaves_nothing_of_the_plan_it_replaces(
     """A verdict recorded under a certified plan's key removes the plan's
     certificate with it."""
 
-    from shadowspill.errors import PlanSearchExhaustedError
+    from localmotion.errors import PlanSearchExhaustedError
 
     cache, program, request, key = _certified_placeable(tmp_path)
     assert cache.certificate_path(key).exists()
@@ -644,13 +644,13 @@ def test_a_rewritten_plan_drops_its_certificate_until_it_is_certified_again(
     assert not cache.certificate_path(key).exists()
 
 
-def _alternatives_program() -> ShadowSpillProgram:
+def _alternatives_program() -> LocalMotionProgram:
     """No objects and one open choice: ``save`` costs 10 and keeps a slot no
     task touches, ``recompute`` costs 20 and keeps nothing -- a choice, not
     one plan spelled twice -- beside a fixed task of 5, so both resolutions
     place as they are and the search answers with ``save``."""
 
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("kept", "cuda_0", 64),),
         objects=(),

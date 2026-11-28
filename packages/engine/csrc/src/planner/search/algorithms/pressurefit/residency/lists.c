@@ -1,8 +1,8 @@
 /* A residency as span lists: creating, copying and editing them. */
 #include "internal.h"
 
-int shadowspill_residency_create(
-    ShadowSpillResidency *residency, uint32_t alias_count, uint32_t boundary_count
+int localmotion_residency_create(
+    LocalMotionResidency *residency, uint32_t alias_count, uint32_t boundary_count
 ) {
     residency->alias_count = alias_count;
     residency->boundary_count = boundary_count;
@@ -12,7 +12,7 @@ int shadowspill_residency_create(
     return residency->aliases == NULL ? -1 : 0;
 }
 
-void shadowspill_residency_destroy(ShadowSpillResidency *residency) {
+void localmotion_residency_destroy(LocalMotionResidency *residency) {
     if (residency->aliases != NULL) {
         for (uint32_t alias = 0U; alias < residency->alias_count; ++alias) {
             free(residency->aliases[alias].bounds);
@@ -23,7 +23,7 @@ void shadowspill_residency_destroy(ShadowSpillResidency *residency) {
 }
 
 /* Room for `count` spans in one list, keeping what it holds. */
-static int reserve(ShadowSpillSpanList *list, uint32_t count) {
+static int reserve(LocalMotionSpanList *list, uint32_t count) {
     if (count <= list->capacity) {
         return 0;
     }
@@ -44,16 +44,16 @@ static int reserve(ShadowSpillSpanList *list, uint32_t count) {
     return 0;
 }
 
-int shadowspill_residency_copy(
-    ShadowSpillResidency *destination, const ShadowSpillResidency *source
+int localmotion_residency_copy(
+    LocalMotionResidency *destination, const LocalMotionResidency *source
 ) {
     if (destination->alias_count != source->alias_count ||
         destination->boundary_count != source->boundary_count) {
         return -1;
     }
     for (uint32_t alias = 0U; alias < source->alias_count; ++alias) {
-        const ShadowSpillSpanList *from = &source->aliases[alias];
-        ShadowSpillSpanList *to = &destination->aliases[alias];
+        const LocalMotionSpanList *from = &source->aliases[alias];
+        LocalMotionSpanList *to = &destination->aliases[alias];
         if (reserve(to, from->count) != 0) {
             return -1;
         }
@@ -63,10 +63,10 @@ int shadowspill_residency_copy(
     return 0;
 }
 
-int shadowspill_residency_append_span(
-    ShadowSpillResidency *residency, uint32_t alias, uint32_t start, uint32_t end
+int localmotion_residency_append_span(
+    LocalMotionResidency *residency, uint32_t alias, uint32_t start, uint32_t end
 ) {
-    ShadowSpillSpanList *list = &residency->aliases[alias];
+    LocalMotionSpanList *list = &residency->aliases[alias];
     if (start > end || end >= residency->boundary_count ||
         (list->count != 0U && list->bounds[2U * list->count - 1U] >= start) ||
         reserve(list, list->count + 1U) != 0) {
@@ -79,7 +79,7 @@ int shadowspill_residency_append_span(
 }
 
 /* Make room for one more span at `position`, shifting the rest up. */
-static int open_slot(ShadowSpillSpanList *list, uint32_t position) {
+static int open_slot(LocalMotionSpanList *list, uint32_t position) {
     if (reserve(list, list->count + 1U) != 0) {
         return -1;
     }
@@ -92,10 +92,10 @@ static int open_slot(ShadowSpillSpanList *list, uint32_t position) {
     return 0;
 }
 
-int shadowspill_residency_clear_cells(
-    ShadowSpillResidency *residency, uint32_t alias, uint32_t first, uint32_t last
+int localmotion_residency_clear_cells(
+    LocalMotionResidency *residency, uint32_t alias, uint32_t first, uint32_t last
 ) {
-    ShadowSpillSpanList *list = &residency->aliases[alias];
+    LocalMotionSpanList *list = &residency->aliases[alias];
     /* The first span that reaches the range. */
     uint32_t index = 0U;
     while (index < list->count && list->bounds[2U * index + 1U] < first) {
@@ -136,11 +136,11 @@ int shadowspill_residency_clear_cells(
     return 0;
 }
 
-int shadowspill_residency_split_after(
-    ShadowSpillResidency *residency, uint32_t alias, uint32_t boundary
+int localmotion_residency_split_after(
+    LocalMotionResidency *residency, uint32_t alias, uint32_t boundary
 ) {
-    const uint32_t index = shadowspill_residency_span_index(residency, alias, boundary);
-    ShadowSpillSpanList *list = &residency->aliases[alias];
+    const uint32_t index = localmotion_residency_span_index(residency, alias, boundary);
+    LocalMotionSpanList *list = &residency->aliases[alias];
     if (index == UINT32_MAX || list->bounds[2U * index + 1U] == boundary) {
         return 0;
     }
@@ -154,14 +154,14 @@ int shadowspill_residency_split_after(
     return 0;
 }
 
-int shadowspill_residency_next_span(
-    const ShadowSpillResidency *residency,
+int localmotion_residency_next_span(
+    const LocalMotionResidency *residency,
     uint32_t alias,
     uint32_t *cursor,
     uint32_t *start,
     uint32_t *end
 ) {
-    const ShadowSpillSpanList *list = &residency->aliases[alias];
+    const LocalMotionSpanList *list = &residency->aliases[alias];
     /* The first span ending at or after the cursor. */
     uint32_t low = 0U;
     uint32_t high = list->count;
@@ -184,11 +184,11 @@ int shadowspill_residency_next_span(
     return 1;
 }
 
-uint64_t shadowspill_residency_hash(
-    const ShadowSpillResidency *residency, uint64_t hash, uint64_t prime
+uint64_t localmotion_residency_hash(
+    const LocalMotionResidency *residency, uint64_t hash, uint64_t prime
 ) {
     for (uint32_t alias = 0U; alias < residency->alias_count; ++alias) {
-        const ShadowSpillSpanList *list = &residency->aliases[alias];
+        const LocalMotionSpanList *list = &residency->aliases[alias];
         hash = (hash ^ list->count) * prime;
         for (uint32_t index = 0U; index < 2U * list->count; ++index) {
             hash = (hash ^ list->bounds[index]) * prime;

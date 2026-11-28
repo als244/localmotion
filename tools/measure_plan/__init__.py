@@ -5,7 +5,7 @@ __all__ = ["Context", "NsysCapture", "run"]
 
 def __getattr__(name):
     if name == "NsysCapture":
-        from shadowspill.orchestration.capture.nsys import NsysCapture
+        from localmotion.orchestration.capture.nsys import NsysCapture
 
         return NsysCapture
     if name in {"Context", "run"}:

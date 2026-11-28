@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.diagnostics.collection.summary import build_step_summary
-from shadowspill.diagnostics.collection.transfers import transfer_lanes
-from shadowspill.runtime.trace import RuntimeTraceEventKind
+from localmotion.diagnostics.collection.summary import build_step_summary
+from localmotion.diagnostics.collection.transfers import transfer_lanes
+from localmotion.runtime.trace import RuntimeTraceEventKind
 
 from .test_idle_composition import _task
 from .test_timelines import _ORIGIN_NS, _event, _interval, _record

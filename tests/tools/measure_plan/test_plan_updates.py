@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from shadowspill.execution import TrainingResult
+from localmotion.execution import TrainingResult
 from tools.measure_plan.api import _traced_inputs
 from tools.measure_plan.updates import updates
 

@@ -126,7 +126,7 @@ static void sha256_text(Sha256 *hash, const char *value) {
 
 static void sha256_finish(
     Sha256 *hash,
-    uint8_t digest[SHADOWSPILL_PLANNER_DIGEST_BYTES]
+    uint8_t digest[LOCALMOTION_PLANNER_DIGEST_BYTES]
 ) {
     uint64_t bits = hash->bytes * 8U;
     uint8_t marker = 0x80U;
@@ -150,20 +150,20 @@ static void sha256_finish(
 
 static const char *action_name(uint8_t kind) {
     switch (kind) {
-        case SHADOWSPILL_MEMORY_RELEASE:
+        case LOCALMOTION_MEMORY_RELEASE:
             return "release";
-        case SHADOWSPILL_MEMORY_EVICT:
+        case LOCALMOTION_MEMORY_EVICT:
             return "evict";
-        case SHADOWSPILL_MEMORY_FETCH:
+        case LOCALMOTION_MEMORY_FETCH:
             return "fetch";
-        case SHADOWSPILL_MEMORY_WRITE_BACK:
+        case LOCALMOTION_MEMORY_WRITE_BACK:
             return "write_back";
     }
     return "invalid";
 }
 
 static const char *location_name(uint8_t location) {
-    return location == SHADOWSPILL_MEMORY_DEVICE ? "device" : "host";
+    return location == LOCALMOTION_MEMORY_DEVICE ? "device" : "host";
 }
 
 static void append_json_string(Sha256 *hash, const char *escaped_payload) {
@@ -174,7 +174,7 @@ static void append_json_string(Sha256 *hash, const char *escaped_payload) {
 
 static void append_residency(
     Sha256 *hash,
-    const ShadowSpillScheduleContext *context,
+    const LocalMotionScheduleContext *context,
     const uint32_t *aliases,
     const uint8_t *locations,
     uint32_t count
@@ -193,10 +193,10 @@ static void append_residency(
     sha256_text(hash, "]");
 }
 
-void shadowspill_schedule_digest(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
-    uint8_t digest[SHADOWSPILL_PLANNER_DIGEST_BYTES]
+void localmotion_schedule_digest(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
+    uint8_t digest[LOCALMOTION_PLANNER_DIGEST_BYTES]
 ) {
     Sha256 hash;
     sha256_init(&hash);
@@ -239,8 +239,8 @@ void shadowspill_schedule_digest(
     (void)snprintf(
         schema,
         sizeof schema,
-        ",\"schema\":\"shadowspill.memory_schedule/v%u\"}",
-        (unsigned)SHADOWSPILL_ARTIFACT_VERSION
+        ",\"schema\":\"localmotion.memory_schedule/v%u\"}",
+        (unsigned)LOCALMOTION_ARTIFACT_VERSION
     );
     sha256_text(&hash, schema);
     sha256_finish(&hash, digest);

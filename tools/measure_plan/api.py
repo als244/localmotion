@@ -13,13 +13,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from shadowspill.orchestration.capture.nsys import NsysCapture
-from shadowspill.orchestration.monitoring.lifecycle import Lifecycle
+from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.monitoring.lifecycle import Lifecycle
 
 from .monitor import GpuMonitor
 
 if TYPE_CHECKING:
-    from shadowspill import Plan
+    from localmotion import Plan
 
 
 @dataclass(frozen=True)
@@ -91,7 +91,7 @@ def run(
     benchmark caller, outside the measured Executor/host-result interval.
 
     Launch distributed workers with torchrun and
-    shadowspill.orchestration.launch.rank_device; each process must see its
+    localmotion.orchestration.launch.rank_device; each process must see its
     assigned GPU as cuda:0. WORLD_SIZE must match the Plan.
     No model construction, build, profiling, planning, evaluation, checkpoints,
     or startup diagnostic runs are added here. By default the final real update
@@ -161,9 +161,9 @@ def _execute(
     nsys,
 ):
     with timing.phase("imports"):
-        from shadowspill import Executor, Plan
-        from shadowspill.orchestration.launch.workers import workers
-        from shadowspill.training._logs import emit
+        from localmotion import Executor, Plan
+        from localmotion.orchestration.launch.workers import workers
+        from localmotion.training._logs import emit
 
         from .updates import updates
 
@@ -254,7 +254,7 @@ def _execute(
         trace = None
         if diagnostics is not None:
             with timing.phase("trace.write"):
-                from shadowspill.diagnostics.step_file import write_step_diagnostics
+                from localmotion.diagnostics.step_file import write_step_diagnostics
 
                 trace_path = local / "trace" / "step.json"
                 trace_path.parent.mkdir()

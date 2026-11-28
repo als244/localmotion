@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import MemoryBudgets, SweepResult, apply_profiles, sweep_programs
-from shadowspill.errors import PlanSearchExhaustedError
+from localmotion import MemoryBudgets, SweepResult, apply_profiles, sweep_programs
+from localmotion.errors import PlanSearchExhaustedError
 
 from ._example import communication, options, profiled, profiles, program
 
@@ -22,8 +22,8 @@ def test_sweep_keeps_each_plan_and_failure_across_archive_roundtrip(tmp_path):
         communication_info=communication(),
         search_options=options(),
     )
-    result.save(tmp_path / "sweep.ssp")
-    loaded = SweepResult.load(tmp_path / "sweep.ssp")
+    result.save(tmp_path / "sweep.lmp")
+    loaded = SweepResult.load(tmp_path / "sweep.lmp")
     assert loaded.to_dict() == result.to_dict()
     assert len(loaded.cases) == 6
     assert len(loaded.best_per_budget) == 2
@@ -58,7 +58,7 @@ def test_sweep_uses_supplied_communication_for_each_case():
 
 
 def test_search_exhaustion_is_retained_without_hiding_programming_errors(monkeypatch):
-    from shadowspill.planning import sweep
+    from localmotion.planning import sweep
 
     original = sweep.plan_program
     calls = 0

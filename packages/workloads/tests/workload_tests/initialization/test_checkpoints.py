@@ -10,9 +10,9 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.checkpoint.tensor_copy import copy_into
-from shadowspill_workloads.models import catalog
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint.tensor_copy import copy_into
+from localmotion_workloads.models import catalog
 
 READERS = sorted(catalog.READERS)
 reader = catalog.reader
@@ -342,7 +342,7 @@ def test_a_family_reads_its_own_layout_back(tmp_path, family):
 
 
 def test_inkling_mixed_checkpoint_loads_into_packed_and_decoded_models(tmp_path):
-    from shadowspill_workloads.models.inkling2_mini.config import ACTIVATION_RECIPES
+    from localmotion_workloads.models.inkling2_mini.config import ACTIVATION_RECIPES
 
     family = "inkling2_mini"
     source = materialized("inkling2-mini-tiny")
@@ -437,8 +437,8 @@ def test_inkling_mixed_checkpoint_loads_into_packed_and_decoded_models(tmp_path)
 
 
 def test_preconverted_inkling_bf16_banks_load_directly_for_lora(tmp_path):
-    from shadowspill_client import LoRA, Model
-    from shadowspill_workloads.components.pretrained import resolve_local
+    from localmotion_client import LoRA, Model
+    from localmotion_workloads.components.pretrained import resolve_local
 
     family = "inkling2_mini"
     source = materialized("inkling2-mini-tiny", expert_storage="bf16")
@@ -477,7 +477,7 @@ def test_a_checkpoint_initializes_a_run_chunk_by_chunk(tmp_path, family):
     """A fine-tune's tensors come from the checkpoint in bounded chunks; the
     rotary tables and LoRA factors it does not hold are generated as the
     catalog generates them, the same whatever the chunking."""
-    from shadowspill_workloads.initialization.decoder import from_checkpoint
+    from localmotion_workloads.initialization.decoder import from_checkpoint
 
     name = f"{family.replace('_', '-')}-tiny"
     changes = PUBLISHED.get(family, {})
@@ -541,8 +541,8 @@ def test_qwen_lora_initializer_loads_base_and_initializes_only_adapters_and_buff
     tmp_path,
     monkeypatch,
 ):
-    from shadowspill_workloads.lora import configure_lora
-    from shadowspill_workloads.models.shared.checkpoint import (
+    from localmotion_workloads.lora import configure_lora
+    from localmotion_workloads.models.shared.checkpoint import (
         reader as checkpoint_module,
     )
 

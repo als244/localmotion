@@ -1,9 +1,9 @@
 /*
- * shadowspill_memory_daemon -- holds memory on this machine so a ShadowSpill
+ * localmotion_memory_daemon -- holds memory on this machine so a LocalMotion
  * runtime on another can use it as a pool.
  *
- * Links ibverbs and libc, and not libshadowspill: the far side of a remote
- * pool is not a second ShadowSpill. See ../README.md for the protocol and for
+ * Links ibverbs and libc, and not liblocalmotion: the far side of a remote
+ * pool is not a second LocalMotion. See ../README.md for the protocol and for
  * what this process does between bring-up and teardown (nothing).
  */
 
@@ -276,7 +276,7 @@ static int release_one(Daemon *daemon, uint64_t address) {
  * A GID on the wire is 32 hex characters, most significant byte first. The
  * same two functions exist on the other side; they are written twice rather
  * than shared because this program deliberately links nothing of
- * ShadowSpill's, and a wire format simple enough to write twice is a wire
+ * LocalMotion's, and a wire format simple enough to write twice is a wire
  * format simple enough to read by hand.
  */
 static void format_gid(const uint8_t bytes[16], char text[33]) {
@@ -763,7 +763,7 @@ static int listening_socket(const char *host, uint16_t port) {
 static void usage(void) {
     fprintf(
         stderr,
-        "usage: shadowspill_memory_daemon --port N [--host A.B.C.D] "
+        "usage: localmotion_memory_daemon --port N [--host A.B.C.D] "
         "[--device NAME] [--gid INDEX]\n"
     );
 }

@@ -7,19 +7,19 @@ tasks and finalizes their code on a representative device: `build_step`
 captures a complete training update, `build_forward_backward` the objective
 and backward without an optimizer, and `build_forward` one forward call.
 
-.. autofunction:: shadowspill.build_step
+.. autofunction:: localmotion.build_step
 
-.. autofunction:: shadowspill.build_forward_backward
+.. autofunction:: localmotion.build_forward_backward
 
-.. autofunction:: shadowspill.build_forward
+.. autofunction:: localmotion.build_forward
 
-.. autoclass:: shadowspill.Program
+.. autoclass:: localmotion.Program
    :show-inheritance:
 
-.. autoclass:: shadowspill.artifacts.TaskDefinition
+.. autoclass:: localmotion.artifacts.TaskDefinition
 
-.. autoclass:: shadowspill.artifacts.archive.Artifact
+.. autoclass:: localmotion.artifacts.archive.Artifact
 
-.. autoclass:: shadowspill.OperatorPreparation
+.. autoclass:: localmotion.OperatorPreparation
 
-.. autoclass:: shadowspill.Resource
+.. autoclass:: localmotion.Resource

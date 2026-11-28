@@ -9,7 +9,7 @@ from threading import Event, Thread
 
 import pytest
 
-from shadowspill.orchestration.launch.supervision import OwnedProcess
+from localmotion.orchestration.launch.supervision import OwnedProcess
 
 
 def start(root, code, *arguments, limit=4096):

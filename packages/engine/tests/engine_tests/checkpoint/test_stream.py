@@ -14,21 +14,21 @@ import torch
 
 from engine_tests.execution.test_checkpoint import MemoryExecutor
 from engine_tests.server.test_artifacts import store
-from shadowspill.checkpoint import (
+from localmotion.checkpoint import (
     checkpoint_size,
     load_checkpoint,
     save_checkpoint,
     write_checkpoint,
 )
-from shadowspill.checkpoint.archive import WriteAll, read_manifest
-from shadowspill.orchestration.launch.publication import OutputSpec
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.checkpoint.archive import WriteAll, read_manifest
+from localmotion.orchestration.launch.publication import OutputSpec
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def test_partial_nonseekable_writes_match_atomic_file_and_freeze_metadata(tmp_path):
     executor = MemoryExecutor()
     metadata = {"updates": 7, "cursor": [1, 2]}
-    path = tmp_path / "expected.ssp"
+    path = tmp_path / "expected.lmp"
     save_checkpoint(executor, path, metadata=metadata, chunk_bytes=16)
 
     class ShortSink:
@@ -134,7 +134,7 @@ def test_socket_stream_commits_only_after_writer_success_and_restores(tmp_path, 
             assert artifacts.used == (0, 0)
         else:
             ref = artifacts.produce(spec, receive)
-            path = tmp_path / "restore.ssp"
+            path = tmp_path / "restore.lmp"
             with artifacts.open(ref) as source, path.open("wb") as destination:
                 while block := source.read(64 << 10):
                     destination.write(block)
@@ -155,12 +155,12 @@ import importlib.abc
 import sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
-        if name.split('.')[0] in {'torch', 'triton', 'pynvml', 'shadowspill_workloads'}:
+        if name.split('.')[0] in {'torch', 'triton', 'pynvml', 'localmotion_workloads'}:
             raise AssertionError('framework imported for archive metadata: ' + name)
 sys.meta_path.insert(0, Block())
-from shadowspill.checkpoint.archive import read_manifest, WriteAll
-assert 'shadowspill.checkpoint.save' not in sys.modules
-assert 'shadowspill.checkpoint.load' not in sys.modules
+from localmotion.checkpoint.archive import read_manifest, WriteAll
+assert 'localmotion.checkpoint.save' not in sys.modules
+assert 'localmotion.checkpoint.load' not in sys.modules
 """,
         ],
         capture_output=True,

@@ -14,14 +14,14 @@ import pytest
 
 from engine_tests.training.test_worker_commands import invocation as prepared_invocation
 from engine_tests.training.test_worker_loop import SCOPE, call
-from shadowspill.training.session.dispatch import ExecutionNotStarted
-from shadowspill.training.worker.channel import write_message
-from shadowspill.training.worker.connection import WorkerConnection
-from shadowspill.training.worker.group import WorkerGroup
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.protocol import WorkerOutputError, WorkerReply, ticket
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError
+from localmotion.training.session.dispatch import ExecutionNotStarted
+from localmotion.training.worker.channel import write_message
+from localmotion.training.worker.connection import WorkerConnection
+from localmotion.training.worker.group import WorkerGroup
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.protocol import WorkerOutputError, WorkerReply, ticket
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError
 
 
 def commands(invocation=1, sequence=1):
@@ -249,8 +249,8 @@ def test_dispatch_commits_worker_effects_before_reporting_worker_publication_fai
 ):
     from engine_tests.server.test_request_records import store
     from engine_tests.training.test_request_dispatch import HostWork, publish, submit
-    from shadowspill.training.session.dispatch import RequestDispatcher
-    from shadowspill.training.session.state import OperationState
+    from localmotion.training.session.dispatch import RequestDispatcher
+    from localmotion.training.session.state import OperationState
 
     def fail_output(rank, command):
         if rank == 0 and command.invocation == 1:

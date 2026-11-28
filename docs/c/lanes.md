@@ -1,16 +1,16 @@
 # Lane contract
 
-`<shadowspill/runtime/lane.h>` — what moves bytes between two pools, and
+`<localmotion/runtime/lane.h>` — what moves bytes between two pools, and
 how the runtime finds one. A transport implements this table; the runtime calls
 it and never asks what kind of transport it is.
-`<shadowspill/runtime/lane_base.h>` is its companion: the struct a
+`<localmotion/runtime/lane_base.h>` is its companion: the struct a
 transport embeds. Only an implementation needs it, which is why it is a second
 header rather than part of the umbrella.
 
 The contract is **runtime-owned**, the way the [backend contract](backends.md)
-is: the types are fields on `ShadowSpillRuntimeConfig`, and a lane written
+is: the types are fields on `LocalMotionRuntimeConfig`, and a lane written
 elsewhere is built against these headers with nothing else in view. It is
-versioned by `SHADOWSPILL_ABI_VERSION`, with the rest of the runtime.
+versioned by `LOCALMOTION_ABI_VERSION`, with the rest of the runtime.
 
 For what a lane is and why the contract has the shape it does, see
 [lanes](../architecture/lanes.md).
@@ -19,35 +19,35 @@ For what a lane is and why the contract has the shape it does, see
 
 | type | |
 |---|---|
-| `ShadowSpillLane` | one lane, made per route at create. Opaque in `lane.h`; defined in `lane_base.h`, which an implementation embeds as its first member |
-| `ShadowSpillLaneRange` | where one of a lane's two pools lives: `address` and `bytes`, filled by the runtime |
-| `ShadowSpillLaneOperations` | the table below |
-| `ShadowSpillLaneDescription` | one entry in `ShadowSpillRuntimeConfig.lanes`: a kind pair, a table, a `create`, and a `configuration` |
-| `ShadowSpillLaneTransfer` | what one transfer did, filled by the optional `transfer` entry below |
-| `ShadowSpillLaneTiming` | what transfers cost a lane, filled by the optional `timing` entry below |
-| `ShadowSpillLaneStatistics` | what a lane has moved: the counters the runtime reads out of the base, plus whatever `timing` reported |
+| `LocalMotionLane` | one lane, made per route at create. Opaque in `lane.h`; defined in `lane_base.h`, which an implementation embeds as its first member |
+| `LocalMotionLaneRange` | where one of a lane's two pools lives: `address` and `bytes`, filled by the runtime |
+| `LocalMotionLaneOperations` | the table below |
+| `LocalMotionLaneDescription` | one entry in `LocalMotionRuntimeConfig.lanes`: a kind pair, a table, a `create`, and a `configuration` |
+| `LocalMotionLaneTransfer` | what one transfer did, filled by the optional `transfer` entry below |
+| `LocalMotionLaneTiming` | what transfers cost a lane, filled by the optional `timing` entry below |
+| `LocalMotionLaneStatistics` | what a lane has moved: the counters the runtime reads out of the base, plus whatever `timing` reported |
 
 ## The struct a transport embeds
 
 ```c
-struct ShadowSpillLane {
-    ShadowSpillRuntime *runtime;
-    const ShadowSpillBackend *backend;
-    ShadowSpillBackendStream stream;
+struct LocalMotionLane {
+    LocalMotionRuntime *runtime;
+    const LocalMotionBackend *backend;
+    LocalMotionBackendStream stream;
     uint8_t from_kind;
     uint8_t to_kind;
-    ShadowSpillLaneRange from_range, to_range;
+    LocalMotionLaneRange from_range, to_range;
     _Atomic uint64_t copies, chunks, bytes, signals, waits, retries, failures;
 };
 
-static inline void shadowspill_lane_counted(_Atomic uint64_t *counter, uint64_t by);
-static inline uint64_t shadowspill_lane_count(const _Atomic uint64_t *counter);
+static inline void localmotion_lane_counted(_Atomic uint64_t *counter, uint64_t by);
+static inline uint64_t localmotion_lane_count(const _Atomic uint64_t *counter);
 ```
 
 A transport embeds it first and casts between the two:
 
 ```c
-typedef struct { ShadowSpillLane base; /* ... */ } MyLane;
+typedef struct { LocalMotionLane base; /* ... */ } MyLane;
 ```
 
 **The runtime fills every field**, including the pair of kinds and the two
@@ -58,24 +58,24 @@ are where a transport reads its direction; there is no direction to configure.
 able to reach a pool — a NIC registering it — finds the pool, at create and
 once, rather than learning it from the addresses transfers hand it.
 
-The counters are maintained through `shadowspill_lane_counted()`, which is
+The counters are maintained through `localmotion_lane_counted()`, which is
 relaxed in one place so no transport picks an ordering by accident, and the
 runtime reads them out of the base. Nothing copies them anywhere.
 
 ## Operations
 
 ```c
-int  (*wait)(ShadowSpillLane *lane, ShadowSpillBackendEvent event);
-int  (*copy)(ShadowSpillLane *lane, void *destination, const void *source,
+int  (*wait)(LocalMotionLane *lane, LocalMotionBackendEvent event);
+int  (*copy)(LocalMotionLane *lane, void *destination, const void *source,
              uint64_t bytes, uint64_t *handle);
-int  (*join)(ShadowSpillLane *lane); /* optional: compound transfers */
-int  (*signal)(ShadowSpillLane *lane, uint64_t handle,
-               ShadowSpillBackendEvent event);
-int  (*synchronize)(ShadowSpillLane *lane);
-int  (*transfer)(ShadowSpillLane *lane, uint64_t handle,
-                 ShadowSpillLaneTransfer *transfer);
-void (*destroy)(ShadowSpillLane *lane);
-int  (*timing)(const ShadowSpillLane *lane, ShadowSpillLaneTiming *timing);
+int  (*join)(LocalMotionLane *lane); /* optional: compound transfers */
+int  (*signal)(LocalMotionLane *lane, uint64_t handle,
+               LocalMotionBackendEvent event);
+int  (*synchronize)(LocalMotionLane *lane);
+int  (*transfer)(LocalMotionLane *lane, uint64_t handle,
+                 LocalMotionLaneTransfer *transfer);
+void (*destroy)(LocalMotionLane *lane);
+int  (*timing)(const LocalMotionLane *lane, LocalMotionLaneTiming *timing);
 ```
 
 - **`wait`** orders this lane's work behind `event`. Returns 0 enqueued or
@@ -87,7 +87,7 @@ int  (*timing)(const ShadowSpillLane *lane, ShadowSpillLaneTiming *timing);
   Nothing but the lane dereferences either. It writes `handle`, naming the
   transfer for the two entries below; **0 means the lane kept nothing about
   it**. A lane that keeps a record only for a trace asks
-  `shadowspill_lane_trace_active()`, being outside the runtime and unable to
+  `localmotion_lane_trace_active()`, being outside the runtime and unable to
   read that state itself.
 - **`signal`** makes `event` complete once everything issued on this lane so far
   has landed. Downstream sees an ordinary backend event whatever the lane did,
@@ -110,10 +110,10 @@ device producer or calling `synchronize` again. Submitted OS I/O must stop using
 staging memory before that memory is released. `timing` is with the statistics
 it fills, under [what a lane has moved](#what-a-lane-has-moved).
 
-An event is a `ShadowSpillBackendEvent`, one opaque word, and never the
+An event is a `LocalMotionBackendEvent`, one opaque word, and never the
 runtime's event lease.
 
-`ShadowSpillObjectTransfer.enqueue` receives a borrowed physical-copy callback.
+`LocalMotionObjectTransfer.enqueue` receives a borrowed physical-copy callback.
 It may invoke it once, for exactly `spill_size_bytes`; an owned-zero reload can
 omit it. The callback uses this lane's `copy` and `join`. The conversion must
 enqueue all work on, or join it to, the supplied stream before returning. Runtime
@@ -130,21 +130,21 @@ no `poll`.
 ## Registering one
 
 ```c
-typedef struct ShadowSpillLaneDescription {
-    uint8_t from_kind;                 /* ShadowSpillPoolKind, source */
-    uint8_t to_kind;                   /* ShadowSpillPoolKind, destination */
-    const ShadowSpillLaneOperations *operations;
-    int (*create)(const ShadowSpillLane *base,
+typedef struct LocalMotionLaneDescription {
+    uint8_t from_kind;                 /* LocalMotionPoolKind, source */
+    uint8_t to_kind;                   /* LocalMotionPoolKind, destination */
+    const LocalMotionLaneOperations *operations;
+    int (*create)(const LocalMotionLane *base,
                   void *configuration,
-                  ShadowSpillLane **lane);
+                  LocalMotionLane **lane);
     void *configuration;
-} ShadowSpillLaneDescription;
+} LocalMotionLaneDescription;
 ```
 
-Put entries in `ShadowSpillRuntimeConfig.lanes` with `lane_count`. The runtime
+Put entries in `LocalMotionRuntimeConfig.lanes` with `lane_count`. The runtime
 seeds its built-ins first and appends these, so one lookup resolves both. **Two
 entries claiming one directional kind pair fails create** with
-`SHADOWSPILL_STATUS_INVALID_ARGUMENT`; create returns a status and carries no
+`LOCALMOTION_STATUS_INVALID_ARGUMENT`; create returns a status and carries no
 message, so which pair collided is not reported.
 
 `create` is called once per route, released in reverse at close, and receives:
@@ -157,7 +157,7 @@ message, so which pair collided is not reported.
   - `runtime` — the lane's way back in. A lane that discovers a failure on a
     thread of its own has no return value to fail through, so it latches the
     failure itself, with a status and a reason, through
-    `shadowspill_lane_latch_failure()`. The latch is built for concurrent
+    `localmotion_lane_latch_failure()`. The latch is built for concurrent
     callers and **first writer wins**, so the original cause survives; the
     worker already reads the latched status twice a turn, so nothing is added
     to its loop.
@@ -179,7 +179,7 @@ is a failure path and an unwind.
 ## What a lane has moved
 
 ```c
-typedef struct ShadowSpillLaneStatistics {
+typedef struct LocalMotionLaneStatistics {
     uint64_t copies;      /* transfers accepted */
     uint64_t chunks;      /* pieces the hardware was handed */
     uint64_t bytes;       /* bytes accepted, summed over copies */
@@ -190,10 +190,10 @@ typedef struct ShadowSpillLaneStatistics {
     uint8_t  timed;       /* whether the durations below mean anything */
     double   posted_to_completion_seconds;
     double   longest_completion_seconds;
-} ShadowSpillLaneStatistics;
+} LocalMotionLaneStatistics;
 ```
 
-`shadowspill_route_lane_statistics()` fills this. **The seven counters come from
+`localmotion_route_lane_statistics()` fills this. **The seven counters come from
 the lane's base**, so they are the counts it kept rather than a copy it made,
 and they are maintained **unconditionally** — a lane that counts only when asked
 cannot explain the run that went wrong, and the cost is a few relaxed atomic
@@ -225,19 +225,19 @@ substitute.
 ## What one transfer did
 
 ```c
-#define SHADOWSPILL_LANE_NO_TIME UINT64_MAX
+#define LOCALMOTION_LANE_NO_TIME UINT64_MAX
 
-typedef struct ShadowSpillLaneTransfer {
+typedef struct LocalMotionLaneTransfer {
     uint64_t issued_at_nanoseconds;
     uint64_t started_at_nanoseconds;
     uint64_t finished_at_nanoseconds;
     uint64_t bytes;
     uint64_t chunks;
-} ShadowSpillLaneTransfer;
+} LocalMotionLaneTransfer;
 ```
 
 All three instants are nanoseconds from the trace's origin, the axis the rest of
-a step is placed on, and `SHADOWSPILL_LANE_NO_TIME` where a lane has nothing to
+a step is placed on, and `LOCALMOTION_LANE_NO_TIME` where a lane has nothing to
 report — beside which `bytes` and `chunks` are still worth having, and are what
 a lane always knows.
 
@@ -251,16 +251,16 @@ off timing events it recorded around the copy, already on the origin's axis. A
 lane whose bytes move elsewhere reads a host clock and converts:
 
 ```c
-SHADOWSPILL_API uint64_t shadowspill_lane_origin_instant(
-    ShadowSpillRuntime *runtime, uint64_t monotonic_nanoseconds);
+LOCALMOTION_API uint64_t localmotion_lane_origin_instant(
+    LocalMotionRuntime *runtime, uint64_t monotonic_nanoseconds);
 ```
 
 `monotonic_nanoseconds` is read from `CLOCK_MONOTONIC`, the same clock the
 runtime stamps its own trace events with — so the two axes can be cross-checked
 rather than found to disagree. The anchor between it and the origin is sampled once, where
-the origin event is recorded, and `shadowspill_trace_begin()` states what a
+the origin event is recorded, and `localmotion_trace_begin()` states what a
 caller owes for it to mean anything: **the origin marker is recorded on an idle
-stream.** The result is `SHADOWSPILL_LANE_NO_TIME` when no trace is running,
+stream.** The result is `LOCALMOTION_LANE_NO_TIME` when no trace is running,
 when the trace was begun with no origin, or for an instant before the origin.
 
 A lane may use both clocks, and the pinned-host lane does: its `issued_at` is a
@@ -278,7 +278,7 @@ reports however many pieces the NIC was handed.
 
 ## Validity
 
-`shadowspill_runtime_create()` refuses a config whose entry has a NULL
+`localmotion_runtime_create()` refuses a config whose entry has a NULL
 `operations` or `create`, a NULL required entry, or a kind pair another entry
 already claims. It also refuses a route whose two pools' kinds no entry serves.
 `transfer`, `timing` and `join` are optional and are never a reason to refuse;

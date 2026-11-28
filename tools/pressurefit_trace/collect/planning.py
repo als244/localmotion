@@ -4,12 +4,12 @@ import json
 import time
 from typing import Any
 
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     GenericPlanningOptions,
     SearchOptions,
     plan_program,
 )
-from shadowspill.planning.memory_search.program_inputs import ShadowSpillPlanningProblem
+from localmotion.planning.memory_search.program_inputs import LocalMotionPlanningProblem
 
 from .budgets import execution_budget
 from .io import write
@@ -36,7 +36,7 @@ def plan(args):
     for entry in dump["programs"]:
         record = dict(entry)
         started = time.perf_counter()
-        problem = ShadowSpillPlanningProblem.from_json(
+        problem = LocalMotionPlanningProblem.from_json(
             (source / entry["problem"]).read_text()
         )
         try:

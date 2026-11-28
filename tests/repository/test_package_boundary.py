@@ -14,7 +14,7 @@ import sys
 
 
 def test_top_level_public_surface_is_explicit() -> None:
-    package = importlib.import_module("shadowspill")
+    package = importlib.import_module("localmotion")
     assert set(package.__all__) == {
         "__version__",
         "build_forward",
@@ -69,7 +69,7 @@ class NoProvider(importlib.abc.MetaPathFinder):
         if fullname.split('.')[0] in {'quack', 'mlops', 'sonicmoe'}:
             raise AssertionError('implicit provider import: ' + fullname)
 sys.meta_path.insert(0, NoProvider())
-from shadowspill.pytorch.tuning import capture_choices, use_choices
+from localmotion.pytorch.tuning import capture_choices, use_choices
 with capture_choices() as choices:
     pass
 assert choices == {}

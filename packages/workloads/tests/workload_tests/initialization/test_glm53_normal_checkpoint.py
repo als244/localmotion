@@ -6,10 +6,10 @@ import torch
 pytest.importorskip("mlops")
 pytest.importorskip("safetensors.torch")
 
-from shadowspill_workloads.models.glm53.checkpoint import GLMCheckpoint, source_name
-from shadowspill_workloads.models.glm53.config import Config
-from shadowspill_workloads.models.glm53.implementations.mlops import Model
-from shadowspill_workloads.models.shared.glm.checkpoint import physical_state
+from localmotion_workloads.models.glm53.checkpoint import GLMCheckpoint, source_name
+from localmotion_workloads.models.glm53.config import Config
+from localmotion_workloads.models.glm53.implementations.mlops import Model
+from localmotion_workloads.models.shared.glm.checkpoint import physical_state
 from workload_tests.initialization.test_glm53_checkpoint import _materialized, _write
 
 

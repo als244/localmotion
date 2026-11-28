@@ -3,6 +3,11 @@ from __future__ import annotations
 import pytest
 import torch
 
+from localmotion.ir import (
+    TaskAlternativeChoice,
+    TaskAlternativeGroup,
+    TaskAlternativeOption,
+)
 from qualification.numerical.measures import (
     failure_tensor_values,
     recomputation_savings_bytes,
@@ -15,11 +20,6 @@ from qualification.numerical.metrics import (
 )
 from qualification.numerical.tolerances import meets_tensor_tolerance
 from qualification.numerical.verdict import transfer_pressure_gate_passed
-from shadowspill.ir import (
-    TaskAlternativeChoice,
-    TaskAlternativeGroup,
-    TaskAlternativeOption,
-)
 
 
 def test_state_metrics_are_path_specific_and_deterministic() -> None:

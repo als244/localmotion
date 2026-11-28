@@ -12,9 +12,9 @@ import pytest
 import torch
 
 from engine_tests.execution.test_checkpoint import MemoryExecutor
-from shadowspill.artifacts.state import StateId
-from shadowspill.checkpoint import load_checkpoint, metadata_values, save_checkpoint
-from shadowspill.checkpoint.random_streams import (
+from localmotion.artifacts.state import StateId
+from localmotion.checkpoint import load_checkpoint, metadata_values, save_checkpoint
+from localmotion.checkpoint.random_streams import (
     MAX_STREAM_BYTES,
     RandomState,
     RandomStream,
@@ -90,7 +90,7 @@ def test_native_archive_preserves_rng_and_the_next_stochastic_optimizer_update(
 
     update()
     saved = RandomState(stream(), payload(generator.get_state()))
-    path = tmp_path / "state.ssp"
+    path = tmp_path / "state.lmp"
     executor = MemoryExecutor()
     executor.values = {"parameter": model.detach()}
     save_checkpoint(
@@ -151,14 +151,14 @@ def test_changed_layout_preserves_known_stream_and_derives_only_new_streams():
 def test_versioned_derivation_is_independent_of_hash_seed_and_framework_imports():
     script = """
 import json, sys
-from shadowspill.artifacts.state import StateId
-from shadowspill.checkpoint.random_streams import RandomStream, map_random_streams
+from localmotion.artifacts.state import StateId
+from localmotion.checkpoint.random_streams import RandomStream, map_random_streams
 target = RandomStream(StateId('rng', 'dropout', ('training',)), 'torch.cpu@1', 9)
 mapped = map_random_streams(
     [], [target], root_seed=17, restore_id='restore-1',
     initializers={'torch.cpu@1'},
 )
-blocked = {'torch', 'triton', 'pynvml', 'shadowspill_workloads'}
+blocked = {'torch', 'triton', 'pynvml', 'localmotion_workloads'}
 assert not blocked.intersection(sys.modules)
 print(json.dumps(mapped.provenance(), sort_keys=True))
 """
@@ -177,7 +177,7 @@ print(json.dumps(mapped.provenance(), sort_keys=True))
     assert outputs[0]["version"] == 1
     assert outputs[0]["source_streams"] == []
     assert outputs[0]["target_streams"][0]["action"] == "derive"
-    assert outputs[0]["target_streams"][0]["seed"] == 6957210690759386126
+    assert outputs[0]["target_streams"][0]["seed"] == 5799804740713128853
 
 
 def test_unknown_changed_representation_requires_explicit_initializer():

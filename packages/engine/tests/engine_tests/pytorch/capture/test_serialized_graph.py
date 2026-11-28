@@ -6,9 +6,9 @@ import pytest
 import torch
 from torch.fx import Graph, GraphModule
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.serialized_graph import SerializedFxGraph
-from shadowspill.pytorch.capture.source import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.serialized_graph import SerializedFxGraph
+from localmotion.pytorch.capture.source import (
     SourceOperation,
     set_source_operation,
     source_operation,

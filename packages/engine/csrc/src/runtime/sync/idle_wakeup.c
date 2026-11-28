@@ -1,6 +1,6 @@
 #include "../internal.h"
 
-int shadowspill_idle_wakeup_initialize(ShadowSpillIdleWakeup *wakeup) {
+int localmotion_idle_wakeup_initialize(LocalMotionIdleWakeup *wakeup) {
     if (wakeup == NULL || pthread_mutex_init(&wakeup->lock, NULL) != 0) {
         return -1;
     }
@@ -13,20 +13,20 @@ int shadowspill_idle_wakeup_initialize(ShadowSpillIdleWakeup *wakeup) {
     return 0;
 }
 
-void shadowspill_idle_wakeup_destroy(ShadowSpillIdleWakeup *wakeup) {
+void localmotion_idle_wakeup_destroy(LocalMotionIdleWakeup *wakeup) {
     if (wakeup == NULL || !wakeup->initialized) {
         return;
     }
     pthread_cond_destroy(&wakeup->condition);
     pthread_mutex_destroy(&wakeup->lock);
-    *wakeup = (ShadowSpillIdleWakeup){0};
+    *wakeup = (LocalMotionIdleWakeup){0};
 }
 
-void shadowspill_idle_notify(ShadowSpillRuntime *runtime) {
+void localmotion_idle_notify(LocalMotionRuntime *runtime) {
     if (runtime == NULL || !runtime->idle_wakeup.initialized) {
         return;
     }
-    ShadowSpillIdleWakeup *wakeup = &runtime->idle_wakeup;
+    LocalMotionIdleWakeup *wakeup = &runtime->idle_wakeup;
     pthread_mutex_lock(&wakeup->lock);
     ++wakeup->epoch;
     pthread_cond_broadcast(&wakeup->condition);

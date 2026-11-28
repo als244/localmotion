@@ -7,9 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-int shadowspill_task_same_description(
-    const ShadowSpillTaskRecord *record,
-    const ShadowSpillTaskDescription *description
+int localmotion_task_same_description(
+    const LocalMotionTaskRecord *record,
+    const LocalMotionTaskDescription *description
 ) {
     const int same_trace_label =
         (record->trace_label == NULL && description->trace_label == NULL) ||
@@ -75,9 +75,9 @@ int shadowspill_task_same_description(
     }
     for (uint32_t index = 0U;
          index < record->allocation_contract_step_count; ++index) {
-        const ShadowSpillTaskAllocationContractStep *left =
+        const LocalMotionTaskAllocationContractStep *left =
             &record->allocation_contract_steps[index];
-        const ShadowSpillTaskAllocationContractStep *right =
+        const LocalMotionTaskAllocationContractStep *right =
             &description->allocation_contract_steps[index];
         if (left->allocation_ordinal != right->allocation_ordinal ||
             left->requested_bytes != right->requested_bytes ||
@@ -99,15 +99,15 @@ int shadowspill_task_same_description(
  */
 
 static int copy_task_scalars(
-    ShadowSpillTaskRecord *record,
-    const ShadowSpillTaskDescription *description
+    LocalMotionTaskRecord *record,
+    const LocalMotionTaskDescription *description
 ) {
     if (description->trace_label != NULL) {
         const size_t label_bytes = strnlen(
             description->trace_label,
-            SHADOWSPILL_RUNTIME_TRACE_LABEL_MAX_BYTES + 1U
+            LOCALMOTION_RUNTIME_TRACE_LABEL_MAX_BYTES + 1U
         );
-        if (label_bytes > SHADOWSPILL_RUNTIME_TRACE_LABEL_MAX_BYTES) {
+        if (label_bytes > LOCALMOTION_RUNTIME_TRACE_LABEL_MAX_BYTES) {
             return -1;
         }
         record->trace_label = strdup(description->trace_label);
@@ -142,7 +142,7 @@ static int copy_task_scalars(
     return 0;
 }
 
-static int allocate_task_arrays(ShadowSpillTaskRecord *record) {
+static int allocate_task_arrays(LocalMotionTaskRecord *record) {
     if (record->input_count != 0U) {
         record->inputs = calloc(record->input_count, sizeof(*record->inputs));
         record->input_plan_object_ids = calloc(
@@ -206,8 +206,8 @@ static int allocate_task_arrays(ShadowSpillTaskRecord *record) {
 }
 
 static int copy_allocation_contract(
-    ShadowSpillTaskRecord *record,
-    const ShadowSpillTaskDescription *description
+    LocalMotionTaskRecord *record,
+    const LocalMotionTaskDescription *description
 ) {
     if (record->allocation_contract_step_count != 0U) {
         memcpy(
@@ -219,9 +219,9 @@ static int copy_allocation_contract(
         for (uint32_t index = 0U;
              index < record->allocation_contract_step_count;
              ++index) {
-            const ShadowSpillTaskAllocationContractStep *step =
+            const LocalMotionTaskAllocationContractStep *step =
                 &record->allocation_contract_steps[index];
-            if (step->operation == SHADOWSPILL_TASK_ALLOCATION_ALLOCATE) {
+            if (step->operation == LOCALMOTION_TASK_ALLOCATION_ALLOCATE) {
                 record->allocation_contract_allocation_count =
                     (uint32_t)(step->allocation_ordinal + 1U);
             }
@@ -240,13 +240,13 @@ static int copy_allocation_contract(
 }
 
 static int bind_task_inputs(
-    ShadowSpillTaskRecord *record,
-    ShadowSpillPlan *plan,
-    const ShadowSpillTaskDescription *description
+    LocalMotionTaskRecord *record,
+    LocalMotionPlan *plan,
+    const LocalMotionTaskDescription *description
 ) {
     for (uint32_t index = 0U; index < record->input_count; ++index) {
-        uint8_t consistency = SHADOWSPILL_OBJECT_CAUSAL;
-        ShadowSpillObject *object = shadowspill_plan_object_acquire(
+        uint8_t consistency = LOCALMOTION_OBJECT_CAUSAL;
+        LocalMotionObject *object = localmotion_plan_object_acquire(
             plan, description->input_object_ids[index], &consistency
         );
         if (object == NULL) {
@@ -275,18 +275,18 @@ static int bind_task_inputs(
 }
 
 static int bind_task_updates(
-    ShadowSpillTaskRecord *record,
-    ShadowSpillPlan *plan,
-    const ShadowSpillTaskDescription *description
+    LocalMotionTaskRecord *record,
+    LocalMotionPlan *plan,
+    const LocalMotionTaskDescription *description
 ) {
     for (uint32_t index = 0U; index < record->update_count; ++index) {
-        ShadowSpillObject *object = shadowspill_plan_object_acquire(
+        LocalMotionObject *object = localmotion_plan_object_acquire(
             plan, description->updates[index].object_id, NULL
         );
         if (object == NULL) {
             return -1;
         }
-        record->updates[index] = (ShadowSpillTaskUpdate){
+        record->updates[index] = (LocalMotionTaskUpdate){
             .object = object,
             .plan_object_id = description->updates[index].object_id,
             .version_delta = description->updates[index].version_delta,
@@ -296,14 +296,14 @@ static int bind_task_updates(
 }
 
 static int bind_task_publications(
-    ShadowSpillTaskRecord *record,
-    ShadowSpillPlan *plan,
-    const ShadowSpillTaskDescription *description
+    LocalMotionTaskRecord *record,
+    LocalMotionPlan *plan,
+    const LocalMotionTaskDescription *description
 ) {
     for (uint32_t index = 0U; index < record->publication_count; ++index) {
-        const ShadowSpillTaskPublicationDescription *publication =
+        const LocalMotionTaskPublicationDescription *publication =
             &description->publications[index];
-        if (publication->kind > SHADOWSPILL_TASK_PUBLICATION_REPLACE) {
+        if (publication->kind > LOCALMOTION_TASK_PUBLICATION_REPLACE) {
             return -1;
         }
         for (uint32_t previous = 0U; previous < index; ++previous) {
@@ -312,13 +312,13 @@ static int bind_task_publications(
                 return -1;
             }
         }
-        ShadowSpillObject *object = shadowspill_plan_object_acquire(
+        LocalMotionObject *object = localmotion_plan_object_acquire(
             plan, publication->object_id, NULL
         );
         if (object == NULL) {
             return -1;
         }
-        record->publications[index] = (ShadowSpillTaskPublication){
+        record->publications[index] = (LocalMotionTaskPublication){
             .object = object,
             .plan_object_id = publication->object_id,
             .kind = publication->kind,
@@ -328,13 +328,13 @@ static int bind_task_publications(
 }
 
 static int bind_task_actions(
-    ShadowSpillTaskRecord *record,
-    ShadowSpillPlan *plan,
-    const ShadowSpillTaskDescription *description
+    LocalMotionTaskRecord *record,
+    LocalMotionPlan *plan,
+    const LocalMotionTaskDescription *description
 ) {
     for (uint32_t index = 0U; index < record->action_count; ++index) {
         if (description->actions[index].kind >
-            SHADOWSPILL_RUNTIME_WRITE_BACK) {
+            LOCALMOTION_RUNTIME_WRITE_BACK) {
             return -1;
         }
         for (uint32_t previous = 0U; previous < index; ++previous) {
@@ -343,33 +343,33 @@ static int bind_task_actions(
                 return -1;
             }
         }
-        ShadowSpillObject *object = shadowspill_plan_object_acquire(
+        LocalMotionObject *object = localmotion_plan_object_acquire(
             plan, description->actions[index].object_id, NULL
         );
         if (object == NULL) {
             return -1;
         }
-        if (description->actions[index].kind == SHADOWSPILL_RUNTIME_WRITE_BACK &&
+        if (description->actions[index].kind == LOCALMOTION_RUNTIME_WRITE_BACK &&
             object->has_transfer && (object->transfer.collective_directions & 2U) != 0U) {
             /* Collective eviction conversions can reduce in place. Retaining
                that execution copy would expose a partially reduced value. */
-            shadowspill_object_release(object);
+            localmotion_object_release(object);
             return -1;
         }
-        char *trace_label = shadowspill_copy_action_trace_label(
+        char *trace_label = localmotion_copy_action_trace_label(
             &description->actions[index], record->task_id, object->size_bytes
         );
         if (trace_label == NULL) {
-            shadowspill_object_release(object);
+            localmotion_object_release(object);
             return -1;
         }
-        record->actions[index] = (ShadowSpillTaskAction){
+        record->actions[index] = (LocalMotionTaskAction){
             .object = object,
             .plan_object_id = description->actions[index].object_id,
             .kind = description->actions[index].kind,
             .trace_label = trace_label,
         };
-        record->queued_actions[index] = (ShadowSpillQueuedAction){
+        record->queued_actions[index] = (LocalMotionQueuedAction){
             .task_id = record->task_id,
             .plan_object_id = description->actions[index].object_id,
             .action_ordinal = index,
@@ -377,19 +377,19 @@ static int bind_task_actions(
             .object = object,
             .plan_owner = plan,
             .route = description->actions[index].kind ==
-                    SHADOWSPILL_RUNTIME_RELEASE
+                    LOCALMOTION_RUNTIME_RELEASE
                 ? NULL
                 : description->actions[index].kind ==
-                        SHADOWSPILL_RUNTIME_FETCH
+                        LOCALMOTION_RUNTIME_FETCH
                     ? plan->fetch_route
                     : plan->evict_route,
             .trace_label = trace_label,
             .admitted = 1U,
         };
         if (description->actions[index].kind ==
-            SHADOWSPILL_RUNTIME_RELEASE) {
+            LOCALMOTION_RUNTIME_RELEASE) {
             record->release_bindings[record->release_binding_count++] =
-                (ShadowSpillTaskReleaseBinding){
+                (LocalMotionTaskReleaseBinding){
                     .object = object,
                     .action = &record->queued_actions[index],
                 };
@@ -398,11 +398,11 @@ static int bind_task_actions(
     return 0;
 }
 
-ShadowSpillTaskRecord *shadowspill_task_create_record(
-    ShadowSpillPlan *plan,
-    const ShadowSpillTaskDescription *description
+LocalMotionTaskRecord *localmotion_task_create_record(
+    LocalMotionPlan *plan,
+    const LocalMotionTaskDescription *description
 ) {
-    ShadowSpillTaskRecord *record = calloc(1U, sizeof(*record));
+    LocalMotionTaskRecord *record = calloc(1U, sizeof(*record));
     if (record == NULL) {
         return NULL;
     }
@@ -420,7 +420,7 @@ ShadowSpillTaskRecord *shadowspill_task_create_record(
         bind_task_updates(record, plan, description) != 0 ||
         bind_task_publications(record, plan, description) != 0 ||
         bind_task_actions(record, plan, description) != 0) {
-        shadowspill_task_destroy_record(record);
+        localmotion_task_destroy_record(record);
         return NULL;
     }
     if (record->release_binding_count != 0U) {
@@ -428,20 +428,20 @@ ShadowSpillTaskRecord *shadowspill_task_create_record(
             record->release_bindings,
             record->release_binding_count,
             sizeof(*record->release_bindings),
-            shadowspill_task_compare_release_bindings
+            localmotion_task_compare_release_bindings
         );
     }
     return record;
 }
 
-int shadowspill_task_valid_allocation_contract(
-    const ShadowSpillTaskDescription *description
+int localmotion_task_valid_allocation_contract(
+    const LocalMotionTaskDescription *description
 ) {
     if (!description->enforce_allocation_contract) {
         return description->allocation_contract_step_count == 0U;
     }
     const uint32_t count = description->allocation_contract_step_count;
-    const ShadowSpillTaskAllocationContractStep **allocations = count == 0U
+    const LocalMotionTaskAllocationContractStep **allocations = count == 0U
         ? NULL
         : calloc(count, sizeof(*allocations));
     if (count != 0U && allocations == NULL) {
@@ -450,14 +450,14 @@ int shadowspill_task_valid_allocation_contract(
     uint64_t next_ordinal = 0U;
     int valid = 1;
     for (uint32_t index = 0U; index < count && valid; ++index) {
-        const ShadowSpillTaskAllocationContractStep *step =
+        const LocalMotionTaskAllocationContractStep *step =
             &description->allocation_contract_steps[index];
         if (step->charged_bytes == 0U || step->alignment_bytes == 0U ||
             step->requested_bytes > step->charged_bytes) {
             valid = 0;
             break;
         }
-        if (step->operation == SHADOWSPILL_TASK_ALLOCATION_ALLOCATE) {
+        if (step->operation == LOCALMOTION_TASK_ALLOCATION_ALLOCATE) {
             if (step->allocation_ordinal != next_ordinal) {
                 valid = 0;
                 break;
@@ -465,14 +465,14 @@ int shadowspill_task_valid_allocation_contract(
             allocations[next_ordinal++] = step;
             continue;
         }
-        if (step->operation != SHADOWSPILL_TASK_ALLOCATION_FREE ||
+        if (step->operation != LOCALMOTION_TASK_ALLOCATION_FREE ||
             step->required ||
             step->allocation_ordinal >= next_ordinal ||
             allocations[step->allocation_ordinal] == NULL) {
             valid = 0;
             break;
         }
-        const ShadowSpillTaskAllocationContractStep *allocation =
+        const LocalMotionTaskAllocationContractStep *allocation =
             allocations[step->allocation_ordinal];
         if (allocation->requested_bytes != step->requested_bytes ||
             allocation->charged_bytes != step->charged_bytes ||

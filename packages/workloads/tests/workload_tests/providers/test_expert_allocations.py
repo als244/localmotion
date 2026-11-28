@@ -4,11 +4,11 @@ import pytest
 import torch
 
 from engine_tests.training.test_allocation_coverage import compiler_fixture
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.capture.allocation_coverage import (
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.allocation_coverage import (
     allocation_coverage,
 )
-from shadowspill_workloads.components import expert_allocations, source
+from localmotion_workloads.components import expert_allocations, source
 from workload_tests.components.test_expert_components import FAMILIES, prepared
 
 
@@ -94,9 +94,9 @@ def test_moonep_changes_invalidate_all_supplied_moe_components(monkeypatch):
     monkeypatch.setattr(source, "_provider_digest", digest)
 
     def identities():
-        registry = load_registry(["shadowspill-workloads"])
+        registry = load_registry(["localmotion-workloads"])
         return {
-            family: registry.resolve_model(f"shadowspill/{family}@1").source
+            family: registry.resolve_model(f"localmotion/{family}@1").source
             for family in FAMILIES
         }
 

@@ -10,10 +10,10 @@ from itertools import product
 import pytest
 
 from engine_tests.training.test_local_planning import measured as measured
-from shadowspill import MemoryBudgets
-from shadowspill.artifacts._values import plain
-from shadowspill.training.preparation.offline import search as local_search
-from shadowspill_client import Memory
+from localmotion import MemoryBudgets
+from localmotion.artifacts._values import plain
+from localmotion.training.preparation.offline import search as local_search
+from localmotion_client import Memory
 
 
 @pytest.mark.parametrize("measured", [1, 2], indirect=True)
@@ -153,9 +153,9 @@ def test_reports_and_old_exports_work_without_frameworks_or_catalog(measured, tm
     assert len({r.comparison for r in old.rows}) == len(inputs.candidates)
     code = """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill import PlanningInputs
+from localmotion import PlanningInputs
 result = PlanningInputs.load(sys.argv[1]).sweep(transfer_scale=[0.5, 1])
 assert result.rows and all(row.predicted_seconds is not None for row in result.rows)
 result.write_report(sys.argv[2])

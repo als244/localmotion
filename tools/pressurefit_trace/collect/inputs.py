@@ -2,10 +2,10 @@
 
 from dataclasses import replace
 
-from shadowspill.planning.admission.program import program_admission
-from shadowspill.planning.costs import simulation_inputs
-from shadowspill.planning.memory_search.program_inputs import ShadowSpillPlanningProblem
-from shadowspill.planning.training.bind import bind_training
+from localmotion.planning.admission.program import program_admission
+from localmotion.planning.costs import simulation_inputs
+from localmotion.planning.memory_search.program_inputs import LocalMotionPlanningProblem
+from localmotion.planning.training.bind import bind_training
 
 
 def problem(profiled, ordering, budgets, communication, fixed_bytes):
@@ -22,7 +22,7 @@ def problem(profiled, ordering, budgets, communication, fixed_bytes):
             "pressure-fit collection needs measured allocation evidence; "
             "use plan_program/write_report for simulation with estimated memory"
         )
-    return ShadowSpillPlanningProblem(
+    return LocalMotionPlanningProblem(
         role="forward"
         if profiled.program.bindings.get("kind") == "forward"
         else "step",

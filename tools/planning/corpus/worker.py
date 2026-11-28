@@ -5,7 +5,7 @@ import time
 import traceback
 from pathlib import Path
 
-from shadowspill import apply_profiles, measure_program
+from localmotion import apply_profiles, measure_program
 from tools._serialization import atomic_json
 from tools.planning.journals import utc_now
 
@@ -43,7 +43,7 @@ def collect_program(request: ProgramRequest, *, output_root: Path) -> dict[str, 
         flush=True,
     )
     return {
-        "schema": "shadowspill.program_corpus_collection.worker_result/v2",
+        "schema": "localmotion.program_corpus_collection.worker_result/v2",
         "passed": True,
         "case_id": request.case_id,
         "request_digest": request.digest,

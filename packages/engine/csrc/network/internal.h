@@ -1,25 +1,25 @@
 /* What csrc/network/ holds, and nothing outside it sees. */
 
-#ifndef SHADOWSPILL_NETWORK_INTERNAL_H
-#define SHADOWSPILL_NETWORK_INTERNAL_H
+#ifndef LOCALMOTION_NETWORK_INTERNAL_H
+#define LOCALMOTION_NETWORK_INTERNAL_H
 
 #include <stdint.h>
 
 /* The contract this library implements, and the kind enum naming its entry.
    Nothing else of the runtime's is needed, and nothing of the runtime's
    internals is reachable. */
-#include <shadowspill/runtime/descriptions.h>
-#include <shadowspill/runtime/pool_memory.h>
+#include <localmotion/runtime/descriptions.h>
+#include <localmotion/runtime/pool_memory.h>
 /* The remote lane embeds the common struct; this is where its layout lives. */
-#include <shadowspill/runtime/lane_base.h>
+#include <localmotion/runtime/lane_base.h>
 
-/* This library links verbs; libshadowspill does not, and neither does
+/* This library links verbs; liblocalmotion does not, and neither does
    anything that includes it. */
 #include <infiniband/verbs.h>
 
 /* The one symbol this library exports; everything else stays hidden, as the
    build's default visibility says. */
-#define SHADOWSPILL_NETWORK_API __attribute__((visibility("default")))
+#define LOCALMOTION_NETWORK_API __attribute__((visibility("default")))
 
 /*
  * This directory owns no public header. Everything it implements is declared
@@ -66,7 +66,7 @@
 
 /* Longest line either side sends or accepts, newline included. A GID is 32 hex
    characters, an address and a key are hex, a selector is short. */
-#define SHADOWSPILL_NETWORK_LINE_BYTES 512U
+#define LOCALMOTION_NETWORK_LINE_BYTES 512U
 
 /*
  * What the two ends tell each other to bring an RC queue pair up.
@@ -81,17 +81,17 @@
  * The GID is 32 hex characters -- the 16 bytes `ibv_query_gid` fills in, most
  * significant first.
  */
-typedef struct ShadowSpillEndpointIdentity {
+typedef struct LocalMotionEndpointIdentity {
     uint32_t queue_pair_number;
     uint32_t packet_sequence_number;
     /* Meaningful on InfiniBand; zero and ignored on RoCE. */
     uint16_t local_identifier;
     uint8_t global_identifier[16];
-} ShadowSpillEndpointIdentity;
+} LocalMotionEndpointIdentity;
 
-typedef struct ShadowSpillControlChannel {
+typedef struct LocalMotionControlChannel {
     int socket;
-} ShadowSpillControlChannel;
+} LocalMotionControlChannel;
 
 /*
  * Connect to `host`:`port`. Both borrowed for the call.
@@ -99,14 +99,14 @@ typedef struct ShadowSpillControlChannel {
  * Returns 0, or -1 with the channel left closed -- there is no partial state
  * to unwind, which is why every failure in this file reports the same way.
  */
-int shadowspill_control_connect(
-    ShadowSpillControlChannel *channel, const char *host, const char *port
+int localmotion_control_connect(
+    LocalMotionControlChannel *channel, const char *host, const char *port
 );
 
 /* Close the connection. Idempotent, and the daemon frees everything it held
    for this connection when it sees the close -- the backstop that runs when
    `free` never arrives. */
-void shadowspill_control_close(ShadowSpillControlChannel *channel);
+void localmotion_control_close(LocalMotionControlChannel *channel);
 
 /*
  * Ask the daemon for `capacity` bytes of the memory `selector` names, and
@@ -117,8 +117,8 @@ void shadowspill_control_close(ShadowSpillControlChannel *channel);
  * needs no change on this side. `address` is an address on *that* machine and
  * is never dereferenced here.
  */
-int shadowspill_control_allocate(
-    ShadowSpillControlChannel *channel,
+int localmotion_control_allocate(
+    LocalMotionControlChannel *channel,
     uint64_t capacity,
     const char *selector,
     uint64_t *address,
@@ -126,8 +126,8 @@ int shadowspill_control_allocate(
 );
 
 /* Give a region back. Called at pool close, before the connection is shut. */
-int shadowspill_control_free(
-    ShadowSpillControlChannel *channel, uint64_t address
+int localmotion_control_free(
+    LocalMotionControlChannel *channel, uint64_t address
 );
 
 /*
@@ -139,10 +139,10 @@ int shadowspill_control_free(
  * nothing to unwind on this side -- the daemon frees what it built when the
  * connection closes, the same backstop that frees a region.
  */
-int shadowspill_control_connect_endpoint(
-    ShadowSpillControlChannel *channel,
-    const ShadowSpillEndpointIdentity *local,
-    ShadowSpillEndpointIdentity *remote
+int localmotion_control_connect_endpoint(
+    LocalMotionControlChannel *channel,
+    const LocalMotionEndpointIdentity *local,
+    LocalMotionEndpointIdentity *remote
 );
 
 /* ------------------------------------------------------------------------
@@ -181,7 +181,7 @@ int shadowspill_control_connect_endpoint(
  *                      little, since one stage is much faster than the other.
  *   SPIN_NANOSECONDS   How long a lane's thread watches for the next transfer
  *                      before blocking on a condition variable. The default,
- *                      `SHADOWSPILL_NETWORK_SPIN_FOREVER`, never blocks: a
+ *                      `LOCALMOTION_NETWORK_SPIN_FOREVER`, never blocks: a
  *                      core per lane. Zero never watches.
  *   TRAFFIC_CLASS      RoCE congestion control reads this. Zero is right on a
  *                      quiet lab subnet and is exactly what you would change
@@ -194,7 +194,7 @@ int shadowspill_control_connect_endpoint(
  *                      takes to become an error rather than a hang.
  *   DEVICE / GID_INDEX Override the endpoint's own detection.
  */
-typedef struct ShadowSpillNetworkTuning {
+typedef struct LocalMotionNetworkTuning {
     uint32_t queue_pairs;
     uint32_t send_depth;
     uint32_t receive_depth;
@@ -208,7 +208,7 @@ typedef struct ShadowSpillNetworkTuning {
     uint64_t message_bytes;
     uint32_t ring_slots;
     /* How long a thread watches for work before blocking on a condition
-       variable. `SHADOWSPILL_NETWORK_SPIN_FOREVER` means it never blocks:
+       variable. `LOCALMOTION_NETWORK_SPIN_FOREVER` means it never blocks:
        a core per lane, because a condition variable costs about twenty
        microseconds to wake from, more than the NIC takes for a small
        transfer. Zero means never spin. */
@@ -223,17 +223,17 @@ typedef struct ShadowSpillNetworkTuning {
     const char *device;
     /* Negative means "discover one". */
     int gid_index;
-} ShadowSpillNetworkTuning;
+} LocalMotionNetworkTuning;
 
 /* Read every knob once and report what was resolved. Safe to call repeatedly;
    it recomputes rather than caching, and nothing here is hot. */
 /* `spin_nanoseconds` at this value: watch, never block. */
-#define SHADOWSPILL_NETWORK_SPIN_FOREVER UINT64_MAX
+#define LOCALMOTION_NETWORK_SPIN_FOREVER UINT64_MAX
 
-void shadowspill_network_tuning_read(ShadowSpillNetworkTuning *tuning);
+void localmotion_network_tuning_read(LocalMotionNetworkTuning *tuning);
 
 /* One line per value, to stderr, so a run says what it used. */
-void shadowspill_network_tuning_report(const ShadowSpillNetworkTuning *tuning);
+void localmotion_network_tuning_report(const LocalMotionNetworkTuning *tuning);
 
 /* ------------------------------------------------------------------------
  * The endpoint
@@ -245,7 +245,7 @@ void shadowspill_network_tuning_report(const ShadowSpillNetworkTuning *tuning);
  * because none of it is a property of the plan -- a caller cannot know this
  * machine's hardware and does not have to.
  *
- * `SHADOWSPILL_NETWORK_DEVICE` names a device when detection is wrong. It is
+ * `LOCALMOTION_NETWORK_DEVICE` names a device when detection is wrong. It is
  * an environment variable rather than a config field deliberately: an escape
  * hatch a caller never has to know exists.
  */
@@ -256,13 +256,13 @@ void shadowspill_network_tuning_report(const ShadowSpillNetworkTuning *tuning);
  * Each lane claims one, with its completion queue, for its exclusive use at
  * create -- two lanes serve a remote pool, one per direction, and run at the
  * same time -- and the endpoint makes one more, which no lane may claim, for
- * state import and export. `SHADOWSPILL_NETWORK_QUEUE_PAIRS` is how many a
+ * state import and export. `LOCALMOTION_NETWORK_QUEUE_PAIRS` is how many a
  * lane may claim, default 2: an environment variable rather than a pool
  * configuration field, because it is a property of this machine and not of
  * the plan. A lane that finds none left fails create.
  */
-#define SHADOWSPILL_NETWORK_MAX_QUEUE_PAIRS 16U
-#define SHADOWSPILL_NETWORK_MAX_RING_SLOTS 8U
+#define LOCALMOTION_NETWORK_MAX_QUEUE_PAIRS 16U
+#define LOCALMOTION_NETWORK_MAX_RING_SLOTS 8U
 
 /*
  * ONE COMPLETION QUEUE PER QUEUE PAIR, NOT ONE PER ENDPOINT.
@@ -274,11 +274,11 @@ void shadowspill_network_tuning_report(const ShadowSpillNetworkTuning *tuning);
  * find it. Both then wait for something that already arrived.
  *
  */
-typedef struct ShadowSpillEndpoint {
+typedef struct LocalMotionEndpoint {
     struct ibv_context *device;
     struct ibv_pd *protection_domain;
-    struct ibv_cq *completion_queues[SHADOWSPILL_NETWORK_MAX_QUEUE_PAIRS];
-    struct ibv_qp *queue_pairs[SHADOWSPILL_NETWORK_MAX_QUEUE_PAIRS];
+    struct ibv_cq *completion_queues[LOCALMOTION_NETWORK_MAX_QUEUE_PAIRS];
+    struct ibv_qp *queue_pairs[LOCALMOTION_NETWORK_MAX_QUEUE_PAIRS];
     uint32_t queue_pair_count;
     uint8_t port;
     int gid_index;
@@ -295,8 +295,8 @@ typedef struct ShadowSpillEndpoint {
     char name[64];
     /* Resolved once at open, so everything downstream reads the same numbers
        and a run's log says which they were. */
-    ShadowSpillNetworkTuning tuning;
-} ShadowSpillEndpoint;
+    LocalMotionNetworkTuning tuning;
+} LocalMotionEndpoint;
 
 /*
  * Open the device that can reach `host` and build `queue_pairs` of them, each
@@ -304,10 +304,10 @@ typedef struct ShadowSpillEndpoint {
  *
  * `depth` is the one number that sizes each queue pair, the completion queue
  * and later the staging ring -- they are the same quantity. `queue_pairs` of
- * zero means read `SHADOWSPILL_NETWORK_QUEUE_PAIRS`, defaulting to one.
+ * zero means read `LOCALMOTION_NETWORK_QUEUE_PAIRS`, defaulting to one.
  */
-int shadowspill_endpoint_open(
-    ShadowSpillEndpoint *endpoint,
+int localmotion_endpoint_open(
+    LocalMotionEndpoint *endpoint,
     const char *host,
     uint32_t depth,
     uint32_t queue_pairs
@@ -315,44 +315,44 @@ int shadowspill_endpoint_open(
 
 /* What to send the peer so it can reach queue pair `index`. Each is connected
    separately, so each is handshaken separately. */
-int shadowspill_endpoint_identity(
-    const ShadowSpillEndpoint *endpoint,
+int localmotion_endpoint_identity(
+    const LocalMotionEndpoint *endpoint,
     uint32_t index,
-    ShadowSpillEndpointIdentity *identity
+    LocalMotionEndpointIdentity *identity
 );
 
 /* INIT -> RTR -> RTS for one queue pair against what the peer sent back.
    Nothing may be posted on it before this, and everything after. */
-int shadowspill_endpoint_connect(
-    ShadowSpillEndpoint *endpoint,
+int localmotion_endpoint_connect(
+    LocalMotionEndpoint *endpoint,
     uint32_t index,
-    const ShadowSpillEndpointIdentity *peer
+    const LocalMotionEndpointIdentity *peer
 );
 
-void shadowspill_endpoint_close(ShadowSpillEndpoint *endpoint);
+void localmotion_endpoint_close(LocalMotionEndpoint *endpoint);
 
 /* ------------------------------------------------------------------------
  * The Remote pool kind
  *
- * What `ShadowSpillMemoryPoolDescription.configuration` points at for a Remote
+ * What `LocalMotionMemoryPoolDescription.configuration` points at for a Remote
  * pool. Borrowed for `acquire`, which copies what it needs -- so a caller may
  * build one on the stack.
  *
  * It names a machine and what to ask it for, and nothing else: the capacity is
  * the pool's, and the key comes back from the daemon.
  */
-typedef struct ShadowSpillRemotePoolConfiguration {
+typedef struct LocalMotionRemotePoolConfiguration {
     const char *host;
     const char *port;
     /* Which memory the daemon should serve, in its own vocabulary. NULL means
        "host", the only kind a daemon serves. */
     const char *selector;
-} ShadowSpillRemotePoolConfiguration;
+} LocalMotionRemotePoolConfiguration;
 
-/* The entry to append to `ShadowSpillRuntimeConfig.pool_memory`. An object
+/* The entry to append to `LocalMotionRuntimeConfig.pool_memory`. An object
    rather than a getter, so the library descriptor that points at it is a
    static initializer and nothing at all runs before the loader reads it. */
-extern const ShadowSpillPoolMemoryDescription shadowspill_remote_pool_memory;
+extern const LocalMotionPoolMemoryDescription localmotion_remote_pool_memory;
 
 /*
  * What a lane needs to know about a region it was handed an address in: where
@@ -363,8 +363,8 @@ extern const ShadowSpillPoolMemoryDescription shadowspill_remote_pool_memory;
  * back into a remote address by taking its offset from `reservation` and
  * adding it to `address`.
  */
-typedef struct ShadowSpillRemoteRegion {
-    ShadowSpillControlChannel channel;
+typedef struct LocalMotionRemoteRegion {
+    LocalMotionControlChannel channel;
     void *reservation;
     uint64_t capacity;
     uint64_t address;
@@ -377,12 +377,12 @@ typedef struct ShadowSpillRemoteRegion {
      * there is a failure path and a strict unwind there already, and a lane's
      * `create` would be a second place to write one.
      */
-    ShadowSpillEndpoint endpoint;
-} ShadowSpillRemoteRegion;
+    LocalMotionEndpoint endpoint;
+} LocalMotionRemoteRegion;
 
 /* Which region an address belongs to, or NULL when it is local. This is how a
    lane tells the two ends of a copy apart: exactly one of them is remote. */
-const ShadowSpillRemoteRegion *shadowspill_remote_region_for(const void *address);
+const LocalMotionRemoteRegion *localmotion_remote_region_for(const void *address);
 
 /*
  * Make local memory reachable by the NIC that serves `region`, once.
@@ -402,9 +402,9 @@ const ShadowSpillRemoteRegion *shadowspill_remote_region_for(const void *address
  *
  * Registrations live as long as the region; nothing releases one.
  */
-struct ibv_mr *shadowspill_remote_region_register_local(
-    const ShadowSpillRemoteRegion *region,
-    const ShadowSpillBackend *backend,
+struct ibv_mr *localmotion_remote_region_register_local(
+    const LocalMotionRemoteRegion *region,
+    const LocalMotionBackend *backend,
     void *address,
     uint64_t bytes
 );
@@ -417,13 +417,13 @@ struct ibv_mr *shadowspill_remote_region_register_local(
  * so each needs its own or they steal each other's completions. Claims are
  * never released: a lane lives as long as its runtime.
  */
-int shadowspill_remote_region_claim_queue_pair(
-    const ShadowSpillRemoteRegion *region
+int localmotion_remote_region_claim_queue_pair(
+    const LocalMotionRemoteRegion *region
 );
 
 /* The lane that moves bytes to and from a remote pool: four entries, both
    directions for a device pool and for a pinned-host one, appended to
-   `ShadowSpillRuntimeConfig.lanes`. */
-extern const ShadowSpillLaneDescription shadowspill_remote_lanes[4];
+   `LocalMotionRuntimeConfig.lanes`. */
+extern const LocalMotionLaneDescription localmotion_remote_lanes[4];
 
-#endif /* SHADOWSPILL_NETWORK_INTERNAL_H */
+#endif /* LOCALMOTION_NETWORK_INTERNAL_H */

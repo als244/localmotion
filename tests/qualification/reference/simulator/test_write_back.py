@@ -13,34 +13,34 @@ from engine_tests.ir._examples import (
     write_back_schedule,
 )
 from engine_tests.simulator._examples import calibrated_config
-from qualification.reference.python.simulator import simulate_python
-from shadowspill.ir import (
+from localmotion.ir import (
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemorySchedule,
-    ShadowSpillProgram,
 )
-from shadowspill.simulator import (
+from localmotion.simulator import (
     SimulationConfig,
     SimulationInfeasibleError,
     SimulationResult,
     TransferDirection,
     simulate,
 )
+from qualification.reference.python.simulator import simulate_python
 
 Simulate = Callable[
-    [ShadowSpillProgram, MemorySchedule, SimulationConfig], SimulationResult
+    [LocalMotionProgram, MemorySchedule, SimulationConfig], SimulationResult
 ]
 
 
 def _compiled(
-    program: ShadowSpillProgram, schedule: MemorySchedule, config: SimulationConfig
+    program: LocalMotionProgram, schedule: MemorySchedule, config: SimulationConfig
 ) -> SimulationResult:
     return simulate(program, schedule, config=config)
 
 
 def _reference(
-    program: ShadowSpillProgram, schedule: MemorySchedule, config: SimulationConfig
+    program: LocalMotionProgram, schedule: MemorySchedule, config: SimulationConfig
 ) -> SimulationResult:
     return simulate_python(program, schedule, config=config)
 

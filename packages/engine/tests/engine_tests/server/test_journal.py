@@ -6,8 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from shadowspill.server.records import Journal, JournalLimits
-from shadowspill.server.records import journal as storage
+from localmotion.server.records import Journal, JournalLimits
+from localmotion.server.records import journal as storage
 
 
 def test_grouped_records_roundtrip_owned_data_and_incremental_positions(tmp_path):
@@ -103,7 +103,7 @@ def test_storage_failure_poisoning_and_reopen_reconciliation(
 def test_writer_lock_is_exclusive_across_processes_and_released_on_close(tmp_path):
     code = """
 import sys
-from shadowspill.server.records import Journal
+from localmotion.server.records import Journal
 try:
     Journal(sys.argv[1]).close()
 except RuntimeError as error:
@@ -150,7 +150,7 @@ def test_commit_is_exclusive_and_cannot_replace_an_existing_file(tmp_path):
 def test_killed_writer_releases_lock_and_retains_committed_prefix(tmp_path):
     code = """
 import os, sys
-from shadowspill.server.records import Journal
+from localmotion.server.records import Journal
 journal = Journal(sys.argv[1])
 journal.append([('dispatch', {'request_id': 'r1'})])
 os._exit(9)
@@ -164,10 +164,10 @@ os._exit(9)
 def test_records_import_without_frameworks_or_native_runtime(tmp_path):
     code = """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads',
-             'shadowspill.runtime'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads',
+             'localmotion.runtime'):
     sys.modules[name] = None
-from shadowspill.server.records import Journal
+from localmotion.server.records import Journal
 with Journal(sys.argv[1]) as journal:
     assert journal.append([('accepted', {'request_id': 'r1'})])[0].position == 1
 """
@@ -183,8 +183,8 @@ def test_process_death_at_publication_recovers_exactly_the_visible_prefix(
         journal.append([("accepted", {"request_id": "r1"})])
     code = """
 import os, sys
-from shadowspill.server.records import Journal
-from shadowspill.server.records import journal as storage
+from localmotion.server.records import Journal
+from localmotion.server.records import journal as storage
 journal = Journal(sys.argv[1])
 original = storage.os.link
 def die(source, destination):

@@ -7,14 +7,14 @@ import torch
 from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.gradients import accumulate_gradient_outputs
-from shadowspill.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
-from shadowspill.pytorch.chunking.executable import ChunkedExecutable
-from shadowspill.pytorch.chunking.region_executable import RegionExecutable
-from shadowspill.pytorch.chunking.transform import chunk_artifact
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.gradients import accumulate_gradient_outputs
+from localmotion.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
+from localmotion.pytorch.chunking.executable import ChunkedExecutable
+from localmotion.pytorch.chunking.region_executable import RegionExecutable
+from localmotion.pytorch.chunking.transform import chunk_artifact
+from localmotion.pytorch.partition import IsolateOperations
 
 
 class Inner:
@@ -171,7 +171,7 @@ def test_nested_chunks_reuse_gradient_destinations_across_microbatches(prior_lea
 
 @pytest.mark.parametrize("prior", [False, True])
 def test_owned_activation_gradient_crosses_an_inner_cut_with_returned_view(prior):
-    from shadowspill.pytorch.chunking.regions import region_artifact
+    from localmotion.pytorch.chunking.regions import region_artifact
 
     torch.manual_seed(129)
     inputs = tuple(torch.randn(29, 5, dtype=torch.float64) for _ in range(2))
@@ -342,7 +342,7 @@ def test_reduced_boundary_survives_an_unchunked_linear_region():
 def test_shared_projection_gradients_reuse_destinations_through_both_chunk_levels(
     prior, device
 ):
-    from shadowspill.pytorch.operations import ACCUMULATE_MATMUL
+    from localmotion.pytorch.operations import ACCUMULATE_MATMUL
 
     dtype = torch.float64 if device == "cpu" else torch.float32
     inputs = tuple(
@@ -367,8 +367,8 @@ def test_shared_projection_gradients_reuse_destinations_through_both_chunk_level
     expected = backward(*inputs)[0] + (initial if prior else 0)
     nested = compose(artifact, (ChunkAxis(0),) * 4 + ((None,) if prior else ()), 29)
     if device == "cuda":
-        from shadowspill.build.common import compile_artifacts
-        from shadowspill.pytorch.executable import restore_executable
+        from localmotion.build.common import compile_artifacts
+        from localmotion.pytorch.executable import restore_executable
 
         compiled = compile_artifacts((nested,), torch.device("cuda"))[
             nested.compatibility_digest

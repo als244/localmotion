@@ -21,7 +21,7 @@ def inputs(context):
 
 
 run(
-    "training.ssp",
+    "training.lmp",
     initializer=initialize,
     inputs=inputs,
     output_dir="runs/measurement",
@@ -74,7 +74,7 @@ This writes `phase-report.json`, including partial journals from interrupted run
 
 Pass `NsysCapture(start_step=2, steps=2)` as `nsys` to mark a capture window and
 exclude those updates from steady timing. The caller launches the collector using
-[`NsysCapture.rank_command`](../../packages/engine/src/shadowspill/orchestration/capture/nsys.py)
+[`NsysCapture.rank_command`](../../packages/engine/src/localmotion/orchestration/capture/nsys.py)
 and verifies native reports after workers exit. Runtime tracing and Nsight can
 be enabled together.
 

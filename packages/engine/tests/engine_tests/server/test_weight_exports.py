@@ -16,14 +16,14 @@ from engine_tests.server.test_http import TOKEN, endpoint
 from engine_tests.server.test_request_records import store as records_store
 from engine_tests.server.test_service_client import address
 from engine_tests.training.test_worker_checkpoints import dispatch, running, save_call
-from shadowspill.training.session.dispatch import RequestDispatcher
-from shadowspill.training.session.state import OperationState
-from shadowspill_client import ServiceClient
-from shadowspill_client.checkpoints import CheckpointHandle
-from shadowspill_client.protocol.checkpoints import WeightsManifest
-from shadowspill_client.protocol.codec import ProtocolError, decode
-from shadowspill_client.transport.http import TransportError
-from shadowspill_client.weights import WeightsHandle
+from localmotion.training.session.dispatch import RequestDispatcher
+from localmotion.training.session.state import OperationState
+from localmotion_client import ServiceClient
+from localmotion_client.checkpoints import CheckpointHandle
+from localmotion_client.protocol.checkpoints import WeightsManifest
+from localmotion_client.protocol.codec import ProtocolError, decode
+from localmotion_client.transport.http import TransportError
+from localmotion_client.weights import WeightsHandle
 
 
 @pytest.mark.parametrize("weights", ["master", "compute"])
@@ -74,11 +74,11 @@ def test_public_export_orders_close_and_copies_to_fresh_service(
         assert manifest.info.metadata["cursor"] == (3, 7)
         destination = saved.download(tmp_path / "weights", resume=True).result(10)
         assert decode((destination / "manifest.json").read_bytes()) == manifest
-        raw = (destination / "ranks/rank-00000.ssp").read_bytes()
+        raw = (destination / "ranks/rank-00000.lmp").read_bytes()
         assert hashlib.sha256(raw).hexdigest() == manifest.ranks[0].archive.sha256
         rank, tensors = decode_rank(raw)
         expected = "master.linear.weight" if weights == "master" else "linear.weight"
-        assert set(tensors) == {expected} and rank["format"] == "shadowspill.weights"
+        assert set(tensors) == {expected} and rank["format"] == "localmotion.weights"
         torch.testing.assert_close(
             tensors[expected], WEIGHT.flatten().to(tensors[expected].dtype)
         )
@@ -96,7 +96,7 @@ def test_public_export_orders_close_and_copies_to_fresh_service(
         assert uploaded.reference == saved.reference
         assert uploaded.manifest().result(5) == manifest
         copy = uploaded.download(tmp_path / "downloaded").result(10)
-        assert (copy / "ranks/rank-00000.ssp").read_bytes() == raw
+        assert (copy / "ranks/rank-00000.lmp").read_bytes() == raw
 
 
 def test_export_rejects_open_accumulation_unknown_format_and_optimizer_restore(
@@ -236,7 +236,7 @@ def test_interrupted_weights_download_resumes_after_worker_exit(tmp_path, monkey
             saved.manifest().result(5).info.request_id
         ).result(5)
         assert status.weights == saved and status.outcome == "completed"
-        with (directory / "ranks/rank-00000.ssp").open("rb") as stream:
+        with (directory / "ranks/rank-00000.lmp").open("rb") as stream:
             assert hashlib.file_digest(stream, "sha256").hexdigest() == rank.sha256
 
 

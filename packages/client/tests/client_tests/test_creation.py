@@ -5,11 +5,11 @@ from dataclasses import replace
 import pytest
 
 from client_tests.test_training_config import resolved
-from shadowspill_client.protocol.codec import decode, digest, encode
-from shadowspill_client.protocol.creation import TrainingCreation
-from shadowspill_client.protocol.preparation import PREPARATION_MEDIA_TYPE
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.runs import RunInfo, RunPage
+from localmotion_client.protocol.codec import decode, digest, encode
+from localmotion_client.protocol.creation import TrainingCreation
+from localmotion_client.protocol.preparation import PREPARATION_MEDIA_TYPE
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.runs import RunInfo, RunPage
 
 
 def test_creation_owns_all_choices_separately_from_the_resolved_setup():
@@ -40,7 +40,7 @@ def test_creation_does_not_accept_unknown_paths_or_executable_setup():
                 {**TrainingCreation(resolved()).to_dict(), name: value}
             )
     with pytest.raises(TypeError, match="ArtifactRef"):
-        TrainingCreation(resolved(), plans="/client/private/training.ssp")
+        TrainingCreation(resolved(), plans="/client/private/training.lmp")
 
 
 def test_creation_organization_is_owned_validated_and_part_of_the_digest():

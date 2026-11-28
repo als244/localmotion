@@ -11,15 +11,15 @@ from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_storage import IDENTITY
 from engine_tests.training.test_setup_resolution import arguments
-from shadowspill.server.authentication import BearerTokens
-from shadowspill.server.http import HTTP_SCRATCH_BYTES, HTTPService
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.creation import TrainingCreation
-from shadowspill_client.protocol.preview import TrainingDescription
-from shadowspill_client.protocol.requests import OperationRequest, RequestIdentity
-from shadowspill_client.protocol.setup import TrainingSetup
-from shadowspill_client.transport.http import HTTPTransport, RemoteError
+from localmotion.server.authentication import BearerTokens
+from localmotion.server.http import HTTP_SCRATCH_BYTES, HTTPService
+from localmotion.server.records.requests import RunIdentity
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.creation import TrainingCreation
+from localmotion_client.protocol.preview import TrainingDescription
+from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
+from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.transport.http import HTTPTransport, RemoteError
 
 
 @contextmanager

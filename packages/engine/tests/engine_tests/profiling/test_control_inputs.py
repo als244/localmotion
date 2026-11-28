@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from shadowspill.build.metadata import _input_source
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.artifacts import TaskInputProvenance
-from shadowspill.pytorch.control_inputs import ControlInputs
-from shadowspill.pytorch.task_inputs import _initialize
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.build.metadata import _input_source
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.artifacts import TaskInputProvenance
+from localmotion.pytorch.control_inputs import ControlInputs
+from localmotion.pytorch.task_inputs import _initialize
+from localmotion.task.inputs import TaskInputRole
 
 
 def test_long_control_sequence_survives_portable_metadata():

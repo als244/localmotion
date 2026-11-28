@@ -1,7 +1,7 @@
 /* Loads a backend the way the adapter does, by path through the two exported
  * symbols, and drives every entry of the contract once. The mock backend is
  * the subject because it needs no accelerator. */
-#include <shadowspill/backend.h>
+#include <localmotion/backend.h>
 
 #include <dlfcn.h>
 #include <stdio.h>
@@ -23,28 +23,28 @@ int main(int argc, char **argv) {
     }
     union {
         void *object;
-        ShadowSpillBackendCreate create;
-    } create = {.object = dlsym(library, SHADOWSPILL_BACKEND_CREATE_SYMBOL)};
+        LocalMotionBackendCreate create;
+    } create = {.object = dlsym(library, LOCALMOTION_BACKEND_CREATE_SYMBOL)};
     union {
         void *object;
-        ShadowSpillBackendDestroy destroy;
-    } destroy = {.object = dlsym(library, SHADOWSPILL_BACKEND_DESTROY_SYMBOL)};
+        LocalMotionBackendDestroy destroy;
+    } destroy = {.object = dlsym(library, LOCALMOTION_BACKEND_DESTROY_SYMBOL)};
     if (create.object == NULL || destroy.object == NULL) {
         FAIL("the backend does not export both contract symbols");
     }
-    const ShadowSpillBackendConfig wrong = {.abi_version = 0U, .device_ordinal = 0};
-    ShadowSpillBackend backend = {0};
+    const LocalMotionBackendConfig wrong = {.abi_version = 0U, .device_ordinal = 0};
+    LocalMotionBackend backend = {0};
     if (create.create(&wrong, &backend) == 0) {
         FAIL("a wrong contract version was accepted");
     }
-    const ShadowSpillBackendConfig config = {
-        .abi_version = SHADOWSPILL_BACKEND_ABI_VERSION,
+    const LocalMotionBackendConfig config = {
+        .abi_version = LOCALMOTION_BACKEND_ABI_VERSION,
         .device_ordinal = 0,
     };
     if (create.create(&config, &backend) != 0) {
         FAIL("create failed");
     }
-    if (backend.abi_version != SHADOWSPILL_BACKEND_ABI_VERSION || backend.state == NULL ||
+    if (backend.abi_version != LOCALMOTION_BACKEND_ABI_VERSION || backend.state == NULL ||
         backend.allocate_device == NULL || backend.free_device == NULL ||
         backend.register_host_memory == NULL || backend.unregister_host_memory == NULL ||
         backend.allocate_signals == NULL || backend.free_signals == NULL ||
@@ -70,13 +70,13 @@ int main(int argc, char **argv) {
      * `write_value` both take one). This canary called it a *generation* until
      * 2026-09-18, which was a name the contract never used.
      */
-    ShadowSpillBackendSignals signals = 0U;
+    LocalMotionBackendSignals signals = 0U;
     uint64_t *words = NULL;
     if (backend.allocate_signals(backend.state, 2U, &signals, &words) != 0 ||
         words == NULL || words[0] != 0U || words[1] != 0U) {
         FAIL("signal words did not come back zeroed");
     }
-    ShadowSpillBackendStream signal_stream = 0U;
+    LocalMotionBackendStream signal_stream = 0U;
     if (backend.create_stream(backend.state, &signal_stream) != 0) {
         FAIL("could not create a stream to wait on a value");
     }
@@ -110,12 +110,12 @@ int main(int argc, char **argv) {
         FAIL("signal teardown failed");
     }
 
-    ShadowSpillBackendCapabilities capabilities = {0};
+    LocalMotionBackendCapabilities capabilities = {0};
     if (backend.capabilities(backend.state, &capabilities) != 0 ||
         capabilities.minimum_alignment == 0U || capabilities.provider[0] == '\0') {
         FAIL("capabilities are incomplete");
     }
-    ShadowSpillBackendPhysicalMemory memory = {0};
+    LocalMotionBackendPhysicalMemory memory = {0};
     if (backend.physical_memory(backend.state, &memory) != 0 ||
         memory.device_total_bytes == 0U) {
         FAIL("physical memory is incomplete");
@@ -130,12 +130,12 @@ int main(int argc, char **argv) {
         backend.register_host_memory(backend.state, back, sizeof(back)) != 0) {
         FAIL("register_host_memory failed");
     }
-    ShadowSpillBackendStream stream = 0U;
+    LocalMotionBackendStream stream = 0U;
     if (backend.create_stream(backend.state, &stream) != 0) {
         FAIL("create_stream failed");
     }
-    ShadowSpillBackendEvent start = 0U;
-    ShadowSpillBackendEvent end = 0U;
+    LocalMotionBackendEvent start = 0U;
+    LocalMotionBackendEvent end = 0U;
     if (backend.create_event(backend.state, &start, 1U) != 0 ||
         backend.create_event(backend.state, &end, 1U) != 0 ||
         backend.record_event(backend.state, start, stream) != 0) {
@@ -159,7 +159,7 @@ int main(int argc, char **argv) {
         backend.elapsed_nanoseconds(backend.state, start, end, &nanoseconds) != 0) {
         FAIL("event query or elapsed time failed");
     }
-    const ShadowSpillBackendStream resolved = backend.resolve_stream(backend.state, 7U);
+    const LocalMotionBackendStream resolved = backend.resolve_stream(backend.state, 7U);
     if (resolved != 7U) {
         FAIL("resolve_stream does not carry a handle the backend already knows");
     }
@@ -171,7 +171,7 @@ int main(int argc, char **argv) {
         backend.free_device(backend.state, device, sizeof(host)) != 0) {
         FAIL("teardown of streams, events, or memory failed");
     }
-    ShadowSpillBackendStatistics statistics;
+    LocalMotionBackendStatistics statistics;
     memset(&statistics, 0xFF, sizeof(statistics));
     backend.statistics(backend.state, &statistics);
     if (statistics.copies_host_to_device != 1U || statistics.copies_device_to_host != 1U ||

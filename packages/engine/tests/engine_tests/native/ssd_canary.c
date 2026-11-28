@@ -21,14 +21,14 @@
    All other I/O remains real; the extension binds these exported test hooks. */
 static int reservation_error, reservation_short_write;
 static uint64_t reservation_writes, reservation_smallest_write;
-SHADOWSPILL_API int fallocate(int fd, int mode, off_t offset, off_t length) {
+LOCALMOTION_API int fallocate(int fd, int mode, off_t offset, off_t length) {
     if (reservation_error != 0) {
         errno = reservation_error;
         return -1;
     }
     return (int)syscall(SYS_fallocate, fd, mode, offset, length);
 }
-SHADOWSPILL_API ssize_t pwrite(int fd, const void *data, size_t bytes, off_t offset) {
+LOCALMOTION_API ssize_t pwrite(int fd, const void *data, size_t bytes, off_t offset) {
     if (reservation_error == EOPNOTSUPP || reservation_error == ENOSYS) {
         ++reservation_writes;
         if (reservation_smallest_write == 0U || bytes < reservation_smallest_write)
@@ -52,18 +52,18 @@ static int entries(const char *directory) {
 /* Simulate a device that accepts commands without reaching the producer gate.
    Destruction must stop the I/O worker without synchronizing that device. */
 static unsigned destroy_sync_calls;
-static int held_value(void *state, ShadowSpillBackendStream stream,
-                      ShadowSpillBackendSignals signals, uint32_t index,
+static int held_value(void *state, LocalMotionBackendStream stream,
+                      LocalMotionBackendSignals signals, uint32_t index,
                       uint64_t value) {
     (void)state; (void)stream; (void)signals; (void)index; (void)value;
     return 0;
 }
 static int held_copy(void *state, void *destination, const void *source,
-                     uint64_t bytes, ShadowSpillBackendStream stream) {
+                     uint64_t bytes, LocalMotionBackendStream stream) {
     (void)state; (void)destination; (void)source; (void)bytes; (void)stream;
     return 0;
 }
-static int forbidden_sync(void *state, ShadowSpillBackendStream stream) {
+static int forbidden_sync(void *state, LocalMotionBackendStream stream) {
     (void)state; (void)stream;
     ++destroy_sync_calls;
     return -1;
@@ -74,28 +74,28 @@ int main(int argc, char **argv) {
     void *library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (library == NULL) fprintf(stderr, "%s\n", dlerror());
     CHECK(library != NULL);
-    union { void *symbol; const ShadowSpillLibraryDescription *(*call)(void); }
-        describe = {.symbol = dlsym(library, "shadowspill_library_describe")};
+    union { void *symbol; const LocalMotionLibraryDescription *(*call)(void); }
+        describe = {.symbol = dlsym(library, "localmotion_library_describe")};
     CHECK(describe.symbol != NULL);
-    const ShadowSpillLibraryDescription *extension = describe.call();
+    const LocalMotionLibraryDescription *extension = describe.call();
     CHECK(extension->pool_memory_count == 1 && extension->lane_count == 2);
-    const ShadowSpillPoolMemoryDescription *pool = extension->pool_memory;
+    const LocalMotionPoolMemoryDescription *pool = extension->pool_memory;
     void *backend_library = dlopen(argv[2], RTLD_NOW | RTLD_LOCAL);
     CHECK(backend_library != NULL);
-    union { void *symbol; ShadowSpillBackendCreate call; } create = {
-        .symbol = dlsym(backend_library, SHADOWSPILL_BACKEND_CREATE_SYMBOL)};
-    union { void *symbol; ShadowSpillBackendDestroy call; } destroy = {
-        .symbol = dlsym(backend_library, SHADOWSPILL_BACKEND_DESTROY_SYMBOL)};
+    union { void *symbol; LocalMotionBackendCreate call; } create = {
+        .symbol = dlsym(backend_library, LOCALMOTION_BACKEND_CREATE_SYMBOL)};
+    union { void *symbol; LocalMotionBackendDestroy call; } destroy = {
+        .symbol = dlsym(backend_library, LOCALMOTION_BACKEND_DESTROY_SYMBOL)};
     CHECK(create.symbol && destroy.symbol);
-    ShadowSpillBackend backend = {0};
-    const ShadowSpillBackendConfig device_config = {
-        .abi_version = SHADOWSPILL_BACKEND_ABI_VERSION, .device_ordinal = 0,
+    LocalMotionBackend backend = {0};
+    const LocalMotionBackendConfig device_config = {
+        .abi_version = LOCALMOTION_BACKEND_ABI_VERSION, .device_ordinal = 0,
     };
     CHECK(create.call(&device_config, &backend) == 0);
     char path[4096];
-    CHECK(snprintf(path, sizeof(path), "%s/shadowspill-ssd-XXXXXX", argv[3]) > 0);
+    CHECK(snprintf(path, sizeof(path), "%s/localmotion-ssd-XXXXXX", argv[3]) > 0);
     CHECK(mkdtemp(path) != NULL);
-    ShadowSpillSSDConfiguration config = {
+    LocalMotionSSDConfiguration config = {
         .directory = path, .staging_bytes = 1U << 20,
         .chunk_bytes = 65536, .queue_depth = 2,
     };
@@ -140,12 +140,12 @@ int main(int argc, char **argv) {
     CHECK(backend.allocate_device(backend.state, capacity, &device) == 0);
     CHECK(backend.register_host_memory(backend.state, expected, capacity) == 0);
     CHECK(backend.register_host_memory(backend.state, actual, capacity) == 0);
-    ShadowSpillBackendStream stream[2] = {0};
-    ShadowSpillLane *lanes[2] = {0};
+    LocalMotionBackendStream stream[2] = {0};
+    LocalMotionLane *lanes[2] = {0};
     for (unsigned i = 0; i < 2; ++i) {
         CHECK(backend.create_stream(backend.state, &stream[i]) == 0);
-        const ShadowSpillLaneDescription *description = &extension->lanes[i];
-        ShadowSpillLane common = {
+        const LocalMotionLaneDescription *description = &extension->lanes[i];
+        LocalMotionLane common = {
             .backend = &backend, .stream = stream[i],
             .from_kind = description->from_kind, .to_kind = description->to_kind,
             .from_range = {.address = i == 0 ? base : device, .bytes = capacity},
@@ -153,8 +153,8 @@ int main(int argc, char **argv) {
         };
         CHECK(description->create(&common, NULL, &lanes[i]) == 0);
     }
-    const ShadowSpillLaneOperations *fetch = extension->lanes[0].operations;
-    const ShadowSpillLaneOperations *evict = extension->lanes[1].operations;
+    const LocalMotionLaneOperations *fetch = extension->lanes[0].operations;
+    const LocalMotionLaneOperations *evict = extension->lanes[1].operations;
     uint64_t handle = 0;
     CHECK(fetch->copy(lanes[0], device, base, capacity, &handle) == 0);
     CHECK(fetch->synchronize(lanes[0]) == 0);
@@ -191,7 +191,7 @@ int main(int argc, char **argv) {
     CHECK(memcmp(expected, actual, (size_t)capacity) == 0);
 
     /* Completion events must include SSD I/O, rather than only host staging. */
-    ShadowSpillBackendEvent complete;
+    LocalMotionBackendEvent complete;
     CHECK(backend.create_event(backend.state, &complete, 0) == 0);
     CHECK(fetch->copy(lanes[0], device, base, capacity, &handle) == 0);
     CHECK(fetch->signal(lanes[0], handle, complete) == 0);
@@ -204,10 +204,10 @@ int main(int argc, char **argv) {
     /* A fetch must not read SSD bytes before its dependency event. Change
        the source while the event is deliberately blocked: an early disk
        read would return the old pattern even if its GPU copy waits correctly. */
-    ShadowSpillBackendSignals gate;
+    LocalMotionBackendSignals gate;
     uint64_t *gate_host;
-    ShadowSpillBackendStream producer;
-    ShadowSpillBackendEvent dependency;
+    LocalMotionBackendStream producer;
+    LocalMotionBackendEvent dependency;
     CHECK(backend.allocate_signals(backend.state, 1, &gate, &gate_host) == 0);
 
     /* Two small objects must occupy both slots while H2D is held. The third
@@ -275,16 +275,16 @@ int main(int argc, char **argv) {
     CHECK(backend.destroy_stream(backend.state, producer) == 0);
     CHECK(backend.free_signals(backend.state, gate) == 0);
 
-    ShadowSpillBackend held_backend = backend;
+    LocalMotionBackend held_backend = backend;
     held_backend.write_value = held_value;
     held_backend.wait_value = held_value;
     held_backend.copy_host_to_device = held_copy;
     held_backend.copy_device_to_host = held_copy;
     held_backend.synchronize_stream = forbidden_sync;
     for (unsigned i = 0; i < 2; ++i) {
-        ShadowSpillLane held_base = *lanes[i], *held_lane = NULL;
+        LocalMotionLane held_base = *lanes[i], *held_lane = NULL;
         held_base.backend = &held_backend;
-        const ShadowSpillLaneDescription *description = &extension->lanes[i];
+        const LocalMotionLaneDescription *description = &extension->lanes[i];
         CHECK(description->create(&held_base, NULL, &held_lane) == 0);
         CHECK(description->operations->copy(held_lane,
             i == 0 ? device : base, i == 0 ? base : device, capacity, &handle) == 0);

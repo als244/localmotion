@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from shadowspill.libraries import resolve_library
-from shadowspill.memory import SpillPool
-from shadowspill.network import RemotePool, remote
-from shadowspill.network.memory import REMOTE_POOL_KIND
+from localmotion.libraries import resolve_library
+from localmotion.memory import SpillPool
+from localmotion.network import RemotePool, remote
+from localmotion.network.memory import REMOTE_POOL_KIND
 
 
 def test_remote_is_a_spill_pool_carrying_its_own_kind() -> None:
@@ -51,14 +51,14 @@ def test_remote_refuses_what_the_control_channel_could_not_carry() -> None:
 
 def test_remote_names_the_library_that_serves_it() -> None:
     pool = remote(capacity=1 << 20, host="h", port=1)
-    if resolve_library("libshadowspill_network.so") is None:
+    if resolve_library("liblocalmotion_network.so") is None:
         # A build without the network library: asking for the pool is where the
         # absence is reported, rather than at runtime create.
         with pytest.raises(RuntimeError, match="was not found"):
             _ = pool.library
         return
     assert pool.library is not None
-    assert pool.library.name.startswith("libshadowspill_network.so")
+    assert pool.library.name.startswith("liblocalmotion_network.so")
 
 
 def test_remote_pool_is_frozen() -> None:

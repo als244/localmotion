@@ -7,38 +7,38 @@ from engine_tests.ir._examples import (
     representative_plan,
     representative_program,
 )
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryLocation,
     MutationSpec,
     ObjectSpec,
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskAlternativeGroup,
     TaskAlternativeOption,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions
-from shadowspill.planning.memory_search.algorithm import SearchOptions
-from shadowspill.planning.memory_search.diagnostics import (
+from localmotion.planning.memory_search import GenericPlanningOptions
+from localmotion.planning.memory_search.algorithm import SearchOptions
+from localmotion.planning.memory_search.diagnostics import (
     CandidateDiagnostic,
     PlanningDiagnostics,
     ResolvedProgramDiagnostics,
     TaskAlternativeChoiceDiagnostic,
 )
-from shadowspill.planning.memory_search.result import ProgramPlanResult
-from shadowspill.simulator import DeviceSimulationConfig, SimulationConfig, simulate
+from localmotion.planning.memory_search.result import ProgramPlanResult
+from localmotion.simulator import DeviceSimulationConfig, SimulationConfig, simulate
 
 DEVICE = DeviceSpec("cuda_0")
 COMPUTE = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
 
 
-def exact_capacity_program() -> ShadowSpillProgram:
-    return ShadowSpillProgram(
+def exact_capacity_program() -> LocalMotionProgram:
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec("retained", "cuda_0", 61),
@@ -98,8 +98,8 @@ def config(capacity: int = 122) -> SimulationConfig:
     )
 
 
-def mutation_program() -> ShadowSpillProgram:
-    return ShadowSpillProgram(
+def mutation_program() -> LocalMotionProgram:
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec(
@@ -139,7 +139,7 @@ def mutation_program() -> ShadowSpillProgram:
     )
 
 
-def recomputation_program(recompute_workspace_bytes: int = 0) -> ShadowSpillProgram:
+def recomputation_program(recompute_workspace_bytes: int = 0) -> LocalMotionProgram:
     """A save-or-recompute choice; the recomputation may need its own workspace.
 
     With a workspace, the recomputing task runs on a profile of its own, so a
@@ -159,7 +159,7 @@ def recomputation_program(recompute_workspace_bytes: int = 0) -> ShadowSpillProg
                 recompute_profile, 100, recompute_workspace_bytes, "forward_abi"
             ),
         )
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(
             AliasGroupSpec("input_storage", "cuda_0", 10),
@@ -226,7 +226,7 @@ def recomputation_program(recompute_workspace_bytes: int = 0) -> ShadowSpillProg
     )
 
 
-def training_chain_program(layers: int) -> ShadowSpillProgram:
+def training_chain_program(layers: int) -> LocalMotionProgram:
     """Pure IR equivalent of the retained generic training-chain canary."""
 
     if layers < 1:
@@ -316,7 +316,7 @@ def training_chain_program(layers: int) -> ShadowSpillProgram:
             )
         )
         previous = f"b_{layer}"
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=tuple(alias_groups),
         objects=tuple(objects),

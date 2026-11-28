@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from shadowspill_client import (
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     Datum,
@@ -29,7 +29,7 @@ from workload_tests.service.helpers._text_service_client import close
 
 def state(checkpoint, directory):
     root = checkpoint.download(directory).result(60)
-    with tarfile.open(root / "ranks/rank-00000.ssp") as archive:
+    with tarfile.open(root / "ranks/rank-00000.lmp") as archive:
         manifest = json.loads(archive.extractfile("manifest.json").read())
         values = {}
         for row in manifest["tensors"]:
@@ -138,7 +138,7 @@ def qualify(client, options):
         np.testing.assert_array_equal(after_evaluation[name], value, err_msg=name)
     assert len(result.traces) == 1
     runtime = result.traces[0]
-    with TemporaryDirectory(prefix="shadowspill-glm-reports-") as directory:
+    with TemporaryDirectory(prefix="localmotion-glm-reports-") as directory:
         offline = report.download(Path(directory) / "plan.html").result(60)
         actual = runtime.download_report(Path(directory) / "runtime.html").result(60)
         assert "<html" in offline.read_text().lower()
@@ -171,8 +171,8 @@ def main():
                 "torch",
                 "triton",
                 "mlops",
-                "shadowspill",
-                "shadowspill_workloads",
+                "localmotion",
+                "localmotion_workloads",
             }:
                 raise AssertionError("framework or engine in client: " + name)
 

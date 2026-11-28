@@ -2,7 +2,7 @@
 
 import pytest
 
-from shadowspill.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.nsys import NsysCapture
 
 
 def test_capture_launch_scopes_metrics_to_the_rank_device(tmp_path):
@@ -27,7 +27,7 @@ def test_capture_launch_scopes_metrics_to_the_rank_device(tmp_path):
 @pytest.mark.parametrize("interval", [0, 1750])
 def test_service_flush_interval_reaches_collector(interval, tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "shadowspill.orchestration.capture.nsys.which", lambda _: "/bin/true"
+        "localmotion.orchestration.capture.nsys.which", lambda _: "/bin/true"
     )
     capture = NsysCapture.from_settings(
         {"cuda_flush_interval_ms": interval, "gpu_metrics": False}

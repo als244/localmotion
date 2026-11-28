@@ -6,10 +6,10 @@ import pytest
 import torch
 from torch import nn
 
+from localmotion.training.observations import MetricSummary
 from qualification.reference.training import checkpoint
 from qualification.reference.training import state as checkpoints
 from qualification.reference.training.engine import EagerStep
-from shadowspill.training.observations import MetricSummary
 
 
 class Tied(nn.Module):

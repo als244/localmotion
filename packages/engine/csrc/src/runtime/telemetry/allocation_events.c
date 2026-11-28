@@ -4,11 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-void shadowspill_append_allocation_event_locked(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillMemoryLease *allocation,
-    ShadowSpillAllocationEventKind kind,
-    ShadowSpillAllocationCategory category
+void localmotion_append_allocation_event_locked(
+    LocalMotionRuntime *runtime,
+    const LocalMotionMemoryLease *allocation,
+    LocalMotionAllocationEventKind kind,
+    LocalMotionAllocationCategory category
 ) {
     if (atomic_load_explicit(
             &runtime->allocation_telemetry_active, memory_order_acquire
@@ -40,16 +40,16 @@ void shadowspill_append_allocation_event_locked(
         );
         return;
     }
-    uint64_t task_id = shadowspill_current_task_id(runtime);
-    if (kind == SHADOWSPILL_ALLOCATION_CREATED) {
+    uint64_t task_id = localmotion_current_task_id(runtime);
+    if (kind == LOCALMOTION_ALLOCATION_CREATED) {
         task_id = allocation->origin_task_id;
-    } else if (kind == SHADOWSPILL_ALLOCATION_LOGICAL_FREED) {
+    } else if (kind == LOCALMOTION_ALLOCATION_LOGICAL_FREED) {
         task_id = allocation->origin_task_id;
-    } else if (kind == SHADOWSPILL_ALLOCATION_RELEASED) {
+    } else if (kind == LOCALMOTION_ALLOCATION_RELEASED) {
         task_id = allocation->release_task_id;
     }
     runtime->allocation_events[slot] =
-        (ShadowSpillAllocationEvent){
+        (LocalMotionAllocationEvent){
             .sequence = slot,
             .pool_id = allocation->pool->pool_id,
             .task_id = task_id,
@@ -64,37 +64,37 @@ void shadowspill_append_allocation_event_locked(
         };
 }
 
-ShadowSpillStatus shadowspill_allocation_telemetry_start(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_allocation_telemetry_start(
+    LocalMotionRuntime *runtime,
     uint64_t capacity
 ) {
     if (runtime == NULL || capacity == 0U ||
-        capacity > SIZE_MAX / sizeof(ShadowSpillAllocationEvent)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        capacity > SIZE_MAX / sizeof(LocalMotionAllocationEvent)) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->mutex);
-    ShadowSpillStatus status = shadowspill_current_status_locked(runtime);
-    if (status == SHADOWSPILL_STATUS_OK &&
+    LocalMotionStatus status = localmotion_current_status_locked(runtime);
+    if (status == LOCALMOTION_STATUS_OK &&
         runtime->allocation_telemetry_active) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
     }
-    const int needs_growth = status == SHADOWSPILL_STATUS_OK &&
+    const int needs_growth = status == LOCALMOTION_STATUS_OK &&
         runtime->allocation_event_capacity < capacity;
     pthread_mutex_unlock(&runtime->mutex);
-    ShadowSpillAllocationEvent *events = NULL;
+    LocalMotionAllocationEvent *events = NULL;
     if (needs_growth) {
         events = calloc((size_t)capacity, sizeof(*events));
         if (events == NULL) {
-            return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            return LOCALMOTION_STATUS_INTERNAL_FAILURE;
         }
     }
     pthread_mutex_lock(&runtime->mutex);
-    status = shadowspill_current_status_locked(runtime);
-    if (status == SHADOWSPILL_STATUS_OK &&
+    status = localmotion_current_status_locked(runtime);
+    if (status == LOCALMOTION_STATUS_OK &&
         runtime->allocation_telemetry_active) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
     }
-    if (status == SHADOWSPILL_STATUS_OK) {
+    if (status == LOCALMOTION_STATUS_OK) {
         if (events != NULL && runtime->allocation_event_capacity < capacity) {
             free(runtime->allocation_events);
             runtime->allocation_events = events;
@@ -112,38 +112,38 @@ ShadowSpillStatus shadowspill_allocation_telemetry_start(
     return status;
 }
 
-ShadowSpillStatus shadowspill_allocation_telemetry_stop(
-    ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_allocation_telemetry_stop(
+    LocalMotionRuntime *runtime
 ) {
     if (runtime == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->mutex);
-    ShadowSpillStatus status = shadowspill_current_status_locked(runtime);
-    if (status == SHADOWSPILL_STATUS_OK &&
+    LocalMotionStatus status = localmotion_current_status_locked(runtime);
+    if (status == LOCALMOTION_STATUS_OK &&
         !runtime->allocation_telemetry_active) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
     }
     runtime->allocation_telemetry_active = 0;
     pthread_mutex_unlock(&runtime->mutex);
     return status;
 }
 
-ShadowSpillStatus shadowspill_allocation_telemetry_read(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillAllocationEvent *events,
+LocalMotionStatus localmotion_allocation_telemetry_read(
+    LocalMotionRuntime *runtime,
+    LocalMotionAllocationEvent *events,
     uint64_t capacity,
     uint64_t *count
 ) {
     if (runtime == NULL || count == NULL ||
         (events == NULL && capacity != 0U)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->mutex);
     *count = runtime->allocation_event_count;
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_OK;
+    LocalMotionStatus status = LOCALMOTION_STATUS_OK;
     if (events != NULL && capacity < runtime->allocation_event_count) {
-        status = SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
     } else if (events != NULL && runtime->allocation_event_count != 0U) {
         memcpy(
             events,

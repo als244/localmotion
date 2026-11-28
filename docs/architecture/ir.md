@@ -1,8 +1,8 @@
 # Intermediate representation
 
-The ShadowSpill IR is framework-neutral. The program, the schedule and the
-plan are `shadowspill.ir`; the question asked about a program belongs to the
-planner and is `shadowspill.planning.memory_search.program_inputs`. The same concepts are
+The LocalMotion IR is framework-neutral. The program, the schedule and the
+plan are `localmotion.ir`; the question asked about a program belongs to the
+planner and is `localmotion.planning.memory_search.program_inputs`. The same concepts are
 flattened into C inputs at planner, simulator, and runtime boundaries.
 
 Four types carry the whole story, and they are worth keeping straight
@@ -10,8 +10,8 @@ because three of them are easy to confuse:
 
 | | |
 |---|---|
-| [`ShadowSpillProgram`](program.md) | The work: tasks over objects, with measurements. Says nothing about a machine. |
-| [`ShadowSpillPlanningProblem`](planning-problem.md) | The question: a program, where it starts and ends, and what it runs on. |
+| [`LocalMotionProgram`](program.md) | The work: tasks over objects, with measurements. Says nothing about a machine. |
+| [`LocalMotionPlanningProblem`](planning-problem.md) | The question: a program, where it starts and ends, and what it runs on. |
 | `MemorySchedule` | The answer: what moves, and at which boundary. Below. |
 | `ExecutionPlan` | The answer made runnable: the schedule with its alternatives fixed, the layout it was admitted under, and what it is predicted to cost. Below. |
 
@@ -80,4 +80,4 @@ validation failure.
 
 Previous: [Architecture overview](overview.md) ·
 [Architecture index](README.md) ·
-Next: [The ShadowSpillProgram](program.md)
+Next: [The LocalMotionProgram](program.md)

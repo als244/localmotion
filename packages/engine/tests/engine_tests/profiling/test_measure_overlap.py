@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from shadowspill.orchestration.launch.processes import worker_command
+from localmotion.orchestration.launch.processes import worker_command
 
 
 @pytest.mark.cuda
@@ -29,8 +29,8 @@ def test_saved_program_overlap_measurement_across_two_gpus(tmp_path):
         sys.executable,
         "-c",
         "import sys; sys.modules['torch']=None; "
-        "from shadowspill import Plan; p=Plan.load(sys.argv[1]); print(p.summary)",
-        str(tmp_path / "plan.ssp"),
+        "from localmotion import Plan; p=Plan.load(sys.argv[1]); print(p.summary)",
+        str(tmp_path / "plan.lmp"),
     ]
     process = subprocess.run(command, capture_output=True, text=True, timeout=30)
     assert process.returncode == 0, process.stdout + process.stderr

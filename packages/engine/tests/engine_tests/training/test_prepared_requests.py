@@ -14,7 +14,7 @@ from engine_tests.fixtures.external_component import SOURCE
 from engine_tests.server.test_request_records import request, store
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.training.components import (
+from localmotion.training.components import (
     ModelComponent,
     ObjectiveComponent,
     PreparationComponent,
@@ -22,27 +22,27 @@ from shadowspill.training.components import (
     RepresentativePattern,
     RepresentativeSample,
 )
-from shadowspill.training.inputs.adapters import InputAdapter
-from shadowspill.training.inputs.staging import (
+from localmotion.training.inputs.adapters import InputAdapter
+from localmotion.training.inputs.staging import (
     InputEnvelope,
     InputStaging,
     StagingLimitError,
     combine_input_staging,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.configuration.scalars import control_values
-from shadowspill.training.preparation.planning.records import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.configuration.scalars import control_values
+from localmotion.training.preparation.planning.records import (
     PlannedCandidate,
     PreparedPlans,
     WorkerPlans,
 )
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.session.dispatch import RequestDispatcher
-from shadowspill.training.session.inputs import RequestInputs
-from shadowspill.training.session.prepared import PreparedRequests
-from shadowspill.training.session.state import OperationState
-from shadowspill_client import (
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.session.dispatch import RequestDispatcher
+from localmotion.training.session.inputs import RequestInputs
+from localmotion.training.session.prepared import PreparedRequests
+from localmotion.training.session.state import OperationState
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     Datum,
@@ -55,17 +55,17 @@ from shadowspill_client import (
     Preparation,
     Weights,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs import selection as selection_module
-from shadowspill_client.inputs.packing import PackingError
-from shadowspill_client.inputs.shapes import BufferShape
-from shadowspill_client.protocol.components import OutputSet
-from shadowspill_client.protocol.controls import ControlSchema, ScalarControl
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import MEDIA_TYPE, snapshot_batch
-from shadowspill_client.protocol.payload_sizes import PayloadSize
-from shadowspill_client.protocol.requests import ArtifactRef, OperationRequest
-from shadowspill_client.protocol.results import OperationResult
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs import selection as selection_module
+from localmotion_client.inputs.packing import PackingError
+from localmotion_client.inputs.shapes import BufferShape
+from localmotion_client.protocol.components import OutputSet
+from localmotion_client.protocol.controls import ControlSchema, ScalarControl
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import MEDIA_TYPE, snapshot_batch
+from localmotion_client.protocol.payload_sizes import PayloadSize
+from localmotion_client.protocol.requests import ArtifactRef, OperationRequest
+from localmotion_client.protocol.results import OperationResult
 
 
 def family(inv=None):
@@ -262,8 +262,8 @@ def test_forward_default_selects_the_prepared_output_before_decoding(tmp_path, o
     "outputs", [("metrics", "predictions"), ("predictions", "metrics")]
 )
 def test_output_defaults_follow_saved_order_within_each_mode(outputs):
-    from shadowspill.training.session.controls import operation_key
-    from shadowspill_client.protocol.codec import decode, encode
+    from localmotion.training.session.controls import operation_key
+    from localmotion_client.protocol.codec import decode, encode
 
     registry = installed()
     setup = resolve_training(
@@ -582,10 +582,10 @@ def test_cpu_control_representations_and_import_boundary():
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
 from engine_tests.training.test_prepared_requests import family
-from shadowspill.training.session.prepared import PreparedRequests
+from localmotion.training.session.prepared import PreparedRequests
 from pathlib import Path
 assert PreparedRequests(family(), cache_root=Path('/unused')).setup.config.operations
 """,

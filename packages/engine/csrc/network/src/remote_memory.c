@@ -15,7 +15,7 @@
 #include <unistd.h>
 
 /*
- * The `pool_memory` entry for SHADOWSPILL_POOL_REMOTE. It is reached by the
+ * The `pool_memory` entry for LOCALMOTION_POOL_REMOTE. It is reached by the
  * same lookup as the two kinds the runtime implements itself, and it is the
  * whole of what the memory subsystem learns about a remote region: an address,
  * a capacity, and a way to give both back.
@@ -51,14 +51,14 @@
  * from the address it was given.
  */
 typedef struct RemoteRegion {
-    /* These fields, in this order, are ShadowSpillRemoteRegion -- what a lane
+    /* These fields, in this order, are LocalMotionRemoteRegion -- what a lane
        is allowed to see. Anything private goes after them. */
-    ShadowSpillControlChannel channel;
+    LocalMotionControlChannel channel;
     void *reservation;
     uint64_t capacity;
     uint64_t address;
     uint32_t key;
-    ShadowSpillEndpoint endpoint;
+    LocalMotionEndpoint endpoint;
 
     /* How many of this region's queue pairs a lane has taken. Two lanes serve
        a remote pool -- one per direction -- and they run at once, so each
@@ -68,7 +68,7 @@ typedef struct RemoteRegion {
     pthread_mutex_t write_lock;
     /* Local memory registered with this region's protection domain, keyed by
        range and shared by every lane that reaches the region; see
-       `shadowspill_remote_region_register_local`. */
+       `localmotion_remote_region_register_local`. */
     struct LocalRegistration *registrations;
     pthread_mutex_t registrations_lock;
     struct RemoteRegion *next;
@@ -85,12 +85,12 @@ typedef struct LocalRegistration {
    NIC's library can take it, and a plain registration otherwise. */
 static struct ibv_mr *register_range(
     const RemoteRegion *region,
-    const ShadowSpillBackend *backend,
+    const LocalMotionBackend *backend,
     void *address,
     uint64_t bytes
 ) {
     struct ibv_pd *const domain = region->endpoint.protection_domain;
-#if defined(SHADOWSPILL_HAVE_DMABUF_MR)
+#if defined(LOCALMOTION_HAVE_DMABUF_MR)
     if (backend != NULL && backend->export_dma_buf != NULL) {
         int fd = -1;
         if (backend->export_dma_buf(backend->state, address, bytes, &fd) == 0) {
@@ -112,9 +112,9 @@ static struct ibv_mr *register_range(
     return ibv_reg_mr(domain, address, (size_t)bytes, IBV_ACCESS_LOCAL_WRITE);
 }
 
-struct ibv_mr *shadowspill_remote_region_register_local(
-    const ShadowSpillRemoteRegion *region,
-    const ShadowSpillBackend *backend,
+struct ibv_mr *localmotion_remote_region_register_local(
+    const LocalMotionRemoteRegion *region,
+    const LocalMotionBackend *backend,
     void *address,
     uint64_t bytes
 ) {
@@ -159,8 +159,8 @@ static uint32_t write_queue_pair(const RemoteRegion *region) {
     return region->endpoint.queue_pair_count - 1U;
 }
 
-int shadowspill_remote_region_claim_queue_pair(
-    const ShadowSpillRemoteRegion *region
+int localmotion_remote_region_claim_queue_pair(
+    const LocalMotionRemoteRegion *region
 ) {
     RemoteRegion *const owned = (RemoteRegion *)(uintptr_t)region;
     const unsigned claimed = atomic_fetch_add_explicit(
@@ -185,7 +185,7 @@ int shadowspill_remote_region_claim_queue_pair(
 static RemoteRegion *regions;
 static pthread_mutex_t regions_lock = PTHREAD_MUTEX_INITIALIZER;
 
-const ShadowSpillRemoteRegion *shadowspill_remote_region_for(const void *address) {
+const LocalMotionRemoteRegion *localmotion_remote_region_for(const void *address) {
     pthread_mutex_lock(&regions_lock);
     const RemoteRegion *found = NULL;
     for (const RemoteRegion *region = regions; region != NULL;
@@ -198,7 +198,7 @@ const ShadowSpillRemoteRegion *shadowspill_remote_region_for(const void *address
         }
     }
     pthread_mutex_unlock(&regions_lock);
-    return (const ShadowSpillRemoteRegion *)found;
+    return (const LocalMotionRemoteRegion *)found;
 }
 
 /*
@@ -214,7 +214,7 @@ const ShadowSpillRemoteRegion *shadowspill_remote_region_for(const void *address
 static int remote_acquire(
     void *configuration, uint64_t capacity, void **base, void **state
 ) {
-    const ShadowSpillRemotePoolConfiguration *remote = configuration;
+    const LocalMotionRemotePoolConfiguration *remote = configuration;
     if (remote == NULL || remote->host == NULL || remote->port == NULL ||
         base == NULL || state == NULL) {
         return -1;
@@ -234,7 +234,7 @@ static int remote_acquire(
         free(region);
         return -1;
     }
-    if (shadowspill_control_connect(
+    if (localmotion_control_connect(
             &region->channel, remote->host, remote->port
         ) != 0) {
         /* The first thing that can go wrong and the one with the least to go
@@ -245,17 +245,17 @@ static int remote_acquire(
            `getaddrinfo` does not read ssh_config. */
         fprintf(
             stderr,
-            "shadowspill network: could not reach the memory daemon at %s:%s\n",
+            "localmotion network: could not reach the memory daemon at %s:%s\n",
             remote->host, remote->port
         );
         free(region);
         return -1;
     }
-    if (shadowspill_control_allocate(
+    if (localmotion_control_allocate(
             &region->channel, capacity, remote->selector, &region->address,
             &region->key
         ) != 0) {
-        shadowspill_control_close(&region->channel);
+        localmotion_control_close(&region->channel);
         free(region);
         return -1;
     }
@@ -265,8 +265,8 @@ static int remote_acquire(
         NULL, (size_t)capacity, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0
     );
     if (region->reservation == MAP_FAILED) {
-        (void)shadowspill_control_free(&region->channel, region->address);
-        shadowspill_control_close(&region->channel);
+        (void)localmotion_control_free(&region->channel, region->address);
+        localmotion_control_close(&region->channel);
         free(region);
         return -1;
     }
@@ -281,30 +281,30 @@ static int remote_acquire(
      * would make one of them fail to claim; asking for more is the tuning
      * knob's business.
      */
-    ShadowSpillNetworkTuning tuning;
-    shadowspill_network_tuning_read(&tuning);
-    if (shadowspill_endpoint_open(
+    LocalMotionNetworkTuning tuning;
+    localmotion_network_tuning_read(&tuning);
+    if (localmotion_endpoint_open(
             &region->endpoint, remote->host, 0U, tuning.queue_pairs + 1U
         ) != 0) {
         (void)munmap(region->reservation, (size_t)capacity);
-        (void)shadowspill_control_free(&region->channel, region->address);
-        shadowspill_control_close(&region->channel);
+        (void)localmotion_control_free(&region->channel, region->address);
+        localmotion_control_close(&region->channel);
         free(region);
         return -1;
     }
     for (uint32_t index = 0U; index < region->endpoint.queue_pair_count;
          ++index) {
-        ShadowSpillEndpointIdentity mine;
-        ShadowSpillEndpointIdentity theirs;
+        LocalMotionEndpointIdentity mine;
+        LocalMotionEndpointIdentity theirs;
         memset(&theirs, 0, sizeof(theirs));
-        if (shadowspill_endpoint_identity(&region->endpoint, index, &mine) != 0 ||
-            shadowspill_control_connect_endpoint(&region->channel, &mine, &theirs)
+        if (localmotion_endpoint_identity(&region->endpoint, index, &mine) != 0 ||
+            localmotion_control_connect_endpoint(&region->channel, &mine, &theirs)
                 != 0 ||
-            shadowspill_endpoint_connect(&region->endpoint, index, &theirs) != 0) {
-            shadowspill_endpoint_close(&region->endpoint);
+            localmotion_endpoint_connect(&region->endpoint, index, &theirs) != 0) {
+            localmotion_endpoint_close(&region->endpoint);
             (void)munmap(region->reservation, (size_t)capacity);
-            (void)shadowspill_control_free(&region->channel, region->address);
-            shadowspill_control_close(&region->channel);
+            (void)localmotion_control_free(&region->channel, region->address);
+            localmotion_control_close(&region->channel);
             free(region);
             return -1;
         }
@@ -359,7 +359,7 @@ static int remote_transfer(
     if (registration == NULL) {
         fprintf(
             stderr,
-            "shadowspill network: could not register %llu bytes of state for "
+            "localmotion network: could not register %llu bytes of state for "
             "%s\n",
             (unsigned long long)bytes, what
         );
@@ -420,7 +420,7 @@ static int remote_transfer(
             }
             if (completion.status != IBV_WC_SUCCESS) {
                 fprintf(
-                    stderr, "shadowspill network: state %s failed (%s)\n",
+                    stderr, "localmotion network: state %s failed (%s)\n",
                     what, ibv_wc_status_str(completion.status)
                 );
                 failed = 1;
@@ -434,7 +434,7 @@ static int remote_transfer(
                    that has not finished. */
                 fprintf(
                     stderr,
-                    "shadowspill network: state %s took a completion for "
+                    "localmotion network: state %s took a completion for "
                     "another request\n",
                     what
                 );
@@ -502,11 +502,11 @@ static int remote_release(void *state, void *base, uint64_t capacity) {
     }
     pthread_mutex_destroy(&region->registrations_lock);
     pthread_mutex_destroy(&region->write_lock);
-    shadowspill_endpoint_close(&region->endpoint);
-    const int status = shadowspill_control_free(
+    localmotion_endpoint_close(&region->endpoint);
+    const int status = localmotion_control_free(
         &region->channel, region->address
     );
-    shadowspill_control_close(&region->channel);
+    localmotion_control_close(&region->channel);
     if (region->reservation != NULL) {
         (void)munmap(region->reservation, (size_t)region->capacity);
     }
@@ -519,8 +519,8 @@ static int remote_release(void *state, void *base, uint64_t capacity) {
  * configuration, not the kind's, so this one entry serves any number of remote
  * pools on any number of machines.
  */
-const ShadowSpillPoolMemoryDescription shadowspill_remote_pool_memory = {
-    .kind = SHADOWSPILL_POOL_REMOTE,
+const LocalMotionPoolMemoryDescription localmotion_remote_pool_memory = {
+    .kind = LOCALMOTION_POOL_REMOTE,
     .acquire = remote_acquire,
     .release = remote_release,
     /* Neither is optional for this kind: the region is a PROT_NONE

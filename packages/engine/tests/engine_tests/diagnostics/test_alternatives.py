@@ -1,7 +1,7 @@
 """A program's alternatives are described once per form, with what was chosen."""
 
-from shadowspill.diagnostics.occupancy.alternatives import _kind, alternatives_data
-from shadowspill.planning.training.order import coordinates, task_id
+from localmotion.diagnostics.occupancy.alternatives import _kind, alternatives_data
+from localmotion.planning.training.order import coordinates, task_id
 
 
 def task(name, phase, profile, inputs=(), outputs=(), mutations=()):

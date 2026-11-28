@@ -9,7 +9,7 @@ import pytest
 
 from examples.training.application.loop import update
 from examples.training.application.records import save_checkpoint
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def future(value):

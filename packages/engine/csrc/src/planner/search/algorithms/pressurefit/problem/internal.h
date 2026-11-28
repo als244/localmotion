@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_PROBLEM_INTERNAL_H
-#define SHADOWSPILL_PROBLEM_INTERNAL_H
+#ifndef LOCALMOTION_PROBLEM_INTERNAL_H
+#define LOCALMOTION_PROBLEM_INTERNAL_H
 
 /*
  * One PressureFit problem: everything the search reads, derived once.
@@ -22,15 +22,15 @@
 #include <string.h>
 
 typedef struct PreparedProblem {
-    ShadowSpillPressureFitResidencyProblem residency;
-    ShadowSpillPressureFitProblem problem;
+    LocalMotionPressureFitResidencyProblem residency;
+    LocalMotionPressureFitProblem problem;
 
     int8_t *initial_location;
     int8_t *final_location;
     /* Per alias, the boundaries the program touches it at: the anchors, the
        output reservations and the writes. Everything the search knows about
        an alias's boundaries is one of these lists. */
-    ShadowSpillPressureFitResidencySparseLists sparse;
+    LocalMotionPressureFitResidencySparseLists sparse;
     uint32_t *first_input_task;
     uint64_t *fetch_runtime_ns;
     uint64_t *evict_runtime_ns;
@@ -39,7 +39,7 @@ typedef struct PreparedProblem {
     uint64_t *boundary_capacity_bytes;
     /* The seed residency: each alias resident over the hull of its anchors,
        one span. Built once here and read by every worker. */
-    ShadowSpillResidency seed;
+    LocalMotionResidency seed;
 
     uint8_t *produced;
     uint8_t *seen_input;
@@ -62,21 +62,21 @@ typedef struct PreparedProblem {
     uint64_t failure_capacity_bytes;
 } PreparedProblem;
 
-int shadowspill_problem_allocate_prepared_buffers(
-    const ShadowSpillSimulationProgram *program,
+int localmotion_problem_allocate_prepared_buffers(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 );
 
-void shadowspill_problem_prepared_problem_destroy(PreparedProblem *prepared);
+void localmotion_problem_prepared_problem_destroy(PreparedProblem *prepared);
 
-int shadowspill_problem_add_u64(uint64_t left, uint64_t right, uint64_t *result);
+int localmotion_problem_add_u64(uint64_t left, uint64_t right, uint64_t *result);
 
-int shadowspill_problem_program_problem_valid(
-    const ShadowSpillIndexedProblem *problem,
-    const ShadowSpillPressureFitOptions *options
+int localmotion_problem_program_problem_valid(
+    const LocalMotionIndexedProblem *problem,
+    const LocalMotionPressureFitOptions *options
 );
 
-int shadowspill_problem_bind_residency(
+int localmotion_problem_bind_residency(
     uint32_t alias_count,
     uint32_t value_count,
     const uint32_t *aliases,
@@ -84,36 +84,36 @@ int shadowspill_problem_bind_residency(
     int8_t *destination
 );
 
-ShadowSpillStatus shadowspill_problem_derive_task_facts(
-    const ShadowSpillSimulationProgram *program,
+LocalMotionStatus localmotion_problem_derive_task_facts(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 );
 
-ShadowSpillStatus shadowspill_problem_finalize_boundary_capacities(
-    const ShadowSpillSimulationProgram *program,
+LocalMotionStatus localmotion_problem_finalize_boundary_capacities(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 );
 
-ShadowSpillStatus shadowspill_problem_finalize_alias_facts(
-    const ShadowSpillSimulationProgram *program,
+LocalMotionStatus localmotion_problem_finalize_alias_facts(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 );
 
-ShadowSpillStatus shadowspill_problem_validate_required_floor(
-    const ShadowSpillSimulationProgram *program,
+LocalMotionStatus localmotion_problem_validate_required_floor(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 );
 
-ShadowSpillStatus shadowspill_problem_reserve_resident_slice(
-    const ShadowSpillIndexedProblem *source,
-    const ShadowSpillPressureFitOptions *options,
+LocalMotionStatus localmotion_problem_reserve_resident_slice(
+    const LocalMotionIndexedProblem *source,
+    const LocalMotionPressureFitOptions *options,
     PreparedProblem *prepared
 );
 
-int shadowspill_problem_build_anchor_seed(
-    const ShadowSpillSimulationProgram *program,
+int localmotion_problem_build_anchor_seed(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 );
 
 
-#endif  /* SHADOWSPILL_PROBLEM_INTERNAL_H */
+#endif  /* LOCALMOTION_PROBLEM_INTERNAL_H */

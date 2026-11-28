@@ -6,10 +6,10 @@
 
 #include "../../internal.h"
 
-void shadowspill_bind_indexed_schedule(
-    const ShadowSpillSimulationProgram *topology,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillSimulationProgram *program
+void localmotion_bind_indexed_schedule(
+    const LocalMotionSimulationProgram *topology,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionSimulationProgram *program
 ) {
     *program = *topology;
     program->action_count = schedule->action_count;

@@ -25,7 +25,7 @@ def manifest_for_run(arguments: Namespace) -> FullModelManifest:
 
 
 def read_request(directory: Path) -> tuple[Namespace, FullModelManifest]:
-    from shadowspill_workloads.models import catalog
+    from localmotion_workloads.models import catalog
 
     arguments = Namespace(**json.loads((directory / "arguments.json").read_text()))
     arguments.output = Path(arguments.output)

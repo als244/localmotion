@@ -21,17 +21,17 @@ static uint64_t finish(uint64_t now, long double remaining, double rate) {
 }
 
 static int active_modeled_transfer(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillTransferState *state
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionTransferState *state
 ) {
     return state->timed_phase && !state->awaiting_resource_order &&
         program->transfer_overlap_categories[state->phase_index] !=
-            SHADOWSPILL_SIMULATOR_NO_INDEX;
+            LOCALMOTION_SIMULATOR_NO_INDEX;
 }
 
 static double task_rate(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t task
 ) {
     uint32_t device = program->task_device[task];
@@ -45,7 +45,7 @@ static double task_rate(
         if (peers[lane] < 0) {
             continue;
         }
-        const ShadowSpillTransferState *peer = &work->transfers[peers[lane]];
+        const LocalMotionTransferState *peer = &work->transfers[peers[lane]];
         if (active_modeled_transfer(program, peer)) {
             uint32_t category = program->transfer_overlap_categories[
                 peer->phase_index
@@ -60,8 +60,8 @@ static double task_rate(
 }
 
 static double transfer_rate(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillSimulationWork *work,
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work,
     uint32_t device,
     uint32_t category
 ) {
@@ -72,7 +72,7 @@ static double transfer_rate(
             uint32_t task = word * 64U + (uint32_t)__builtin_ctzll(active);
             active &= active - 1U;
             if (program->task_device[task] != device ||
-                !shadowspill_computing_task(program, &work->tasks[task], task)) {
+                !localmotion_computing_task(program, &work->tasks[task], task)) {
                 continue;
             }
             uint64_t row = (uint64_t)program->task_overlap_profiles[task] *
@@ -86,11 +86,11 @@ static double transfer_rate(
     return rate;
 }
 
-void shadowspill_refresh_contention(
-    const ShadowSpillSimulationProgram *program,
-    ShadowSpillSimulationWork *work
+void localmotion_refresh_contention(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationWork *work
 ) {
-    shadowspill_refresh_task_phases(program, work);
+    localmotion_refresh_task_phases(program, work);
     if (program->overlap_category_count == 0U) {
         return;
     }
@@ -99,8 +99,8 @@ void shadowspill_refresh_contention(
         while (active != 0U) {
             uint32_t task = word * 64U + (uint32_t)__builtin_ctzll(active);
             active &= active - 1U;
-            ShadowSpillTaskState *state = &work->tasks[task];
-            if (!shadowspill_computing_task(program, state, task)) {
+            LocalMotionTaskState *state = &work->tasks[task];
+            if (!localmotion_computing_task(program, state, task)) {
                 continue;
             }
             state->remaining_work_ns -= (work->now_ns - state->progress_ns) *
@@ -120,7 +120,7 @@ void shadowspill_refresh_contention(
             if (peers[lane] < 0) {
                 continue;
             }
-            ShadowSpillTransferState *state = &work->transfers[peers[lane]];
+            LocalMotionTransferState *state = &work->transfers[peers[lane]];
             if (!active_modeled_transfer(program, state)) {
                 continue;
             }

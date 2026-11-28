@@ -6,13 +6,13 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from localmotion.schema import artifact_schema
 from qualification.matrix_logging import MatrixConsole, format_bytes, utc_now
 from qualification.numerical.references import (
     canonical_reference_path,
     reference_artifact_exists,
 )
 from qualification.precision import dtype_description
-from shadowspill.schema import artifact_schema
 
 from .commands import CaseOptions
 

@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.fixtures import external_component
-from shadowspill.training.components import load_registry
-from shadowspill.training.components import packages as loader
+from localmotion.training.components import load_registry
+from localmotion.training.components import packages as loader
 
 
 def test_registration_uses_only_the_explicit_distribution_allowlist(monkeypatch):
@@ -104,13 +104,13 @@ def test_external_installed_entry_point_loads_in_fresh_framework_free_process(tm
         "Metadata-Version: 2.1\nName: external-classifier-fixture\nVersion: 1\n"
     )
     (metadata / "entry_points.txt").write_text(
-        "[shadowspill.components]\nclassifier = external_fixture:register\n"
+        "[localmotion.components]\nclassifier = external_fixture:register\n"
     )
     script = """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill.training.components import load_registry
+from localmotion.training.components import load_registry
 registry = load_registry(['external-classifier-fixture'])
 model = registry.resolve_model('external/image_classifier@1')
 objective = registry.resolve_objective(

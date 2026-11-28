@@ -18,8 +18,8 @@ One rule names a fresh-output dispatcher overload, its accumulating replacement,
 the eligible output indices, and a positive version number. For example:
 
 ```python
-from shadowspill import build_step
-from shadowspill.pytorch import GradientDestinationRule
+from localmotion import build_step
+from localmotion.pytorch import GradientDestinationRule
 
 rule = GradientDestinationRule(
     target="provider.backward.default",

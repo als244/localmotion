@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from shadowspill_client.text import build_candidates
+from localmotion_client.text import build_candidates
 from workload_tests.service.test_moe_bf16_service import bf16_options, qualify
 
 

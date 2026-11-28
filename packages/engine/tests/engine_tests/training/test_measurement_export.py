@@ -10,10 +10,10 @@ import pytest
 
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
-from shadowspill.training.preparation.artifacts.measurement_export import (
+from localmotion.training.preparation.artifacts.measurement_export import (
     export_measurements,
 )
-from shadowspill.training.preparation.phases import job
+from localmotion.training.preparation.phases import job
 
 
 @pytest.fixture
@@ -28,7 +28,7 @@ def measured(tmp_path, monkeypatch):
         (root / stage).mkdir()
         for key in prepared.templates:
             # Producer contents are opaque to this streaming export layer.
-            (root / stage / f"{key}.ssp").write_bytes(f"{stage}:{key}".encode())
+            (root / stage / f"{key}.lmp").write_bytes(f"{stage}:{key}".encode())
     return root, prepared
 
 
@@ -40,13 +40,13 @@ def export(root, destination, *, max_disk_bytes=8 << 20, max_files=128):
 
 def test_export_retains_every_case_and_original_phase_file(measured, tmp_path):
     root, prepared = measured
-    before = {p: p.read_bytes() for p in root.rglob("*.ssp")}
+    before = {p: p.read_bytes() for p in root.rglob("*.lmp")}
     first = export(root, tmp_path / "first.zip")
     second = export(root, tmp_path / "second.zip")
     assert first.read_bytes() == second.read_bytes()
     with zipfile.ZipFile(first) as archive:
         manifest = json.loads(archive.read("manifest.json"))
-        assert manifest["format"] == "shadowspill.operator_preparation-export"
+        assert manifest["format"] == "localmotion.operator_preparation-export"
         assert manifest["configuration"] == prepared.layouts.setup.config.to_dict()
         assert manifest["captures"].keys() == prepared.templates.keys()
         assert all(row["required"] for row in manifest["captures"].values())
@@ -67,9 +67,9 @@ def test_incomplete_or_unsafe_exports_never_create_output(measured, tmp_path, da
     root, prepared = measured
     key = next(iter(prepared.templates))
     if damage == "missing":
-        (root / "calibrated" / f"{key}.ssp").unlink()
+        (root / "calibrated" / f"{key}.lmp").unlink()
     elif damage == "extra":
-        (root / "programs" / ("f" * 64 + ".ssp")).write_bytes(b"unrequested")
+        (root / "programs" / ("f" * 64 + ".lmp")).write_bytes(b"unrequested")
     elif damage == "link":
         (root / "link").symlink_to(tmp_path / "unrelated")
     destination = tmp_path / "export.zip"
@@ -84,7 +84,7 @@ def test_export_growth_obeys_shared_disk_bound_and_preserves_unrelated_files(
     measured, tmp_path
 ):
     root, prepared = measured
-    payload = root / "calibrated" / f"{next(iter(prepared.templates))}.ssp"
+    payload = root / "calibrated" / f"{next(iter(prepared.templates))}.lmp"
     payload.write_bytes(b"x" * (2 << 20))
     destination = tmp_path / "export.zip"
     with pytest.raises(ValueError, match="reserved disk envelope"):
@@ -104,10 +104,10 @@ def test_export_and_cpu_manifest_need_no_tensor_framework(measured, tmp_path):
     code = """
 import sys
 from pathlib import Path
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill.training.preparation.phases import job
-from shadowspill.training.preparation.artifacts.measurement_export import (
+from localmotion.training.preparation.phases import job
+from localmotion.training.preparation.artifacts.measurement_export import (
     export_measurements,
 )
 from engine_tests.training.test_setup_resolution import installed

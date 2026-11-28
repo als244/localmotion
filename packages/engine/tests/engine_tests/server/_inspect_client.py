@@ -5,14 +5,14 @@ import json
 import socket
 import sys
 
-from shadowspill_client import SSH, ServiceClient
+from localmotion_client import SSH, ServiceClient
 
 raw = sys.stdin.buffer.read((1 << 20) + 1)
 assert len(raw) <= 1 << 20
 options = json.loads(raw)
 absent = {
     name: importlib.util.find_spec(name) is None
-    for name in ("torch", "triton", "shadowspill", "shadowspill_workloads")
+    for name in ("torch", "triton", "localmotion", "localmotion_workloads")
 }
 assert all(absent.values())
 with ServiceClient(

@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from shadowspill.diagnostics.pressurefit_trace import PressureFitTrace, read_manifest
+from localmotion.diagnostics.pressurefit_trace import PressureFitTrace, read_manifest
 
 from .io import write
 

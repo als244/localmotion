@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from shadowspill_client import Datum
+from localmotion_client import Datum
 
 
 class SyntheticBatches:

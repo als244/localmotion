@@ -5,14 +5,14 @@ from dataclasses import dataclass
 import pytest
 import torch
 
-from shadowspill.errors import (
+from localmotion.errors import (
     InputGuardError,
     PlanningError,
 )
-from shadowspill.pytorch import (
+from localmotion.pytorch import (
     TensorSpec,
 )
-from shadowspill.pytorch.guards import (
+from localmotion.pytorch.guards import (
     capture_input_signature,
     capture_training_signatures,
     validate_training_inputs,

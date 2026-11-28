@@ -5,10 +5,10 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.offline._example import program
-from shadowspill.artifacts.program import TaskDefinition
-from shadowspill.build.output_devices import resolve_output_devices
-from shadowspill.errors import CompilationError
-from shadowspill.ir import (
+from localmotion.artifacts.program import TaskDefinition
+from localmotion.build.output_devices import resolve_output_devices
+from localmotion.errors import CompilationError
+from localmotion.ir import (
     AliasGroupSpec,
     ObjectSpec,
     ResourceKind,
@@ -92,7 +92,7 @@ def test_host_resolution_covers_unselected_forms_consumers_and_alias_views():
 
 
 def test_unselected_form_cannot_conflict_with_selected_output_device():
-    from shadowspill.artifacts._values import plain
+    from localmotion.artifacts._values import plain
 
     original = fixture()
     bindings = plain(original.bindings)
@@ -110,7 +110,7 @@ def test_unselected_form_cannot_conflict_with_selected_output_device():
 
 @pytest.mark.parametrize("device", ["cpu", "cuda"])
 def test_gradient_copy_devices_use_the_complete_entrypoint_slots(device):
-    from shadowspill.artifacts._values import plain
+    from localmotion.artifacts._values import plain
 
     original = fixture()
     bindings = plain(original.bindings)
@@ -164,7 +164,7 @@ def test_replicated_dp_step_finalizes_gradient_copy_kernels():
     import torch
     from torch import nn
 
-    from shadowspill import Parallelism, build_step, measure_program
+    from localmotion import Parallelism, build_step, measure_program
 
     if not torch.cuda.is_available():
         pytest.skip("requires one representative GPU")

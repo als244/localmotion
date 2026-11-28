@@ -11,34 +11,34 @@ from threading import Event
 import pytest
 
 from engine_tests.training.test_worker_startup import prepared_worker
-from shadowspill.orchestration.capture.files import CollectorLimits
-from shadowspill.orchestration.capture.nsys import NsysCapture
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.capture.files import CollectorLimits
+from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
     ReservationCancelled,
     ResourceRequest,
 )
-from shadowspill.orchestration.launch.host_arena import HostArena
-from shadowspill.orchestration.launch.publication import OutputSpec
-from shadowspill.orchestration.launch.staging import FileDelivery
-from shadowspill.training.worker import launch as launch_module
-from shadowspill.training.worker import node as node_module
-from shadowspill.training.worker.launch import start_processes
-from shadowspill.training.worker.node import WorkerNode
-from shadowspill.training.worker.resources import WorkerHost
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.host_arena import HostArena
+from localmotion.orchestration.launch.publication import OutputSpec
+from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion.training.worker import launch as launch_module
+from localmotion.training.worker import node as node_module
+from localmotion.training.worker.launch import start_processes
+from localmotion.training.worker.node import WorkerNode
+from localmotion.training.worker.resources import WorkerHost
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError
+from localmotion_client.protocol.requests import ArtifactRef
 
 PAYLOAD = b"opaque startup artifact"
 REFERENCE = ArtifactRef("bundle", hashlib.sha256(PAYLOAD).hexdigest(), len(PAYLOAD))
 CHILD = """
 import socket, sys
-from shadowspill.training.worker.channel import read_message
-from shadowspill.training.worker.protocol import WorkerLaunch
-from shadowspill.training.worker.startup import await_start, report_ready
+from localmotion.training.worker.channel import read_message
+from localmotion.training.worker.protocol import WorkerLaunch
+from localmotion.training.worker.startup import await_start, report_ready
 with socket.socket(fileno=int(sys.argv[1])) as peer:
     with peer.makefile('rwb', buffering=0) as stream:
         launch = read_message(stream)
@@ -180,7 +180,7 @@ def configured(
 
 def cpu_workers(monkeypatch):
     def command(module, arguments):
-        assert module == "shadowspill.training.worker.bootstrap"
+        assert module == "localmotion.training.worker.bootstrap"
         assert arguments[0] == "--control-fd"
         return [sys.executable, "-c", CHILD, str(arguments[1])]
 
@@ -273,8 +273,8 @@ raise SystemExit(17 if fault == 'collector' else status)
         + """
 import os
 from pathlib import Path
-from shadowspill.orchestration.capture.progress import write_progress
-from shadowspill_client.protocol.captures import NsightWindow
+from localmotion.orchestration.capture.progress import write_progress
+from localmotion_client.protocol.captures import NsightWindow
 path = Path(sys.argv[2])
 assert path.parent == Path(os.environ['TMPDIR']).parent
 state = 'running' if fault == 'partial' else 'complete'
@@ -284,7 +284,7 @@ write_progress(path, NsightWindow(2, 2, state, 1 if fault == 'partial' else 2,
     )
 
     def command(module, arguments):
-        assert module == "shadowspill.training.worker.bootstrap"
+        assert module == "localmotion.training.worker.bootstrap"
         assert arguments[-2] == "--nsys-progress"
         return [
             sys.executable,

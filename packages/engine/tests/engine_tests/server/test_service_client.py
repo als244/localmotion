@@ -13,12 +13,12 @@ from engine_tests.server.test_http import TOKEN
 from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_local_creation import configured
 from engine_tests.training.test_setup_resolution import arguments
-from shadowspill_client import ServiceClient
-from shadowspill_client._async import ConnectionClosed
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.setup import TrainingSetup
-from shadowspill_client.transport.http import RemoteError
+from localmotion_client import ServiceClient
+from localmotion_client._async import ConnectionClosed
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.transport.http import RemoteError
 
 
 def address(server):
@@ -57,7 +57,7 @@ def test_credentials_from_connection_environment_and_failed_authentication_clean
     tmp_path, monkeypatch
 ):
     with configured(tmp_path, monkeypatch) as ctx, endpoint(ctx) as (server, _):
-        monkeypatch.setenv("SHADOWSPILL_TOKEN", TOKEN)
+        monkeypatch.setenv("LOCALMOTION_TOKEN", TOKEN)
         with ServiceClient(address(server), session_id="saved-session") as client:
             assert client.session_id == "saved-session"
         with pytest.raises(RemoteError) as error:
@@ -101,7 +101,7 @@ def test_explicit_streamed_download_preserves_existing_files_and_removes_partial
 
 
 @pytest.mark.skipif(
-    not os.environ.get("SHADOWSPILL_DEMO_CLIENT_INSPECT_SCRIPT"),
+    not os.environ.get("LOCALMOTION_DEMO_CLIENT_INSPECT_SCRIPT"),
     reason="requires the prepared separate NumPy-only demo client",
 )
 def test_separate_demo_client_uses_public_api_for_cpu_inspection(tmp_path, monkeypatch):
@@ -113,10 +113,10 @@ def test_separate_demo_client_uses_public_api_for_cpu_inspection(tmp_path, monke
                 "ssh",
                 "-o",
                 "BatchMode=yes",
-                os.environ["SHADOWSPILL_DEMO_CLIENT_HOST"],
-                os.environ["SHADOWSPILL_DEMO_CLIENT_PYTHON"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_HOST"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_PYTHON"],
                 "-I",
-                os.environ["SHADOWSPILL_DEMO_CLIENT_INSPECT_SCRIPT"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_INSPECT_SCRIPT"],
             ],
             input=json.dumps(
                 {

@@ -14,20 +14,20 @@ from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured as creation_service
 from engine_tests.server.test_service_client import address
 from engine_tests.training.test_controller import configured
-from shadowspill.server.live import LiveRun
-from shadowspill.server.plan_summaries import _publish_pages
-from shadowspill.training.preparation.artifacts.inspection import summary_rows
-from shadowspill_client import ServiceClient, TrainingClient
-from shadowspill_client._async import ConnectionClosed
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.creation import CreationError
-from shadowspill_client.protocol.codec import digest
-from shadowspill_client.protocol.payload import snapshot_batch
-from shadowspill_client.protocol.requests import ArtifactRef, WriterLease
-from shadowspill_client.protocol.runs import RunInfo
-from shadowspill_client.protocol.service import ServiceError
-from shadowspill_client.results import TrainingRequestError
-from shadowspill_client.transport.http import RemoteError, TransportError
+from localmotion.server.live import LiveRun
+from localmotion.server.plan_summaries import _publish_pages
+from localmotion.training.preparation.artifacts.inspection import summary_rows
+from localmotion_client import ServiceClient, TrainingClient
+from localmotion_client._async import ConnectionClosed
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.creation import CreationError
+from localmotion_client.protocol.codec import digest
+from localmotion_client.protocol.payload import snapshot_batch
+from localmotion_client.protocol.requests import ArtifactRef, WriterLease
+from localmotion_client.protocol.runs import RunInfo
+from localmotion_client.protocol.service import ServiceError
+from localmotion_client.results import TrainingRequestError
+from localmotion_client.transport.http import RemoteError, TransportError
 
 
 @contextmanager

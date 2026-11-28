@@ -10,8 +10,8 @@ from engine_tests.fixtures.external_component import SOURCE
 from engine_tests.training.test_input_adapters import sequence_component
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement
-from shadowspill.training.components import (
+from localmotion.parallelism import InputFieldPlacement, InputPlacement
+from localmotion.training.components import (
     InputAdapter,
     InputLayout,
     Registry,
@@ -19,24 +19,24 @@ from shadowspill.training.components import (
     RepresentativeSample,
     UniformIntegers,
 )
-from shadowspill.training.inputs.adapters import InputBinding
-from shadowspill.training.inputs.materialize import buffer_size
-from shadowspill.training.preparation.capture.representative import (
+from localmotion.training.inputs.adapters import InputBinding
+from localmotion.training.inputs.materialize import buffer_size
+from localmotion.training.preparation.capture.representative import (
     _drawn,
     representative_inputs,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     PlanningOptions,
     Preparation,
 )
-from shadowspill_client.inputs.shapes import BufferShape
-from shadowspill_client.inputs.validation import combined_schema
-from shadowspill_client.protocol.inputs import InputSchema, TensorField
+from localmotion_client.inputs.shapes import BufferShape
+from localmotion_client.inputs.validation import combined_schema
+from localmotion_client.protocol.inputs import InputSchema, TensorField
 
 
 def test_fixed_stacked_samples_are_compact_owned_and_use_schema_defaults():

@@ -13,14 +13,14 @@ from threading import Event
 import numpy as np
 import pytest
 
-from shadowspill_client import Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError
-from shadowspill_client.protocol.payload import MAGIC, MEDIA_TYPE, snapshot_batch
-from shadowspill_client.protocol.payload_io import read_payload
-from shadowspill_client.protocol.payload_sizes import MAX_INPUT_METADATA_BYTES
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.tensors import TensorSource
+from localmotion_client import Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError
+from localmotion_client.protocol.payload import MAGIC, MEDIA_TYPE, snapshot_batch
+from localmotion_client.protocol.payload_io import read_payload
+from localmotion_client.protocol.payload_sizes import MAX_INPUT_METADATA_BYTES
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.tensors import TensorSource
 
 
 def reference(data):
@@ -200,13 +200,13 @@ def test_checksum_truncation_and_bad_layout_never_publish_partial_batches():
 def test_snapshot_and_binary_codec_import_without_engine_or_torch():
     code = """
 import io, sys
-for name in ('torch', 'shadowspill', 'shadowspill_workloads', 'mlops', 'triton'):
+for name in ('torch', 'localmotion', 'localmotion_workloads', 'mlops', 'triton'):
     sys.modules[name] = None
-from shadowspill_client import Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.payload import snapshot_batch, MEDIA_TYPE
-from shadowspill_client.protocol.payload_io import read_payload
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client import Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.payload import snapshot_batch, MEDIA_TYPE
+from localmotion_client.protocol.payload_io import read_payload
+from localmotion_client.protocol.requests import ArtifactRef
 with snapshot_batch([Datum({'pixels': [[0.1, 0.2]]})], BufferBudget(1048576)) as s:
     wire = b''.join(s.chunks())
     ref = ArtifactRef('x', s.sha256, len(wire), MEDIA_TYPE)
@@ -224,9 +224,9 @@ def test_optional_cpu_torch_and_bfloat16_preserve_values_in_separate_process():
         pytest.skip("optional CPU Tensor interoperability requires installed Torch")
     code = """
 import torch
-from shadowspill_client import Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion_client import Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.payload import snapshot_batch
 for dtype in (torch.float32, torch.bfloat16):
     original = torch.arange(12, dtype=dtype).reshape(3, 4).T.requires_grad_(True)
     before = original.detach().clone()

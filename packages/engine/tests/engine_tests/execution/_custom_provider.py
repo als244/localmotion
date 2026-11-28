@@ -3,7 +3,7 @@
 import torch
 
 
-@torch.library.custom_op("shadowspill_fixture::square", mutates_args=())
+@torch.library.custom_op("localmotion_fixture::square", mutates_args=())
 def square(x: torch.Tensor) -> torch.Tensor:
     return x.square()
 

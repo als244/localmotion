@@ -8,7 +8,7 @@ from pathlib import Path
 class CPUOnly(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
         if name.split(".")[0] in {"torch", "mlops"} or name.startswith(
-            ("shadowspill.runtime", "shadowspill.build", "shadowspill.execution")
+            ("localmotion.runtime", "localmotion.build", "localmotion.execution")
         ):
             raise AssertionError("CPU planning imported " + name)
 
@@ -16,7 +16,7 @@ class CPUOnly(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, CPUOnly())
 
 from engine_tests.offline._communication import estimated_communication  # noqa: E402
-from shadowspill import (  # noqa: E402
+from localmotion import (  # noqa: E402
     MemoryBudgets,
     Plan,
     ProfiledProgram,
@@ -35,8 +35,8 @@ plan = plan_program(
     ),
 )
 destination = Path(sys.argv[2])
-plan.save(destination / "plan.ssp")
-loaded = Plan.load(destination / "plan.ssp")
+plan.save(destination / "plan.lmp")
+loaded = Plan.load(destination / "plan.lmp")
 assert loaded.simulation_only_reasons
 assert loaded._accumulation_plan is None
 assert loaded.summary["logical_ranks"] == world

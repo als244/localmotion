@@ -1,9 +1,9 @@
 /* The actions a candidate schedule holds, and their storage. */
 #include "internal.h"
 
-int shadowspill_schedule_storage_create(
+int localmotion_schedule_storage_create(
     uint32_t alias_count,
-    ShadowSpillScheduleStorage *storage
+    LocalMotionScheduleStorage *storage
 ) {
     if (storage == NULL) {
         return -1;
@@ -47,14 +47,14 @@ int shadowspill_schedule_storage_create(
         storage->value.initial_locations == NULL ||
         storage->value.final_aliases == NULL ||
         storage->value.final_locations == NULL) {
-        shadowspill_schedule_storage_destroy(storage);
+        localmotion_schedule_storage_destroy(storage);
         return -1;
     }
     return 0;
 }
 
-int shadowspill_schedule_reserve_actions(
-    ShadowSpillScheduleStorage *storage,
+int localmotion_schedule_reserve_actions(
+    LocalMotionScheduleStorage *storage,
     uint32_t capacity
 ) {
     if (capacity <= storage->action_capacity) {
@@ -110,7 +110,7 @@ int shadowspill_schedule_reserve_actions(
     return 0;
 }
 
-void shadowspill_schedule_storage_clear(ShadowSpillScheduleStorage *storage) {
+void localmotion_schedule_storage_clear(LocalMotionScheduleStorage *storage) {
     if (storage == NULL) {
         return;
     }
@@ -119,7 +119,7 @@ void shadowspill_schedule_storage_clear(ShadowSpillScheduleStorage *storage) {
     storage->value.final_count = 0U;
 }
 
-void shadowspill_schedule_storage_destroy(ShadowSpillScheduleStorage *storage) {
+void localmotion_schedule_storage_destroy(LocalMotionScheduleStorage *storage) {
     if (storage == NULL) {
         return;
     }
@@ -133,14 +133,14 @@ void shadowspill_schedule_storage_destroy(ShadowSpillScheduleStorage *storage) {
     memset(storage, 0, sizeof(*storage));
 }
 
-int shadowspill_schedule_storage_assign(
-    ShadowSpillScheduleStorage *destination,
-    const ShadowSpillIndexedSchedule *source
+int localmotion_schedule_storage_assign(
+    LocalMotionScheduleStorage *destination,
+    const LocalMotionIndexedSchedule *source
 ) {
     if (destination == NULL || source == NULL ||
         destination->initial_capacity < source->initial_count ||
         destination->final_capacity < source->final_count ||
-        shadowspill_schedule_reserve_actions(destination, source->action_count) != 0) {
+        localmotion_schedule_reserve_actions(destination, source->action_count) != 0) {
         return -1;
     }
     destination->value.action_count = source->action_count;
@@ -184,12 +184,12 @@ int shadowspill_schedule_storage_assign(
     return 0;
 }
 
-int shadowspill_schedule_storage_copy(
-    ShadowSpillScheduleStorage *destination,
-    const ShadowSpillScheduleStorage *source
+int localmotion_schedule_storage_copy(
+    LocalMotionScheduleStorage *destination,
+    const LocalMotionScheduleStorage *source
 ) {
     if (destination == NULL || source == NULL) {
         return -1;
     }
-    return shadowspill_schedule_storage_assign(destination, &source->value);
+    return localmotion_schedule_storage_assign(destination, &source->value);
 }

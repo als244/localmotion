@@ -63,7 +63,7 @@ def test_a_checkpoint_entry_stands_for_the_model_and_its_initializer(tmp_path):
     expanded = expand_checkpoint(raw)
     assert expanded["checkpoint"] == raw["checkpoint"]
     assert expanded["model"] == {
-        "@call": "shadowspill_workloads.models.catalog:build_from_checkpoint",
+        "@call": "localmotion_workloads.models.catalog:build_from_checkpoint",
         "family": family,
         "directory": str(directory),
         "max_seq_len": 64,
@@ -71,7 +71,7 @@ def test_a_checkpoint_entry_stands_for_the_model_and_its_initializer(tmp_path):
         "lora": {"rank": 4, "alpha": 8},
     }
     assert expanded["initialize"] == {
-        "@call": "shadowspill_workloads.initialization.decoder:from_checkpoint",
+        "@call": "localmotion_workloads.initialization.decoder:from_checkpoint",
         "family": family,
         "directory": str(directory),
         "max_seq_len": 64,
@@ -125,7 +125,7 @@ def test_defaults_fill_what_a_config_leaves_out(tmp_path):
     }
     assert (
         expanded["objective"]
-        == "@shadowspill_workloads.objectives.next_token:next_token_prediction"
+        == "@localmotion_workloads.objectives.next_token:next_token_prediction"
     )
     assert expanded["optimizer"] == "@mlops.optim:AdamW"
     assert expanded["model"]["@call"].endswith("build_from_checkpoint")

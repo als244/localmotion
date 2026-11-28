@@ -6,15 +6,15 @@ import torch.nn as nn
 from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx import GraphModule
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.artifacts import capture_forward_stage_artifacts
-from shadowspill.pytorch.capture.export import capture_forward
-from shadowspill.pytorch.capture.fake import fake_device_inputs, fake_device_model
-from shadowspill.pytorch.partition import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.artifacts import capture_forward_stage_artifacts
+from localmotion.pytorch.capture.export import capture_forward
+from localmotion.pytorch.capture.fake import fake_device_inputs, fake_device_model
+from localmotion.pytorch.partition import (
     partition_export,
 )
-from shadowspill.pytorch.partition.computation import computes_nothing
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.pytorch.partition.computation import computes_nothing
+from localmotion.task.inputs import TaskInputRole
 
 
 class _NestedRepeatedNetwork(nn.Module):
@@ -184,7 +184,7 @@ class _PlainBlock(nn.Module):
 @pytest.mark.parametrize("partition,stage_count", [("auto", 4), ("whole", 1)])
 def test_forward_callback_keeps_registered_module_paths(partition, stage_count):
     """Strict Export's closure paths must not collapse a repeated model."""
-    from shadowspill.pytorch.capture.forward import (
+    from localmotion.pytorch.capture.forward import (
         restore_module_paths,
         select_forward,
     )

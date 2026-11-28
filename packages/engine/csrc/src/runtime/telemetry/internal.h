@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_RUNTIME_TELEMETRY_INTERNAL_H
-#define SHADOWSPILL_RUNTIME_TELEMETRY_INTERNAL_H
+#ifndef LOCALMOTION_RUNTIME_TELEMETRY_INTERNAL_H
+#define LOCALMOTION_RUNTIME_TELEMETRY_INTERNAL_H
 
 /*
  * The allocation-event ring, the trace ring, and the backend profiler.
@@ -11,20 +11,20 @@
 #include <stdatomic.h>
 #include <stdint.h>
 
-#include <shadowspill/runtime.h>
+#include <localmotion/runtime.h>
 
 #include "../memory/internal.h"
 
-void shadowspill_append_allocation_event_locked(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillMemoryLease *allocation,
-    ShadowSpillAllocationEventKind kind,
-    ShadowSpillAllocationCategory category
+void localmotion_append_allocation_event_locked(
+    LocalMotionRuntime *runtime,
+    const LocalMotionMemoryLease *allocation,
+    LocalMotionAllocationEventKind kind,
+    LocalMotionAllocationCategory category
 );
 
-void shadowspill_trace_append_stamped_enabled(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillTraceEventKind kind,
+void localmotion_trace_append_stamped_enabled(
+    LocalMotionRuntime *runtime,
+    LocalMotionTraceEventKind kind,
     uint64_t task_id,
     uint64_t object_id,
     uint64_t allocation_id,
@@ -35,9 +35,9 @@ void shadowspill_trace_append_stamped_enabled(
     uint64_t lane_started_at_ns,
     uint64_t lane_finished_at_ns
 );
-void shadowspill_trace_append_enabled(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillTraceEventKind kind,
+void localmotion_trace_append_enabled(
+    LocalMotionRuntime *runtime,
+    LocalMotionTraceEventKind kind,
     uint64_t task_id,
     uint64_t object_id,
     uint64_t allocation_id,
@@ -48,13 +48,13 @@ void shadowspill_trace_append_enabled(
 
 
 
-void shadowspill_profiler_name_current_thread(
-    const ShadowSpillBackend *backend, const char *name
+void localmotion_profiler_name_current_thread(
+    const LocalMotionBackend *backend, const char *name
 );
 
-void shadowspill_profiler_name_stream(
-    const ShadowSpillBackend *backend,
-    ShadowSpillBackendStream stream,
+void localmotion_profiler_name_stream(
+    const LocalMotionBackend *backend,
+    LocalMotionBackendStream stream,
     const char *name
 );
 

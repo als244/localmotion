@@ -4,13 +4,13 @@ import pytest
 import torch
 from torch._subclasses.fake_tensor import FakeTensorMode
 
-from shadowspill.pytorch.capture.fake import fake_device_model
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.pytorch.graph_pairs import partition_training_capture
-from shadowspill.pytorch.graph_pairs.artifacts import parameter_gradient_leaves
-from shadowspill.pytorch.graph_pairs.rebind import rebind_task_graph_pairs
-from shadowspill.pytorch.graph_pairs.serialization import CachedAotGraphPair
-from shadowspill.pytorch.representations import map_tensor, tensor_components
+from localmotion.pytorch.capture.fake import fake_device_model
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.pytorch.graph_pairs import partition_training_capture
+from localmotion.pytorch.graph_pairs.artifacts import parameter_gradient_leaves
+from localmotion.pytorch.graph_pairs.rebind import rebind_task_graph_pairs
+from localmotion.pytorch.graph_pairs.serialization import CachedAotGraphPair
+from localmotion.pytorch.representations import map_tensor, tensor_components
 
 from .representation_fixtures import ScaledWeight, model
 
@@ -112,7 +112,7 @@ def test_rebuild_reads_only_physical_leaves():
 
 
 def test_detached_components_keep_storage_when_live_handles_are_rebound():
-    from shadowspill.pytorch.representations import detached_representation
+    from localmotion.pytorch.representations import detached_representation
 
     source = model().weight
     reference = detached_representation(source)
@@ -125,7 +125,7 @@ def test_detached_components_keep_storage_when_live_handles_are_rebound():
 
 
 def test_optimizer_placeholder_preserves_component_storage_views():
-    from shadowspill.pytorch.representations import empty_representation
+    from localmotion.pytorch.representations import empty_representation
 
     storage = torch.empty(65, dtype=torch.uint8)
     source = ScaledWeight(storage[8:40].view(4, 8), storage[48:52].view(torch.float32))
@@ -140,7 +140,7 @@ def test_optimizer_placeholder_preserves_component_storage_views():
 
 
 def test_meta_initialization_preserves_representation_and_ties():
-    from shadowspill.pytorch.initialization import initialize_model
+    from localmotion.pytorch.initialization import initialize_model
 
     source = model()
     source.tied = source.weight
@@ -157,7 +157,7 @@ def test_meta_initialization_preserves_representation_and_ties():
 
 
 def test_inference_exposes_physical_parameters():
-    from shadowspill.pytorch.capture.export import capture_forward, inference_artifact
+    from localmotion.pytorch.capture.export import capture_forward, inference_artifact
 
     net = model()
     x = torch.randn(3, 8)
@@ -169,7 +169,7 @@ def test_inference_exposes_physical_parameters():
 
 
 def test_mutable_buffer_is_functional_with_logical_weight_gradients():
-    from shadowspill.pytorch.capture.objective import capture_training
+    from localmotion.pytorch.capture.objective import capture_training
 
     class Network(torch.nn.Module):
         def __init__(self):
@@ -205,8 +205,8 @@ def test_mutable_buffer_is_functional_with_logical_weight_gradients():
 
 
 def test_optimizer_publishes_all_components_from_dense_master():
-    from shadowspill.pytorch.capture.artifacts import GraphArtifact
-    from shadowspill.pytorch.optimizer import capture_optimizer
+    from localmotion.pytorch.capture.artifacts import GraphArtifact
+    from localmotion.pytorch.optimizer import capture_optimizer
 
     net = model()
     master = torch.nn.Parameter(net.weight.dense().detach())
@@ -240,8 +240,8 @@ def test_optimizer_publishes_all_components_from_dense_master():
 
 @pytest.mark.cuda
 def test_lowering_counts_components_and_one_logical_gradient():
-    from shadowspill import build_step
-    from shadowspill.ir import ObjectRole
+    from localmotion import build_step
+    from localmotion.ir import ObjectRole
 
     net = model()
     program = build_step(
@@ -261,9 +261,9 @@ def test_lowering_counts_components_and_one_logical_gradient():
 
 @pytest.mark.parametrize("wrapped", [False, True])
 def test_repeated_inference_contracts_rebind_occurrence_values(monkeypatch, wrapped):
-    from shadowspill.pytorch.capture import artifacts as capture
-    from shadowspill.pytorch.capture.export import capture_forward
-    from shadowspill.pytorch.partition import partition_export
+    from localmotion.pytorch.capture import artifacts as capture
+    from localmotion.pytorch.capture.export import capture_forward
+    from localmotion.pytorch.partition import partition_export
 
     class Network(torch.nn.Module):
         def __init__(self):

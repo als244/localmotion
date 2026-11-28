@@ -4,15 +4,15 @@ import math
 from dataclasses import replace
 from itertools import pairwise
 
-from shadowspill import CommunicationInfo, Profiles, TaskProfile, apply_profiles
-from shadowspill.communication.overlap import (
+from localmotion import CommunicationInfo, Profiles, TaskProfile, apply_profiles
+from localmotion.communication.overlap import (
     MAX_ROUTE_SIZES,
     overlap_routes,
     spread_sizes,
     timing_class,
 )
-from shadowspill.communication.requests import CollectiveRequest
-from shadowspill.ir import TaskOverlapCost
+from localmotion.communication.requests import CollectiveRequest
+from localmotion.ir import TaskOverlapCost
 
 from ._example import profiles, program
 
@@ -59,8 +59,8 @@ def test_overlap_overlay_preserves_measured_timing_memory_and_round_trips(tmp_pa
             )
         },
     )
-    overlay.save(tmp_path / "overlap.ssp")
-    merged = source.merge(Profiles.load(tmp_path / "overlap.ssp"))
+    overlay.save(tmp_path / "overlap.lmp")
+    merged = source.merge(Profiles.load(tmp_path / "overlap.lmp"))
     record = merged.tasks["update_impl"]
     assert record.duration_seconds == baseline.duration_seconds
     assert record.workspace_bytes == baseline.workspace_bytes

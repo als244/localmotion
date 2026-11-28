@@ -10,11 +10,11 @@ import pytest
 
 from engine_tests.training.test_worker_loop import call
 from engine_tests.training.test_worker_startup import description
-from shadowspill.orchestration.launch import connected
-from shadowspill.orchestration.launch.connected import ConnectedProcess
-from shadowspill.orchestration.launch.supervision import OwnedProcess
-from shadowspill.training.worker.startup import WorkerStartupConnection, start_workers
-from shadowspill_client.protocol.codec import ProtocolError
+from localmotion.orchestration.launch import connected
+from localmotion.orchestration.launch.connected import ConnectedProcess
+from localmotion.orchestration.launch.supervision import OwnedProcess
+from localmotion.training.worker.startup import WorkerStartupConnection, start_workers
+from localmotion_client.protocol.codec import ProtocolError
 
 
 def launch(root, mode="normal", timeout=5, *, guard=False):

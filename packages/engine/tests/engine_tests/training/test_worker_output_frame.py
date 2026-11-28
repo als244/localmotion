@@ -9,12 +9,12 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from shadowspill.artifacts.tensors import public_tensor_geometry
-from shadowspill.execution.results import TrainingResult
-from shadowspill.training.worker.output_frame import WorkerOutputFrame
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.components import OutputSet, TensorOutput
-from shadowspill_client.protocol.payload_io import read_payload
+from localmotion.artifacts.tensors import public_tensor_geometry
+from localmotion.execution.results import TrainingResult
+from localmotion.training.worker.output_frame import WorkerOutputFrame
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.components import OutputSet, TensorOutput
+from localmotion_client.protocol.payload_io import read_payload
 
 
 def description(*, forward=False, dtype="float32", count=2):
@@ -199,11 +199,11 @@ def test_output_layout_import_stays_framework_and_catalog_free():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
  def find_spec(self, name, *args):
-  if name.split('.')[0] in {'torch', 'triton', 'shadowspill_workloads'}:
+  if name.split('.')[0] in {'torch', 'triton', 'localmotion_workloads'}:
    raise AssertionError(name)
 sys.meta_path.insert(0, Block())
-from shadowspill.training.worker.output_frame import WorkerOutputFrame
-from shadowspill.artifacts.tensors import public_tensor_geometry
+from localmotion.training.worker.output_frame import WorkerOutputFrame
+from localmotion.artifacts.tensors import public_tensor_geometry
 """
     process = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, text=True

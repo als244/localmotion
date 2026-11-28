@@ -19,7 +19,7 @@ class Block(importlib.abc.MetaPathFinder):
         if fullname.split(".")[0] in {"torch", "triton", "pynvml"}:
             raise AssertionError("framework import in controller: " + fullname)
         if fullname.split(".")[0] in {"benchmarks", "reference", "qualification"} or (
-            fullname.startswith("shadowspill_workloads.")
+            fullname.startswith("localmotion_workloads.")
             and ".implementations." in fullname
         ):
             raise AssertionError("model import in controller: " + fullname)
@@ -27,8 +27,8 @@ class Block(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, Block())
 
-from shadowspill.server import Allocation, Server, ServerLimits  # noqa: E402
-from shadowspill.server.authentication import BearerTokens  # noqa: E402
+from localmotion.server import Allocation, Server, ServerLimits  # noqa: E402
+from localmotion.server.authentication import BearerTokens  # noqa: E402
 
 root = Path(sys.argv[1])
 options = json.loads((root / "setup.json").read_text())
@@ -37,7 +37,7 @@ if (
     or options.get("weights_initialization")
     or options.get("plan_first")
 ):
-    import shadowspill.server.startup.creation as creation
+    import localmotion.server.startup.creation as creation
 
     original_prepare = creation.prepare_job
     preparations = 0
@@ -50,8 +50,8 @@ if (
 
     creation.prepare_job = prepare_once
 if options.get("local_planning"):
-    import shadowspill.planning.plan as planner
-    import shadowspill.server.startup.creation as creation
+    import localmotion.planning.plan as planner
+    import localmotion.server.startup.creation as creation
 
     def forbidden(*args, **kwargs):
         raise AssertionError(
@@ -61,7 +61,7 @@ if options.get("local_planning"):
     creation.prepare_job = forbidden
     planner.plan_program = forbidden
 if options.get("guard_measurement_reuse"):
-    import shadowspill.training.preparation.phases.launcher as preparation_phases
+    import localmotion.training.preparation.phases.launcher as preparation_phases
 
     def measured_command(module, arguments, *, ranks=1):
         assert ranks == 1
@@ -74,10 +74,10 @@ if options.get("guard_measurement_reuse"):
 
     preparation_phases.worker_command = measured_command
 if options.get("cold_llama_workers") or options.get("cold_workers"):
-    import shadowspill.training.worker.launch as worker_launch
+    import localmotion.training.worker.launch as worker_launch
 
     def cold_command(module, arguments):
-        assert module == "shadowspill.training.worker.bootstrap"
+        assert module == "localmotion.training.worker.bootstrap"
         # Only these fixture-owned caches are removed, after preparation exits.
         for name in ("inductor", "triton"):
             shutil.rmtree(root / name, ignore_errors=True)
@@ -120,13 +120,13 @@ with Server(
     ),
     service_root=root / "service",
     cache_root=root / "cache",
-    workload_packages=["shadowspill-workloads"],
+    workload_packages=["localmotion-workloads"],
     authentication=BearerTokens({token: "owner"}),
     limits=limits,
 ) as service:
     service.start(port=0)
     options.update(port=service.address[1], token=token)
-    host = os.environ.get("SHADOWSPILL_DEMO_CLIENT_HOST")
+    host = os.environ.get("LOCALMOTION_DEMO_CLIENT_HOST")
     if host:
         remote = [
             "ssh",
@@ -136,7 +136,7 @@ with Server(
             "ConnectTimeout=10",
             host,
         ]
-        client_python = os.environ["SHADOWSPILL_DEMO_CLIENT_PYTHON"]
+        client_python = os.environ["LOCALMOTION_DEMO_CLIENT_PYTHON"]
         expected_client_host = subprocess.check_output(
             [
                 *remote,
@@ -158,12 +158,12 @@ with Server(
                 [
                     client_python,
                     "-I",
-                    os.environ["SHADOWSPILL_DEMO_CLIENT_SCRIPT"],
+                    os.environ["LOCALMOTION_DEMO_CLIENT_SCRIPT"],
                 ]
             ),
         ]
         options["ssh_host"] = os.environ.get(
-            "SHADOWSPILL_DEMO_SERVER_HOST", socket.gethostname()
+            "LOCALMOTION_DEMO_SERVER_HOST", socket.gethostname()
         )
     else:
         command = [

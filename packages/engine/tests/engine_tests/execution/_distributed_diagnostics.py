@@ -4,7 +4,7 @@ import json
 
 import torch
 
-from shadowspill.execution.diagnostics import diagnose
+from localmotion.execution.diagnostics import diagnose
 
 
 def check(executor, calls, directory):

@@ -17,7 +17,7 @@ Start with the [training client](client.md) and the
 Setup and runtime are separate: `ServiceClient` describes and creates a run;
 `TrainingClient` submits batches to ready workers. The service owns preparation,
 initialization and execution. Direct phase entry points are available from
-`shadowspill`, with PyTorch policies in `shadowspill.pytorch`.
+`localmotion`, with PyTorch policies in `localmotion.pytorch`.
 
 ## API reference
 
@@ -27,6 +27,6 @@ and a complete example.
 
 | Package | Reference |
 | --- | --- |
-| `shadowspill_client`, the training client | [Client reference](../reference/client/index.rst) |
-| `shadowspill_client.extensions`, the records an extension declares | [Writing extensions](../reference/client/extensions.rst) |
-| `shadowspill`, the engine and service | [Engine reference](../reference/engine/index.rst) |
+| `localmotion_client`, the training client | [Client reference](../reference/client/index.rst) |
+| `localmotion_client.extensions`, the records an extension declares | [Writing extensions](../reference/client/extensions.rst) |
+| `localmotion`, the engine and service | [Engine reference](../reference/engine/index.rst) |

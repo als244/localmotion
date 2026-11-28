@@ -3,9 +3,9 @@
 import time
 from pathlib import Path
 
+from localmotion.training import _logs
+from localmotion.training.results import StepResult
 from qualification.reference.training.text import inputs, logging
-from shadowspill.training import _logs
-from shadowspill.training.results import StepResult
 
 from . import checkpoint
 

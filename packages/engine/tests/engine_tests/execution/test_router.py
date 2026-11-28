@@ -4,7 +4,7 @@ import pytest
 import torch
 
 from engine_tests.execution.helpers import run_worker, save_plan
-from shadowspill import Parallelism, build_step, measure_program
+from localmotion import Parallelism, build_step, measure_program
 
 
 @pytest.mark.cuda

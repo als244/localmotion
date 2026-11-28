@@ -143,7 +143,7 @@ def _parser() -> argparse.ArgumentParser:
         "--retain-execution-files",
         action="store_true",
         help=(
-            "keep inputs.pt and checkpoint.ssp in the case's .phases/ after its "
+            "keep inputs.pt and checkpoint.lmp in the case's .phases/ after its "
             "verdict, for an execution-only rerun; they are most of the archive"
         ),
     )

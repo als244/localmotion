@@ -1,8 +1,8 @@
 /* The arrays one prepared problem owns, and their lifetime. */
 #include "internal.h"
 
-int shadowspill_problem_allocate_prepared_buffers(
-    const ShadowSpillSimulationProgram *program,
+int localmotion_problem_allocate_prepared_buffers(
+    const LocalMotionSimulationProgram *program,
     PreparedProblem *prepared
 ) {
     size_t pressure_cells = 0U;
@@ -84,17 +84,17 @@ int shadowspill_problem_allocate_prepared_buffers(
     return 0;
 }
 
-void shadowspill_problem_prepared_problem_destroy(PreparedProblem *prepared) {
+void localmotion_problem_prepared_problem_destroy(PreparedProblem *prepared) {
     free(prepared->initial_location);
     free(prepared->final_location);
-    shadowspill_residency_sparse_lists_destroy(&prepared->sparse);
+    localmotion_residency_sparse_lists_destroy(&prepared->sparse);
     free(prepared->first_input_task);
     free(prepared->fetch_runtime_ns);
     free(prepared->evict_runtime_ns);
     free(prepared->task_ideal_end_ns);
     free(prepared->device_capacity_bytes);
     free(prepared->boundary_capacity_bytes);
-    shadowspill_residency_destroy(&prepared->seed);
+    localmotion_residency_destroy(&prepared->seed);
     free(prepared->produced);
     free(prepared->seen_input);
     free(prepared->required_bytes);

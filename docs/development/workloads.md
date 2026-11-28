@@ -1,6 +1,6 @@
 # Workload organization and adding a model family
 
-`shadowspill_workloads` is the optional built-in model library. The engine runs
+`localmotion_workloads` is the optional built-in model library. The engine runs
 installed model components through the same hooks whether they come from this
 library or an external package. An external integration can follow the
 [component guide](../python/advanced/components.md) without editing this repository.
@@ -9,7 +9,7 @@ library or an external package. An external integration can follow the
 
 ```text
 packages/workloads/
-  src/shadowspill_workloads/
+  src/localmotion_workloads/
     models/
       families.py            # The list of built-in family packages
       registration.py        # The small family declaration type
@@ -71,20 +71,20 @@ client configuration and runtime commands stay in the shared guides.
    adapter, objectives and preparation hooks when they describe the model's inputs
    correctly. A family-specific `training.py` supplies settings and hooks; it
    does not implement another training loop. The
-   [Qwen3 settings](../../packages/workloads/src/shadowspill_workloads/models/qwen3/training.py)
-   and [OLMoE settings](../../packages/workloads/src/shadowspill_workloads/models/olmoe/training.py)
-   reuse [shared decoder hooks](../../packages/workloads/src/shadowspill_workloads/components/decoder).
+   [Qwen3 settings](../../packages/workloads/src/localmotion_workloads/models/qwen3/training.py)
+   and [OLMoE settings](../../packages/workloads/src/localmotion_workloads/models/olmoe/training.py)
+   reuse [shared decoder hooks](../../packages/workloads/src/localmotion_workloads/components/decoder).
    They supply the family, catalog and architecture-specific checks. A different
    constructor can be supplied directly, as in
-   [Llama](../../packages/workloads/src/shadowspill_workloads/models/llama3/training.py).
+   [Llama](../../packages/workloads/src/localmotion_workloads/models/llama3/training.py).
    Use the public component hooks for architectures with different input or
    initialization requirements; do not force them into decoder-specific settings.
 4. Declare `FAMILY` in `registration.py`. The
-   [Qwen3 declaration](../../packages/workloads/src/shadowspill_workloads/models/qwen3/registration.py)
+   [Qwen3 declaration](../../packages/workloads/src/localmotion_workloads/models/qwen3/registration.py)
    shows preset descriptions, checkpoint reader, pretrained identifiers,
    initialization choices and the installed registration hook in one place.
    Add the package name once in
-   [models/families.py](../../packages/workloads/src/shadowspill_workloads/models/families.py).
+   [models/families.py](../../packages/workloads/src/localmotion_workloads/models/families.py).
    Catalog lookups, pretrained identification and component loading derive from
    these declarations; do not add another family map elsewhere.
 5. Include the family declaration and all code used by its hooks in its

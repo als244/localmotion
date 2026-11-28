@@ -32,9 +32,9 @@ The files each own one part of the reference:
 | `transformers.py` | Compare a recorded batch's loss with a Hugging Face checkpoint. |
 | `compare.py` | Compare loss curves after verifying the runs used the same documents. |
 
-The reference uses ordinary allocations. It does not depend on the preparation phases or a ShadowSpill Plan. Its weight helper retains compute
+The reference uses ordinary allocations. It does not depend on the preparation phases or a LocalMotion Plan. Its weight helper retains compute
 weights, optional masters and separately accumulated gradients. Model materialization
-and explicit objective scaling use shared `shadowspill.pytorch` helpers. Metric callbacks
+and explicit objective scaling use shared `localmotion.pytorch` helpers. Metric callbacks
 remain eager. `parameter_norms_every` enables norms on selected updates; observations
 are disabled by default. An explicit `parameter_metrics` callback defaults to every
 update unless a cadence is supplied.
@@ -44,4 +44,4 @@ Checkpoints retain the PyTorch reference format:
 optimizer, schedules, RNG and packing progress. `checkpoint_weights="compute"`
 chooses compute weights instead of masters; `checkpoint_include_optimizer=false`
 omits optimizer state and resumes with a fresh optimizer. Checkpoints from the
-saved-Plan runner are separate `.ssp` archives.
+saved-Plan runner are separate `.lmp` archives.

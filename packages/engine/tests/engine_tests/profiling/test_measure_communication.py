@@ -15,7 +15,7 @@ def test_communication_calibration_without_runtime(tmp_path):
             sys.executable,
             *(["-S"] if sys.flags.no_site else []),
             str(Path(__file__).with_name("_measure_communication.py")),
-            str(tmp_path / "communication.ssp"),
+            str(tmp_path / "communication.lmp"),
         ],
         capture_output=True,
         text=True,

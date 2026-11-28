@@ -2,18 +2,18 @@ from __future__ import annotations
 
 import pytest
 
-from shadowspill.pytorch.capture.storage import (
+from localmotion.pytorch.capture.storage import (
     MutationBinding,
     OutputView,
     StorageRoot,
     StorageRootKind,
     TaskStorageContract,
 )
-from shadowspill.task.allocations.contract import (
+from localmotion.task.allocations.contract import (
     TaskAllocationContract,
     TaskAllocationContractStep,
 )
-from shadowspill.task.allocations.events import (
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )

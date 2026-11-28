@@ -11,9 +11,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from shadowspill.ir import MemoryActionKind
-from shadowspill.planning.memory_search.program import AnnotatedProgramPlan
-from shadowspill.simulator import TransferDirection
+from localmotion.ir import MemoryActionKind
+from localmotion.planning.memory_search.program import AnnotatedProgramPlan
+from localmotion.simulator import TransferDirection
 from tools.planning.corpus.corpus import SavedProgramCase
 
 from .matrix import FrontierPointRequest

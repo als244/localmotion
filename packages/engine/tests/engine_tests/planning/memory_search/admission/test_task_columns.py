@@ -8,15 +8,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.planning.memory_search.admission import (
+from localmotion.planning.memory_search.admission import (
     AdmissionFacts,
     StorageHandoff,
     TaskAdmissionSpec,
     TaskAllocationStep,
     TaskAllocationStepKind,
 )
-from shadowspill.planning.memory_search.admission.indexing import _compiled_tasks
-from shadowspill.simulator.capi import NO_INDEX
+from localmotion.planning.memory_search.admission.indexing import _compiled_tasks
+from localmotion.simulator.capi import NO_INDEX
 
 ALLOCATE = TaskAllocationStepKind.ALLOCATE
 RELEASE = TaskAllocationStepKind.RELEASE

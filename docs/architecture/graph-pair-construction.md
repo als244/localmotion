@@ -1,7 +1,7 @@
 # Graph-pair construction
 
 Graph-pair construction turns one differentiable, partitioned PyTorch stage
-into every executable forward/backward alternative that ShadowSpill is willing
+into every executable forward/backward alternative that LocalMotion is willing
 to expose to planning. It is a PyTorch frontend operation, and it is neither
 [graph-pair selection](graph-pair-selection.md) nor part of the
 [search](search.md).
@@ -86,7 +86,7 @@ The compiler folds the add into the kernels it generates -- a reduction reads
 the running gradient and writes it back as it finishes -- but not into a call
 it only makes. A matrix multiply is such a call, writing its result before
 anything can read it, so a gradient one computes, moved at most by views on
-its way out, is added by the multiply itself: `shadowspill::accumulate_matmul_`
+its way out, is added by the multiply itself: `localmotion::accumulate_matmul_`
 is `C = A @ B + C` in one call, with the running gradient as `C`. The product
 is never written out and read back. That is decided from the graph's
 operations, where the device has an in-place kernel that accepts the dtypes;
@@ -124,7 +124,7 @@ consumer is not a root. For the terminal stage, construction uses the exported
 objective's loss position. A stage with no root, a nontensor output, or a
 nondifferentiable root is a capture error.
 
-The terminal loss cotangent is structurally known to be one. ShadowSpill may
+The terminal loss cotangent is structurally known to be one. LocalMotion may
 specialize that unit seed out of the backward task's public object set. This
 specialization applies only to the terminal unit seed; intermediate
 cotangents remain real task inputs because they carry activation gradients.
@@ -155,7 +155,7 @@ not need activation-boundary normalization.
 
 ## Structural deduplication
 
-Before AOT capture, ShadowSpill computes the stage structural contract from:
+Before AOT capture, LocalMotion computes the stage structural contract from:
 
 - the normalized FX graph, with static arguments specialized into it;
 - each tensor argument's geometry and position;
@@ -230,7 +230,7 @@ ordered effect chain remains in the graph.
 
 ## Constructing one variant
 
-For each configured variant, ShadowSpill calls AOTAutograd with compiler
+For each configured variant, LocalMotion calls AOTAutograd with compiler
 callbacks that capture the emitted forward and backward FX graphs as
 `GraphArtifact` values. Capture takes the variants to configure, both by
 default, and the public builders configure both. Asked for one alone, it gives
@@ -284,7 +284,7 @@ effects and backward-required auxiliary outputs still constrain the cut, and
 both resulting tasks need their own compatible profiling evidence.
 
 What is expensive is decided by arithmetic intensity, in
-`shadowspill.pytorch.capture.retention`. Below a device's ridge point an
+`localmotion.pytorch.capture.retention`. Below a device's ridge point an
 operator's runtime is set by the bytes it moves rather than by its flops, so
 regenerating its result costs one pass over its bytes however many flops it
 does: a normalization, an activation, a rotation, a cast, a gather. Above the
@@ -308,7 +308,7 @@ partition runs; an operator the model itself already tagged with a checkpoint
 policy keeps that tag, and the rule fills in only where nothing was said.
 
 For the cost-based save cut, an intensity at or below the threshold leaves
-the forward operator unmarked. ShadowSpill disables PyTorch's fusible-op
+the forward operator unmarked. LocalMotion disables PyTorch's fusible-op
 allowlist and its bans on replaying long fusible chains, values used far apart
 and values materialized in backward. It also counts parameters among the
 inputs that backward may need to fetch.
@@ -323,7 +323,7 @@ to replay the selected operation when backward needs its value.
 Among eligible cuts, PyTorch weighs the size of a result against the inputs
 it would need to keep for replay. For example, a small reduction result can
 be worth retaining if its input would otherwise be released. The resulting
-forward and backward task contracts go to the ShadowSpill planner, which
+forward and backward task contracts go to the LocalMotion planner, which
 selects stage variants and schedules their storage and transfers.
 
 ### Recompute
@@ -427,7 +427,7 @@ TaskAlternativeOption
 One occurrence-level `TaskAlternativeGroup` contains all of those options. Each
 option names exactly the forward/backward task IDs it activates and the
 internal alias groups it retains. Tasks for unselected variants remain in the
-immutable program but are excluded by `ShadowSpillProgram.selected_tasks()`.
+immutable program but are excluded by `LocalMotionProgram.selected_tasks()`.
 
 Structural deduplication and occurrence-level choice both survive into the
 program and the report: the task-alternative groups carry the exact
@@ -516,20 +516,20 @@ from allocator pointers or FakeTensor storage identity.
 
 | Module | Responsibility |
 |---|---|
-| `shadowspill.pytorch.partition` | Produce ordered stages and authentic examples. |
-| `shadowspill.pytorch.graph_pairs.training` | Partition and differentiate one captured objective. |
-| `shadowspill.pytorch.graph_pairs.capture` | Choose differentiation roots and bind occurrences to their graph pairs. |
-| `shadowspill.pytorch.graph_pairs.policy` | `GraphPairPolicy`: each variant's retention policy and its digest. |
-| `shadowspill.pytorch.capture.retention` | Class every operator by arithmetic intensity, mark what a partition retains, and record what it regenerated. |
-| `shadowspill.pytorch.graph_pairs.build` | Define the default variant set and invoke AOT capture at each budget. |
-| `shadowspill.pytorch.graph_pairs.artifacts` | Immutable pair, variant, task-graph-pairs, and differentiated-stage records. |
-| `shadowspill.pytorch.graph_pairs.footprint` | Classify saved input, boundary, and internal storage roots. |
-| `shadowspill.pytorch.graph_pairs.store` | Structural cache identity, persistence, and the derived gradient-dtype and accumulating forms. |
-| `shadowspill.pytorch.graph_pairs.serialization` | Value-free records of cached graph pairs. |
-| `shadowspill.pytorch.graph_pairs.rebind` | Occurrence rebinding of a structural entry. |
-| `shadowspill.build` | Finalize each unique forward/backward artifact in a Program. |
-| `shadowspill.profiling` | Measure saved task implementations with the ordinary allocator. |
-| `shadowspill.build.lowering.training` | Bind all variants to canonical objects and save stage templates. |
+| `localmotion.pytorch.partition` | Produce ordered stages and authentic examples. |
+| `localmotion.pytorch.graph_pairs.training` | Partition and differentiate one captured objective. |
+| `localmotion.pytorch.graph_pairs.capture` | Choose differentiation roots and bind occurrences to their graph pairs. |
+| `localmotion.pytorch.graph_pairs.policy` | `GraphPairPolicy`: each variant's retention policy and its digest. |
+| `localmotion.pytorch.capture.retention` | Class every operator by arithmetic intensity, mark what a partition retains, and record what it regenerated. |
+| `localmotion.pytorch.graph_pairs.build` | Define the default variant set and invoke AOT capture at each budget. |
+| `localmotion.pytorch.graph_pairs.artifacts` | Immutable pair, variant, task-graph-pairs, and differentiated-stage records. |
+| `localmotion.pytorch.graph_pairs.footprint` | Classify saved input, boundary, and internal storage roots. |
+| `localmotion.pytorch.graph_pairs.store` | Structural cache identity, persistence, and the derived gradient-dtype and accumulating forms. |
+| `localmotion.pytorch.graph_pairs.serialization` | Value-free records of cached graph pairs. |
+| `localmotion.pytorch.graph_pairs.rebind` | Occurrence rebinding of a structural entry. |
+| `localmotion.build` | Finalize each unique forward/backward artifact in a Program. |
+| `localmotion.profiling` | Measure saved task implementations with the ordinary allocator. |
+| `localmotion.build.lowering.training` | Bind all variants to canonical objects and save stage templates. |
 
 ---
 

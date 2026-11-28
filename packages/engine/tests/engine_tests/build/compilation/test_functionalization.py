@@ -5,8 +5,8 @@ import torch
 from torch._inductor.standalone_compile import AOTCompiledArtifact
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.build.compilation import compile_task
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
+from localmotion.build.compilation import compile_task
+from localmotion.pytorch.capture.artifacts import GraphArtifact
 
 
 def _compile(function, inputs):
@@ -58,7 +58,7 @@ def test_overlapping_input_views_share_the_functional_update():
     torch.testing.assert_close(storage, torch.tensor([2.0, 2.0, 2.0, 2.0, 1.0, 1.0]))
 
 
-@torch.library.custom_op("shadowspill_compile_test::mutate", mutates_args=("value",))
+@torch.library.custom_op("localmotion_compile_test::mutate", mutates_args=("value",))
 def _mutate(value: torch.Tensor) -> torch.Tensor:
     value.add_(1)
     return value.square()

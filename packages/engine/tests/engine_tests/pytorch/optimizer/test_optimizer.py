@@ -6,16 +6,16 @@ from pathlib import Path
 import pytest
 import torch
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.optimizer import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.optimizer import (
     OptimizerTensorRole,
     capture_optimizer,
     restore_optimizer_checkpoint_structure,
 )
-from shadowspill.pytorch.optimizer import sandbox as sandbox_module
-from shadowspill.pytorch.optimizer import trace as trace_module
-from shadowspill.pytorch.optimizer.artifacts import optimizer_value_identity
-from shadowspill.pytorch.optimizer.capture import declare_optimizer_state
+from localmotion.pytorch.optimizer import sandbox as sandbox_module
+from localmotion.pytorch.optimizer import trace as trace_module
+from localmotion.pytorch.optimizer.artifacts import optimizer_value_identity
+from localmotion.pytorch.optimizer.capture import declare_optimizer_state
 
 
 def _initialized(
@@ -503,7 +503,7 @@ def test_optimizer_option_identity_covers_bounded_containers() -> None:
 
 
 def test_an_update_capture_is_served_from_the_store(tmp_path: Path) -> None:
-    from shadowspill.pytorch.optimizer.store import OptimizerCaptureStore
+    from localmotion.pytorch.optimizer.store import OptimizerCaptureStore
 
     records: list[dict[str, object]] = []
 
@@ -637,7 +637,7 @@ def test_an_update_over_masters_steps_them_and_writes_their_copies() -> None:
 
 
 def test_an_update_over_masters_is_served_from_the_store(tmp_path: Path) -> None:
-    from shadowspill.pytorch.optimizer.store import OptimizerCaptureStore
+    from localmotion.pytorch.optimizer.store import OptimizerCaptureStore
 
     records: list[dict[str, object]] = []
 

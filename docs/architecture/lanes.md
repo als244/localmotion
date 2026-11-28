@@ -4,8 +4,8 @@ A lane moves bytes between two pools and says when they have landed. It is the
 one thing in the runtime that knows how a transfer is actually performed, and
 the only contract a new kind of transport has to implement.
 
-`packages/engine/csrc/include/shadowspill/runtime/lane.h` declares it, and
-`packages/engine/csrc/include/shadowspill/runtime/lane_base.h` the struct an
+`packages/engine/csrc/include/localmotion/runtime/lane.h` declares it, and
+`packages/engine/csrc/include/localmotion/runtime/lane_base.h` the struct an
 implementation embeds; the built-in implementation is
 `packages/engine/csrc/src/runtime/transfers/pinned_host_device_lane.c`, and
 `packages/engine/csrc/src/runtime/transfers/lanes.c` is how the runtime finds
@@ -30,13 +30,13 @@ a lane is written around rather than a detail of the current implementation.
 
 A route names a source and a destination pool. Their kinds are a directional
 pair, and the pair selects a lane from the `lanes` list on
-`ShadowSpillRuntimeConfig`. That is the whole of the mechanism: **there is no
+`LocalMotionRuntimeConfig`. That is the whole of the mechanism: **there is no
 branch anywhere asking what kind of transport a route has.**
 
 The runtime seeds that list with its built-ins and appends whatever the config
 registered, so a lane a separate library provides is found by the same lookup as
 a built-in one. Two entries claiming the same pair fails
-`shadowspill_runtime_create()` — order must never decide it silently, because
+`localmotion_runtime_create()` — order must never decide it silently, because
 whichever lost would be invisible and every transfer on that route would quietly
 use the other. Create returns a status and has nowhere to put a message, so the
 refusal does not say which pair collided; a caller that registers lanes knows
@@ -53,10 +53,10 @@ those live in one struct that every implementation embeds as its **first
 member** and casts between:
 
 ```c
-typedef struct { ShadowSpillLane base; /* ... */ } MyLane;
+typedef struct { LocalMotionLane base; /* ... */ } MyLane;
 ```
 
-That is what makes `ShadowSpillLane *` mean one thing everywhere, in the runtime
+That is what makes `LocalMotionLane *` mean one thing everywhere, in the runtime
 and in a library the runtime loaded alike. The runtime fills the base — runtime
 handle, backend, the route's stream, the two pool kinds, where each pool's
 memory lives, counters at zero — and hands it to `create` to copy in, so an
@@ -66,7 +66,7 @@ whose hardware has to be made able to reach a pool before it can move a byte
 of it: it does that at create, once, from what the runtime already holds.
 
 **The counters are the runtime's to read.** They are maintained through
-`shadowspill_lane_counted()`, and the runtime reports them straight out of the
+`localmotion_lane_counted()`, and the runtime reports them straight out of the
 base. Nothing copies them anywhere, so no implementation can report a count
 that disagrees with the one it kept.
 
@@ -107,7 +107,7 @@ why there is no release entry beside it.
 
 A lane reports what it actually observed, in whatever terms it has.
 
-An event here is a `ShadowSpillBackendEvent` — one opaque word — and never the
+An event here is a `LocalMotionBackendEvent` — one opaque word — and never the
 runtime's event lease, which is reference counting and pool links a lane has no
 business seeing. That is what lets a lane in a separately loaded library
 implement this against the runtime's headers alone.
@@ -125,14 +125,14 @@ copy with a conversion on the route's stream, and `join` is what orders that
 stream behind the lane's I/O; a lane without it moves plain transfers exactly
 as well, and a compound transfer routed over it fails.
 
-A `ShadowSpillLaneTransfer` carries three instants (issued, started and finished),
+A `LocalMotionLaneTransfer` carries three instants (issued, started and finished),
 bytes and chunks. The instants
 are nanoseconds from the trace's origin, the axis the rest of a step is placed
-on, and `SHADOWSPILL_LANE_NO_TIME` where a lane has nothing to say — which is
+on, and `LOCALMOTION_LANE_NO_TIME` where a lane has nothing to say — which is
 better than a time that means nothing. A lane whose bytes move on a stream reads
 them off timing events it recorded around the copy. A lane whose bytes move
 elsewhere converts `CLOCK_MONOTONIC` instants with
-`shadowspill_lane_origin_instant()`. The runtime samples the host/device anchor
+`localmotion_lane_origin_instant()`. The runtime samples the host/device anchor
 when the trace origin is recorded on an idle stream. Missing instants remain
 unknown; they are not replaced with zero. See the
 [C timing contract](../c/lanes.md#what-one-transfer-did).
@@ -169,7 +169,7 @@ lane watches, the runtime does not ask.
 
 A lane that runs a thread chooses between blocking — no core while idle, but a
 wake-up in front of every transfer — and watching, which is the reverse. The
-remote lane watches by default, and `SHADOWSPILL_NETWORK_SPIN_NANOSECONDS`
+remote lane watches by default, and `LOCALMOTION_NETWORK_SPIN_NANOSECONDS`
 bounds that or turns it off. Either way its thread's life is bounded by
 `create` and `destroy`.
 
@@ -232,7 +232,7 @@ wire.
 
 ## Create, probe, and teardown
 
-A lane is made once per route at `shadowspill_runtime_create()` and destroyed in
+A lane is made once per route at `localmotion_runtime_create()` and destroyed in
 reverse at close. `create` receives **the base the runtime has already filled**
 and its own configuration; it allocates its own struct, copies the base into the
 first member, and everything the base holds is available for the rest of create
@@ -268,7 +268,7 @@ OS I/O must be canceled or retired before freeing the memory it references.
 The remote lane takes its tuning from the environment, read when a remote pool
 or one of its lanes is created (`packages/engine/csrc/network/src/tuning.c`):
 these are properties of a NIC and a fabric, not of a plan. Every name below
-carries the `SHADOWSPILL_NETWORK_` prefix. `DEVICE` names a device; every other
+carries the `LOCALMOTION_NETWORK_` prefix. `DEVICE` names a device; every other
 value in the table is a number in C notation -- a `0x` prefix reads
 hexadecimal, a leading `0` octal -- where an empty one counts as unset and a
 malformed one prints a warning and takes the default. When a remote pool opens
@@ -297,7 +297,7 @@ its connection it prints most of the resolved values on one line to stderr.
 keeps trying a peer that has stopped answering, which is how long a dead peer
 takes to become an error rather than a hang.
 
-`SHADOWSPILL_NETWORK_MEASURE`, set to anything, makes the lane read the clock on
+`LOCALMOTION_NETWORK_MEASURE`, set to anything, makes the lane read the clock on
 the transfer path: the posted-to-completion interval of every piece, which is
 what `timing` reports, the completion-queue poll counts, and each instant of a
 transfer that had the lane to itself, all printed to stderr when the lane is

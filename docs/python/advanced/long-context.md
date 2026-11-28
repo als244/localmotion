@@ -25,11 +25,11 @@ server's SSH alias:
 
 ```python
 from examples.training.text_data import TokenBatches
-from shadowspill_client import (
+from localmotion_client import (
     SSH, BatchConfig, LoRA, Memory, Model, Objective, Optimizer,
     Preparation, ServiceClient,
 )
-from shadowspill_client.text import build_candidates
+from localmotion_client.text import build_candidates
 
 data = TokenBatches(
     "data/fineweb-qwen35", sequence_length=32768, sequences_per_step=1,

@@ -9,11 +9,11 @@ import torch
 from engine_tests.checkpoint.test_conversion import HostRank, family, save_sources
 from engine_tests.checkpoint.test_state import plan
 from engine_tests.offline.test_state_inventory import training
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.checkpoint import load_checkpoint, save_checkpoint
-from shadowspill.checkpoint.conversion import convert_state
-from shadowspill.checkpoint.defaults import TemporaryDefaults
-from shadowspill.checkpoint.state import PlanState
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint import load_checkpoint, save_checkpoint
+from localmotion.checkpoint.conversion import convert_state
+from localmotion.checkpoint.defaults import TemporaryDefaults
+from localmotion.checkpoint.state import PlanState
 
 
 def defaults(chunk, initial):
@@ -114,7 +114,7 @@ def test_real_codec_conversion_uses_declared_defaults_and_preserves_counter(tmp_
         initialize_temporary=TemporaryDefaults(targets),
     ) as converted:
         for rank in converted.ranks:
-            path = tmp_path / f"converted-{rank.logical_rank}.ssp"
+            path = tmp_path / f"converted-{rank.logical_rank}.lmp"
             save_checkpoint(rank, path, chunk_bytes=17)
             loaded = HostRank(rank.state)
             load_checkpoint(loaded, path, chunk_bytes=17)

@@ -12,13 +12,13 @@ clamped eviction and fetch delays. Transfer strategies omit `E`. See the
 [formulas and policy definitions](../../architecture/pressurefit.md).
 
 ```python
-from shadowspill import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions
+from localmotion import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
 
 answer = plan_program(
-    ProfiledProgram.load("measured.ssp"),
+    ProfiledProgram.load("measured.lmp"),
     memory_budgets=MemoryBudgets(execution_bytes=16 << 30, spill_bytes=112 << 30),
-    communication_info=CommunicationInfo.load("communication.ssp"),
+    communication_info=CommunicationInfo.load("communication.lmp"),
     search_options=SearchOptions(
         generic=GenericPlanningOptions(deterministic=True),
         trace_directory="/tmp/pressurefit-recordings",
@@ -50,7 +50,7 @@ is refused. Existing files are never overwritten by the C recorder.
 
 ```python
 from pathlib import Path
-from shadowspill.diagnostics.pressurefit_trace import PressureFitTrace, read_manifest
+from localmotion.diagnostics.pressurefit_trace import PressureFitTrace, read_manifest
 
 directory = Path("/tmp/pressurefit-recordings/pressurefit-...")
 manifest = read_manifest(directory)
@@ -241,7 +241,7 @@ complement i64. No device column is stored: the trace has exactly one device.
 | 7 | 4 | Pressure ops: cut index within reduction, first/last inclusive positions, signed sign (+1/-1). Multiply by the selected alias size. Up to 512 rows per block. |
 | 8 | 7 | End reduction: ID, status, signed error boundary, required bytes, capacity bytes, residency digest, pressure digest. Error fields are meaningful on analytic infeasibility. |
 | 9 | 2 | Candidate step index, reduction ID used by that step. |
-| 10 | 7 | Final step diagnostics: makespan ns, capacity bytes, required bytes, flags, repairs, simulator status, capacity violations. Flags are `SHADOWSPILL_STEP_*`; required bytes is meaningful when measured. |
+| 10 | 7 | Final step diagnostics: makespan ns, capacity bytes, required bytes, flags, repairs, simulator status, capacity violations. Flags are `LOCALMOTION_STEP_*`; required bytes is meaningful when measured. |
 | 11 | 3 | Candidate status, answer step (UINT64_MAX for none), makespan ns. |
 | 12 | 9 | Immediately after kind 4: reason kind, failure status, task index, alias index, memory location, requested bytes, used bytes, capacity bytes, shortfall bytes. |
 

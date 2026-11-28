@@ -10,16 +10,16 @@ import torch
 from engine_tests.build.test_forward import Network as ForwardNetwork
 from engine_tests.build.test_training import Network, ResidualNetwork, objective
 from engine_tests.execution._oracle import oracle
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
     measure_program,
     plan_program,
 )
-from shadowspill.artifacts._values import plain
-from shadowspill.build import build_forward, build_forward_backward, build_step
-from shadowspill.ir import ResourceKind
+from localmotion.artifacts._values import plain
+from localmotion.build import build_forward, build_forward_backward, build_step
+from localmotion.ir import ResourceKind
 
 
 @pytest.mark.cuda
@@ -130,7 +130,7 @@ def test_saved_plan_executes_without_build_or_measurement(
             fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10
         ),
     )
-    plan.save(tmp_path / "plan.ssp")
+    plan.save(tmp_path / "plan.lmp")
     oracle_kind = "forward_backward" if kind.startswith("backward_") else kind
     expected = oracle(model, examples, oracle_kind)
     expected["check_task_streams"] = variant == "streams"

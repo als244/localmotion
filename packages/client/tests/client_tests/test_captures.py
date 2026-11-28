@@ -4,13 +4,13 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client.protocol.captures import (
+from localmotion_client.protocol.captures import (
     NSIGHT_MEDIA_TYPE,
     NsightManifest,
     NsightWindow,
 )
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def test_nsight_manifest_requires_complete_window_history_and_report_bytes():

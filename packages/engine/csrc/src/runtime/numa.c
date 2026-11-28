@@ -19,7 +19,7 @@
 
 static void warn_error(const char *operation, int node) {
     const int saved_errno = errno;
-    (void)fprintf(stderr, "ShadowSpill NUMA warning: %s for node %d: %s; "
+    (void)fprintf(stderr, "LocalMotion NUMA warning: %s for node %d: %s; "
                   "continuing with OS placement.\n",
                   operation, node, strerror(saved_errno));
     (void)fflush(stderr);
@@ -146,35 +146,35 @@ static void bind_threads(int node) {
     (void)closedir(tasks);
     free(allowed); free(local);
     if (restricted != 0U || failed != 0U) {
-        (void)fprintf(stderr, "ShadowSpill NUMA warning: node %d CPU binding: "
+        (void)fprintf(stderr, "LocalMotion NUMA warning: node %d CPU binding: "
                       "%u threads bound, %u have no permitted local CPUs, "
                       "%u could not be bound; retaining their existing affinity.\n",
                       node, bound, restricted, failed);
         (void)fflush(stderr);
     }
-    if (getenv("SHADOWSPILL_RUNTIME_PROGRESS") != NULL) {
-        (void)fprintf(stderr, "shadowspill runtime: NUMA node %d, %u threads bound "
+    if (getenv("LOCALMOTION_RUNTIME_PROGRESS") != NULL) {
+        (void)fprintf(stderr, "localmotion runtime: NUMA node %d, %u threads bound "
                       "within their existing CPU masks; host memory prefers this node\n",
                       node, bound);
         (void)fflush(stderr);
     }
 }
 
-int shadowspill_numa_initialize(const ShadowSpillBackend *backend, int disabled) {
+int localmotion_numa_initialize(const LocalMotionBackend *backend, int disabled) {
     if (disabled || backend->host_numa_node == NULL) { return -1; }
     int32_t node = -1;
     if (backend->host_numa_node(backend->state, &node) != 0 || node < 0) {
         node = single_node();
     }
     if (node < 0) {
-        (void)fprintf(stderr, "ShadowSpill NUMA warning: device-local host node "
+        (void)fprintf(stderr, "LocalMotion NUMA warning: device-local host node "
                       "could not be discovered; retaining OS CPU/memory placement.\n");
         (void)fflush(stderr);
         return -1;
     }
     bind_threads(node);
     if (!memory_allowed(node)) {
-        (void)fprintf(stderr, "ShadowSpill NUMA warning: memory node %d is not "
+        (void)fprintf(stderr, "LocalMotion NUMA warning: memory node %d is not "
                       "permitted or its restrictions could not be read; "
                       "retaining OS memory placement.\n", node);
         (void)fflush(stderr);
@@ -194,7 +194,7 @@ int shadowspill_numa_initialize(const ShadowSpillBackend *backend, int disabled)
     return node;
 }
 
-void shadowspill_numa_place(void *address, uint64_t bytes, int node) {
+void localmotion_numa_place(void *address, uint64_t bytes, int node) {
     if (node < 0) { return; }
     /* A distinct VMA name prevents a pool from merging with an adjacent pool,
        allowing the one-time residency audit to account for exactly its pages.
@@ -204,7 +204,7 @@ void shadowspill_numa_place(void *address, uint64_t bytes, int node) {
 #define PR_SET_VMA_ANON_NAME 0
 #endif
     char name[64];
-    (void)snprintf(name, sizeof(name), "shadowspill.spill.%p", address);
+    (void)snprintf(name, sizeof(name), "localmotion.spill.%p", address);
     (void)prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, address, (size_t)bytes, name);
     const size_t length = CPU_ALLOC_SIZE((size_t)node + 1U);
     cpu_set_t *mask = calloc(1U, length);
@@ -250,7 +250,7 @@ static void count_placement(
     free(line);
 }
 
-void shadowspill_numa_verify(void *address, uint64_t bytes, int node) {
+void localmotion_numa_verify(void *address, uint64_t bytes, int node) {
     if (node < 0) { return; }
     FILE *file = fopen("/proc/self/numa_maps", "r");
     unsigned long long total = 0U, remote = 0U;
@@ -260,33 +260,33 @@ void shadowspill_numa_verify(void *address, uint64_t bytes, int node) {
     const uint64_t page = page_size > 0 ? (uint64_t)page_size : 4096U;
     const uint64_t rounded = (bytes + page - 1U) / page * page;
     if (total != rounded) {
-        (void)fprintf(stderr, "ShadowSpill NUMA warning: could not verify all "
+        (void)fprintf(stderr, "LocalMotion NUMA warning: could not verify all "
                       "%llu bytes of pinned-pool placement near node %d "
                       "(observed %llu); placement may have fallen back.\n",
                       (unsigned long long)bytes, node, total);
     } else if (remote != 0U) {
-        (void)fprintf(stderr, "ShadowSpill NUMA warning: pinned pool fell back "
+        (void)fprintf(stderr, "LocalMotion NUMA warning: pinned pool fell back "
                       "outside preferred node %d: %llu of %llu bytes are remote.\n",
                       node, remote, total);
-    } else if (getenv("SHADOWSPILL_RUNTIME_PROGRESS") != NULL) {
-        (void)fprintf(stderr, "shadowspill runtime: pinned pool %llu bytes "
+    } else if (getenv("LOCALMOTION_RUNTIME_PROGRESS") != NULL) {
+        (void)fprintf(stderr, "localmotion runtime: pinned pool %llu bytes "
                       "verified on NUMA node %d\n", total, node);
     }
     (void)fflush(stderr);
 }
 #else
-int shadowspill_numa_initialize(const ShadowSpillBackend *backend, int disabled) {
+int localmotion_numa_initialize(const LocalMotionBackend *backend, int disabled) {
     if (!disabled && backend->host_numa_node != NULL) {
-        (void)fprintf(stderr, "ShadowSpill NUMA warning: automatic placement is "
+        (void)fprintf(stderr, "LocalMotion NUMA warning: automatic placement is "
                       "unavailable on this OS; retaining OS placement.\n");
         (void)fflush(stderr);
     }
     return -1;
 }
-void shadowspill_numa_place(void *address, uint64_t bytes, int node) {
+void localmotion_numa_place(void *address, uint64_t bytes, int node) {
     (void)address; (void)bytes; (void)node;
 }
-void shadowspill_numa_verify(void *address, uint64_t bytes, int node) {
+void localmotion_numa_verify(void *address, uint64_t bytes, int node) {
     (void)address; (void)bytes; (void)node;
 }
 #endif

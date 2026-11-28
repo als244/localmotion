@@ -12,15 +12,15 @@ from engine_tests.server.test_http import TOKEN
 from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured
 from engine_tests.training.test_setup_resolution import arguments
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
 )
-from shadowspill.server import Allocation, Server
-from shadowspill.server import allocation as allocation_module
-from shadowspill.server.authentication import BearerTokens
-from shadowspill_client import ServiceClient
+from localmotion.server import Allocation, Server
+from localmotion.server import allocation as allocation_module
+from localmotion.server.authentication import BearerTokens
+from localmotion_client import ServiceClient
 
 
 @contextmanager
@@ -31,7 +31,7 @@ def deployment(tmp_path, monkeypatch):
         nodes = []
 
         def local(self, root, *, controller_host_bytes):
-            assert "SHADOWSPILL_TOKEN" not in self.environment
+            assert "LOCALMOTION_TOKEN" not in self.environment
             node = NodeAdmission(
                 NodeCapacity(
                     "cpu-server", (AssignedDevice("gpu", "0", 4 << 30),), 16 << 30
@@ -133,11 +133,11 @@ def test_failed_listener_start_releases_every_constructed_owner(tmp_path, monkey
 def test_allocation_snapshots_assignments_and_refuses_partial_multinode_deployment(
     tmp_path, monkeypatch
 ):
-    values = {"CUDA_VISIBLE_DEVICES": "2,1", "SHADOWSPILL_TOKEN": TOKEN}
+    values = {"CUDA_VISIBLE_DEVICES": "2,1", "LOCALMOTION_TOKEN": TOKEN}
     allocation = Allocation(values)
     values["CUDA_VISIBLE_DEVICES"] = "0"
     assert allocation.environment["CUDA_VISIBLE_DEVICES"] == "2,1"
-    assert "SHADOWSPILL_TOKEN" not in allocation.environment and TOKEN not in repr(
+    assert "LOCALMOTION_TOKEN" not in allocation.environment and TOKEN not in repr(
         allocation
     )
     monkeypatch.setattr(
@@ -158,16 +158,16 @@ def test_record_imports_do_not_load_public_service_or_client_runtime():
             "-c",
             """
 import sys
-from shadowspill_client import Model, Datum
-from shadowspill.server.records.requests import RequestRecords
-assert 'shadowspill_client.service' not in sys.modules
-assert 'shadowspill_client.training' not in sys.modules
-assert 'shadowspill_client.transport.http' not in sys.modules
-assert 'shadowspill.server.service' not in sys.modules
-from shadowspill_client import ServiceClient, TrainingClient, SSH
-from shadowspill.server import Server, Allocation
-assert ServiceClient is __import__('shadowspill_client').ServiceClient
-assert Server is __import__('shadowspill.server', fromlist=['Server']).Server
+from localmotion_client import Model, Datum
+from localmotion.server.records.requests import RequestRecords
+assert 'localmotion_client.service' not in sys.modules
+assert 'localmotion_client.training' not in sys.modules
+assert 'localmotion_client.transport.http' not in sys.modules
+assert 'localmotion.server.service' not in sys.modules
+from localmotion_client import ServiceClient, TrainingClient, SSH
+from localmotion.server import Server, Allocation
+assert ServiceClient is __import__('localmotion_client').ServiceClient
+assert Server is __import__('localmotion.server', fromlist=['Server']).Server
 assert not any(name in sys.modules for name in ('torch', 'triton', 'pynvml'))
 """,
         ],
@@ -190,10 +190,10 @@ import signal
 import sys
 from pathlib import Path
 from threading import Event, Timer
-from shadowspill.server import Allocation, Server
-from shadowspill.server.authentication import BearerTokens
-from shadowspill.server.http import HTTPService
-from shadowspill.orchestration.launch.admission import (
+from localmotion.server import Allocation, Server
+from localmotion.server.authentication import BearerTokens
+from localmotion.server.http import HTTPService
+from localmotion.orchestration.launch.admission import (
     AssignedDevice, NodeAdmission, NodeCapacity,
 )
 Allocation._local_node = lambda *args, **kwargs: NodeAdmission(

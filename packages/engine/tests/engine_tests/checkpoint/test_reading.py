@@ -7,13 +7,13 @@ import pytest
 import torch
 
 from engine_tests.execution.test_checkpoint import MemoryExecutor
-from shadowspill.checkpoint import save_checkpoint
-from shadowspill.checkpoint.reading import read_rank
+from localmotion.checkpoint import save_checkpoint
+from localmotion.checkpoint.reading import read_rank
 
 
 def saved(tmp_path):
     state = MemoryExecutor()
-    path = tmp_path / "source.ssp"
+    path = tmp_path / "source.lmp"
     save_checkpoint(state, path, metadata={"updates": 7}, chunk_bytes=16)
     return state, path
 
@@ -133,7 +133,7 @@ def test_reader_closes_after_owner_failure_and_does_not_mask_it(tmp_path):
 def test_manifest_envelope_is_checked_before_json_or_tensor_decoding(
     tmp_path, monkeypatch
 ):
-    from shadowspill.checkpoint import reading
+    from localmotion.checkpoint import reading
 
     state, path = saved(tmp_path)
     monkeypatch.setattr(

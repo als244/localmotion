@@ -11,22 +11,22 @@ from engine_tests.execution.test_checkpoint import MemoryExecutor
 from engine_tests.training.test_worker_checkpoints import save_call
 from engine_tests.training.test_worker_loop import SCOPE
 from engine_tests.training.test_worker_randomness import draw, owner
-from shadowspill.checkpoint import save_checkpoint
-from shadowspill.pytorch._rng import preserve_rng
-from shadowspill.training.session.controls import CallControls
-from shadowspill.training.worker.binary import receive_stream
-from shadowspill.training.worker.bindings import BoundWorkerCall
-from shadowspill.training.worker.checkpoint_reader import WorkerCheckpointReader
-from shadowspill.training.worker.checkpoint_records import RankRestore
-from shadowspill.training.worker.checkpoint_writer import WorkerCheckpointWriter
-from shadowspill.training.worker.execution import WorkerExecution
-from shadowspill.training.worker.protocol import WorkerCall
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.checkpoints import (
+from localmotion.checkpoint import save_checkpoint
+from localmotion.pytorch._rng import preserve_rng
+from localmotion.training.session.controls import CallControls
+from localmotion.training.worker.binary import receive_stream
+from localmotion.training.worker.bindings import BoundWorkerCall
+from localmotion.training.worker.checkpoint_reader import WorkerCheckpointReader
+from localmotion.training.worker.checkpoint_records import RankRestore
+from localmotion.training.worker.checkpoint_writer import WorkerCheckpointWriter
+from localmotion.training.worker.execution import WorkerExecution
+from localmotion.training.worker.protocol import WorkerCall
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.checkpoints import (
     CHECKPOINT_MEDIA_TYPE,
     SaveInfo,
 )
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 @pytest.fixture(autouse=True)
@@ -107,7 +107,7 @@ def save(tmp_path, executor, streams, budget):
     call = writer.prepare(BoundWorkerCall(command, None, CallControls(), {}, ()))
     saved = writer(call)
     wire.seek(0)
-    path = tmp_path / "rank.ssp"
+    path = tmp_path / "rank.lmp"
     with path.open("wb") as destination:
         receive_stream(wire, destination, size_bytes=call.checkpoint.size_bytes)
     return path, RankRestore(

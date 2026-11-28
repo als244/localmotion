@@ -1,7 +1,7 @@
 /* The per-alias lists a prepared problem owns. */
 #include "internal.h"
 
-void shadowspill_residency_sparse_lists_destroy(ShadowSpillPressureFitResidencySparseLists *lists) {
+void localmotion_residency_sparse_lists_destroy(LocalMotionPressureFitResidencySparseLists *lists) {
     free(lists->anchor_offsets);
     free(lists->anchor_positions);
     free(lists->anchor_tasks);

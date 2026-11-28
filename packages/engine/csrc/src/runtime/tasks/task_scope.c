@@ -4,15 +4,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct ShadowSpillTaskScope {
-    ShadowSpillRuntime *runtime;
-    ShadowSpillMemoryPool *allocation_pool;
+typedef struct LocalMotionTaskScope {
+    LocalMotionRuntime *runtime;
+    LocalMotionMemoryPool *allocation_pool;
     /* The plan this scope belongs to. A task scope takes it from the task's
      * plan; an allocation scope is told it, because those run before the plan
      * they profile for exists. */
     uint64_t plan_id;
     uint64_t task_id;
-    const ShadowSpillTaskRecord *task;
+    const LocalMotionTaskRecord *task;
     uint64_t invocation;
     uint64_t operation_index;
     uint64_t allocation_sequence;
@@ -31,83 +31,83 @@ typedef struct ShadowSpillTaskScope {
     uint64_t scratch_live_charged_bytes;
     uint64_t scratch_peak_charged_bytes;
     uint64_t scratch_allocation_count;
-    ShadowSpillMemoryLease *retirement_head;
-    ShadowSpillMemoryLease *retirement_tail;
-} ShadowSpillTaskScope;
+    LocalMotionMemoryLease *retirement_head;
+    LocalMotionMemoryLease *retirement_tail;
+} LocalMotionTaskScope;
 
 enum {
-    SHADOWSPILL_TASK_ALLOCATION_UNSEEN = 0U,
-    SHADOWSPILL_TASK_ALLOCATION_MATCHED = 1U,
-    SHADOWSPILL_TASK_ALLOCATION_OMITTED = 2U,
-    SHADOWSPILL_TASK_ALLOCATION_OMIT_CANDIDATE = 3U,
-    SHADOWSPILL_TASK_ALLOCATION_FREED = 4U,
+    LOCALMOTION_TASK_ALLOCATION_UNSEEN = 0U,
+    LOCALMOTION_TASK_ALLOCATION_MATCHED = 1U,
+    LOCALMOTION_TASK_ALLOCATION_OMITTED = 2U,
+    LOCALMOTION_TASK_ALLOCATION_OMIT_CANDIDATE = 3U,
+    LOCALMOTION_TASK_ALLOCATION_FREED = 4U,
 };
 
-static _Thread_local ShadowSpillTaskScope task_scope = {
+static _Thread_local LocalMotionTaskScope task_scope = {
     .runtime = NULL,
     .allocation_pool = NULL,
     .plan_id = 0U,
-    .task_id = SHADOWSPILL_RUNTIME_NO_ID,
+    .task_id = LOCALMOTION_RUNTIME_NO_ID,
     .task = NULL,
 };
 
-uint64_t shadowspill_current_plan_id(ShadowSpillRuntime *runtime) {
+uint64_t localmotion_current_plan_id(LocalMotionRuntime *runtime) {
     /* Zero, not NO_ID: zero is what a lease made under no plan records, and a
      * thread outside any scope is exactly that case. */
     return task_scope.runtime == runtime ? task_scope.plan_id : 0U;
 }
 
-uint64_t shadowspill_current_task_id(ShadowSpillRuntime *runtime) {
+uint64_t localmotion_current_task_id(LocalMotionRuntime *runtime) {
     return task_scope.runtime == runtime
         ? task_scope.task_id
-        : SHADOWSPILL_RUNTIME_NO_ID;
+        : LOCALMOTION_RUNTIME_NO_ID;
 }
 
-uint64_t shadowspill_current_task_allocation_ordinal(
-    ShadowSpillRuntime *runtime
+uint64_t localmotion_current_task_allocation_ordinal(
+    LocalMotionRuntime *runtime
 ) {
     return task_scope.runtime == runtime && task_scope.task != NULL
         ? task_scope.allocation_sequence
-        : SHADOWSPILL_RUNTIME_NO_ID;
+        : LOCALMOTION_RUNTIME_NO_ID;
 }
 
-uint64_t shadowspill_current_task_invariant_allocation_ordinal(
-    ShadowSpillRuntime *runtime
+uint64_t localmotion_current_task_invariant_allocation_ordinal(
+    LocalMotionRuntime *runtime
 ) {
     return task_scope.runtime == runtime && task_scope.task != NULL &&
             task_scope.pending_allocation && !task_scope.pending_is_scratch
         ? task_scope.pending_invariant_ordinal
-        : SHADOWSPILL_RUNTIME_NO_ID;
+        : LOCALMOTION_RUNTIME_NO_ID;
 }
 
-int shadowspill_current_task_allocation_is_scratch(
-    ShadowSpillRuntime *runtime
+int localmotion_current_task_allocation_is_scratch(
+    LocalMotionRuntime *runtime
 ) {
     return task_scope.runtime == runtime && task_scope.task != NULL &&
         task_scope.pending_allocation && task_scope.pending_is_scratch;
 }
 
-uint64_t shadowspill_current_task_invocation(ShadowSpillRuntime *runtime) {
+uint64_t localmotion_current_task_invocation(LocalMotionRuntime *runtime) {
     return task_scope.runtime == runtime && task_scope.task != NULL
         ? task_scope.invocation
         : 0U;
 }
 
-ShadowSpillPlan *shadowspill_current_plan(ShadowSpillRuntime *runtime) {
+LocalMotionPlan *localmotion_current_plan(LocalMotionRuntime *runtime) {
     return task_scope.runtime == runtime && task_scope.task != NULL
         ? task_scope.task->plan_owner
         : NULL;
 }
 
-ShadowSpillMemoryPool *shadowspill_current_allocation_pool(
-    ShadowSpillRuntime *runtime
+LocalMotionMemoryPool *localmotion_current_allocation_pool(
+    LocalMotionRuntime *runtime
 ) {
     return task_scope.runtime == runtime ? task_scope.allocation_pool : NULL;
 }
 
-int shadowspill_track_task_retirement(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryLease *lease
+int localmotion_track_task_retirement(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryLease *lease
 ) {
     if (task_scope.runtime != runtime || lease == NULL) {
         return -1;
@@ -126,21 +126,21 @@ int shadowspill_track_task_retirement(
     return 0;
 }
 
-ShadowSpillMemoryLease *shadowspill_current_task_retirements(
-    ShadowSpillRuntime *runtime
+LocalMotionMemoryLease *localmotion_current_task_retirements(
+    LocalMotionRuntime *runtime
 ) {
     return task_scope.runtime == runtime
         ? task_scope.retirement_head : NULL;
 }
 
-int shadowspill_enter_allocation_scope(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
+int localmotion_enter_allocation_scope(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
     uint64_t plan_id,
     uint64_t task_id
 ) {
     if (runtime == NULL || pool == NULL || task_scope.runtime != NULL ||
-        plan_id == 0U || task_id == SHADOWSPILL_RUNTIME_NO_ID) {
+        plan_id == 0U || task_id == LOCALMOTION_RUNTIME_NO_ID) {
         return -1;
     }
     task_scope.runtime = runtime;
@@ -151,7 +151,7 @@ int shadowspill_enter_allocation_scope(
     task_scope.invocation = 0U;
     task_scope.operation_index = 0U;
     task_scope.allocation_sequence = 0U;
-    task_scope.pending_invariant_ordinal = SHADOWSPILL_RUNTIME_NO_ID;
+    task_scope.pending_invariant_ordinal = LOCALMOTION_RUNTIME_NO_ID;
     task_scope.pending_is_scratch = 0U;
     task_scope.pending_allocation = 0U;
     task_scope.allocation_states = NULL;
@@ -172,7 +172,7 @@ int shadowspill_enter_allocation_scope(
 }
 
 static void prepare_allocation_matcher(
-    const ShadowSpillTaskRecord *record
+    const LocalMotionTaskRecord *record
 ) {
     const uint32_t count = record->allocation_contract_allocation_count;
     task_scope.allocation_states = record->allocation_contract_states;
@@ -182,7 +182,7 @@ static void prepare_allocation_matcher(
     task_scope.allocation_state_count = count;
 }
 
-static const ShadowSpillTaskAllocationContractStep *expected_allocation_step(void) {
+static const LocalMotionTaskAllocationContractStep *expected_allocation_step(void) {
     if (task_scope.task == NULL ||
         !task_scope.task->enforce_allocation_contract ||
         task_scope.operation_index >=
@@ -194,20 +194,20 @@ static const ShadowSpillTaskAllocationContractStep *expected_allocation_step(voi
     ];
 }
 
-static ShadowSpillStatus latch_allocation_contract_mismatch(
-    ShadowSpillRuntime *runtime,
+static LocalMotionStatus latch_allocation_contract_mismatch(
+    LocalMotionRuntime *runtime,
     uint8_t actual_operation,
     uint64_t actual_ordinal,
     uint64_t requested_bytes,
     uint64_t charged_bytes,
     uint64_t alignment_bytes
 ) {
-    const ShadowSpillTaskAllocationContractStep *expected =
+    const LocalMotionTaskAllocationContractStep *expected =
         expected_allocation_step();
-    const ShadowSpillTaskAllocationMismatch mismatch = {
+    const LocalMotionTaskAllocationMismatch mismatch = {
         .operation_index = task_scope.operation_index,
         .expected_ordinal = expected == NULL
-            ? SHADOWSPILL_RUNTIME_NO_ID : expected->allocation_ordinal,
+            ? LOCALMOTION_RUNTIME_NO_ID : expected->allocation_ordinal,
         .actual_ordinal = actual_ordinal,
         .expected_requested_bytes = expected == NULL
             ? 0U : expected->requested_bytes,
@@ -222,17 +222,17 @@ static ShadowSpillStatus latch_allocation_contract_mismatch(
             ? UINT8_MAX : expected->operation,
         .actual_operation = actual_operation,
     };
-    shadowspill_latch_task_allocation_contract_failure(runtime, &mismatch);
-    return SHADOWSPILL_STATUS_TASK_ALLOCATION_CONTRACT_MISMATCH;
+    localmotion_latch_task_allocation_contract_failure(runtime, &mismatch);
+    return LOCALMOTION_STATUS_TASK_ALLOCATION_CONTRACT_MISMATCH;
 }
 
-int shadowspill_claim_task_invocation(
-    const ShadowSpillTaskRecord *record
+int localmotion_claim_task_invocation(
+    const LocalMotionTaskRecord *record
 ) {
     if (record == NULL || record->plan_owner == NULL) {
         return -1;
     }
-    ShadowSpillPlan *plan = record->plan_owner;
+    LocalMotionPlan *plan = record->plan_owner;
     if (atomic_load_explicit(&plan->closing, memory_order_acquire) != 0U ||
         atomic_load_explicit(&plan->closed, memory_order_acquire) != 0U) {
         return -1;
@@ -247,7 +247,7 @@ int shadowspill_claim_task_invocation(
         );
         return -1;
     }
-    ShadowSpillTaskRecord *mutable_record = (ShadowSpillTaskRecord *)record;
+    LocalMotionTaskRecord *mutable_record = (LocalMotionTaskRecord *)record;
     uint8_t expected_active = 0U;
     if (atomic_compare_exchange_strong_explicit(
         &mutable_record->invocation_active,
@@ -264,14 +264,14 @@ int shadowspill_claim_task_invocation(
     return -1;
 }
 
-void shadowspill_release_task_invocation(
-    const ShadowSpillTaskRecord *record
+void localmotion_release_task_invocation(
+    const LocalMotionTaskRecord *record
 ) {
     if (record == NULL || record->plan_owner == NULL) {
         return;
     }
     if (atomic_exchange_explicit(
-            &((ShadowSpillTaskRecord *)record)->invocation_active,
+            &((LocalMotionTaskRecord *)record)->invocation_active,
             0U,
             memory_order_acq_rel
         ) != 0U) {
@@ -283,16 +283,16 @@ void shadowspill_release_task_invocation(
     }
 }
 
-int shadowspill_enter_claimed_task_scope(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskRecord *record
+int localmotion_enter_claimed_task_scope(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskRecord *record
 ) {
     if (record == NULL || record->plan_owner == NULL ||
         record->plan_owner->runtime != runtime ||
         atomic_load_explicit(
             &record->invocation_active, memory_order_acquire
         ) == 0U ||
-        shadowspill_enter_allocation_scope(
+        localmotion_enter_allocation_scope(
             runtime,
             record->plan_owner->execution_pool,
             record->plan_owner->plan_id,
@@ -300,7 +300,7 @@ int shadowspill_enter_claimed_task_scope(
         ) != 0) {
         return -1;
     }
-    ShadowSpillTaskRecord *mutable_record = (ShadowSpillTaskRecord *)record;
+    LocalMotionTaskRecord *mutable_record = (LocalMotionTaskRecord *)record;
     task_scope.task = record;
     prepare_allocation_matcher(record);
     task_scope.invocation = atomic_fetch_add_explicit(
@@ -312,13 +312,13 @@ int shadowspill_enter_claimed_task_scope(
 }
 
 static int allocation_geometry_matches(
-    const ShadowSpillTaskAllocationContractStep *step,
+    const LocalMotionTaskAllocationContractStep *step,
     uint64_t requested_bytes,
     uint64_t charged_bytes,
     uint64_t alignment_bytes
 ) {
     return step != NULL &&
-        step->operation == SHADOWSPILL_TASK_ALLOCATION_ALLOCATE &&
+        step->operation == LOCALMOTION_TASK_ALLOCATION_ALLOCATE &&
         step->requested_bytes == requested_bytes &&
         step->charged_bytes == charged_bytes &&
         step->alignment_bytes == alignment_bytes;
@@ -326,15 +326,15 @@ static int allocation_geometry_matches(
 
 static void skip_resolved_free_operations(void) {
     for (;;) {
-        const ShadowSpillTaskAllocationContractStep *step =
+        const LocalMotionTaskAllocationContractStep *step =
             expected_allocation_step();
         if (step == NULL ||
-            step->operation != SHADOWSPILL_TASK_ALLOCATION_FREE ||
+            step->operation != LOCALMOTION_TASK_ALLOCATION_FREE ||
             step->allocation_ordinal >= task_scope.allocation_state_count ||
             (task_scope.allocation_states[step->allocation_ordinal] !=
-                 SHADOWSPILL_TASK_ALLOCATION_OMITTED &&
+                 LOCALMOTION_TASK_ALLOCATION_OMITTED &&
              task_scope.allocation_states[step->allocation_ordinal] !=
-                 SHADOWSPILL_TASK_ALLOCATION_FREED)) {
+                 LOCALMOTION_TASK_ALLOCATION_FREED)) {
             return;
         }
         ++task_scope.operation_index;
@@ -348,30 +348,30 @@ static void classify_task_allocation(
 ) {
     task_scope.pending_allocation = 1U;
     task_scope.pending_is_scratch = 1U;
-    task_scope.pending_invariant_ordinal = SHADOWSPILL_RUNTIME_NO_ID;
+    task_scope.pending_invariant_ordinal = LOCALMOTION_RUNTIME_NO_ID;
     skip_resolved_free_operations();
     const uint64_t start = task_scope.operation_index;
     uint64_t scan = start;
     while (scan < task_scope.task->allocation_contract_step_count) {
-        const ShadowSpillTaskAllocationContractStep *step =
+        const LocalMotionTaskAllocationContractStep *step =
             &task_scope.task->allocation_contract_steps[scan];
-        if (step->operation == SHADOWSPILL_TASK_ALLOCATION_ALLOCATE) {
+        if (step->operation == LOCALMOTION_TASK_ALLOCATION_ALLOCATE) {
             if (allocation_geometry_matches(
                     step, requested_bytes, charged_bytes, alignment_bytes
                 )) {
                 for (uint64_t index = start; index < scan; ++index) {
-                    const ShadowSpillTaskAllocationContractStep *skipped =
+                    const LocalMotionTaskAllocationContractStep *skipped =
                         &task_scope.task->allocation_contract_steps[index];
                     if (skipped->operation ==
-                            SHADOWSPILL_TASK_ALLOCATION_ALLOCATE &&
+                            LOCALMOTION_TASK_ALLOCATION_ALLOCATE &&
                         skipped->allocation_ordinal <
                             task_scope.allocation_state_count &&
                         task_scope.allocation_states[
                             skipped->allocation_ordinal
-                        ] == SHADOWSPILL_TASK_ALLOCATION_OMIT_CANDIDATE) {
+                        ] == LOCALMOTION_TASK_ALLOCATION_OMIT_CANDIDATE) {
                         task_scope.allocation_states[
                             skipped->allocation_ordinal
-                        ] = SHADOWSPILL_TASK_ALLOCATION_OMITTED;
+                        ] = LOCALMOTION_TASK_ALLOCATION_OMITTED;
                     }
                 }
                 task_scope.operation_index = scan;
@@ -384,47 +384,47 @@ static void classify_task_allocation(
             }
             if (step->allocation_ordinal < task_scope.allocation_state_count) {
                 task_scope.allocation_states[step->allocation_ordinal] =
-                    SHADOWSPILL_TASK_ALLOCATION_OMIT_CANDIDATE;
+                    LOCALMOTION_TASK_ALLOCATION_OMIT_CANDIDATE;
             }
             ++scan;
             continue;
         }
         if (step->allocation_ordinal >= task_scope.allocation_state_count ||
             (task_scope.allocation_states[step->allocation_ordinal] !=
-                 SHADOWSPILL_TASK_ALLOCATION_OMITTED &&
+                 LOCALMOTION_TASK_ALLOCATION_OMITTED &&
              task_scope.allocation_states[step->allocation_ordinal] !=
-                 SHADOWSPILL_TASK_ALLOCATION_OMIT_CANDIDATE)) {
+                 LOCALMOTION_TASK_ALLOCATION_OMIT_CANDIDATE)) {
             break;
         }
         ++scan;
     }
     for (uint64_t index = start; index < scan; ++index) {
-        const ShadowSpillTaskAllocationContractStep *candidate =
+        const LocalMotionTaskAllocationContractStep *candidate =
             &task_scope.task->allocation_contract_steps[index];
-        if (candidate->operation == SHADOWSPILL_TASK_ALLOCATION_ALLOCATE &&
+        if (candidate->operation == LOCALMOTION_TASK_ALLOCATION_ALLOCATE &&
             candidate->allocation_ordinal < task_scope.allocation_state_count &&
             task_scope.allocation_states[candidate->allocation_ordinal] ==
-                SHADOWSPILL_TASK_ALLOCATION_OMIT_CANDIDATE) {
+                LOCALMOTION_TASK_ALLOCATION_OMIT_CANDIDATE) {
             task_scope.allocation_states[candidate->allocation_ordinal] =
-                SHADOWSPILL_TASK_ALLOCATION_UNSEEN;
+                LOCALMOTION_TASK_ALLOCATION_UNSEEN;
         }
     }
 }
 
-ShadowSpillStatus shadowspill_validate_task_allocation(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_validate_task_allocation(
+    LocalMotionRuntime *runtime,
     uint64_t requested_bytes,
     uint64_t charged_bytes,
     uint64_t alignment_bytes
 ) {
     if (runtime == NULL || requested_bytes == 0U || charged_bytes == 0U ||
         alignment_bytes == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (task_scope.runtime != runtime || task_scope.task == NULL) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
-    const ShadowSpillTaskRecord *record = task_scope.task;
+    const LocalMotionTaskRecord *record = task_scope.task;
     const uint64_t projected_requested =
         task_scope.live_requested_bytes + requested_bytes;
     const uint64_t projected_charged =
@@ -440,7 +440,7 @@ ShadowSpillStatus shadowspill_validate_task_allocation(
         (record->live_charged_allocation_limit_bytes != 0U &&
          projected_charged > record->live_charged_allocation_limit_bytes);
     if (request_exceeded || live_exceeded) {
-        shadowspill_latch_task_envelope_failure(
+        localmotion_latch_task_envelope_failure(
             runtime,
             requested_bytes,
             charged_bytes,
@@ -451,13 +451,13 @@ ShadowSpillStatus shadowspill_validate_task_allocation(
             record->maximum_requested_allocation_bytes,
             record->maximum_charged_allocation_bytes
         );
-        return SHADOWSPILL_STATUS_TASK_ALLOCATION_ENVELOPE_EXCEEDED;
+        return LOCALMOTION_STATUS_TASK_ALLOCATION_ENVELOPE_EXCEEDED;
     }
     if (!record->enforce_allocation_contract) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     if (task_scope.pending_allocation) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
     classify_task_allocation(requested_bytes, charged_bytes, alignment_bytes);
     if (task_scope.pending_is_scratch &&
@@ -470,23 +470,23 @@ ShadowSpillStatus shadowspill_validate_task_allocation(
         task_scope.pending_allocation = 0U;
         return latch_allocation_contract_mismatch(
             runtime,
-            SHADOWSPILL_TASK_ALLOCATION_ALLOCATE,
+            LOCALMOTION_TASK_ALLOCATION_ALLOCATE,
             task_scope.allocation_sequence,
             requested_bytes,
             charged_bytes,
             alignment_bytes
         );
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-uint64_t shadowspill_commit_task_allocation(
-    ShadowSpillRuntime *runtime,
+uint64_t localmotion_commit_task_allocation(
+    LocalMotionRuntime *runtime,
     uint64_t requested_bytes,
     uint64_t charged_bytes
 ) {
     if (task_scope.runtime != runtime || task_scope.task == NULL) {
-        return SHADOWSPILL_RUNTIME_NO_ID;
+        return LOCALMOTION_RUNTIME_NO_ID;
     }
     const uint64_t allocation_sequence = task_scope.allocation_sequence++;
     if (task_scope.pending_allocation && task_scope.pending_is_scratch) {
@@ -502,7 +502,7 @@ uint64_t shadowspill_commit_task_allocation(
         if (task_scope.pending_invariant_ordinal <
             task_scope.allocation_state_count) {
             task_scope.allocation_states[task_scope.pending_invariant_ordinal] =
-                SHADOWSPILL_TASK_ALLOCATION_MATCHED;
+                LOCALMOTION_TASK_ALLOCATION_MATCHED;
         }
         ++task_scope.operation_index;
     }
@@ -517,12 +517,12 @@ uint64_t shadowspill_commit_task_allocation(
     ++task_scope.allocation_count;
     task_scope.pending_allocation = 0U;
     task_scope.pending_is_scratch = 0U;
-    task_scope.pending_invariant_ordinal = SHADOWSPILL_RUNTIME_NO_ID;
+    task_scope.pending_invariant_ordinal = LOCALMOTION_RUNTIME_NO_ID;
     return allocation_sequence;
 }
 
-ShadowSpillStatus shadowspill_release_task_allocation(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_release_task_allocation(
+    LocalMotionRuntime *runtime,
     uint64_t origin_task_id,
     uint64_t origin_task_invocation,
     uint64_t allocation_ordinal,
@@ -534,12 +534,12 @@ ShadowSpillStatus shadowspill_release_task_allocation(
     if (task_scope.runtime != runtime || task_scope.task == NULL ||
         task_scope.task_id != origin_task_id ||
         task_scope.invocation != origin_task_invocation) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     if (task_scope.task->enforce_allocation_contract &&
         !allocation_is_scratch) {
         skip_resolved_free_operations();
-        const ShadowSpillTaskAllocationContractStep *expected = NULL;
+        const LocalMotionTaskAllocationContractStep *expected = NULL;
         /* Consecutive frees have no intervening allocation that could reuse
          * their ranges. Python/compiler wrapper cleanup may permute that group
          * without changing its live set at the next allocation. Match only
@@ -547,9 +547,9 @@ ShadowSpillStatus shadowspill_release_task_allocation(
          * Allocation geometry, reuse deadlines and completion remain checked. */
         for (uint64_t index = task_scope.operation_index;
              index < task_scope.task->allocation_contract_step_count; ++index) {
-            const ShadowSpillTaskAllocationContractStep *step =
+            const LocalMotionTaskAllocationContractStep *step =
                 &task_scope.task->allocation_contract_steps[index];
-            if (step->operation != SHADOWSPILL_TASK_ALLOCATION_FREE) {
+            if (step->operation != LOCALMOTION_TASK_ALLOCATION_FREE) {
                 break;
             }
             if (step->allocation_ordinal == allocation_ordinal) {
@@ -560,13 +560,13 @@ ShadowSpillStatus shadowspill_release_task_allocation(
         if (expected == NULL ||
             allocation_ordinal >= task_scope.allocation_state_count ||
             task_scope.allocation_states[allocation_ordinal] !=
-                SHADOWSPILL_TASK_ALLOCATION_MATCHED ||
+                LOCALMOTION_TASK_ALLOCATION_MATCHED ||
             expected->requested_bytes != requested_bytes ||
             expected->charged_bytes != charged_bytes ||
             expected->alignment_bytes != alignment_bytes) {
             return latch_allocation_contract_mismatch(
                 runtime,
-                SHADOWSPILL_TASK_ALLOCATION_FREE,
+                LOCALMOTION_TASK_ALLOCATION_FREE,
                 allocation_ordinal,
                 requested_bytes,
                 charged_bytes,
@@ -574,7 +574,7 @@ ShadowSpillStatus shadowspill_release_task_allocation(
             );
         }
         task_scope.allocation_states[allocation_ordinal] =
-            SHADOWSPILL_TASK_ALLOCATION_FREED;
+            LOCALMOTION_TASK_ALLOCATION_FREED;
         skip_resolved_free_operations();
     }
     if (allocation_is_scratch) {
@@ -600,62 +600,62 @@ ShadowSpillStatus shadowspill_release_task_allocation(
         task_scope.live_charged_bytes = 0U;
     }
     ++task_scope.free_count;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_validate_task_allocation_complete(
-    ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_validate_task_allocation_complete(
+    LocalMotionRuntime *runtime
 ) {
     if (task_scope.runtime != runtime || task_scope.task == NULL ||
         !task_scope.task->enforce_allocation_contract) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     for (;;) {
         skip_resolved_free_operations();
-        const ShadowSpillTaskAllocationContractStep *expected =
+        const LocalMotionTaskAllocationContractStep *expected =
             expected_allocation_step();
         if (expected == NULL) {
-            return SHADOWSPILL_STATUS_OK;
+            return LOCALMOTION_STATUS_OK;
         }
-        if (expected->operation != SHADOWSPILL_TASK_ALLOCATION_ALLOCATE ||
+        if (expected->operation != LOCALMOTION_TASK_ALLOCATION_ALLOCATE ||
             expected->required) {
             break;
         }
         if (expected->allocation_ordinal < task_scope.allocation_state_count) {
             task_scope.allocation_states[expected->allocation_ordinal] =
-                SHADOWSPILL_TASK_ALLOCATION_OMITTED;
+                LOCALMOTION_TASK_ALLOCATION_OMITTED;
         }
         ++task_scope.operation_index;
     }
     if (task_scope.operation_index ==
         task_scope.task->allocation_contract_step_count) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     return latch_allocation_contract_mismatch(
         runtime,
         UINT8_MAX,
-        SHADOWSPILL_RUNTIME_NO_ID,
+        LOCALMOTION_RUNTIME_NO_ID,
         0U,
         0U,
         0U
     );
 }
 
-void shadowspill_leave_task_scope(ShadowSpillRuntime *runtime) {
+void localmotion_leave_task_scope(LocalMotionRuntime *runtime) {
     if (task_scope.runtime == runtime) {
-        ShadowSpillTaskRecord *record =
-            (ShadowSpillTaskRecord *)task_scope.task;
-        ShadowSpillMemoryLease *retirement = task_scope.retirement_head;
+        LocalMotionTaskRecord *record =
+            (LocalMotionTaskRecord *)task_scope.task;
+        LocalMotionMemoryLease *retirement = task_scope.retirement_head;
         while (retirement != NULL) {
-            ShadowSpillMemoryLease *next =
+            LocalMotionMemoryLease *next =
                 retirement->task_retirement_next;
-            ShadowSpillMemoryPool *owner = retirement->metadata_owner;
+            LocalMotionMemoryPool *owner = retirement->metadata_owner;
             if (owner != NULL) {
                 pthread_mutex_lock(&owner->lock);
             }
             retirement->task_retirement_next = NULL;
             retirement->task_retirement_linked = 0U;
-            shadowspill_memory_pool_try_recycle_lease_record_locked(retirement);
+            localmotion_memory_pool_try_recycle_lease_record_locked(retirement);
             if (owner != NULL) {
                 pthread_mutex_unlock(&owner->lock);
             }
@@ -663,12 +663,12 @@ void shadowspill_leave_task_scope(ShadowSpillRuntime *runtime) {
         }
         task_scope.runtime = NULL;
         task_scope.allocation_pool = NULL;
-        task_scope.task_id = SHADOWSPILL_RUNTIME_NO_ID;
+        task_scope.task_id = LOCALMOTION_RUNTIME_NO_ID;
         task_scope.task = NULL;
         task_scope.invocation = 0U;
         task_scope.operation_index = 0U;
         task_scope.allocation_sequence = 0U;
-        task_scope.pending_invariant_ordinal = SHADOWSPILL_RUNTIME_NO_ID;
+        task_scope.pending_invariant_ordinal = LOCALMOTION_RUNTIME_NO_ID;
         task_scope.pending_is_scratch = 0U;
         task_scope.pending_allocation = 0U;
         task_scope.allocation_states = NULL;
@@ -685,12 +685,12 @@ void shadowspill_leave_task_scope(ShadowSpillRuntime *runtime) {
         task_scope.scratch_allocation_count = 0U;
         task_scope.retirement_head = NULL;
         task_scope.retirement_tail = NULL;
-        shadowspill_release_task_invocation(record);
+        localmotion_release_task_invocation(record);
     }
 }
 
 
-void shadowspill_abort_current_task(ShadowSpillRuntime *runtime) {
+void localmotion_abort_current_task(LocalMotionRuntime *runtime) {
     if (runtime == NULL) {
         return;
     }
@@ -703,26 +703,26 @@ void shadowspill_abort_current_task(ShadowSpillRuntime *runtime) {
          */
         return;
     }
-    shadowspill_finalize_aborted_task_retirements(
-        runtime, shadowspill_current_task_id(runtime)
+    localmotion_finalize_aborted_task_retirements(
+        runtime, localmotion_current_task_id(runtime)
     );
-    shadowspill_task_clear_pending_handoffs(task_scope.task);
-    shadowspill_leave_task_scope(runtime);
+    localmotion_task_clear_pending_handoffs(task_scope.task);
+    localmotion_leave_task_scope(runtime);
 }
 
-ShadowSpillStatus shadowspill_abort_task_handle(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *handle
+LocalMotionStatus localmotion_abort_task_handle(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *handle
 ) {
-    const ShadowSpillTaskRecord *record = handle;
+    const LocalMotionTaskRecord *record = handle;
     if (runtime == NULL || record == NULL || record->plan_owner == NULL ||
         record->plan_owner->runtime != runtime) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    if (shadowspill_current_plan(runtime) != record->plan_owner ||
-        shadowspill_current_task_id(runtime) != record->task_id) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+    if (localmotion_current_plan(runtime) != record->plan_owner ||
+        localmotion_current_task_id(runtime) != record->task_id) {
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    shadowspill_abort_current_task(runtime);
-    return SHADOWSPILL_STATUS_OK;
+    localmotion_abort_current_task(runtime);
+    return LOCALMOTION_STATUS_OK;
 }

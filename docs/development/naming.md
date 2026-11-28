@@ -3,7 +3,7 @@
 ## General
 
 - Python modules and functions use `snake_case`; public types use `PascalCase`.
-- Public C symbols use the complete `shadowspill_` prefix.
+- Public C symbols use the complete `localmotion_` prefix.
 - `MemoryPool` owns a bounded region of memory; `MemoryLease` owns one range
   in a pool. "Arena" is not a word this codebase uses for it.
 - `execution` and `spill` name the two plan-selected pool roles.
@@ -35,7 +35,7 @@ simulator, or runtime semantics.
 The default execution-pool factory is named `device()` because its contract is
 accelerator memory usable by PyTorch. Provider-specific APIs remain in their
 backend. The allocator callbacks are named for the backend
-(`shadowspill_pytorch_backend_malloc`, `_free` and `_record_stream`); only the
+(`localmotion_pytorch_backend_malloc`, `_free` and `_record_stream`); only the
 framework's hook that loads them carries the provider name.
 
 ## Avoid
@@ -51,8 +51,8 @@ framework's hook that loads them carries the provider name.
 - `core` for the invariant part of something; say what makes it invariant.
 - `compiled` for the C library. It means what torch.compile produced.
 - `context` for a search's own input, which is a problem. The word means a
-  driver context; `ShadowSpillScheduleContext`, the part of a planning problem
-  that is not about how it is searched; `ShadowSpillTraceContext`, what a trace
+  driver context; `LocalMotionScheduleContext`, the part of a planning problem
+  that is not about how it is searched; `LocalMotionTraceContext`, what a trace
   knows about the calling thread's work; and the `void *context` a C callback
   is handed back. A backend's opaque handle is its state.
 - `host` for the secondary pool, which is generic; use `spill`. Keep it only
@@ -78,8 +78,8 @@ explanations and runtime labels use the same two words.
 A provider's platform name belongs to that provider's backend directory under
 `packages/engine/csrc/backends/` and to the few PyTorch attributes that carry
 it (`torch.<provider>.*`, `<provider>_stream`, `<provider>_event`,
-`is_<provider>`). In `shadowspill.pytorch`, only the code of
-`shadowspill.pytorch.accelerator` names the accelerator's device type, as
+`is_<provider>`). In `localmotion.pytorch`, only the code of
+`localmotion.pytorch.accelerator` names the accelerator's device type, as
 `DEVICE_TYPE`. Everything else says *backend* for streams, events, allocators,
 the provider library, and its statistics and capabilities, and *device* for
 tensors, placements, and ordinals.
@@ -87,7 +87,7 @@ tensors, placements, and ordinals.
 ## Memory accounting names
 
 Use **external memory** for process-attributable device memory outside the
-ShadowSpill allocation pool, excluding the baseline measured before pool
+LocalMotion allocation pool, excluding the baseline measured before pool
 creation. Python configuration uses `external_headroom` (default `512 << 20`),
 byte-valued admission records use `external_headroom_bytes`, and qualification
 CLI overrides use `--external-headroom-mib`. Zero reserves no allowance.

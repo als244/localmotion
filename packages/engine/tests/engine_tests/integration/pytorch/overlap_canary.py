@@ -13,8 +13,8 @@ from engine_tests.integration.pytorch.runtime_helpers import (
     begin_task,
     two_pool_topology,
 )
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.runtime.abi import (
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.runtime.abi import (
     AdapterStatistics,
     ObjectBinding,
     ObjectDescription,
@@ -24,7 +24,7 @@ from shadowspill.runtime.abi import (
     TaskDescription,
     runtime_library,
 )
-from shadowspill.runtime.bootstrap import install_runtime
+from localmotion.runtime.bootstrap import install_runtime
 
 ELEMENTS = 16 << 20
 BYTES_PER_OBJECT = ELEMENTS * 4
@@ -40,7 +40,7 @@ def _publish_initial(
 ) -> ObjectBinding:
     _require_ok(
         int(
-            runtime_library().shadowspill_register_object(
+            runtime_library().localmotion_register_object(
                 _runtime_handle(library),
                 ctypes.byref(
                     ObjectDescription(
@@ -56,7 +56,7 @@ def _publish_initial(
     binding = ObjectBinding()
     _require_ok(
         int(
-            runtime_library().shadowspill_plan_publish_initial_allocation(
+            runtime_library().localmotion_plan_publish_initial_allocation(
                 plan,
                 object_id,
                 tensor.data_ptr(),
@@ -72,7 +72,7 @@ def _snapshot(runtime_handle: int, object_id: int) -> ObjectSnapshot:
     snapshot = ObjectSnapshot()
     _require_ok(
         int(
-            runtime_library().shadowspill_object_snapshot(
+            runtime_library().localmotion_object_snapshot(
                 runtime_handle, object_id, ctypes.byref(snapshot)
             )
         ),
@@ -84,7 +84,7 @@ def _snapshot(runtime_handle: int, object_id: int) -> ObjectSnapshot:
 def _runtime_handle(library: object) -> int:
     handle = ctypes.c_size_t()
     _require_ok(
-        int(library.shadowspill_pytorch_runtime_handle(ctypes.byref(handle))),
+        int(library.localmotion_pytorch_runtime_handle(ctypes.byref(handle))),
         "runtime handle",
     )
     return int(handle.value)
@@ -100,7 +100,7 @@ def _plan_description(library: object) -> PlanDescription:
 
     plan_id = ctypes.c_uint64()
     status = int(
-        runtime_library().shadowspill_runtime_next_plan_id(
+        runtime_library().localmotion_runtime_next_plan_id(
             _runtime_handle(library), ctypes.byref(plan_id)
         )
     )
@@ -117,7 +117,7 @@ def _plan_description(library: object) -> PlanDescription:
 
 def _wait_idle(library: object) -> int:
     return int(
-        runtime_library().shadowspill_runtime_wait_idle(_runtime_handle(library))
+        runtime_library().localmotion_runtime_wait_idle(_runtime_handle(library))
     )
 
 
@@ -126,7 +126,7 @@ def _create_plan(library: object) -> int:
     handle = ctypes.c_size_t()
     _require_ok(
         int(
-            runtime_library().shadowspill_plan_create(
+            runtime_library().localmotion_plan_create(
                 runtime_handle,
                 ctypes.byref(_plan_description(library)),
                 ctypes.byref(handle),
@@ -144,7 +144,7 @@ def _bind_plan_object(library: object, plan: int, object_id: int) -> None:
     handle = ctypes.c_size_t()
     _require_ok(
         int(
-            runtime_library().shadowspill_object_handle_acquire(
+            runtime_library().localmotion_object_handle_acquire(
                 runtime_handle, object_id, ctypes.byref(handle)
             )
         ),
@@ -153,14 +153,14 @@ def _bind_plan_object(library: object, plan: int, object_id: int) -> None:
     try:
         _require_ok(
             int(
-                runtime_library().shadowspill_plan_bind_object(
+                runtime_library().localmotion_plan_bind_object(
                     plan, object_id, handle.value, 0
                 )
             ),
             "plan object binding",
         )
     finally:
-        runtime_library().shadowspill_object_handle_release(handle.value)
+        runtime_library().localmotion_object_handle_release(handle.value)
 
 
 def _submit_actions(
@@ -175,7 +175,7 @@ def _submit_actions(
     handle = _admit_task(library, plan, batch_id, (), actions)
     begin_task(library, handle, batch_id, stream, expected_bindings=0)
     _require_ok(
-        int(library.shadowspill_pytorch_after_task_handle(handle, stream)),
+        int(library.localmotion_pytorch_after_task_handle(handle, stream)),
         "action submission",
     )
 
@@ -203,7 +203,7 @@ def _admit_task(
     handle = ctypes.c_size_t()
     _require_ok(
         int(
-            runtime_library().shadowspill_plan_admit_task(
+            runtime_library().localmotion_plan_admit_task(
                 plan, ctypes.byref(description), ctypes.byref(handle)
             )
         ),
@@ -243,7 +243,7 @@ def main() -> int:
     plan = _create_plan(library)
     _require_ok(
         int(
-            runtime_library().shadowspill_profiler_annotations_set(
+            runtime_library().localmotion_profiler_annotations_set(
                 _runtime_handle(library), 1
             )
         ),
@@ -260,7 +260,7 @@ def main() -> int:
     torch.cuda._sleep(1_000)
     compute.synchronize()
 
-    torch.ops.shadowspill._dematerialize_storages([second, third])
+    torch.ops.localmotion._dematerialize_storages([second, third])
     _submit_actions(
         library,
         plan,
@@ -270,14 +270,14 @@ def main() -> int:
             _action(
                 second_binding.object_id,
                 1,
-                "shadowspill.runtime.transfer.evict.second_tensor."
+                "localmotion.runtime.transfer.evict.second_tensor."
                 "role_activation.bytes_67108864.from_output."
                 "execution_000200.initial_evict",
             ),
             _action(
                 third_binding.object_id,
                 1,
-                "shadowspill.runtime.transfer.evict.third_tensor."
+                "localmotion.runtime.transfer.evict.third_tensor."
                 "role_activation.bytes_67108864.from_output."
                 "execution_000200.initial_evict",
             ),
@@ -289,11 +289,11 @@ def main() -> int:
     )
     baseline = AdapterStatistics()
     _require_ok(
-        int(library.shadowspill_pytorch_allocator_statistics(ctypes.byref(baseline))),
+        int(library.localmotion_pytorch_allocator_statistics(ctypes.byref(baseline))),
         "baseline statistics",
     )
 
-    torch.ops.shadowspill._dematerialize_storages([first])
+    torch.ops.localmotion._dematerialize_storages([first])
     overlap_compute = torch.cuda.Stream()
     overlap_compute.wait_stream(compute)
     with torch.cuda.stream(overlap_compute):
@@ -308,21 +308,21 @@ def main() -> int:
             _action(
                 first_binding.object_id,
                 1,
-                "shadowspill.runtime.transfer.evict.first_tensor."
+                "localmotion.runtime.transfer.evict.first_tensor."
                 "role_activation.bytes_67108864.from_output."
                 "execution_000201.overlap_producer",
             ),
             _action(
                 second_binding.object_id,
                 2,
-                "shadowspill.runtime.transfer.fetch.second_tensor."
+                "localmotion.runtime.transfer.fetch.second_tensor."
                 "role_activation.bytes_67108864.for_input."
                 "execution_000202.two_input_consumer",
             ),
             _action(
                 third_binding.object_id,
                 2,
-                "shadowspill.runtime.transfer.fetch.third_tensor."
+                "localmotion.runtime.transfer.fetch.third_tensor."
                 "role_activation.bytes_67108864.for_input."
                 "execution_000202.two_input_consumer",
             ),
@@ -347,7 +347,7 @@ def main() -> int:
         stream_address,
         expected_bindings=2,
     )
-    torch.ops.shadowspill._acquire_storages(
+    torch.ops.localmotion._acquire_storages(
         [second, third], [rebound[0].pointer, rebound[1].pointer]
     )
 
@@ -370,7 +370,7 @@ def main() -> int:
 
     overlap = AdapterStatistics()
     _require_ok(
-        int(library.shadowspill_pytorch_allocator_statistics(ctypes.byref(overlap))),
+        int(library.localmotion_pytorch_allocator_statistics(ctypes.byref(overlap))),
         "overlap statistics",
     )
     if (
@@ -395,9 +395,9 @@ def main() -> int:
     overlap_compute.synchronize()
     torch.testing.assert_close(second[:1024].cpu(), torch.full((1024,), 2.0))
     torch.testing.assert_close(third[-1024:].cpu(), torch.full((1024,), 3.0))
-    torch.ops.shadowspill._dematerialize_storages([second, third])
+    torch.ops.localmotion._dematerialize_storages([second, third])
     _require_ok(
-        int(library.shadowspill_pytorch_after_task_handle(consumer, stream_address)),
+        int(library.localmotion_pytorch_after_task_handle(consumer, stream_address)),
         "consumer publication",
     )
     _require_ok(
@@ -406,14 +406,14 @@ def main() -> int:
     )
     _require_ok(
         int(
-            runtime_library().shadowspill_profiler_annotations_set(
+            runtime_library().localmotion_profiler_annotations_set(
                 _runtime_handle(library), 0
             )
         ),
         "disable profiler annotations",
     )
-    _require_ok(int(runtime_library().shadowspill_plan_close(plan)), "plan close")
-    runtime_library().shadowspill_plan_destroy(plan)
+    _require_ok(int(runtime_library().localmotion_plan_close(plan)), "plan close")
+    runtime_library().localmotion_plan_destroy(plan)
     return 0
 
 

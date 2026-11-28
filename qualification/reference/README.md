@@ -21,6 +21,6 @@ used for explanation and differential testing.
   planner library must reproduce, and are the baseline those versions are timed
   against.
 
-The wheel includes only `packages/engine/src/shadowspill`. Missing or ABI-incompatible compiled
+The wheel includes only `packages/engine/src/localmotion`. Missing or ABI-incompatible compiled
 planner and simulator libraries therefore fail immediately instead of changing
 the production algorithm.

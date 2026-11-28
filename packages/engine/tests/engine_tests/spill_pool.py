@@ -2,7 +2,7 @@
 
 A test written about what a plan *does* has no opinion about what kind of
 memory it spills into, so the kind is a variable here rather than a literal at
-each site. ``SHADOWSPILL_TEST_SPILL_PEER``, as ``host:port``, runs every one of
+each site. ``LOCALMOTION_TEST_SPILL_PEER``, as ``host:port``, runs every one of
 them against a pool whose memory is on another machine; unset, they spill to
 pinned host memory exactly as before.
 
@@ -25,18 +25,18 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from shadowspill.memory import pinned_host
+from localmotion.memory import pinned_host
 
 
 def spill_pool(capacity: int) -> Any:
     """A spill pool of `capacity` bytes, on this machine or on a peer."""
 
-    peer = os.environ.get("SHADOWSPILL_TEST_SPILL_PEER", "").strip()
-    directory = os.environ.get("SHADOWSPILL_TEST_SSD_DIRECTORY", "").strip()
+    peer = os.environ.get("LOCALMOTION_TEST_SPILL_PEER", "").strip()
+    directory = os.environ.get("LOCALMOTION_TEST_SSD_DIRECTORY", "").strip()
     if directory:
         if peer:
             raise ValueError("select one test spill location: SSD or remote peer")
-        from shadowspill.ssd import ssd
+        from localmotion.ssd import ssd
 
         return ssd(capacity=capacity, directory=directory)
     if not peer:
@@ -44,10 +44,10 @@ def spill_pool(capacity: int) -> Any:
     host, separator, port = peer.rpartition(":")
     if not separator or not host or not port.isdigit():
         raise ValueError(
-            f"SHADOWSPILL_TEST_SPILL_PEER must read host:port, not {peer!r}"
+            f"LOCALMOTION_TEST_SPILL_PEER must read host:port, not {peer!r}"
         )
     # Imported here rather than at module scope: a run that names no peer
     # should not load the network package at all.
-    from shadowspill.network import remote
+    from localmotion.network import remote
 
     return remote(capacity=capacity, host=host, port=int(port))

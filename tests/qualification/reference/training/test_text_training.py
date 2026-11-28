@@ -71,7 +71,7 @@ def test_reference_logs_tensor_observations_with_real_parameter_names(tmp_path):
             "steps=2",
             "eval_every=0",
             "checkpoint_every=0",
-            "parameter_metrics=@shadowspill.training.observations:parameter_norms",
+            "parameter_metrics=@localmotion.training.observations:parameter_norms",
         ],
     )
     rows = _records(root, "train/grad_norm/global/l2")

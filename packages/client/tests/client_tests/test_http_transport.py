@@ -13,20 +13,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import (
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import (
     MAX_METADATA_BYTES,
     ProtocolError,
     decode,
     encode,
 )
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.service import (
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.service import (
     CONTROL_MEDIA_TYPE,
     ServiceError,
     ServiceInfo,
 )
-from shadowspill_client.transport.http import (
+from localmotion_client.transport.http import (
     CHUNK_BYTES,
     HTTP_SCRATCH_BYTES,
     HTTPTransport,
@@ -350,13 +350,13 @@ import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
         if fullname.split('.')[0] in {
-            'torch', 'triton', 'shadowspill', 'shadowspill_workloads'
+            'torch', 'triton', 'localmotion', 'localmotion_workloads'
         }:
             raise AssertionError(fullname)
 sys.meta_path.insert(0, Block())
-from shadowspill_client.transport.http import HTTPTransport
-from shadowspill_client.protocol.codec import encode, decode
-from shadowspill_client.protocol.service import ServiceInfo
+from localmotion_client.transport.http import HTTPTransport
+from localmotion_client.protocol.codec import encode, decode
+from localmotion_client.protocol.service import ServiceInfo
 assert decode(encode(ServiceInfo('server', 'owner'))).owner_id == 'owner'
 """
     result = subprocess.run(

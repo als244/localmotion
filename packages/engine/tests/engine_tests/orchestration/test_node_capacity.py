@@ -4,18 +4,18 @@ import os
 
 import pytest
 
-from shadowspill.orchestration.launch import node_capacity
-from shadowspill.orchestration.launch.admission import ResourcesUnavailable
-from shadowspill.orchestration.launch.device_inventory import (
+from localmotion.orchestration.launch import node_capacity
+from localmotion.orchestration.launch.admission import ResourcesUnavailable
+from localmotion.orchestration.launch.device_inventory import (
     DeviceInventory,
     DeviceObservation,
 )
-from shadowspill.orchestration.launch.host_memory import HostMemory, MemoryLimit
-from shadowspill.orchestration.launch.node_capacity import (
+from localmotion.orchestration.launch.host_memory import HostMemory, MemoryLimit
+from localmotion.orchestration.launch.node_capacity import (
     assigned_capacity,
     discover_capacity,
 )
-from shadowspill.orchestration.launch.slurm_job import SlurmJob, SlurmNode
+from localmotion.orchestration.launch.slurm_job import SlurmJob, SlurmNode
 
 UUID = "GPU-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 DEVICES = DeviceInventory("driver", (DeviceObservation(UUID, "assigned", 100, 75),))

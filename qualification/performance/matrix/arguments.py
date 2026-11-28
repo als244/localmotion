@@ -53,7 +53,7 @@ def create_parser() -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(
         description=(
-            "Launch the ShadowSpill-only full-model qualification cells.\n\n"
+            "Launch the LocalMotion-only full-model qualification cells.\n\n"
             "The gate runs the three mlops cells by default; ``--cells`` also "
             "selects the\npure-PyTorch variants. Every cell checks runtime, "
             "physical budgets and simulator\naccuracy. Throughput comparisons "
@@ -86,7 +86,7 @@ def create_parser() -> argparse.ArgumentParser:
         "--retain-execution-files",
         action="store_true",
         help=(
-            "keep each cell's inputs.pt and checkpoint.ssp after its verdict, "
+            "keep each cell's inputs.pt and checkpoint.lmp after its verdict, "
             "for execution-only reruns; they are most of a cell's archive"
         ),
     )

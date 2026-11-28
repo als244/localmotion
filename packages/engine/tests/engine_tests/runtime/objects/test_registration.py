@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.runtime import Runtime
-from shadowspill.runtime.objects import (
+from localmotion.runtime import Runtime
+from localmotion.runtime.objects import (
     acquire_object_reference,
 )
-from shadowspill.runtime.objects import registration as objects_module
+from localmotion.runtime.objects import registration as objects_module
 
 
 def test_runtime_object_reference_owns_and_releases_one_runtime_handle(
@@ -25,14 +25,14 @@ def test_runtime_object_reference_owns_and_releases_one_runtime_handle(
         def __init__(self) -> None:
             self.released: list[int] = []
 
-        def shadowspill_object_handle_acquire(
+        def localmotion_object_handle_acquire(
             self, runtime_handle: int, object_id: int, output: object
         ) -> int:
             assert object_id == 41
             ctypes.cast(output, ctypes.POINTER(ctypes.c_size_t))[0] = 73
             return 0
 
-        def shadowspill_object_handle_release(self, handle: int) -> int:
+        def localmotion_object_handle_release(self, handle: int) -> int:
             self.released.append(handle)
             return 0
 

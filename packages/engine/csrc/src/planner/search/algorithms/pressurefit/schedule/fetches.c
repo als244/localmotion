@@ -19,8 +19,8 @@ static int action_compare(const void *left_value, const void *right_value) {
     return 0;
 }
 
-void shadowspill_schedule_sort_actions(
-    const ShadowSpillScheduleFacts *facts,
+void localmotion_schedule_sort_actions(
+    const LocalMotionScheduleFacts *facts,
     Action *actions,
     uint32_t count
 ) {
@@ -30,16 +30,16 @@ void shadowspill_schedule_sort_actions(
      * fetches (for final residency) follow fetches needed by compute. */
     for (uint32_t index = 0U; index < count; ++index) {
         Action *action = &actions[index];
-        action->next_consumer = action->kind == SHADOWSPILL_MEMORY_FETCH
-            ? shadowspill_schedule_next_input_consumer(facts, action->alias, action->trigger)
+        action->next_consumer = action->kind == LOCALMOTION_MEMORY_FETCH
+            ? localmotion_schedule_next_input_consumer(facts, action->alias, action->trigger)
             : UINT32_MAX;
     }
     qsort(actions, count, sizeof(*actions), action_compare);
 }
 
 static int sort_storage_actions(
-    const ShadowSpillScheduleFacts *facts,
-    ShadowSpillScheduleStorage *storage
+    const LocalMotionScheduleFacts *facts,
+    LocalMotionScheduleStorage *storage
 ) {
     Action *actions = malloc(
         (storage->value.action_count == 0U ? 1U :
@@ -55,7 +55,7 @@ static int sort_storage_actions(
             .kind = storage->value.action_kinds[index],
         };
     }
-    shadowspill_schedule_sort_actions(facts, actions, storage->value.action_count);
+    localmotion_schedule_sort_actions(facts, actions, storage->value.action_count);
     for (uint32_t index = 0U; index < storage->value.action_count; ++index) {
         storage->value.action_trigger_tasks[index] = actions[index].trigger;
         storage->value.action_aliases[index] = actions[index].alias;
@@ -65,31 +65,31 @@ static int sort_storage_actions(
     return 0;
 }
 
-uint32_t shadowspill_schedule_next_input_consumer(
-    const ShadowSpillScheduleFacts *facts,
+uint32_t localmotion_schedule_next_input_consumer(
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     uint32_t trigger
 ) {
     /* A task reads the alias at its own boundary, so the next reader is the
      * first anchor past the trigger that an input marks. */
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     const uint32_t last = problem->anchor_offsets[alias + 1U];
-    for (uint32_t index = shadowspill_anchor_lower_bound(
+    for (uint32_t index = localmotion_anchor_lower_bound(
              problem->anchor_positions, problem->anchor_offsets[alias], last, trigger + 1U
          );
          index < last;
          ++index) {
-        if ((problem->anchor_flags[index] & SHADOWSPILL_ANCHOR_INPUT) != 0U) {
+        if ((problem->anchor_flags[index] & LOCALMOTION_ANCHOR_INPUT) != 0U) {
             return problem->anchor_positions[index];
         }
     }
     return UINT32_MAX;
 }
 
-int shadowspill_schedule_copy_actions(
-    const Action *actions, uint32_t action_count, ShadowSpillScheduleStorage *storage
+int localmotion_schedule_copy_actions(
+    const Action *actions, uint32_t action_count, LocalMotionScheduleStorage *storage
 ) {
-    if (shadowspill_schedule_reserve_actions(storage, action_count) != 0) {
+    if (localmotion_schedule_reserve_actions(storage, action_count) != 0) {
         return -1;
     }
     for (uint32_t index = 0U; index < action_count; ++index) {
@@ -101,49 +101,49 @@ int shadowspill_schedule_copy_actions(
     return 0;
 }
 
-int shadowspill_delay_indexed_fetch(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillSimulationResult *failure,
-    ShadowSpillScheduleStorage *storage,
-    ShadowSpillFetchTriggerConstraint *constraint
+int localmotion_delay_indexed_fetch(
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionSimulationResult *failure,
+    LocalMotionScheduleStorage *storage,
+    LocalMotionFetchTriggerConstraint *constraint
 ) {
     if (facts == NULL || failure == NULL || storage == NULL ||
-        (failure->status != SHADOWSPILL_STATUS_FETCH_DEVICE_CAPACITY &&
-         failure->status != SHADOWSPILL_STATUS_TASK_DEVICE_CAPACITY)) {
+        (failure->status != LOCALMOTION_STATUS_FETCH_DEVICE_CAPACITY &&
+         failure->status != LOCALMOTION_STATUS_TASK_DEVICE_CAPACITY)) {
         return 0;
     }
-    const ShadowSpillSimulationProgram *program = facts->problem->context.simulation;
+    const LocalMotionSimulationProgram *program = facts->problem->context.simulation;
     uint32_t selected = UINT32_MAX;
     uint32_t selected_target = UINT32_MAX;
     uint64_t selected_size = 0U;
     uint32_t selected_trigger = 0U;
     for (uint32_t index = 0U; index < storage->value.action_count; ++index) {
-        if (storage->value.action_kinds[index] != SHADOWSPILL_MEMORY_FETCH) {
+        if (storage->value.action_kinds[index] != LOCALMOTION_MEMORY_FETCH) {
             continue;
         }
         uint32_t alias = storage->value.action_aliases[index];
         uint32_t trigger = storage->value.action_trigger_tasks[index];
-        if (failure->error_alias != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+        if (failure->error_alias != LOCALMOTION_SIMULATOR_NO_INDEX &&
             alias != failure->error_alias) {
             continue;
         }
-        if (failure->status == SHADOWSPILL_STATUS_FETCH_DEVICE_CAPACITY &&
-            failure->error_task != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+        if (failure->status == LOCALMOTION_STATUS_FETCH_DEVICE_CAPACITY &&
+            failure->error_task != LOCALMOTION_SIMULATOR_NO_INDEX &&
             trigger != failure->error_task) {
             continue;
         }
-        if (failure->status == SHADOWSPILL_STATUS_TASK_DEVICE_CAPACITY &&
-            failure->error_task != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+        if (failure->status == LOCALMOTION_STATUS_TASK_DEVICE_CAPACITY &&
+            failure->error_task != LOCALMOTION_SIMULATOR_NO_INDEX &&
             trigger >= failure->error_task) {
             continue;
         }
-        uint32_t next_consumer = shadowspill_schedule_next_input_consumer(facts, alias, trigger);
+        uint32_t next_consumer = localmotion_schedule_next_input_consumer(facts, alias, trigger);
         uint32_t latest = next_consumer == UINT32_MAX
             ? facts->task_count - 1U
             : next_consumer - 1U;
         uint32_t target = trigger + 1U;
-        if (failure->status == SHADOWSPILL_STATUS_TASK_DEVICE_CAPACITY &&
-            failure->error_task != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+        if (failure->status == LOCALMOTION_STATUS_TASK_DEVICE_CAPACITY &&
+            failure->error_task != LOCALMOTION_SIMULATOR_NO_INDEX &&
             target < failure->error_task) {
             target = failure->error_task;
         }
@@ -165,7 +165,7 @@ int shadowspill_delay_indexed_fetch(
         return 0;
     }
     const uint32_t alias = storage->value.action_aliases[selected];
-    const uint32_t consumer = shadowspill_schedule_next_input_consumer(
+    const uint32_t consumer = localmotion_schedule_next_input_consumer(
         facts, alias, storage->value.action_trigger_tasks[selected]
     );
     if (consumer == UINT32_MAX) {
@@ -173,7 +173,7 @@ int shadowspill_delay_indexed_fetch(
     }
     storage->value.action_trigger_tasks[selected] = selected_target;
     if (constraint != NULL) {
-        *constraint = (ShadowSpillFetchTriggerConstraint){
+        *constraint = (LocalMotionFetchTriggerConstraint){
             .alias = alias,
             .consumer_task = consumer,
             .minimum_trigger = selected_target,
@@ -183,27 +183,27 @@ int shadowspill_delay_indexed_fetch(
     return sort_storage_actions(facts, storage) == 0 ? 1 : -1;
 }
 
-int shadowspill_advance_indexed_fetch_to_release(
-    const ShadowSpillScheduleFacts *facts,
+int localmotion_advance_indexed_fetch_to_release(
+    const LocalMotionScheduleFacts *facts,
     uint32_t action_index,
-    ShadowSpillScheduleStorage *storage,
-    ShadowSpillFetchTriggerConstraint *constraint
+    LocalMotionScheduleStorage *storage,
+    LocalMotionFetchTriggerConstraint *constraint
 ) {
     if (facts == NULL || storage == NULL ||
         action_index >= storage->value.action_count ||
         storage->value.action_kinds[action_index] !=
-            SHADOWSPILL_MEMORY_FETCH) {
+            LOCALMOTION_MEMORY_FETCH) {
         return 0;
     }
-    const ShadowSpillSimulationProgram *program = facts->problem->context.simulation;
+    const LocalMotionSimulationProgram *program = facts->problem->context.simulation;
     const uint32_t alias = storage->value.action_aliases[action_index];
     const uint32_t current_trigger =
         storage->value.action_trigger_tasks[action_index];
     if (alias >= facts->alias_count || current_trigger == 0U ||
-        !shadowspill_alias_may_cut(facts->problem->residency, alias)) {
+        !localmotion_alias_may_cut(facts->problem->residency, alias)) {
         return 0;
     }
-    const uint32_t consumer = shadowspill_schedule_next_input_consumer(
+    const uint32_t consumer = localmotion_schedule_next_input_consumer(
         facts, alias, current_trigger
     );
     if (consumer == UINT32_MAX) {
@@ -214,7 +214,7 @@ int shadowspill_advance_indexed_fetch_to_release(
     for (uint32_t index = 0U; index < storage->value.initial_count; ++index) {
         if (storage->value.initial_aliases[index] == alias &&
             storage->value.initial_locations[index] ==
-                SHADOWSPILL_MEMORY_SPILL) {
+                LOCALMOTION_MEMORY_SPILL) {
             initial_spill_copy = 1;
             break;
         }
@@ -224,9 +224,9 @@ int shadowspill_advance_indexed_fetch_to_release(
      * before the trigger, less one. */
     uint32_t latest_write = UINT32_MAX;
     {
-        const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+        const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
         const uint32_t begin = problem->write_offsets[alias];
-        const uint32_t index = shadowspill_anchor_lower_bound(
+        const uint32_t index = localmotion_anchor_lower_bound(
             problem->write_boundaries, begin, problem->write_offsets[alias + 1U],
             current_trigger + 1U
         );
@@ -241,12 +241,12 @@ int shadowspill_advance_indexed_fetch_to_release(
             continue;
         }
         const uint8_t kind = storage->value.action_kinds[index];
-        if (kind != SHADOWSPILL_MEMORY_EVICT &&
-            kind != SHADOWSPILL_MEMORY_RELEASE) {
+        if (kind != LOCALMOTION_MEMORY_EVICT &&
+            kind != LOCALMOTION_MEMORY_RELEASE) {
             continue;
         }
         const uint32_t trigger = storage->value.action_trigger_tasks[index];
-        if (kind == SHADOWSPILL_MEMORY_EVICT &&
+        if (kind == LOCALMOTION_MEMORY_EVICT &&
             (latest_write == UINT32_MAX || trigger >= latest_write)) {
             authoritative_spill_copy = 1;
         }
@@ -264,8 +264,8 @@ int shadowspill_advance_indexed_fetch_to_release(
     const uint64_t required = program->alias_size_bytes[alias];
     for (uint32_t index = 0U; index < storage->value.action_count; ++index) {
         const uint8_t kind = storage->value.action_kinds[index];
-        if (kind != SHADOWSPILL_MEMORY_RELEASE &&
-            kind != SHADOWSPILL_MEMORY_EVICT) {
+        if (kind != LOCALMOTION_MEMORY_RELEASE &&
+            kind != LOCALMOTION_MEMORY_EVICT) {
             continue;
         }
         const uint32_t trigger = storage->value.action_trigger_tasks[index];
@@ -293,7 +293,7 @@ int shadowspill_advance_indexed_fetch_to_release(
     }
     storage->value.action_trigger_tasks[action_index] = selected_trigger;
     if (constraint != NULL) {
-        *constraint = (ShadowSpillFetchTriggerConstraint){
+        *constraint = (LocalMotionFetchTriggerConstraint){
             .alias = alias,
             .consumer_task = consumer,
             .minimum_trigger = 0U,
@@ -303,11 +303,11 @@ int shadowspill_advance_indexed_fetch_to_release(
     return sort_storage_actions(facts, storage) == 0 ? 1 : -1;
 }
 
-int shadowspill_apply_fetch_trigger_constraints(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillFetchTriggerConstraint *constraints,
+int localmotion_apply_fetch_trigger_constraints(
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionFetchTriggerConstraint *constraints,
     uint32_t constraint_count,
-    ShadowSpillScheduleStorage *storage
+    LocalMotionScheduleStorage *storage
 ) {
     if (facts == NULL || storage == NULL ||
         (constraint_count != 0U && constraints == NULL)) {
@@ -319,17 +319,17 @@ int shadowspill_apply_fetch_trigger_constraints(
     int changed = 0;
     for (uint32_t action = 0U; action < storage->value.action_count; ++action) {
         if (storage->value.action_kinds[action] !=
-            SHADOWSPILL_MEMORY_FETCH) {
+            LOCALMOTION_MEMORY_FETCH) {
             continue;
         }
         const uint32_t alias = storage->value.action_aliases[action];
         uint32_t trigger = storage->value.action_trigger_tasks[action];
-        const uint32_t consumer = shadowspill_schedule_next_input_consumer(facts, alias, trigger);
+        const uint32_t consumer = localmotion_schedule_next_input_consumer(facts, alias, trigger);
         if (consumer == UINT32_MAX) {
             continue;
         }
         for (uint32_t index = 0U; index < constraint_count; ++index) {
-            const ShadowSpillFetchTriggerConstraint *constraint =
+            const LocalMotionFetchTriggerConstraint *constraint =
                 &constraints[index];
             if (constraint->alias != alias ||
                 constraint->consumer_task != consumer) {

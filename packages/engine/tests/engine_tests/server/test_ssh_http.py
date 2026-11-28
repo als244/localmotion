@@ -6,10 +6,10 @@ from client_tests.test_ssh import ssh_server as ssh_server
 from engine_tests.server.test_http import ROOT, TOKEN, endpoint
 from engine_tests.training.test_controller import configured
 from engine_tests.training.test_prepared_requests import upload
-from shadowspill_client import SSH
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.transport.http import HTTPTransport, RemoteError
-from shadowspill_client.transport.ssh import SSH_BYTES, SSHTunnel
+from localmotion_client import SSH
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.transport.http import HTTPTransport, RemoteError
+from localmotion_client.transport.ssh import SSH_BYTES, SSHTunnel
 
 
 def test_ssh_disconnect_preserves_accepted_work_and_reconnect_reads_without_replay(

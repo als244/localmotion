@@ -12,13 +12,13 @@ from engine_tests.server.test_live import CHILD
 from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
 from engine_tests.training.test_worker_node import collector_workers
-from shadowspill.orchestration.capture.files import CollectorLimits
-from shadowspill.server import live as live_module
-from shadowspill.server.artifacts import ArtifactStore
-from shadowspill.server.nsight import publish_manifest
-from shadowspill_client import ServiceClient
-from shadowspill_client.protocol.captures import NSIGHT_MEDIA_TYPE
-from shadowspill_client.transport.http import RemoteError
+from localmotion.orchestration.capture.files import CollectorLimits
+from localmotion.server import live as live_module
+from localmotion.server.artifacts import ArtifactStore
+from localmotion.server.nsight import publish_manifest
+from localmotion_client import ServiceClient
+from localmotion_client.protocol.captures import NSIGHT_MEDIA_TYPE
+from localmotion_client.transport.http import RemoteError
 
 
 def settings(config):
@@ -210,7 +210,7 @@ def test_missing_installed_collector_rejects_before_preparation(tmp_path, monkey
     def absent(value):
         return replace(
             limits(value),
-            nsys=replace(limits(value).nsys, executable="shadowspill-absent-nsys"),
+            nsys=replace(limits(value).nsys, executable="localmotion-absent-nsys"),
         )
 
     with configured(

@@ -19,7 +19,7 @@ values or make a whole training step bitwise deterministic.
 These defaults depend on operator behavior, independently of model architecture.
 They cover architectures using these graph-visible operators. A provider that
 hides routing inside an opaque whole-MoE operation needs to expose a separate
-routing operation whose outputs expose that saved state. ShadowSpill cannot
+routing operation whose outputs expose that saved state. LocalMotion cannot
 infer internal routing tensors from that opaque call. An additional visible
 provider can declare its default or use an explicit `RetentionRule`.
 
@@ -33,7 +33,7 @@ after registering the operator:
 torch.ops.my_provider.route.default.retain_for_backward = True
 ```
 
-No ShadowSpill import, provider discovery or engine-side operation list is
+No LocalMotion import, provider discovery or engine-side operation list is
 needed. Absence or `False` leaves the ordinary retention policy in control;
 non-boolean declarations are rejected. Set the declaration when registering
 the operator, before capture, and keep it stable during build. The annotation
@@ -60,7 +60,7 @@ variant. For example, this deliberately permits routing replay only in the
 recompute variant:
 
 ```python
-from shadowspill.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
+from localmotion.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
 
 policy = GraphPairPolicy(
     recompute=RetentionPolicy(

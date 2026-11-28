@@ -11,7 +11,7 @@ import torch
 from torch import nn
 from torch.utils._pytree import tree_map
 
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
@@ -20,9 +20,9 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill.errors import PlanInfeasibleError
-from shadowspill.planning.shared import shared_memory
-from shadowspill.planning.worker_memory import shared_fixed_overhead
+from localmotion.errors import PlanInfeasibleError
+from localmotion.planning.shared import shared_memory
+from localmotion.planning.worker_memory import shared_fixed_overhead
 
 
 class Network(nn.Module):
@@ -104,7 +104,7 @@ def test_shared_evaluation_and_checkpoint_in_cold_workers(tmp_path):
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )
-        plans[name].save(tmp_path / f"{name}.ssp")
+        plans[name].save(tmp_path / f"{name}.lmp")
     shared = shared_memory(plans["training"], {"evaluation": plans["evaluation"]})
     assert any(a != b for a, b in shared.aliases["evaluation"].items())
     assert shared.fixed_slice_bytes == max(

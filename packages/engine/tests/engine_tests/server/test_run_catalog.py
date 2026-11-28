@@ -6,16 +6,16 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.server.records.journal import Journal
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill.server.records.run_index import RUN_BYTES, run_bytes
-from shadowspill.server.records.runs import INDEX_BYTES, RunCatalog
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError, decode, encode
-from shadowspill_client.protocol.preparation import PREPARATION_MEDIA_TYPE
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.runs import CREATION_STAGES, RunInfo
-from shadowspill_client.protocol.service import ServiceError
+from localmotion.server.records.journal import Journal
+from localmotion.server.records.requests import RunIdentity
+from localmotion.server.records.run_index import RUN_BYTES, run_bytes
+from localmotion.server.records.runs import INDEX_BYTES, RunCatalog
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError, decode, encode
+from localmotion_client.protocol.preparation import PREPARATION_MEDIA_TYPE
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.runs import CREATION_STAGES, RunInfo
+from localmotion_client.protocol.service import ServiceError
 
 IDENTITY = RunIdentity("owner", "session", "run")
 CONFIG = ArtifactRef("config", "a" * 64, 100)
@@ -124,7 +124,7 @@ def test_registration_leaves_room_for_maximum_failure_and_ready_provenance(tmp_p
 def test_converted_startup_keeps_original_parent_and_actual_state_after_restart(
     tmp_path,
 ):
-    from shadowspill_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
+    from localmotion_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
 
     parent = ArtifactRef("source", "d" * 64, 100, CHECKPOINT_MEDIA_TYPE)
     converted = ArtifactRef("converted", "e" * 64, 200, CHECKPOINT_MEDIA_TYPE)
@@ -363,13 +363,13 @@ def test_catalog_imports_without_training_framework_runtime_or_catalog(tmp_path)
     script = """
 import sys
 from pathlib import Path
-for name in ('torch','triton','mlops','shadowspill.runtime','shadowspill.training',
-             'shadowspill_workloads'):
+for name in ('torch','triton','mlops','localmotion.runtime','localmotion.training',
+             'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill.server.records.runs import RunCatalog, INDEX_BYTES
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.server.records.runs import RunCatalog, INDEX_BYTES
+from localmotion.server.records.requests import RunIdentity
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 root = Path(sys.argv[1])
 with RunCatalog(root/'runs', incarnation='new', cache_root=root,
                 memory=BufferBudget(INDEX_BYTES, 1)) as records:

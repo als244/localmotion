@@ -5,10 +5,10 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.server.test_request_records import request, store
-from shadowspill.training.session.acceptance import AcceptanceOrder
-from shadowspill.training.session.state import OperationState
-from shadowspill_client.protocol.requests import OperationRequest
-from shadowspill_client.protocol.results import ExecutionReceipt, OperationResult
+from localmotion.training.session.acceptance import AcceptanceOrder
+from localmotion.training.session.state import OperationState
+from localmotion_client.protocol.requests import OperationRequest
+from localmotion_client.protocol.results import ExecutionReceipt, OperationResult
 
 
 def finish(records, state, key, *, participates=None):

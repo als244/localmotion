@@ -114,22 +114,22 @@ static void emission_destroy(Emission *emission) {
  * fact about the residency rather than a failure to allocate.
  */
 static int plan_span_reload(
-    const ShadowSpillScheduleFacts *facts,
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     Span span,
     int has_previous_departure,
     Departure previous_departure,
     Emission *emission
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     const int32_t start_boundary = (int32_t)span.start - 1;
-    const int produced_at_entry = shadowspill_produced_at(problem, alias, span.start);
+    const int produced_at_entry = localmotion_produced_at(problem, alias, span.start);
     if (produced_at_entry ||
         (start_boundary == -1 &&
-         problem->initial_location[alias] == SHADOWSPILL_MEMORY_DEVICE)) {
+         problem->initial_location[alias] == LOCALMOTION_MEMORY_DEVICE)) {
         return 0;
     }
-    const uint32_t first_task = shadowspill_schedule_event_min_task(facts, alias, &span);
+    const uint32_t first_task = localmotion_schedule_event_min_task(facts, alias, &span);
     if (first_task == 0U) {
         return -2; /* No preceding task boundary can trigger this fetch. */
     }
@@ -172,7 +172,7 @@ static int plan_span_reload(
  * has to be written back; anything else is released.
  */
 static int plan_span_departure(
-    const ShadowSpillScheduleFacts *facts,
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     Span span,
     int has_later_span,
@@ -181,13 +181,13 @@ static int plan_span_departure(
     int *has_previous_departure,
     Emission *emission
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     const int8_t final_location = problem->final_location[alias];
     if (!has_later_span && final_location == 0) {
         return 0;
     }
     const int32_t end_boundary = (int32_t)span.end - 1;
-    uint32_t departure_task = shadowspill_schedule_event_max_task(facts, alias, &span);
+    uint32_t departure_task = localmotion_schedule_event_max_task(facts, alias, &span);
     if (departure_task == UINT32_MAX) {
         int32_t clamped = end_boundary;
         if (clamped < 0) {
@@ -198,13 +198,13 @@ static int plan_span_departure(
         }
         departure_task = (uint32_t)clamped;
     }
-    uint8_t kind = SHADOWSPILL_MEMORY_RELEASE;
+    uint8_t kind = LOCALMOTION_MEMORY_RELEASE;
     if (has_later_span || final_location == 1) {
         if (problem->alias_retain_spill_copy[alias] != 0U &&
-            !shadowspill_schedule_has_write_since(facts, alias, *spill_refreshed, end_boundary)) {
-            kind = SHADOWSPILL_MEMORY_RELEASE;
+            !localmotion_schedule_has_write_since(facts, alias, *spill_refreshed, end_boundary)) {
+            kind = LOCALMOTION_MEMORY_RELEASE;
         } else {
-            kind = SHADOWSPILL_MEMORY_EVICT;
+            kind = LOCALMOTION_MEMORY_EVICT;
             *spill_refreshed = end_boundary;
         }
     }
@@ -229,13 +229,13 @@ static int plan_span_departure(
  * chain, because where a fetch may start depends on where the last release
  * or eviction landed. */
 static int collect_alias_transitions(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     uint32_t alias,
     Emission *emission
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
-    const uint32_t span_count = shadowspill_schedule_collect_spans(
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
+    const uint32_t span_count = localmotion_schedule_collect_spans(
         residency, alias, emission->spans
     );
     if (span_count == 0U) {
@@ -281,28 +281,28 @@ static int collect_alias_transitions(
 /* Where in its window each fetch actually goes. Every rule starts from the
  * same windows and differs only here. */
 static int choose_triggers(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     uint8_t fetch_rule,
     int fetch_headroom,
     Emission *emission
 ) {
-    if (fetch_rule == SHADOWSPILL_PRESSUREFIT_FETCH_DEMAND) {
+    if (fetch_rule == LOCALMOTION_PRESSUREFIT_FETCH_DEMAND) {
         for (uint32_t index = 0U; index < emission->reload_count; ++index) {
             emission->reloads[index].trigger =
                 emission->reloads[index].latest_trigger;
         }
         return 0;
     }
-    if (fetch_rule == SHADOWSPILL_PRESSUREFIT_FETCH_LATEST_SAFE) {
-        shadowspill_schedule_choose_latest_safe_triggers(facts, emission->reloads, emission->reload_count);
+    if (fetch_rule == LOCALMOTION_PRESSUREFIT_FETCH_LATEST_SAFE) {
+        localmotion_schedule_choose_latest_safe_triggers(facts, emission->reloads, emission->reload_count);
         return 0;
     }
-    shadowspill_schedule_choose_packed_triggers(facts, emission->reloads, emission->reload_count);
-    if (fetch_rule != SHADOWSPILL_PRESSUREFIT_FETCH_PACKED_FIT) {
+    localmotion_schedule_choose_packed_triggers(facts, emission->reloads, emission->reload_count);
+    if (fetch_rule != LOCALMOTION_PRESSUREFIT_FETCH_PACKED_FIT) {
         return 0;
     }
-    return shadowspill_schedule_clamp_triggers_to_fit(
+    return localmotion_schedule_clamp_triggers_to_fit(
         facts,
         residency,
         emission->reloads,
@@ -312,7 +312,7 @@ static int choose_triggers(
 }
 
 /* Both move lists become one list, ordered by the boundary each fires on. */
-static int build_actions(const ShadowSpillScheduleFacts *facts, Emission *emission) {
+static int build_actions(const LocalMotionScheduleFacts *facts, Emission *emission) {
     if (emission->reload_count > UINT32_MAX - emission->departure_count) {
         return -1;
     }
@@ -344,12 +344,12 @@ static int build_actions(const ShadowSpillScheduleFacts *facts, Emission *emissi
                 &emission->action_count,
                 emission->reloads[index].trigger,
                 emission->reloads[index].alias,
-                SHADOWSPILL_MEMORY_FETCH
+                LOCALMOTION_MEMORY_FETCH
             ) != 0) {
             return -1;
         }
     }
-    shadowspill_schedule_sort_actions(
+    localmotion_schedule_sort_actions(
         facts,
         emission->actions,
         emission->action_count
@@ -360,10 +360,10 @@ static int build_actions(const ShadowSpillScheduleFacts *facts, Emission *emissi
 /* What the schedule starts and ends holding, for the objects that declare a
  * boundary state at all. */
 static void emit_boundary_residency(
-    const ShadowSpillScheduleFacts *facts,
-    ShadowSpillScheduleStorage *storage
+    const LocalMotionScheduleFacts *facts,
+    LocalMotionScheduleStorage *storage
 ) {
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     for (uint32_t alias = 0U; alias < facts->alias_count; ++alias) {
         if (problem->alias_size_bytes[alias] == 0U) {
             continue;
@@ -383,19 +383,19 @@ static void emit_boundary_residency(
     }
 }
 
-int shadowspill_emit_indexed_schedule(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+int localmotion_emit_indexed_schedule(
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     uint8_t fetch_rule,
     int fetch_headroom,
-    ShadowSpillScheduleStorage *storage
+    LocalMotionScheduleStorage *storage
 ) {
     if (facts == NULL || residency == NULL || storage == NULL ||
-        fetch_rule > SHADOWSPILL_PRESSUREFIT_FETCH_DEMAND || fetch_rule == 2U) {
+        fetch_rule > LOCALMOTION_PRESSUREFIT_FETCH_DEMAND || fetch_rule == 2U) {
         return -1;
     }
-    shadowspill_schedule_storage_clear(storage);
-    const ShadowSpillPressureFitResidencyProblem *problem = facts->problem->residency;
+    localmotion_schedule_storage_clear(storage);
+    const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     Emission emission = {0};
     emission.spans = malloc((size_t)facts->boundary_count * sizeof(*emission.spans));
     if (emission.spans == NULL) {
@@ -419,7 +419,7 @@ int shadowspill_emit_indexed_schedule(
             facts, residency, fetch_rule, fetch_headroom, &emission
         ) != 0 ||
         build_actions(facts, &emission) != 0 ||
-        shadowspill_schedule_copy_actions(
+        localmotion_schedule_copy_actions(
             emission.actions, emission.action_count, storage
         ) != 0) {
         emission_destroy(&emission);

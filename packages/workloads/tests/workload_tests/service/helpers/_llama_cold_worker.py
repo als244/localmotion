@@ -14,7 +14,7 @@ repository = next(
 sys.path.insert(0, str(repository / "packages/engine/tests"))
 from engine_tests.execution._cold import forbid_preparation, forbidden  # noqa: E402
 
-forbid_preparation("shadowspill_workloads.models.llama3.implementations")
+forbid_preparation("localmotion_workloads.models.llama3.implementations")
 Autotuner._bench = forbidden
 compiled = set()
 
@@ -33,7 +33,7 @@ def listener(**event):
 
 
 triton.knobs.compilation.listener = listener
-from shadowspill.training.worker.bootstrap import main  # noqa: E402
+from localmotion.training.worker.bootstrap import main  # noqa: E402
 
 main()
 # Fixed provider kernels can initialize on a cold worker, as in the previous

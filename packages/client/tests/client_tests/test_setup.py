@@ -5,9 +5,9 @@ from dataclasses import replace
 import pytest
 
 from client_tests.test_training_config import resolved
-from shadowspill_client import Operation
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.setup import TrainingSetup
+from localmotion_client import Operation
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.setup import TrainingSetup
 
 
 def setup(**options):

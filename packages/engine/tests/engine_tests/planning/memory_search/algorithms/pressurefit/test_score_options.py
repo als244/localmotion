@@ -1,10 +1,10 @@
 import pytest
 
-from shadowspill.planning.memory_search import GenericPlanningOptions
-from shadowspill.planning.memory_search.algorithms.pressurefit.candidates import (
+from localmotion.planning.memory_search import GenericPlanningOptions
+from localmotion.planning.memory_search.algorithms.pressurefit.candidates import (
     _problem_options,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
 

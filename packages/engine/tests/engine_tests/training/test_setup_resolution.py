@@ -8,15 +8,15 @@ import pytest
 
 from engine_tests.fixtures.component_operations import components
 from engine_tests.fixtures.external_component import SOURCE
-from shadowspill.parallelism import (
+from localmotion.parallelism import (
     GroupRef,
     InputFieldPlacement,
     InputPlacement,
     Parallelism,
 )
-from shadowspill.training.components import ModelReferenceComponent, Registry
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.components import ModelReferenceComponent, Registry
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     Execution,
@@ -30,9 +30,9 @@ from shadowspill_client import (
     Preparation,
     Weights,
 )
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_client.protocol.setup import TrainingSetup
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_client.protocol.setup import TrainingSetup
 
 
 def installed(*, model=None, objective=None, optimizer=None, model_source=SOURCE):
@@ -452,11 +452,11 @@ def test_installed_structural_settings_reach_the_ordinary_factory_and_are_stable
 def test_setup_resolution_and_snapshot_roundtrip_work_without_frameworks():
     code = """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
 from engine_tests.training.test_setup_resolution import installed, arguments
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client.protocol.codec import encode, decode
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client.protocol.codec import encode, decode
 registry = installed()
 setup = resolve_training(registry, **arguments())
 restored = resolve_training(registry, config=decode(encode(setup.config)))
@@ -500,7 +500,7 @@ def test_component_supplies_generic_parallelism_and_initialization_stays_explici
 def test_generic_trainable_selection_preserves_ties_and_checks_all_names_first():
     import torch
 
-    from shadowspill.pytorch.trainable import select_trainable
+    from localmotion.pytorch.trainable import select_trainable
 
     model = torch.nn.Module()
     model.left = torch.nn.Linear(3, 3)

@@ -7,11 +7,11 @@ import pytest
 
 from engine_tests.training.test_worker_loop import call
 from engine_tests.training.test_worker_output_frame import description, result
-from shadowspill.orchestration.launch.publication import OutputFiles
-from shadowspill.training.worker.output_files import FileOutputs
-from shadowspill.training.worker.output_frame import WorkerOutputFrame
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.payload_io import read_payload
+from localmotion.orchestration.launch.publication import OutputFiles
+from localmotion.training.worker.output_files import FileOutputs
+from localmotion.training.worker.output_frame import WorkerOutputFrame
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.payload_io import read_payload
 
 
 @pytest.fixture

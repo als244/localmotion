@@ -9,9 +9,9 @@ import torch
 
 from engine_tests.checkpoint.test_mapping import view
 from engine_tests.execution.test_checkpoint import MemoryExecutor
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.checkpoint import load_checkpoint, save_checkpoint
-from shadowspill.checkpoint.staging import stage_tensors, staging_bytes
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint import load_checkpoint, save_checkpoint
+from localmotion.checkpoint.staging import stage_tensors, staging_bytes
 
 
 def descriptor(name="weight", count=19, dtype=torch.float32):
@@ -21,7 +21,7 @@ def descriptor(name="weight", count=19, dtype=torch.float32):
 def test_partial_tied_writes_and_storage_holes_feed_the_existing_encoder(tmp_path):
     chunk = descriptor()
     chunks = {(0, chunk.name): chunk}
-    target = tmp_path / "published.ssp"
+    target = tmp_path / "published.lmp"
     with stage_tensors(
         chunks, tmp_path, scratch_bytes=25, max_disk_bytes=95
     ) as staging:

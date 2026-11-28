@@ -23,7 +23,7 @@ not a flag inside PressureFit.
 
 | | |
 |---|---|
-| `program` | The [ShadowSpillProgram](program.md), alternatives still open |
+| `program` | The [LocalMotionProgram](program.md), alternatives still open |
 | `initial_residency` | Where each alias group starts |
 | `final_residency` | Where each alias group must end |
 | `config` | The machine: device capacities, spill capacity, transfer bandwidths |
@@ -87,9 +87,9 @@ expand alternatives. None of that reaches the planner.
 
 ## What the planner promises
 
-These are the promises of `shadowspill.planning.memory_search.plan_program`;
+These are the promises of `localmotion.planning.memory_search.plan_program`;
 [where it plugs in](#where-it-plugs-in) says which the public
-`shadowspill.plan_program` keeps.
+`localmotion.plan_program` keeps.
 
 **More memory never plans worse.** A plan that fits in less memory fits in
 more, so a sweep that plans budgets ascending hands each point the best
@@ -119,7 +119,7 @@ passed [physical admission](physical-admission.md), not only the simulator.
 
 ## Where it plugs in
 
-`shadowspill.plan_program(profiled_program, search_options=..., ...)` is the public
+`localmotion.plan_program(profiled_program, search_options=..., ...)` is the public
 entry point, and
 `SearchOptions.algorithm` is where a search goes. It is the search itself, not
 a name to look up: an instance holding its own options. `None` runs the one
@@ -137,9 +137,9 @@ memory budget, retaining successful Plans and failure diagnostics. Both APIs are
 CPU-only: they neither build nor measure tasks. They take `memory_budgets` and
 `communication_info` separately from the profiled computation. Neither keeps a
 plan store or hands one budget's plan to the next: the plan key, stored answers
-and incumbent replay above belong to `shadowspill.planning.memory_search.plan_program`, which
-plans a `ShadowSpillPlanningProblem` against an artifact store and takes the
-plan to beat as `incumbent`. `shadowspill.plan_program` admits its winner only
+and incumbent replay above belong to `localmotion.planning.memory_search.plan_program`, which
+plans a `LocalMotionPlanningProblem` against an artifact store and takes the
+plan to beat as `incumbent`. `localmotion.plan_program` admits its winner only
 when the profiles carry allocation evidence and the Program carries executables;
 otherwise it returns a simulation-only Plan, whose `simulation_only_reasons`
 say what is missing. See the [phase API guide](../python/phases.md) for the

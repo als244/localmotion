@@ -7,15 +7,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-ShadowSpillStatus shadowspill_runtime_statistics(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRuntimeStatistics *statistics
+LocalMotionStatus localmotion_runtime_statistics(
+    LocalMotionRuntime *runtime,
+    LocalMotionRuntimeStatistics *statistics
 ) {
     if (runtime == NULL || statistics == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (runtime->pools == NULL || runtime->pool_count == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
     pthread_mutex_lock(&runtime->mutex);
     /* Every pool, not two the runtime picked: which pools carry which role is a
@@ -31,7 +31,7 @@ ShadowSpillStatus shadowspill_runtime_statistics(
     uint64_t retirement_records_unfenced = 0U;
     uint64_t caller_owned_allocations = 0U;
     for (uint32_t pool_id = 0U; pool_id < runtime->pool_count; ++pool_id) {
-        for (const ShadowSpillMemoryLease *allocation =
+        for (const LocalMotionMemoryLease *allocation =
                  runtime->pools[pool_id].active_leases;
              allocation != NULL; allocation = allocation->active_next) {
             if (allocation->pointer != NULL && allocation->ever_plan_owned &&
@@ -52,7 +52,7 @@ ShadowSpillStatus shadowspill_runtime_statistics(
             }
         }
     }
-    *statistics = (ShadowSpillRuntimeStatistics){
+    *statistics = (LocalMotionRuntimeStatistics){
         .pool_count = runtime->pool_count,
         .pending_retirements = runtime->pending_retirements,
         .retirement_records_fenced = retirement_records_fenced,
@@ -107,5 +107,5 @@ ShadowSpillStatus shadowspill_runtime_statistics(
         pthread_mutex_unlock(&runtime->pools[--pool_id].lock);
     }
     pthread_mutex_unlock(&runtime->mutex);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }

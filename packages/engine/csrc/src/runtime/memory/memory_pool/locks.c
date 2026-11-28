@@ -1,54 +1,54 @@
 /* Which lock covers what, and who may take it. */
 #include "internal.h"
 
-void shadowspill_memory_pool_lock_foreground(ShadowSpillMemoryPool *pool) {
+void localmotion_memory_pool_lock_foreground(LocalMotionMemoryPool *pool) {
     (void)atomic_fetch_add_explicit(
         &pool->foreground_waiters, 1U, memory_order_relaxed
     );
     while (atomic_load_explicit(
                &pool->reservation_waiters, memory_order_acquire
            ) != 0U || pthread_mutex_trylock(&pool->lock) != 0) {
-        shadowspill_pool_cpu_relax();
+        localmotion_pool_cpu_relax();
     }
     (void)atomic_fetch_sub_explicit(
         &pool->foreground_waiters, 1U, memory_order_relaxed
     );
 }
 
-void shadowspill_memory_pool_unlock_foreground(ShadowSpillMemoryPool *pool) {
+void localmotion_memory_pool_unlock_foreground(LocalMotionMemoryPool *pool) {
     pthread_mutex_unlock(&pool->lock);
 }
 
-void shadowspill_memory_pool_declare_reservation(ShadowSpillMemoryPool *pool) {
+void localmotion_memory_pool_declare_reservation(LocalMotionMemoryPool *pool) {
     (void)atomic_fetch_add_explicit(
         &pool->reservation_waiters, 1U, memory_order_release
     );
 }
 
-void shadowspill_memory_pool_relinquish_reservation(
-    ShadowSpillMemoryPool *pool
+void localmotion_memory_pool_relinquish_reservation(
+    LocalMotionMemoryPool *pool
 ) {
     (void)atomic_fetch_sub_explicit(
         &pool->reservation_waiters, 1U, memory_order_release
     );
 }
 
-void shadowspill_memory_pool_lock_reservation(ShadowSpillMemoryPool *pool) {
-    shadowspill_memory_pool_declare_reservation(pool);
+void localmotion_memory_pool_lock_reservation(LocalMotionMemoryPool *pool) {
+    localmotion_memory_pool_declare_reservation(pool);
     while (pthread_mutex_trylock(&pool->lock) != 0) {
-        shadowspill_pool_cpu_relax();
+        localmotion_pool_cpu_relax();
     }
 }
 
-int shadowspill_memory_pool_try_lock_reservation(ShadowSpillMemoryPool *pool) {
+int localmotion_memory_pool_try_lock_reservation(LocalMotionMemoryPool *pool) {
     return pthread_mutex_trylock(&pool->lock) == 0;
 }
 
-void shadowspill_memory_pool_unlock_reservation(ShadowSpillMemoryPool *pool) {
+void localmotion_memory_pool_unlock_reservation(LocalMotionMemoryPool *pool) {
     pthread_mutex_unlock(&pool->lock);
 }
 
-int shadowspill_memory_pool_try_lock_reclamation(ShadowSpillMemoryPool *pool) {
+int localmotion_memory_pool_try_lock_reclamation(LocalMotionMemoryPool *pool) {
     const int reservation_waiting = atomic_load_explicit(
         &pool->reservation_waiters, memory_order_acquire
     ) != 0U;
@@ -72,6 +72,6 @@ int shadowspill_memory_pool_try_lock_reclamation(ShadowSpillMemoryPool *pool) {
     return 1;
 }
 
-void shadowspill_memory_pool_unlock_reclamation(ShadowSpillMemoryPool *pool) {
+void localmotion_memory_pool_unlock_reclamation(LocalMotionMemoryPool *pool) {
     pthread_mutex_unlock(&pool->lock);
 }

@@ -9,19 +9,19 @@ import numpy as np
 import pytest
 import torch
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import load_registry
-from shadowspill.training.components.initialization import (
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import load_registry
+from localmotion.training.components.initialization import (
     InitializationContext,
     InitializationRuntime,
 )
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.inputs.routing import route_buffer
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.inputs.routing import route_buffer
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     BuildCase,
@@ -34,20 +34,20 @@ from shadowspill_client import (
     Preparation,
     Weights,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.packing import pack_batch, select_schedule
-from shadowspill_client.inputs.validation import validate_batch
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_client.protocol.payload import snapshot_batch
-from shadowspill_workloads.models.llama3.config import Config
-from shadowspill_workloads.models.llama3.implementations.pytorch import (
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.packing import pack_batch, select_schedule
+from localmotion_client.inputs.validation import validate_batch
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_client.protocol.payload import snapshot_batch
+from localmotion_workloads.models.llama3.config import Config
+from localmotion_workloads.models.llama3.implementations.pytorch import (
     Model as Reference,
 )
 
 
 def settings(*, capacity=4, lora=None):
     return Model(
-        "shadowspill/llama3@1",
+        "localmotion/llama3@1",
         config={
             "architecture": {
                 "n_layers": 1,
@@ -74,7 +74,7 @@ def test_trainable_settings_select_head_and_optional_adapters_after_construction
         name="llama3",
         trainable=["*.lora_*", "lm_head.weight"] if adapters else ["lm_head.weight"],
     )
-    resolved = load_registry(["shadowspill-workloads"]).resolve_model(
+    resolved = load_registry(["localmotion-workloads"]).resolve_model(
         "llama3", settings=requested
     )
     with torch.device("meta"):
@@ -99,11 +99,11 @@ def prepared(
     lora=None,
     max_per_microbatch=None,
 ):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=settings(capacity=length, lora=lora),
-        objective=Objective("shadowspill/cross_entropy@1"),
+        objective=Objective("localmotion/cross_entropy@1"),
         batch=BatchConfig(
             limits={
                 "token_capacity": cap,
@@ -206,7 +206,7 @@ def test_setup_roundtrip_padding_metadata_and_capture_inventory():
 
 @pytest.mark.parametrize("lora", [None, LoRA(2, targets=["blocks.*.attn.wq"])])
 def test_packed_cpu_capture_loss_and_all_gradients_match_independent_sequences(lora):
-    from shadowspill_workloads.lora import configure_lora
+    from localmotion_workloads.lora import configure_lora
 
     _, setup, layouts = prepared(lora=lora)
     torch.manual_seed(11)
@@ -427,7 +427,7 @@ def test_training_logprobs_use_declared_flat_alignment_after_model_input_views()
     ],
 )
 def test_invalid_structural_settings_fail_on_cpu(config):
-    from shadowspill_workloads.models.llama3.training import Settings
+    from localmotion_workloads.models.llama3.training import Settings
 
     with pytest.raises(ValueError):
         Settings(**config)
@@ -441,10 +441,10 @@ class Block(importlib.abc.MetaPathFinder):
         if name == "torch" or name == "triton" or ".implementations." in name:
             raise AssertionError("unexpected import: " + name)
 sys.meta_path.insert(0, Block())
-from shadowspill.training.components import load_registry
-from shadowspill_client import Model
-r = load_registry(["shadowspill-workloads"])
-m = r.resolve_model("shadowspill/llama3@1", settings=Model("shadowspill/llama3@1"))
+from localmotion.training.components import load_registry
+from localmotion_client import Model
+r = load_registry(["localmotion-workloads"])
+m = r.resolve_model("localmotion/llama3@1", settings=Model("localmotion/llama3@1"))
 assert m.config["grad_dtype"] == "float32"
 assert "mlops" not in sys.modules
 """

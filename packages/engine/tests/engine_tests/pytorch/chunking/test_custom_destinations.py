@@ -17,16 +17,16 @@ from engine_tests.pytorch.capture.test_gradient_destinations import (
     values,
 )
 from engine_tests.pytorch.chunking.test_composition import executable
-from shadowspill.pytorch.capture.gradients import accumulate_gradient_outputs
-from shadowspill.pytorch.chunking import (
+from localmotion.pytorch.capture.gradients import accumulate_gradient_outputs
+from localmotion.pytorch.chunking import (
     AxisChunks,
     ChunkAxis,
     ChunkRegions,
     OperatorRule,
 )
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.pytorch.chunking.transform import chunk_artifact
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.chunking.transform import chunk_artifact
+from localmotion.pytorch.partition import IsolateOperations
 
 AXIS_RULES = tuple(
     OperatorRule(target, "1", (0, None, None), reductions=(1, 2))

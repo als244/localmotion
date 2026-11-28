@@ -10,8 +10,7 @@ from pathlib import Path
 import pytest
 import torch
 
-from qualification.reference.training.data.calls import Inputs
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
@@ -20,11 +19,12 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill_workloads.models.llama3.config import Config
-from shadowspill_workloads.models.llama3.implementations.pytorch import Model
-from shadowspill_workloads.objectives.next_token import (
+from localmotion_workloads.models.llama3.config import Config
+from localmotion_workloads.models.llama3.implementations.pytorch import Model
+from localmotion_workloads.objectives.next_token import (
     normalized_next_token_prediction as loss,
 )
+from qualification.reference.training.data.calls import Inputs
 from tests.qualification.reference.training.data.test_fixed_updates import corpus
 
 
@@ -77,9 +77,9 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
     )
     evaluation = build_forward(model.eval(), forward_fn=loss, **common)
     for name, program in (("training", training), ("evaluation", evaluation)):
-        program.save(tmp_path / f"{name}.program.ssp")
+        program.save(tmp_path / f"{name}.program.lmp")
         profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-        profiles.save(tmp_path / f"{name}.profiles.ssp")
+        profiles.save(tmp_path / f"{name}.profiles.lmp")
         plan = plan_program(
             apply_profiles(program, profiles),
             memory_budgets=MemoryBudgets(4 << 30, 64 << 20),
@@ -87,7 +87,7 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
                 fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10
             ),
         )
-        plan.save(tmp_path / f"{name}.ssp")
+        plan.save(tmp_path / f"{name}.lmp")
 
     whole, resumed = tmp_path / "whole", tmp_path / "resumed"
     for output in (whole, resumed):
@@ -99,13 +99,13 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
             str(output),
         ]
         if output == resumed:
-            command.append(str(whole / "checkpoints/step_00000004.ssp"))
+            command.append(str(whole / "checkpoints/step_00000004.lmp"))
         worker = subprocess.run(
             command, env=os.environ, capture_output=True, text=True, timeout=180
         )
         assert worker.returncode == 0, worker.stdout + worker.stderr
-    expected = checkpoint(whole / "checkpoints/step_00000005.ssp")
-    actual = checkpoint(resumed / "checkpoints/step_00000005.ssp")
+    expected = checkpoint(whole / "checkpoints/step_00000005.lmp")
+    actual = checkpoint(resumed / "checkpoints/step_00000005.lmp")
     if partial_checkpoint:
         assert "embed.weight" in expected["omitted_parameters"]
         assert "lm_head.weight" not in expected["omitted_parameters"]
@@ -113,8 +113,8 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
         x["name"]: x["blake3"] for x in expected["tensors"]
     }
     assert sorted(p.name for p in (whole / "checkpoints").iterdir()) == [
-        "step_00000004.ssp",
-        "step_00000005.ssp",
+        "step_00000004.lmp",
+        "step_00000005.lmp",
     ]
     for filename, keys in (
         ("metrics.jsonl", ("train/loss", "hyperparameters/optimizer_group.0.lr")),

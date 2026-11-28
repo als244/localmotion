@@ -3,23 +3,23 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "shadowspill-workloads"
+name = "localmotion-workloads"
 version = "0.1.0.dev0"
-description = "Optional model architectures and training components for ShadowSpill"
+description = "Optional model architectures and training components for LocalMotion"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["shadowspill==0.1.0.dev0"]
+dependencies = ["localmotion==0.1.0.dev0"]
 
-[project.entry-points."shadowspill.components"]
-workloads = "shadowspill_workloads.components:register"
+[project.entry-points."localmotion.components"]
+workloads = "localmotion_workloads.components:register"
 
 [project.optional-dependencies]
 training = [
-  "shadowspill[pytorch,training]==0.1.0.dev0",
+  "localmotion[pytorch,training]==0.1.0.dev0",
   "huggingface-hub>=1.0",
   "pyarrow>=18",
   "transformers>=5.0",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/shadowspill_workloads"]
+packages = ["src/localmotion_workloads"]

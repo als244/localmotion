@@ -3,7 +3,7 @@
 #include "../trace.h"
 #include "../residency/internal.h"
 
-static void words(ShadowSpillPressureFitTrace *trace, const uint64_t *values, uint64_t count) {
+static void words(LocalMotionPressureFitTrace *trace, const uint64_t *values, uint64_t count) {
     unsigned char bytes[8192];
     while (count != 0U && !trace->failed) {
         const uint64_t take = count < 1024U ? count : 1024U;
@@ -19,17 +19,17 @@ static void words(ShadowSpillPressureFitTrace *trace, const uint64_t *values, ui
     }
 }
 
-static void block(ShadowSpillPressureFitTrace *trace, uint32_t kind, uint32_t width, uint64_t count) {
+static void block(LocalMotionPressureFitTrace *trace, uint32_t kind, uint32_t width, uint64_t count) {
     const uint64_t header[] = {kind | ((uint64_t)width << 32U), count};
     words(trace, header, 2U);
 }
 
-static void record(ShadowSpillPressureFitTrace *trace, uint32_t kind, uint32_t width, const uint64_t *row) {
+static void record(LocalMotionPressureFitTrace *trace, uint32_t kind, uint32_t width, const uint64_t *row) {
     block(trace, kind, width, 1U);
     words(trace, row, width);
 }
 
-static void flush_cuts(ShadowSpillPressureFitTrace *trace) {
+static void flush_cuts(LocalMotionPressureFitTrace *trace) {
     if (trace->buffered_cuts != 0U) {
         block(trace, 6U, trace->cut_words, trace->buffered_cuts);
         for (uint32_t row = 0U; row < trace->buffered_cuts; ++row) {
@@ -39,7 +39,7 @@ static void flush_cuts(ShadowSpillPressureFitTrace *trace) {
     }
 }
 
-static void flush_ops(ShadowSpillPressureFitTrace *trace) {
+static void flush_ops(LocalMotionPressureFitTrace *trace) {
     if (trace->buffered_ops != 0U) {
         block(trace, 7U, 4U, trace->buffered_ops);
         words(trace, &trace->ops[0][0], (uint64_t)trace->buffered_ops * 4U);
@@ -47,11 +47,11 @@ static void flush_ops(ShadowSpillPressureFitTrace *trace) {
     }
 }
 
-ShadowSpillPressureFitTrace *shadowspill_candidate_trace_open(
+LocalMotionPressureFitTrace *localmotion_candidate_trace_open(
     const char *directory, uint32_t problem_index, uint8_t strategy,
     uint8_t rule,
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillResidency *seed
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionResidency *seed
 ) {
     if (problem->device_count != 1U) { return NULL; }
     const size_t length = strlen(directory);
@@ -59,7 +59,7 @@ ShadowSpillPressureFitTrace *shadowspill_candidate_trace_open(
         return NULL;
     }
     char *path = malloc(length + 80U);
-    ShadowSpillPressureFitTrace *trace = calloc(1U, sizeof(*trace));
+    LocalMotionPressureFitTrace *trace = calloc(1U, sizeof(*trace));
     if (path == NULL || trace == NULL) {
         free(path);
         free(trace);
@@ -112,16 +112,16 @@ static uint64_t hash_word(uint64_t hash, uint64_t value) {
     return hash;
 }
 
-ShadowSpillStatus shadowspill_candidate_trace_reduce(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyResult *result,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+LocalMotionStatus localmotion_candidate_trace_reduce(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyResult *result,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 ) {
-    ShadowSpillPressureFitTrace *trace = result->trace;
-    if (shadowspill_residency_prepare_seed_geometry(problem, options, workspace) != 0 ||
-        shadowspill_residency_prepare_base_pressure(problem, options, workspace) != 0) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    LocalMotionPressureFitTrace *trace = result->trace;
+    if (localmotion_residency_prepare_seed_geometry(problem, options, workspace) != 0 ||
+        localmotion_residency_prepare_base_pressure(problem, options, workspace) != 0) {
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     const uint64_t cells = (uint64_t)problem->device_count * problem->boundary_count;
     if (trace->reduction_count == 0U) {
@@ -154,13 +154,13 @@ ShadowSpillStatus shadowspill_candidate_trace_reduce(
             words(trace, row, 3U);
         }
     }
-    const ShadowSpillStatus status = shadowspill_pressurefit_reduce_residency_reusing(
+    const LocalMotionStatus status = localmotion_pressurefit_reduce_residency_reusing(
         problem, options, result, workspace);
     flush_cuts(trace);
     flush_ops(trace);
     uint64_t residency_hash = UINT64_C(14695981039346656037);
     for (uint32_t alias = 0U; alias < result->residency->alias_count; ++alias) {
-        const ShadowSpillSpanList *spans = &result->residency->aliases[alias];
+        const LocalMotionSpanList *spans = &result->residency->aliases[alias];
         residency_hash = hash_word(residency_hash, spans->count);
         for (uint32_t i = 0U; i < spans->count * 2U; ++i) {
             residency_hash = hash_word(residency_hash, spans->bounds[i]);
@@ -170,14 +170,14 @@ ShadowSpillStatus shadowspill_candidate_trace_reduce(
     for (uint32_t device = 0U; device < problem->device_count; ++device)
     for (uint32_t boundary = 0U; boundary < problem->boundary_count; ++boundary) {
         pressure_hash = hash_word(pressure_hash,
-            shadowspill_residency_tree_pressure_at(workspace, device, boundary) +
+            localmotion_residency_tree_pressure_at(workspace, device, boundary) +
             options->extra_pressure_bytes[(uint64_t)device * problem->boundary_count + boundary]);
     }
     const uint64_t end[] = {trace->current_reduction, status,
         (uint64_t)(int64_t)result->error_boundary, result->required_bytes,
         result->capacity_bytes, residency_hash, pressure_hash};
     record(trace, 8U, 7U, end);
-    return trace->failed ? SHADOWSPILL_STATUS_INTERNAL_FAILURE : status;
+    return trace->failed ? LOCALMOTION_STATUS_INTERNAL_FAILURE : status;
 }
 
 /* Single-device excess order: excess descending, then boundary ascending. */
@@ -186,8 +186,8 @@ static int boundary_before(const uint64_t *left, const uint64_t *right) {
     return left[0] < right[0];
 }
 
-static void boundaries(ShadowSpillPressureFitTrace *trace,
-    const ShadowSpillPressureFitResidencyProblem *problem, uint64_t *row) {
+static void boundaries(LocalMotionPressureFitTrace *trace,
+    const LocalMotionPressureFitResidencyProblem *problem, uint64_t *row) {
     uint64_t count = 0U;
     uint64_t best[3][4] = {{0}};
     for (uint32_t boundary = 0U; boundary < problem->boundary_count; ++boundary) {
@@ -214,10 +214,10 @@ static void boundaries(ShadowSpillPressureFitTrace *trace,
 }
 
 /* Rank all active alternatives with the selector's exact boundary-dependent key. */
-int shadowspill_candidate_trace_cut(
-    ShadowSpillPressureFitTrace *trace,
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+int localmotion_candidate_trace_cut(
+    LocalMotionPressureFitTrace *trace,
+    const LocalMotionPressureFitResidencyProblem *problem,
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     uint32_t device, uint32_t boundary, uint64_t used, uint32_t chosen,
     int minimize_transfer
 ) {
@@ -231,12 +231,12 @@ int shadowspill_candidate_trace_cut(
              ref < index->node_offsets[slot + 1U]; ++ref) {
             const uint32_t id = refs[ref];
             if (workspace->cut_active[id] == 0U) { continue; }
-            const CutScore score = shadowspill_residency_score_at(
+            const CutScore score = localmotion_residency_score_at(
                 problem, &index->cuts[id], boundary, minimize_transfer);
             for (uint32_t rank = 0U; rank < 4U; ++rank) {
                 if (best[rank] == id) { break; }
                 const int compared = best[rank] == UINT32_MAX ? -1 :
-                    shadowspill_residency_compare_score(
+                    localmotion_residency_compare_score(
                         &score, &scores[rank], minimize_transfer);
                 if (compared < 0 || (compared == 0 && id < best[rank])) {
                     for (uint32_t move = 3U; move > rank; --move) {
@@ -252,7 +252,7 @@ int shadowspill_candidate_trace_cut(
     }
     if (best[0] != chosen) { trace->failed = 1; return -1; }
     uint64_t *row = trace->cuts[trace->buffered_cuts++];
-    memset(row, 0, SHADOWSPILL_TRACE_CUT_WORDS * sizeof(*row));
+    memset(row, 0, LOCALMOTION_TRACE_CUT_WORDS * sizeof(*row));
     row[0] = boundary; row[1] = used;
     boundaries(trace, problem, row);
     for (uint32_t rank = 0U; rank < 4U && best[rank] != UINT32_MAX; ++rank) {
@@ -289,12 +289,12 @@ int shadowspill_candidate_trace_cut(
     return trace->failed ? -1 : 0;
 }
 
-void shadowspill_candidate_trace_pressure_add(
-    ShadowSpillPressureFitTrace *trace,
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+void localmotion_candidate_trace_pressure_add(
+    LocalMotionPressureFitTrace *trace,
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     uint32_t device, uint32_t first, uint32_t last, uint64_t delta
 ) {
-    shadowspill_residency_pressure_add(workspace, device, first, last, delta);
+    localmotion_residency_pressure_add(workspace, device, first, last, delta);
     for (uint32_t boundary = first; boundary <= last; ++boundary) {
         trace->pressure[(uint64_t)device * workspace->boundary_count + boundary] += delta;
     }
@@ -304,20 +304,20 @@ void shadowspill_candidate_trace_pressure_add(
     if (trace->buffered_ops == 512U) { flush_ops(trace); }
 }
 
-void shadowspill_candidate_trace_step(ShadowSpillPressureFitTrace *trace, uint64_t step) {
+void localmotion_candidate_trace_step(LocalMotionPressureFitTrace *trace, uint64_t step) {
     trace->current_step = step;
     const uint64_t row[] = {step, trace->current_reduction};
     record(trace, 9U, 2U, row);
 }
 
-int shadowspill_candidate_trace_close(
-    ShadowSpillPressureFitTrace *trace,
-    const ShadowSpillPressureFitCandidateDiagnostic *diagnostic
+int localmotion_candidate_trace_close(
+    LocalMotionPressureFitTrace *trace,
+    const LocalMotionPressureFitCandidateDiagnostic *diagnostic
 ) {
     if (trace == NULL) { return 0; }
     block(trace, 10U, 7U, diagnostic->step_count);
     for (uint32_t i = 0U; i < diagnostic->step_count; ++i) {
-        const ShadowSpillPressureFitReductionStep *step = &diagnostic->steps[i];
+        const LocalMotionPressureFitReductionStep *step = &diagnostic->steps[i];
         const uint64_t row[] = {step->makespan_ns, step->capacity_bytes,
             step->required_bytes, step->flags, step->repairs,
             step->simulation_status, step->capacity_violations};

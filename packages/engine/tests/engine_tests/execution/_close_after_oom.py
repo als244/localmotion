@@ -10,10 +10,10 @@ from pathlib import Path
 
 import torch
 
-from shadowspill import Executor, Plan
-from shadowspill.status import Status
+from localmotion import Executor, Plan
+from localmotion.status import Status
 
-plan = Plan.load(Path(sys.argv[1]) / "plan.ssp")
+plan = Plan.load(Path(sys.argv[1]) / "plan.lmp")
 executor = Executor(plan)
 executor.initialize(lambda request, chunk: chunk.zero_())
 held = []

@@ -22,8 +22,8 @@ from time import monotonic
 import numpy as np
 
 from examples.training.text_data import TokenBatches
-from shadowspill.diagnostics.progress import logged_phase
-from shadowspill_client import (
+from localmotion.diagnostics.progress import logged_phase
+from localmotion_client import (
     BatchConfig,
     LoRA,
     Memory,
@@ -34,11 +34,11 @@ from shadowspill_client import (
     ServiceClient,
     Weights,
 )
-from shadowspill_client.display import CommandTable
-from shadowspill_client.parallelism import data_parallel, expert_parallel
-from shadowspill_client.protocol.setup import TrainingSetup
-from shadowspill_client.protocol.training import ResolvedTraining
-from shadowspill_client.text import build_candidates, text_batch_statistics
+from localmotion_client.display import CommandTable
+from localmotion_client.parallelism import data_parallel, expert_parallel
+from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.protocol.training import ResolvedTraining
+from localmotion_client.text import build_candidates, text_batch_statistics
 
 
 def settings(kind="qwen", parallelism="dp", checkpoint=None):
@@ -136,13 +136,13 @@ def write_json(path, value):
 
 @logged_phase("Check training setup and checkpoint")
 def preflight(data, output, requested, *, cache_root=None):
-    from shadowspill.checkpoint.file_digest import checksum_cache
-    from shadowspill.training.components import load_registry
-    from shadowspill.training.preparation.capture.templates import (
+    from localmotion.checkpoint.file_digest import checksum_cache
+    from localmotion.training.components import load_registry
+    from localmotion.training.preparation.capture.templates import (
         capture_inventory,
     )
-    from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-    from shadowspill.training.preparation.setup import resolve_training
+    from localmotion.training.preparation.configuration.layouts import prepare_layouts
+    from localmotion.training.preparation.setup import resolve_training
 
     batch = data[0]
     limits = requested["batch"].limits
@@ -150,7 +150,7 @@ def preflight(data, output, requested, *, cache_root=None):
     assert all(np.max(d.inputs["tokens"]) < data.vocab_size for d in batch)
     with checksum_cache(None if cache_root is None else cache_root / "source-digests"):
         setup = resolve_training(
-            load_registry(["shadowspill-workloads"]),
+            load_registry(["localmotion-workloads"]),
             TrainingSetup(**requested),
         )
     layouts = prepare_layouts(setup)
@@ -202,7 +202,7 @@ def train(service, batch, data, output, steps, requested, lr, *, prepared=None):
         config = ResolvedTraining.from_dict(
             json.loads((prepared / "training-config.json").read_text())
         )
-        plans = service.artifacts.upload(prepared / "plans.ssp").result(600)
+        plans = service.artifacts.upload(prepared / "plans.lmp").result(600)
         training = service.create_training_client(
             config=config, plans=plans, progress=True
         ).result(14400)
@@ -234,7 +234,7 @@ def train(service, batch, data, output, steps, requested, lr, *, prepared=None):
     write_json(output / "receipt.json", receipt)
     try:
         write_json(output / "training-config.json", training.get_config().to_dict())
-        training.plans.download(output / "plans.ssp").result(600)
+        training.plans.download(output / "plans.lmp").result(600)
         write_json(output / "plans.json", training.plans.reference.to_dict())
         training.plans.report().result(300).download(output / "plan.html").result(300)
         assert report_document(output / "plan.html")["views"]
@@ -325,7 +325,7 @@ def main():
     parser.add_argument(
         "--prepared",
         type=Path,
-        help="Reuse plans.ssp and training-config.json from a completed preparation",
+        help="Reuse plans.lmp and training-config.json from a completed preparation",
     )
     args = parser.parse_args()
     if args.steps < 2:
@@ -348,10 +348,10 @@ def main():
         return
     if args.service_root is None:
         parser.error("--service-root must name a local SSD directory")
-    from shadowspill.server import Server
+    from localmotion.server import Server
 
     token = secrets.token_urlsafe(32)
-    os.environ["SHADOWSPILL_TOKEN"] = token
+    os.environ["LOCALMOTION_TOKEN"] = token
     try:
         with Server(
             service_root=args.service_root,

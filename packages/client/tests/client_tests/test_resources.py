@@ -5,15 +5,15 @@ from dataclasses import replace
 import pytest
 
 from client_tests.test_training_config import resolved
-from shadowspill_client import Resources
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.creation import TrainingCreation
-from shadowspill_client.protocol.hardware import (
+from localmotion_client import Resources
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.creation import TrainingCreation
+from localmotion_client.protocol.hardware import (
     HardwareDevice,
     HardwareInventory,
     HardwareNode,
 )
-from shadowspill_client.protocol.preview import TrainingDescription
+from localmotion_client.protocol.preview import TrainingDescription
 
 
 def test_resources_snapshot_and_roundtrip_remain_separate_from_computation():

@@ -1,4 +1,4 @@
-ShadowSpill
+LocalMotion
 ===========
 
 High throughput training under tight memory budgets.

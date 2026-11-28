@@ -11,9 +11,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from shadowspill import ProfilingOptions
-from shadowspill.pytorch import numerics
-from shadowspill.pytorch.executable import restore_executable
+from localmotion import ProfilingOptions
+from localmotion.pytorch import numerics
+from localmotion.pytorch.executable import restore_executable
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def test_capture_is_cuda_free_and_supports_both_precision_apis():
             "-c",
             """
 import torch
-from shadowspill.pytorch import numerics
+from localmotion.pytorch import numerics
 def forbidden(*args, **kwargs):
     raise AssertionError('numerical configuration initialized CUDA')
 torch.cuda._lazy_init = forbidden
@@ -82,7 +82,7 @@ def test_phase_rejects_configuration_changes_before_task_use(
 ):
     program = _program(changed_settings)
     if phase == "finalize":
-        from shadowspill.build import finalize
+        from localmotion.build import finalize
 
         monkeypatch.setattr(
             finalize,
@@ -91,7 +91,7 @@ def test_phase_rejects_configuration_changes_before_task_use(
         )
         invoke = partial(finalize.finalize_tasks, program, torch.device("cpu"))
     elif phase in ("profile", "cached_profile"):
-        from shadowspill.profiling.session import MeasurementSession
+        from localmotion.profiling.session import MeasurementSession
 
         if phase == "profile":
             invoke = partial(
@@ -103,7 +103,7 @@ def test_phase_rejects_configuration_changes_before_task_use(
             session.functions = {"task": object()}
             invoke = partial(session.function, "task")
     else:
-        from shadowspill.execution import Executor
+        from localmotion.execution import Executor
 
         executor = Executor.__new__(Executor)
         executor.synchronize = lambda: None

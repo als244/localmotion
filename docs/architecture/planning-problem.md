@@ -28,7 +28,7 @@ Executor validates an executable Plan against its actual resources separately.
 
 ## Diagnostic planning problems
 
-`ShadowSpillPlanningProblem` is the framework-independent representation used by
+`LocalMotionPlanningProblem` is the framework-independent representation used by
 the lower-level planning evaluator and retained JSON corpora. It combines a
 costed IR program with residency boundaries, simulation configuration, admission
 facts and budget limits. It is separate from both the selected schedule and

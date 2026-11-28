@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.build.forward import _validate_distributed_mutations
-from shadowspill.training.preparation.capture.validation import (
+from localmotion.build.forward import _validate_distributed_mutations
+from localmotion.training.preparation.capture.validation import (
     _validate_mutations,
 )
 

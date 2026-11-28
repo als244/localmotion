@@ -6,15 +6,15 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import (
+from localmotion import (
     MemoryBudgets,
     Plan,
     PoolMemoryProfile,
     plan_program,
     sweep_programs,
 )
-from shadowspill.errors import PlanInfeasibleError
-from shadowspill.planning.worker_memory import (
+from localmotion.errors import PlanInfeasibleError
+from localmotion.planning.worker_memory import (
     pool_process_reservation,
     shared_fixed_overhead,
     shared_pool_memory,
@@ -72,8 +72,8 @@ def evidence(*, total=1000, global_bytes=16, rank=0, uuid="GPU-a", capacity=64):
 
 def test_profile_roundtrip_keeps_raw_unknowns_and_separate_scopes(tmp_path):
     profile = evidence()
-    profile.save(tmp_path / "pool.ssp")
-    loaded = PoolMemoryProfile.load(tmp_path / "pool.ssp")
+    profile.save(tmp_path / "pool.lmp")
+    loaded = PoolMemoryProfile.load(tmp_path / "pool.lmp")
     assert loaded == profile
     assert loaded.physical_limit_bytes == 964
     assert loaded.process_reservation_bytes == 2
@@ -116,8 +116,8 @@ def test_process_budget_stays_independent_and_global_is_not_double_charged(tmp_p
     assert plan.memory_budgets.execution_bytes == 200
     assert plan.effective_execution_bytes == 164
     assert plan.fixed_device_bytes == 22
-    plan.save(tmp_path / "plan.ssp")
-    loaded = Plan.load(tmp_path / "plan.ssp")
+    plan.save(tmp_path / "plan.lmp")
+    loaded = Plan.load(tmp_path / "plan.lmp")
     assert loaded.to_dict() == plan.to_dict()
     low = plan_program(
         profiled(),

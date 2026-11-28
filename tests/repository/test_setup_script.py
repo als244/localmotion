@@ -1,6 +1,6 @@
 """What `scripts/setup.sh` imports must exist.
 
-The script's last step opens a fresh interpreter and imports ShadowSpill to
+The script's last step opens a fresh interpreter and imports LocalMotion to
 prove an install works, which makes it the one caller no test exercises and
 no refactor follows: a module it names can be moved, every test stay green,
 and the break appear only on a machine installing from scratch. It happened
@@ -8,7 +8,7 @@ once, when the adapter's list of required storage operations moved out of a
 module the script still imported.
 
 So the names the script imports are parsed out of it and imported here. The
-parse is deliberately literal: it reads `from shadowspill... import ...`
+parse is deliberately literal: it reads `from localmotion... import ...`
 lines rather than running the script, because running it would install.
 """
 
@@ -23,11 +23,11 @@ import pytest
 
 SETUP = Path(__file__).resolve().parents[2] / "scripts" / "setup.sh"
 
-#: `from <module> import <names>` for any ShadowSpill module, across the
+#: `from <module> import <names>` for any LocalMotion module, across the
 #: heredocs the script feeds to Python. A continuation in parentheses is
 #: folded first, so a multi-line import reads as one.
 _IMPORT = re.compile(
-    r"^from\s+(shadowspill[\w.]*)\s+import\s+(\(?[^\n)]*\)?)", re.MULTILINE
+    r"^from\s+(localmotion[\w.]*)\s+import\s+(\(?[^\n)]*\)?)", re.MULTILINE
 )
 
 
@@ -48,7 +48,7 @@ def _imports() -> tuple[tuple[str, tuple[str, ...]], ...]:
 def test_the_script_imports_something() -> None:
     """A parse that silently found nothing would pass every case below."""
 
-    assert _imports(), f"no ShadowSpill imports parsed out of {SETUP}"
+    assert _imports(), f"no LocalMotion imports parsed out of {SETUP}"
 
 
 @pytest.mark.parametrize("module, names", _imports())

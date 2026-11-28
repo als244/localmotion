@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from shadowspill.ir import MemoryLocation
-from shadowspill.planning.memory_search.result import PlanInfeasibleError
-from shadowspill.simulator import SimulationConfig
+from localmotion.ir import MemoryLocation
+from localmotion.planning.memory_search.result import PlanInfeasibleError
+from localmotion.simulator import SimulationConfig
 
 from .facts import PlanningFacts
 

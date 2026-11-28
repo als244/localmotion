@@ -7,7 +7,7 @@ from threading import Event
 
 import pytest
 
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
@@ -15,10 +15,10 @@ from shadowspill.orchestration.launch.admission import (
     ResourceRequest,
     ResourcesUnavailable,
 )
-from shadowspill.orchestration.launch.host_arena import HostArena
-from shadowspill.orchestration.launch.staging import FileDelivery
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.host_arena import HostArena
+from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def node():

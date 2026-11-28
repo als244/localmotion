@@ -8,7 +8,7 @@
 
 #include <windows.h>
 
-uint64_t shadowspill_monotonic_ns(void) {
+uint64_t localmotion_monotonic_ns(void) {
     LARGE_INTEGER frequency;
     LARGE_INTEGER counter;
     if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart <= 0 ||
@@ -22,11 +22,11 @@ uint64_t shadowspill_monotonic_ns(void) {
         ((ticks % per_second) * 1000000000U) / per_second;
 }
 
-void shadowspill_thread_yield(void) {
+void localmotion_thread_yield(void) {
     (void)SwitchToThread();
 }
 
-void shadowspill_name_current_thread(const char *name) {
+void localmotion_name_current_thread(const char *name) {
     if (name == NULL) {
         return;
     }
@@ -34,7 +34,7 @@ void shadowspill_name_current_thread(const char *name) {
      * callback carries the name for anyone who needs it. */
 }
 
-uint32_t shadowspill_logical_cpu_count(void) {
+uint32_t localmotion_logical_cpu_count(void) {
     SYSTEM_INFO info;
     GetSystemInfo(&info);
     return info.dwNumberOfProcessors == 0U ? 1U
@@ -49,7 +49,7 @@ uint32_t shadowspill_logical_cpu_count(void) {
 #include <time.h>
 #include <unistd.h>
 
-uint64_t shadowspill_monotonic_ns(void) {
+uint64_t localmotion_monotonic_ns(void) {
     struct timespec value;
     if (clock_gettime(CLOCK_MONOTONIC, &value) != 0) {
         return 0U;
@@ -57,11 +57,11 @@ uint64_t shadowspill_monotonic_ns(void) {
     return (uint64_t)value.tv_sec * 1000000000U + (uint64_t)value.tv_nsec;
 }
 
-void shadowspill_thread_yield(void) {
+void localmotion_thread_yield(void) {
     (void)sched_yield();
 }
 
-void shadowspill_name_current_thread(const char *name) {
+void localmotion_name_current_thread(const char *name) {
     if (name == NULL) {
         return;
     }
@@ -81,7 +81,7 @@ void shadowspill_name_current_thread(const char *name) {
 #endif
 }
 
-uint32_t shadowspill_logical_cpu_count(void) {
+uint32_t localmotion_logical_cpu_count(void) {
     const long count = sysconf(_SC_NPROCESSORS_ONLN);
     return count > 0 ? (uint32_t)count : 1U;
 }

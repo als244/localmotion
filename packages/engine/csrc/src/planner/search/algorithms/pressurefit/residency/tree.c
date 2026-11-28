@@ -7,13 +7,13 @@
  * is a prefix sum. Arithmetic is modulo 2^64 on the way and exact at the
  * end, because every prefix is a true, non-negative sum. */
 static uint64_t *pressure_tree(
-    ShadowSpillPressureFitResidencyWorkspace *workspace, uint32_t device
+    LocalMotionPressureFitResidencyWorkspace *workspace, uint32_t device
 ) {
     return workspace->pressure + (size_t)device * (workspace->boundary_count + 1U);
 }
 
 static void pressure_build(
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     const uint64_t *base,
     uint32_t device_count
 ) {
@@ -34,8 +34,8 @@ static void pressure_build(
     }
 }
 
-uint64_t shadowspill_residency_tree_pressure_at(
-    ShadowSpillPressureFitResidencyWorkspace *workspace, uint32_t device, uint32_t boundary
+uint64_t localmotion_residency_tree_pressure_at(
+    LocalMotionPressureFitResidencyWorkspace *workspace, uint32_t device, uint32_t boundary
 ) {
     const uint64_t *tree = pressure_tree(workspace, device);
     uint64_t sum = 0U;
@@ -46,7 +46,7 @@ uint64_t shadowspill_residency_tree_pressure_at(
 }
 
 static void pressure_add_from(
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     uint32_t device,
     uint32_t boundary,
     uint64_t delta
@@ -59,8 +59,8 @@ static void pressure_add_from(
 }
 
 /* Add `delta` (modular) to every boundary in [first, last]. */
-void shadowspill_residency_pressure_add(
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+void localmotion_residency_pressure_add(
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     uint32_t device,
     uint32_t first,
     uint32_t last,
@@ -74,10 +74,10 @@ void shadowspill_residency_pressure_add(
 
 /* The pressure this reduction works on is a copy of the base map, so the
  * base survives for the next candidate built on the same strategy. */
-void shadowspill_residency_reset_working_pressure(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+void localmotion_residency_reset_working_pressure(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 ) {
     const uint64_t pressure_cells =
         (uint64_t)problem->device_count * problem->boundary_count;

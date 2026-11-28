@@ -6,8 +6,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from shadowspill_workloads.initialization import headers
-from shadowspill_workloads.initialization.weight_files import WeightFile
+from localmotion_workloads.initialization import headers
+from localmotion_workloads.initialization.weight_files import WeightFile
 
 
 @pytest.mark.parametrize(

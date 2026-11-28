@@ -6,10 +6,10 @@ from importlib.metadata import PackageNotFoundError
 import pytest
 
 from engine_tests.training.test_setup_resolution import arguments
-from shadowspill.server import Server, service
-from shadowspill.server.startup.model_sources import local_model_source
-from shadowspill_client import Model
-from shadowspill_client.protocol.setup import TrainingSetup
+from localmotion.server import Server, service
+from localmotion.server.startup.model_sources import local_model_source
+from localmotion_client import Model
+from localmotion_client.protocol.setup import TrainingSetup
 
 
 def settings(reference="Qwen/Qwen3.5-9B", **options):
@@ -61,18 +61,18 @@ def test_ambiguous_and_nondirectory_matches_fail_before_resolution(tmp_path):
 def test_server_defaults_do_not_require_the_optional_catalog(
     tmp_path, monkeypatch, catalog
 ):
-    monkeypatch.setenv("SHADOWSPILL_TOKEN", "secret" * 8)
+    monkeypatch.setenv("LOCALMOTION_TOKEN", "secret" * 8)
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "2,3")
 
     def installed(name):
-        assert name == "shadowspill-workloads"
+        assert name == "localmotion-workloads"
         if not catalog:
             raise PackageNotFoundError(name)
         return object()
 
     monkeypatch.setattr(service, "distribution", installed)
     server = Server(service_root=tmp_path / "runs", model_root=tmp_path)
-    assert server.packages == (("shadowspill-workloads",) if catalog else ())
+    assert server.packages == (("localmotion-workloads",) if catalog else ())
     assert server.allocation.environment["CUDA_VISIBLE_DEVICES"] == "2,3"
     assert server.model_root == tmp_path and not server.root.exists()
     custom = Server(service_root=tmp_path / "custom", workload_packages=["my-models"])

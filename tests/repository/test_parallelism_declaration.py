@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from torch import nn
 
-from shadowspill import Parallelism
-from shadowspill.build.parallelism import model_parallelism
-from shadowspill.parallelism.reductions import gradient_reduction
-from shadowspill_client.parallelism import data_parallel, expert_parallel
+from localmotion import Parallelism
+from localmotion.build.parallelism import model_parallelism
+from localmotion.parallelism.reductions import gradient_reduction
+from localmotion_client.parallelism import data_parallel, expert_parallel
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs" / "reference" / "client" / "parallelism.rst"

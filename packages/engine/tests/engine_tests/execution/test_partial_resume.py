@@ -9,7 +9,7 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
@@ -83,7 +83,7 @@ def test_partial_checkpoint_preserves_masters_mutations_evaluation_and_resume(tm
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )
-        plan.save(tmp_path / f"{name}.ssp")
+        plan.save(tmp_path / f"{name}.lmp")
     for mode in ("whole", "resume"):
         worker = subprocess.run(
             [

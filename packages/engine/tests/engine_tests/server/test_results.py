@@ -17,18 +17,18 @@ from engine_tests.server.test_service_client import address
 from engine_tests.training.test_outputs import assemble
 from engine_tests.training.test_prepared_requests import queue, upload
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.server.results import ResultPublisher
-from shadowspill.training.inputs.frames import InputFrame
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.result_frames import ResultFrames
-from shadowspill_client import ServiceClient
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.components import TensorOutput
-from shadowspill_client.protocol.payload_io import read_payload
-from shadowspill_client.protocol.requests import ArtifactRef, OperationRequest
-from shadowspill_client.protocol.results import ArtifactIssue
+from localmotion.server.results import ResultPublisher
+from localmotion.training.inputs.frames import InputFrame
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.result_frames import ResultFrames
+from localmotion_client import ServiceClient
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.components import TensorOutput
+from localmotion_client.protocol.payload_io import read_payload
+from localmotion_client.protocol.requests import ArtifactRef, OperationRequest
+from localmotion_client.protocol.results import ArtifactIssue
 
 
 class Work:

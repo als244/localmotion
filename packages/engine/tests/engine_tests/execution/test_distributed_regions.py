@@ -279,7 +279,7 @@ def test_dp_parameter_gradient_spill_before_accumulation(tmp_path, kind, lora):
         check_gradient_spill_trace,
         gradient_spill_evidence,
     )
-    from shadowspill import Plan
+    from localmotion import Plan
 
     (tmp_path / "regions.json").write_text(
         json.dumps(
@@ -306,7 +306,7 @@ def test_dp_parameter_gradient_spill_before_accumulation(tmp_path, kind, lora):
     _verify(tmp_path, kind, "recompute", "regions", memory_policy="gradient_spill")
     paths = {
         path["mode"]: path
-        for path in gradient_spill_evidence(Plan.load(tmp_path / "plan.ssp"))
+        for path in gradient_spill_evidence(Plan.load(tmp_path / "plan.lmp"))
     }
     for invocation in range(3):
         _check_collective_traces(tmp_path, invocation)

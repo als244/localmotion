@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from shadowspill.planning.memory_search import StepDataOrdering
+from localmotion.planning.memory_search import StepDataOrdering
 
 
 def test_resolve_fills_in_the_count_left_out_and_defaults_to_depth_first() -> None:

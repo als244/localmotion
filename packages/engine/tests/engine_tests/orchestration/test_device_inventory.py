@@ -7,14 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.orchestration.launch import device_inventory, device_probe
-from shadowspill.orchestration.launch.device_inventory import (
+from localmotion.orchestration.launch import device_inventory, device_probe
+from localmotion.orchestration.launch.device_inventory import (
     CODEC,
     DeviceInventory,
     DeviceObservation,
     probe_devices,
 )
-from shadowspill.profiling import pool_identity
+from localmotion.profiling import pool_identity
 
 GPU_A = "GPU-12345678-1111-2222-3333-444444444444"
 GPU_B = "GPU-87654321-1111-2222-3333-444444444444"
@@ -130,7 +130,7 @@ def test_probe_owns_cleanup_and_bounded_output_before_return(
         def __init__(self, command, **kwargs):
             children.append(self)
             assert command[:3] == [sys.executable, "-I", "-m"]
-            assert command[3] == "shadowspill.orchestration.launch.device_probe"
+            assert command[3] == "localmotion.orchestration.launch.device_probe"
             assert kwargs["environment"] == {"CUDA_VISIBLE_DEVICES": "2,0"}
             assert kwargs["log_limit_bytes"] == 1 << 20
             self.directory = kwargs["directory"]

@@ -3,9 +3,9 @@
 import pytest
 
 from engine_tests.profiling.test_allocation_decode import event
-from shadowspill.profiling.observation.decode import decode_allocations
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import TaskAllocationOperation
+from localmotion.profiling.observation.decode import decode_allocations
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import TaskAllocationOperation
 
 
 @pytest.mark.parametrize("sizes", [(256, 1024, 512), (1024, 256, 512)])

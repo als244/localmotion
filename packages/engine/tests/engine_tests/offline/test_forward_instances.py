@@ -6,11 +6,11 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import Program, instantiate_examples
-from shadowspill.artifacts.examples import input_groups, output_groups, single_forward
-from shadowspill.artifacts.program import TaskDefinition
-from shadowspill.artifacts.state_inventory import program_state
-from shadowspill.ir import (
+from localmotion import Program, instantiate_examples
+from localmotion.artifacts.examples import input_groups, output_groups, single_forward
+from localmotion.artifacts.program import TaskDefinition
+from localmotion.artifacts.state_inventory import program_state
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
     MemoryLocation,
@@ -159,8 +159,8 @@ def test_repeat_forward_preserves_state_profiles_alias_views_and_order(count, tm
             == roots[index][0]["object_id"]
         )
         assert entry["storage_handoffs"][0]["destination_object_id"] == output
-    result.save(tmp_path / "forward.ssp")
-    assert Program.load(tmp_path / "forward.ssp") == result
+    result.save(tmp_path / "forward.lmp")
+    assert Program.load(tmp_path / "forward.lmp") == result
     repeated = instantiate_examples(result, [count - 1, 0, count - 1])
     assert repeated.bindings["num_examples"] == 3
     assert program_state(repeated) == program_state(source)
@@ -192,24 +192,24 @@ def test_rejects_borrowed_state_outputs_and_malformed_groups():
 
 
 def test_forward_count_instantiation_does_not_import_frameworks(tmp_path):
-    captured_forward().save(tmp_path / "source.ssp")
+    captured_forward().save(tmp_path / "source.lmp")
     run = subprocess.run(
         [
             sys.executable,
             "-c",
             """
 import sys
-for module in ('torch', 'triton', 'mlops', 'shadowspill_client.service',
-               'shadowspill_client.training',
-               'shadowspill_client.transport',
-               'shadowspill_workloads'):
+for module in ('torch', 'triton', 'mlops', 'localmotion_client.service',
+               'localmotion_client.training',
+               'localmotion_client.transport',
+               'localmotion_workloads'):
     sys.modules[module] = None
-from shadowspill import Program, instantiate_examples
-source = Program.load('source.ssp')
+from localmotion import Program, instantiate_examples
+source = Program.load('source.lmp')
 count = instantiate_examples(source, [0, 0, 0])
 result = instantiate_examples(count, [2, 0, 2])
-result.save('count.ssp')
-assert result == Program.load('count.ssp')
+result.save('count.lmp')
+assert result == Program.load('count.lmp')
 assert result.executables == source.executables
 """,
         ],

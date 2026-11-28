@@ -9,19 +9,19 @@ import numpy as np
 import pytest
 
 from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
     MemorySchedule,
     ObjectSpec,
     ResidencySpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     CandidateDiagnostic,
     GenericPlanningOptions,
@@ -32,26 +32,26 @@ from shadowspill.planning.memory_search import (
     TaskAllocationStep,
     TaskAllocationStepKind,
 )
-from shadowspill.planning.memory_search.admission.layout.build import (
+from localmotion.planning.memory_search.admission.layout.build import (
     build_fixed_layout_admission,
 )
-from shadowspill.planning.memory_search.admission.layout.model import (
+from localmotion.planning.memory_search.admission.layout.model import (
     FixedLayoutAdmission,
 )
-from shadowspill.planning.memory_search.algorithm import SearchOptions
-from shadowspill.planning.plan_store.reader import read_stored_selection
-from shadowspill.planning.serialization.certificate_file import (
+from localmotion.planning.memory_search.algorithm import SearchOptions
+from localmotion.planning.plan_store.reader import read_stored_selection
+from localmotion.planning.serialization.certificate_file import (
     CERTIFICATE_FILE,
     read_certificate,
     read_certificate_meta,
     write_certificate,
 )
-from shadowspill.planning.serialization.simulation_result import simulation_result_value
-from shadowspill.simulator import SimulationConfig, simulate
+from localmotion.planning.serialization.simulation_result import simulation_result_value
+from localmotion.simulator import SimulationConfig, simulate
 
 
 def _selected(
-    program: ShadowSpillProgram, schedule: MemorySchedule, config: SimulationConfig
+    program: LocalMotionProgram, schedule: MemorySchedule, config: SimulationConfig
 ) -> ProgramPlanResult:
     simulation = simulate(program, schedule, config=config)
     return ProgramPlanResult(
@@ -99,7 +99,7 @@ def _case(scratch_bytes: int) -> tuple[ProgramPlanResult, FixedLayoutAdmission]:
     a workspace, which fills the task-allocation columns."""
 
     capacity = 64 + scratch_bytes
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 64, retain_spill_copy=True),),
         objects=(ObjectSpec("state_object", "state", 0, 64),),
@@ -252,7 +252,7 @@ def test_a_certificate_of_another_schema_is_refused(tmp_path: Path) -> None:
 
     def other_schema(members: dict[str, np.ndarray]) -> None:
         meta = json.loads(members["meta"].tobytes())
-        meta["schema"] = "shadowspill.other/v1"
+        meta["schema"] = "localmotion.other/v1"
         members["meta"] = np.frombuffer(json.dumps(meta).encode(), dtype=np.uint8)
 
     _rewritten(path, other_schema)
@@ -280,7 +280,7 @@ def test_the_occupancy_walk_reads_a_certificate_from_its_file(tmp_path: Path) ->
     """The walk over a record whose certificate is a file beside it is the
     walk over the same record with the certificate written into it."""
 
-    from shadowspill.diagnostics.occupancy import attribute
+    from localmotion.diagnostics.occupancy import attribute
 
     selected, admitted = _case(32)
     record = {

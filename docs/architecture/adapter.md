@@ -10,7 +10,7 @@ backend it loads is reached through the same flat table the runtime uses.
 PyTorch's pluggable allocator calls three C functions -- malloc, free,
 record_stream -- with no pointer of the caller's to carry state in, and its
 storages are rebound through libtorch's C++ API. Both need a library that
-links libtorch, and nothing else in ShadowSpill may: planning-only callers must
+links libtorch, and nothing else in LocalMotion may: planning-only callers must
 not carry libtorch, and the runtime must stay usable from any framework. So
 the adapter is the one library that links both, and it holds exactly what
 needs PyTorch -- the callbacks, the storage views, the stream wrapping and
@@ -22,7 +22,7 @@ neutral library instead.
 The allocator exception wrapper, the storage operators, and the hooks that
 observe PyTorch's allocator and collectives use C++ because libtorch requires
 it. Bootstrap, task scopes and the neutral runtime remain C. Public
-headers included through `shadowspill/runtime.h` must therefore also compile as
+headers included through `localmotion/runtime.h` must therefore also compile as
 C++, which rules out `_Atomic`. Where a header's contents are of no use to a
 caller -- a layout only an implementation needs -- the answer is to keep it out
 of the umbrella rather than to write it twice: [`lane_base.h`](lanes.md), the
@@ -35,7 +35,7 @@ torch allocator hooks     objects and storage views     task boundaries
  (malloc / free /          (acquisition, publication,     (before_task,
   record_stream)            storage validation)            after_task, traces)
           \                        |                          /
-           +------------  shadowspill_pytorch  ------------+
+           +------------  localmotion_pytorch  ------------+
                                    |
                         neutral runtime handle
                                    |
@@ -90,21 +90,21 @@ declarations, one file per concern.
 Exactly the [backend contract](../c/backends.md): the flat table of
 driver-level calls. The adapter loads the library named by
 `Runtime(backend=...)` at bootstrap, checks the table with
-`shadowspill_backend_is_valid()`, reads the provider's alignment and memory
+`localmotion_backend_is_valid()`, reads the provider's alignment and memory
 accounting from it, and hands it to the runtime, which builds the pools,
 routes, and lanes; see [backends](backends.md).
 
 ## What it exposes upward
 
-The C entry points in `<shadowspill/pytorch_adapter.h>`, grouped in the
+The C entry points in `<localmotion/pytorch_adapter.h>`, grouped in the
 [adapter C API](../c/pytorch-adapter.md): bootstrap, physical admission and
 close; the allocator callbacks; objects and storage; task boundaries and
 allocation scopes; failure and recovery; and independent spill calibration.
 Profiler ranges are absent on purpose: they are the runtime's. The Python layer
 wraps them in two places, along the same line this header draws. What needs the
 framework -- the allocator install, the storage bridge at a task boundary -- is
-wrapped in `shadowspill.pytorch`; everything reachable through the runtime handle
-the adapter publishes is called from `shadowspill.runtime`, which imports no
+wrapped in `localmotion.pytorch`; everything reachable through the runtime handle
+the adapter publishes is called from `localmotion.runtime`, which imports no
 framework at all, rather than restated in the frontend. The rule is the same one
 stated for the header: a call the neutral runtime already owns is made there.
 

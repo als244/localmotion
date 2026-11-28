@@ -9,9 +9,9 @@ import pytest
 import torch
 
 from engine_tests.execution.test_checkpoint import MemoryExecutor
-from shadowspill.checkpoint import load_checkpoint, save_checkpoint
-from shadowspill.pytorch._rng import preserve_rng
-from shadowspill.training.worker.randomness import WorkerRandomness
+from localmotion.checkpoint import load_checkpoint, save_checkpoint
+from localmotion.pytorch._rng import preserve_rng
+from localmotion.training.worker.randomness import WorkerRandomness
 
 
 @pytest.fixture(autouse=True)
@@ -74,7 +74,7 @@ def test_native_checkpoint_roundtrip_replays_training_and_evaluation(tmp_path):
     draw()
     with streams.evaluation():
         draw()
-    path = tmp_path / "checkpoint.ssp"
+    path = tmp_path / "checkpoint.lmp"
     save_checkpoint(
         MemoryExecutor(),
         path,

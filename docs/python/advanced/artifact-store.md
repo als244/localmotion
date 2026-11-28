@@ -15,7 +15,7 @@ Neither is required to load a Plan.
 ## Compiler caches
 
 PyTorch and Triton manage their own caches. Their normal temporary locations
-apply; ShadowSpill does not redirect them into a report or artifact directory.
+apply; LocalMotion does not redirect them into a report or artifact directory.
 Set `TORCHINDUCTOR_CACHE_DIR` or `TRITON_CACHE_DIR` explicitly only when an
 alternate location is useful. Compiler intermediates can contain many small
 files, so node-local temporary storage is preferable to cold storage.
@@ -27,7 +27,7 @@ cache to replace an incompatible AOT entry, and removes that directory afterward
 
 ## Internal content-addressed store
 
-`shadowspill.store.ArtifactStore` supports reusable graph-pair/optimizer capture
+`localmotion.store.ArtifactStore` supports reusable graph-pair/optimizer capture
 and planner experiments. It is an optional cache, not a phase handoff mechanism.
 The public phase APIs do not require an ArtifactStore.
 
@@ -51,10 +51,10 @@ Entries use `<kind>/<digest[:2]>/<digest>/...`. Identity includes the inputs
 that affect the result: graph structure, capture policies, task costs,
 planning budgets and communication assumptions. Planner worker count affects wall
 clock time, not the planning identity. Files use schema strings derived from
-`shadowspill.schema.ARTIFACT_VERSION`; incompatible schemas are rejected.
+`localmotion.schema.ARTIFACT_VERSION`; incompatible schemas are rejected.
 
 The lower-level [planning JSON reference](planning-json.md) describes
-`ShadowSpillProgram`, `ShadowSpillPlanningProblem` and `AnnotatedProgramPlan`.
+`LocalMotionProgram`, `LocalMotionPlanningProblem` and `AnnotatedProgramPlan`.
 The store's `artifacts()` method returns the files touched by that cache instance;
 `diagnostics()` lists its roots. These are cache records, not fields of Plan.
 
@@ -62,7 +62,7 @@ The store's `artifacts()` method returns the files touched by that cache instanc
 
 `ArtifactStore.resolve(root, build_store=..., plan_store=...)` can place the
 build and planning trees under separate roots. A `root` of `None` uses
-`~/.cache/shadowspill/v<N>`. `export_bypass_key` is a caller-provided label the
+`~/.cache/localmotion/v<N>`. `export_bypass_key` is a caller-provided label the
 store validates and keeps; no entry is keyed or filed under it, and it does not
 control compiler cache paths.
 

@@ -4,7 +4,7 @@ import copy
 
 import pytest
 
-from shadowspill.diagnostics.transfer_phases import transfer_phase_data
+from localmotion.diagnostics.transfer_phases import transfer_phase_data
 
 
 def fixture():

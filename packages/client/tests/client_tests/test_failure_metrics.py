@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.results import Failure
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.results import Failure
 
 
 def measured():

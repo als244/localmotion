@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from shadowspill import (
+from localmotion import (
     MemoryBudgets,
     Parallelism,
     Profiles,
@@ -11,8 +11,8 @@ from shadowspill import (
     apply_profiles,
     plan_program,
 )
-from shadowspill.artifacts import TaskDefinition
-from shadowspill.ir import (
+from localmotion.artifacts import TaskDefinition
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
     MemoryLocation,
@@ -23,7 +23,7 @@ from shadowspill.ir import (
     ResourceSpec,
     TaskSpec,
 )
-from shadowspill.simulator import TransferDirection
+from localmotion.simulator import TransferDirection
 
 from ._communication import estimated_communication
 from ._example import options

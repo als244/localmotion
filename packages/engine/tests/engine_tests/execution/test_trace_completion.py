@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.diagnostics import collection
-from shadowspill.diagnostics.collection import DiagnosticAssemblyError
-from shadowspill.execution.tracing import InvocationTrace
-from shadowspill.pytorch.invocation import InvocationResult
+from localmotion.diagnostics import collection
+from localmotion.diagnostics.collection import DiagnosticAssemblyError
+from localmotion.execution.tracing import InvocationTrace
+from localmotion.pytorch.invocation import InvocationResult
 
 
 def test_only_post_drain_assembly_failure_is_optional(monkeypatch):

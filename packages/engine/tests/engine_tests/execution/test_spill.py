@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from engine_tests.execution._spill import MemorySpill
-from shadowspill.artifacts.tensor_spans import spans
+from localmotion.artifacts.tensor_spans import spans
 
 
 def test_storage_uses_resolved_plan_shard_sizes():
@@ -14,8 +14,8 @@ def test_storage_uses_resolved_plan_shard_sizes():
     from types import SimpleNamespace
 
     from engine_tests.execution._sharded_storage import program
-    from shadowspill.execution.storage import Storage
-    from shadowspill.ir import TransferPhase, TransferSpec
+    from localmotion.execution.storage import Storage
+    from localmotion.ir import TransferPhase, TransferSpec
 
     source = program(shard_ranks=2, world_size=2)
     copy = (TransferPhase("copy", bytes=16),)
@@ -136,8 +136,8 @@ def test_spans_match_arbitrary_pytorch_view(shape, stride, offset):
 def test_invalid_spill_rejected_before_runtime_setup(tmp_path, monkeypatch, case):
     from types import SimpleNamespace
 
-    from shadowspill.execution import setup
-    from shadowspill.ssd import SSDPool
+    from localmotion.execution import setup
+    from localmotion.ssd import SSDPool
 
     plan = SimpleNamespace(
         simulation_only_reasons=(),

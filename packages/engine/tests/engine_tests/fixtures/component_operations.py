@@ -4,23 +4,23 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 
 from engine_tests.fixtures import external_component
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement
-from shadowspill.training.components import OptimizerComponent, Registry
-from shadowspill.training.inputs.adapters import InputLayout
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.inputs.routing import route_buffer
-from shadowspill.training.outputs import OutputLayout
-from shadowspill.training.preparation.capture.binding import OperationBinding
-from shadowspill.training.preparation.configuration.operations import OperationContract
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.packing import pack_batch
-from shadowspill_client.inputs.shapes import BufferShape, PackingSchedule
-from shadowspill_client.inputs.validation import combined_schema, validate_batch
-from shadowspill_client.protocol.components import OutputSet, TensorOutput
-from shadowspill_client.protocol.controls import ControlSchema, ScalarControl
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion.parallelism import InputFieldPlacement, InputPlacement
+from localmotion.training.components import OptimizerComponent, Registry
+from localmotion.training.inputs.adapters import InputLayout
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.inputs.routing import route_buffer
+from localmotion.training.outputs import OutputLayout
+from localmotion.training.preparation.capture.binding import OperationBinding
+from localmotion.training.preparation.configuration.operations import OperationContract
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.packing import pack_batch
+from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
+from localmotion_client.inputs.validation import combined_schema, validate_batch
+from localmotion_client.protocol.components import OutputSet, TensorOutput
+from localmotion_client.protocol.controls import ControlSchema, ScalarControl
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_client.protocol.payload import snapshot_batch
 
 
 def predictions(model, inputs, loss_inputs, loss_params):

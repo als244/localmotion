@@ -8,13 +8,13 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.storage import capture_task_storage_contract
-from shadowspill.pytorch.chunking.lifetime_analysis import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.storage import capture_task_storage_contract
+from localmotion.pytorch.chunking.lifetime_analysis import (
     ReadonlyOperator,
     analyze_lifetimes,
 )
-from shadowspill.pytorch.chunking.lifetime_schedule import sink_readonly
+from localmotion.pytorch.chunking.lifetime_schedule import sink_readonly
 
 
 def operation(graph, target):

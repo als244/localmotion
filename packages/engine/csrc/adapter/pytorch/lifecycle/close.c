@@ -10,8 +10,8 @@
    Hands back the runtime to close, or NULL with the status to return: OK
    when already closed, INVALID_STATE while another close is under way,
    CLOSED when nothing was ever bound. */
-static ShadowSpillStatus begin_shutdown(ShadowSpillRuntime **runtime) {
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_OK;
+static LocalMotionStatus begin_shutdown(LocalMotionRuntime **runtime) {
+    LocalMotionStatus status = LOCALMOTION_STATUS_OK;
     *runtime = NULL;
     pthread_mutex_lock(&adapter.mutex);
     if (adapter.closed) {
@@ -19,9 +19,9 @@ static ShadowSpillStatus begin_shutdown(ShadowSpillRuntime **runtime) {
     } else if (atomic_load_explicit(
                    &adapter.shutdown_started, memory_order_acquire
                ) != 0U) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
     } else if (adapter.runtime == NULL) {
-        status = SHADOWSPILL_STATUS_CLOSED;
+        status = LOCALMOTION_STATUS_CLOSED;
     } else {
         *runtime = adapter.runtime;
         atomic_store_explicit(
@@ -39,7 +39,7 @@ static ShadowSpillStatus begin_shutdown(ShadowSpillRuntime **runtime) {
            ) != 0U) {
         (void)sched_yield();
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /* A refused close lets callbacks run again. */
@@ -49,33 +49,33 @@ static void resume(void) {
     );
 }
 
-static ShadowSpillStatus caller_allocations_released(
-    ShadowSpillRuntime *runtime
+static LocalMotionStatus caller_allocations_released(
+    LocalMotionRuntime *runtime
 ) {
-    ShadowSpillRuntimeStatistics statistics = {0};
-    const ShadowSpillStatus status =
-        shadowspill_runtime_statistics(runtime, &statistics);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionRuntimeStatistics statistics = {0};
+    const LocalMotionStatus status =
+        localmotion_runtime_statistics(runtime, &statistics);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
     return statistics.caller_owned_allocations == 0U
-        ? SHADOWSPILL_STATUS_OK
-        : SHADOWSPILL_STATUS_INVALID_STATE;
+        ? LOCALMOTION_STATUS_OK
+        : LOCALMOTION_STATUS_INVALID_STATE;
 }
 
 /* Take the runtime out of every published field, under the lock, and hand
    its backend and its extension libraries to the caller to release once the
    runtime is gone. */
-static ShadowSpillStatus unpublish(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillPytorchLoadedBackend *backend,
-    ShadowSpillPytorchLoadedLibrary **libraries,
+static LocalMotionStatus unpublish(
+    LocalMotionRuntime *runtime,
+    LocalMotionPytorchLoadedBackend *backend,
+    LocalMotionPytorchLoadedLibrary **libraries,
     uint32_t *library_count
 ) {
     pthread_mutex_lock(&adapter.mutex);
     if (adapter.runtime != runtime) {
         pthread_mutex_unlock(&adapter.mutex);
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
     atomic_store_explicit(
         &adapter.published_runtime, NULL, memory_order_release
@@ -87,12 +87,12 @@ static ShadowSpillStatus unpublish(
     *libraries = adapter.libraries;
     *library_count = adapter.library_count;
     adapter.runtime = NULL;
-    adapter.backend = (ShadowSpillPytorchLoadedBackend){0};
+    adapter.backend = (LocalMotionPytorchLoadedBackend){0};
     adapter.libraries = NULL;
     adapter.library_count = 0U;
     adapter.closed = 1U;
     pthread_mutex_unlock(&adapter.mutex);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /*
@@ -102,51 +102,51 @@ static ShadowSpillStatus unpublish(
  * extension libraries alive for exactly as long, since a pool kind's `release`
  * and a lane's `destroy` live in them and run during the same teardown.
  */
-static ShadowSpillStatus release(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillPytorchLoadedBackend *backend,
-    ShadowSpillPytorchLoadedLibrary *libraries,
+static LocalMotionStatus release(
+    LocalMotionRuntime *runtime,
+    LocalMotionPytorchLoadedBackend *backend,
+    LocalMotionPytorchLoadedLibrary *libraries,
     uint32_t library_count,
     int wait_for_outstanding_work,
     uint64_t *outstanding_actions,
     uint64_t *outstanding_retirements
 ) {
-    const ShadowSpillStatus status =
+    const LocalMotionStatus status =
         wait_for_outstanding_work
-            ? shadowspill_runtime_close(runtime)
-            : shadowspill_runtime_abandon(
+            ? localmotion_runtime_close(runtime)
+            : localmotion_runtime_abandon(
                   runtime, outstanding_actions, outstanding_retirements
               );
-    shadowspill_runtime_destroy(runtime);
-    shadowspill_pytorch_libraries_unload(libraries, library_count);
+    localmotion_runtime_destroy(runtime);
+    localmotion_pytorch_libraries_unload(libraries, library_count);
     free(libraries);
-    shadowspill_pytorch_backend_unload(backend);
+    localmotion_pytorch_backend_unload(backend);
     return status;
 }
 
-static ShadowSpillStatus close_adapter_runtime(
+static LocalMotionStatus close_adapter_runtime(
     int require_no_caller_allocations,
     int wait_for_outstanding_work,
     uint64_t *outstanding_actions,
     uint64_t *outstanding_retirements
 ) {
-    ShadowSpillRuntime *runtime = NULL;
-    ShadowSpillStatus status = begin_shutdown(&runtime);
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionStatus status = begin_shutdown(&runtime);
     if (runtime == NULL) {
         return status;
     }
     if (require_no_caller_allocations) {
         status = caller_allocations_released(runtime);
-        if (status != SHADOWSPILL_STATUS_OK) {
+        if (status != LOCALMOTION_STATUS_OK) {
             resume();
             return status;
         }
     }
-    ShadowSpillPytorchLoadedBackend backend = {0};
-    ShadowSpillPytorchLoadedLibrary *libraries = NULL;
+    LocalMotionPytorchLoadedBackend backend = {0};
+    LocalMotionPytorchLoadedLibrary *libraries = NULL;
     uint32_t library_count = 0U;
     status = unpublish(runtime, &backend, &libraries, &library_count);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    if (status != LOCALMOTION_STATUS_OK) {
         resume();
         return status;
     }
@@ -161,7 +161,7 @@ static ShadowSpillStatus close_adapter_runtime(
     );
 }
 
-void shadowspill_pytorch_process_exit(int status, void *argument) {
+void localmotion_pytorch_process_exit(int status, void *argument) {
     (void)argument;
     /*
      * The process is going away, so this never waits. Outstanding transfers
@@ -170,12 +170,12 @@ void shadowspill_pytorch_process_exit(int status, void *argument) {
      * third party calling exit() turns into a process that never dies.
      *
      * A nonzero status with nothing latched means something outside
-     * ShadowSpill ended the process. Say so: it is the only evidence such a
+     * LocalMotion ended the process. Say so: it is the only evidence such a
      * caller leaves behind.
      */
     uint64_t actions = 0U;
     uint64_t retirements = 0U;
-    const ShadowSpillStatus latched = close_adapter_runtime(
+    const LocalMotionStatus latched = close_adapter_runtime(
         0, 0, &actions, &retirements
     );
     if (status == 0 && actions == 0U && retirements == 0U) {
@@ -183,19 +183,19 @@ void shadowspill_pytorch_process_exit(int status, void *argument) {
     }
     (void)fprintf(
         stderr,
-        "ShadowSpill: the process is exiting with status %d and "
+        "LocalMotion: the process is exiting with status %d and "
         "%llu action(s) and %llu retirement(s) outstanding; "
-        "ShadowSpill did not wait for them. Latched failure: %s.\n",
+        "LocalMotion did not wait for them. Latched failure: %s.\n",
         status,
         (unsigned long long)actions,
         (unsigned long long)retirements,
-        latched == SHADOWSPILL_STATUS_OK
-            ? "none, so the exit came from outside ShadowSpill"
-            : shadowspill_status_string(latched)
+        latched == LOCALMOTION_STATUS_OK
+            ? "none, so the exit came from outside LocalMotion"
+            : localmotion_status_string(latched)
     );
     (void)fflush(stderr);
 }
 
-ShadowSpillStatus shadowspill_pytorch_allocator_close(void) {
+LocalMotionStatus localmotion_pytorch_allocator_close(void) {
     return close_adapter_runtime(1, 1, NULL, NULL);
 }

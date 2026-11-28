@@ -8,7 +8,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from shadowspill_workloads.models.catalog import entry
+from localmotion_workloads.models.catalog import entry
 
 
 @pytest.mark.parametrize("family", ["qwen3moe", "qwen35moe", "olmoe"])
@@ -22,8 +22,8 @@ def test_padding_mask_preserves_router_precision_and_independent_gradients(
     from mlops.expert_parallel.quack import router
     from mlops.kernels import router as router_math
 
-    from shadowspill_workloads.models.olmoe.implementations.mlops import MoE as OLMoE
-    from shadowspill_workloads.models.shared.qwen_moe.experts import MoE as QwenMoE
+    from localmotion_workloads.models.olmoe.implementations.mlops import MoE as OLMoE
+    from localmotion_workloads.models.shared.qwen_moe.experts import MoE as QwenMoE
 
     config = entry(family + "-tiny").config()
     if family != "olmoe":

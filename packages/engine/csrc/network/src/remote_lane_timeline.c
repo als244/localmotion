@@ -176,7 +176,7 @@ static void report_timeline(const RemoteLane *lane) {
     if (complete == 0U) {
         fprintf(
             stderr,
-            "shadowspill network:   timeline -- no transfer had the lane to "
+            "localmotion network:   timeline -- no transfer had the lane to "
             "itself (%u rows claimed, %llu device watches timed out)\n",
             lane->timeline_rows,
             (unsigned long long)lane->device_watch_timeouts
@@ -185,7 +185,7 @@ static void report_timeline(const RemoteLane *lane) {
     }
     fprintf(
         stderr,
-        "shadowspill network:   timeline -- %u transfers of %llu bytes that had "
+        "localmotion network:   timeline -- %u transfers of %llu bytes that had "
         "the lane to themselves (%u rows incomplete), %s; median us after "
         "copy() was entered\n",
         complete, (unsigned long long)rows[0]->bytes,
@@ -217,11 +217,11 @@ static void report_timeline(const RemoteLane *lane) {
     }
     for (unsigned rank = 0U; rank < TIMELINE_POINTS; ++rank) {
         fprintf(
-            stderr, "shadowspill network:     %-36s %8.2f\n",
+            stderr, "localmotion network:     %-36s %8.2f\n",
             point_names[order[rank]], offsets[order[rank]]
         );
     }
-    fprintf(stderr, "shadowspill network:   spans -- median, min us\n");
+    fprintf(stderr, "localmotion network:   spans -- median, min us\n");
     for (size_t span = 0U; span < sizeof(spans) / sizeof(spans[0]); ++span) {
         for (uint32_t which = 0U; which < complete; ++which) {
             values[which] =
@@ -230,7 +230,7 @@ static void report_timeline(const RemoteLane *lane) {
         }
         qsort(values, complete, sizeof(values[0]), compare_doubles);
         fprintf(
-            stderr, "shadowspill network:     %-36s %8.2f  %8.2f\n",
+            stderr, "localmotion network:     %-36s %8.2f  %8.2f\n",
             spans[span].name, values[complete / 2U], values[0]
         );
     }
@@ -239,7 +239,7 @@ static void report_timeline(const RemoteLane *lane) {
        piece used. */
     for (uint32_t which = 0U; which < complete; ++which) {
         fprintf(
-            stderr, "shadowspill network:     row %2u chunk %llu slot %llu:",
+            stderr, "localmotion network:     row %2u chunk %llu slot %llu:",
             which, (unsigned long long)rows[which]->first_chunk,
             (unsigned long long)(rows[which]->first_chunk
                                  % lane->tuning.ring_slots)
@@ -255,7 +255,7 @@ static void report_timeline(const RemoteLane *lane) {
     }
     if (lane->device_watch_timeouts != 0U) {
         fprintf(
-            stderr, "shadowspill network:   %llu device watches timed out\n",
+            stderr, "localmotion network:   %llu device watches timed out\n",
             (unsigned long long)lane->device_watch_timeouts
         );
     }
@@ -265,13 +265,13 @@ void remote_lane_report(const RemoteLane *lane) {
     report_timeline(lane);
     fprintf(
         stderr,
-        "shadowspill network:   completion queue -- %llu polls, %llu empty,"
+        "localmotion network:   completion queue -- %llu polls, %llu empty,"
         " %.1f polls per piece\n",
         (unsigned long long)lane->polls,
         (unsigned long long)lane->polls_empty,
-        shadowspill_lane_count(&lane->base.chunks) != 0U
+        localmotion_lane_count(&lane->base.chunks) != 0U
             ? (double)lane->polls
-              / (double)shadowspill_lane_count(&lane->base.chunks)
+              / (double)localmotion_lane_count(&lane->base.chunks)
             : 0.0
     );
     const uint64_t timed = atomic_load_explicit(
@@ -280,7 +280,7 @@ void remote_lane_report(const RemoteLane *lane) {
     if (timed != 0U) {
         fprintf(
             stderr,
-            "shadowspill network:   posted to completion -- %llu pieces, "
+            "localmotion network:   posted to completion -- %llu pieces, "
             "%.2f us mean, %.2f us longest\n",
             (unsigned long long)timed,
             (double)atomic_load_explicit(

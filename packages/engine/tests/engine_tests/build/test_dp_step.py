@@ -11,7 +11,7 @@ import torch
 from torch import nn
 
 from engine_tests.build._shard_loading import check_shard_loading
-from shadowspill import (
+from localmotion import (
     MemoryBudgets,
     Parallelism,
     apply_profiles,
@@ -19,12 +19,12 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill.artifacts.tensors import tensor_geometry
-from shadowspill.execution.host_values import HostValues
-from shadowspill.ir import ResourceKind
-from shadowspill.parallelism.views import owned_view_offsets
-from shadowspill.planning.training.operations import optimizer_program
-from shadowspill.pytorch.executable import restore_executable
+from localmotion.artifacts.tensors import tensor_geometry
+from localmotion.execution.host_values import HostValues
+from localmotion.ir import ResourceKind
+from localmotion.parallelism.views import owned_view_offsets
+from localmotion.planning.training.operations import optimizer_program
+from localmotion.pytorch.executable import restore_executable
 
 
 @pytest.mark.cuda
@@ -101,13 +101,13 @@ def test_step_build_measure_plan_and_local_owned_updates(
     monkeypatch.setattr("torch._inductor.utils.clone_preserve_strides", alignment_copy)
     _check_local_math(program, master_dtype)
     if master_dtype is not None:
-        profiled.save(tmp_path / "profiled.ssp")
+        profiled.save(tmp_path / "profiled.lmp")
         result = subprocess.run(
             [
                 sys.executable,
                 *(["-S"] if sys.flags.no_site else []),
                 str(Path(__file__).with_name("_cpu_plan_step.py")),
-                str(tmp_path / "profiled.ssp"),
+                str(tmp_path / "profiled.lmp"),
                 str(tmp_path),
             ],
             env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},

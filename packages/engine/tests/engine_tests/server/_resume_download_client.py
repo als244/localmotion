@@ -8,20 +8,20 @@ import sys
 from pathlib import Path
 from tempfile import mkdtemp
 
-from shadowspill_client import SSH, ServiceClient
-from shadowspill_client.downloads import partial_path
-from shadowspill_client.protocol.codec import ProtocolError
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.transport.http import TransportError
+from localmotion_client import SSH, ServiceClient
+from localmotion_client.downloads import partial_path
+from localmotion_client.protocol.codec import ProtocolError
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.transport.http import TransportError
 
 options = json.loads(sys.stdin.buffer.read((1 << 20) + 1))
 reference = ArtifactRef.from_dict(options["reference"])
 absent = {
     name: importlib.util.find_spec(name) is None
-    for name in ("torch", "triton", "shadowspill", "shadowspill_workloads")
+    for name in ("torch", "triton", "localmotion", "localmotion_workloads")
 }
 assert all(absent.values())
-destination = Path(mkdtemp(prefix="shadowspill-resumed-download-")) / "artifact.bin"
+destination = Path(mkdtemp(prefix="localmotion-resumed-download-")) / "artifact.bin"
 
 with ServiceClient(
     ssh=SSH(options["ssh_host"], options["port"]),

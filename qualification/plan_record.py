@@ -17,8 +17,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from shadowspill.planning.memory_search import ProgramPlanResult
-from shadowspill.schema import artifact_schema
+from localmotion.planning.memory_search import ProgramPlanResult
+from localmotion.schema import artifact_schema
 
 
 def _canonical(value: object) -> str:

@@ -10,8 +10,8 @@ from typing import Any, Protocol, cast
 import torch
 import torch.nn as nn
 
-from shadowspill_workloads.models import catalog
-from shadowspill_workloads.providers import MODEL_DTYPES, ModelImplementation
+from localmotion_workloads.models import catalog
+from localmotion_workloads.providers import MODEL_DTYPES, ModelImplementation
 from tools.planning.cases.dtypes import TrainingDtypes
 
 _DEFAULT_DATA_GEOMETRY: tuple[dict[str, Any], ...] = (

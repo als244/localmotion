@@ -3,7 +3,7 @@
 The [homepage examples](../../README.md) use real text corpora, the model's own
 tokenizer, and the public client/server API. Prepare data once, then keep the
 resulting token files on the client. Training itself needs only NumPy and
-`shadowspill-client` on that machine.
+`localmotion-client` on that machine.
 
 The [demo collection](../../examples/demos/README.md) contains complete scripts
 for fine-tuning, distributed pretraining, long-context training and saved Plans.
@@ -21,7 +21,7 @@ python -m tools.datasets.prepare_text \
 ```
 
 Copy `data/fineweb-inkling` to the client. With the service running and
-`SHADOWSPILL_TOKEN` set on each machine, run the following from the client checkout.
+`LOCALMOTION_TOKEN` set on each machine, run the following from the client checkout.
 
 ```bash
 python -m examples.demos.inkling2_mini_lora --host training-host
@@ -60,7 +60,7 @@ On a separate client, copy the directory to its checkout, for example:
 
 ```bash
 mkdir -p data
-rsync -a training-host:/path/to/shadowspill/data/ultrachat-qwen35 data/
+rsync -a training-host:/path/to/localmotion/data/ultrachat-qwen35 data/
 ```
 
 The homepage's `ConversationBatches` reads complete, variable-length conversations
@@ -154,7 +154,7 @@ excludes padding and retains its per-microbatch statistics. See
 The same normalization is available without the corpus reader:
 
 ```python
-from shadowspill_client.text import text_batch
+from localmotion_client.text import text_batch
 
 batch = text_batch(token_sequences)
 result = training.step(batch, optim={"lr": 0.0003}).result()

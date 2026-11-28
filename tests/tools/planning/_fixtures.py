@@ -1,29 +1,29 @@
-"""Small reusable ShadowSpillProgram fixtures for benchmarking tests."""
+"""Small reusable LocalMotionProgram fixtures for benchmarking tests."""
 
 from __future__ import annotations
 
 from engine_tests.offline._costed_fixture import split_costed_program
-from shadowspill import apply_profiles
-from shadowspill.ir import (
+from localmotion import apply_profiles
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import AdmissionFacts, TaskAdmissionSpec
-from shadowspill.planning.memory_search.program import ShadowSpillPlanningProblem
-from shadowspill.simulator import SimulationConfig
+from localmotion.planning.memory_search import AdmissionFacts, TaskAdmissionSpec
+from localmotion.planning.memory_search.program import LocalMotionPlanningProblem
+from localmotion.simulator import SimulationConfig
 from tests.tools.planning._profiled import measured
 
 
-def problem() -> ShadowSpillPlanningProblem:
-    program = ShadowSpillProgram(
+def problem() -> LocalMotionPlanningProblem:
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 64, retain_spill_copy=True),),
         objects=(ObjectSpec("state_object", "state", 0, 64),),
@@ -37,7 +37,7 @@ def problem() -> ShadowSpillPlanningProblem:
             ),
         ),
     )
-    return ShadowSpillPlanningProblem(
+    return LocalMotionPlanningProblem(
         role="step",
         program=program,
         initial_residency=(ResidencySpec("state", MemoryLocation.DEVICE),),

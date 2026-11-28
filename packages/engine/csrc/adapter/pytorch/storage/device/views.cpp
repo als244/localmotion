@@ -2,7 +2,7 @@
 #include <c10/core/Allocator.h>
 #include <vector>
 
-namespace shadowspill_pytorch_storage {
+namespace localmotion_pytorch_storage {
 
 at::Tensor make_unbacked_cuda_storage(const at::Tensor& dispatch, int64_t bytes) {
   TORCH_CHECK(dispatch.is_cuda(), "storage dispatch must be CUDA");
@@ -19,7 +19,7 @@ void acquire_storages(
     at::TensorList tensors,
     at::IntArrayRef target_addresses
 ) {
-  RangeGuard range_guard("shadowspill.pytorch.storage_acquire_batch");
+  RangeGuard range_guard("localmotion.pytorch.storage_acquire_batch");
   const size_t count = tensors.size();
   TORCH_CHECK(
       target_addresses.size() == count,
@@ -55,7 +55,7 @@ void acquire_storages(
 }
 
 void dematerialize_storages(at::TensorList tensors) {
-  RangeGuard range_guard("shadowspill.pytorch.storage_dematerialize_batch");
+  RangeGuard range_guard("localmotion.pytorch.storage_dematerialize_batch");
   for (const at::Tensor& tensor : tensors) {
     TORCH_CHECK(
         tensor.is_cuda(), "storage dematerialization requires CUDA tensors");
@@ -71,17 +71,17 @@ void dematerialize_storages(at::TensorList tensors) {
   }
 }
 
-}  // namespace shadowspill_pytorch_storage
+}  // namespace localmotion_pytorch_storage
 
-using namespace shadowspill_pytorch_storage;
+using namespace localmotion_pytorch_storage;
 
-TORCH_LIBRARY_FRAGMENT(shadowspill, library) {
+TORCH_LIBRARY_FRAGMENT(localmotion, library) {
   library.def("_make_unbacked_cuda_storage(Tensor dispatch, int bytes) -> Tensor");
   library.def("_acquire_storages(Tensor(a!)[] tensors, int[] addresses) -> ()");
   library.def("_dematerialize_storages(Tensor(a!)[] tensors) -> ()");
 }
 
-TORCH_LIBRARY_IMPL(shadowspill, CUDA, library) {
+TORCH_LIBRARY_IMPL(localmotion, CUDA, library) {
   library.impl("_make_unbacked_cuda_storage", TORCH_FN(make_unbacked_cuda_storage));
   library.impl("_acquire_storages", TORCH_FN(acquire_storages));
   library.impl("_dematerialize_storages", TORCH_FN(dematerialize_storages));

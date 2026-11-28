@@ -9,8 +9,8 @@ from functools import partial
 
 import pytest
 
-from shadowspill.training.components import InitializationRuntime
-from shadowspill_workloads.initialization import hub_files, weight_files
+from localmotion.training.components import InitializationRuntime
+from localmotion_workloads.initialization import hub_files, weight_files
 from workload_tests.initialization._hub_server import serve_hub
 from workload_tests.initialization.test_pretrained_metadata import REVISION
 
@@ -179,7 +179,7 @@ def test_real_http_metadata_describes_without_fetching_weight_payloads(
 ):
     import huggingface_hub as provider
 
-    from shadowspill_workloads.initialization import hub
+    from localmotion_workloads.initialization import hub
 
     source, cache = tmp_path / "source", tmp_path / "private"
     source.mkdir()

@@ -9,12 +9,12 @@ import pytest
 import torch
 
 from engine_tests.pytorch.optimizer.test_optimizer import _install_declared_state
-from shadowspill.build.optimizer_parameters import local_optimizer_parameters
-from shadowspill.pytorch.optimizer import capture_optimizer
-from shadowspill.pytorch.optimizer.sandbox import copy_optimizer_to_meta
-from shadowspill.training.components import Registry
-from shadowspill_client import Optimizer
-from shadowspill_workloads.components import adamw
+from localmotion.build.optimizer_parameters import local_optimizer_parameters
+from localmotion.pytorch.optimizer import capture_optimizer
+from localmotion.pytorch.optimizer.sandbox import copy_optimizer_to_meta
+from localmotion.training.components import Registry
+from localmotion_client import Optimizer
+from localmotion_workloads.components import adamw
 
 
 def resolve(**settings):
@@ -30,9 +30,9 @@ def test_registration_and_configuration_do_not_import_framework_or_provider():
 import sys
 for name in ('torch', 'triton'):
     sys.modules[name] = None
-from shadowspill.training.components import Registry
-from shadowspill_client import Optimizer
-from shadowspill_workloads.components import adamw
+from localmotion.training.components import Registry
+from localmotion_client import Optimizer
+from localmotion_workloads.components import adamw
 registry = Registry()
 adamw.register(registry)
 resolved = registry.resolve_optimizer('mlops/adamw@1', settings=Optimizer(

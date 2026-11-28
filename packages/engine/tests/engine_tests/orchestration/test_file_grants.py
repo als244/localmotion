@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.orchestration.launch import file_grants
-from shadowspill.orchestration.launch.file_grants import FileGrants, resolve_file
-from shadowspill.orchestration.launch.staging import FileDelivery
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch import file_grants
+from localmotion.orchestration.launch.file_grants import FileGrants, resolve_file
+from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 @pytest.fixture
@@ -44,8 +44,8 @@ def test_actual_child_resolves_only_the_granted_opaque_reference(tmp_path, deliv
                     """
 import json, sys
 from pathlib import Path
-from shadowspill.orchestration.launch.file_grants import resolve_file
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.file_grants import resolve_file
+from localmotion_client.protocol.requests import ArtifactRef
 path = resolve_file(Path(sys.argv[1]), ArtifactRef.from_dict(json.loads(sys.argv[2])))
 sys.stdout.buffer.write(path.read_bytes())
 """,

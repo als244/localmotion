@@ -5,8 +5,8 @@ from __future__ import annotations
 import ctypes
 from typing import Any
 
-from shadowspill.runtime.abi import AdapterStatistics
-from shadowspill.runtime.bootstrap import installed_runtime
+from localmotion.runtime.abi import AdapterStatistics
+from localmotion.runtime.bootstrap import installed_runtime
 
 
 def measured_rate_clause(runtime: Any) -> str:
@@ -57,10 +57,10 @@ def adapter_statistics() -> AdapterStatistics:
 
     installed = installed_runtime()
     if installed is None:
-        raise RuntimeError("ShadowSpill allocator is not installed")
+        raise RuntimeError("LocalMotion allocator is not installed")
     result = AdapterStatistics()
     status = int(
-        installed.library.shadowspill_pytorch_allocator_statistics(ctypes.byref(result))
+        installed.library.localmotion_pytorch_allocator_statistics(ctypes.byref(result))
     )
     if status != 0:
         raise RuntimeError(f"allocator statistics failed with status {status}")
@@ -72,8 +72,8 @@ def check_physical_budget() -> int:
 
     installed = installed_runtime()
     if installed is None:
-        raise RuntimeError("ShadowSpill allocator is not installed")
-    return int(installed.library.shadowspill_pytorch_check_physical_budget())
+        raise RuntimeError("LocalMotion allocator is not installed")
+    return int(installed.library.localmotion_pytorch_check_physical_budget())
 
 
 def statistics_dict(value: AdapterStatistics) -> dict[str, Any]:

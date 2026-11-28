@@ -10,8 +10,8 @@ from torch.utils._pytree import tree_map
 
 from engine_tests.execution._oracle import optimizer_values
 from engine_tests.pytorch.chunking.test_regions import RegionChunks
-from shadowspill import Parallelism, build_forward_backward, build_step
-from shadowspill.pytorch import (
+from localmotion import Parallelism, build_forward_backward, build_step
+from localmotion.pytorch import (
     ExecutionLifetimes,
     GraphPairPolicy,
     LifetimeRule,
@@ -19,9 +19,9 @@ from shadowspill.pytorch import (
     RetentionPolicy,
     RetentionRule,
 )
-from shadowspill.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
-from shadowspill.pytorch.partition import IsolateOperations
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
+from localmotion.pytorch.partition import IsolateOperations
+from localmotion.task.inputs import TaskInputRole
 
 
 class Block(torch.nn.Module):
@@ -587,7 +587,7 @@ def build(path, kind):
     assert program.bindings.get("num_examples") == 2
     if options["checkpoint_cuts"]:
         assert all(len(stages) > 2 for stages in program.bindings["training_templates"])
-    program.save(path / "program.ssp")
+    program.save(path / "program.lmp")
     torch.save(fixture, path / "oracle.pt")
     (path / "regions-built.json").write_text(
         json.dumps(

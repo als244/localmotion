@@ -4,11 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from shadowspill.orchestration.launch.admission import NodeAdmission, NodeCapacity
-from shadowspill.orchestration.launch.host_arena import HostArena
-from shadowspill.training.session.staging import OrderedStaging
-from shadowspill_client import Execution
-from shadowspill_client.buffers import BufferBudget
+from localmotion.orchestration.launch.admission import NodeAdmission, NodeCapacity
+from localmotion.orchestration.launch.host_arena import HostArena
+from localmotion.training.session.staging import OrderedStaging
+from localmotion_client import Execution
+from localmotion_client.buffers import BufferBudget
 
 
 def queue(*, size=10, count=2):

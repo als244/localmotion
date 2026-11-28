@@ -1,4 +1,4 @@
-"""Strict configuration schema for reusable ShadowSpillProgram collection."""
+"""Strict configuration schema for reusable LocalMotionProgram collection."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import math
 import re
 from dataclasses import dataclass
 
-from shadowspill import ProfilingOptions
-from shadowspill_workloads.models import catalog
-from shadowspill_workloads.providers import ModelImplementation
+from localmotion import ProfilingOptions
+from localmotion_workloads.models import catalog
+from localmotion_workloads.providers import ModelImplementation
 
-_SCHEMA = "shadowspill.program_corpus_collection/v2"
+_SCHEMA = "localmotion.program_corpus_collection/v2"
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +113,7 @@ class ProfilingSpec:
 
 @dataclass(frozen=True, slots=True)
 class CollectionConfig:
-    """Complete immutable request for one ShadowSpillProgram corpus collection."""
+    """Complete immutable request for one LocalMotionProgram corpus collection."""
 
     name: str
     seed: int

@@ -7,18 +7,18 @@ from dataclasses import replace
 import pytest
 import torch
 
-from shadowspill import Parallelism, ParameterStorage, Replicated
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement
-from shadowspill.training.components import (
+from localmotion import Parallelism, ParameterStorage, Replicated
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.parallelism import InputFieldPlacement, InputPlacement
+from localmotion.training.components import (
     InitializationContext,
     InitializationRuntime,
     load_registry,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     LoRA,
@@ -30,14 +30,14 @@ from shadowspill_client import (
     Preparation,
     Weights,
 )
-from shadowspill_workloads.components.expert_parallel import ownership
+from localmotion_workloads.components.expert_parallel import ownership
 
 FAMILIES = ("qwen3moe", "qwen35moe", "olmoe")
 
 
 def settings(family, *, grad_dtype="float32"):
     return Model(
-        f"shadowspill/{family}@1",
+        f"localmotion/{family}@1",
         implementation="mlops_ep",
         precision={"grad_dtype": grad_dtype},
         config={
@@ -59,7 +59,7 @@ def settings(family, *, grad_dtype="float32"):
 
 
 def prepared(family, *, parallelism=None, grad_dtype="float32"):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     parallelism = ownership(2, 1) if parallelism is None else parallelism
     parallelism = replace(
         parallelism,
@@ -82,8 +82,8 @@ def prepared(family, *, parallelism=None, grad_dtype="float32"):
         model=settings(family, grad_dtype=grad_dtype),
         objective=Objective.sum(
             {
-                "tokens": Objective("shadowspill/cross_entropy@1"),
-                "balance": Objective("shadowspill/moe_balance@1"),
+                "tokens": Objective("localmotion/cross_entropy@1"),
+                "balance": Objective("localmotion/moe_balance@1"),
             },
             weights={"balance": 0.001},
         ),
@@ -141,7 +141,7 @@ def test_model_construction_keeps_state_names_and_uses_matching_resource(
 ):
     from mlops.expert_parallel.quack.registry import resource_handle
 
-    from shadowspill.pytorch.representations import tensor_components
+    from localmotion.pytorch.representations import tensor_components
 
     setup, inventory = prepared(family, grad_dtype=grad_dtype)
 
@@ -207,11 +207,11 @@ def fill(loader, name, shape, dtype, chunk):
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_a_seed_gives_expert_parallel_the_default_implementations_values(family):
-    from shadowspill_workloads.initialization.decoder import Initialize as Catalog
-    from shadowspill_workloads.initialization.expert_parallel import BANKS, Initialize
-    from shadowspill_workloads.models.catalog import entry
+    from localmotion_workloads.initialization.decoder import Initialize as Catalog
+    from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
+    from localmotion_workloads.models.catalog import entry
 
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = settings(family)
     architecture = entry(family + "-tiny").config(**requested.config["architecture"])
     experts, hidden, width = (
@@ -281,11 +281,11 @@ def test_a_seed_gives_expert_parallel_the_default_implementations_values(family)
 def test_initialization_preserves_replicas_expert_slices_and_payload_masters(
     tmp_path, family
 ):
-    from shadowspill_workloads.initialization.decoder import Initialize as Catalog
-    from shadowspill_workloads.initialization.expert_parallel import BANKS, Initialize
-    from shadowspill_workloads.models.catalog import entry
+    from localmotion_workloads.initialization.decoder import Initialize as Catalog
+    from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
+    from localmotion_workloads.models.catalog import entry
 
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = settings(family)
     resolved = registry.resolve_model(requested.name, settings=requested)
     architecture = entry(family + "-tiny").config(**requested.config["architecture"])
@@ -337,7 +337,7 @@ def test_initialization_preserves_replicas_expert_slices_and_payload_masters(
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_unsupported_ep_modes_fail_before_construction(family):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requested = settings(family)
     for model in (
         replace(requested, precision={"compute_dtype": "float32"}),
@@ -380,20 +380,20 @@ class Guard(importlib.abc.MetaPathFinder):
         if 'recipes' in name or '.implementations.' in name:
             raise AssertionError('CPU description imported '+name)
 sys.meta_path.insert(0, Guard())
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill_client import *
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion_client import *
+from localmotion.parallelism import InputFieldPlacement, InputPlacement
 from dataclasses import replace
-from shadowspill_workloads.components.expert_parallel import ownership
-registry = load_registry(['shadowspill-workloads'])
+from localmotion_workloads.components.expert_parallel import ownership
+registry = load_registry(['localmotion-workloads'])
 for family in ('qwen3moe', 'qwen35moe', 'olmoe'):
     setup = resolve_training(registry,
-        model=Model('shadowspill/'+family+'@1', implementation='mlops_ep',
+        model=Model('localmotion/'+family+'@1', implementation='mlops_ep',
                     initialize=Weights.random(seed=17)),
-        objective=Objective('shadowspill/cross_entropy@1'),
+        objective=Objective('localmotion/cross_entropy@1'),
         parallelism=replace(ownership(2, 1), inputs=InputPlacement.independent(2,
             fields=[InputFieldPlacement(p) for p in (
                 ('inputs', 'tokens'), ('loss_inputs', 'target_tokens'),

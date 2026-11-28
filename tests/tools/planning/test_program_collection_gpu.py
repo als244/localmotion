@@ -44,7 +44,7 @@ import importlib.abc
 import sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        blocked = ("shadowspill.execution", "shadowspill.pytorch.runtime")
+        blocked = ("localmotion.execution", "localmotion.pytorch.runtime")
         if fullname.startswith(blocked):
             raise AssertionError(fullname)
 sys.meta_path.insert(0, Block())

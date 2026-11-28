@@ -6,7 +6,7 @@ import pytest
 
 from engine_tests.offline.test_shared_plans import registered
 from engine_tests.offline.test_state_inventory import training
-from shadowspill.planning.shared_state import shared_state
+from localmotion.planning.shared_state import shared_state
 
 
 def test_state_first_introduced_by_backward_or_optimizer_has_one_owner():

@@ -1,6 +1,6 @@
 """A model-independent weighted regression objective with explicit padding."""
 
-from shadowspill_client.extensions import (
+from localmotion_client.extensions import (
     InputSchema,
     OutputSet,
     Participation,
@@ -27,7 +27,7 @@ OUTPUTS = {
 def compute(model, inputs, loss_inputs, loss_params):
     import torch
 
-    from shadowspill.pytorch.contracts import ObjectiveResult
+    from localmotion.pytorch.contracts import ObjectiveResult
 
     prediction = model(**inputs)
     valid = loss_inputs["valid"]

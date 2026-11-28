@@ -4,7 +4,7 @@ A saved Plan supplies the prediction. The result handle supplies optional measur
 execution evidence. Use the same interface for forward and training Plans:
 
 ```python
-from shadowspill import write_report
+from localmotion import write_report
 
 print(plan.summary)
 write_report(plan, "reports/simulated")

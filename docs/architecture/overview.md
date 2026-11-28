@@ -1,9 +1,9 @@
 # Architecture overview
 
-ShadowSpill compiles fixed-shape PyTorch work, measures its costs, and plans how
+LocalMotion compiles fixed-shape PyTorch work, measures its costs, and plans how
 its tensors fit in bounded device and spill memory. The runtime executes that
 saved plan repeatedly. PyTorch and kernel providers do the numerical work;
-ShadowSpill controls tensor residency, movement, readiness and safe memory reuse.
+LocalMotion controls tensor residency, movement, readiness and safe memory reuse.
 
 ## Public phases
 
@@ -88,7 +88,7 @@ admits share model state. Preparation runs before worker execution.
 
 ## Source organization
 
-The top-level `shadowspill` package exposes the small public API lazily. CPU
+The top-level `localmotion` package exposes the small public API lazily. CPU
 artifact inspection, profile application, planning and reporting do not import
 PyTorch or install the execution allocator.
 
@@ -121,7 +121,7 @@ model-preparation path.
 
 The public `Program` packages task definitions and executable metadata around the
 framework-neutral IR. Planning supplies costs and policy inputs to the search
-and the simulator. The lower-level `ShadowSpillProgram` and planning-problem types
+and the simulator. The lower-level `LocalMotionProgram` and planning-problem types
 are internal representations, not additional preparation steps for users.
 
 | Component | Question answered |
@@ -159,10 +159,10 @@ The following invariants apply throughout:
 
 | Library | Responsibility |
 |---|---|
-| `libshadowspill.so` | Neutral IR, simulation, search, admission and runtime: pools, leases, actions, events and transfer progress. |
-| `libshadowspill_backend_<provider>.so` | Driver allocation/registration, streams, copies, events and device statistics. |
-| `libshadowspill_pytorch.so` | PyTorch allocator and storage adapter; loads the backend and optional extensions. |
-| `libshadowspill_network.so`, `libshadowspill_ssd.so` | Optional remote-memory and SSD pools/routes. |
+| `liblocalmotion.so` | Neutral IR, simulation, search, admission and runtime: pools, leases, actions, events and transfer progress. |
+| `liblocalmotion_backend_<provider>.so` | Driver allocation/registration, streams, copies, events and device statistics. |
+| `liblocalmotion_pytorch.so` | PyTorch allocator and storage adapter; loads the backend and optional extensions. |
+| `liblocalmotion_network.so`, `liblocalmotion_ssd.so` | Optional remote-memory and SSD pools/routes. |
 
 The neutral runtime is handed backend, pool and lane contracts; it does not load
 provider libraries or interpret model semantics. The PyTorch adapter binds those

@@ -46,9 +46,9 @@ def main(argv=None, *, family="qwen35moe"):
         Settings,
         create=qwen3_settings if family == "qwen3moe" else Settings,
         application=(
-            "shadowspill.example.qwen3_full@1"
+            "localmotion.example.qwen3_full@1"
             if family == "qwen3moe"
-            else "shadowspill.example.qwen35_lora@1"
+            else "localmotion.example.qwen35_lora@1"
         ),
     )
     return run(args, settings, resume=resume, describe=resolve)

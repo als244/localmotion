@@ -10,9 +10,9 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_lifetime_analysis import opaque_write
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.chunking.lifetime_analysis import analyze_lifetimes
-from shadowspill.pytorch.chunking.lifetime_views import prepare_internal_views
+from localmotion.errors import CaptureError
+from localmotion.pytorch.chunking.lifetime_analysis import analyze_lifetimes
+from localmotion.pytorch.chunking.lifetime_views import prepare_internal_views
 
 VIEWS = {
     torch.ops.aten.slice.Tensor,

@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from shadowspill_client import (
+from localmotion_client import (
     SSH,
     BuildCandidates,
     Datum,
@@ -24,10 +24,10 @@ from shadowspill_client import (
     ProfilingOptions,
     ServiceClient,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.checkpoints import CheckpointHandle
-from shadowspill_client.protocol.payload_io import read_payload
-from shadowspill_client.protocol.training import ResolvedTraining
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.checkpoints import CheckpointHandle
+from localmotion_client.protocol.payload_io import read_payload
+from localmotion_client.protocol.training import ResolvedTraining
 
 PIXELS = np.stack(
     [np.arange(4, dtype=np.float32) / 8 + index / 4 for index in range(3)]
@@ -112,9 +112,9 @@ def records(*, targets=True, masked=False):
 
 def outputs(result, memory):
     values = {}
-    with TemporaryDirectory(prefix="shadowspill-rng-output-") as directory:
+    with TemporaryDirectory(prefix="localmotion-rng-output-") as directory:
         for name, handle in result.outputs.items():
-            path = handle.download(Path(directory) / (name + ".ssp")).result(30)
+            path = handle.download(Path(directory) / (name + ".lmp")).result(30)
             with (
                 path.open("rb") as stream,
                 read_payload(stream, handle.reference, memory) as decoded,
@@ -145,7 +145,7 @@ def check_trace(result, run, *, expected, accumulated=False):
         assert not result.traces
         return
     assert len(result.traces) == 1
-    with TemporaryDirectory(prefix="shadowspill-trace-output-") as directory:
+    with TemporaryDirectory(prefix="localmotion-trace-output-") as directory:
         path = result.traces[0].download(Path(directory) / "trace.zip").result(30)
         with ZipFile(path) as archive:
             assert set(archive.namelist()) == {
@@ -286,7 +286,7 @@ def qualify(client, config, initial, memory):
         for before, after in zip(native_samples[split], replay, strict=True):
             np.testing.assert_array_equal(before, after)
     closed(client, training)
-    with TemporaryDirectory(prefix="shadowspill-trace-closed-") as directory:
+    with TemporaryDirectory(prefix="localmotion-trace-closed-") as directory:
         retained_trace.download(Path(directory) / "trace.zip").result(30)
     receipts.append(
         {
@@ -384,8 +384,8 @@ def main():
                 "torch",
                 "triton",
                 "pynvml",
-                "shadowspill",
-                "shadowspill_workloads",
+                "localmotion",
+                "localmotion_workloads",
             }:
                 raise AssertionError(
                     "engine/framework import in demo client: " + fullname
@@ -411,7 +411,7 @@ def main():
             memory,
         )
     assert memory.used == client._memory.used == client._work.pending.used == (0, 0)
-    assert not any(name in sys.modules for name in ("torch", "triton", "shadowspill"))
+    assert not any(name in sys.modules for name in ("torch", "triton", "localmotion"))
     print(
         json.dumps(
             {

@@ -6,9 +6,9 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.pytorch.partition.artifacts import StageRecord, StageValueSource
-from shadowspill.pytorch.partition.split import SplitExportGraph
-from shadowspill.pytorch.partition.statistics import numeric_outputs
+from localmotion.pytorch.partition.artifacts import StageRecord, StageValueSource
+from localmotion.pytorch.partition.split import SplitExportGraph
+from localmotion.pytorch.partition.statistics import numeric_outputs
 
 
 def chain(*functions):

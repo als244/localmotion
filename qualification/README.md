@@ -16,7 +16,7 @@ python -m qualification.gates
 | `performance` | Full-model throughput, simulator accuracy and memory limits | [Performance protocol](performance/README.md) |
 
 The numerical and performance runners use **build → profile → CPU plan → fresh
-execution worker**. All phases use the public ShadowSpill APIs. Gates run one at
+execution worker**. All phases use the public LocalMotion APIs. Gates run one at
 a time so their GPU measurements do not interfere. Each gate streams to the
 terminal and its own log.
 
@@ -74,7 +74,7 @@ PATH`. Numerical and performance workers do not load this plugin.
 Every matrix gate starts with fresh phase artifacts and empty Inductor/Triton
 caches. Compiler caches are disposable; phase archives remain available for
 inspection and replanning. A cell's exact inputs (`inputs.pt`) and streamed
-checkpoint (`checkpoint.ssp`) are each the size of its model, so they are
+checkpoint (`checkpoint.lmp`) are each the size of its model, so they are
 removed once its verdict is recorded; `--retain-execution-files` keeps them for
 an execution-only rerun. A failed cell keeps them. Tests use isolated
 temporary planning stores.
@@ -145,6 +145,6 @@ python -m qualification.gap_report qualification/results/performance_my_check
 | `nondeterminism/` | The bitwise reproducibility probe |
 | `tests/qualification/` | Runner and acceptance-rule tests |
 
-Model components live in `packages/workloads/src/shadowspill_workloads/`; runtime and planning behavior remain in
-`packages/engine/src/shadowspill/`. There is one implementation per runner, without forwarding
+Model components live in `packages/workloads/src/localmotion_workloads/`; runtime and planning behavior remain in
+`packages/engine/src/localmotion/`. There is one implementation per runner, without forwarding
 packages or a second preparation path inside execution.

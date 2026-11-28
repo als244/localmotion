@@ -32,7 +32,7 @@ files must remain unchanged. Logs, artifacts and per-phase status stay in the
 pytest temporary directory, including failures. A child timeout terminates its
 whole process group. No planner or independent-reference phase may use CUDA.
 
-`SHADOWSPILL_SONIC_BUILD_CACHE` can name an existing ordinary Quack compiler
+`LOCALMOTION_SONIC_BUILD_CACHE` can name an existing ordinary Quack compiler
 cache to shorten builds. Its use is recorded and applies only to building;
 profiling/execution/resume still have empty phase caches and compiler guards.
 It never supplies a previously built Program or profile. Results with it are

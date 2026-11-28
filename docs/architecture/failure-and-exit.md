@@ -4,7 +4,7 @@ Four things can go wrong at four different scopes, and they are handled
 differently. A task can fail while a thread is inside it. An Executor invocation
 can fail after updating part of its tensors. A runtime can fail and must remain
 closable. And the process itself can end while any of
-that is in flight, including because something outside ShadowSpill decided so.
+that is in flight, including because something outside LocalMotion decided so.
 
 The first three assume the program continues. The fourth assumes it does not,
 and that difference decides everything below.
@@ -25,7 +25,7 @@ saw.
 
 A frontend that opened a task scope and cannot reach `after_task` closes it
 with `abort_task`, which publishes nothing; [task
-boundaries](task-boundaries.md#shadowspill_abort_task_handle) says what it
+boundaries](task-boundaries.md#localmotion_abort_task_handle) says what it
 finalizes and which cases reach it.
 
 ## A failure in an Executor invocation
@@ -57,7 +57,7 @@ checkpoint in a fresh worker.
 
 ## A failure in the runtime
 
-`shadowspill_runtime_close` rejects new work, waits until two counters reach
+`localmotion_runtime_close` rejects new work, waits until two counters reach
 zero or a failure is latched, synchronizes every route's stream, joins the
 worker, and releases everything it owns. It is synchronizing and idempotent,
 and it returns the first latched failure. Draining is correct here because the
@@ -81,7 +81,7 @@ neither can make progress once exit handlers are running. Retirements make the
 point sharpest: a runtime can have nothing mid-transfer and still hold freed
 ranges waiting on completion events that nobody will ever observe.
 
-It does not have to be ShadowSpill's decision, or Python's: any C code in the
+It does not have to be LocalMotion's decision, or Python's: any C code in the
 process can call `exit`, and some does. A kernel launcher that finds no kernel
 image for the device -- what happens when kernels built for one accelerator
 architecture are asked to run on another -- may print a device error and call
@@ -119,9 +119,9 @@ status, how many actions and retirements were outstanding, and whether a
 failure was latched:
 
 ```text
-ShadowSpill: the process is exiting with status 1 and 0 action(s) and
-5 retirement(s) outstanding; ShadowSpill did not wait for them.
-Latched failure: none, so the exit came from outside ShadowSpill.
+LocalMotion: the process is exiting with status 1 and 0 action(s) and
+5 retirement(s) outstanding; LocalMotion did not wait for them.
+Latched failure: none, so the exit came from outside LocalMotion.
 ```
 
 A nonzero status with nothing latched is the informative case: no call of ours

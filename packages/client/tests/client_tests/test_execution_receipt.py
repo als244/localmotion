@@ -4,9 +4,9 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.requests import RequestIdentity
-from shadowspill_client.protocol.results import (
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.requests import RequestIdentity
+from localmotion_client.protocol.results import (
     Accumulation,
     ExecutionReceipt,
     OperationResult,

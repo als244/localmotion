@@ -5,8 +5,8 @@ import json
 import pytest
 import torch
 
-from shadowspill_client.text import build_candidates
-from shadowspill_workloads.components.moe_provider import DESTINATION_CONTRACTS
+from localmotion_client.text import build_candidates
+from localmotion_workloads.components.moe_provider import DESTINATION_CONTRACTS
 from workload_tests.service.test_moe_bf16_service import bf16_options, qualify
 
 

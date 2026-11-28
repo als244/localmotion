@@ -15,14 +15,14 @@ from tools._serialization import (
 )
 from tools.planning.geometry import DataGeometry
 
-_CORPUS_SCHEMA = "shadowspill.planning_corpus/v2"
-CASE_SCHEMA = "shadowspill.planning_corpus.case/v3"
-PROGRAM_FILENAME = "profiled_program.ssp"
+_CORPUS_SCHEMA = "localmotion.planning_corpus/v2"
+CASE_SCHEMA = "localmotion.planning_corpus.case/v3"
+PROGRAM_FILENAME = "profiled_program.lmp"
 
 
 @dataclass(frozen=True, slots=True)
 class ProgramCaseIdentity:
-    """Human-readable model and data geometry for one reusable ShadowSpillProgram."""
+    """Human-readable model and data geometry for one reusable LocalMotionProgram."""
 
     family: str
     provider: str
@@ -137,7 +137,7 @@ def _safe(value: str) -> str:
 _README = """# Planning input dataset
 
 Each case stores an immutable manifest and a self-contained phase archive
-(`profiled_program.ssp`). Cases are grouped by provider/model,
+(`profiled_program.lmp`). Cases are grouped by provider/model,
 data geometry and content digest. Checksums cover each saved artifact.
 
 Collection builds and measures tasks with the ordinary PyTorch allocator.

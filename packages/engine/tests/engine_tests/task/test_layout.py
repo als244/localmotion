@@ -4,15 +4,15 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.storage import capture_task_storage_contract
-from shadowspill.task.allocations.events import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.storage import capture_task_storage_contract
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
-from shadowspill.task.layout import reconcile_compiled_task_layout
-from shadowspill.task.manifest import ExecutableRootAllocation
-from shadowspill.task.profiles import TaskMeasurement, TaskOutputInputBinding
+from localmotion.task.layout import reconcile_compiled_task_layout
+from localmotion.task.manifest import ExecutableRootAllocation
+from localmotion.task.profiles import TaskMeasurement, TaskOutputInputBinding
 
 
 def _measurement(

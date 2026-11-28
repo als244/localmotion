@@ -4,7 +4,7 @@ Models supply their usual precision defaults. Advanced callers can override
 individual tensor dtypes during setup:
 
 ```python
-from shadowspill_client import Model
+from localmotion_client import Model
 
 model = Model(
     "qwen35",
@@ -68,7 +68,7 @@ Include this declaration in the component's source digest, as described in the
 [extension guide](writing-extensions.md).
 
 For direct PyTorch construction outside the service, use
-`shadowspill.pytorch.precision.apply_parameter_dtypes(model, defaults=..., overrides=...)`
+`localmotion.pytorch.precision.apply_parameter_dtypes(model, defaults=..., overrides=...)`
 before loading weights or building an optimizer. It is a setup operation, not a
 replacement for `Module.to()`. A later blanket dtype cast changes ordinary module
 storage, and converting back to FP32 cannot recover values already rounded to BF16.

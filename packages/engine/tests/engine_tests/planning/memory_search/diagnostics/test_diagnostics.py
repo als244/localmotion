@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     CandidateDiagnostic,
     PlanningDiagnostics,
     PlanningRepairDiagnostics,

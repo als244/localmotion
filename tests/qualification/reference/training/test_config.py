@@ -77,20 +77,20 @@ def test_references_name_objects_calls_and_partials() -> None:
 def test_fp16_model_and_optimizer_precision_survive_config(tmp_path, master):
     import torch
 
+    from localmotion.pytorch.initialization import reset_parameters
     from qualification.reference.training.engine import EagerStep
-    from shadowspill.pytorch.initialization import reset_parameters
     from tests.integration._text import write_dataset
 
     path = _write(
         tmp_path,
         {
             "model": {
-                "@call": "shadowspill_workloads.models.construction:build_on_meta",
+                "@call": "localmotion_workloads.models.construction:build_on_meta",
                 "model": "@tests.integration._text:TinyModel",
                 "dtype": "bfloat16",
             },
             "objective": (
-                "@shadowspill_workloads.objectives.next_token:next_token_prediction"
+                "@localmotion_workloads.objectives.next_token:next_token_prediction"
             ),
             "optimizer": "@mlops.optim:AdamW",
             "optimizer_args": {},

@@ -14,7 +14,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define NO_LEASE SHADOWSPILL_ADMISSION_NO_LEASE
+#define NO_LEASE LOCALMOTION_ADMISSION_NO_LEASE
 #define TASK_ALLOCATION_ALLOCATE 0U
 #define TASK_ALLOCATION_RELEASE 1U
 
@@ -36,7 +36,7 @@ static int append_operation(
     }
     const uint64_t operation = tally->operation_count++;
     tally->workspace->operations[operation] =
-        (ShadowSpillAdmissionReplayOperation){
+        (LocalMotionAdmissionReplayOperation){
             .sequence = operation,
             .lease_id = lease_id,
             .dependency_id = dependency_id,
@@ -46,7 +46,7 @@ static int append_operation(
             .dependency_expected = dependency_expected,
         };
     tally->workspace->annotations[operation] =
-        (ShadowSpillAdmissionAnnotation){.index = index, .boundary = boundary};
+        (LocalMotionAdmissionAnnotation){.index = index, .boundary = boundary};
     tally->workspace->purposes[operation] = purpose;
     tally->workspace->allocation_offsets[operation] = allocation_offset;
     return 0;
@@ -69,16 +69,16 @@ static int acquire_lease(
     tally->workspace->lease_aliases[lease] = owner_alias;
     tally->workspace->lease_start_operations[lease] = tally->operation_count;
     tally->workspace->lease_retire_operations[lease] =
-        SHADOWSPILL_ADMISSION_NO_OPERATION;
+        LOCALMOTION_ADMISSION_NO_OPERATION;
     if (append_operation(
-            tally, lease, SHADOWSPILL_ADMISSION_REPLAY_RESERVE,
-            bytes, alignment, SHADOWSPILL_ADMISSION_REPLAY_NO_ID, 0U,
-            boundary, index, purpose, SHADOWSPILL_PLANNER_NO_INDEX
+            tally, lease, LOCALMOTION_ADMISSION_REPLAY_RESERVE,
+            bytes, alignment, LOCALMOTION_ADMISSION_REPLAY_NO_ID, 0U,
+            boundary, index, purpose, LOCALMOTION_PLANNER_NO_INDEX
         ) != 0 ||
         append_operation(
-            tally, lease, SHADOWSPILL_ADMISSION_REPLAY_ACQUIRE_RESERVED,
-            0U, 0U, SHADOWSPILL_ADMISSION_REPLAY_NO_ID, 0U,
-            boundary, index, purpose, SHADOWSPILL_PLANNER_NO_INDEX
+            tally, lease, LOCALMOTION_ADMISSION_REPLAY_ACQUIRE_RESERVED,
+            0U, 0U, LOCALMOTION_ADMISSION_REPLAY_NO_ID, 0U,
+            boundary, index, purpose, LOCALMOTION_PLANNER_NO_INDEX
         ) != 0) {
         return -1;
     }
@@ -103,11 +103,11 @@ static int acquire_task_lease(
     tally->workspace->lease_aliases[lease] = owner_alias;
     tally->workspace->lease_start_operations[lease] = tally->operation_count;
     tally->workspace->lease_retire_operations[lease] =
-        SHADOWSPILL_ADMISSION_NO_OPERATION;
+        LOCALMOTION_ADMISSION_NO_OPERATION;
     if (append_operation(
-            tally, lease, SHADOWSPILL_ADMISSION_REPLAY_ACQUIRE,
-            bytes, alignment, SHADOWSPILL_ADMISSION_REPLAY_NO_ID, 0U,
-            SHADOWSPILL_ADMISSION_BOUNDARY_TASK_START, task, purpose,
+            tally, lease, LOCALMOTION_ADMISSION_REPLAY_ACQUIRE,
+            bytes, alignment, LOCALMOTION_ADMISSION_REPLAY_NO_ID, 0U,
+            LOCALMOTION_ADMISSION_BOUNDARY_TASK_START, task, purpose,
             allocation_offset
         ) != 0) {
         return -1;
@@ -120,9 +120,9 @@ static uint64_t task_completion_dependency(
     OperationTally *tally,
     uint64_t *dependency
 ) {
-    if (*dependency == SHADOWSPILL_ADMISSION_REPLAY_NO_ID) {
+    if (*dependency == LOCALMOTION_ADMISSION_REPLAY_NO_ID) {
         if (tally->dependency_count >= tally->workspace->dependency_capacity) {
-            return SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+            return LOCALMOTION_ADMISSION_REPLAY_NO_ID;
         }
         *dependency = tally->dependency_count++;
     }
@@ -142,21 +142,21 @@ static int begin_retirement(
     uint8_t purpose
 ) {
     if (tally->workspace->lease_retire_operations[lease_id] ==
-        SHADOWSPILL_ADMISSION_NO_OPERATION) {
+        LOCALMOTION_ADMISSION_NO_OPERATION) {
         tally->workspace->lease_retire_operations[lease_id] =
             tally->operation_count;
     }
     if (tally->pending_count >= tally->workspace->lease_capacity ||
         append_operation(
             tally, lease_id,
-            SHADOWSPILL_ADMISSION_REPLAY_BEGIN_RETIREMENT,
+            LOCALMOTION_ADMISSION_REPLAY_BEGIN_RETIREMENT,
             0U, 0U, dependency_id, 0U, begin_boundary, begin_index, purpose,
-            SHADOWSPILL_PLANNER_NO_INDEX
+            LOCALMOTION_PLANNER_NO_INDEX
         ) != 0) {
         return -1;
     }
     tally->workspace->pending_retirements[tally->pending_count++] =
-        (ShadowSpillPendingRetirement){
+        (LocalMotionPendingRetirement){
             .lease_id = lease_id,
             .dependency_id = dependency_id,
             .completion_index = completion_index,
@@ -164,8 +164,8 @@ static int begin_retirement(
             /* An eviction's begin only starts the copy; by its completion
              * the copy has landed and the lease is simply gone. */
             .completion_purpose =
-                purpose == SHADOWSPILL_ADMISSION_PURPOSE_EVICTION
-                    ? SHADOWSPILL_ADMISSION_PURPOSE_TERMINAL_COMPLETION
+                purpose == LOCALMOTION_ADMISSION_PURPOSE_EVICTION
+                    ? LOCALMOTION_ADMISSION_PURPOSE_TERMINAL_COMPLETION
                     : purpose,
         };
     tally->workspace->predecessor_tasks[lease_id] = predecessor_task;
@@ -174,7 +174,7 @@ static int begin_retirement(
 }
 
 static int task_slot_reused_after(
-    const ShadowSpillAdmissionFacts *topology,
+    const LocalMotionAdmissionFacts *topology,
     uint32_t task,
     uint32_t operation,
     uint32_t slot
@@ -191,8 +191,8 @@ static int task_slot_reused_after(
 }
 
 static int require_alias(
-    const ShadowSpillSimulationProgram *program,
-    const ShadowSpillCandidateAdmissionWorkspace *workspace,
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionCandidateAdmissionWorkspace *workspace,
     uint32_t alias
 ) {
     return alias < program->alias_count &&
@@ -201,7 +201,7 @@ static int require_alias(
 }
 
 static int task_replaces_alias(
-    const ShadowSpillAdmissionFacts *topology,
+    const LocalMotionAdmissionFacts *topology,
     uint32_t task,
     uint32_t alias
 ) {
@@ -225,10 +225,10 @@ static int task_replaces_alias(
  * `OperationBuild` is what the steps share.
  */
 typedef struct OperationBuild {
-    const ShadowSpillSimulationProgram *program;
-    const ShadowSpillAdmissionFacts *topology;
-    const ShadowSpillIndexedSchedule *schedule;
-    ShadowSpillCandidateAdmissionWorkspace *workspace;
+    const LocalMotionSimulationProgram *program;
+    const LocalMotionAdmissionFacts *topology;
+    const LocalMotionIndexedSchedule *schedule;
+    LocalMotionCandidateAdmissionWorkspace *workspace;
     OperationTally *tally;
     /* How far the schedule's actions have been consumed. Actions are ordered
      * by the task they trigger on, so one cursor walks them all. */
@@ -237,7 +237,7 @@ typedef struct OperationBuild {
 
 /* Nothing is live before the step starts. */
 static void reset_alias_tracking(OperationBuild *build) {
-    ShadowSpillCandidateAdmissionWorkspace *workspace = build->workspace;
+    LocalMotionCandidateAdmissionWorkspace *workspace = build->workspace;
     for (uint32_t alias = 0U; alias < build->program->alias_count; ++alias) {
         workspace->active_alias_leases[alias] = NO_LEASE;
         workspace->new_alias_leases[alias] = NO_LEASE;
@@ -256,14 +256,14 @@ static void reset_alias_tracking(OperationBuild *build) {
 
 /* Objects the step starts holding on the device already occupy the pool. */
 static int admit_initial_residency(OperationBuild *build) {
-    const ShadowSpillIndexedSchedule *schedule = build->schedule;
+    const LocalMotionIndexedSchedule *schedule = build->schedule;
     for (uint32_t index = 0U; index < schedule->initial_count; ++index) {
         const uint32_t alias = schedule->initial_aliases[index];
         if (alias >= build->program->alias_count ||
-            schedule->initial_locations[index] > SHADOWSPILL_MEMORY_SPILL) {
+            schedule->initial_locations[index] > LOCALMOTION_MEMORY_SPILL) {
             return -1;
         }
-        if (schedule->initial_locations[index] != SHADOWSPILL_MEMORY_DEVICE ||
+        if (schedule->initial_locations[index] != LOCALMOTION_MEMORY_DEVICE ||
             build->program->alias_size_bytes[alias] == 0U) {
             continue;
         }
@@ -272,10 +272,10 @@ static int admit_initial_residency(OperationBuild *build) {
                 build->tally,
                 build->program->alias_size_bytes[alias],
                 build->topology->minimum_alignment,
-                SHADOWSPILL_ADMISSION_BOUNDARY_INITIAL,
+                LOCALMOTION_ADMISSION_BOUNDARY_INITIAL,
                 0U,
                 alias,
-                SHADOWSPILL_ADMISSION_PURPOSE_INITIAL_OBJECT,
+                LOCALMOTION_ADMISSION_PURPOSE_INITIAL_OBJECT,
                 &build->workspace->active_alias_leases[alias]
             ) != 0) {
             return -1;
@@ -286,7 +286,7 @@ static int admit_initial_residency(OperationBuild *build) {
 
 /* Everything a task reads has to be resident when it runs. */
 static int require_task_aliases(OperationBuild *build, uint32_t task) {
-    const ShadowSpillSimulationProgram *program = build->program;
+    const LocalMotionSimulationProgram *program = build->program;
     for (uint32_t offset = program->input_offsets[task];
          offset < program->input_offsets[task + 1U]; ++offset) {
         if (!require_alias(
@@ -310,8 +310,8 @@ static int require_task_aliases(OperationBuild *build, uint32_t task) {
  * stops being live on release, and a slot reused across tasks keeps its
  * lease rather than taking a new one. */
 static int open_task_allocations(OperationBuild *build, uint32_t task) {
-    const ShadowSpillAdmissionFacts *topology = build->topology;
-    ShadowSpillCandidateAdmissionWorkspace *workspace = build->workspace;
+    const LocalMotionAdmissionFacts *topology = build->topology;
+    LocalMotionCandidateAdmissionWorkspace *workspace = build->workspace;
     for (uint32_t offset = topology->task_allocation_offsets[task];
          offset < topology->task_allocation_offsets[task + 1U]; ++offset) {
         const uint32_t slot = topology->task_allocation_slots[offset];
@@ -326,7 +326,7 @@ static int open_task_allocations(OperationBuild *build, uint32_t task) {
             continue;
         }
         if (workspace->task_allocation_live[slot] != 0U ||
-            (alias != SHADOWSPILL_SIMULATOR_NO_INDEX &&
+            (alias != LOCALMOTION_SIMULATOR_NO_INDEX &&
              (workspace->new_alias_leases[alias] != NO_LEASE ||
               ((workspace->active_alias_leases[alias] != NO_LEASE) !=
                task_replaces_alias(topology, task, alias))))) {
@@ -339,11 +339,11 @@ static int open_task_allocations(OperationBuild *build, uint32_t task) {
                     topology->minimum_alignment,
                     task,
                     alias,
-                    alias == SHADOWSPILL_SIMULATOR_NO_INDEX
-                        ? SHADOWSPILL_ADMISSION_PURPOSE_TASK_WORKSPACE
+                    alias == LOCALMOTION_SIMULATOR_NO_INDEX
+                        ? LOCALMOTION_ADMISSION_PURPOSE_TASK_WORKSPACE
                         : task_replaces_alias(topology, task, alias)
-                        ? SHADOWSPILL_ADMISSION_PURPOSE_MUTATION_REPLACEMENT
-                        : SHADOWSPILL_ADMISSION_PURPOSE_TASK_OUTPUT,
+                        ? LOCALMOTION_ADMISSION_PURPOSE_MUTATION_REPLACEMENT
+                        : LOCALMOTION_ADMISSION_PURPOSE_TASK_OUTPUT,
                     offset,
                     &workspace->task_allocation_leases[slot]
                 ) != 0) {
@@ -354,7 +354,7 @@ static int open_task_allocations(OperationBuild *build, uint32_t task) {
                 alias;
         }
         workspace->task_allocation_live[slot] = 1U;
-        if (alias != SHADOWSPILL_SIMULATOR_NO_INDEX) {
+        if (alias != LOCALMOTION_SIMULATOR_NO_INDEX) {
             workspace->new_alias_leases[alias] =
                 workspace->task_allocation_leases[slot];
         }
@@ -367,7 +367,7 @@ static int open_task_allocations(OperationBuild *build, uint32_t task) {
 static int retire_task_allocations(
     OperationBuild *build, uint32_t task, uint64_t *task_dependency
 ) {
-    const ShadowSpillAdmissionFacts *topology = build->topology;
+    const LocalMotionAdmissionFacts *topology = build->topology;
     for (uint32_t offset = topology->task_allocation_offsets[task];
          offset < topology->task_allocation_offsets[task + 1U]; ++offset) {
         const uint32_t slot = topology->task_allocation_slots[offset];
@@ -379,18 +379,18 @@ static int retire_task_allocations(
             task_completion_dependency(build->tally, task_dependency);
         const uint64_t lease = build->workspace->task_allocation_leases[slot];
         if (lease == NO_LEASE ||
-            dependency == SHADOWSPILL_ADMISSION_REPLAY_NO_ID ||
+            dependency == LOCALMOTION_ADMISSION_REPLAY_NO_ID ||
             begin_retirement(
                 build->tally,
                 lease,
                 dependency,
-                SHADOWSPILL_ADMISSION_BOUNDARY_TASK_COMPLETION,
+                LOCALMOTION_ADMISSION_BOUNDARY_TASK_COMPLETION,
                 task,
-                SHADOWSPILL_ADMISSION_BOUNDARY_TASK_COMPLETION,
+                LOCALMOTION_ADMISSION_BOUNDARY_TASK_COMPLETION,
                 task,
                 task,
                 UINT32_MAX,
-                SHADOWSPILL_ADMISSION_PURPOSE_TASK_WORKSPACE
+                LOCALMOTION_ADMISSION_PURPOSE_TASK_WORKSPACE
             ) != 0) {
             return -1;
         }
@@ -401,8 +401,8 @@ static int retire_task_allocations(
 /* A handoff moves an object's identity to another alias without moving the
  * memory: the destination takes over the source's lease. */
 static int adopt_handoffs(OperationBuild *build, uint32_t task) {
-    const ShadowSpillAdmissionFacts *topology = build->topology;
-    ShadowSpillCandidateAdmissionWorkspace *workspace = build->workspace;
+    const LocalMotionAdmissionFacts *topology = build->topology;
+    LocalMotionCandidateAdmissionWorkspace *workspace = build->workspace;
     for (uint32_t offset = topology->handoff_offsets[task];
          offset < topology->handoff_offsets[task + 1U]; ++offset) {
         const uint32_t source = topology->handoff_source_aliases[offset];
@@ -429,8 +429,8 @@ static int adopt_handoffs(OperationBuild *build, uint32_t task) {
 static int apply_replacements(
     OperationBuild *build, uint32_t task, uint64_t *task_dependency
 ) {
-    const ShadowSpillAdmissionFacts *topology = build->topology;
-    ShadowSpillCandidateAdmissionWorkspace *workspace = build->workspace;
+    const LocalMotionAdmissionFacts *topology = build->topology;
+    LocalMotionCandidateAdmissionWorkspace *workspace = build->workspace;
     for (uint32_t offset = topology->replacement_offsets[task];
          offset < topology->replacement_offsets[task + 1U]; ++offset) {
         const uint32_t alias = topology->replacement_aliases[offset];
@@ -441,18 +441,18 @@ static int apply_replacements(
             task_completion_dependency(build->tally, task_dependency);
         if (workspace->active_alias_leases[alias] == NO_LEASE ||
             workspace->new_alias_leases[alias] == NO_LEASE ||
-            dependency == SHADOWSPILL_ADMISSION_REPLAY_NO_ID ||
+            dependency == LOCALMOTION_ADMISSION_REPLAY_NO_ID ||
             begin_retirement(
                 build->tally,
                 workspace->active_alias_leases[alias],
                 dependency,
-                SHADOWSPILL_ADMISSION_BOUNDARY_TASK_COMPLETION,
+                LOCALMOTION_ADMISSION_BOUNDARY_TASK_COMPLETION,
                 task,
-                SHADOWSPILL_ADMISSION_BOUNDARY_TASK_COMPLETION,
+                LOCALMOTION_ADMISSION_BOUNDARY_TASK_COMPLETION,
                 task,
                 task,
                 UINT32_MAX,
-                SHADOWSPILL_ADMISSION_PURPOSE_MUTATION_REPLACEMENT
+                LOCALMOTION_ADMISSION_PURPOSE_MUTATION_REPLACEMENT
             ) != 0) {
             return -1;
         }
@@ -466,8 +466,8 @@ static int apply_replacements(
 /* An object the task produced fresh becomes live under the allocation it was
  * written into. */
 static int adopt_fresh_outputs(OperationBuild *build, uint32_t task) {
-    const ShadowSpillAdmissionFacts *topology = build->topology;
-    ShadowSpillCandidateAdmissionWorkspace *workspace = build->workspace;
+    const LocalMotionAdmissionFacts *topology = build->topology;
+    LocalMotionCandidateAdmissionWorkspace *workspace = build->workspace;
     for (uint32_t offset = topology->fresh_output_offsets[task];
          offset < topology->fresh_output_offsets[task + 1U]; ++offset) {
         const uint32_t alias = topology->fresh_output_aliases[offset];
@@ -494,7 +494,7 @@ static int apply_release_action(
     uint32_t alias,
     uint64_t *task_dependency
 ) {
-    ShadowSpillCandidateAdmissionWorkspace *workspace = build->workspace;
+    LocalMotionCandidateAdmissionWorkspace *workspace = build->workspace;
     if (build->program->alias_size_bytes[alias] == 0U ||
         workspace->handoff_sources[alias] != 0U) {
         return 0;
@@ -503,18 +503,18 @@ static int apply_release_action(
     const uint64_t dependency =
         task_completion_dependency(build->tally, task_dependency);
     if (lease == NO_LEASE ||
-        dependency == SHADOWSPILL_ADMISSION_REPLAY_NO_ID ||
+        dependency == LOCALMOTION_ADMISSION_REPLAY_NO_ID ||
         begin_retirement(
             build->tally,
             lease,
             dependency,
-            SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER,
+            LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER,
             action,
-            SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION,
+            LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION,
             action,
             task,
             UINT32_MAX,
-            SHADOWSPILL_ADMISSION_PURPOSE_RELEASE
+            LOCALMOTION_ADMISSION_PURPOSE_RELEASE
         ) != 0) {
         return -1;
     }
@@ -535,7 +535,7 @@ static int apply_write_back_action(OperationBuild *build, uint32_t alias) {
 static int apply_evict_action(
     OperationBuild *build, uint32_t action, uint32_t alias
 ) {
-    ShadowSpillCandidateAdmissionWorkspace *workspace = build->workspace;
+    LocalMotionCandidateAdmissionWorkspace *workspace = build->workspace;
     if (build->program->alias_size_bytes[alias] == 0U) {
         return 0;
     }
@@ -549,13 +549,13 @@ static int apply_evict_action(
             build->tally,
             lease,
             dependency,
-            SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER,
+            LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER,
             action,
-            SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION,
+            LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION,
             action,
             UINT32_MAX,
             action,
-            SHADOWSPILL_ADMISSION_PURPOSE_EVICTION
+            LOCALMOTION_ADMISSION_PURPOSE_EVICTION
         ) != 0) {
         return -1;
     }
@@ -576,10 +576,10 @@ static int apply_fetch_action(
             build->tally,
             build->program->alias_size_bytes[alias],
             build->topology->minimum_alignment,
-            SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER,
+            LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER,
             action,
             alias,
-            SHADOWSPILL_ADMISSION_PURPOSE_FETCH_DESTINATION,
+            LOCALMOTION_ADMISSION_PURPOSE_FETCH_DESTINATION,
             &build->workspace->active_alias_leases[alias]
         ) != 0) {
         return -1;
@@ -592,7 +592,7 @@ static int apply_fetch_action(
 static int apply_task_actions(
     OperationBuild *build, uint32_t task, uint64_t *task_dependency
 ) {
-    const ShadowSpillIndexedSchedule *schedule = build->schedule;
+    const LocalMotionIndexedSchedule *schedule = build->schedule;
     while (build->action_cursor < schedule->action_count &&
            schedule->action_trigger_tasks[build->action_cursor] == task) {
         const uint32_t action = build->action_cursor++;
@@ -602,17 +602,17 @@ static int apply_task_actions(
         }
         int applied = -1;
         switch (schedule->action_kinds[action]) {
-        case SHADOWSPILL_MEMORY_RELEASE:
+        case LOCALMOTION_MEMORY_RELEASE:
             applied =
                 apply_release_action(build, task, action, alias, task_dependency);
             break;
-        case SHADOWSPILL_MEMORY_EVICT:
+        case LOCALMOTION_MEMORY_EVICT:
             applied = apply_evict_action(build, action, alias);
             break;
-        case SHADOWSPILL_MEMORY_FETCH:
+        case LOCALMOTION_MEMORY_FETCH:
             applied = apply_fetch_action(build, action, alias);
             break;
-        case SHADOWSPILL_MEMORY_WRITE_BACK:
+        case LOCALMOTION_MEMORY_WRITE_BACK:
             applied = apply_write_back_action(build, alias);
             break;
         default:
@@ -627,7 +627,7 @@ static int apply_task_actions(
 
 /* Handoff marks only suppress releases within the task that made them. */
 static void clear_handoff_marks(OperationBuild *build, uint32_t task) {
-    const ShadowSpillAdmissionFacts *topology = build->topology;
+    const LocalMotionAdmissionFacts *topology = build->topology;
     for (uint32_t offset = topology->handoff_offsets[task];
          offset < topology->handoff_offsets[task + 1U]; ++offset) {
         build->workspace
@@ -637,7 +637,7 @@ static void clear_handoff_marks(OperationBuild *build, uint32_t task) {
 
 /* Everything one task does to memory, in the order it does it. */
 static int build_task(OperationBuild *build, uint32_t task) {
-    uint64_t task_dependency = SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+    uint64_t task_dependency = LOCALMOTION_ADMISSION_REPLAY_NO_ID;
     if (require_task_aliases(build, task) != 0 ||
         open_task_allocations(build, task) != 0 ||
         retire_task_allocations(build, task, &task_dependency) != 0 ||
@@ -654,12 +654,12 @@ static int build_task(OperationBuild *build, uint32_t task) {
 /* A retirement that began during the step completes at the end of it. */
 static int flush_pending_retirements(OperationBuild *build) {
     for (uint64_t index = 0U; index < build->tally->pending_count; ++index) {
-        const ShadowSpillPendingRetirement pending =
+        const LocalMotionPendingRetirement pending =
             build->workspace->pending_retirements[index];
         if (append_operation(
                 build->tally,
                 pending.lease_id,
-                SHADOWSPILL_ADMISSION_REPLAY_COMPLETE_RETIREMENT,
+                LOCALMOTION_ADMISSION_REPLAY_COMPLETE_RETIREMENT,
                 0U,
                 0U,
                 pending.dependency_id,
@@ -667,7 +667,7 @@ static int flush_pending_retirements(OperationBuild *build) {
                 pending.completion_boundary,
                 pending.completion_index,
                 pending.completion_purpose,
-                SHADOWSPILL_PLANNER_NO_INDEX
+                LOCALMOTION_PLANNER_NO_INDEX
             ) != 0) {
             return -1;
         }
@@ -677,11 +677,11 @@ static int flush_pending_retirements(OperationBuild *build) {
 
 /* Whatever the step promised to end holding has to still be held. */
 static int check_final_residency(OperationBuild *build) {
-    const ShadowSpillIndexedSchedule *schedule = build->schedule;
+    const LocalMotionIndexedSchedule *schedule = build->schedule;
     for (uint32_t index = 0U; index < schedule->final_count; ++index) {
         const uint32_t alias = schedule->final_aliases[index];
         if (alias >= build->program->alias_count ||
-            (schedule->final_locations[index] == SHADOWSPILL_MEMORY_DEVICE &&
+            (schedule->final_locations[index] == LOCALMOTION_MEMORY_DEVICE &&
              build->program->alias_size_bytes[alias] != 0U &&
              build->workspace->active_alias_leases[alias] == NO_LEASE)) {
             return -1;
@@ -690,10 +690,10 @@ static int check_final_residency(OperationBuild *build) {
     return 0;
 }
 
-int shadowspill_admission_build_operations(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace,
+int localmotion_admission_build_operations(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace,
     OperationTally *tally
 ) {
     memset(tally, 0, sizeof(*tally));
@@ -726,37 +726,37 @@ int shadowspill_admission_build_operations(
 
 /* ---------------------------------------------------------------- public */
 
-ShadowSpillStatus shadowspill_admission_operation_bounds(
-    const ShadowSpillSimulationProgram *simulation,
-    const ShadowSpillAdmissionFacts *admission,
-    const ShadowSpillIndexedSchedule *schedule,
+LocalMotionStatus localmotion_admission_operation_bounds(
+    const LocalMotionSimulationProgram *simulation,
+    const LocalMotionAdmissionFacts *admission,
+    const LocalMotionIndexedSchedule *schedule,
     uint64_t *operation_capacity,
     uint64_t *lease_capacity
 ) {
     if (schedule == NULL || operation_capacity == NULL ||
         lease_capacity == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    const ShadowSpillScheduleContext context = {
+    const LocalMotionScheduleContext context = {
         .simulation = simulation,
         .admission = admission,
     };
-    if (!shadowspill_admission_facts_valid(&context)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+    if (!localmotion_admission_facts_valid(&context)) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    if (shadowspill_admission_counts(
+    if (localmotion_admission_counts(
             &context, schedule, lease_capacity, operation_capacity) != 0) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_build_admission_operations_reusing(
-    const ShadowSpillSimulationProgram *simulation,
-    const ShadowSpillAdmissionFacts *admission,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace,
-    ShadowSpillAdmissionOperations *result
+LocalMotionStatus localmotion_build_admission_operations_reusing(
+    const LocalMotionSimulationProgram *simulation,
+    const LocalMotionAdmissionFacts *admission,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace,
+    LocalMotionAdmissionOperations *result
 ) {
     if (schedule == NULL || workspace == NULL || result == NULL ||
         result->lease_ids == NULL || result->dependency_ids == NULL ||
@@ -765,32 +765,32 @@ ShadowSpillStatus shadowspill_build_admission_operations_reusing(
         result->boundaries == NULL || result->indices == NULL ||
         result->allocation_offsets == NULL || result->lease_aliases == NULL ||
         result->lease_starts == NULL || result->lease_retires == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    const ShadowSpillScheduleContext context = {
+    const LocalMotionScheduleContext context = {
         .simulation = simulation,
         .admission = admission,
     };
-    if (!shadowspill_admission_facts_valid(&context)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+    if (!localmotion_admission_facts_valid(&context)) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    if (shadowspill_admission_reserve_buffers(&context, schedule, workspace) != 0) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    if (localmotion_admission_reserve_buffers(&context, schedule, workspace) != 0) {
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     OperationTally tally;
-    if (shadowspill_admission_build_operations(
+    if (localmotion_admission_build_operations(
             &context, schedule, workspace, &tally) != 0) {
-        return SHADOWSPILL_STATUS_PLANNER_INTERNAL_ERROR;
+        return LOCALMOTION_STATUS_PLANNER_INTERNAL_ERROR;
     }
     /* The workspace may be larger than this schedule needs; the result must
      * hold what was actually built. */
     if (tally.operation_count > result->operation_capacity ||
         tally.lease_count > result->lease_capacity) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
 
     for (uint64_t index = 0U; index < tally.operation_count; ++index) {
-        const ShadowSpillAdmissionReplayOperation operation =
+        const LocalMotionAdmissionReplayOperation operation =
             workspace->operations[index];
         result->lease_ids[index] = operation.lease_id;
         result->dependency_ids[index] = operation.dependency_id;
@@ -812,32 +812,32 @@ ShadowSpillStatus shadowspill_build_admission_operations_reusing(
     result->dependency_count = tally.dependency_count;
     result->fetch_bytes = tally.fetch_bytes;
     result->evict_bytes = tally.evict_bytes;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_build_admission_operations(
-    const ShadowSpillSimulationProgram *simulation,
-    const ShadowSpillAdmissionFacts *admission,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillAdmissionOperations *result
+LocalMotionStatus localmotion_build_admission_operations(
+    const LocalMotionSimulationProgram *simulation,
+    const LocalMotionAdmissionFacts *admission,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionAdmissionOperations *result
 ) {
     if (schedule == NULL || result == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    const ShadowSpillScheduleContext context = {
+    const LocalMotionScheduleContext context = {
         .simulation = simulation,
         .admission = admission,
     };
-    if (!shadowspill_admission_facts_valid(&context)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+    if (!localmotion_admission_facts_valid(&context)) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillCandidateAdmissionWorkspace workspace = {0};
-    if (shadowspill_candidate_admission_workspace_create(&context, &workspace) != 0) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    LocalMotionCandidateAdmissionWorkspace workspace = {0};
+    if (localmotion_candidate_admission_workspace_create(&context, &workspace) != 0) {
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
-    const ShadowSpillStatus status = shadowspill_build_admission_operations_reusing(
+    const LocalMotionStatus status = localmotion_build_admission_operations_reusing(
         simulation, admission, schedule, &workspace, result
     );
-    shadowspill_candidate_admission_workspace_destroy(&workspace);
+    localmotion_candidate_admission_workspace_destroy(&workspace);
     return status;
 }

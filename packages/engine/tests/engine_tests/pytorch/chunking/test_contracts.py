@@ -5,12 +5,12 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.chunking import AxisChunks, AxisFrom, ChunkAxis, OperatorRule
-from shadowspill.pytorch.chunking.transform import chunk_artifact
-from shadowspill.pytorch.executable import restore_executable
-from shadowspill.pytorch.operators.materialize import MATERIALIZE_GRADIENT
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.chunking import AxisChunks, AxisFrom, ChunkAxis, OperatorRule
+from localmotion.pytorch.chunking.transform import chunk_artifact
+from localmotion.pytorch.executable import restore_executable
+from localmotion.pytorch.operators.materialize import MATERIALIZE_GRADIENT
 
 
 @torch.library.custom_op("row_contract_tests::statistics", mutates_args=())
@@ -60,7 +60,7 @@ def test_materialized_gradient_slices_keep_independent_storage_and_reductions(si
 
 def test_unknown_row_payload_version_requires_rebuilding_the_program():
     with pytest.raises(ValueError, match="row composition version; rebuild"):
-        restore_executable(b"SHADOWSPILL-ROW-COMPOSITION-999\ninvalid-payload")
+        restore_executable(b"LOCALMOTION-ROW-COMPOSITION-999\ninvalid-payload")
 
 
 def test_embedding_table_cannot_be_partitioned_as_ordered_token_rows():
@@ -388,7 +388,7 @@ def fake_restore_rows(x, order):
 
 @pytest.mark.parametrize("batch", [1, 2])
 def test_chunk_local_permutations_restore_rows_before_assembly(batch):
-    from shadowspill.pytorch.chunking import ChunkLocal
+    from localmotion.pytorch.chunking import ChunkLocal
 
     x = torch.randn(batch * 17, 5)
 
@@ -416,7 +416,7 @@ def test_chunk_local_permutations_restore_rows_before_assembly(batch):
 
 
 def test_chunk_local_coordinates_cannot_mix_with_ordered_row_values():
-    from shadowspill.pytorch.chunking import ChunkLocal
+    from localmotion.pytorch.chunking import ChunkLocal
 
     x = torch.randn(17, 5)
     rule = OperatorRule(

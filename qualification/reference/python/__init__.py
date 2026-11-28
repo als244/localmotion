@@ -1,1 +1,1 @@
-"""Readable Python references for compiled ShadowSpill components."""
+"""Readable Python references for compiled LocalMotion components."""

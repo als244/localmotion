@@ -7,15 +7,15 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_composition import executable
-from shadowspill.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
-from shadowspill.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
-from shadowspill.pytorch.chunking.transform import chunk_artifact
-from shadowspill.pytorch.chunking.transform_cache import (
+from localmotion.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
+from localmotion.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
+from localmotion.pytorch.chunking.transform import chunk_artifact
+from localmotion.pytorch.chunking.transform_cache import (
     current_transform_cache,
     execution_analysis_scope,
 )
-from shadowspill.pytorch.partition import IsolateOperations
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.pytorch.partition import IsolateOperations
+from localmotion.task.inputs import TaskInputRole
 
 
 def artifact(x):
@@ -28,7 +28,7 @@ def artifact(x):
 
 
 def test_hit_rebinds_parent_values_and_avoids_rebuilding_leaf_graphs(monkeypatch):
-    from shadowspill.pytorch.chunking import transform
+    from localmotion.pytorch.chunking import transform
 
     x, y = torch.randn(11, 5), torch.randn(11, 5)
     first = artifact(x)
@@ -143,7 +143,7 @@ def test_cache_is_bounded_and_released_after_failure():
 def test_nested_slices_reuse_transforms_but_resolve_each_inner_policy(monkeypatch):
     from torch._subclasses.fake_tensor import FakeTensorMode
 
-    from shadowspill.pytorch.chunking import transform
+    from localmotion.pytorch.chunking import transform
 
     seen = []
 
@@ -192,7 +192,7 @@ def test_nested_slices_reuse_transforms_but_resolve_each_inner_policy(monkeypatc
 def test_nested_metadata_and_representative_values_are_not_substituted():
     from torch._subclasses.fake_tensor import FakeTensorMode
 
-    from shadowspill.pytorch.capture.torch_deprecations import copy_graph_module
+    from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
 
     seen = []
     sources = []

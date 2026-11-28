@@ -7,11 +7,11 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.offline.test_optimizer_program import step_program
-from shadowspill import Program, instantiate_examples
-from shadowspill.artifacts._values import plain
-from shadowspill.artifacts.program import TaskDefinition
-from shadowspill.artifacts.state_inventory import program_state
-from shadowspill.ir import (
+from localmotion import Program, instantiate_examples
+from localmotion.artifacts._values import plain
+from localmotion.artifacts.program import TaskDefinition
+from localmotion.artifacts.state_inventory import program_state
+from localmotion.ir import (
     AliasGroupSpec,
     MemoryLocation,
     ObjectSpec,
@@ -20,7 +20,7 @@ from shadowspill.ir import (
     ResourceSpec,
     TaskSpec,
 )
-from shadowspill.planning.training.bind import bind_training
+from localmotion.planning.training.bind import bind_training
 
 
 def captured(*, reduction=False):
@@ -193,8 +193,8 @@ def test_private_storage_repeats_while_state_and_compiled_forms_stay_shared(
     assert all(t.mutations[0].object_id == "gradient" for t in backwards[1:])
     optimizer = next(t for t in result.tasks if t.phase == "optimizer")
     assert {t.task_id for t in backwards} <= set(optimizer.dependencies)
-    result.save(tmp_path / "count.ssp")
-    assert Program.load(tmp_path / "count.ssp") == result
+    result.save(tmp_path / "count.lmp")
+    assert Program.load(tmp_path / "count.lmp") == result
     repeated = instantiate_examples(result, [0, 0])
     assert program_state(repeated) == program_state(source)
     assert len({slot[0]["object_id"] for slot in repeated.bindings["root_inputs"]}) == 2
@@ -248,22 +248,22 @@ def test_collective_descriptions_survive_rebinding_and_wait_for_every_contributi
 
 
 def test_instantiation_roundtrip_without_framework_or_client(tmp_path):
-    captured().save(tmp_path / "source.ssp")
+    captured().save(tmp_path / "source.lmp")
     run = subprocess.run(
         [
             sys.executable,
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'shadowspill_client.service',
-               'shadowspill_client.training', 'shadowspill_client.transport',
-               'shadowspill_workloads', 'mlops'):
+for name in ('torch', 'triton', 'localmotion_client.service',
+               'localmotion_client.training', 'localmotion_client.transport',
+               'localmotion_workloads', 'mlops'):
     sys.modules[name] = None
-from shadowspill import Program, instantiate_examples
-source = Program.load('source.ssp')
+from localmotion import Program, instantiate_examples
+source = Program.load('source.lmp')
 result = instantiate_examples(source, [1, 0, 1])
-result.save('count.ssp')
-assert Program.load('count.ssp') == result
+result.save('count.lmp')
+assert Program.load('count.lmp') == result
 assert result.executables == source.executables
 """,
         ],

@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 import torch
 
-from shadowspill.execution.tensors import TensorChunk
-from shadowspill_workloads.models.regression.initialization import fill_tensor
+from localmotion.execution.tensors import TensorChunk
+from localmotion_workloads.models.regression.initialization import fill_tensor
 from workload_tests.service.test_regression_service import initialized
 
 

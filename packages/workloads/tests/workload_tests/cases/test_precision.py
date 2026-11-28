@@ -67,7 +67,7 @@ def test_text_benchmark_normalizes_by_the_requested_step_total():
 
 
 def test_text_benchmark_reports_head_loss_and_keeps_other_objectives():
-    from shadowspill.training.observations import StepObservations
+    from localmotion.training.observations import StepObservations
     from workload_tests.cases.text.factory import metrics
 
     observed = StepObservations((2.0, 3.0), ({"head_loss": 1.5}, None))

@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.fixtures.component_operations import components
-from shadowspill.build.lowering.catalog import CompiledTasks
-from shadowspill.build.lowering.collectives import declare_collective
-from shadowspill.training.preparation.capture.validation import (
+from localmotion.build.lowering.catalog import CompiledTasks
+from localmotion.build.lowering.collectives import declare_collective
+from localmotion.training.preparation.capture.validation import (
     validate_optimizer_program,
 )
 

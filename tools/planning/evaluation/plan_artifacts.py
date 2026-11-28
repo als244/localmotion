@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from shadowspill.artifacts.profiled_program import ProfiledProgram
-from shadowspill.planning.memory_search.program import AnnotatedProgramPlan
-from shadowspill.schema import artifact_schema
+from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.planning.memory_search.program import AnnotatedProgramPlan
+from localmotion.schema import artifact_schema
 from tools._serialization import (
     canonical_text_digest,
     commit_immutable_directory,
@@ -39,7 +39,7 @@ def save_annotated_plan(
     if source_program is None:
         saved_case, selected_program = load_program(case.directory)
         if saved_case != case:
-            raise ValueError("saved ShadowSpillProgram case identity changed on disk")
+            raise ValueError("saved LocalMotionProgram case identity changed on disk")
     else:
         selected_program = source_program
         if selected_program.digest != case.program_digest:

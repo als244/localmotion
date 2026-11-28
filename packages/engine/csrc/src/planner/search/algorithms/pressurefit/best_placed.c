@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <shadowspill/planner.h>
+#include <localmotion/planner.h>
 
 #include "candidates_internal.h"
 
@@ -24,31 +24,31 @@
  * because a placement that succeeds is rare next to the work that precedes
  * it, and the critical section is a fixed-size copy.
  */
-struct ShadowSpillPressureFitBestPlaced {
+struct LocalMotionPressureFitBestPlaced {
     /* Mirrors record.makespan_ns so the hot path needs no lock. */
     _Atomic uint64_t makespan_ns;
     atomic_flag guard;
-    ShadowSpillPressureFitBestPlacedRecord record;
+    LocalMotionPressureFitBestPlacedRecord record;
     /* The plan itself, owned. The record names a plan by digest, and the
      * buffer a candidate built it in is reused by the next candidate and
      * thrown away when that candidate ends, so a record that did not keep a
      * copy can name a plan nobody still has. Replaced in place when a better
      * plan arrives, which reuses these buffers rather than freeing them. */
-    ShadowSpillScheduleStorage plan;
+    LocalMotionScheduleStorage plan;
 };
 
-static void lock(ShadowSpillPressureFitBestPlaced *best) {
+static void lock(LocalMotionPressureFitBestPlaced *best) {
     while (atomic_flag_test_and_set_explicit(&best->guard, memory_order_acquire)) {
         /* Held only for a fixed-size copy, so spinning beats descheduling. */
     }
 }
 
-static void unlock(ShadowSpillPressureFitBestPlaced *best) {
+static void unlock(LocalMotionPressureFitBestPlaced *best) {
     atomic_flag_clear_explicit(&best->guard, memory_order_release);
 }
 
-ShadowSpillPressureFitBestPlaced *shadowspill_pressurefit_best_placed_create(void) {
-    ShadowSpillPressureFitBestPlaced *best = calloc(1U, sizeof(*best));
+LocalMotionPressureFitBestPlaced *localmotion_pressurefit_best_placed_create(void) {
+    LocalMotionPressureFitBestPlaced *best = calloc(1U, sizeof(*best));
     if (best == NULL) {
         return NULL;
     }
@@ -57,18 +57,18 @@ ShadowSpillPressureFitBestPlaced *shadowspill_pressurefit_best_placed_create(voi
     return best;
 }
 
-void shadowspill_pressurefit_best_placed_destroy(ShadowSpillPressureFitBestPlaced *best) {
+void localmotion_pressurefit_best_placed_destroy(LocalMotionPressureFitBestPlaced *best) {
     if (best == NULL) {
         return;
     }
-    shadowspill_schedule_storage_destroy(&best->plan);
+    localmotion_schedule_storage_destroy(&best->plan);
     free(best);
 }
 
-int shadowspill_best_placed_offer(
-    ShadowSpillPressureFitBestPlaced *best,
-    const ShadowSpillPressureFitBestPlacedRecord *record,
-    const ShadowSpillScheduleStorage *plan
+int localmotion_best_placed_offer(
+    LocalMotionPressureFitBestPlaced *best,
+    const LocalMotionPressureFitBestPlacedRecord *record,
+    const LocalMotionScheduleStorage *plan
 ) {
     if (best == NULL || record == NULL || plan == NULL ||
         record->makespan_ns == 0U) {
@@ -81,13 +81,13 @@ int shadowspill_best_placed_offer(
         /* Sized on first use from the plan being kept; afterwards the copy
          * grows only if a later plan needs more room. */
         if (best->plan.initial_capacity == 0U &&
-            shadowspill_schedule_storage_create(
+            localmotion_schedule_storage_create(
                 plan->initial_capacity, &best->plan
             ) != 0) {
             unlock(best);
             return 0;
         }
-        if (shadowspill_schedule_storage_copy(&best->plan, plan) != 0) {
+        if (localmotion_schedule_storage_copy(&best->plan, plan) != 0) {
             unlock(best);
             return 0;
         }
@@ -101,9 +101,9 @@ int shadowspill_best_placed_offer(
     return replaced;
 }
 
-void shadowspill_pressurefit_best_placed_read(
-    const ShadowSpillPressureFitBestPlaced *best,
-    ShadowSpillPressureFitBestPlacedRecord *record
+void localmotion_pressurefit_best_placed_read(
+    const LocalMotionPressureFitBestPlaced *best,
+    LocalMotionPressureFitBestPlacedRecord *record
 ) {
     if (record == NULL) {
         return;
@@ -112,13 +112,13 @@ void shadowspill_pressurefit_best_placed_read(
         memset(record, 0, sizeof(*record));
         return;
     }
-    ShadowSpillPressureFitBestPlaced *mutable_best = (ShadowSpillPressureFitBestPlaced *)best;
+    LocalMotionPressureFitBestPlaced *mutable_best = (LocalMotionPressureFitBestPlaced *)best;
     lock(mutable_best);
     *record = best->record;
     unlock(mutable_best);
 }
 
-uint64_t shadowspill_best_placed_bound(const ShadowSpillPressureFitBestPlaced *best) {
+uint64_t localmotion_best_placed_bound(const LocalMotionPressureFitBestPlaced *best) {
     if (best == NULL) {
         return 0U;
     }

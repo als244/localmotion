@@ -5,8 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import CommunicationInfo
-from shadowspill.planning.worker_memory import (
+from localmotion import CommunicationInfo
+from localmotion.planning.worker_memory import (
     communicator_reservation,
     shared_fixed_overhead,
 )
@@ -35,8 +35,8 @@ def worker_plan(info):
 def test_independent_timings_for_same_warmup_share_one_reservation(tmp_path):
     first = observation()
     second = replace(first, fetch_bytes_per_second=2e9, fixed_device_bytes=160)
-    second.save(tmp_path / "independent.ssp")
-    second = CommunicationInfo.load(tmp_path / "independent.ssp")
+    second.save(tmp_path / "independent.lmp")
+    second = CommunicationInfo.load(tmp_path / "independent.lmp")
     plans = [worker_plan(first), worker_plan(second)]
     assert communicator_reservation(plans) == 160
     assert shared_fixed_overhead(plans) == 183

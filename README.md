@@ -1,4 +1,4 @@
-# ShadowSpill
+# LocalMotion
 
 High throughput training under tight memory budgets.
 
@@ -11,8 +11,8 @@ interactive HTML report before training begins.
 Clone the repository on each machine you will use:
 
 ```bash
-git clone https://github.com/als244/shadowspill.git
-cd shadowspill
+git clone https://github.com/als244/localmotion.git
+cd localmotion
 ```
 
 On the **GPU server**, use Linux with an NVIDIA GPU, its driver and the CUDA
@@ -36,11 +36,11 @@ The server installation already includes the client. See
 
 ## Start the service
 
-Set `SHADOWSPILL_TOKEN` to the same private credential on server and client.
+Set `LOCALMOTION_TOKEN` to the same private credential on server and client.
 Save this as `serve.py` on the GPU server and run `python serve.py`:
 
 ```python
-from shadowspill.server import Server
+from localmotion.server import Server
 
 Server(service_root="runs/service", model_root="/path/to/models").serve()
 ```
@@ -61,7 +61,7 @@ replace `training-host` with your server's SSH alias.
 
 ```python
 from examples.training.text_data import ConversationBatches
-from shadowspill_client import (
+from localmotion_client import (
     SSH, BatchConfig, Memory, Model, Objective, Optimizer, ServiceClient, Weights,
 )
 
@@ -136,7 +136,7 @@ Use the same UltraChat batches and assistant-token masks. In the example above,
 replace `model` with:
 
 ```python
-from shadowspill_client import LoRA
+from localmotion_client import LoRA
 
 model = Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=16))
 ```
@@ -155,9 +155,9 @@ Reuse the connection, reports and loop above with this setup and
 
 ```python
 from examples.training.text_data import TokenBatches
-from shadowspill_client import Preparation
-from shadowspill_client.parallelism import data_parallel
-from shadowspill_client.text import build_candidates
+from localmotion_client import Preparation
+from localmotion_client.parallelism import data_parallel
+from localmotion_client.text import build_candidates
 
 data = TokenBatches("data/fineweb-qwen3", sequence_length=4096, sequences_per_step=512)
 model = Model("qwen3moe", config={"preset": "30b-a3b"}, initialize=Weights.random(seed=0))

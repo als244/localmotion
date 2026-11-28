@@ -13,37 +13,37 @@ from engine_tests.offline._example import communication, options, profiled
 from engine_tests.training.test_allocation_coverage import certify, compiler_fixture
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
-from shadowspill import MemoryBudgets, plan_program
-from shadowspill.artifacts._values import plain
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement, Parallelism
-from shadowspill.planning.shared import SharedMemory
-from shadowspill.step.ordering import StepDataOrdering
-from shadowspill.training.components import ModelReferenceComponent
-from shadowspill.training.preparation.artifacts import validation as bundle_validation
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle
-from shadowspill.training.preparation.artifacts.manifest import manifest
-from shadowspill.training.preparation.planning import family
-from shadowspill.training.preparation.planning import selection as family_selection
-from shadowspill.training.preparation.planning.identity import (
+from localmotion import MemoryBudgets, plan_program
+from localmotion.artifacts._values import plain
+from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
+from localmotion.planning.shared import SharedMemory
+from localmotion.step.ordering import StepDataOrdering
+from localmotion.training.components import ModelReferenceComponent
+from localmotion.training.preparation.artifacts import validation as bundle_validation
+from localmotion.training.preparation.artifacts.bundle import TrainingBundle
+from localmotion.training.preparation.artifacts.manifest import manifest
+from localmotion.training.preparation.planning import family
+from localmotion.training.preparation.planning import selection as family_selection
+from localmotion.training.preparation.planning.identity import (
     candidate_identity,
     execution_names,
 )
-from shadowspill.training.preparation.planning.records import (
+from localmotion.training.preparation.planning.records import (
     PlannedCandidate,
     PreparedPlans,
 )
-from shadowspill.training.preparation.planning.selection import (
+from localmotion.training.preparation.planning.selection import (
     certificate,
     joint_memory,
 )
-from shadowspill_client import (
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     PlanningOptions,
     Preparation,
     Weights,
 )
-from shadowspill_client.inputs.coverage_bounds import CoverageError
+from localmotion_client.inputs.coverage_bounds import CoverageError
 
 
 @pytest.fixture
@@ -185,7 +185,7 @@ def test_bundle_roundtrip_preserves_all_dependencies_and_deduplicates_code(
     saved_family, tmp_path
 ):
     bundle, checked = saved_family
-    path = tmp_path / "training.ssp"
+    path = tmp_path / "training.lmp"
     bundle.save(path)
     restored = TrainingBundle.load(path)
     actual = restored.recheck(installed())
@@ -234,7 +234,7 @@ def test_saved_bundle_reuses_computation_with_different_initial_weights(
     rebound = bundle.with_initialization(config)
     assert rebound.config == config and bundle.config != config
     assert rebound.sources == bundle.sources and rebound.plans == bundle.plans
-    path = tmp_path / "rebound.ssp"
+    path = tmp_path / "rebound.lmp"
     rebound.save(path)
     restored = TrainingBundle.load(path)
     assert manifest(restored.recheck(registry)) == plain(bundle.metadata)
@@ -384,7 +384,7 @@ def test_bundle_archive_tables_preserve_old_json_reading_and_checksum_checks(
     saved_family, tmp_path
 ):
     bundle, _ = saved_family
-    path = tmp_path / "bundle.ssp"
+    path = tmp_path / "bundle.lmp"
     bundle.save(path)
     with zipfile.ZipFile(path) as source:
         manifest = json.loads(source.read("manifest.json"))
@@ -394,7 +394,7 @@ def test_bundle_archive_tables_preserve_old_json_reading_and_checksum_checks(
     data = bytearray(corrupted["artifact.bin"])
     data[-1] ^= 1
     corrupted["artifact.bin"] = bytes(data)
-    invalid = tmp_path / "corrupt.ssp"
+    invalid = tmp_path / "corrupt.lmp"
     with zipfile.ZipFile(invalid, "w") as output:
         for name, data in corrupted.items():
             output.writestr(name, data)
@@ -406,7 +406,7 @@ def test_bundle_archive_tables_preserve_old_json_reading_and_checksum_checks(
     manifest.update(
         version=1, payload="artifact.json", sha256=hashlib.sha256(raw).hexdigest()
     )
-    original = tmp_path / "original.ssp"
+    original = tmp_path / "original.lmp"
     with zipfile.ZipFile(original, "w") as output:
         output.writestr("manifest.json", json.dumps(manifest))
         output.writestr("artifact.json", raw)
@@ -426,13 +426,13 @@ def test_bundle_raw_load_and_inventory_rejection_need_no_framework(
     # process without the test's native fixture substitutions.
     metadata = plain(bundle.metadata)
     metadata["candidates"].pop()
-    path = tmp_path / "missing.ssp"
+    path = tmp_path / "missing.lmp"
     replace(bundle, metadata=metadata).save(path)
     script = """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle
+from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from engine_tests.training.test_setup_resolution import installed
 bundle = TrainingBundle.load(sys.argv[1])
 try:

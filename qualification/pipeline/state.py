@@ -5,8 +5,8 @@ from typing import Any, cast
 
 import torch
 
-from shadowspill import Executor
-from shadowspill.execution.tensors import TensorChunk
+from localmotion import Executor
+from localmotion.execution.tensors import TensorChunk
 
 
 def load_inputs(directory: Path) -> dict[str, Any]:

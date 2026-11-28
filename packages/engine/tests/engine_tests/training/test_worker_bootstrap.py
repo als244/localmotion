@@ -12,22 +12,22 @@ import pytest
 
 from engine_tests.training.test_worker_loop import call
 from engine_tests.training.test_worker_startup import BUNDLE, SCOPE, prepared_worker
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
     ResourceRequest,
 )
-from shadowspill.orchestration.launch.file_grants import FileGrants, verify_file
-from shadowspill.orchestration.launch.log_files import LogFiles
-from shadowspill.orchestration.launch.staging import FileDelivery
-from shadowspill.training.worker import bootstrap
-from shadowspill.training.worker.channel import write_message
-from shadowspill.training.worker.launch import launch_worker, start_processes
-from shadowspill.training.worker.protocol import CODEC, WorkerLaunch
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.file_grants import FileGrants, verify_file
+from localmotion.orchestration.launch.log_files import LogFiles
+from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion.training.worker import bootstrap
+from localmotion.training.worker.channel import write_message
+from localmotion.training.worker.launch import launch_worker, start_processes
+from localmotion.training.worker.protocol import CODEC, WorkerLaunch
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def test_launch_record_is_bounded_frozen_and_exclusive_to_the_private_codec():
@@ -165,7 +165,7 @@ def test_real_owned_bootstrap_failure_releases_no_claim_until_child_cleanup(tmp_
         process = launch_worker(
             lease,
             "gpu",
-            WorkerLaunch(expected, ("shadowspill-definitely-not-installed",)),
+            WorkerLaunch(expected, ("localmotion-definitely-not-installed",)),
             environment=os.environ,
             files=tmp_path,
             outputs=tmp_path,
@@ -273,18 +273,18 @@ def test_node_daemon_launch_imports_without_framework_provider_or_workloads():
             """
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
-    blocked = {'torch', 'triton', 'pynvml', 'shadowspill_workloads'}
+    blocked = {'torch', 'triton', 'pynvml', 'localmotion_workloads'}
     def find_spec(self, fullname, *args):
         if fullname.split('.')[0] in self.blocked:
             raise AssertionError('unexpected node daemon import: ' + fullname)
 sys.meta_path.insert(0, Block())
-from shadowspill.training.worker.launch import launch_worker, start_processes
-from shadowspill.training.worker.bootstrap import serve
-from shadowspill.training.worker.node import WorkerNode
-from shadowspill.training.session.controller import RunController
-from shadowspill.training.inputs.frame_reader import FrameReader
-from shadowspill.training.result_tensors import write_tensor_region
-from shadowspill.server.results import ResultPublisher
+from localmotion.training.worker.launch import launch_worker, start_processes
+from localmotion.training.worker.bootstrap import serve
+from localmotion.training.worker.node import WorkerNode
+from localmotion.training.session.controller import RunController
+from localmotion.training.inputs.frame_reader import FrameReader
+from localmotion.training.result_tensors import write_tensor_region
+from localmotion.server.results import ResultPublisher
 """,
         ],
         capture_output=True,

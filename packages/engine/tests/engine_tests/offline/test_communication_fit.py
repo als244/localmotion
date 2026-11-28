@@ -1,6 +1,6 @@
 import pytest
 
-from shadowspill.communication.fitting import fit_copy_cost
+from localmotion.communication.fitting import fit_copy_cost
 
 
 def test_recovers_startup_and_payload_rate():

@@ -8,15 +8,15 @@ import torch
 
 from engine_tests.fixtures.component_operations import components
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.build.optimizer import capture_update
-from shadowspill.build.training_capture import capture_training_model
-from shadowspill.training.components import ModelBuild
-from shadowspill.training.preparation.capture.build import build_template
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import BuildCandidates, Optimizer, PlanningOptions, Preparation
-from shadowspill_workloads.components import adamw
+from localmotion.build.optimizer import capture_update
+from localmotion.build.training_capture import capture_training_model
+from localmotion.training.components import ModelBuild
+from localmotion.training.preparation.capture.build import build_template
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import BuildCandidates, Optimizer, PlanningOptions, Preparation
+from localmotion_workloads.components import adamw
 
 
 def create(config):
@@ -130,7 +130,7 @@ def test_bfloat16_model_fp32_gradients_and_optional_masters_reach_actual_capture
         setup.optimizer.component.validate_capture(update.captured)
         raise Captured
 
-    monkeypatch.setattr("shadowspill.build_step", capture)
+    monkeypatch.setattr("localmotion.build_step", capture)
     with pytest.raises(Captured):
         build_template(registry, inventory, template.id)
 
@@ -185,7 +185,7 @@ def test_provider_context_is_worker_only_and_restored_after_failure(
             self.component.config(**dict(kw["build"].config))
         ),
     )
-    monkeypatch.setattr("shadowspill.build_step", checked_capture)
+    monkeypatch.setattr("localmotion.build_step", checked_capture)
     with weight_gradients_at(torch.float64):
         with pytest.raises(RuntimeError, match="intentional"):
             build_template(registry, inventory, template.id)

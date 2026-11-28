@@ -15,8 +15,8 @@ from typing import Any, cast
 
 import torch
 
+from localmotion_workloads.providers import ModelImplementation
 from qualification.numerical.cases import build_case
-from shadowspill_workloads.providers import ModelImplementation
 
 from .probe import ProbeResult, probe_step
 

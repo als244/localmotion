@@ -7,45 +7,45 @@
 #include <stdlib.h>
 #include <string.h>
 
-ShadowSpillStatus shadowspill_before_task_handle(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *handle,
-    ShadowSpillBackendStream compute_stream,
-    const ShadowSpillObjectBinding **bindings,
+LocalMotionStatus localmotion_before_task_handle(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *handle,
+    LocalMotionBackendStream compute_stream,
+    const LocalMotionObjectBinding **bindings,
     uint32_t *binding_count
 ) {
-    const ShadowSpillTaskRecord *record = handle;
+    const LocalMotionTaskRecord *record = handle;
     if (runtime == NULL || record == NULL ||
         record->plan_owner == NULL || record->plan_owner->runtime != runtime) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (bindings == NULL || binding_count == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     *bindings = NULL;
     *binding_count = 0U;
-    if (shadowspill_claim_task_invocation(record) != 0) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+    if (localmotion_claim_task_invocation(record) != 0) {
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
 
-    shadowspill_append_trace_event_locked(
+    localmotion_append_trace_event_locked(
         runtime,
-        SHADOWSPILL_TRACE_BEFORE_TASK,
+        LOCALMOTION_TRACE_BEFORE_TASK,
         record->task_id,
-        SHADOWSPILL_RUNTIME_NO_ID,
-        SHADOWSPILL_RUNTIME_NO_ID,
+        LOCALMOTION_RUNTIME_NO_ID,
+        LOCALMOTION_RUNTIME_NO_ID,
         0U,
         record->input_count,
         atomic_load_explicit(&runtime->actions.count, memory_order_acquire)
     );
-    ShadowSpillStatus status = shadowspill_fixed_layout_insert_dependency_waits(
-        record->plan_owner, SHADOWSPILL_FIXED_TASK_START, record->task_id,
-        SHADOWSPILL_RUNTIME_NO_ID,
+    LocalMotionStatus status = localmotion_fixed_layout_insert_dependency_waits(
+        record->plan_owner, LOCALMOTION_FIXED_TASK_START, record->task_id,
+        LOCALMOTION_RUNTIME_NO_ID,
         atomic_load_explicit(&record->invocation_count, memory_order_acquire) + 1U,
         compute_stream
     );
-    if (status == SHADOWSPILL_STATUS_OK) {
-        status = shadowspill_acquire_object_bindings(
+    if (status == LOCALMOTION_STATUS_OK) {
+        status = localmotion_acquire_object_bindings(
             runtime,
             record->plan_owner,
             record->task_id,
@@ -59,12 +59,12 @@ ShadowSpillStatus shadowspill_before_task_handle(
             record->input_count
         );
     }
-    if (status == SHADOWSPILL_STATUS_OK &&
-        shadowspill_enter_claimed_task_scope(runtime, record) != 0) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+    if (status == LOCALMOTION_STATUS_OK &&
+        localmotion_enter_claimed_task_scope(runtime, record) != 0) {
+        status = LOCALMOTION_STATUS_INVALID_STATE;
     }
-    if (status != SHADOWSPILL_STATUS_OK) {
-        shadowspill_release_task_invocation(record);
+    if (status != LOCALMOTION_STATUS_OK) {
+        localmotion_release_task_invocation(record);
         return status;
     }
     *bindings = record->input_bindings;
@@ -72,15 +72,15 @@ ShadowSpillStatus shadowspill_before_task_handle(
     return status;
 }
 
-ShadowSpillStatus shadowspill_wait_task_allocations_handle(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *handle,
-    ShadowSpillBackendStream compute_stream
+LocalMotionStatus localmotion_wait_task_allocations_handle(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *handle,
+    LocalMotionBackendStream compute_stream
 ) {
-    const ShadowSpillTaskRecord *record = handle;
+    const LocalMotionTaskRecord *record = handle;
     if (runtime == NULL || record == NULL ||
         record->plan_owner == NULL || record->plan_owner->runtime != runtime) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     /*
      * Every allocation this task will make reuses a range the plan already
@@ -88,23 +88,23 @@ ShadowSpillStatus shadowspill_wait_task_allocations_handle(
      * interval, keeps the wait out of the task's own compute span.  The
      * allocator keeps its call, which then finds the dependency published.
      */
-    return shadowspill_fixed_layout_wait_for_task_allocations(
+    return localmotion_fixed_layout_wait_for_task_allocations(
         record->plan_owner,
         record->task_id,
-        shadowspill_current_task_invocation(runtime),
+        localmotion_current_task_invocation(runtime),
         compute_stream
     );
 }
 
-ShadowSpillStatus shadowspill_after_task_handle(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskHandle *handle,
-    ShadowSpillBackendStream compute_stream
+LocalMotionStatus localmotion_after_task_handle(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskHandle *handle,
+    LocalMotionBackendStream compute_stream
 ) {
-    const ShadowSpillTaskRecord *record = handle;
+    const LocalMotionTaskRecord *record = handle;
     if (runtime == NULL || record == NULL ||
         record->plan_owner == NULL || record->plan_owner->runtime != runtime) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    return shadowspill_after_task_record(runtime, record, compute_stream);
+    return localmotion_after_task_record(runtime, record, compute_stream);
 }

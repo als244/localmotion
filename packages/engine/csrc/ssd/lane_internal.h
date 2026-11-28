@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_SSD_LANE_INTERNAL_H
-#define SHADOWSPILL_SSD_LANE_INTERNAL_H
+#ifndef LOCALMOTION_SSD_LANE_INTERNAL_H
+#define LOCALMOTION_SSD_LANE_INTERNAL_H
 
 #include "internal.h"
 #include <linux/aio_abi.h>
@@ -20,17 +20,17 @@ typedef struct SSDWork {
 } SSDWork;
 
 typedef struct SSDLane {
-    ShadowSpillLane base;
+    LocalMotionLane base;
     SSDRegion *region;
     int writing;
     /* Source readiness must not queue behind preceding fetch copies. */
-    ShadowSpillBackendStream readiness_stream;
+    LocalMotionBackendStream readiness_stream;
     int readiness_created;
     void *ring, *edges;
     uint64_t ring_bytes, reserved_bytes;
     uint32_t depth;
     int registered;
-    ShadowSpillBackendSignals signals;
+    LocalMotionBackendSignals signals;
     uint64_t *words;
     aio_context_t aio;
     struct iocb *requests;

@@ -4,14 +4,14 @@ import json
 
 import pytest
 
-from shadowspill_client.protocol.components import (
+from localmotion_client.protocol.components import (
     ComponentSource,
     OutputSet,
     Participation,
     TensorOutput,
 )
-from shadowspill_client.protocol.controls import ControlSchema, ScalarControl
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.controls import ControlSchema, ScalarControl
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
 
 
 @pytest.mark.parametrize(

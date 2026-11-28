@@ -11,7 +11,7 @@ from engine_tests.build.test_training import objective
 from engine_tests.execution._oracle import oracle
 from engine_tests.execution.helpers import run_worker, save_plan
 from engine_tests.resources._provider import _active, scale
-from shadowspill import (
+from localmotion import (
     Resource,
     build_forward,
     build_forward_backward,

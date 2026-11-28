@@ -38,6 +38,6 @@ constrain valid schedules; an incompatible ordering is rejected.
 
 ---
 
-Previous: [The ShadowSpillProgram](program.md) ·
+Previous: [The LocalMotionProgram](program.md) ·
 [Architecture index](README.md) ·
 Next: [Training composition](training.md)

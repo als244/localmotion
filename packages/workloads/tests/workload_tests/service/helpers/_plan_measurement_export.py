@@ -14,15 +14,15 @@ class Block(importlib.abc.MetaPathFinder):
         if fullname.split(".")[0] in {
             "torch",
             "triton",
-            "shadowspill_workloads",
+            "localmotion_workloads",
             "mlops",
-        } or fullname.startswith(("shadowspill.pytorch", "shadowspill.runtime")):
+        } or fullname.startswith(("localmotion.pytorch", "localmotion.runtime")):
             raise AssertionError("framework/model import in CPU planner: " + fullname)
 
 
 sys.meta_path.insert(0, Block())
 
-from shadowspill import (  # noqa: E402
+from localmotion import (  # noqa: E402
     CommunicationInfo,
     MemoryBudgets,
     Plan,
@@ -31,7 +31,7 @@ from shadowspill import (  # noqa: E402
     plan_program,
     write_report,
 )
-from shadowspill.planning.memory_search import SearchOptions  # noqa: E402
+from localmotion.planning.memory_search import SearchOptions  # noqa: E402
 
 root = Path(sys.argv[1])
 with zipfile.ZipFile(root / "measurements.zip") as archive:
@@ -70,8 +70,8 @@ for key, capture in manifest["captures"].items():
     assert changed.timeline.makespan_ns >= planned.timeline.makespan_ns
     assert not changed.simulation_only_reasons
     assert changed.profiled_program.fixed_device_bytes == measured.fixed_device_bytes
-    changed.save(root / "plans" / f"{key}.ssp")
-    assert Plan.load(root / "plans" / f"{key}.ssp").to_dict() == changed.to_dict()
+    changed.save(root / "plans" / f"{key}.lmp")
+    assert Plan.load(root / "plans" / f"{key}.lmp").to_dict() == changed.to_dict()
     rows.append(
         {
             "capture": key,

@@ -162,7 +162,7 @@ Dict end() {
 }
 } // namespace
 
-TORCH_LIBRARY_FRAGMENT(shadowspill, m) {
+TORCH_LIBRARY_FRAGMENT(localmotion, m) {
   m.def("_collective_profile_begin(int capacity, int anchor=0) -> ()", &begin);
   m.def("_collective_profile_end() -> Dict(str, Any)", &end);
 }

@@ -7,11 +7,11 @@ from collections.abc import Iterable
 import torch
 import torch.nn as nn
 
-from shadowspill.pytorch.optimizer.capture import (
+from localmotion.pytorch.optimizer.capture import (
     DeclaredStateEntry,
     declare_optimizer_state,
 )
-from shadowspill.pytorch.optimizer.starts import (
+from localmotion.pytorch.optimizer.starts import (
     ConstantStart,
     HeldStart,
     NoStart,

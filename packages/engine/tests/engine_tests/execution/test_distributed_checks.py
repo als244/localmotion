@@ -8,8 +8,8 @@ def worker(rank, rendezvous):
     import pytest
     import torch.distributed as dist
 
-    from shadowspill.communication.binding.groups import GroupBindings
-    from shadowspill.execution.distributed.checks import check_invocation, coordinated
+    from localmotion.communication.binding.groups import GroupBindings
+    from localmotion.execution.distributed.checks import check_invocation, coordinated
 
     dist.init_process_group(
         "gloo",

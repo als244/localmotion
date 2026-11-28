@@ -11,18 +11,18 @@ from engine_tests.server.test_jobs import until
 from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
 from engine_tests.training.test_setup_resolution import arguments
-from shadowspill.orchestration.launch.admission import ResourceRequest
-from shadowspill.server.startup import creation as creation_module
-from shadowspill.server.startup.memory import resolve_memory
-from shadowspill_client import Memory, Resources, ServiceClient
-from shadowspill_client.creation import CreationError
-from shadowspill_client.protocol.hardware import (
+from localmotion.orchestration.launch.admission import ResourceRequest
+from localmotion.server.startup import creation as creation_module
+from localmotion.server.startup.memory import resolve_memory
+from localmotion_client import Memory, Resources, ServiceClient
+from localmotion_client.creation import CreationError
+from localmotion_client.protocol.hardware import (
     HardwareDevice,
     HardwareInventory,
     HardwareNode,
     WorkerPlacement,
 )
-from shadowspill_client.transport.http import RemoteError
+from localmotion_client.transport.http import RemoteError
 
 
 def test_public_hardware_inspection_tracks_claims_without_reserving(

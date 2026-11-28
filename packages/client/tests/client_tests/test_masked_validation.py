@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 
 from client_tests.test_input_validation import validated
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.inputs.validation import combined_schema
-from shadowspill_client.inputs.values import CHUNK_ELEMENTS
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.inputs.validation import combined_schema
+from localmotion_client.inputs.values import CHUNK_ELEMENTS
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
 
 
 def schema(dtype="int8", **options):

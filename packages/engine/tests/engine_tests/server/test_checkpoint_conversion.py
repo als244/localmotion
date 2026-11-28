@@ -26,38 +26,38 @@ from engine_tests.server.test_artifacts import reference, store
 from engine_tests.server.test_checkpoint_restore import configuration
 from engine_tests.server.test_checkpoints import stream_rank
 from engine_tests.training.test_worker_randomness import draw
-from shadowspill import MemoryBudgets, plan_program
-from shadowspill.checkpoint import checkpoint_size, load_checkpoint
-from shadowspill.checkpoint.archive import read_manifest
-from shadowspill.checkpoint.identity import state_identity
-from shadowspill.checkpoint.inspection import open_checkpoint
-from shadowspill.checkpoint.preparation import plan_states
-from shadowspill.checkpoint.random_streams import (
+from localmotion import MemoryBudgets, plan_program
+from localmotion.checkpoint import checkpoint_size, load_checkpoint
+from localmotion.checkpoint.archive import read_manifest
+from localmotion.checkpoint.identity import state_identity
+from localmotion.checkpoint.inspection import open_checkpoint
+from localmotion.checkpoint.preparation import plan_states
+from localmotion.checkpoint.random_streams import (
     RandomState,
     default_streams,
     read_snapshot,
     snapshot,
 )
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     NodeAdmission,
     NodeCapacity,
     ResourceRequest,
 )
-from shadowspill.orchestration.launch.log_files import LogFiles
-from shadowspill.orchestration.launch.processes import worker_command
-from shadowspill.pytorch._rng import preserve_rng
-from shadowspill.server.checkpoints import publish_checkpoint
-from shadowspill.server.startup import conversion as module
-from shadowspill.server.startup.checkpoint import CheckpointResolver
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle
-from shadowspill.training.worker.checkpoint_records import RankSave
-from shadowspill.training.worker.conversion_records import ConversionCommand
-from shadowspill.training.worker.randomness import WorkerRandomness
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.checkpoints import SaveInfo
-from shadowspill_client.protocol.codec import encode
-from shadowspill_client.protocol.frozen import FrozenBase
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.log_files import LogFiles
+from localmotion.orchestration.launch.processes import worker_command
+from localmotion.pytorch._rng import preserve_rng
+from localmotion.server.checkpoints import publish_checkpoint
+from localmotion.server.startup import conversion as module
+from localmotion.server.startup.checkpoint import CheckpointResolver
+from localmotion.training.preparation.artifacts.bundle import TrainingBundle
+from localmotion.training.worker.checkpoint_records import RankSave
+from localmotion.training.worker.conversion_records import ConversionCommand
+from localmotion.training.worker.randomness import WorkerRandomness
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.checkpoints import SaveInfo
+from localmotion_client.protocol.codec import encode
+from localmotion_client.protocol.frozen import FrozenBase
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def bundle(config, count, dim, master, *, missing_default=False, frozen=False):
@@ -125,7 +125,7 @@ def configured(
         artifacts.put(config_ref, lambda _: io.BytesIO(body))
         plan_refs = []
         for name, saved in (("source-plans", source), ("target-plans", target)):
-            path = tmp_path / (name + ".ssp")
+            path = tmp_path / (name + ".lmp")
             saved.save(path)
             ref = ArtifactRef(
                 name, hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size
@@ -250,7 +250,7 @@ def execute(artifacts, source, kwargs, *, cancel=False):
         try:
             child = lease.launch_host(
                 lambda fd: worker_command(
-                    "shadowspill.training.worker.convert_checkpoint", (fd,)
+                    "localmotion.training.worker.convert_checkpoint", (fd,)
                 ),
                 environment=os.environ,
                 directory=logs.directory,
@@ -293,7 +293,7 @@ def test_creation_converts_publishes_reuses_and_preserves_next_adam_update(
         )
         expected, _ = adam(expected_weight, FIRST, SECOND, GRADIENT, 17)
         for state, row in zip(plan_states(target), result.manifest.ranks, strict=True):
-            path = tmp_path / f"converted-{row.rank}.ssp"
+            path = tmp_path / f"converted-{row.rank}.lmp"
             with artifacts.open(row.archive) as stream:
                 path.write_bytes(stream.read())
             restored = HostRank(state)
@@ -343,7 +343,7 @@ def test_partial_conversion_preserves_base_omission_exact_sizes_and_next_update(
         assert result.manifest.info.frozen_base == source.manifest.info.frozen_base
         expected, _ = adam(WEIGHT, FIRST, SECOND, GRADIENT, 17)
         for state, row in zip(plan_states(target), result.manifest.ranks, strict=True):
-            path = tmp_path / f"partial-{row.rank}.ssp"
+            path = tmp_path / f"partial-{row.rank}.lmp"
             with artifacts.open(row.archive) as stream:
                 path.write_bytes(stream.read())
             assert path.stat().st_size == row.archive.size_bytes
@@ -488,7 +488,7 @@ def test_rng_conversion_preserves_mapped_draws_and_records_new_rank_seeds(
             for state, rank in zip(
                 plan_states(target), converted.manifest.ranks, strict=True
             ):
-                path = tmp_path / f"converted-rng-{rank.rank}.ssp"
+                path = tmp_path / f"converted-rng-{rank.rank}.lmp"
                 with artifacts.open(rank.archive) as stream:
                     path.write_bytes(stream.read())
                 metadata = load_checkpoint(HostRank(state), path, chunk_bytes=17)

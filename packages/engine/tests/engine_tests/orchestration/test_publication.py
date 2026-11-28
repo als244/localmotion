@@ -10,17 +10,17 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.orchestration.launch import publication
-from shadowspill.orchestration.launch.publication import (
+from localmotion.orchestration.launch import publication
+from localmotion.orchestration.launch.publication import (
     OutputFiles,
     OutputSpec,
     OutputWriter,
     require_output,
     write_output,
 )
-from shadowspill.orchestration.launch.staging import COPY_BYTES, FileDelivery
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.staging import COPY_BYTES, FileDelivery
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 @pytest.fixture
@@ -64,8 +64,8 @@ def test_actual_child_writes_once_then_owned_file_transfers(tmp_path, storage):
             """
 import json, sys
 from pathlib import Path
-from shadowspill.orchestration.launch.publication import OutputSpec, write_output
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.publication import OutputSpec, write_output
+from localmotion_client.protocol.requests import ArtifactRef
 spec = OutputSpec.from_dict(json.loads(sys.argv[2]))
 ref = ArtifactRef.from_dict(json.loads(sys.argv[3]))
 def write(stream):

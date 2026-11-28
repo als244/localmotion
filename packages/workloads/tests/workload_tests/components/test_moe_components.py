@@ -8,16 +8,16 @@ from dataclasses import asdict, replace
 import pytest
 import torch
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.training.components import load_registry
-from shadowspill.training.components.initialization import (
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.training.components import load_registry
+from localmotion.training.components.initialization import (
     InitializationContext,
     InitializationRuntime,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     LoRA,
@@ -28,8 +28,8 @@ from shadowspill_client import (
     Preparation,
     Weights,
 )
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_workloads.models.olmoe.config import Config as OLMoEConfig
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_workloads.models.olmoe.config import Config as OLMoEConfig
 from workload_tests.components.test_llama_component import bound, datums
 from workload_tests.models.test_qwen_moe import Qwen3MoEConfig, Qwen35MoEConfig, tiny
 from workload_tests.objectives.test_moe_objective import independent
@@ -41,7 +41,7 @@ def balancing(family, **overrides):
     config = (
         {"layer_reduction": "sum", "normalize_top_k": True} if family == "olmoe" else {}
     )
-    return Objective("shadowspill/moe_balance@1", config={**config, **overrides})
+    return Objective("localmotion/moe_balance@1", config={**config, **overrides})
 
 
 def settings(family, *, dtype="float32", lora=False):
@@ -57,7 +57,7 @@ def settings(family, *, dtype="float32", lora=False):
         )
     projection = "attn" if family == "olmoe" else "mixer"
     return Model(
-        f"shadowspill/{family}@1",
+        f"localmotion/{family}@1",
         config={"architecture": asdict(architecture)},
         precision={"compute_dtype": dtype, "lora_dtype": "float32"},
         lora=LoRA(2, targets=[f"blocks.*.{projection}.w*", "blocks.*.moe"])
@@ -68,13 +68,13 @@ def settings(family, *, dtype="float32", lora=False):
 
 
 def prepared(family, *, lora=False, dtype="float32", include_padding=False):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=settings(family, lora=lora, dtype=dtype),
         objective=Objective.sum(
             {
-                "tokens": Objective("shadowspill/cross_entropy@1"),
+                "tokens": Objective("localmotion/cross_entropy@1"),
                 "balance": balancing(family, include_padding=include_padding),
             },
             weights={"balance": 0.001},
@@ -209,9 +209,9 @@ def test_bounded_initialization_is_chunk_invariant_for_full_and_lora_state(
     ],
 )
 def test_invalid_structural_settings_fail_before_construction(configuration):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     with pytest.raises((ValueError, TypeError)):
-        registry.resolve_model("shadowspill/qwen35moe@1", config=configuration)
+        registry.resolve_model("localmotion/qwen35moe@1", config=configuration)
 
 
 @pytest.mark.parametrize(
@@ -228,9 +228,9 @@ def test_invalid_structural_settings_fail_before_construction(configuration):
     ],
 )
 def test_invalid_olmoe_settings_fail_before_construction(configuration):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     with pytest.raises((ValueError, TypeError)):
-        registry.resolve_model("shadowspill/olmoe@1", config=configuration)
+        registry.resolve_model("localmotion/olmoe@1", config=configuration)
 
 
 def test_public_moe_description_is_framework_and_implementation_free():
@@ -246,26 +246,26 @@ class Block(importlib.abc.MetaPathFinder):
         if '.implementations.' in fullname:
             raise AssertionError(fullname)
 sys.meta_path.insert(0, Block())
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill_client import (
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion_client import (
     Model, Objective, Weights, BatchConfig, Memory, Preparation,
     BuildCandidates, PlanningOptions,
 )
-registry = load_registry(['shadowspill-workloads'])
+registry = load_registry(['localmotion-workloads'])
 for family in ('qwen3moe', 'qwen35moe', 'olmoe'):
-    model = registry.resolve_model('shadowspill/'+family+'@1')
+    model = registry.resolve_model('localmotion/'+family+'@1')
     objective = Objective.sum({
-        'tokens': Objective('shadowspill/cross_entropy@1'),
-        'balance': Objective('shadowspill/moe_balance@1'),
+        'tokens': Objective('localmotion/cross_entropy@1'),
+        'balance': Objective('localmotion/moe_balance@1'),
     }, weights={'balance': .001})
     resolved = registry.resolve_objective(objective.name,
         model=model, config=objective.config, defaults=objective.defaults)
     assert resolved.component.padding_safe
     setup = resolve_training(registry,
-        model=Model('shadowspill/'+family+'@1', initialize=Weights.random(seed=0)),
+        model=Model('localmotion/'+family+'@1', initialize=Weights.random(seed=0)),
         objective=objective,
         operations={'forward_backward': ['metrics'], 'forward': ['logprobs']},
         batch=BatchConfig(limits={

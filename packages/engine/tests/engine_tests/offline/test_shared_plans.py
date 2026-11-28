@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.artifacts.tensors import shared_model_aliases
-from shadowspill.ir import AliasGroupSpec, MemoryLocation, ObjectSpec, ResidencySpec
-from shadowspill.planning.shared import _spill_bytes
+from localmotion.artifacts.tensors import shared_model_aliases
+from localmotion.ir import AliasGroupSpec, MemoryLocation, ObjectSpec, ResidencySpec
+from localmotion.planning.shared import _spill_bytes
 
 from ._example import program
 

@@ -1,4 +1,4 @@
-"""Collect the configured reusable pre-PressureFit ShadowSpillProgram corpus."""
+"""Collect the configured reusable pre-PressureFit LocalMotionProgram corpus."""
 
 from tools.planning.corpus.cli import main
 

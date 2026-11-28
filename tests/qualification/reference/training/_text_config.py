@@ -13,11 +13,11 @@ def _config(tmp_path):
         ],
         "run_dir": str(tmp_path / "run"),
         "model": {
-            "@call": "shadowspill_workloads.models.construction:build_on_meta",
+            "@call": "localmotion_workloads.models.construction:build_on_meta",
             "model": "@tests.integration._text:TinyModel",
         },
         "objective": (
-            "@shadowspill_workloads.objectives.next_token:next_token_prediction"
+            "@localmotion_workloads.objectives.next_token:next_token_prediction"
         ),
         "optimizer": "@torch.optim:AdamW",
         "optimizer_args": {"lr": 0.01},
@@ -31,7 +31,7 @@ def _config(tmp_path):
         "max_tokens_per_microbatch": 2048,
         "schedules": {
             "lr": {
-                "@call": "shadowspill_client.schedules:WarmupCosine",
+                "@call": "localmotion_client.schedules:WarmupCosine",
                 "lr": 0.01,
                 "min_lr": 0.001,
                 "warmup_steps": 2,

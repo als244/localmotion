@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from shadowspill_client import Datum
-from shadowspill_client.text import text_batch, text_datum
+from localmotion_client import Datum
+from localmotion_client.text import text_batch, text_datum
 
 
 def test_text_shift_preserves_target_mask_and_signed_weights():
@@ -47,7 +47,7 @@ def test_default_fields_remain_schema_defaults_and_explicit_datum_is_unshifted()
     ],
 )
 def test_invalid_build_candidates_fail_on_the_client(field, values):
-    from shadowspill_client.text import build_candidates
+    from localmotion_client.text import build_candidates
 
     options = {"microbatch_tokens": [8192], field: values}
     with pytest.raises(ValueError):
@@ -55,8 +55,8 @@ def test_invalid_build_candidates_fail_on_the_client(field, values):
 
 
 def test_per_microbatch_sequence_capacity_survives_portable_roundtrip():
-    from shadowspill_client import BuildCandidates
-    from shadowspill_client.text import build_candidates
+    from localmotion_client import BuildCandidates
+    from localmotion_client.text import build_candidates
 
     candidates = build_candidates(
         microbatch_tokens=[32768, 65536], max_sequences_per_microbatch=128

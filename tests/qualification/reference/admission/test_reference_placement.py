@@ -3,10 +3,10 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-from qualification.reference.python.admission import place_lifetimes as place_reference
-from shadowspill.planning.memory_search.admission.placement import (
+from localmotion.planning.memory_search.admission.placement import (
     place_lifetimes as place,
 )
+from qualification.reference.python.admission import place_lifetimes as place_reference
 
 
 @dataclass(frozen=True, slots=True)

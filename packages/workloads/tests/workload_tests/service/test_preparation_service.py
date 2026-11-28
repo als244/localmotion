@@ -31,7 +31,7 @@ def test_public_measurement_exports_all_cases_to_cpu_planning(tmp_path, reuse):
                 "guard_measurement_reuse": reuse,
                 "local_planning": reuse == "local",
                 "planner_python": os.environ.get(
-                    "SHADOWSPILL_DEMO_PLANNER_PYTHON", sys.executable
+                    "LOCALMOTION_DEMO_PLANNER_PYTHON", sys.executable
                 ),
                 "initial": {
                     name: value.detach().tolist()
@@ -64,7 +64,7 @@ def test_public_measurement_exports_all_cases_to_cpu_planning(tmp_path, reuse):
         assert receipt["local_planning"]["framework_free"]
         assert receipt["native_saved_plan_resume"]
     destination = tmp_path / "measurements.zip"
-    if host := os.environ.get("SHADOWSPILL_DEMO_CLIENT_HOST"):
+    if host := os.environ.get("LOCALMOTION_DEMO_CLIENT_HOST"):
         copied = subprocess.run(
             ["scp", f"{host}:{receipt['archive']}", str(destination)],
             capture_output=True,

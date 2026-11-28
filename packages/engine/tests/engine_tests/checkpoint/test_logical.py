@@ -11,12 +11,12 @@ from engine_tests.checkpoint.test_state import plan
 from engine_tests.execution.test_shard_initialization import fixture
 from engine_tests.offline.test_shared_plans import registered
 from engine_tests.offline.test_state_inventory import training
-from shadowspill.artifacts.state import StateId
-from shadowspill.checkpoint.mapping import LogicalSpan, intersections
-from shadowspill.checkpoint.state import PlanState
-from shadowspill.ir import TransferPhase, TransferSpec
-from shadowspill.parallelism import Parallelism, ParameterStorage, Sharded
-from shadowspill.parallelism.resolve import ParameterGeometry, resolve_parameters
+from localmotion.artifacts.state import StateId
+from localmotion.checkpoint.mapping import LogicalSpan, intersections
+from localmotion.checkpoint.state import PlanState
+from localmotion.ir import TransferPhase, TransferSpec
+from localmotion.parallelism import Parallelism, ParameterStorage, Sharded
+from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
 
 
 def model_spec(ranks, dim):

@@ -15,9 +15,9 @@ from engine_tests.training.test_worker_node import (
     configured,
     cpu_workers,
 )
-from shadowspill.orchestration.launch.file_grants import FileGrants, verify_file
-from shadowspill.training.worker.launch import start_processes
-from shadowspill_client.buffers import BufferBudget
+from localmotion.orchestration.launch.file_grants import FileGrants, verify_file
+from localmotion.training.worker.launch import start_processes
+from localmotion_client.buffers import BufferBudget
 
 
 def test_local_grants_pin_original_storage_until_last_consumer(tmp_path):

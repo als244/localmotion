@@ -13,7 +13,7 @@ from .settings import CollectionConfig, ModelSpec, ProfilingSpec
 
 @dataclass(frozen=True, slots=True)
 class ProgramRequest:
-    """One fully resolved model/geometry ShadowSpillProgram collection request."""
+    """One fully resolved model/geometry LocalMotionProgram collection request."""
 
     config_digest: str
     collection_name: str
@@ -75,13 +75,13 @@ def expand_program_requests(config: CollectionConfig) -> tuple[ProgramRequest, .
         requests.extend(group[index] for group in per_model if index < len(group))
     case_ids = tuple(request.case_id for request in requests)
     if len(case_ids) != len(set(case_ids)):
-        raise ValueError("expanded ShadowSpillProgram case identities are not unique")
+        raise ValueError("expanded LocalMotionProgram case identities are not unique")
     if (
         config.expected_programs is not None
         and len(requests) != config.expected_programs
     ):
         raise ValueError(
-            "expanded ShadowSpillProgram count does not match expected_programs: "
+            "expanded LocalMotionProgram count does not match expected_programs: "
             f"expected {config.expected_programs}, observed {len(requests)}"
         )
     if not requests:

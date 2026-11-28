@@ -19,8 +19,8 @@ class Block(importlib.abc.MetaPathFinder):
             "torch",
             "triton",
             "mlops",
-            "shadowspill",
-            "shadowspill_workloads",
+            "localmotion",
+            "localmotion_workloads",
         }:
             raise AssertionError("client imported " + fullname)
 
@@ -34,8 +34,8 @@ application = next(
 )
 sys.path.insert(0, str(application))
 from examples.train_llama3 import main  # noqa: E402
-from shadowspill_client import SSH, ServiceClient  # noqa: E402
-from shadowspill_client.protocol.requests import ArtifactRef  # noqa: E402
+from localmotion_client import SSH, ServiceClient  # noqa: E402
+from localmotion_client.protocol.requests import ArtifactRef  # noqa: E402
 
 
 def completed_run(service, directory):
@@ -52,13 +52,13 @@ def final_checkpoint(service, directory, destination):
     info = checkpoint.manifest().result().info
     assert info.completed_updates == info.metadata["next_update"] == 3
     checkpoint.download(destination).result()
-    with tarfile.open(destination / "ranks/rank-00000.ssp") as archive:
+    with tarfile.open(destination / "ranks/rank-00000.lmp") as archive:
         manifest = json.load(archive.extractfile("manifest.json"))
     return {row["name"]: row["blake3"] for row in manifest["tensors"]}
 
 
 def qualify(options):
-    os.environ["SHADOWSPILL_TOKEN"] = options["token"]
+    os.environ["LOCALMOTION_TOKEN"] = options["token"]
     connection = (
         {"ssh": SSH(options["ssh_host"], options["port"])}
         if options.get("ssh_host")
@@ -70,7 +70,7 @@ def qualify(options):
         else ["--server", connection["base_url"]]
     )
     with (
-        TemporaryDirectory(prefix="shadowspill-llama-example-") as temporary,
+        TemporaryDirectory(prefix="localmotion-llama-example-") as temporary,
         ServiceClient(**connection, token=options["token"]) as service,
     ):
         root = Path(temporary)

@@ -1,6 +1,6 @@
 #include "internal.h"
 
-#include <shadowspill/admission_replay.h>
+#include <localmotion/admission_replay.h>
 
 #include <stdatomic.h>
 #include <stdint.h>
@@ -8,22 +8,22 @@
 #include <string.h>
 
 typedef struct ReplayState {
-    ShadowSpillMemoryPool pool;
-    ShadowSpillMemoryLease *leases;
-    ShadowSpillEventLease *events;
+    LocalMotionMemoryPool pool;
+    LocalMotionMemoryLease *leases;
+    LocalMotionEventLease *events;
     uint64_t *expected_dependency_ids;
-    ShadowSpillMemoryLease **release_frontier;
-    ShadowSpillMemoryLease **blocking_order;
+    LocalMotionMemoryLease **release_frontier;
+    LocalMotionMemoryLease **blocking_order;
     uint8_t *retirement_completed_early;
     uint64_t peak_reserved_bytes;
     uint64_t peak_fragmentation_bytes;
     uint64_t digest;
 } ReplayState;
 
-struct ShadowSpillAdmissionReplayWorkspace {
+struct LocalMotionAdmissionReplayWorkspace {
     ReplayState state;
-    ShadowSpillRange *range_nodes;
-    ShadowSpillRange *release_range_nodes;
+    LocalMotionRange *range_nodes;
+    LocalMotionRange *release_range_nodes;
     uint64_t range_node_capacity;
     uint64_t release_range_node_capacity;
     uint64_t lease_capacity;
@@ -40,27 +40,27 @@ static uint64_t digest_u64(uint64_t digest, uint64_t value) {
     return digest;
 }
 
-static ShadowSpillMemoryPlacement replay_placement(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionMemoryPlacement replay_placement(
+    const LocalMotionAdmissionReplayProgram *program,
     uint64_t bytes
 ) {
     return program->large_request_threshold_bytes != 0U &&
             bytes >= program->large_request_threshold_bytes
-        ? SHADOWSPILL_MEMORY_BEST_FIT_HIGH
-        : SHADOWSPILL_MEMORY_BEST_FIT_LOW;
+        ? LOCALMOTION_MEMORY_BEST_FIT_HIGH
+        : LOCALMOTION_MEMORY_BEST_FIT_LOW;
 }
 
-static void initialize_result(ShadowSpillAdmissionReplayResult *result) {
-    ShadowSpillAdmissionReplayDecision *decisions = result->decisions;
+static void initialize_result(LocalMotionAdmissionReplayResult *result) {
+    LocalMotionAdmissionReplayDecision *decisions = result->decisions;
     const uint64_t decision_capacity = result->decision_capacity;
-    ShadowSpillAdmissionReuseDependency *dependencies = result->dependencies;
+    LocalMotionAdmissionReuseDependency *dependencies = result->dependencies;
     const uint64_t dependency_capacity = result->dependency_capacity;
-    ShadowSpillAdmissionReplayLiveLease *live_leases = result->live_leases;
+    LocalMotionAdmissionReplayLiveLease *live_leases = result->live_leases;
     const uint64_t live_lease_capacity = result->live_lease_capacity;
-    *result = (ShadowSpillAdmissionReplayResult){
-        .status = SHADOWSPILL_STATUS_INVALID_ARGUMENT,
-        .error_operation_index = SHADOWSPILL_ADMISSION_REPLAY_NO_ID,
-        .error_lease_id = SHADOWSPILL_ADMISSION_REPLAY_NO_ID,
+    *result = (LocalMotionAdmissionReplayResult){
+        .status = LOCALMOTION_STATUS_INVALID_ARGUMENT,
+        .error_operation_index = LOCALMOTION_ADMISSION_REPLAY_NO_ID,
+        .error_lease_id = LOCALMOTION_ADMISSION_REPLAY_NO_ID,
         .decisions = decisions,
         .decision_capacity = decision_capacity,
         .dependencies = dependencies,
@@ -71,8 +71,8 @@ static void initialize_result(ShadowSpillAdmissionReplayResult *result) {
 }
 
 static int reset_state(
-    const ShadowSpillAdmissionReplayProgram *program,
-    ShadowSpillAdmissionReplayWorkspace *workspace
+    const LocalMotionAdmissionReplayProgram *program,
+    LocalMotionAdmissionReplayWorkspace *workspace
 ) {
     ReplayState *state = &workspace->state;
     if (program->lease_count > workspace->lease_capacity ||
@@ -101,7 +101,7 @@ static int reset_state(
         (size_t)workspace->lease_capacity *
             sizeof(*state->retirement_completed_early)
     );
-    if (shadowspill_range_initialize_with_nodes(
+    if (localmotion_range_initialize_with_nodes(
             &state->pool.ranges,
             program->capacity_bytes,
             workspace->range_nodes,
@@ -112,9 +112,9 @@ static int reset_state(
     state->pool.range_leases = NULL;
     /* A replay pool never acquires or releases memory: it is offsets only, to
        run the range policy without touching a device. */
-    state->pool.memory = (ShadowSpillPoolMemoryDescription){0};
+    state->pool.memory = (LocalMotionPoolMemoryDescription){0};
     state->pool.memory_state = NULL;
-    state->pool.kind = SHADOWSPILL_POOL_DEVICE;
+    state->pool.kind = LOCALMOTION_POOL_DEVICE;
     state->pool.base = NULL;
     state->pool.pool_id = 0U;
     state->pool.minimum_alignment = program->minimum_alignment;
@@ -137,7 +137,7 @@ static int reset_state(
         state->leases[index].generation = index + 1U;
         atomic_init(&state->leases[index].references, 1U);
         state->expected_dependency_ids[index] =
-            SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+            LOCALMOTION_ADMISSION_REPLAY_NO_ID;
     }
     for (uint64_t index = 0U; index < program->dependency_count; ++index) {
         state->events[index].generation = index + 1U;
@@ -151,11 +151,11 @@ static int reset_state(
 }
 
 static int valid_program(
-    const ShadowSpillAdmissionReplayProgram *program,
-    const ShadowSpillAdmissionReplayResult *result
+    const LocalMotionAdmissionReplayProgram *program,
+    const LocalMotionAdmissionReplayResult *result
 ) {
     return program != NULL && result != NULL &&
-        program->abi_version == SHADOWSPILL_ABI_VERSION &&
+        program->abi_version == LOCALMOTION_ABI_VERSION &&
         program->minimum_alignment != 0U &&
         (program->operation_count == 0U || program->operations != NULL) &&
         result->decision_capacity >= program->operation_count &&
@@ -164,12 +164,12 @@ static int valid_program(
         (result->live_lease_capacity == 0U || result->live_leases != NULL);
 }
 
-static ShadowSpillEventLease *dependency_event(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionEventLease *dependency_event(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
     uint64_t dependency_id
 ) {
-    return dependency_id == SHADOWSPILL_ADMISSION_REPLAY_NO_ID
+    return dependency_id == LOCALMOTION_ADMISSION_REPLAY_NO_ID
         ? NULL
         : dependency_id < program->dependency_count
             ? &state->events[dependency_id]
@@ -177,34 +177,34 @@ static ShadowSpillEventLease *dependency_event(
 }
 
 static uint64_t event_id(
-    const ShadowSpillAdmissionReplayProgram *program,
+    const LocalMotionAdmissionReplayProgram *program,
     const ReplayState *state,
-    const ShadowSpillEventLease *event
+    const LocalMotionEventLease *event
 ) {
     if (event == NULL || state->events == NULL ||
         event < state->events || event >= state->events + program->dependency_count) {
-        return SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+        return LOCALMOTION_ADMISSION_REPLAY_NO_ID;
     }
     return (uint64_t)(event - state->events);
 }
 
 static uint64_t lease_id(
-    const ShadowSpillAdmissionReplayProgram *program,
+    const LocalMotionAdmissionReplayProgram *program,
     const ReplayState *state,
-    const ShadowSpillMemoryLease *lease
+    const LocalMotionMemoryLease *lease
 ) {
     if (lease == NULL || state->leases == NULL || lease < state->leases ||
         lease >= state->leases + program->lease_count) {
-        return SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+        return LOCALMOTION_ADMISSION_REPLAY_NO_ID;
     }
     return (uint64_t)(lease - state->leases);
 }
 
 static int lease_offset_compare(const void *left_value, const void *right_value) {
-    const ShadowSpillMemoryLease *left =
-        *(ShadowSpillMemoryLease *const *)left_value;
-    const ShadowSpillMemoryLease *right =
-        *(ShadowSpillMemoryLease *const *)right_value;
+    const LocalMotionMemoryLease *left =
+        *(LocalMotionMemoryLease *const *)left_value;
+    const LocalMotionMemoryLease *right =
+        *(LocalMotionMemoryLease *const *)right_value;
     if (left->offset != right->offset) {
         return left->offset < right->offset ? -1 : 1;
     }
@@ -215,12 +215,12 @@ static int lease_offset_compare(const void *left_value, const void *right_value)
 }
 
 static int collect_failure_live_leases(
-    const ShadowSpillAdmissionReplayProgram *program,
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
-    ShadowSpillAdmissionReplayResult *result
+    LocalMotionAdmissionReplayResult *result
 ) {
     uint64_t lease_count = 0U;
-    for (ShadowSpillMemoryLease *lease = state->pool.range_leases;
+    for (LocalMotionMemoryLease *lease = state->pool.range_leases;
          lease != NULL; lease = lease->pool_next) {
         state->blocking_order[lease_count++] = lease;
     }
@@ -238,8 +238,8 @@ static int collect_failure_live_leases(
         return -1;
     }
     for (uint64_t index = 0U; index < lease_count; ++index) {
-        const ShadowSpillMemoryLease *lease = state->blocking_order[index];
-        result->live_leases[index] = (ShadowSpillAdmissionReplayLiveLease){
+        const LocalMotionMemoryLease *lease = state->blocking_order[index];
+        result->live_leases[index] = (LocalMotionAdmissionReplayLiveLease){
             .lease_id = lease_id(program, state, lease),
             .offset = lease->offset,
             .requested_bytes = lease->requested_bytes,
@@ -251,10 +251,10 @@ static int collect_failure_live_leases(
 }
 
 static void update_peaks(ReplayState *state) {
-    const uint64_t free_bytes = shadowspill_memory_pool_free_bytes_locked(
+    const uint64_t free_bytes = localmotion_memory_pool_free_bytes_locked(
         &state->pool
     );
-    const uint64_t largest = shadowspill_memory_pool_largest_free_locked(
+    const uint64_t largest = localmotion_memory_pool_largest_free_locked(
         &state->pool
     );
     const uint64_t fragmentation = free_bytes - largest;
@@ -267,7 +267,7 @@ static void update_peaks(ReplayState *state) {
 }
 
 static int append_dependency(
-    ShadowSpillAdmissionReplayResult *result,
+    LocalMotionAdmissionReplayResult *result,
     uint64_t predecessor,
     uint64_t successor,
     uint64_t dependency,
@@ -277,7 +277,7 @@ static int append_dependency(
         return -1;
     }
     result->dependencies[result->dependency_result_count++] =
-        (ShadowSpillAdmissionReuseDependency){
+        (LocalMotionAdmissionReuseDependency){
             .predecessor_lease_id = predecessor,
             .successor_lease_id = successor,
             .dependency_id = dependency,
@@ -286,11 +286,11 @@ static int append_dependency(
     return 0;
 }
 
-static ShadowSpillEventLease *publish_retirement_dependency(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionEventLease *publish_retirement_dependency(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
     uint64_t predecessor,
-    ShadowSpillMemoryLease *lease
+    LocalMotionMemoryLease *lease
 ) {
     if (lease->causal_event != NULL) {
         return lease->causal_event;
@@ -300,31 +300,31 @@ static ShadowSpillEventLease *publish_retirement_dependency(
         return NULL;
     }
     const uint64_t expected = state->expected_dependency_ids[predecessor];
-    ShadowSpillEventLease *event = dependency_event(
+    LocalMotionEventLease *event = dependency_event(
         program, state, expected
     );
     if (event == NULL ||
-        shadowspill_memory_pool_publish_retirement_dependency_locked(
+        localmotion_memory_pool_publish_retirement_dependency_locked(
             lease, event
         ) != 0) {
         return NULL;
     }
     state->expected_dependency_ids[predecessor] =
-        SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+        LOCALMOTION_ADMISSION_REPLAY_NO_ID;
     return event;
 }
 
 static int reserve_after_release_frontier(
-    const ShadowSpillAdmissionReplayProgram *program,
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
-    ShadowSpillAdmissionReplayResult *result,
+    LocalMotionAdmissionReplayResult *result,
     uint64_t operation_index,
-    ShadowSpillMemoryLease *successor,
+    LocalMotionMemoryLease *successor,
     uint64_t bytes,
     uint64_t alignment
 ) {
     uint64_t frontier_count = 0U;
-    const int found = shadowspill_memory_pool_find_release_frontier_locked(
+    const int found = localmotion_memory_pool_find_release_frontier_locked(
         &state->pool,
         bytes,
         alignment,
@@ -336,17 +336,17 @@ static int reserve_after_release_frontier(
         return found < 0 ? -1 : 1;
     }
     for (uint64_t index = 0U; index < frontier_count; ++index) {
-        ShadowSpillMemoryLease *predecessor_lease =
+        LocalMotionMemoryLease *predecessor_lease =
             state->release_frontier[index];
         const uint64_t predecessor = lease_id(
             program, state, predecessor_lease
         );
-        ShadowSpillEventLease *event = publish_retirement_dependency(
+        LocalMotionEventLease *event = publish_retirement_dependency(
             program, state, predecessor, predecessor_lease
         );
         const uint64_t dependency = event_id(program, state, event);
-        if (predecessor == SHADOWSPILL_ADMISSION_REPLAY_NO_ID ||
-            dependency == SHADOWSPILL_ADMISSION_REPLAY_NO_ID ||
+        if (predecessor == LOCALMOTION_ADMISSION_REPLAY_NO_ID ||
+            dependency == LOCALMOTION_ADMISSION_REPLAY_NO_ID ||
             append_dependency(
                 result,
                 predecessor,
@@ -359,14 +359,14 @@ static int reserve_after_release_frontier(
         atomic_store_explicit(
             &event->backend_complete, 1U, memory_order_release
         );
-        if (shadowspill_memory_pool_release_lease_locked(
+        if (localmotion_memory_pool_release_lease_locked(
                 predecessor_lease
             ) != 0) {
             return -1;
         }
         state->retirement_completed_early[predecessor] = 1U;
     }
-    return shadowspill_memory_pool_reserve_lease_locked(
+    return localmotion_memory_pool_reserve_lease_locked(
         &state->pool,
         successor,
         bytes,
@@ -376,20 +376,20 @@ static int reserve_after_release_frontier(
 }
 
 /* Reserve a range for a lease, or wait behind the release frontier. */
-static ShadowSpillStatus replay_acquire(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionStatus replay_acquire(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
-    ShadowSpillAdmissionReplayResult *result,
+    LocalMotionAdmissionReplayResult *result,
     uint64_t operation_index,
-    ShadowSpillMemoryLease *lease,
+    LocalMotionMemoryLease *lease,
     int *status
 ) {
-    const ShadowSpillAdmissionReplayOperation *operation =
+    const LocalMotionAdmissionReplayOperation *operation =
         &program->operations[operation_index];
         if (operation->bytes == 0U || operation->alignment == 0U) {
-            return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+            return LOCALMOTION_STATUS_INVALID_OPERATIONS;
         }
-        *status = shadowspill_memory_pool_reserve_lease_locked(
+        *status = localmotion_memory_pool_reserve_lease_locked(
             &state->pool,
             lease,
             operation->bytes,
@@ -407,80 +407,80 @@ static ShadowSpillStatus replay_acquire(
                 operation->alignment
             );
         }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /* Start retiring a lease, on an event or on one it is promised. */
-static ShadowSpillStatus replay_begin_retirement(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionStatus replay_begin_retirement(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
     uint64_t operation_index,
-    ShadowSpillMemoryLease *lease,
+    LocalMotionMemoryLease *lease,
     int *status
 ) {
-    const ShadowSpillAdmissionReplayOperation *operation =
+    const LocalMotionAdmissionReplayOperation *operation =
         &program->operations[operation_index];
-        ShadowSpillEventLease *event = dependency_event(
+        LocalMotionEventLease *event = dependency_event(
             program, state, operation->dependency_id
         );
         if (event == NULL) {
-            return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+            return LOCALMOTION_STATUS_INVALID_OPERATIONS;
         }
         if (operation->dependency_expected != 0U) {
             state->expected_dependency_ids[operation->lease_id] =
                 operation->dependency_id;
             event = NULL;
         }
-        *status = shadowspill_memory_pool_begin_retirement_locked(
+        *status = localmotion_memory_pool_begin_retirement_locked(
             lease, event, operation->dependency_expected != 0U
         );
 
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /* Give a retiring lease the event it was promised. */
-static ShadowSpillStatus replay_publish_dependency(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionStatus replay_publish_dependency(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
     uint64_t operation_index,
-    ShadowSpillMemoryLease *lease,
+    LocalMotionMemoryLease *lease,
     int *status
 ) {
-    const ShadowSpillAdmissionReplayOperation *operation =
+    const LocalMotionAdmissionReplayOperation *operation =
         &program->operations[operation_index];
-        ShadowSpillEventLease *event = dependency_event(
+        LocalMotionEventLease *event = dependency_event(
             program, state, operation->dependency_id
         );
         if (event == NULL) {
-            return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+            return LOCALMOTION_STATUS_INVALID_OPERATIONS;
         }
-        *status = shadowspill_memory_pool_publish_retirement_dependency_locked(
+        *status = localmotion_memory_pool_publish_retirement_dependency_locked(
             lease, event
         );
         if (*status == 0) {
             state->expected_dependency_ids[operation->lease_id] =
-                SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+                LOCALMOTION_ADMISSION_REPLAY_NO_ID;
         }
 
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /* Promise a successor the range a retiring lease still holds. */
-static ShadowSpillStatus replay_reserve(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionStatus replay_reserve(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
-    ShadowSpillAdmissionReplayResult *result,
+    LocalMotionAdmissionReplayResult *result,
     uint64_t operation_index,
-    ShadowSpillMemoryLease *lease,
+    LocalMotionMemoryLease *lease,
     uint64_t *predecessor,
     int *status
 ) {
-    const ShadowSpillAdmissionReplayOperation *operation =
+    const LocalMotionAdmissionReplayOperation *operation =
         &program->operations[operation_index];
         if (operation->bytes == 0U || operation->alignment == 0U) {
-            return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+            return LOCALMOTION_STATUS_INVALID_OPERATIONS;
         }
-        *status = shadowspill_memory_pool_reserve_lease_locked(
+        *status = localmotion_memory_pool_reserve_lease_locked(
             &state->pool,
             lease,
             operation->bytes,
@@ -488,7 +488,7 @@ static ShadowSpillStatus replay_reserve(
             replay_placement(program, operation->bytes)
         );
         if (*status == 1) {
-            *status = shadowspill_memory_pool_reserve_causal_successor_locked(
+            *status = localmotion_memory_pool_reserve_causal_successor_locked(
                 &state->pool,
                 lease,
                 operation->bytes,
@@ -507,50 +507,50 @@ static ShadowSpillStatus replay_reserve(
             );
         }
         if (*status == 0 &&
-            lease->state != SHADOWSPILL_LEASE_SUCCESSOR_RESERVED) {
-            *status = shadowspill_memory_pool_mark_reserved_locked(lease);
+            lease->state != LOCALMOTION_LEASE_SUCCESSOR_RESERVED) {
+            *status = localmotion_memory_pool_mark_reserved_locked(lease);
         }
         *predecessor = lease_id(
             program, state, lease->causal_predecessor
         );
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /* Take up a range a predecessor reserved for this lease. */
-static ShadowSpillStatus replay_acquire_reserved(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionStatus replay_acquire_reserved(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
-    ShadowSpillAdmissionReplayResult *result,
+    LocalMotionAdmissionReplayResult *result,
     uint64_t operation_index,
-    ShadowSpillMemoryLease *lease,
+    LocalMotionMemoryLease *lease,
     uint64_t *predecessor,
     uint64_t *dependency,
     int *status
 ) {
-    const ShadowSpillAdmissionReplayOperation *operation =
+    const LocalMotionAdmissionReplayOperation *operation =
         &program->operations[operation_index];
-        ShadowSpillMemoryLease *predecessor_lease =
+        LocalMotionMemoryLease *predecessor_lease =
             lease->causal_predecessor;
         *predecessor = lease_id(program, state, predecessor_lease);
-        if (*predecessor != SHADOWSPILL_ADMISSION_REPLAY_NO_ID &&
+        if (*predecessor != LOCALMOTION_ADMISSION_REPLAY_NO_ID &&
             predecessor_lease->causal_event == NULL &&
             predecessor_lease->causal_dependency_expected != 0U) {
             const uint64_t expected =
                 state->expected_dependency_ids[*predecessor];
-            ShadowSpillEventLease *event = dependency_event(
+            LocalMotionEventLease *event = dependency_event(
                 program, state, expected
             );
             if (event == NULL ||
-                shadowspill_memory_pool_publish_retirement_dependency_locked(
+                localmotion_memory_pool_publish_retirement_dependency_locked(
                     predecessor_lease, event
                 ) != 0) {
-                return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+                return LOCALMOTION_STATUS_INVALID_OPERATIONS;
             }
             state->expected_dependency_ids[*predecessor] =
-                SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+                LOCALMOTION_ADMISSION_REPLAY_NO_ID;
         }
-        ShadowSpillEventLease *event = NULL;
-        *status = shadowspill_memory_pool_acquire_reserved_lease_locked(
+        LocalMotionEventLease *event = NULL;
+        *status = localmotion_memory_pool_acquire_reserved_lease_locked(
             lease, &event
         );
         *dependency = event_id(program, state, event);
@@ -565,31 +565,31 @@ static ShadowSpillStatus replay_acquire_reserved(
                 (void)atomic_fetch_sub_explicit(
                     &event->references, 1U, memory_order_release
                 );
-                return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+                return LOCALMOTION_STATUS_INTERNAL_FAILURE;
             }
             (void)atomic_fetch_sub_explicit(
                 &event->references, 1U, memory_order_release
             );
         }
 
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /* Finish a retirement, and give the range back. */
-static ShadowSpillStatus replay_complete_retirement(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionStatus replay_complete_retirement(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
     uint64_t operation_index,
-    ShadowSpillMemoryLease *lease,
+    LocalMotionMemoryLease *lease,
     int *status
 ) {
-    const ShadowSpillAdmissionReplayOperation *operation =
+    const LocalMotionAdmissionReplayOperation *operation =
         &program->operations[operation_index];
-        ShadowSpillEventLease *event = dependency_event(
+        LocalMotionEventLease *event = dependency_event(
             program, state, operation->dependency_id
         );
         if (event == NULL) {
-            return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+            return LOCALMOTION_STATUS_INVALID_OPERATIONS;
         }
         atomic_store_explicit(
             &event->backend_complete, 1U, memory_order_release
@@ -598,45 +598,45 @@ static ShadowSpillStatus replay_complete_retirement(
             state->retirement_completed_early[operation->lease_id] = 0U;
             *status = 0;
         } else {
-            *status = shadowspill_memory_pool_release_lease_locked(lease);
+            *status = localmotion_memory_pool_release_lease_locked(lease);
         }
 
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
 /* Give a lease's range back with nothing waiting on it. */
-static ShadowSpillStatus replay_release(
-    ShadowSpillMemoryLease *lease,
+static LocalMotionStatus replay_release(
+    LocalMotionMemoryLease *lease,
     int *status
 ) {
-        *status = shadowspill_memory_pool_release_lease_locked(lease);
-    return SHADOWSPILL_STATUS_OK;
+        *status = localmotion_memory_pool_release_lease_locked(lease);
+    return LOCALMOTION_STATUS_OK;
 }
 
-static ShadowSpillStatus apply_operation(
-    const ShadowSpillAdmissionReplayProgram *program,
+static LocalMotionStatus apply_operation(
+    const LocalMotionAdmissionReplayProgram *program,
     ReplayState *state,
-    ShadowSpillAdmissionReplayResult *result,
+    LocalMotionAdmissionReplayResult *result,
     uint64_t operation_index
 ) {
-    const ShadowSpillAdmissionReplayOperation *operation =
+    const LocalMotionAdmissionReplayOperation *operation =
         &program->operations[operation_index];
     if (operation->lease_id >= program->lease_count ||
         (operation_index != 0U && operation->sequence <
             program->operations[operation_index - 1U].sequence)) {
-        return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+        return LOCALMOTION_STATUS_INVALID_OPERATIONS;
     }
-    ShadowSpillMemoryLease *lease = &state->leases[operation->lease_id];
+    LocalMotionMemoryLease *lease = &state->leases[operation->lease_id];
     const uint64_t allocated_before = state->pool.ranges.allocated;
     const uint64_t prior_offset = lease->offset;
     const uint64_t prior_requested_bytes = lease->requested_bytes;
     const uint64_t prior_charged_bytes = lease->charged_bytes;
-    uint64_t predecessor = SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
-    uint64_t dependency = SHADOWSPILL_ADMISSION_REPLAY_NO_ID;
+    uint64_t predecessor = LOCALMOTION_ADMISSION_REPLAY_NO_ID;
+    uint64_t dependency = LOCALMOTION_ADMISSION_REPLAY_NO_ID;
     int status = -1;
-    ShadowSpillStatus replayed = SHADOWSPILL_STATUS_OK;
-    switch ((ShadowSpillAdmissionReplayOperationKind)operation->kind) {
-        case SHADOWSPILL_ADMISSION_REPLAY_ACQUIRE:
+    LocalMotionStatus replayed = LOCALMOTION_STATUS_OK;
+    switch ((LocalMotionAdmissionReplayOperationKind)operation->kind) {
+        case LOCALMOTION_ADMISSION_REPLAY_ACQUIRE:
             replayed = replay_acquire(
                 program,
                 state,
@@ -646,7 +646,7 @@ static ShadowSpillStatus apply_operation(
                 &status
             );
             break;
-        case SHADOWSPILL_ADMISSION_REPLAY_BEGIN_RETIREMENT:
+        case LOCALMOTION_ADMISSION_REPLAY_BEGIN_RETIREMENT:
             replayed = replay_begin_retirement(
                 program,
                 state,
@@ -655,7 +655,7 @@ static ShadowSpillStatus apply_operation(
                 &status
             );
             break;
-        case SHADOWSPILL_ADMISSION_REPLAY_PUBLISH_DEPENDENCY:
+        case LOCALMOTION_ADMISSION_REPLAY_PUBLISH_DEPENDENCY:
             replayed = replay_publish_dependency(
                 program,
                 state,
@@ -664,7 +664,7 @@ static ShadowSpillStatus apply_operation(
                 &status
             );
             break;
-        case SHADOWSPILL_ADMISSION_REPLAY_RESERVE:
+        case LOCALMOTION_ADMISSION_REPLAY_RESERVE:
             replayed = replay_reserve(
                 program,
                 state,
@@ -675,7 +675,7 @@ static ShadowSpillStatus apply_operation(
                 &status
             );
             break;
-        case SHADOWSPILL_ADMISSION_REPLAY_ACQUIRE_RESERVED:
+        case LOCALMOTION_ADMISSION_REPLAY_ACQUIRE_RESERVED:
             replayed = replay_acquire_reserved(
                 program,
                 state,
@@ -687,7 +687,7 @@ static ShadowSpillStatus apply_operation(
                 &status
             );
             break;
-        case SHADOWSPILL_ADMISSION_REPLAY_COMPLETE_RETIREMENT:
+        case LOCALMOTION_ADMISSION_REPLAY_COMPLETE_RETIREMENT:
             replayed = replay_complete_retirement(
                 program,
                 state,
@@ -696,33 +696,33 @@ static ShadowSpillStatus apply_operation(
                 &status
             );
             break;
-        case SHADOWSPILL_ADMISSION_REPLAY_RELEASE:
+        case LOCALMOTION_ADMISSION_REPLAY_RELEASE:
             replayed = replay_release(
                 lease,
                 &status
             );
             break;
         default:
-            return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+            return LOCALMOTION_STATUS_INVALID_OPERATIONS;
     }
-    if (replayed != SHADOWSPILL_STATUS_OK) {
+    if (replayed != LOCALMOTION_STATUS_OK) {
         return replayed;
     }
     if (status == 1) {
-        return SHADOWSPILL_STATUS_REPLAY_INFEASIBLE;
+        return LOCALMOTION_STATUS_REPLAY_INFEASIBLE;
     }
     if (status != 0) {
-        return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+        return LOCALMOTION_STATUS_INVALID_OPERATIONS;
     }
     const uint64_t allocated_after = state->pool.ranges.allocated;
     const int64_t delta = allocated_after >= allocated_before
         ? (int64_t)(allocated_after - allocated_before)
         : -(int64_t)(allocated_before - allocated_after);
     const int lease_still_described = lease->pool != NULL ||
-        lease->state == SHADOWSPILL_LEASE_PREDECESSOR_TRANSFERRED;
-    ShadowSpillAdmissionReplayDecision *decision =
+        lease->state == LOCALMOTION_LEASE_PREDECESSOR_TRANSFERRED;
+    LocalMotionAdmissionReplayDecision *decision =
         &result->decisions[result->decision_count++];
-    *decision = (ShadowSpillAdmissionReplayDecision){
+    *decision = (LocalMotionAdmissionReplayDecision){
         .operation_index = operation_index,
         .sequence = operation->sequence,
         .lease_id = operation->lease_id,
@@ -746,23 +746,23 @@ static ShadowSpillStatus apply_operation(
     state->digest = digest_u64(state->digest, (uint64_t)delta);
     state->digest = digest_u64(state->digest, decision->resulting_state);
     update_peaks(state);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_admission_replay_workspace_create(
+LocalMotionStatus localmotion_admission_replay_workspace_create(
     uint64_t lease_capacity,
     uint64_t dependency_capacity,
-    ShadowSpillAdmissionReplayWorkspace **workspace
+    LocalMotionAdmissionReplayWorkspace **workspace
 ) {
     if (workspace == NULL || lease_capacity > SIZE_MAX ||
         dependency_capacity > SIZE_MAX ||
         lease_capacity > (UINT64_MAX - 2U) / 2U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     *workspace = NULL;
-    ShadowSpillAdmissionReplayWorkspace *created = calloc(1U, sizeof(*created));
+    LocalMotionAdmissionReplayWorkspace *created = calloc(1U, sizeof(*created));
     if (created == NULL) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     created->lease_capacity = lease_capacity;
     created->dependency_capacity = dependency_capacity;
@@ -807,19 +807,19 @@ ShadowSpillStatus shadowspill_admission_replay_workspace_create(
         created->state.retirement_completed_early == NULL ||
         created->range_nodes == NULL || created->release_range_nodes == NULL ||
         pthread_mutex_init(&created->state.pool.lock, NULL) != 0) {
-        shadowspill_admission_replay_workspace_destroy(created);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        localmotion_admission_replay_workspace_destroy(created);
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     created->synchronization_initialized = 1U;
     atomic_init(&created->state.pool.foreground_waiters, 0U);
     atomic_init(&created->state.pool.reservation_waiters, 0U);
     atomic_init(&created->state.pool.capacity_epoch, 0U);
     *workspace = created;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-void shadowspill_admission_replay_workspace_destroy(
-    ShadowSpillAdmissionReplayWorkspace *workspace
+void localmotion_admission_replay_workspace_destroy(
+    LocalMotionAdmissionReplayWorkspace *workspace
 ) {
     if (workspace == NULL) {
         return;
@@ -838,42 +838,42 @@ void shadowspill_admission_replay_workspace_destroy(
     free(workspace);
 }
 
-ShadowSpillStatus shadowspill_admission_replay_run_reusing(
-    const ShadowSpillAdmissionReplayProgram *program,
-    ShadowSpillAdmissionReplayResult *result,
-    ShadowSpillAdmissionReplayWorkspace *workspace
+LocalMotionStatus localmotion_admission_replay_run_reusing(
+    const LocalMotionAdmissionReplayProgram *program,
+    LocalMotionAdmissionReplayResult *result,
+    LocalMotionAdmissionReplayWorkspace *workspace
 ) {
     if (result == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     initialize_result(result);
     if (!valid_program(program, result) || workspace == NULL ||
         program->lease_count > workspace->lease_capacity ||
         program->dependency_count > workspace->dependency_capacity) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (reset_state(program, workspace) != 0) {
-        result->status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        result->status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
     ReplayState *state = &workspace->state;
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_OK;
+    LocalMotionStatus status = LOCALMOTION_STATUS_OK;
     for (uint64_t index = 0U; index < program->operation_count; ++index) {
         status = apply_operation(program, state, result, index);
-        if (status != SHADOWSPILL_STATUS_OK) {
-            const ShadowSpillAdmissionReplayOperation *operation =
+        if (status != LOCALMOTION_STATUS_OK) {
+            const LocalMotionAdmissionReplayOperation *operation =
                 &program->operations[index];
             result->error_operation_index = index;
             result->error_lease_id = operation->lease_id;
             result->error_requested_bytes = operation->bytes;
-            result->error_free_bytes = shadowspill_memory_pool_free_bytes_locked(
+            result->error_free_bytes = localmotion_memory_pool_free_bytes_locked(
                 &state->pool
             );
             result->error_largest_free_range_bytes =
-                shadowspill_memory_pool_largest_free_locked(&state->pool);
-            if (status == SHADOWSPILL_STATUS_REPLAY_INFEASIBLE &&
+                localmotion_memory_pool_largest_free_locked(&state->pool);
+            if (status == LOCALMOTION_STATUS_REPLAY_INFEASIBLE &&
                 collect_failure_live_leases(program, state, result) != 0) {
-                status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+                status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
             }
             break;
         }
@@ -885,36 +885,36 @@ ShadowSpillStatus shadowspill_admission_replay_run_reusing(
     result->final_allocated_bytes = state->pool.ranges.allocated;
     result->final_reserved_bytes = state->pool.reserved_bytes;
     result->final_largest_free_range_bytes =
-        shadowspill_memory_pool_largest_free_locked(&state->pool);
+        localmotion_memory_pool_largest_free_locked(&state->pool);
     result->decision_digest = state->digest;
     return status;
 }
 
-ShadowSpillStatus shadowspill_admission_replay_run(
-    const ShadowSpillAdmissionReplayProgram *program,
-    ShadowSpillAdmissionReplayResult *result
+LocalMotionStatus localmotion_admission_replay_run(
+    const LocalMotionAdmissionReplayProgram *program,
+    LocalMotionAdmissionReplayResult *result
 ) {
     if (result == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     initialize_result(result);
     if (!valid_program(program, result)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillAdmissionReplayWorkspace *workspace = NULL;
-    ShadowSpillStatus status =
-        shadowspill_admission_replay_workspace_create(
+    LocalMotionAdmissionReplayWorkspace *workspace = NULL;
+    LocalMotionStatus status =
+        localmotion_admission_replay_workspace_create(
             program->lease_count,
             program->dependency_count,
             &workspace
         );
-    if (status == SHADOWSPILL_STATUS_OK) {
-        status = shadowspill_admission_replay_run_reusing(
+    if (status == LOCALMOTION_STATUS_OK) {
+        status = localmotion_admission_replay_run_reusing(
             program, result, workspace
         );
     } else {
         result->status = (uint32_t)status;
     }
-    shadowspill_admission_replay_workspace_destroy(workspace);
+    localmotion_admission_replay_workspace_destroy(workspace);
     return status;
 }

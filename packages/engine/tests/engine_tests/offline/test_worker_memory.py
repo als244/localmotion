@@ -4,13 +4,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.communication import CommunicationInfo
-from shadowspill.planning.worker_memory import (
+from localmotion.communication import CommunicationInfo
+from localmotion.planning.worker_memory import (
     communicator_reservation,
     external_baseline,
     shared_fixed_overhead,
 )
-from shadowspill.resources import Resource
+from localmotion.resources import Resource
 
 
 def plan(

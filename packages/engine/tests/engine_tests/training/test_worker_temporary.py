@@ -10,14 +10,14 @@ import pytest
 
 from engine_tests.offline.test_shared_plans import registered
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.training.components import InitializationRuntime, ModelInitialization
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.worker.initialization import (
+from localmotion.training.components import InitializationRuntime, ModelInitialization
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.worker.initialization import (
     open_initialization,
     prepare_temporary_initialization,
     restore_staging,
 )
-from shadowspill_client import Weights
+from localmotion_client import Weights
 
 
 def prepared(*, hook=True, persistent_alias=False):
@@ -84,7 +84,7 @@ def test_temporary_description_resolves_one_shared_tied_buffer_and_counts_stagin
 
     import torch
 
-    from shadowspill.artifacts.tensors import TensorChunk
+    from localmotion.artifacts.tensors import TensorChunk
 
     runtime = InitializationRuntime(
         tmp_path, lambda _: pytest.fail("weight source opened")
@@ -107,11 +107,11 @@ def test_temporary_preflight_needs_no_framework_or_catalog_imports():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
-        if name.split('.')[0] in {'torch', 'triton', 'shadowspill_workloads'}:
+        if name.split('.')[0] in {'torch', 'triton', 'localmotion_workloads'}:
             raise AssertionError('unexpected framework import: ' + name)
 sys.meta_path.insert(0, Block())
 from engine_tests.training.test_worker_temporary import prepared
-from shadowspill.training.worker.initialization import prepare_temporary_initialization
+from localmotion.training.worker.initialization import prepare_temporary_initialization
 initial = prepare_temporary_initialization(prepared(), 0)
 assert initial.context.temporary == ('linear.weight',)
 assert initial.description.disk_bytes == 0

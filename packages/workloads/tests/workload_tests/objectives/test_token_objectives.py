@@ -7,7 +7,7 @@ import pytest
 import torch
 from mlops.objectives import clipped_policy, cross_entropy
 
-from shadowspill.pytorch.capture.objective import capture_training_objective
+from localmotion.pytorch.capture.objective import capture_training_objective
 
 
 def oracle(current, valid, weights, old, advantages, clip, reference=None, beta=0.0):

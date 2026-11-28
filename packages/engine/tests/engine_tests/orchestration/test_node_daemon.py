@@ -6,14 +6,14 @@ from uuid import uuid4
 
 import pytest
 
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
 )
-from shadowspill.orchestration.nodes.daemon import DaemonAssignments
-from shadowspill.orchestration.nodes.ownership import NodeOwnership
-from shadowspill.orchestration.nodes.protocol import Command, NodeScope
+from localmotion.orchestration.nodes.daemon import DaemonAssignments
+from localmotion.orchestration.nodes.ownership import NodeOwnership
+from localmotion.orchestration.nodes.protocol import Command, NodeScope
 
 SCOPE = NodeScope("controller", "membership")
 

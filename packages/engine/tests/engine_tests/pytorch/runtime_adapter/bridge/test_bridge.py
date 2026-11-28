@@ -8,23 +8,23 @@ from dataclasses import replace
 import torch
 
 from engine_tests.ir._examples import representative_program
-from shadowspill.ir import AliasGroupSpec, ObjectRole, ObjectSpec
-from shadowspill.pytorch.runtime_adapter.outputs import (
+from localmotion.ir import AliasGroupSpec, ObjectRole, ObjectSpec
+from localmotion.pytorch.runtime_adapter.outputs import (
     acquire_for_caller,
     transfer_outputs_to_caller,
 )
-from shadowspill.runtime.plan.admission import encode_task
-from shadowspill.runtime.plan.bridge import RuntimeBridge, abort_task
-from shadowspill.runtime.plan.common import TaskMemoryEnvelope
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import (
+from localmotion.runtime.plan.admission import encode_task
+from localmotion.runtime.plan.bridge import RuntimeBridge, abort_task
+from localmotion.runtime.plan.common import TaskMemoryEnvelope
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
 
 
 class _AbortLibrary:
-    def shadowspill_pytorch_abort_task_handle(self, task_handle: int) -> int:
+    def localmotion_pytorch_abort_task_handle(self, task_handle: int) -> int:
         self.aborted = task_handle
         return 0
 

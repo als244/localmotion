@@ -17,12 +17,12 @@ lease backing that copy, the version that copy carries, whether the copy is
 current, and whether the object owns the lease or is using one placed for it:
 
 ```c
-typedef struct ShadowSpillObjectLocation {
-    ShadowSpillMemoryLease *lease;
+typedef struct LocalMotionObjectLocation {
+    LocalMotionMemoryLease *lease;
     uint64_t version;
     uint8_t current;
     uint8_t owns_lease;
-} ShadowSpillObjectLocation;
+} LocalMotionObjectLocation;
 ```
 
 A **lease** is the allocation: bytes at an offset in one pool, with the origin of
@@ -30,12 +30,12 @@ the work that made it ([plan identity](plan-identity.md)).
 
 So an object can exist with no storage at all, with a copy in spill only, with a
 copy in both pools where one is stale, or with a copy in the execution pool whose
-lease it does not own. `shadowspill_object_location_snapshot` reads that state;
+lease it does not own. `localmotion_object_location_snapshot` reads that state;
 [memory runtime](memory-runtime.md) is where those bits are reasoned about.
 
 ## Binding names an object; it does not allocate
 
-`shadowspill_plan_bind_object(plan, plan_object_id, handle, consistency)` maps a
+`localmotion_plan_bind_object(plan, plan_object_id, handle, consistency)` maps a
 **plan-local** object id — the alias the program numbered — to a runtime object,
 and takes an independent reference to it. That is all it does. No lease is
 created, no bytes are charged, and the plan does not gain storage by binding.
@@ -45,7 +45,7 @@ plan-local ids, which is exactly the point.
 
 Leases arrive by one of three routes:
 
-- **Resident registration.** `shadowspill_register_object` with
+- **Resident registration.** `localmotion_register_object` with
   `initially_resident` reserves storage in the pool `initial_pool_id` names, and
   the object owns that lease. One that is not resident holds no lease until a
   task publishes into it.
@@ -60,13 +60,13 @@ attributable to the plan that asked for it, even though the object is not.
 
 ## Lifetime
 
-A handle is a reference. `shadowspill_object_handle_acquire` takes one and
-`shadowspill_object_handle_release` gives it back;
-`shadowspill_object_release_generation` releases a particular generation and
+A handle is a reference. `localmotion_object_handle_acquire` takes one and
+`localmotion_object_handle_release` gives it back;
+`localmotion_object_release_generation` releases a particular generation and
 refuses a generation that is not current, so a release cannot silently discard a
 value a later writer produced.
 
-`shadowspill_unregister_object` may be called while plans are still bound. The
+`localmotion_unregister_object` may be called while plans are still bound. The
 object survives until its final owner closes — both plans destroyed and the public
 reference released — which is what
 `runtime_objects_survive_until_their_final_owner_closes` in
@@ -75,7 +75,7 @@ spill copy authoritative while a device copy also exists.
 
 ## Ordering between plans
 
-`ShadowSpillObjectConsistency` is per binding: `CAUSAL`, where every reader and
+`LocalMotionObjectConsistency` is per binding: `CAUSAL`, where every reader and
 writer acquires the current generation and its readiness dependency, or
 `UNORDERED`, where cross-plan visibility is intentionally not ordered. The
 residency policies an alias group may declare — `SHARED_READ_ONLY`,
@@ -96,7 +96,7 @@ storage is the case that must survive that, and how it is recognised depends on
 the route the lease came by:
 
 - A registration lease, reserved or placed, records the runtime's own scope,
-  `SHADOWSPILL_RUNTIME_OBJECT_SCOPE_ID`, and **no plan**. No plan may reclaim it,
+  `LOCALMOTION_RUNTIME_OBJECT_SCOPE_ID`, and **no plan**. No plan may reclaim it,
   because no plan made it.
 - A fetch destination records the plan whose action moved the bytes, so a device
   copy of a shared object is attributable to that plan even though the object is
@@ -106,7 +106,7 @@ the route the lease came by:
 
 Nothing in the runtime ties a registered object to one pool. Pools are a flat
 array with ids; *execution* and *spill* are **roles a plan assigns** in its
-`ShadowSpillPlanDescription`, and `shadowspill_register_object` takes any
+`LocalMotionPlanDescription`, and `localmotion_register_object` takes any
 `initial_pool_id`. A runtime object resident in the execution pool is a legal
 configuration the C layer supports.
 
@@ -132,17 +132,17 @@ spill copy is reserved and never published.
 
 Three consequences, all from that one fact:
 
-- `shadowspill_memory_pool_live_allocations` asked of a spill pool succeeds and
+- `localmotion_memory_pool_live_allocations` asked of a spill pool succeeds and
   reports nothing.
-- `shadowspill_memory_pool_allocation_for_pointer` cannot resolve a spill
+- `localmotion_memory_pool_allocation_for_pointer` cannot resolve a spill
   address, because the pointer index is built at publication.
 - A registered object's storage is absent from the enumeration in *either* pool.
-  Its `SHADOWSPILL_RUNTIME_OBJECT_SCOPE_ID` is recorded on the lease, and read
+  Its `LOCALMOTION_RUNTIME_OBJECT_SCOPE_ID` is recorded on the lease, and read
   through the object registry rather than through the pool's lease list.
 
 Byte accounting is unaffected and already generic: a pool's allocated and peak
 bytes come from its range allocator, which every reservation updates. So
-`shadowspill_memory_pool_statistics()` asked of the spill pool reports its
+`localmotion_memory_pool_statistics()` asked of the spill pool reports its
 `allocated_bytes` and `peak_allocated_bytes` correctly while that pool's lease
 list is empty. The fields publication feeds -- `live_allocations` and
 `requested_allocated_bytes` -- are the ones that read as zero there.

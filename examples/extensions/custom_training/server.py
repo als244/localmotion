@@ -1,6 +1,6 @@
-"""Start in an existing GPU allocation with SHADOWSPILL_TOKEN set."""
+"""Start in an existing GPU allocation with LOCALMOTION_TOKEN set."""
 
-from shadowspill.server import Allocation, Server
+from localmotion.server import Allocation, Server
 
 server = Server(
     allocation=Allocation.from_environment(),

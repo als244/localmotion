@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 from tools._serialization import atomic_json, atomic_text
 from tools.planning.evaluation.manifest import BaselinePaths
 from tools.planning.journals import read_object, utc_now

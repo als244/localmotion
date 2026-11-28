@@ -8,12 +8,12 @@ from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_composition import executable
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
-from shadowspill.pytorch.capture.gradients import accumulate_gradient_outputs
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.task.inputs import TaskInputRole
-from shadowspill_workloads.policies.text.execution import (
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
+from localmotion.pytorch.capture.gradients import accumulate_gradient_outputs
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.task.inputs import TaskInputRole
+from localmotion_workloads.policies.text.execution import (
     TextExecutionBoundaries,
     text_execution_chunks,
 )
@@ -55,8 +55,8 @@ def test_forward_loss_joins_completed_token_reduction_once(batch):
 
 
 def test_token_position_controls_are_sliced_but_rotary_tables_are_shared():
-    from shadowspill.pytorch import ChunkAxis, StageInfo
-    from shadowspill.pytorch.capture.artifacts import TensorGeometry
+    from localmotion.pytorch import ChunkAxis, StageInfo
+    from localmotion.pytorch.capture.artifacts import TensorGeometry
 
     # Positions belong to each token. Tables have the same extent but use
     # absolute positions, so slicing them would give wrong values or OOB reads.

@@ -6,11 +6,11 @@ import json
 import os
 import time
 
+from localmotion.memory import SpillPool
 from qualification.device_defaults import numerical_defaults
 from qualification.matrix_logging import MatrixConsole, utc_now
 from qualification.numerical.spill import configured_spill, spill_description
 from qualification.precision import dtype_overrides
-from shadowspill.memory import SpillPool
 
 from .arguments import (
     DEFAULT_IMPLEMENTATIONS,

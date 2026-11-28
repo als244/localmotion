@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from shadowspill.runtime import (
+from localmotion.runtime import (
     AdmissionReplayLeaseState,
     AdmissionReplayOperation,
     AdmissionReplayOperationKind,
     run_admission_replay,
 )
-from shadowspill.runtime.admission_replay import PhysicalAdmissionError
+from localmotion.runtime.admission_replay import PhysicalAdmissionError
 
 
 def _operation(

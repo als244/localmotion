@@ -7,12 +7,12 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
-from shadowspill.pytorch.chunking.region_executable import RegionExecutable
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.chunking import AxisChunks, ChunkAxis, ChunkRegions
+from localmotion.pytorch.chunking.region_executable import RegionExecutable
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.partition import IsolateOperations
 
 
 class RegionChunks:
@@ -136,7 +136,7 @@ def test_execution_releases_internal_values_before_the_next_region():
 
     # Use actual region metadata, so this checks the generated last-use program.
     x = torch.randn(17, 5)
-    from shadowspill.pytorch.capture.artifacts import GraphArtifact
+    from localmotion.pytorch.capture.artifacts import GraphArtifact
 
     class NoChunks:
         def configure_stage(self, stage):
@@ -163,8 +163,8 @@ def test_execution_releases_internal_values_before_the_next_region():
 
 
 def test_derived_parameter_extent_does_not_become_an_execution_row():
-    from shadowspill.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
-    from shadowspill.task.inputs import TaskInputRole
+    from localmotion.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
+    from localmotion.task.inputs import TaskInputRole
 
     class Rows:
         def configure_stage(self, stage):
@@ -206,9 +206,9 @@ def test_derived_parameter_extent_does_not_become_an_execution_row():
 
 
 def test_compiler_common_storage_cannot_merge_distinct_boundary_roots():
-    from shadowspill.pytorch.capture.artifacts import GraphArtifact
-    from shadowspill.pytorch.chunking.boundary import boundary_values
-    from shadowspill.pytorch.chunking.contract import boundary_metadata
+    from localmotion.pytorch.capture.artifacts import GraphArtifact
+    from localmotion.pytorch.chunking.boundary import boundary_values
+    from localmotion.pytorch.chunking.contract import boundary_metadata
 
     x = torch.randn(17, 5)
 
@@ -229,7 +229,7 @@ def test_compiler_common_storage_cannot_merge_distinct_boundary_roots():
 def test_one_structural_region_can_override_its_chunk_size_independently():
     from dataclasses import replace
 
-    from shadowspill.pytorch.capture.artifacts import GraphArtifact
+    from localmotion.pytorch.capture.artifacts import GraphArtifact
 
     def layer(x):
         return torch.nn.functional.silu(x.sin().softmax(1))
@@ -369,7 +369,7 @@ def test_regions_choose_different_logical_axes_and_chunk_sizes(budget):
 
 
 def test_same_named_domain_cannot_change_coordinates_at_an_execution_cut():
-    from shadowspill.pytorch.capture.artifacts import GraphArtifact
+    from localmotion.pytorch.capture.artifacts import GraphArtifact
 
     x = torch.randn(7, 7)
     artifact = GraphArtifact.capture(

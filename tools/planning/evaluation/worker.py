@@ -1,4 +1,4 @@
-"""One-process evaluation of every frontier point for one saved ShadowSpillProgram."""
+"""One-process evaluation of every frontier point for one saved LocalMotionProgram."""
 
 from __future__ import annotations
 
@@ -6,19 +6,19 @@ import argparse
 import time
 from pathlib import Path
 
-from shadowspill.artifacts.profiled_program import ProfiledProgram
-from shadowspill.planning.memory_search import (
+from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.planning.memory_search import (
     GenericPlanningOptions,
     SearchOptions,
     plan_program,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.planning.memory_search.program import ShadowSpillPlanningProblem
-from shadowspill.schema import artifact_schema
-from shadowspill.simulator import SimulationInfeasibleError
+from localmotion.planning.memory_search.program import LocalMotionPlanningProblem
+from localmotion.schema import artifact_schema
+from localmotion.simulator import SimulationInfeasibleError
 from tools._serialization import atomic_json
 from tools.planning.corpus.artifacts import load_program
 from tools.planning.corpus.corpus import SavedProgramCase
@@ -76,7 +76,7 @@ def evaluate_case(
     global_point_count: int,
     revision: str,
 ) -> dict[str, object]:
-    """Load one ShadowSpillProgram once, then independently persist every point."""
+    """Load one LocalMotionProgram once, then independently persist every point."""
 
     saved_case, source_program = load_program(case_directory)
     program = planning_problem(source_program, config)
@@ -97,7 +97,7 @@ def evaluate_case(
     if global_point_base < 0:
         raise ValueError("global point base must be nonnegative")
     if global_point_base + len(requests) > global_point_count:
-        raise ValueError("ShadowSpillProgram points exceed the global frontier size")
+        raise ValueError("LocalMotionProgram points exceed the global frontier size")
     case_run_directory = paths.case_directory(case)
     case_run_directory.mkdir(parents=True, exist_ok=True)
     atomic_json(
@@ -159,7 +159,7 @@ def _evaluate_point(
     case: CorpusProgramCase,
     saved_case: SavedProgramCase,
     source_program: ProfiledProgram,
-    program: ShadowSpillPlanningProblem,
+    program: LocalMotionPlanningProblem,
     request: FrontierPointRequest,
     directory: Path,
     artifact_store: Path,

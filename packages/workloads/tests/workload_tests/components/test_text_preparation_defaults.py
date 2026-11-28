@@ -5,14 +5,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.planning.validation import _orderings
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import BatchConfig, Memory, Objective, Optimizer, Preparation
-from shadowspill_client.text import build_candidates
-from shadowspill_workloads.inputs.text.preparation import defaults
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.planning.validation import _orderings
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import BatchConfig, Memory, Objective, Optimizer, Preparation
+from localmotion_client.text import build_candidates
+from localmotion_workloads.inputs.text.preparation import defaults
 from workload_tests.components.test_llama_component import settings
 
 
@@ -51,7 +51,7 @@ def test_default_shapes_follow_sequence_bound_and_logical_input_partitions(
 
 
 def test_resolved_default_compares_full_steps_and_every_depth_breadth_ordering():
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=settings(capacity=8192),
@@ -98,7 +98,7 @@ def test_sequence_capacity_is_per_microbatch_and_kernel_bound_is_per_sequence(
     maximum, expected
 ):
     setup = resolve_training(
-        load_registry(["shadowspill-workloads"]),
+        load_registry(["localmotion-workloads"]),
         model=settings(capacity=131072),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
@@ -136,7 +136,7 @@ def test_distinct_sequence_bounds_do_not_reuse_the_same_capture():
         }
     )
     setup = resolve_training(
-        load_registry(["shadowspill-workloads"]),
+        load_registry(["localmotion-workloads"]),
         model=settings(capacity=16),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),

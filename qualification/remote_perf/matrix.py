@@ -7,7 +7,7 @@ host memory. Keeping everything else identical is what makes the two runs
 comparable, and comparability is the entire point.
 
 It is not in the default gate run. It needs a memory daemon reachable at
-``SHADOWSPILL_NETWORK_PEER`` (``host:port``) and **skips cleanly without one**,
+``LOCALMOTION_NETWORK_PEER`` (``host:port``) and **skips cleanly without one**,
 writing a summary that says so rather than failing.
 
 Its cells have no throughput floor. The local floors do not apply, because
@@ -31,7 +31,7 @@ import os
 import sys
 from pathlib import Path
 
-from shadowspill.network import remote
+from localmotion.network import remote
 
 #: What the full-model manifests ask for. Named here so a smaller pool is
 #: visibly a departure rather than a different default.
@@ -41,13 +41,13 @@ DEFAULT_SPILL_GIB = 112
 def peer_from_environment() -> tuple[str, int] | None:
     """Where the daemon is, or ``None`` when nobody said."""
 
-    configured = os.environ.get("SHADOWSPILL_NETWORK_PEER", "").strip()
+    configured = os.environ.get("LOCALMOTION_NETWORK_PEER", "").strip()
     if not configured:
         return None
     host, separator, port = configured.rpartition(":")
     if not separator or not host or not port.isdigit():
         raise SystemExit(
-            f"SHADOWSPILL_NETWORK_PEER must read host:port, not {configured!r}"
+            f"LOCALMOTION_NETWORK_PEER must read host:port, not {configured!r}"
         )
     return host, int(port)
 
@@ -104,7 +104,7 @@ def main() -> int:
     if peer is None:
         return _skip(
             output_directory,
-            "SHADOWSPILL_NETWORK_PEER names no daemon",
+            "LOCALMOTION_NETWORK_PEER names no daemon",
         )
     host, port = peer
 

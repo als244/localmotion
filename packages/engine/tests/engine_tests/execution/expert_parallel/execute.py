@@ -13,9 +13,12 @@ from engine_tests.execution._cold import forbid_preparation
 
 forbid_preparation()
 from engine_tests.execution._trace_checks import check_trace  # noqa: E402
-from engine_tests.execution.expert_parallel.preparation import experiment, read  # noqa: E402
-from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
-from shadowspill.orchestration.launch.workers import workers  # noqa: E402
+from engine_tests.execution.expert_parallel.preparation import (  # noqa: E402
+    experiment,
+    read,
+)
+from localmotion import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
+from localmotion.orchestration.launch.workers import workers  # noqa: E402
 
 
 def exported(executor):
@@ -36,7 +39,7 @@ def exported(executor):
 
 
 def execute(root, request, group):
-    plan = Plan.load(root / "plan.ssp")
+    plan = Plan.load(root / "plan.lmp")
     with Executor(plan, device=0, rank_map=group.rank_map) as executor:
         setup = experiment(request, logical_rank=group.logical_rank)
         executor.initialize(setup["fill_tensor"], chunk_bytes=8192)
@@ -56,7 +59,7 @@ def execute(root, request, group):
                 check_trace(plan, diagnostics)
             states.append({"losses": losses, "tensors": exported(executor)})
             if index == 0:
-                checkpoint = root / f"checkpoint-{group.logical_rank}.ssp"
+                checkpoint = root / f"checkpoint-{group.logical_rank}.lmp"
                 save_checkpoint(executor, checkpoint, chunk_bytes=8192)
                 executor.initialize(lambda request, chunk: chunk.zero_(), restore=True)
                 load_checkpoint(executor, checkpoint, chunk_bytes=4096)

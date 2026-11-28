@@ -21,7 +21,7 @@ releasing a lease is a list operation and never a driver call.
 
 ## Reserving and sealing
 
-Cold plan adoption calls `shadowspill_runtime_reserve_event_leases()`, which
+Cold plan adoption calls `localmotion_runtime_reserve_event_leases()`, which
 grows the pool to the plan's requirement and creates the backend events up
 front, then seals it. Before sealing, a request the free list cannot serve is
 given a record outside the pool that creates its own event. After sealing that
@@ -73,7 +73,7 @@ conversion on the route's stream, whatever the lane. That interval is the
 transfer's `TRANSFER_COMPLETED` record; the lane's interval for the copy alone,
 when it reports one, is recorded just before it as `TRANSFER_COPIED`. An
 untraced step never touches the pool -- a lane and the worker ask
-`shadowspill_lane_trace_active()` first, and keep nothing when the answer is
+`localmotion_lane_trace_active()` first, and keep nothing when the answer is
 no. How the instants become a timeline is in [timelines](timelines.md).
 
 The same pool answers a caller timing its own work. A marker is one lease,
@@ -89,7 +89,7 @@ framework event of its own.
 ## Idle wake-up
 
 A dedicated condition variable lets callers wait for the worker at explicit
-boundaries (`shadowspill_runtime_wait_idle()`) without polling; the worker
+boundaries (`localmotion_runtime_wait_idle()`) without polling; the worker
 signals it when it has nothing queued and nothing pending.
 
 ---

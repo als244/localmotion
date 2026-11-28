@@ -18,9 +18,9 @@ def install(root: Path, *, provider: bool = False, stochastic: bool = False) -> 
     package.mkdir(parents=True)
     (package / "base.py").write_text(inspect.getsource(external_component))
     imports = """from dataclasses import replace
-from shadowspill.training.components import OptimizerComponent, Registry
-from shadowspill_client.protocol.controls import ControlSchema, ScalarControl
-from shadowspill_client.protocol.components import OutputSet, TensorOutput
+from localmotion.training.components import OptimizerComponent, Registry
+from localmotion_client.protocol.controls import ControlSchema, ScalarControl
+from localmotion_client.protocol.components import OutputSet, TensorOutput
 from . import base as external_component
 """
     components = "\n\n".join(
@@ -81,6 +81,6 @@ def register(registry):
         "Metadata-Version: 2.1\nName: external-classifier-fixture\nVersion: 1\n"
     )
     (metadata / "entry_points.txt").write_text(
-        "[shadowspill.components]\nclassifier = external_classifier_fixture:register\n"
+        "[localmotion.components]\nclassifier = external_classifier_fixture:register\n"
     )
     return root

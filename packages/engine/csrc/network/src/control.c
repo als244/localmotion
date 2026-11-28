@@ -69,7 +69,7 @@ static int read_line(int socket, char *line, size_t capacity) {
 }
 
 static int exchange(
-    ShadowSpillControlChannel *channel, const char *request, char *reply
+    LocalMotionControlChannel *channel, const char *request, char *reply
 ) {
     if (channel == NULL || channel->socket < 0) {
         return -1;
@@ -77,11 +77,11 @@ static int exchange(
     if (write_all(channel->socket, request, strlen(request)) != 0) {
         return -1;
     }
-    return read_line(channel->socket, reply, SHADOWSPILL_NETWORK_LINE_BYTES);
+    return read_line(channel->socket, reply, LOCALMOTION_NETWORK_LINE_BYTES);
 }
 
-int shadowspill_control_connect(
-    ShadowSpillControlChannel *channel, const char *host, const char *port
+int localmotion_control_connect(
+    LocalMotionControlChannel *channel, const char *host, const char *port
 ) {
     if (channel == NULL || host == NULL || port == NULL) {
         return -1;
@@ -113,7 +113,7 @@ int shadowspill_control_connect(
     return channel->socket < 0 ? -1 : 0;
 }
 
-void shadowspill_control_close(ShadowSpillControlChannel *channel) {
+void localmotion_control_close(LocalMotionControlChannel *channel) {
     if (channel == NULL || channel->socket < 0) {
         return;
     }
@@ -121,8 +121,8 @@ void shadowspill_control_close(ShadowSpillControlChannel *channel) {
     channel->socket = -1;
 }
 
-int shadowspill_control_allocate(
-    ShadowSpillControlChannel *channel,
+int localmotion_control_allocate(
+    LocalMotionControlChannel *channel,
     uint64_t capacity,
     const char *selector,
     uint64_t *address,
@@ -131,7 +131,7 @@ int shadowspill_control_allocate(
     if (address == NULL || key == NULL || capacity == 0U) {
         return -1;
     }
-    char request[SHADOWSPILL_NETWORK_LINE_BYTES];
+    char request[LOCALMOTION_NETWORK_LINE_BYTES];
     const int written = snprintf(
         request, sizeof(request), "allocate %" PRIu64 " %s\n", capacity,
         selector != NULL ? selector : "host"
@@ -139,7 +139,7 @@ int shadowspill_control_allocate(
     if (written <= 0 || (size_t)written >= sizeof(request)) {
         return -1;
     }
-    char reply[SHADOWSPILL_NETWORK_LINE_BYTES];
+    char reply[LOCALMOTION_NETWORK_LINE_BYTES];
     if (exchange(channel, request, reply) != 0) {
         return -1;
     }
@@ -161,17 +161,17 @@ int shadowspill_control_allocate(
     return 0;
 }
 
-int shadowspill_control_free(
-    ShadowSpillControlChannel *channel, uint64_t address
+int localmotion_control_free(
+    LocalMotionControlChannel *channel, uint64_t address
 ) {
-    char request[SHADOWSPILL_NETWORK_LINE_BYTES];
+    char request[LOCALMOTION_NETWORK_LINE_BYTES];
     const int written = snprintf(
         request, sizeof(request), "free %" PRIx64 "\n", address
     );
     if (written <= 0 || (size_t)written >= sizeof(request)) {
         return -1;
     }
-    char reply[SHADOWSPILL_NETWORK_LINE_BYTES];
+    char reply[LOCALMOTION_NETWORK_LINE_BYTES];
     if (exchange(channel, request, reply) != 0) {
         return -1;
     }
@@ -209,17 +209,17 @@ static int parse_gid(const char *text, uint8_t bytes[16]) {
     return 0;
 }
 
-int shadowspill_control_connect_endpoint(
-    ShadowSpillControlChannel *channel,
-    const ShadowSpillEndpointIdentity *local,
-    ShadowSpillEndpointIdentity *remote
+int localmotion_control_connect_endpoint(
+    LocalMotionControlChannel *channel,
+    const LocalMotionEndpointIdentity *local,
+    LocalMotionEndpointIdentity *remote
 ) {
     if (local == NULL || remote == NULL) {
         return -1;
     }
     char gid_text[33];
     format_gid(local->global_identifier, gid_text);
-    char request[SHADOWSPILL_NETWORK_LINE_BYTES];
+    char request[LOCALMOTION_NETWORK_LINE_BYTES];
     const int written = snprintf(
         request, sizeof(request), "connect %" PRIx32 " %" PRIx32 " %" PRIx16 " %s\n",
         local->queue_pair_number, local->packet_sequence_number,
@@ -228,7 +228,7 @@ int shadowspill_control_connect_endpoint(
     if (written <= 0 || (size_t)written >= sizeof(request)) {
         return -1;
     }
-    char reply[SHADOWSPILL_NETWORK_LINE_BYTES];
+    char reply[LOCALMOTION_NETWORK_LINE_BYTES];
     if (exchange(channel, request, reply) != 0) {
         return -1;
     }

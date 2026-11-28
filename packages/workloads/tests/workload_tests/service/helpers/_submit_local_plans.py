@@ -13,7 +13,7 @@ class Block(importlib.abc.MetaPathFinder):
             "torch",
             "triton",
             "mlops",
-            "shadowspill_workloads",
+            "localmotion_workloads",
         }:
             raise AssertionError(
                 "framework/catalog import in laptop planner: " + fullname
@@ -22,8 +22,8 @@ class Block(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, Block())
 
-from shadowspill.training.preparation.offline.inputs import PlanningInputs  # noqa: E402
-from shadowspill_client.protocol.training import ResolvedTraining  # noqa: E402
+from localmotion.training.preparation.offline.inputs import PlanningInputs  # noqa: E402
+from localmotion_client.protocol.training import ResolvedTraining  # noqa: E402
 
 root = Path(sys.argv[1])
 inputs = PlanningInputs.load(root / "measurements.zip")
@@ -61,7 +61,7 @@ candidates = [
 proposal = inputs.plan(
     config=config, profiles=profiles, communication=communication, candidates=candidates
 )
-reference = proposal.write(root / "local-plans.ssp")
+reference = proposal.write(root / "local-plans.lmp")
 (root / "proposal.json").write_text(
     json.dumps(
         {

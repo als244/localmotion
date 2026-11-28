@@ -5,7 +5,7 @@ from time import monotonic
 
 from examples.training.application.loop import update
 from examples.training.application.records import save_checkpoint
-from shadowspill_client.display import CommandTable
+from localmotion_client.display import CommandTable
 
 from .settings import APPLICATION
 

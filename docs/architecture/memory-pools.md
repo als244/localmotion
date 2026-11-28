@@ -1,7 +1,7 @@
 # Memory pools
 
 The runtime's memory objects live in
-`packages/engine/csrc/src/runtime/memory/`. They are ShadowSpill's: everything
+`packages/engine/csrc/src/runtime/memory/`. They are LocalMotion's: everything
 with a lifetime or a policy is here. Where a pool's region *comes from* is a
 kind's business, and only some kinds ask the
 [backend](../c/backends.md) for it. Routes are in
@@ -31,7 +31,7 @@ can do.
 ## A pool's memory is found by kind
 
 A pool's kind selects an `acquire`/`release` pair from the `pool_memory` list
-on `ShadowSpillRuntimeConfig`. That is the whole of the mechanism: **there is no
+on `LocalMotionRuntimeConfig`. That is the whole of the mechanism: **there is no
 branch anywhere asking what kind of memory a pool has**, and the two kinds the
 runtime implements are registered exactly as a kind from a loaded library is,
 so one lookup resolves both.
@@ -53,11 +53,11 @@ SSD setup, staging limits and lifecycle are described in the
 Frees and unregistrations carry the byte count, so the backend keeps no size
 table.
 
-Two entries claiming one kind fails `shadowspill_runtime_create()`, and so does
+Two entries claiming one kind fails `localmotion_runtime_create()`, and so does
 a pool whose kind no entry serves. **That lookup is the only place a kind is
 judged**; there is no range check on the enum, which is a list rather than a
 bound: it names the device, pinned-host and remote kinds, and the SSD kind is
-defined in `shadowspill/ssd.h`.
+defined in `localmotion/ssd.h`.
 
 Whatever a kind needs to remember in order to give the region back -- a
 connection, a key, a handle -- it returns from `acquire` as an opaque state
@@ -101,7 +101,7 @@ workspaces acquire their planned runtime storage when produced.
 
 ## A pool answers for itself
 
-`shadowspill_memory_pool_statistics` reports one pool's numbers: capacity, what
+`localmotion_memory_pool_statistics` reports one pool's numbers: capacity, what
 is allocated and free, the largest free range and the external fragmentation
 that follows from it, the live allocation count, and the lease-record reserves.
 The runtime reports only `pool_count` and what no pool knows, because a runtime

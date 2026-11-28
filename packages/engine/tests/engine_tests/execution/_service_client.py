@@ -18,8 +18,8 @@ class Block(importlib.abc.MetaPathFinder):
             "torch",
             "triton",
             "pynvml",
-            "shadowspill",
-            "shadowspill_workloads",
+            "localmotion",
+            "localmotion_workloads",
         }:
             raise AssertionError("engine/framework import in client: " + fullname)
 
@@ -28,7 +28,7 @@ sys.meta_path.insert(0, Block())
 
 import numpy as np  # noqa: E402
 
-from shadowspill_client import (  # noqa: E402
+from localmotion_client import (  # noqa: E402
     SSH,
     BuildCandidates,
     Datum,
@@ -37,11 +37,11 @@ from shadowspill_client import (  # noqa: E402
     ProfilingOptions,
     ServiceClient,
 )
-from shadowspill_client.buffers import BufferBudget  # noqa: E402
-from shadowspill_client.checkpoints import CheckpointHandle  # noqa: E402
-from shadowspill_client.protocol.codec import decode, digest  # noqa: E402
-from shadowspill_client.protocol.payload_io import read_payload  # noqa: E402
-from shadowspill_client.protocol.training import ResolvedTraining  # noqa: E402
+from localmotion_client.buffers import BufferBudget  # noqa: E402
+from localmotion_client.checkpoints import CheckpointHandle  # noqa: E402
+from localmotion_client.protocol.codec import decode, digest  # noqa: E402
+from localmotion_client.protocol.payload_io import read_payload  # noqa: E402
+from localmotion_client.protocol.training import ResolvedTraining  # noqa: E402
 
 
 def records(targets):
@@ -142,8 +142,8 @@ def qualify_conversion(client, config, memory, oracle, checkpoint, saved):
         (final, "after_converted_step"),
     ):
         handle = value.outputs["prediction"]
-        with TemporaryDirectory(prefix="shadowspill-demo-converted-") as directory:
-            path = handle.download(Path(directory) / "prediction.ssp").result(30)
+        with TemporaryDirectory(prefix="localmotion-demo-converted-") as directory:
+            path = handle.download(Path(directory) / "prediction.lmp").result(30)
             with (
                 path.open("rb") as stream,
                 read_payload(stream, handle.reference, memory) as decoded,
@@ -257,8 +257,8 @@ def qualify(client, config, memory, oracle):
         route = "/v1/runs/factory-session/" + training.run_id
         assert ready(client._transport, route, state="closed").plans == saved.reference
         # Public output handles download only on explicit request, after worker exit.
-        with TemporaryDirectory(prefix="shadowspill-demo-output-") as directory:
-            path = output.download(Path(directory) / "predictions.ssp").result(30)
+        with TemporaryDirectory(prefix="localmotion-demo-output-") as directory:
+            path = output.download(Path(directory) / "predictions.lmp").result(30)
             with (
                 path.open("rb") as stream,
                 read_payload(stream, output.reference, memory) as decoded,
@@ -269,8 +269,8 @@ def qualify(client, config, memory, oracle):
                     actual, oracle["after_step"], rtol=1e-4, atol=1e-5
                 )
         resumed_output = resumed_prediction.outputs["prediction"]
-        with TemporaryDirectory(prefix="shadowspill-demo-restored-") as directory:
-            path = resumed_output.download(Path(directory) / "predictions.ssp").result(
+        with TemporaryDirectory(prefix="localmotion-demo-restored-") as directory:
+            path = resumed_output.download(Path(directory) / "predictions.lmp").result(
                 30
             )
             with (
@@ -282,13 +282,13 @@ def qualify(client, config, memory, oracle):
                 np.testing.assert_allclose(
                     actual, oracle["after_split"], rtol=1e-4, atol=1e-5
                 )
-        with TemporaryDirectory(prefix="shadowspill-demo-checkpoint-") as directory:
+        with TemporaryDirectory(prefix="localmotion-demo-checkpoint-") as directory:
             copied = checkpoint.download(Path(directory) / "step-1").result(60)
             assert (
                 decode((copied / "manifest.json").read_bytes()) == checkpoint_manifest
             )
             for row in checkpoint_manifest.ranks:
-                archive = copied / "ranks" / f"rank-{row.rank:05d}.ssp"
+                archive = copied / "ranks" / f"rank-{row.rank:05d}.lmp"
                 assert archive.stat().st_size == row.archive.size_bytes
                 with archive.open("rb") as stream:
                     assert (
@@ -340,8 +340,8 @@ def qualify(client, config, memory, oracle):
         )
         for value, expected in ((first, "after_step"), (final, "after_split")):
             handle = value.outputs["prediction"]
-            with TemporaryDirectory(prefix="shadowspill-demo-resumed-") as directory:
-                path = handle.download(Path(directory) / "prediction.ssp").result(30)
+            with TemporaryDirectory(prefix="localmotion-demo-resumed-") as directory:
+                path = handle.download(Path(directory) / "prediction.lmp").result(30)
                 with (
                     path.open("rb") as stream,
                     read_payload(stream, handle.reference, memory) as decoded,
@@ -401,7 +401,7 @@ with ServiceClient(
     )
 assert client._memory.used == client._work.pending.used == (0, 0)
 assert memory.used == (0, 0)
-assert not any(name in sys.modules for name in ("torch", "triton", "shadowspill"))
+assert not any(name in sys.modules for name in ("torch", "triton", "localmotion"))
 print(
     json.dumps(
         {

@@ -4,18 +4,18 @@ from contextlib import ExitStack, contextmanager, nullcontext
 
 import torch
 
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement
-from shadowspill.training.inputs.adapters import InputAdapter, InputBinding, InputLayout
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.inputs.routing import route_buffer
-from shadowspill.training.observations import to_host
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.coverage import certify_coverage
-from shadowspill_client.inputs.shapes import BufferShape, PackingSchedule
-from shadowspill_client.inputs.validation import validate_batch
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion.parallelism import InputFieldPlacement, InputPlacement
+from localmotion.training.inputs.adapters import InputAdapter, InputBinding, InputLayout
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.inputs.routing import route_buffer
+from localmotion.training.observations import to_host
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.coverage import certify_coverage
+from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
+from localmotion_client.inputs.validation import validate_batch
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.payload import snapshot_batch
 
 
 @contextmanager

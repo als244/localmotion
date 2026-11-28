@@ -5,9 +5,9 @@ import weakref
 import torch
 from torch.fx import Graph, GraphModule
 
-from shadowspill.pytorch.partition import values
-from shadowspill.pytorch.partition.artifacts import StageRecord, StageValueSource
-from shadowspill.pytorch.partition.split import SplitExportGraph
+from localmotion.pytorch.partition import values
+from localmotion.pytorch.partition.artifacts import StageRecord, StageValueSource
+from localmotion.pytorch.partition.split import SplitExportGraph
 
 
 def test_long_control_dependency_chain_releases_snapshots(monkeypatch):

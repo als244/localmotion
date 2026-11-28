@@ -15,22 +15,22 @@ import pytest
 
 from engine_tests.server.test_storage import IDENTITY, storage
 from engine_tests.training.test_worker_startup import prepared_worker
-from shadowspill.orchestration.launch.admission import (
+from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
     NodeCapacity,
     ReservationCancelled,
     ResourceRequest,
 )
-from shadowspill.orchestration.launch.host_arena import HostArena
-from shadowspill.server.live import LiveRun
-from shadowspill.server.startup.records import creation_key
-from shadowspill.training.worker import launch as launch_module
-from shadowspill.training.worker.node import WorkerNode
-from shadowspill.training.worker.resources import WorkerHost
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import encode
-from shadowspill_client.protocol.requests import (
+from localmotion.orchestration.launch.host_arena import HostArena
+from localmotion.server.live import LiveRun
+from localmotion.server.startup.records import creation_key
+from localmotion.training.worker import launch as launch_module
+from localmotion.training.worker.node import WorkerNode
+from localmotion.training.worker.resources import WorkerHost
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import encode
+from localmotion_client.protocol.requests import (
     ArtifactRef,
     OperationRequest,
     RequestIdentity,
@@ -39,10 +39,10 @@ from shadowspill_client.protocol.requests import (
 CHILD = """
 import socket, sys
 from types import SimpleNamespace
-from shadowspill.training.worker.channel import read_message
-from shadowspill.training.worker.startup import await_start, report_ready
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill_client.buffers import BufferBudget
+from localmotion.training.worker.channel import read_message
+from localmotion.training.worker.startup import await_start, report_ready
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion_client.buffers import BufferBudget
 with socket.socket(fileno=int(sys.argv[1])) as peer:
     with peer.makefile('rwb', buffering=0) as stream:
         launch = read_message(stream)
@@ -260,7 +260,7 @@ def test_missing_bundle_cleans_pins_without_starting_a_child(tmp_path, monkeypat
 def test_partial_launch_failure_retains_empty_log_reservations_until_cleanup(
     tmp_path, monkeypatch
 ):
-    from shadowspill.training.worker import node as node_module
+    from localmotion.training.worker import node as node_module
 
     with configured(tmp_path, monkeypatch) as ctx:
 

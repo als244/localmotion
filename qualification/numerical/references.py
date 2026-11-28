@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 
 from .kernel_selection import selection_path
 

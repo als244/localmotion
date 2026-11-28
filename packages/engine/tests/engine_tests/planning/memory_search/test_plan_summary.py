@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from engine_tests.ir._examples import SAVE_SELECTION
 from engine_tests.planning.memory_search._examples import representative_result
-from shadowspill.planning.memory_search.diagnostics.plan_summary import (
+from localmotion.planning.memory_search.diagnostics.plan_summary import (
     PlanSummary,
     summarize_selected_plan,
 )
@@ -100,7 +100,7 @@ def test_selected_candidate_is_read_from_the_selected_program() -> None:
 
     from dataclasses import replace
 
-    from shadowspill.planning.memory_search.diagnostics import (
+    from localmotion.planning.memory_search.diagnostics import (
         ResolvedProgramDiagnostics,
     )
 

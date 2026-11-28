@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.checkpoint import file_digest
-from shadowspill.checkpoint.file_digest import checksum_cache, sha256_file
-from shadowspill.diagnostics.progress import Progress
+from localmotion.checkpoint import file_digest
+from localmotion.checkpoint.file_digest import checksum_cache, sha256_file
+from localmotion.diagnostics.progress import Progress
 
 
 def track_reads(monkeypatch, path, after_read=lambda: None):

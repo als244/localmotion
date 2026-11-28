@@ -6,10 +6,10 @@ See [workload organization and adding a model family](workloads.md) for the
 structure inside `packages/workloads` and its extension pattern.
 
 ```text
-shadowspill/
+localmotion/
 ├── packages/client/       lightweight service/training clients and portable records
 ├── packages/engine/       installable engine distribution
-│   ├── src/shadowspill/   Python phase APIs and runtime bindings
+│   ├── src/localmotion/   Python phase APIs and runtime bindings
 │   ├── csrc/             C library, backends, adapter and extensions
 │   ├── tests/            engine tests, under engine_tests/
 │   ├── CMakeLists.txt    CMake build entry point
@@ -32,7 +32,7 @@ There is no forwarding package under `tools/`. `qualification/gates/`
 runs the selected gates; the numerical and performance gates' `matrix/`
 packages select and launch their cases, and the SSD and remote gates run those
 same matrices; `run.py` implements the single-case command. Product behavior
-remains under `packages/engine/src/shadowspill/`. The numerical gate is a package,
+remains under `packages/engine/src/localmotion/`. The numerical gate is a package,
 `qualification/numerical/`, holding one case end to end: the
 request and its identity, the reference arm, the planned run, the two
 comparisons, the artifact, the verdict, and the matrix that launches cells.
@@ -41,16 +41,16 @@ The throughput gate is the package beside it,
 runs: the manifest and its budgets, the readings taken off the runtime, the
 phases (calibrate, plan, warm, measure), and the verdict each gate reaches.
 
-`shadowspill_workloads` supplies optional architectures, registered components,
+`localmotion_workloads` supplies optional architectures, registered components,
 input/objective implementations and reusable numerical policies. Qualification budgets and
 acceptance rules live under `qualification/`. Build accepts ordinary user models
 and call examples. The public [training client](../python/client.md) submits global
 batches to the installed service, which owns preparation and execution. Generic
-saved-phase preparation lives in `shadowspill.training.preparation`, and bounded
-initialization/copy helpers live in `shadowspill.checkpoint`. The catalog installs
+saved-phase preparation lives in `localmotion.training.preparation`, and bounded
+initialization/copy helpers live in `localmotion.checkpoint`. The catalog installs
 independently from `packages/workloads`; custom components need no catalog.
 
-`shadowspill_client` supplies portable settings and Datum records with NumPy as
+`localmotion_client` supplies portable settings and Datum records with NumPy as
 its only required dependency. Install `./packages/client` independently of the
 engine or catalog; see its [installation guide](../../packages/client/README.md).
 
@@ -61,29 +61,29 @@ owners in `server/records/` and `training/`; they contain no model construction 
 training loop. Server startup remains separate from the live request path.
 
 A library adapter belongs to the package that uses the library: the workloads
-package's `shadowspill_workloads.integrations` translates MLOps operator facts.
+package's `localmotion_workloads.integrations` translates MLOps operator facts.
 Operator libraries own their output-axis, reduction, mutation and layout facts;
 adapters translate those facts into generic build settings. Core compilation,
 planning and execution do not discover libraries or select policies by their
 names. Architecture documentation describes these generic mechanisms; setup and
 examples for a particular library belong in its integration guide.
 
-`shadowspill.orchestration` owns installed process infrastructure used by the service,
+`localmotion.orchestration` owns installed process infrastructure used by the service,
 benchmarks and developer tools. Its launch, capture and monitoring modules take
 explicit worker counts and rank maps.
 The engine imports no repository clients or model catalog. See the
-[ownership map](../../packages/engine/src/shadowspill/orchestration/README.md).
+[ownership map](../../packages/engine/src/localmotion/orchestration/README.md).
 
 `tools/planning/` groups GPU corpus collection and CPU planner evaluation.
 `tools/measure_plan/` measures an existing executable Plan; `tools/stage_traces/`
 inspects individual compiled stages. Ordinary training and hypothetical memory
 sweeps use the public APIs shown in the client demos and Advanced guides.
-Training-system comparisons live in the separate `shadowspill_baselines` project.
+Training-system comparisons live in the separate `localmotion_baselines` project.
 
 ## Python package
 
 ```text
-packages/engine/src/shadowspill/
+packages/engine/src/localmotion/
 ├── artifacts/             portable Program, Profiles, ProfiledProgram and Plan archives
 ├── build/                 capture, compile and lower finalized task definitions
 │   ├── compilation/       package task code and physical storage contracts
@@ -232,8 +232,8 @@ PyTorch adapter.
 Everything under `packages/engine/csrc/src/` builds into one library. The
 backends share one `CMakeLists.txt`, which builds the mock backend always and
 every provider whose toolchain is installed, or the providers named in
-`SHADOWSPILL_BACKENDS` (`-DSHADOWSPILL_BACKENDS=<provider>`, or through pip
-`--config-setting cmake.define.SHADOWSPILL_BACKENDS=<provider>`). The PyTorch
+`LOCALMOTION_BACKENDS` (`-DLOCALMOTION_BACKENDS=<provider>`, or through pip
+`--config-setting cmake.define.LOCALMOTION_BACKENDS=<provider>`). The PyTorch
 adapter has its own `CMakeLists.txt` and links no provider: it loads a backend
 library by name at bootstrap. Provider dependencies stay inside
 `packages/engine/csrc/backends/<provider>/`.
@@ -246,7 +246,7 @@ one that covers what it touches.
 ## Tests
 
 The test tree mirrors the boundary under test, all the way down: a test for
-`packages/engine/src/shadowspill/profiling/` lives in
+`packages/engine/src/localmotion/profiling/` lives in
 `packages/engine/tests/engine_tests/profiling/`.
 
 ```text
@@ -319,7 +319,7 @@ their own process's allocator state, which CTest runs one per process.
 `packages/engine/tests/engine_tests/native/test_canaries.py` runs the editable build tree's CTest canaries
 from the suite: those that need neither the device backend nor a peer, those
 that need the device backend, and those that need a peer when
-`SHADOWSPILL_NETWORK_PEER` names one.
+`LOCALMOTION_NETWORK_PEER` names one.
 
 The CMake build enables warnings as errors and registers with CTest the C
 canaries, the PyTorch canaries and the `fresh_process` tests, the last two
@@ -345,11 +345,11 @@ Pass `-DCMAKE_BUILD_TYPE=Debug` when that is what you want.
 
 Python never picks up a build directory in the working tree on its own. It
 searches the installed package and the editable `packages/engine/build/{wheel_tag}` location, in
-that order, and nothing else unless `SHADOWSPILL_LIBRARY_DIRECTORY` names a
+that order, and nothing else unless `LOCALMOTION_LIBRARY_DIRECTORY` names a
 directory to try first:
 
 ```bash
-SHADOWSPILL_LIBRARY_DIRECTORY=packages/engine/build/dev pytest packages/engine/tests/engine_tests
+LOCALMOTION_LIBRARY_DIRECTORY=packages/engine/build/dev pytest packages/engine/tests/engine_tests
 ```
 
 A build the loader finds without being told to is the kind of mistake that
@@ -358,10 +358,10 @@ reads as the code being slow or subtly broken.
 Device integration tests require a matching provider/PyTorch toolchain.
 Accelerator-free runtime tests use the mock backend.
 
-For a CPU planner build, `-DSHADOWSPILL_CPU_ONLY=ON` disables both provider
+For a CPU planner build, `-DLOCALMOTION_CPU_ONLY=ON` disables both provider
 discovery and the PyTorch adapter, even on a machine with a device toolchain.
 The corresponding package setting is
-`--config-setting cmake.define.SHADOWSPILL_CPU_ONLY=ON`. Do not request provider
+`--config-setting cmake.define.LOCALMOTION_CPU_ONLY=ON`. Do not request provider
 backends alongside it. This is a build configuration for offline planning and
 inspection; it does not introduce a CPU model-preparation phase.
 

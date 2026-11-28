@@ -3,10 +3,10 @@
 #include <stdint.h>
 
 static void latch_failure(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t task_id,
     uint64_t object_id,
     uint64_t allocation_id,
@@ -17,16 +17,16 @@ static void latch_failure(
     uint64_t task_live_charged_limit_bytes,
     uint64_t task_maximum_requested_allocation_bytes,
     uint64_t task_maximum_charged_allocation_bytes,
-    const ShadowSpillTaskAllocationMismatch *allocation_mismatch
+    const LocalMotionTaskAllocationMismatch *allocation_mismatch
 ) {
     pthread_mutex_lock(&runtime->failure_lock);
     if (atomic_load_explicit(
             &runtime->failure_status, memory_order_acquire
-        ) != SHADOWSPILL_STATUS_OK) {
+        ) != LOCALMOTION_STATUS_OK) {
         pthread_mutex_unlock(&runtime->failure_lock);
         return;
     }
-    runtime->failure = (ShadowSpillRuntimeFailure){
+    runtime->failure = (LocalMotionRuntimeFailure){
         .status = (uint32_t)status,
         .reason = (uint32_t)reason,
         .pool_id = pool == NULL ? UINT32_MAX : pool->pool_id,
@@ -51,9 +51,9 @@ static void latch_failure(
         .task_allocation_operation_index = allocation_mismatch == NULL
             ? 0U : allocation_mismatch->operation_index,
         .task_allocation_expected_ordinal = allocation_mismatch == NULL
-            ? SHADOWSPILL_RUNTIME_NO_ID : allocation_mismatch->expected_ordinal,
+            ? LOCALMOTION_RUNTIME_NO_ID : allocation_mismatch->expected_ordinal,
         .task_allocation_actual_ordinal = allocation_mismatch == NULL
-            ? SHADOWSPILL_RUNTIME_NO_ID : allocation_mismatch->actual_ordinal,
+            ? LOCALMOTION_RUNTIME_NO_ID : allocation_mismatch->actual_ordinal,
         .task_allocation_expected_requested_bytes = allocation_mismatch == NULL
             ? 0U : allocation_mismatch->expected_requested_bytes,
         .task_allocation_actual_requested_bytes = allocation_mismatch == NULL
@@ -75,9 +75,9 @@ static void latch_failure(
         &runtime->failure_status, (uint32_t)status, memory_order_release
     );
     pthread_mutex_unlock(&runtime->failure_lock);
-    shadowspill_append_trace_event_locked(
+    localmotion_append_trace_event_locked(
         runtime,
-        SHADOWSPILL_TRACE_FAILURE_LATCHED,
+        LOCALMOTION_TRACE_FAILURE_LATCHED,
         task_id,
         object_id,
         allocation_id,
@@ -85,23 +85,23 @@ static void latch_failure(
         (uint64_t)status,
         runtime->failure.free_bytes
     );
-    shadowspill_idle_notify(runtime);
+    localmotion_idle_notify(runtime);
 }
 
-void shadowspill_latch_failure_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_latch_failure_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t object_id,
     uint64_t allocation_id,
     uint64_t requested_bytes
 ) {
     latch_failure(
         runtime,
-        shadowspill_current_allocation_pool(runtime),
+        localmotion_current_allocation_pool(runtime),
         status,
         reason,
-        shadowspill_current_task_id(runtime),
+        localmotion_current_task_id(runtime),
         object_id,
         allocation_id,
         requested_bytes,
@@ -127,25 +127,25 @@ void shadowspill_latch_failure_locked(
  * thread does not have, and reporting whatever the dispatching thread was
  * doing would attribute the failure to unrelated work.
  */
-void shadowspill_lane_latch_failure(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason
+void localmotion_lane_latch_failure(
+    LocalMotionRuntime *runtime,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason
 ) {
     if (runtime == NULL) {
         return;
     }
-    shadowspill_latch_failure_locked(
-        runtime, status, reason, SHADOWSPILL_RUNTIME_NO_ID,
-        SHADOWSPILL_RUNTIME_NO_ID, 0U
+    localmotion_latch_failure_locked(
+        runtime, status, reason, LOCALMOTION_RUNTIME_NO_ID,
+        LOCALMOTION_RUNTIME_NO_ID, 0U
     );
 }
 
-void shadowspill_latch_pool_failure_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_latch_pool_failure_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t object_id,
     uint64_t allocation_id,
     uint64_t requested_bytes
@@ -155,7 +155,7 @@ void shadowspill_latch_pool_failure_locked(
         pool,
         status,
         reason,
-        shadowspill_current_task_id(runtime),
+        localmotion_current_task_id(runtime),
         object_id,
         allocation_id,
         requested_bytes,
@@ -169,18 +169,18 @@ void shadowspill_latch_pool_failure_locked(
     );
 }
 
-void shadowspill_latch_task_failure(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_latch_task_failure(
+    LocalMotionRuntime *runtime,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t task_id,
     uint64_t object_id,
     uint64_t allocation_id,
     uint64_t requested_bytes
 ) {
-    shadowspill_latch_task_pool_failure(
+    localmotion_latch_task_pool_failure(
         runtime,
-        shadowspill_current_allocation_pool(runtime),
+        localmotion_current_allocation_pool(runtime),
         status,
         reason,
         task_id,
@@ -190,11 +190,11 @@ void shadowspill_latch_task_failure(
     );
 }
 
-void shadowspill_latch_task_pool_failure(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_latch_task_pool_failure(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t task_id,
     uint64_t object_id,
     uint64_t allocation_id,
@@ -219,8 +219,8 @@ void shadowspill_latch_task_pool_failure(
     );
 }
 
-void shadowspill_latch_task_envelope_failure(
-    ShadowSpillRuntime *runtime,
+void localmotion_latch_task_envelope_failure(
+    LocalMotionRuntime *runtime,
     uint64_t requested_bytes,
     uint64_t charged_bytes,
     uint64_t live_requested_bytes,
@@ -232,12 +232,12 @@ void shadowspill_latch_task_envelope_failure(
 ) {
     latch_failure(
         runtime,
-        shadowspill_current_allocation_pool(runtime),
-        SHADOWSPILL_STATUS_TASK_ALLOCATION_ENVELOPE_EXCEEDED,
-        SHADOWSPILL_FAILURE_REASON_UNSPECIFIED,
-        shadowspill_current_task_id(runtime),
-        SHADOWSPILL_RUNTIME_NO_ID,
-        SHADOWSPILL_RUNTIME_NO_ID,
+        localmotion_current_allocation_pool(runtime),
+        LOCALMOTION_STATUS_TASK_ALLOCATION_ENVELOPE_EXCEEDED,
+        LOCALMOTION_FAILURE_REASON_UNSPECIFIED,
+        localmotion_current_task_id(runtime),
+        LOCALMOTION_RUNTIME_NO_ID,
+        LOCALMOTION_RUNTIME_NO_ID,
         requested_bytes,
         live_requested_bytes,
         live_charged_bytes,
@@ -250,21 +250,21 @@ void shadowspill_latch_task_envelope_failure(
     (void)charged_bytes;
 }
 
-void shadowspill_latch_task_allocation_contract_failure(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskAllocationMismatch *mismatch
+void localmotion_latch_task_allocation_contract_failure(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskAllocationMismatch *mismatch
 ) {
     if (runtime == NULL || mismatch == NULL) {
         return;
     }
     latch_failure(
         runtime,
-        shadowspill_current_allocation_pool(runtime),
-        SHADOWSPILL_STATUS_TASK_ALLOCATION_CONTRACT_MISMATCH,
-        SHADOWSPILL_FAILURE_REASON_UNSPECIFIED,
-        shadowspill_current_task_id(runtime),
-        SHADOWSPILL_RUNTIME_NO_ID,
-        SHADOWSPILL_RUNTIME_NO_ID,
+        localmotion_current_allocation_pool(runtime),
+        LOCALMOTION_STATUS_TASK_ALLOCATION_CONTRACT_MISMATCH,
+        LOCALMOTION_FAILURE_REASON_UNSPECIFIED,
+        localmotion_current_task_id(runtime),
+        LOCALMOTION_RUNTIME_NO_ID,
+        LOCALMOTION_RUNTIME_NO_ID,
         mismatch->actual_requested_bytes,
         0U,
         0U,
@@ -276,67 +276,67 @@ void shadowspill_latch_task_allocation_contract_failure(
     );
 }
 
-ShadowSpillStatus shadowspill_failure_status(
-    const ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_failure_status(
+    const LocalMotionRuntime *runtime
 ) {
-    return (ShadowSpillStatus)atomic_load_explicit(
+    return (LocalMotionStatus)atomic_load_explicit(
         &runtime->failure_status, memory_order_acquire
     );
 }
 
-ShadowSpillStatus shadowspill_current_status_locked(
-    ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_current_status_locked(
+    LocalMotionRuntime *runtime
 ) {
     if (atomic_load_explicit(&runtime->closed, memory_order_acquire) != 0U ||
         atomic_load_explicit(&runtime->closing, memory_order_acquire) != 0U) {
-        return SHADOWSPILL_STATUS_CLOSED;
+        return LOCALMOTION_STATUS_CLOSED;
     }
-    const ShadowSpillStatus failure = shadowspill_failure_status(runtime);
-    if (failure != SHADOWSPILL_STATUS_OK) {
+    const LocalMotionStatus failure = localmotion_failure_status(runtime);
+    if (failure != LOCALMOTION_STATUS_OK) {
         return failure;
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_runtime_failure(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRuntimeFailure *failure
+LocalMotionStatus localmotion_runtime_failure(
+    LocalMotionRuntime *runtime,
+    LocalMotionRuntimeFailure *failure
 ) {
     if (runtime == NULL || failure == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->failure_lock);
     *failure = runtime->failure;
-    failure->status = (uint32_t)shadowspill_failure_status(runtime);
+    failure->status = (uint32_t)localmotion_failure_status(runtime);
     pthread_mutex_unlock(&runtime->failure_lock);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_runtime_recover_no_progress(
-    ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_runtime_recover_no_progress(
+    LocalMotionRuntime *runtime
 ) {
     if (runtime == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->failure_lock);
     const uint32_t failure_pool_id = runtime->failure.pool_id;
     pthread_mutex_unlock(&runtime->failure_lock);
-    ShadowSpillMemoryPool *pool = shadowspill_runtime_pool(
+    LocalMotionMemoryPool *pool = localmotion_runtime_pool(
         runtime, failure_pool_id
     );
     if (pool == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    shadowspill_memory_pool_lock_foreground(pool);
+    localmotion_memory_pool_lock_foreground(pool);
     pthread_mutex_lock(&runtime->failure_lock);
-    const ShadowSpillStatus failure = shadowspill_failure_status(runtime);
-    ShadowSpillStatus status = failure;
-    if (failure == SHADOWSPILL_STATUS_OK) {
-        status = SHADOWSPILL_STATUS_OK;
-    } else if (failure != SHADOWSPILL_STATUS_NO_PROGRESS) {
+    const LocalMotionStatus failure = localmotion_failure_status(runtime);
+    LocalMotionStatus status = failure;
+    if (failure == LOCALMOTION_STATUS_OK) {
+        status = LOCALMOTION_STATUS_OK;
+    } else if (failure != LOCALMOTION_STATUS_NO_PROGRESS) {
         status = failure;
     } else if (pool->blocked_allocators != 0U) {
-        status = SHADOWSPILL_STATUS_INVALID_STATE;
+        status = LOCALMOTION_STATUS_INVALID_STATE;
     } else {
         /*
          * Never clear the latch while a logically freed execution lease has
@@ -344,38 +344,38 @@ ShadowSpillStatus shadowspill_runtime_recover_no_progress(
          * not a progress source either. The task boundary or abort path must
          * publish the complete causal retirement before recovery.
          */
-        for (const ShadowSpillMemoryLease *allocation =
+        for (const LocalMotionMemoryLease *allocation =
                  pool->active_leases;
              allocation != NULL; allocation = allocation->active_next) {
             if (allocation->logical_freed && allocation->pointer != NULL &&
                 !allocation->retirement_preparing &&
                 allocation->retirement_enqueued_generation !=
                     allocation->generation) {
-                status = SHADOWSPILL_STATUS_INVALID_STATE;
+                status = LOCALMOTION_STATUS_INVALID_STATE;
                 break;
             }
         }
     }
-    if (status == SHADOWSPILL_STATUS_NO_PROGRESS) {
-        runtime->failure = (ShadowSpillRuntimeFailure){
-            .status = SHADOWSPILL_STATUS_OK,
+    if (status == LOCALMOTION_STATUS_NO_PROGRESS) {
+        runtime->failure = (LocalMotionRuntimeFailure){
+            .status = LOCALMOTION_STATUS_OK,
             .pool_id = UINT32_MAX,
-            .task_id = SHADOWSPILL_RUNTIME_NO_ID,
-            .object_id = SHADOWSPILL_RUNTIME_NO_ID,
-            .allocation_id = SHADOWSPILL_RUNTIME_NO_ID,
+            .task_id = LOCALMOTION_RUNTIME_NO_ID,
+            .object_id = LOCALMOTION_RUNTIME_NO_ID,
+            .allocation_id = LOCALMOTION_RUNTIME_NO_ID,
         };
         atomic_store_explicit(
             &runtime->failure_status,
-            SHADOWSPILL_STATUS_OK,
+            LOCALMOTION_STATUS_OK,
             memory_order_release
         );
-        status = SHADOWSPILL_STATUS_OK;
+        status = LOCALMOTION_STATUS_OK;
     }
     pthread_mutex_unlock(&runtime->failure_lock);
-    shadowspill_memory_pool_unlock_foreground(pool);
-    if (status == SHADOWSPILL_STATUS_OK) {
-        shadowspill_idle_notify(runtime);
-        shadowspill_notify_worker(runtime);
+    localmotion_memory_pool_unlock_foreground(pool);
+    if (status == LOCALMOTION_STATUS_OK) {
+        localmotion_idle_notify(runtime);
+        localmotion_notify_worker(runtime);
     }
     return status;
 }

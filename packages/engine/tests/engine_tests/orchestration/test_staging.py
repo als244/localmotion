@@ -8,10 +8,10 @@ from threading import Event
 
 import pytest
 
-from shadowspill.orchestration.launch.staging import COPY_BYTES, FileDelivery
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.codec import ProtocolError
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.orchestration.launch.staging import COPY_BYTES, FileDelivery
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import ProtocolError
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def references(values):

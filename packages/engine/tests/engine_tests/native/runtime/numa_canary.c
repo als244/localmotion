@@ -12,11 +12,11 @@ static int node_query(void *state, int32_t *node) {
 }
 
 int main(void) {
-    const ShadowSpillBackend backend = {.host_numa_node = node_query};
-    assert(shadowspill_numa_initialize(&backend, 1) == -1);
+    const LocalMotionBackend backend = {.host_numa_node = node_query};
+    assert(localmotion_numa_initialize(&backend, 1) == -1);
     assert(queried == 0);
-    const ShadowSpillBackend simulated = {0};
-    assert(shadowspill_numa_initialize(&simulated, 0) == -1);
+    const LocalMotionBackend simulated = {0};
+    assert(localmotion_numa_initialize(&simulated, 0) == -1);
 #if defined(__linux__)
     char residency[] =
         "1000 prefer=static:0 anon=4 N0=1 N1=3 kernelpagesize_kB=4\n"

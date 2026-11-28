@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from shadowspill.ir import (
+from localmotion.ir import (
     MemoryAction,
     MemoryActionKind,
     MutationSpec,
@@ -10,10 +10,10 @@ from shadowspill.ir import (
     ResourceSpec,
     TaskSpec,
 )
-from shadowspill.runtime.plan.common import TaskMemoryEnvelope
-from shadowspill.runtime.plan.tracing import TraceCapacities, trace_capacities
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import (
+from localmotion.runtime.plan.common import TaskMemoryEnvelope
+from localmotion.runtime.plan.tracing import TraceCapacities, trace_capacities
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )

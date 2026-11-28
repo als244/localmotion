@@ -3,7 +3,7 @@ requires = ["scikit-build-core>=0.11,<0.12"]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "shadowspill"
+name = "localmotion"
 version = "0.1.0.dev0"
 description = "Transparent memory evict, fetch, and recomputation planning"
 readme = "README.md"
@@ -12,7 +12,7 @@ dependencies = [
   "blake3>=1.0,<2",
   "matplotlib>=3.9",
   "numpy>=2.0",
-  "shadowspill-client==0.1.0.dev0",
+  "localmotion-client==0.1.0.dev0",
 ]
 
 [project.optional-dependencies]
@@ -35,5 +35,5 @@ dev = [
 [tool.scikit-build]
 cmake.version = ">=3.25"
 cmake.build-type = "RelWithDebInfo"
-wheel.packages = ["src/shadowspill"]
+wheel.packages = ["src/localmotion"]
 build-dir = "build/{wheel_tag}"

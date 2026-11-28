@@ -22,7 +22,7 @@ def pytest_configure(config: pytest.Config) -> None:
     except ValueError as error:
         raise pytest.UsageError(str(error)) from error
     # Resolve before test collection and inherit into all CTest subprocesses.
-    os.environ["SHADOWSPILL_TEST_DTYPE"] = selected
+    os.environ["LOCALMOTION_TEST_DTYPE"] = selected
     # pyproject's `pythonpath` puts the source roots on this process's path
     # only. A worker the tests launch by file path has its own directory first
     # and the repository root nowhere, so it could not import `tests.*` or the

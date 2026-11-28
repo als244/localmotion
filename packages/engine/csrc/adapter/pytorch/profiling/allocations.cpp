@@ -14,7 +14,7 @@ using c10::cuda::CUDACachingAllocator::TraceEntry;
 struct Observer {
   std::mutex mutex;
   std::once_flag attached;
-  std::vector<ShadowSpillPytorchAllocationObservation> records;
+  std::vector<LocalMotionPytorchAllocationObservation> records;
   size_t count = 0;
   int32_t device = 0;
   bool enabled = false;
@@ -45,10 +45,10 @@ void record(const TraceEntry& entry) {
 }
 } // namespace
 
-extern "C" SHADOWSPILL_PYTORCH_API ShadowSpillStatus
-shadowspill_pytorch_observe_allocations_begin(int32_t device, uint64_t capacity) {
+extern "C" LOCALMOTION_PYTORCH_API LocalMotionStatus
+localmotion_pytorch_observe_allocations_begin(int32_t device, uint64_t capacity) {
   if (device < 0 || capacity == 0 || capacity > 1000000)
-    return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+    return LOCALMOTION_STATUS_INVALID_ARGUMENT;
   try {
     auto& state = observer();
     // Attach outside our lock. Callback lock order is allocator -> observer;
@@ -57,32 +57,32 @@ shadowspill_pytorch_observe_allocations_begin(int32_t device, uint64_t capacity)
       c10::cuda::CUDACachingAllocator::attachAllocatorTraceTracker(record);
     });
     std::lock_guard<std::mutex> guard(state.mutex);
-    if (state.enabled) return SHADOWSPILL_STATUS_INVALID_STATE;
+    if (state.enabled) return LOCALMOTION_STATUS_INVALID_STATE;
     state.records.resize(static_cast<size_t>(capacity));
     state.count = 0;
     state.device = device;
     state.overflowed = false;
     state.enabled = true;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
   } catch (const std::bad_alloc&) {
-    return SHADOWSPILL_STATUS_OUT_OF_MEMORY;
+    return LOCALMOTION_STATUS_OUT_OF_MEMORY;
   } catch (...) {
-    return SHADOWSPILL_STATUS_INVALID_STATE;
+    return LOCALMOTION_STATUS_INVALID_STATE;
   }
 }
 
-extern "C" SHADOWSPILL_PYTORCH_API ShadowSpillStatus
-shadowspill_pytorch_observe_allocations_end(
-    ShadowSpillPytorchAllocationObservation* records, uint64_t capacity,
+extern "C" LOCALMOTION_PYTORCH_API LocalMotionStatus
+localmotion_pytorch_observe_allocations_end(
+    LocalMotionPytorchAllocationObservation* records, uint64_t capacity,
     uint64_t* count, uint32_t* overflowed) {
-  if (!records || !count || !overflowed) return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+  if (!records || !count || !overflowed) return LOCALMOTION_STATUS_INVALID_ARGUMENT;
   auto& state = observer();
   std::lock_guard<std::mutex> guard(state.mutex);
-  if (!state.enabled) return SHADOWSPILL_STATUS_INVALID_STATE;
+  if (!state.enabled) return LOCALMOTION_STATUS_INVALID_STATE;
   state.enabled = false;
   *count = state.count;
   *overflowed = state.overflowed ? 1 : 0;
-  if (capacity < state.count) return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+  if (capacity < state.count) return LOCALMOTION_STATUS_INVALID_ARGUMENT;
   std::copy_n(state.records.data(), state.count, records);
-  return SHADOWSPILL_STATUS_OK;
+  return LOCALMOTION_STATUS_OK;
 }

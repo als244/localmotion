@@ -5,39 +5,39 @@ from fractions import Fraction
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskAlternativeGroup,
     TaskAlternativeOption,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, pressurefit
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.planning.memory_search.toolkit.resolution import (
+from localmotion.planning.memory_search.toolkit.resolution import (
     DEFAULT_RESOLUTION_OPTIONS,
     CostedAlternatives,
     resolutions,
     validate_resolution_options,
     validate_tail_save_counts,
 )
-from shadowspill.simulator import SimulationConfig
+from localmotion.simulator import SimulationConfig
 
 DEVICE = DeviceSpec("cuda_0")
 COMPUTE = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
 
 
-def _binary_program(group_count: int) -> ShadowSpillProgram:
+def _binary_program(group_count: int) -> LocalMotionProgram:
     aliases = tuple(
         AliasGroupSpec(f"saved_{index}", "cuda_0", 10) for index in range(group_count)
     )
@@ -73,7 +73,7 @@ def _binary_program(group_count: int) -> ShadowSpillProgram:
                 ),
             )
         )
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=aliases,
         objects=objects,
@@ -84,7 +84,7 @@ def _binary_program(group_count: int) -> ShadowSpillProgram:
 
 
 def _option_ids(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     shares: tuple[Fraction | int | str, ...] = DEFAULT_RESOLUTION_OPTIONS,
 ) -> tuple[tuple[str, ...], ...]:
     return tuple(
@@ -243,7 +243,7 @@ def test_resolution_options_are_validated() -> None:
         resolutions(_binary_program(64), ("2",))
 
 
-def _repeated_passes(depth: int = 2, width: int = 8) -> ShadowSpillProgram:
+def _repeated_passes(depth: int = 2, width: int = 8) -> LocalMotionProgram:
     """Unrelated group names and a required paired terminal group per pass."""
     source = _binary_program(depth * (width + 1))
     tasks, groups = [], []
@@ -342,7 +342,7 @@ def test_tail_options_validate_roundtrip_and_keep_small_products_exhaustive() ->
     assert len(resolutions(_binary_program(6), (1,), tail_save_counts=(2,))) == 64
 
 
-def _ladder_program(stages: int) -> ShadowSpillProgram:
+def _ladder_program(stages: int) -> LocalMotionProgram:
     """A chain of save/recompute stages, each shaped like the one-group fixture."""
 
     aliases: list[AliasGroupSpec] = []
@@ -414,7 +414,7 @@ def _ladder_program(stages: int) -> ShadowSpillProgram:
                 ),
             )
         )
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=tuple(aliases),
         objects=tuple(objects),
@@ -478,7 +478,7 @@ def test_resolution_options_change_no_rung_and_a_superset_is_never_worse() -> No
 
 
 def test_named_resolution_options_spell_the_sets_a_request_records() -> None:
-    from shadowspill.planning.memory_search import (
+    from localmotion.planning.memory_search import (
         NAMED_RESOLUTION_OPTIONS,
         named_resolution_options,
     )

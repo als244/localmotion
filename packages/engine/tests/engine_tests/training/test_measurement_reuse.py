@@ -10,21 +10,21 @@ import pytest
 
 from engine_tests.training.test_measurement_export import measured as measured
 from engine_tests.training.test_setup_resolution import installed
-from shadowspill.training.preparation.artifacts.measurement_export import (
+from localmotion.training.preparation.artifacts.measurement_export import (
     export_measurements,
 )
-from shadowspill.training.preparation.artifacts.measurement_reuse import (
+from localmotion.training.preparation.artifacts.measurement_reuse import (
     REUSE_NAME,
     require_staged_reuse,
     stage_measurements,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.phases import job
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import Memory
-from shadowspill_client.protocol.preparation import PREPARATION_MEDIA_TYPE
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.phases import job
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import Memory
+from localmotion_client.protocol.preparation import PREPARATION_MEDIA_TYPE
+from localmotion_client.protocol.requests import ArtifactRef
 
 CONTEXT = {"server_incarnation": "current", "devices": ["gpu0"]}
 REUSE = {"measurements": {"session_id": "source", "run_id": "measurement"}}
@@ -159,7 +159,7 @@ def test_invalid_or_unbounded_exports_cannot_complete_staging(
         if damage == "member":
             manifest["captures"][key]["files"]["programs"] = "../unrelated"
         if damage == "file_hash":
-            manifest["files"][f"programs/{key}.ssp"]["sha256"] = "0" * 64
+            manifest["files"][f"programs/{key}.lmp"]["sha256"] = "0" * 64
         files["manifest.json"] = json.dumps(manifest).encode()
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as archive:

@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_MEMORY_POOL_INTERNAL_H
-#define SHADOWSPILL_MEMORY_POOL_INTERNAL_H
+#ifndef LOCALMOTION_MEMORY_POOL_INTERNAL_H
+#define LOCALMOTION_MEMORY_POOL_INTERNAL_H
 
 /*
  * The pool itself: its memory, its records, and the leases it hands out.
@@ -21,17 +21,17 @@
 #include <sys/mman.h>
 #include <string.h>
 
-void shadowspill_pool_cpu_relax(void);
+void localmotion_pool_cpu_relax(void);
 
-void *shadowspill_memory_pool_pointer(
-    const ShadowSpillMemoryPool *pool,
+void *localmotion_memory_pool_pointer(
+    const LocalMotionMemoryPool *pool,
     uint64_t offset
 );
 
-int shadowspill_pool_handoff_causal_range_locked(
-    ShadowSpillMemoryLease *successor,
-    ShadowSpillMemoryLeaseState successor_state,
-    ShadowSpillEventLease **dependency_event
+int localmotion_pool_handoff_causal_range_locked(
+    LocalMotionMemoryLease *successor,
+    LocalMotionMemoryLeaseState successor_state,
+    LocalMotionEventLease **dependency_event
 );
 
-#endif  /* SHADOWSPILL_MEMORY_POOL_INTERNAL_H */
+#endif  /* LOCALMOTION_MEMORY_POOL_INTERNAL_H */

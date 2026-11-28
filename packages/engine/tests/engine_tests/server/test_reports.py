@@ -14,14 +14,14 @@ from engine_tests.server.test_metrics import finish
 from engine_tests.server.test_request_records import request, store
 from engine_tests.server.test_service_client import address
 from engine_tests.server.test_training_client import runtime
-from shadowspill.server.reports import _render, generate_report
-from shadowspill_client import ServiceClient
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.metrics import MetricAnnotation, MetricSnapshot
-from shadowspill_client.protocol.reports import ReportSettings
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.reports import report
-from shadowspill_client.transport.http import RemoteError
+from localmotion.server.reports import _render, generate_report
+from localmotion_client import ServiceClient
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.metrics import MetricAnnotation, MetricSnapshot
+from localmotion_client.protocol.reports import ReportSettings
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.reports import report
+from localmotion_client.transport.http import RemoteError
 
 
 @pytest.mark.parametrize("format", ["html", "json"])
@@ -153,7 +153,7 @@ def test_empty_report_and_large_html_scalars_stay_bounded(tmp_path):
 def test_report_write_failure_reclaims_its_admission_and_can_be_explicitly_retried(
     tmp_path, monkeypatch
 ):
-    from shadowspill.orchestration.launch.publication import OutputWriter
+    from localmotion.orchestration.launch.publication import OutputWriter
 
     with store(tmp_path) as records, artifact_store(tmp_path) as artifacts:
         finish(records, request())
@@ -200,7 +200,7 @@ def test_uploaded_bytes_cannot_impersonate_a_generated_report(tmp_path):
 def test_registered_report_survives_artifact_index_rebuild_without_rendering_again(
     tmp_path, monkeypatch
 ):
-    from shadowspill.server import reports
+    from localmotion.server import reports
 
     settings = ReportSettings(format="json", max_bytes=1 << 20)
     with store(tmp_path) as records, artifact_store(tmp_path) as artifacts:

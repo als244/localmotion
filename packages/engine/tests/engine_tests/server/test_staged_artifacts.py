@@ -8,11 +8,11 @@ from engine_tests.server.test_artifact_writer import encode, spec
 from engine_tests.server.test_artifacts import reference, store
 from engine_tests.server.test_request_records import store as request_store
 from engine_tests.training.test_request_dispatch import publish, submit
-from shadowspill.server.artifact_writer import ProducedArtifacts
-from shadowspill.server.records.artifact_index import ArtifactAlias
-from shadowspill.training.session.dispatch import RequestDispatcher
-from shadowspill.training.session.state import OperationState
-from shadowspill_client.buffers import BufferBudget
+from localmotion.server.artifact_writer import ProducedArtifacts
+from localmotion.server.records.artifact_index import ArtifactAlias
+from localmotion.training.session.dispatch import RequestDispatcher
+from localmotion.training.session.state import OperationState
+from localmotion_client.buffers import BufferBudget
 
 
 def stage(artifacts):

@@ -7,7 +7,7 @@ from zipfile import ZIP_STORED, ZipFile
 
 import pytest
 
-from shadowspill_client.traces import _copy_report
+from localmotion_client.traces import _copy_report
 
 
 def archive(*, report=b"<html>measured</html>", issue=None):

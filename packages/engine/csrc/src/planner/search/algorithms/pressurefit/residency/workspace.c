@@ -1,9 +1,9 @@
 /* The arrays a reduction reuses across its candidates. */
 #include "internal.h"
 
-int shadowspill_residency_workspace_create(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    ShadowSpillPressureFitResidencyWorkspace **workspace_output
+int localmotion_residency_workspace_create(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    LocalMotionPressureFitResidencyWorkspace **workspace_output
 ) {
     if (problem == NULL || workspace_output == NULL ||
         problem->boundary_count == 0U || problem->device_count == 0U) {
@@ -15,7 +15,7 @@ int shadowspill_residency_workspace_create(
     if (pressure_cells > SIZE_MAX / sizeof(uint64_t)) {
         return -1;
     }
-    ShadowSpillPressureFitResidencyWorkspace *workspace =
+    LocalMotionPressureFitResidencyWorkspace *workspace =
         calloc(1U, sizeof(*workspace));
     if (workspace == NULL) {
         return -1;
@@ -43,15 +43,15 @@ int shadowspill_residency_workspace_create(
         workspace->first_required == NULL || workspace->run_offsets == NULL ||
         workspace->base_pressure[0] == NULL ||
         workspace->base_pressure[1] == NULL) {
-        shadowspill_residency_workspace_destroy(workspace);
+        localmotion_residency_workspace_destroy(workspace);
         return -1;
     }
     *workspace_output = workspace;
     return 0;
 }
 
-void shadowspill_residency_workspace_destroy(
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+void localmotion_residency_workspace_destroy(
+    LocalMotionPressureFitResidencyWorkspace *workspace
 ) {
     if (workspace == NULL) {
         return;
@@ -65,14 +65,14 @@ void shadowspill_residency_workspace_destroy(
     free(workspace->node_cursors);
     free(workspace->cut_active);
     free(workspace->excess_entries);
-    shadowspill_residency_destroy_cut_index(&workspace->cut_index);
+    localmotion_residency_destroy_cut_index(&workspace->cut_index);
     free(workspace);
 }
 
 /* The caller owns every buffer the result points at, so those survive the
  * reset; everything the reduction is about to decide does not. */
-void shadowspill_residency_reset_residency_result(ShadowSpillPressureFitResidencyResult *result) {
-    const ShadowSpillPressureFitResidencyResult borrowed = {
+void localmotion_residency_reset_residency_result(LocalMotionPressureFitResidencyResult *result) {
+    const LocalMotionPressureFitResidencyResult borrowed = {
         .residency = result->residency,
         .cut_aliases = result->cut_aliases,
         .cut_capacity = result->cut_capacity,
@@ -85,20 +85,20 @@ void shadowspill_residency_reset_residency_result(ShadowSpillPressureFitResidenc
 
 /* Start from the residency the caller seeded rather than from nothing: a
  * repair reduces again from the same base its candidate began with. */
-int shadowspill_residency_seed_residency(
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyResult *result
+int localmotion_residency_seed_residency(
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyResult *result
 ) {
-    return shadowspill_residency_copy(result->residency, options->seed);
+    return localmotion_residency_copy(result->residency, options->seed);
 }
 
-int shadowspill_residency_valid_problem(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    const ShadowSpillPressureFitResidencyResult *result
+int localmotion_residency_valid_problem(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    const LocalMotionPressureFitResidencyResult *result
 ) {
     if (problem == NULL || options == NULL || result == NULL ||
-        problem->abi_version != SHADOWSPILL_ABI_VERSION ||
+        problem->abi_version != LOCALMOTION_ABI_VERSION ||
         problem->boundary_count == 0U || problem->device_count == 0U) {
         return 0;
     }
@@ -124,7 +124,7 @@ int shadowspill_residency_valid_problem(
 
 /* Every cut starts available again, and the per-cell cursors that remember
  * how far each boundary has searched start over. */
-int shadowspill_residency_reset_cut_candidates(ShadowSpillPressureFitResidencyWorkspace *workspace) {
+int localmotion_residency_reset_cut_candidates(LocalMotionPressureFitResidencyWorkspace *workspace) {
     const uint32_t cut_count = workspace->cut_index.cut_count;
     if (workspace->cut_active_capacity < cut_count) {
         uint8_t *active =

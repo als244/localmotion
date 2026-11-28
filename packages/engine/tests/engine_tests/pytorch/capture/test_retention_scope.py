@@ -7,13 +7,13 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.graph_pairs.test_graph_pairs import _RepeatedNetwork
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.objective import capture_training
-from shadowspill.pytorch.capture.retention import _mark_retained, _resolve_scopes
-from shadowspill.pytorch.capture.source import traceable_source_graph
-from shadowspill.pytorch.graph_pairs import GraphPairStore, partition_training_capture
+from localmotion.errors import CaptureError
+from localmotion.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.objective import capture_training
+from localmotion.pytorch.capture.retention import _mark_retained, _resolve_scopes
+from localmotion.pytorch.capture.source import traceable_source_graph
+from localmotion.pytorch.graph_pairs import GraphPairStore, partition_training_capture
 
 
 def _projection(x, weight, left, right):
@@ -222,7 +222,7 @@ def test_scoped_auxiliary_results_are_retained_with_their_producer():
             default="recompute",
             rules=(
                 RetentionRule(
-                    "shadowspill_retention_test.sincos.default",
+                    "localmotion_retention_test.sincos.default",
                     "retain",
                     module_pattern="model.sequence",
                 ),
@@ -230,7 +230,7 @@ def test_scoped_auxiliary_results_are_retained_with_their_producer():
         ),
     )
     assert (
-        "shadowspill_retention_test.sincos.default"
+        "localmotion_retention_test.sincos.default"
         not in pair.retention.regenerated_operators
     )
     assert "aten.mm.default" not in pair.retention.regenerated_operators
@@ -334,7 +334,7 @@ def test_scoped_override_cannot_hide_another_occurrences_changed_cost(monkeypatc
     policy = RetentionPolicy(
         rules=(
             RetentionRule(
-                "shadowspill_retention_test.pass_over.default",
+                "localmotion_retention_test.pass_over.default",
                 "retain",
                 module_pattern="model.selected",
             ),
@@ -343,7 +343,7 @@ def test_scoped_override_cannot_hide_another_occurrences_changed_cost(monkeypatc
     before, classes = policy.digest(graph), policy.operator_classes(graph)
     monkeypatch.setitem(
         flop_registry,
-        torch.ops.shadowspill_retention_test.pass_over,
+        torch.ops.localmotion_retention_test.pass_over,
         lambda value, *args, **kwargs: 10**12 if value.shape[0] == 7 else value.numel(),
     )
     assert classes == policy.operator_classes(graph)

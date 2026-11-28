@@ -11,7 +11,7 @@ import torch
 from torch import nn
 
 from engine_tests.execution._oracle import optimizer_values
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
@@ -19,7 +19,7 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill.step import StepDataOrdering
+from localmotion.step import StepDataOrdering
 
 
 def objective(model, batch, *, scale):
@@ -116,7 +116,7 @@ def test_mixed_calls_keep_weights_metrics_and_group_controls(tmp_path, breadth):
         communication_info=CommunicationInfo(1e10, 1e10),
         ordering=StepDataOrdering(2 // breadth, breadth, pair_loss=False),
     )
-    plan.save(tmp_path / "plan.ssp")
+    plan.save(tmp_path / "plan.lmp")
     child = subprocess.run(
         [
             sys.executable,

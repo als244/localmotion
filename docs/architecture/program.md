@@ -1,4 +1,4 @@
-# The ShadowSpillProgram
+# The LocalMotionProgram
 
 What the system plans *for*: one step of work, stated as tasks over objects,
 with every measurement a planner needs and no policy at all.
@@ -18,12 +18,12 @@ program that came from somewhere else is planned, simulated and run by the same
 code with no case for it anywhere. Where this page shows a training example it
 says so, and says what the generic mechanism underneath is.
 
-The type is `ShadowSpillProgram` in `shadowspill.ir`; the same facts are
+The type is `LocalMotionProgram` in `localmotion.ir`; the same facts are
 flattened into C inputs at the planner, simulator and runtime boundaries.
 
 ## What it holds
 
-A `ShadowSpillProgram` contains immutable logical facts:
+A `LocalMotionProgram` contains immutable logical facts:
 
 - `DeviceSpec` values;
 - `ObjectSpec` values and alias groups;
@@ -96,7 +96,7 @@ instance it builds of what this page describes generally.
 
 Every `TaskSpec` carries a `phase`: a plain identifier string that defaults to
 `compute`. The IR never interprets it. It is validated as an identifier and
-carried through, and nothing in `shadowspill.ir`, the simulator, or the runtime
+carried through, and nothing in `localmotion.ir`, the simulator, or the runtime
 compares it against a particular value. A PyTorch training program labels its
 tasks `forward`, `backward`, and `optimizer` -- a recomputing forward carries
 `forward` like any other -- with `control` on its start task and
@@ -136,7 +136,7 @@ orderings beside them. Every task also depends on the invocation's
 `invocation_start` task, and each optimizer update depends on the update
 before it and on every earlier task that touches its inputs, so an update
 never overwrites a value a task has yet to read. The order of
-`ShadowSpillProgram.tasks` is the schedule, and the schedule is the lowering's
+`LocalMotionProgram.tasks` is the schedule, and the schedule is the lowering's
 choice; it is not written into the dependencies. So any
 topological order of a program's tasks is a legal schedule, and one lowering
 can emit the same tasks in more than one order for the planner to compare.

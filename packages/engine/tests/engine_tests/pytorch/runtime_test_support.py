@@ -3,9 +3,9 @@
 import pytest
 import torch
 
-from shadowspill.memory import device, transfer_route
-from shadowspill.pytorch import Runtime
-from shadowspill.runtime.configuration import adapter_path
+from localmotion.memory import device, transfer_route
+from localmotion.pytorch import Runtime
+from localmotion.runtime.configuration import adapter_path
 
 from ...spill_pool import spill_pool
 

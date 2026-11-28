@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 
 from engine_tests.integration.pytorch.runtime_helpers import two_pool_topology
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.runtime.abi import AdapterFailure, AdapterStatistics
-from shadowspill.runtime.bootstrap import install_runtime
-from shadowspill.status import Status
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.runtime.abi import AdapterFailure, AdapterStatistics
+from localmotion.runtime.bootstrap import install_runtime
+from localmotion.status import Status
 
 MIB = 1 << 20
 PLAN_VIOLATION = Status.PLAN_VIOLATION
@@ -28,7 +28,7 @@ def main(*, report_only: bool = False, headroom_mib: int = 256) -> int:
         worker_poll_nanoseconds=10_000,
     )
     library = installed.library
-    if int(library.shadowspill_pytorch_seal_physical_budget(256 * MIB, 16)) != 0:
+    if int(library.localmotion_pytorch_seal_physical_budget(256 * MIB, 16)) != 0:
         raise AssertionError("physical budget did not seal before growth injection")
 
     cuda = ctypes.CDLL("libcuda.so.1")
@@ -40,13 +40,13 @@ def main(*, report_only: bool = False, headroom_mib: int = 256) -> int:
     if cuda.cuMemAlloc_v2(ctypes.byref(external), 320 * MIB) != 0:
         raise AssertionError("failed to inject external memory growth")
     try:
-        status = int(library.shadowspill_pytorch_check_physical_budget())
+        status = int(library.localmotion_pytorch_check_physical_budget())
         expected = Status.OK if report_only else PLAN_VIOLATION
         if status != expected:
             raise AssertionError(f"unexpected physical-check status {status}")
         failure = AdapterFailure()
         if (
-            int(library.shadowspill_pytorch_allocator_failure(ctypes.byref(failure)))
+            int(library.localmotion_pytorch_allocator_failure(ctypes.byref(failure)))
             != expected
         ):
             raise AssertionError(
@@ -55,7 +55,7 @@ def main(*, report_only: bool = False, headroom_mib: int = 256) -> int:
         statistics = AdapterStatistics()
         if (
             int(
-                library.shadowspill_pytorch_allocator_statistics(
+                library.localmotion_pytorch_allocator_statistics(
                     ctypes.byref(statistics)
                 )
             )
@@ -74,11 +74,11 @@ def main(*, report_only: bool = False, headroom_mib: int = 256) -> int:
             # Sealing repeats the physical check. The flag must remain report-only
             # after actual external growth, including on later checks.
             if (
-                int(library.shadowspill_pytorch_seal_physical_budget(384 * MIB, 16))
+                int(library.localmotion_pytorch_seal_physical_budget(384 * MIB, 16))
                 != 0
             ):
                 raise AssertionError("report-only sealing rejected external growth")
-            if int(library.shadowspill_pytorch_check_physical_budget()) != 0:
+            if int(library.localmotion_pytorch_check_physical_budget()) != 0:
                 raise AssertionError(
                     "report-only repeated check rejected external growth"
                 )

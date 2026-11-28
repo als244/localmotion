@@ -5,11 +5,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.artifacts import TaskDefinition
-from shadowspill.communication.overlap import OverlapRoute
-from shadowspill.communication.requests import CollectiveRequest
-from shadowspill.profiling.cache_identity import task_identities
-from shadowspill.profiling.overlap import _probe_identity
+from localmotion.artifacts import TaskDefinition
+from localmotion.communication.overlap import OverlapRoute
+from localmotion.communication.requests import CollectiveRequest
+from localmotion.profiling.cache_identity import task_identities
+from localmotion.profiling.overlap import _probe_identity
 
 
 def program(binary):
@@ -66,7 +66,7 @@ def test_probe_forms_order_collective_geometry_and_sampling_must_still_agree():
 def test_different_worker_tasks_keep_missing_overlap_without_probing(
     monkeypatch, invalid_local_target
 ):
-    from shadowspill.profiling import overlap
+    from localmotion.profiling import overlap
 
     value = program("binary")
     value.parallelism = SimpleNamespace(world_size=2)

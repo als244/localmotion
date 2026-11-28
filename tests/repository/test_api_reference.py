@@ -9,8 +9,8 @@ import pytest
 pytest.importorskip("sphinx", reason="the reference needs the dev extra's Sphinx")
 pytest.importorskip("numpydoc", reason="the reference needs the dev extra's numpydoc")
 
-import shadowspill
-import shadowspill_client
+import localmotion
+import localmotion_client
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -34,8 +34,8 @@ def test_the_reference_builds_and_documents_every_export(tmp_path):
         check=False,
     )
     assert built.returncode == 0, built.stderr
-    client = [name for name in shadowspill_client.__all__ if not name.startswith("_")]
-    missing = _undocumented(tmp_path, "client", "shadowspill_client", client)
+    client = [name for name in localmotion_client.__all__ if not name.startswith("_")]
+    missing = _undocumented(tmp_path, "client", "localmotion_client", client)
     assert not missing, f"client exports absent from the reference: {missing}"
-    missing = _undocumented(tmp_path, "engine", "shadowspill", shadowspill._PUBLIC)
+    missing = _undocumented(tmp_path, "engine", "localmotion", localmotion._PUBLIC)
     assert not missing, f"engine exports absent from the reference: {missing}"

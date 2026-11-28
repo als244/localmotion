@@ -4,9 +4,9 @@ import time
 from collections.abc import Mapping
 from contextlib import nullcontext
 
-from shadowspill.execution import TrainingResult
-from shadowspill.training.observations import MetricSummary, StepObservations, to_host
-from shadowspill.training.results import StepResult
+from localmotion.execution import TrainingResult
+from localmotion.training.observations import MetricSummary, StepObservations, to_host
+from localmotion.training.results import StepResult
 
 
 def updates(
@@ -32,7 +32,7 @@ def updates(
         raise ValueError("schedules must map captured hyperparameters to callables")
     window = None
     if nsys is not None:
-        from shadowspill.orchestration.capture._nsys_runtime import UpdateCapture
+        from localmotion.orchestration.capture._nsys_runtime import UpdateCapture
 
         window = UpdateCapture(nsys)
     iterator = iter(source)

@@ -14,11 +14,11 @@ from threading import Event
 import pytest
 
 from engine_tests.server.test_http import TOKEN, endpoint
-from shadowspill_client import ServiceClient
-from shadowspill_client.downloads import PROGRESS_BYTES, partial_path
-from shadowspill_client.protocol.codec import ProtocolError
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.transport.http import TransportError
+from localmotion_client import ServiceClient
+from localmotion_client.downloads import PROGRESS_BYTES, partial_path
+from localmotion_client.protocol.codec import ProtocolError
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.transport.http import TransportError
 
 PAYLOAD = bytes(range(256)) * 12289
 REFERENCE = ArtifactRef("resumable", hashlib.sha256(PAYLOAD).hexdigest(), len(PAYLOAD))
@@ -187,7 +187,7 @@ def test_concurrent_public_download_cannot_mutate_another_active_partial(
 def test_completed_verified_partial_can_promote_without_another_server_read(
     tmp_path, monkeypatch
 ):
-    from shadowspill_client import downloads
+    from localmotion_client import downloads
 
     with endpoint(tmp_path) as ctx:
         ctx.artifacts.put(REFERENCE, lambda _: io.BytesIO(PAYLOAD))
@@ -219,8 +219,8 @@ def test_checkpoint_resume_keeps_completed_rank_and_publishes_manifest_last(
     tmp_path, monkeypatch, corrupt_completed
 ):
     from client_tests.test_checkpoints import manifest as sample_manifest
-    from shadowspill_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
-    from shadowspill_client.protocol.codec import decode, encode
+    from localmotion_client.protocol.checkpoints import CHECKPOINT_MEDIA_TYPE
+    from localmotion_client.protocol.codec import decode, encode
 
     with endpoint(tmp_path) as ctx:
         sample = sample_manifest()
@@ -260,10 +260,10 @@ def test_checkpoint_resume_keeps_completed_rank_and_publishes_manifest_last(
         with connect(ctx) as client, pytest.raises((ProtocolError, TransportError)):
             client.artifact(reference).download(destination, resume=True).result(10)
         assert not (destination / "manifest.json").exists()
-        complete = destination / "ranks/rank-00000.ssp"
+        complete = destination / "ranks/rank-00000.lmp"
         assert complete.read_bytes() == payloads[0]
         assert (
-            partial_path(destination / "ranks/rank-00001.ssp") / "data"
+            partial_path(destination / "ranks/rank-00001.lmp") / "data"
         ).stat().st_size == 131189
         if corrupt_completed:
             with complete.open("r+b") as stream:
@@ -295,7 +295,7 @@ def test_checkpoint_resume_keeps_completed_rank_and_publishes_manifest_last(
                 }
                 for row, payload in zip(rows, payloads, strict=True):
                     assert (
-                        destination / "ranks" / f"rank-{row.rank:05d}.ssp"
+                        destination / "ranks" / f"rank-{row.rank:05d}.lmp"
                     ).read_bytes() == payload
                 assert requests == [
                     reference.id,
@@ -327,7 +327,7 @@ def test_empty_initial_partial_recovers_without_trusting_unknown_payload(tmp_pat
 
 
 @pytest.mark.skipif(
-    not os.environ.get("SHADOWSPILL_DEMO_CLIENT_DOWNLOAD_SCRIPT"),
+    not os.environ.get("LOCALMOTION_DEMO_CLIENT_DOWNLOAD_SCRIPT"),
     reason="requires the prepared separate NumPy-only demo client",
 )
 def test_separate_demo_client_resumes_over_a_new_ssh_connection(tmp_path, monkeypatch):
@@ -338,12 +338,12 @@ def test_separate_demo_client_resumes_over_a_new_ssh_connection(tmp_path, monkey
                 "ssh",
                 "-o",
                 "BatchMode=yes",
-                os.environ["SHADOWSPILL_DEMO_CLIENT_HOST"],
+                os.environ["LOCALMOTION_DEMO_CLIENT_HOST"],
                 shlex.join(
                     [
-                        os.environ["SHADOWSPILL_DEMO_CLIENT_PYTHON"],
+                        os.environ["LOCALMOTION_DEMO_CLIENT_PYTHON"],
                         "-I",
-                        os.environ["SHADOWSPILL_DEMO_CLIENT_DOWNLOAD_SCRIPT"],
+                        os.environ["LOCALMOTION_DEMO_CLIENT_DOWNLOAD_SCRIPT"],
                     ]
                 ),
             ],

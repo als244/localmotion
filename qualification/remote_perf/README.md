@@ -29,11 +29,11 @@ Every cell runs even after one misses, so a run records all three numbers.
 ## Running it
 
 It is **not** in the default gate run, because it needs a memory daemon
-reachable over RDMA. Name one in `SHADOWSPILL_NETWORK_PEER` as `host:port`, an
+reachable over RDMA. Name one in `LOCALMOTION_NETWORK_PEER` as `host:port`, an
 address rather than an ssh alias:
 
 ```bash
-SHADOWSPILL_NETWORK_PEER=192.168.50.32:17800 python -m qualification.gates remote_perf
+LOCALMOTION_NETWORK_PEER=192.168.50.32:17800 python -m qualification.gates remote_perf
 ```
 
 With no peer named the gate **skips and succeeds**, writing a summary that says

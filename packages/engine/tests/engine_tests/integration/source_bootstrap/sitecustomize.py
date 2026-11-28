@@ -8,7 +8,7 @@ root = engine.parents[1]
 sys.meta_path[:] = [
     finder
     for finder in sys.meta_path
-    if type(finder).__module__ != "_shadowspill_editable"
+    if type(finder).__module__ != "_localmotion_editable"
 ]
 sys.path[:0] = [
     str(engine / "src"),

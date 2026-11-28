@@ -5,11 +5,11 @@ import socket
 import sys
 from types import SimpleNamespace
 
-from shadowspill.orchestration.launch.workers import workers
-from shadowspill.training.worker.channel import read_message
-from shadowspill.training.worker.loop import WorkerLoop
-from shadowspill.training.worker.startup import await_start, report_ready
-from shadowspill_client.buffers import BufferBudget
+from localmotion.orchestration.launch.workers import workers
+from localmotion.training.worker.channel import read_message
+from localmotion.training.worker.loop import WorkerLoop
+from localmotion.training.worker.startup import await_start, report_ready
+from localmotion_client.buffers import BufferBudget
 
 with (
     socket.socket(fileno=int(sys.argv[1])) as peer,
@@ -21,7 +21,7 @@ with (
     with workers(
         len(mapping),
         rank_map=mapping,
-        init_method=os.environ["SHADOWSPILL_RENDEZVOUS"],
+        init_method=os.environ["LOCALMOTION_RENDEZVOUS"],
     ) as group:
         assert group.logical_rank == launch.startup.scope.rank
         assert group.gather(group.logical_rank) == list(mapping.values())

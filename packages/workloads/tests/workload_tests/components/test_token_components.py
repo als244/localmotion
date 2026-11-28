@@ -9,28 +9,28 @@ import numpy as np
 import pytest
 import torch
 
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import (
+from localmotion.parallelism import InputFieldPlacement, InputPlacement
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import (
     InputAdapter,
     InputLayout,
     ModelComponent,
     load_registry,
 )
-from shadowspill.training.inputs.materialize import materialize_buffer
-from shadowspill.training.inputs.routing import route_buffer
-from shadowspill.training.outputs import OutputLayout
-from shadowspill.training.preparation.capture.binding import OperationBinding
-from shadowspill.training.preparation.configuration.operations import OperationContract
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.packing import pack_batch
-from shadowspill_client.inputs.shapes import BufferShape, PackingSchedule
-from shadowspill_client.inputs.validation import combined_schema, validate_batch
-from shadowspill_client.protocol.components import ComponentSource
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion.training.inputs.materialize import materialize_buffer
+from localmotion.training.inputs.routing import route_buffer
+from localmotion.training.outputs import OutputLayout
+from localmotion.training.preparation.capture.binding import OperationBinding
+from localmotion.training.preparation.configuration.operations import OperationContract
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.packing import pack_batch
+from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
+from localmotion_client.inputs.validation import combined_schema, validate_batch
+from localmotion_client.protocol.components import ComponentSource
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_client.protocol.payload import snapshot_batch
 from workload_tests.objectives.test_token_objectives import oracle
 
 
@@ -49,7 +49,7 @@ def create(config):
 
 
 def installed():
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     registry.add_model(
         ModelComponent(
             "external/token_lookup@1",
@@ -191,7 +191,7 @@ def test_installed_objectives_pack_mask_capture_and_match_independent_gradients(
     registry, description = installed()
     policy = objective_name == "clipped_policy"
     objective = registry.resolve_objective(
-        f"shadowspill/{objective_name}@1",
+        f"localmotion/{objective_name}@1",
         model=description,
         config={"reference_penalty": "k3"} if reference else {},
     )
@@ -232,7 +232,7 @@ def test_installed_objectives_pack_mask_capture_and_match_independent_gradients(
 def test_policy_logprob_forward_needs_only_targets_and_does_not_use_unused_masks():
     registry, model = installed()
     objective = registry.resolve_objective(
-        "shadowspill/clipped_policy@1", model=model, config={"reference_penalty": "k3"}
+        "localmotion/clipped_policy@1", model=model, config={"reference_penalty": "k3"}
     )
     key = OperationKey("forward", "logprobs", "evaluation")
     datum = Datum({"tokens": [1, 2, 3]}, {"target_tokens": [3, 4, 5]})
@@ -261,7 +261,7 @@ def test_policy_logprob_forward_needs_only_targets_and_does_not_use_unused_masks
 
 def test_configuration_is_model_derived_and_reference_controls_are_structural():
     registry, model = installed()
-    ordinary = registry.resolve_objective("shadowspill/clipped_policy@1", model=model)
+    ordinary = registry.resolve_objective("localmotion/clipped_policy@1", model=model)
     assert ordinary.config["vocab_size"] == 7
     assert ordinary.defaults == {"clip_ratio": 0.2}
     assert ("reference_logprobs",) not in {f.path for f in ordinary.inputs.fields}
@@ -291,7 +291,7 @@ def test_configuration_is_model_derived_and_reference_controls_are_structural():
     with pytest.raises(ValueError, match="lacks required"):
         registry.resolve_objective(
             ordinary.component.id,
-            model=registry.resolve_model("shadowspill/regression@1"),
+            model=registry.resolve_model("localmotion/regression@1"),
         )
     invalid = replace(
         model,
@@ -309,17 +309,17 @@ import sys
 # MLOps is located for the AdamW component, never imported.
 for name in ('torch', 'triton', 'transformers'):
     sys.modules[name] = None
-from shadowspill.training.components import load_registry, ModelComponent
-from shadowspill_client.protocol.components import ComponentSource
-from shadowspill_client.protocol.inputs import InputSchema, TensorField
-registry = load_registry(['shadowspill-workloads'])
+from localmotion.training.components import load_registry, ModelComponent
+from localmotion_client.protocol.components import ComponentSource
+from localmotion_client.protocol.inputs import InputSchema, TensorField
+registry = load_registry(['localmotion-workloads'])
 registry.add_model(ModelComponent('external/token@1', dict, lambda _: None,
     InputSchema([TensorField(('tokens',), 'int64', ('position',), 'pack', 0,
                             minimum=0, maximum=6)]), capabilities=('target_logprobs',)),
     source=ComponentSource('fixture', '1', 'a'*64))
 model = registry.resolve_model('external/token@1')
 for name in ('cross_entropy', 'clipped_policy'):
-    objective = registry.resolve_objective('shadowspill/'+name+'@1', model=model)
+    objective = registry.resolve_objective('localmotion/'+name+'@1', model=model)
     assert objective.config['vocab_size'] == 7
 assert not any(name.split('.')[0] == 'mlops' for name in sys.modules)
 """

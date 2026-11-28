@@ -603,7 +603,7 @@ def build(config_path, root):
         "## Rebuild this index",
         "",
         "The configuration is saved in "
-        "`_catalog/sources.json`. From the repository with the shadowspill "
+        "`_catalog/sources.json`. From the repository with the localmotion "
         "environment active:",
         "",
         "```sh",

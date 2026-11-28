@@ -17,8 +17,8 @@ from engine_tests.simulator._examples import (
     overlap_program,
     overlap_schedule,
 )
+from localmotion.simulator import TransferDirection, simulate
 from qualification.reference.python.simulator import simulate_python
-from shadowspill.simulator import TransferDirection, simulate
 
 
 def test_quick_turnaround_waits_for_evict_then_fetch() -> None:

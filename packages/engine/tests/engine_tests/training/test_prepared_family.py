@@ -7,23 +7,23 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.training.test_preparation_templates import inventory
-from shadowspill.errors import PlanInfeasibleError, PlanSearchExhaustedError
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement, Parallelism
-from shadowspill.planning.shared import SharedMemory
-from shadowspill.training.preparation.planning import selection as family_selection
-from shadowspill.training.preparation.planning.family import plan_family
-from shadowspill.training.preparation.planning.identity import (
+from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
+from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
+from localmotion.planning.shared import SharedMemory
+from localmotion.training.preparation.planning import selection as family_selection
+from localmotion.training.preparation.planning.family import plan_family
+from localmotion.training.preparation.planning.identity import (
     execution_names,
     plan_identity,
 )
-from shadowspill.training.preparation.planning.records import (
+from localmotion.training.preparation.planning.records import (
     PlannedCandidate,
     PlanRejection,
     WorkerPlans,
 )
-from shadowspill.training.preparation.planning.selection import select_family
-from shadowspill.training.preparation.planning.validation import _collectives
-from shadowspill_client.protocol.operations import OperationKey
+from localmotion.training.preparation.planning.selection import select_family
+from localmotion.training.preparation.planning.validation import _collectives
+from localmotion_client.protocol.operations import OperationKey
 
 
 def test_prepared_workers_share_execution_names_without_merging_local_plans(
@@ -216,13 +216,13 @@ def test_family_planner_import_has_no_framework_or_catalog_dependency():
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
-from shadowspill.training.preparation.planning.family import plan_family
+from localmotion.training.preparation.planning.family import plan_family
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.capture.templates import capture_inventory
 setup = resolve_training(installed(), **arguments())
 inventory = capture_inventory(prepare_layouts(setup))
 try:
@@ -259,8 +259,8 @@ def test_family_collective_order_uses_the_same_saved_worker_comparison():
 
 
 def test_opaque_provider_collectives_require_matching_finalized_graphs():
-    from shadowspill.parallelism import GroupRef
-    from shadowspill.resources.description import Resource
+    from localmotion.parallelism import GroupRef
+    from localmotion.resources.description import Resource
 
     resource = Resource(
         "external.provider:create", groups={"workers": GroupRef("workers", ((0, 1),))}

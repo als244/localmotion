@@ -14,13 +14,13 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.parallelism import InputFieldPlacement, InputPlacement
-from shadowspill.training.components import load_registry
-from shadowspill_client import Objective
-from shadowspill_workloads.components.expert_parallel import ownership
-from shadowspill_workloads.initialization.decoder import Initialize as DecoderInitialize
-from shadowspill_workloads.initialization.expert_parallel import BANKS, Initialize
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.parallelism import InputFieldPlacement, InputPlacement
+from localmotion.training.components import load_registry
+from localmotion_client import Objective
+from localmotion_workloads.components.expert_parallel import ownership
+from localmotion_workloads.initialization.decoder import Initialize as DecoderInitialize
+from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
 from workload_tests.components.test_expert_components import settings
 from workload_tests.service.oracles._moe_oracle import WeightGradients as DenseGradients
 
@@ -118,7 +118,7 @@ def initial_model(*, grad_dtype="bfloat16"):
     # elementary tensor equations. The service still constructs real Quack EP.
     dense = replace(requested, implementation="mlops")
     model = (
-        load_registry(["shadowspill-workloads"])
+        load_registry(["localmotion-workloads"])
         .resolve_model(dense.name, settings=dense)
         .create()
     )
@@ -299,8 +299,8 @@ def options(*, grad_dtype="bfloat16"):
         model=requested.to_dict(),
         objective=Objective.sum(
             {
-                "tokens": Objective("shadowspill/cross_entropy@1"),
-                "balance": Objective("shadowspill/moe_balance@1"),
+                "tokens": Objective("localmotion/cross_entropy@1"),
+                "balance": Objective("localmotion/moe_balance@1"),
             },
             weights={"balance": 0.001},
         ).to_dict(),

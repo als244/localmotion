@@ -16,35 +16,35 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_program,
 )
 from engine_tests.planning.memory_search.test_annotated_plan import _pressurefit_program
+from localmotion.diagnostics.pressurefit_trace import (
+    PressureFitTrace,
+    boundary_labels,
+    read_manifest,
+    stage_timings,
+)
+from localmotion.ir import AliasGroupSpec, ObjectSpec, TaskSpec
+from localmotion.planning.memory_search import (
+    GenericPlanningOptions,
+    SearchOptions,
+    plan_program,
+)
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
+    PressureFitOptions,
+)
+from localmotion.planning.memory_search.algorithms.pressurefit.search import (
+    build_problems,
+    run_problems,
+)
+from localmotion.planning.memory_search.algorithms.pressurefit.tracing import (
+    record_plan_trace,
+)
 from qualification.reference.python.pressurefit.facts import build_facts
 from qualification.reference.python.pressurefit.residency import (
     ResidencyPlan,
     Span,
     _cut_score,
     legal_cuts,
-)
-from shadowspill.diagnostics.pressurefit_trace import (
-    PressureFitTrace,
-    boundary_labels,
-    read_manifest,
-    stage_timings,
-)
-from shadowspill.ir import AliasGroupSpec, ObjectSpec, TaskSpec
-from shadowspill.planning.memory_search import (
-    GenericPlanningOptions,
-    SearchOptions,
-    plan_program,
-)
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
-    PressureFitOptions,
-)
-from shadowspill.planning.memory_search.algorithms.pressurefit.search import (
-    build_problems,
-    run_problems,
-)
-from shadowspill.planning.memory_search.algorithms.pressurefit.tracing import (
-    record_plan_trace,
 )
 
 
@@ -134,7 +134,7 @@ def test_every_policy_replays_without_changing_its_answer(tmp_path, layers, capa
                 )
         if trace.answer_step is not None:
             assert trace.steps[trace.answer_step, 0] == trace.outcome[2]
-            assert trace.steps[trace.answer_step, 3] & 32  # SHADOWSPILL_STEP_ANSWER
+            assert trace.steps[trace.answer_step, 3] & 32  # LOCALMOTION_STEP_ANSWER
         if (layers, capacity) == (10, 232) and candidate["candidate_id"] == (
             "tight-stall/packed-fit"
         ):
@@ -408,7 +408,7 @@ def test_long_stream_keeps_more_cuts_than_aliases(tmp_path):
             ),
         ),
     )
-    from shadowspill.ir import MemoryLocation, ResidencySpec
+    from localmotion.ir import MemoryLocation, ResidencySpec
 
     initial = tuple(
         ResidencySpec(a.alias_group_id, MemoryLocation.SPILL) for a in aliases

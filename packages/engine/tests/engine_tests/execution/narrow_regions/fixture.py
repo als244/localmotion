@@ -128,10 +128,10 @@ def preflight(directory, case):
         policies,
     )
     from engine_tests.pytorch.chunking.test_composition import executable
+    from localmotion.pytorch.capture.aot import capture_graph_pair
+    from localmotion.pytorch.chunking.regions import region_artifact
     from qualification.numerical.metrics import tensor_metrics
     from qualification.numerical.tolerances import meets_tensor_tolerance
-    from shadowspill.pytorch.capture.aot import capture_graph_pair
-    from shadowspill.pytorch.chunking.regions import region_artifact
 
     assert os.environ.get("CUDA_VISIBLE_DEVICES") == ""
     assert not torch.cuda.is_initialized()

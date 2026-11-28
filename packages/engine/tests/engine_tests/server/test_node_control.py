@@ -8,15 +8,15 @@ from time import sleep
 import pytest
 
 from engine_tests.orchestration.test_node_registry import ACCESS, TOKEN, join_request
-from shadowspill.orchestration.nodes.authentication import NodeTokens
-from shadowspill.orchestration.nodes.membership import Membership
-from shadowspill.orchestration.nodes.protocol import HTTP_BYTES, Heartbeat
-from shadowspill.orchestration.nodes.registry import NodeRegistry, NodeUnavailable
-from shadowspill.orchestration.nodes.transport import NodeTransport
-from shadowspill.server.authentication import BearerTokens
-from shadowspill.server.http import HTTP_SCRATCH_BYTES, HTTPService
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.transport.http import HTTPTransport, RemoteError
+from localmotion.orchestration.nodes.authentication import NodeTokens
+from localmotion.orchestration.nodes.membership import Membership
+from localmotion.orchestration.nodes.protocol import HTTP_BYTES, Heartbeat
+from localmotion.orchestration.nodes.registry import NodeRegistry, NodeUnavailable
+from localmotion.orchestration.nodes.transport import NodeTransport
+from localmotion.server.authentication import BearerTokens
+from localmotion.server.http import HTTP_SCRATCH_BYTES, HTTPService
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.transport.http import HTTPTransport, RemoteError
 
 CLIENT_TOKEN = "client-test-" + "b" * 32
 
@@ -262,12 +262,12 @@ def test_node_daemon_restart_reconciles_a_join_that_never_returned(
     import json
     from uuid import uuid4
 
-    from shadowspill.orchestration.launch.admission import (
+    from localmotion.orchestration.launch.admission import (
         AssignedDevice,
         NodeCapacity,
     )
-    from shadowspill.orchestration.nodes import daemon as daemon_module
-    from shadowspill.orchestration.nodes.daemon import NodeDaemon
+    from localmotion.orchestration.nodes import daemon as daemon_module
+    from localmotion.orchestration.nodes.daemon import NodeDaemon
 
     capacity = NodeCapacity(
         "worker", (AssignedDevice("test-" + uuid4().hex, "0", 100),), 1000

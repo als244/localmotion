@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_PRESSUREFIT_CANDIDATES_INTERNAL_H
-#define SHADOWSPILL_PRESSUREFIT_CANDIDATES_INTERNAL_H
+#ifndef LOCALMOTION_PRESSUREFIT_CANDIDATES_INTERNAL_H
+#define LOCALMOTION_PRESSUREFIT_CANDIDATES_INTERNAL_H
 
 /*
  * One resolved problem searched: the stages a candidate passes through, and
@@ -29,12 +29,12 @@
 #include <string.h>
 
 /* The candidate index that names the incumbent rather than a candidate. */
-#define INCUMBENT_CANDIDATE (SHADOWSPILL_PLANNER_NO_INDEX - 1U)
+#define INCUMBENT_CANDIDATE (LOCALMOTION_PLANNER_NO_INDEX - 1U)
 
 typedef struct SimulationWorkspace {
-    ShadowSpillTaskInterval *tasks;
-    ShadowSpillTransferInterval *transfers;
-    ShadowSpillDevicePeak *peaks;
+    LocalMotionTaskInterval *tasks;
+    LocalMotionTransferInterval *transfers;
+    LocalMotionDevicePeak *peaks;
     uint32_t task_capacity;
     uint32_t transfer_capacity;
     uint32_t device_capacity;
@@ -73,7 +73,7 @@ typedef struct ScheduleMemoEntry {
     Fingerprint pressure;
     uint8_t rule;
     uint8_t fetch_headroom;
-    ShadowSpillIndexedSchedule schedule;
+    LocalMotionIndexedSchedule schedule;
 } ScheduleMemoEntry;
 
 /* The last few emitted schedules, by (residency, pressure, rule, headroom).
@@ -92,13 +92,13 @@ typedef struct ScheduleMemo {
 /* One simulated schedule's outcome, identified by the schedule's fingerprint. */
 typedef struct SimulationMemoEntry {
     Fingerprint identity;
-    ShadowSpillSimulationResult result;
+    LocalMotionSimulationResult result;
     /* Held by value, because the buffer the simulator wrote it into belongs
      * to the workspace and the next candidate overwrites it. */
-    ShadowSpillCapacityViolation first_violation;
-    ShadowSpillAdmissionReplayResult admission;
+    LocalMotionCapacityViolation first_violation;
+    LocalMotionAdmissionReplayResult admission;
     uint32_t admission_status;
-    uint8_t digest[SHADOWSPILL_PLANNER_DIGEST_BYTES];
+    uint8_t digest[LOCALMOTION_PLANNER_DIGEST_BYTES];
     uint8_t digest_valid;
 } SimulationMemoEntry;
 
@@ -119,7 +119,7 @@ typedef struct SimulationMemo {
  */
 
 typedef struct PlacementWorkspace {
-    ShadowSpillAdmissionOperations operations;
+    LocalMotionAdmissionOperations operations;
     uint64_t *lease_ids;
     uint64_t *dependency_ids;
     uint64_t *bytes;
@@ -132,8 +132,8 @@ typedef struct PlacementWorkspace {
     uint32_t *lease_aliases;
     uint64_t *lease_starts;
     uint64_t *lease_retires;
-    ShadowSpillLeaseLifetime *lifetimes;
-    ShadowSpillLeaseIdentity *identities;
+    LocalMotionLeaseLifetime *lifetimes;
+    LocalMotionLeaseIdentity *identities;
     uint64_t *allocation_step_leases;
     uint64_t *alias_leases;
     uint64_t *offsets;
@@ -166,29 +166,29 @@ typedef struct CandidateWorkspace {
      * be taken back from the boundary it was made at. */
     uint64_t last_pressure_position;
     /* The residency being reduced, and the strategy's base it returns to. */
-    ShadowSpillResidency resident;
-    ShadowSpillResidency base_resident;
+    LocalMotionResidency resident;
+    LocalMotionResidency base_resident;
     uint64_t *extra_pressure;
-    ShadowSpillScheduleStorage schedule;
-    ShadowSpillScheduleStorage selected;
+    LocalMotionScheduleStorage schedule;
+    LocalMotionScheduleStorage selected;
     /* The best plan this candidate has reached, kept because repairing
      * past a success can make it worse before it makes it better. */
-    ShadowSpillScheduleStorage best;
+    LocalMotionScheduleStorage best;
     SimulationWorkspace simulation;
     /* Where a plan first came up short, which is what repair aims at
      * when the plan simulates but waits for memory. */
-    ShadowSpillCapacityViolation first_violation;
+    LocalMotionCapacityViolation first_violation;
     /* Buffers for placing a plan physically. Grown on demand and reused,
      * because a candidate places many plans and the sizes barely move. */
     PlacementWorkspace placement;
-    ShadowSpillCandidateAdmissionWorkspace admission;
+    LocalMotionCandidateAdmissionWorkspace admission;
     /* The problem's seed residency, which every reduction starts from. The
      * problem owns it; every worker reads it. */
-    const ShadowSpillResidency *seed;
+    const LocalMotionResidency *seed;
     ScheduleMemo schedule_memo;
     SimulationMemo simulation_memo;
-    ShadowSpillPressureFitResidencyWorkspace *residency_workspace;
-    ShadowSpillFetchTriggerConstraint *fetch_constraints;
+    LocalMotionPressureFitResidencyWorkspace *residency_workspace;
+    LocalMotionFetchTriggerConstraint *fetch_constraints;
     uint32_t fetch_constraint_count;
     uint32_t fetch_constraint_capacity;
     /* Which residency the workspace currently holds, and the one every
@@ -202,13 +202,13 @@ typedef struct CandidateWorkspace {
     uint64_t simulation_cache_hits;
     /* Where the time went. Written only by the functions that orchestrate
      * the work, never by the work itself. */
-    ShadowSpillPressureFitSectionTiming sections;
+    LocalMotionPressureFitSectionTiming sections;
     /* Scratch the reducer appends its cuts to, when a trajectory is being
      * recorded. Drained into the candidate's record after each reduction. */
     uint32_t *cut_scratch;
     uint64_t cut_scratch_capacity;
     uint64_t cut_scratch_count;
-    ShadowSpillPressureFitTrace *trace;
+    LocalMotionPressureFitTrace *trace;
 } CandidateWorkspace;
 
 /*
@@ -238,16 +238,16 @@ typedef enum StageOutcome {
 
 typedef struct CandidateSearch {
     /* Fixed for the whole search. */
-    const ShadowSpillPressureFitProblem *problem;
+    const LocalMotionPressureFitProblem *problem;
     /* The problem's facts, held by value so this candidate can point them at
      * the capacity *it* has given back. The problem shares one set of facts
      * between workers, but what a plan gave back belongs to the worker
      * building it, so the pointer cannot live in the shared copy. */
-    ShadowSpillScheduleFacts facts;
-    const ShadowSpillPressureFitOptions *options;
+    LocalMotionScheduleFacts facts;
+    const LocalMotionPressureFitOptions *options;
     CandidateWorkspace *workspace;
-    ShadowSpillPressureFitCandidateDiagnostic *diagnostic;
-    ShadowSpillPressureFitResidencyOptions reduce_options;
+    LocalMotionPressureFitCandidateDiagnostic *diagnostic;
+    LocalMotionPressureFitResidencyOptions reduce_options;
     uint8_t strategy;
     uint8_t rule;
 
@@ -263,7 +263,7 @@ typedef struct CandidateSearch {
     uint64_t plan_capacity_bytes;
     /* The best plan the search set aside, held in `workspace->best`. */
     uint64_t best_makespan_ns;
-    uint8_t best_digest[SHADOWSPILL_PLANNER_DIGEST_BYTES];
+    uint8_t best_digest[LOCALMOTION_PLANNER_DIGEST_BYTES];
     /* The plan this candidate would answer with: the best it has placed,
      * which is not always the best it has simulated. */
     uint64_t placed_makespan_ns;
@@ -288,11 +288,11 @@ typedef struct CandidateSearch {
     int round_progressed;
 
     /* The round in hand: what the last simulation produced. */
-    ShadowSpillSimulationResult simulation;
-    ShadowSpillStatus simulation_status;
-    ShadowSpillStatus admission_status;
-    ShadowSpillAdmissionReplayResult admission_result;
-    ShadowSpillAdmissionAnnotation admission_annotation;
+    LocalMotionSimulationResult simulation;
+    LocalMotionStatus simulation_status;
+    LocalMotionStatus admission_status;
+    LocalMotionAdmissionReplayResult admission_result;
+    LocalMotionAdmissionAnnotation admission_annotation;
     SimulationMemoEntry *simulation_entry;
     int improves;
 
@@ -302,15 +302,15 @@ typedef struct CandidateSearch {
 
 
 typedef struct SearchedProblem {
-    const ShadowSpillPressureFitProblem *problem;
-    ShadowSpillScheduleFacts facts;
-    ShadowSpillPressureFitResult *result;
+    const LocalMotionPressureFitProblem *problem;
+    LocalMotionScheduleFacts facts;
+    LocalMotionPressureFitResult *result;
     /* Global index of this problem's first candidate. */
     uint32_t first_task;
     uint32_t candidate_count;
     /* The best plan any worker placed for this problem, and its schedule.
      * Guarded because several workers can beat it at once. */
-    ShadowSpillScheduleStorage selected;
+    LocalMotionScheduleStorage selected;
     uint64_t selected_makespan_ns;
     uint32_t selected_candidate;
     atomic_flag guard;
@@ -318,7 +318,7 @@ typedef struct SearchedProblem {
 } SearchedProblem;
 
 typedef struct ProgramSearch {
-    const ShadowSpillPressureFitOptions *options;
+    const LocalMotionPressureFitOptions *options;
     SearchedProblem *problems;
     uint32_t problem_count;
     uint32_t total_tasks;
@@ -342,68 +342,68 @@ typedef struct SearchWorker {
  * candidates the task names. */
 
 
-Section shadowspill_candidate_section_open(uint64_t *sink);
-void shadowspill_candidate_section_close(Section section);
-void shadowspill_candidate_section_close_total( ShadowSpillPressureFitSectionTiming *timing, uint64_t started );
-int shadowspill_candidate_record_step( ShadowSpillPressureFitCandidateDiagnostic *diagnostic, ShadowSpillPressureFitReductionStep step );
-int shadowspill_candidate_drain_cuts( ShadowSpillPressureFitCandidateDiagnostic *diagnostic, CandidateWorkspace *workspace );
-void shadowspill_candidate_mark_last_step( ShadowSpillPressureFitCandidateDiagnostic *diagnostic, uint32_t flags, uint64_t required_bytes );
-uint64_t shadowspill_candidate_repair_total( const ShadowSpillPressureFitRepairDiagnostics *repairs );
-ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_workspace_work( const CandidateWorkspace *workspace );
-ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_work_delta( ShadowSpillPressureFitWorkDiagnostics after, ShadowSpillPressureFitWorkDiagnostics before );
-ShadowSpillPressureFitWorkDiagnostics shadowspill_candidate_add_work( ShadowSpillPressureFitWorkDiagnostics total, ShadowSpillPressureFitWorkDiagnostics part );
-void shadowspill_candidate_add_repairs( ShadowSpillPressureFitRepairDiagnostics *destination, const ShadowSpillPressureFitRepairDiagnostics *source );
-int shadowspill_candidate_fingerprint_equal(Fingerprint left, Fingerprint right);
-uint64_t shadowspill_candidate_hash_bytes(uint64_t hash, const void *data, size_t size);
-uint64_t shadowspill_candidate_hash_bytes_high(uint64_t hash, const void *data, size_t size);
-int shadowspill_candidate_simulate_cached( const ShadowSpillPressureFitProblem *problem, CandidateWorkspace *workspace, ShadowSpillSimulationResult *result, ShadowSpillStatus *admission_status, ShadowSpillAdmissionReplayResult *admission_result, ShadowSpillAdmissionAnnotation *admission_error_annotation, SimulationMemoEntry **selected_entry );
-int shadowspill_candidate_emit_cached( const ShadowSpillScheduleFacts *facts, CandidateWorkspace *workspace, const ShadowSpillResidency *residency, uint8_t rule, uint8_t fetch_headroom );
-void shadowspill_candidate_free_indexed_schedule(ShadowSpillIndexedSchedule *schedule);
-int shadowspill_candidate_simulation_workspace_reserve_transfers( SimulationWorkspace *workspace, uint32_t capacity );
-int shadowspill_candidate_placement_reserve( PlacementWorkspace *workspace, uint64_t operations, uint64_t leases, uint32_t aliases, uint32_t allocation_slots );
-int shadowspill_candidate_candidate_workspace_create( const ShadowSpillPressureFitProblem *problem, CandidateWorkspace *workspace );
-void shadowspill_candidate_candidate_workspace_destroy(CandidateWorkspace *workspace);
-int shadowspill_candidate_simulate_schedule( const ShadowSpillPressureFitProblem *problem, const ShadowSpillIndexedSchedule *schedule, SimulationWorkspace *workspace, ShadowSpillCandidateAdmissionWorkspace *admission_workspace, ShadowSpillCapacityViolation *first_violation, ShadowSpillSimulationResult *result, ShadowSpillStatus *admission_status, ShadowSpillAdmissionReplayResult *admission_result );
-int shadowspill_candidate_place_plan( const ShadowSpillPressureFitProblem *problem, CandidateWorkspace *workspace, const ShadowSpillSimulationResult *simulation, uint64_t *required_bytes );
-int shadowspill_candidate_record_fetch_constraint( CandidateWorkspace *workspace, ShadowSpillFetchTriggerConstraint incoming );
+Section localmotion_candidate_section_open(uint64_t *sink);
+void localmotion_candidate_section_close(Section section);
+void localmotion_candidate_section_close_total( LocalMotionPressureFitSectionTiming *timing, uint64_t started );
+int localmotion_candidate_record_step( LocalMotionPressureFitCandidateDiagnostic *diagnostic, LocalMotionPressureFitReductionStep step );
+int localmotion_candidate_drain_cuts( LocalMotionPressureFitCandidateDiagnostic *diagnostic, CandidateWorkspace *workspace );
+void localmotion_candidate_mark_last_step( LocalMotionPressureFitCandidateDiagnostic *diagnostic, uint32_t flags, uint64_t required_bytes );
+uint64_t localmotion_candidate_repair_total( const LocalMotionPressureFitRepairDiagnostics *repairs );
+LocalMotionPressureFitWorkDiagnostics localmotion_candidate_workspace_work( const CandidateWorkspace *workspace );
+LocalMotionPressureFitWorkDiagnostics localmotion_candidate_work_delta( LocalMotionPressureFitWorkDiagnostics after, LocalMotionPressureFitWorkDiagnostics before );
+LocalMotionPressureFitWorkDiagnostics localmotion_candidate_add_work( LocalMotionPressureFitWorkDiagnostics total, LocalMotionPressureFitWorkDiagnostics part );
+void localmotion_candidate_add_repairs( LocalMotionPressureFitRepairDiagnostics *destination, const LocalMotionPressureFitRepairDiagnostics *source );
+int localmotion_candidate_fingerprint_equal(Fingerprint left, Fingerprint right);
+uint64_t localmotion_candidate_hash_bytes(uint64_t hash, const void *data, size_t size);
+uint64_t localmotion_candidate_hash_bytes_high(uint64_t hash, const void *data, size_t size);
+int localmotion_candidate_simulate_cached( const LocalMotionPressureFitProblem *problem, CandidateWorkspace *workspace, LocalMotionSimulationResult *result, LocalMotionStatus *admission_status, LocalMotionAdmissionReplayResult *admission_result, LocalMotionAdmissionAnnotation *admission_error_annotation, SimulationMemoEntry **selected_entry );
+int localmotion_candidate_emit_cached( const LocalMotionScheduleFacts *facts, CandidateWorkspace *workspace, const LocalMotionResidency *residency, uint8_t rule, uint8_t fetch_headroom );
+void localmotion_candidate_free_indexed_schedule(LocalMotionIndexedSchedule *schedule);
+int localmotion_candidate_simulation_workspace_reserve_transfers( SimulationWorkspace *workspace, uint32_t capacity );
+int localmotion_candidate_placement_reserve( PlacementWorkspace *workspace, uint64_t operations, uint64_t leases, uint32_t aliases, uint32_t allocation_slots );
+int localmotion_candidate_candidate_workspace_create( const LocalMotionPressureFitProblem *problem, CandidateWorkspace *workspace );
+void localmotion_candidate_candidate_workspace_destroy(CandidateWorkspace *workspace);
+int localmotion_candidate_simulate_schedule( const LocalMotionPressureFitProblem *problem, const LocalMotionIndexedSchedule *schedule, SimulationWorkspace *workspace, LocalMotionCandidateAdmissionWorkspace *admission_workspace, LocalMotionCapacityViolation *first_violation, LocalMotionSimulationResult *result, LocalMotionStatus *admission_status, LocalMotionAdmissionReplayResult *admission_result );
+int localmotion_candidate_place_plan( const LocalMotionPressureFitProblem *problem, CandidateWorkspace *workspace, const LocalMotionSimulationResult *simulation, uint64_t *required_bytes );
+int localmotion_candidate_record_fetch_constraint( CandidateWorkspace *workspace, LocalMotionFetchTriggerConstraint incoming );
 
 /* A layout that overran the pool, answered where the miss is: one fetch
  * whose destination overlaps the lease that set the extent is delayed a
  * task, recorded as a trigger constraint. Returns 1 when a delay was
  * recorded, 0 when no delay frees at least `shortfall_bytes` of overlap or
  * the delay is one the schedule already carries, -1 on failure. */
-void shadowspill_candidate_trace_measurement(
+void localmotion_candidate_trace_measurement(
     const CandidateWorkspace *workspace,
-    const ShadowSpillSimulationResult *simulation,
+    const LocalMotionSimulationResult *simulation,
     uint64_t required_bytes,
     uint64_t pool_bytes,
     uint32_t cuts
 );
 
-int shadowspill_candidate_move_for_layout(
-    const ShadowSpillScheduleFacts *facts,
+int localmotion_candidate_move_for_layout(
+    const LocalMotionScheduleFacts *facts,
     CandidateWorkspace *workspace,
-    const ShadowSpillSimulationResult *simulation,
+    const LocalMotionSimulationResult *simulation,
     uint64_t shortfall_bytes
 );
-void shadowspill_candidate_residency_options( CandidateWorkspace *workspace, uint8_t strategy, ShadowSpillPressureFitResidencyOptions *options );
-ShadowSpillStatus shadowspill_candidate_reduce_residency( const ShadowSpillPressureFitProblem *problem, CandidateWorkspace *workspace, const ShadowSpillPressureFitResidencyOptions *options, uint8_t strategy, ShadowSpillResidency *residency, ShadowSpillPressureFitResidencyResult *result );
-void shadowspill_candidate_copy_simulation_error( ShadowSpillPressureFitCandidateDiagnostic *diagnostic, const ShadowSpillSimulationResult *simulation );
-void shadowspill_candidate_copy_analytic_error( ShadowSpillPressureFitCandidateDiagnostic *diagnostic, const ShadowSpillPressureFitResidencyResult *residency );
-int shadowspill_candidate_add_repair_pressure( const ShadowSpillPressureFitProblem *problem, CandidateWorkspace *workspace, const ShadowSpillSimulationResult *failure, uint32_t escalation, uint64_t *asked_beyond_shortfall );
-int shadowspill_candidate_simulation_failure_may_be_repairable( ShadowSpillStatus status );
-int shadowspill_candidate_delay_admission_fetch( const ShadowSpillScheduleFacts *facts, const ShadowSpillAdmissionReplayResult *failure, ShadowSpillAdmissionAnnotation annotation, ShadowSpillScheduleStorage *schedule, ShadowSpillFetchTriggerConstraint *constraint );
-int shadowspill_candidate_advance_admission_fetch( const ShadowSpillScheduleFacts *facts, ShadowSpillAdmissionAnnotation annotation, ShadowSpillScheduleStorage *schedule, ShadowSpillFetchTriggerConstraint *constraint );
-int shadowspill_candidate_add_admission_repair_pressure( const ShadowSpillPressureFitProblem *problem, CandidateWorkspace *workspace, const ShadowSpillPressureFitResidencyOptions *options, const ShadowSpillAdmissionReplayResult *failure, ShadowSpillAdmissionAnnotation annotation, const ShadowSpillIndexedSchedule *schedule );
-void shadowspill_candidate_copy_admission_error( const ShadowSpillPressureFitProblem *problem, const ShadowSpillIndexedSchedule *schedule, const ShadowSpillAdmissionReplayResult *failure, ShadowSpillAdmissionAnnotation annotation, ShadowSpillPressureFitCandidateDiagnostic *diagnostic );
-int shadowspill_candidate_reduce_repaired_candidate( const ShadowSpillPressureFitProblem *problem, CandidateWorkspace *workspace, const ShadowSpillPressureFitResidencyOptions *options, uint8_t strategy, ShadowSpillPressureFitCandidateDiagnostic *diagnostic );
-void shadowspill_candidate_initialize_diagnostic( ShadowSpillPressureFitCandidateDiagnostic *diagnostic, uint8_t strategy, uint8_t rule );
-int shadowspill_candidate_may_repair_again( const ShadowSpillPressureFitOptions *candidate_options, const ShadowSpillPressureFitCandidateDiagnostic *diagnostic );
-int shadowspill_candidate_evaluate_candidate( const ShadowSpillPressureFitProblem *problem, const ShadowSpillScheduleFacts *facts, const ShadowSpillPressureFitOptions *candidate_options, CandidateWorkspace *workspace, uint8_t strategy, uint8_t rule, ShadowSpillPressureFitCandidateDiagnostic *diagnostic );
-int shadowspill_candidate_adopt_selected_schedule( ShadowSpillPressureFitResult *result, ShadowSpillScheduleStorage *selected );
-int shadowspill_candidate_evaluate_incumbent(SearchWorker *worker, uint32_t index);
-void *shadowspill_candidate_worker_main(void *argument);
-uint32_t shadowspill_candidate_worker_count_for( const ShadowSpillPressureFitOptions *options, uint32_t tasks );
-void shadowspill_candidate_program_search_destroy( ProgramSearch *search, SearchWorker *workers, uint32_t worker_count );
+void localmotion_candidate_residency_options( CandidateWorkspace *workspace, uint8_t strategy, LocalMotionPressureFitResidencyOptions *options );
+LocalMotionStatus localmotion_candidate_reduce_residency( const LocalMotionPressureFitProblem *problem, CandidateWorkspace *workspace, const LocalMotionPressureFitResidencyOptions *options, uint8_t strategy, LocalMotionResidency *residency, LocalMotionPressureFitResidencyResult *result );
+void localmotion_candidate_copy_simulation_error( LocalMotionPressureFitCandidateDiagnostic *diagnostic, const LocalMotionSimulationResult *simulation );
+void localmotion_candidate_copy_analytic_error( LocalMotionPressureFitCandidateDiagnostic *diagnostic, const LocalMotionPressureFitResidencyResult *residency );
+int localmotion_candidate_add_repair_pressure( const LocalMotionPressureFitProblem *problem, CandidateWorkspace *workspace, const LocalMotionSimulationResult *failure, uint32_t escalation, uint64_t *asked_beyond_shortfall );
+int localmotion_candidate_simulation_failure_may_be_repairable( LocalMotionStatus status );
+int localmotion_candidate_delay_admission_fetch( const LocalMotionScheduleFacts *facts, const LocalMotionAdmissionReplayResult *failure, LocalMotionAdmissionAnnotation annotation, LocalMotionScheduleStorage *schedule, LocalMotionFetchTriggerConstraint *constraint );
+int localmotion_candidate_advance_admission_fetch( const LocalMotionScheduleFacts *facts, LocalMotionAdmissionAnnotation annotation, LocalMotionScheduleStorage *schedule, LocalMotionFetchTriggerConstraint *constraint );
+int localmotion_candidate_add_admission_repair_pressure( const LocalMotionPressureFitProblem *problem, CandidateWorkspace *workspace, const LocalMotionPressureFitResidencyOptions *options, const LocalMotionAdmissionReplayResult *failure, LocalMotionAdmissionAnnotation annotation, const LocalMotionIndexedSchedule *schedule );
+void localmotion_candidate_copy_admission_error( const LocalMotionPressureFitProblem *problem, const LocalMotionIndexedSchedule *schedule, const LocalMotionAdmissionReplayResult *failure, LocalMotionAdmissionAnnotation annotation, LocalMotionPressureFitCandidateDiagnostic *diagnostic );
+int localmotion_candidate_reduce_repaired_candidate( const LocalMotionPressureFitProblem *problem, CandidateWorkspace *workspace, const LocalMotionPressureFitResidencyOptions *options, uint8_t strategy, LocalMotionPressureFitCandidateDiagnostic *diagnostic );
+void localmotion_candidate_initialize_diagnostic( LocalMotionPressureFitCandidateDiagnostic *diagnostic, uint8_t strategy, uint8_t rule );
+int localmotion_candidate_may_repair_again( const LocalMotionPressureFitOptions *candidate_options, const LocalMotionPressureFitCandidateDiagnostic *diagnostic );
+int localmotion_candidate_evaluate_candidate( const LocalMotionPressureFitProblem *problem, const LocalMotionScheduleFacts *facts, const LocalMotionPressureFitOptions *candidate_options, CandidateWorkspace *workspace, uint8_t strategy, uint8_t rule, LocalMotionPressureFitCandidateDiagnostic *diagnostic );
+int localmotion_candidate_adopt_selected_schedule( LocalMotionPressureFitResult *result, LocalMotionScheduleStorage *selected );
+int localmotion_candidate_evaluate_incumbent(SearchWorker *worker, uint32_t index);
+void *localmotion_candidate_worker_main(void *argument);
+uint32_t localmotion_candidate_worker_count_for( const LocalMotionPressureFitOptions *options, uint32_t tasks );
+void localmotion_candidate_program_search_destroy( ProgramSearch *search, SearchWorker *workers, uint32_t worker_count );
 
 #endif

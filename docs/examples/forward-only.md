@@ -12,7 +12,7 @@ profiling use ordinary GPU allocations; planning opens no execution pools.
 ```python
 import torch
 from torch import nn
-from shadowspill import (
+from localmotion import (
     CommunicationInfo, MemoryBudgets, apply_profiles, build_forward,
     measure_communication, measure_program, plan_program,
 )
@@ -20,15 +20,15 @@ from shadowspill import (
 model = nn.Sequential(nn.Linear(16, 32), nn.SiLU(), nn.Linear(32, 8)).eval()
 program = build_forward(model, example_args=(torch.randn(8, 16),))
 profiled = apply_profiles(program, measure_program(program))
-profiled.save("forward-profiled.ssp")
+profiled.save("forward-profiled.lmp")
 communication = measure_communication()
-communication.save("communication.ssp")
+communication.save("communication.lmp")
 plan = plan_program(
     profiled,
     memory_budgets=MemoryBudgets(execution_bytes=2 << 30, spill_bytes=64 << 20),
     communication_info=communication,
 )
-plan.save("forward.ssp")
+plan.save("forward.lmp")
 torch.save(model.state_dict(), "initial.pt")
 ```
 
@@ -40,7 +40,7 @@ results; the [budget sweep example](reusable-planning.md) covers that workflow.
 
 ```python
 import torch
-from shadowspill import Executor, Plan
+from localmotion import Executor, Plan
 
 initial = torch.load("initial.pt", map_location="cpu", weights_only=True)
 
@@ -48,7 +48,7 @@ def fill_tensor(chunk, destination):
     source = initial[chunk.name].reshape(-1)
     destination.copy_(source[chunk.offset:chunk.offset + destination.numel()])
 
-with Executor(Plan.load("forward.ssp")) as executor:
+with Executor(Plan.load("forward.lmp")) as executor:
     executor.initialize(fill_tensor)
     pending = executor.run(args=[(torch.randn(8, 16),)])
     # The CPU may do other work here. result() waits for completion.

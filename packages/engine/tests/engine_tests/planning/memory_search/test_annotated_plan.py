@@ -6,30 +6,30 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     TaskAdmissionSpec,
     plan_program,
 )
-from shadowspill.planning.memory_search.program import (
+from localmotion.planning.memory_search.program import (
     AnnotatedProgramPlan,
+    LocalMotionPlanningProblem,
     MemoryBudgets,
-    ShadowSpillPlanningProblem,
     TransferBandwidths,
 )
-from shadowspill.simulator import SimulationConfig
+from localmotion.simulator import SimulationConfig
 from tests.tools.planning._fixtures import _fixture
 from tools.planning.corpus.artifacts import (
     load_program,
@@ -44,8 +44,8 @@ from tools.planning.evaluation.plan_artifacts import (
 )
 
 
-def _pressurefit_program() -> ShadowSpillPlanningProblem:
-    program = ShadowSpillProgram(
+def _pressurefit_program() -> LocalMotionPlanningProblem:
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 64, retain_spill_copy=True),),
         objects=(ObjectSpec("state_object", "state", 0, 64),),
@@ -59,7 +59,7 @@ def _pressurefit_program() -> ShadowSpillPlanningProblem:
             ),
         ),
     )
-    return ShadowSpillPlanningProblem(
+    return LocalMotionPlanningProblem(
         role="step",
         program=program,
         initial_residency=(ResidencySpec("state", MemoryLocation.DEVICE),),
@@ -93,7 +93,7 @@ def test_annotated_program_plan_separates_budgets_and_bandwidths(
     tmp_path: Path,
 ) -> None:
     source = _pressurefit_program()
-    restored = ShadowSpillPlanningProblem.from_json(source.to_json())
+    restored = LocalMotionPlanningProblem.from_json(source.to_json())
     assert restored.digest == source.digest
     transfer_bandwidths = TransferBandwidths(
         1_000_000,
@@ -158,7 +158,7 @@ def test_annotated_program_plan_separates_budgets_and_bandwidths(
         AnnotatedProgramPlan.from_dict(old_timing)
 
     old_schema = dict(encoded)
-    old_schema["schema"] = "shadowspill.annotated_program_plan/v0"
+    old_schema["schema"] = "localmotion.annotated_program_plan/v0"
     with pytest.raises(ValueError, match="unsupported schema"):
         AnnotatedProgramPlan.from_dict(old_schema)
 

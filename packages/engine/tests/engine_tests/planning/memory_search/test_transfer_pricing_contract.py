@@ -6,8 +6,8 @@ import pytest
 
 from engine_tests.planning.memory_search.test_annotated_plan import _pressurefit_program
 from engine_tests.planning.memory_search.test_plan_store import FEW_CANDIDATES
-from shadowspill.planning.memory_search.program_inputs import TransferBandwidths
-from shadowspill.planning.plan_store import PlanStore
+from localmotion.planning.memory_search.program_inputs import TransferBandwidths
+from localmotion.planning.plan_store import PlanStore
 
 FIELDS = (
     "fetch_solo_bytes_per_second",

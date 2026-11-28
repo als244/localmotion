@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_RUNTIME_TASKS_INTERNAL_H
-#define SHADOWSPILL_RUNTIME_TASKS_INTERNAL_H
+#ifndef LOCALMOTION_RUNTIME_TASKS_INTERNAL_H
+#define LOCALMOTION_RUNTIME_TASKS_INTERNAL_H
 
 /*
  * Task records and the dispatcher-thread task scope.
@@ -14,57 +14,57 @@
 #include <stdatomic.h>
 #include <stdint.h>
 
-#include <shadowspill/runtime.h>
+#include <localmotion/runtime.h>
 
 #include "../objects/internal.h"
 
-typedef struct ShadowSpillTaskUpdate {
-    ShadowSpillObject *object;
+typedef struct LocalMotionTaskUpdate {
+    LocalMotionObject *object;
     uint64_t plan_object_id;
     uint64_t version_delta;
-} ShadowSpillTaskUpdate;
+} LocalMotionTaskUpdate;
 
-typedef struct ShadowSpillTaskPublication {
-    ShadowSpillObject *object;
+typedef struct LocalMotionTaskPublication {
+    LocalMotionObject *object;
     uint64_t plan_object_id;
     uint8_t kind;
-} ShadowSpillTaskPublication;
+} LocalMotionTaskPublication;
 
-typedef struct ShadowSpillTaskAction {
-    ShadowSpillObject *object;
+typedef struct LocalMotionTaskAction {
+    LocalMotionObject *object;
     uint64_t plan_object_id;
     uint8_t kind;
     char *trace_label;
-} ShadowSpillTaskAction;
+} LocalMotionTaskAction;
 
-typedef struct ShadowSpillTaskReleaseBinding {
-    ShadowSpillObject *object;
-    ShadowSpillQueuedAction *action;
-} ShadowSpillTaskReleaseBinding;
+typedef struct LocalMotionTaskReleaseBinding {
+    LocalMotionObject *object;
+    LocalMotionQueuedAction *action;
+} LocalMotionTaskReleaseBinding;
 
-struct ShadowSpillTaskRecord {
-    ShadowSpillPlan *plan_owner;
+struct LocalMotionTaskRecord {
+    LocalMotionPlan *plan_owner;
     uint64_t task_id;
     char *trace_label;
-    ShadowSpillObject **inputs;
+    LocalMotionObject **inputs;
     uint64_t *input_plan_object_ids;
     uint8_t *input_consistency;
     uint32_t input_count;
-    ShadowSpillObject **unique_inputs;
+    LocalMotionObject **unique_inputs;
     uint32_t unique_input_count;
     uint32_t *input_unique_indices;
     uint32_t *unique_first_positions;
-    ShadowSpillObjectBinding *input_bindings;
-    ShadowSpillTaskUpdate *updates;
+    LocalMotionObjectBinding *input_bindings;
+    LocalMotionTaskUpdate *updates;
     uint32_t update_count;
-    ShadowSpillTaskPublication *publications;
+    LocalMotionTaskPublication *publications;
     uint32_t publication_count;
-    ShadowSpillTaskAction *actions;
-    ShadowSpillQueuedAction *queued_actions;
+    LocalMotionTaskAction *actions;
+    LocalMotionQueuedAction *queued_actions;
     uint32_t action_count;
-    ShadowSpillTaskReleaseBinding *release_bindings;
+    LocalMotionTaskReleaseBinding *release_bindings;
     uint32_t release_binding_count;
-    ShadowSpillTaskAllocationContractStep *allocation_contract_steps;
+    LocalMotionTaskAllocationContractStep *allocation_contract_steps;
     uint8_t *allocation_contract_states;
     uint32_t allocation_contract_step_count;
     uint32_t allocation_contract_allocation_count;
@@ -81,92 +81,92 @@ struct ShadowSpillTaskRecord {
     _Atomic uint64_t acknowledgement_sequence;
     _Atomic uint8_t invocation_active;
     pthread_mutex_t completion_lock;
-    ShadowSpillEventLease *completion_event;
+    LocalMotionEventLease *completion_event;
     uint64_t completion_invocation;
     uint8_t completion_lock_initialized;
     uint8_t completion_required;
-    struct ShadowSpillTaskRecord *hash_next;
-    struct ShadowSpillTaskRecord *ownership_next;
+    struct LocalMotionTaskRecord *hash_next;
+    struct LocalMotionTaskRecord *ownership_next;
 };
 
-typedef struct ShadowSpillTaskTable {
+typedef struct LocalMotionTaskTable {
     pthread_rwlock_t lock;
-    ShadowSpillTaskRecord **by_id;
-    ShadowSpillTaskRecord *owned_head;
+    LocalMotionTaskRecord **by_id;
+    LocalMotionTaskRecord *owned_head;
     uint64_t bucket_count;
     uint8_t lock_initialized;
-} ShadowSpillTaskTable;
+} LocalMotionTaskTable;
 
-void shadowspill_abort_current_task(ShadowSpillRuntime *runtime);
+void localmotion_abort_current_task(LocalMotionRuntime *runtime);
 
-uint64_t shadowspill_current_plan_id(ShadowSpillRuntime *runtime);
+uint64_t localmotion_current_plan_id(LocalMotionRuntime *runtime);
 
-uint64_t shadowspill_current_task_id(ShadowSpillRuntime *runtime);
+uint64_t localmotion_current_task_id(LocalMotionRuntime *runtime);
 
-uint64_t shadowspill_current_task_allocation_ordinal(
-    ShadowSpillRuntime *runtime
+uint64_t localmotion_current_task_allocation_ordinal(
+    LocalMotionRuntime *runtime
 );
 
-uint64_t shadowspill_current_task_invariant_allocation_ordinal(
-    ShadowSpillRuntime *runtime
+uint64_t localmotion_current_task_invariant_allocation_ordinal(
+    LocalMotionRuntime *runtime
 );
 
-int shadowspill_current_task_allocation_is_scratch(
-    ShadowSpillRuntime *runtime
+int localmotion_current_task_allocation_is_scratch(
+    LocalMotionRuntime *runtime
 );
 
-uint64_t shadowspill_current_task_invocation(ShadowSpillRuntime *runtime);
+uint64_t localmotion_current_task_invocation(LocalMotionRuntime *runtime);
 
-ShadowSpillPlan *shadowspill_current_plan(ShadowSpillRuntime *runtime);
+LocalMotionPlan *localmotion_current_plan(LocalMotionRuntime *runtime);
 
-ShadowSpillMemoryPool *shadowspill_current_allocation_pool(
-    ShadowSpillRuntime *runtime
+LocalMotionMemoryPool *localmotion_current_allocation_pool(
+    LocalMotionRuntime *runtime
 );
 
-int shadowspill_track_task_retirement(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryLease *lease
+int localmotion_track_task_retirement(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryLease *lease
 );
 
-ShadowSpillMemoryLease *shadowspill_current_task_retirements(
-    ShadowSpillRuntime *runtime
+LocalMotionMemoryLease *localmotion_current_task_retirements(
+    LocalMotionRuntime *runtime
 );
 
-int shadowspill_enter_allocation_scope(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
+int localmotion_enter_allocation_scope(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
     uint64_t plan_id,
     uint64_t task_id
 );
 
-int shadowspill_claim_task_invocation(
-    const ShadowSpillTaskRecord *record
+int localmotion_claim_task_invocation(
+    const LocalMotionTaskRecord *record
 );
 
-int shadowspill_enter_claimed_task_scope(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskRecord *record
+int localmotion_enter_claimed_task_scope(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskRecord *record
 );
 
-void shadowspill_release_task_invocation(
-    const ShadowSpillTaskRecord *record
+void localmotion_release_task_invocation(
+    const LocalMotionTaskRecord *record
 );
 
-ShadowSpillStatus shadowspill_validate_task_allocation(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_validate_task_allocation(
+    LocalMotionRuntime *runtime,
     uint64_t requested_bytes,
     uint64_t charged_bytes,
     uint64_t alignment_bytes
 );
 
-uint64_t shadowspill_commit_task_allocation(
-    ShadowSpillRuntime *runtime,
+uint64_t localmotion_commit_task_allocation(
+    LocalMotionRuntime *runtime,
     uint64_t requested_bytes,
     uint64_t charged_bytes
 );
 
-ShadowSpillStatus shadowspill_release_task_allocation(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_release_task_allocation(
+    LocalMotionRuntime *runtime,
     uint64_t origin_task_id,
     uint64_t origin_task_invocation,
     uint64_t allocation_ordinal,
@@ -176,82 +176,82 @@ ShadowSpillStatus shadowspill_release_task_allocation(
     uint64_t alignment_bytes
 );
 
-ShadowSpillStatus shadowspill_validate_task_allocation_complete(
-    ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_validate_task_allocation_complete(
+    LocalMotionRuntime *runtime
 );
 
-void shadowspill_leave_task_scope(ShadowSpillRuntime *runtime);
+void localmotion_leave_task_scope(LocalMotionRuntime *runtime);
 
-int shadowspill_task_table_initialize(
-    ShadowSpillTaskTable *table,
+int localmotion_task_table_initialize(
+    LocalMotionTaskTable *table,
     uint64_t bucket_count
 );
 
-void shadowspill_task_table_destroy(ShadowSpillTaskTable *table);
+void localmotion_task_table_destroy(LocalMotionTaskTable *table);
 
-void shadowspill_task_table_clear(ShadowSpillTaskTable *table);
+void localmotion_task_table_clear(LocalMotionTaskTable *table);
 
-ShadowSpillTaskRecord *shadowspill_task_table_acquire(
-    ShadowSpillTaskTable *table,
+LocalMotionTaskRecord *localmotion_task_table_acquire(
+    LocalMotionTaskTable *table,
     uint64_t task_id
 );
 
-ShadowSpillQueuedAction *shadowspill_task_release_action(
-    const ShadowSpillTaskRecord *record,
-    const ShadowSpillObject *object
+LocalMotionQueuedAction *localmotion_task_release_action(
+    const LocalMotionTaskRecord *record,
+    const LocalMotionObject *object
 );
 
-void shadowspill_task_clear_pending_handoffs(
-    const ShadowSpillTaskRecord *record
+void localmotion_task_clear_pending_handoffs(
+    const LocalMotionTaskRecord *record
 );
 
-char *shadowspill_copy_action_trace_label(
-    const ShadowSpillRuntimeAction *action,
+char *localmotion_copy_action_trace_label(
+    const LocalMotionRuntimeAction *action,
     uint64_t task_id,
     uint64_t size_bytes
 );
 
-ShadowSpillStatus shadowspill_after_task_record(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskRecord *record,
-    ShadowSpillBackendStream compute_stream
+LocalMotionStatus localmotion_after_task_record(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskRecord *record,
+    LocalMotionBackendStream compute_stream
 );
 
 /* The task table's own parts; see task_table.c for what each file is. */
-uint64_t shadowspill_task_bucket(
-    const ShadowSpillTaskTable *table,
+uint64_t localmotion_task_bucket(
+    const LocalMotionTaskTable *table,
     uint64_t task_id
 );
 
-ShadowSpillTaskRecord *shadowspill_task_find_unlocked(
-    const ShadowSpillTaskTable *table,
+LocalMotionTaskRecord *localmotion_task_find_unlocked(
+    const LocalMotionTaskTable *table,
     uint64_t task_id
 );
 
-void shadowspill_task_destroy_record(ShadowSpillTaskRecord *record);
+void localmotion_task_destroy_record(LocalMotionTaskRecord *record);
 
-ShadowSpillStatus shadowspill_task_publish_completion(
-    const ShadowSpillTaskRecord *record, ShadowSpillEventLease *event
+LocalMotionStatus localmotion_task_publish_completion(
+    const LocalMotionTaskRecord *record, LocalMotionEventLease *event
 );
 
-int shadowspill_task_snapshot_completion(
-    ShadowSpillTaskRecord *record, uint64_t invocation, ShadowSpillEventLease **event
+int localmotion_task_snapshot_completion(
+    LocalMotionTaskRecord *record, uint64_t invocation, LocalMotionEventLease **event
 );
 
-int shadowspill_task_compare_release_bindings(const void *left, const void *right);
+int localmotion_task_compare_release_bindings(const void *left, const void *right);
 
-int shadowspill_task_same_description(
-    const ShadowSpillTaskRecord *record,
-    const ShadowSpillTaskDescription *description
+int localmotion_task_same_description(
+    const LocalMotionTaskRecord *record,
+    const LocalMotionTaskDescription *description
 );
 
-ShadowSpillTaskRecord *shadowspill_task_create_record(
-    ShadowSpillPlan *plan,
-    const ShadowSpillTaskDescription *description
+LocalMotionTaskRecord *localmotion_task_create_record(
+    LocalMotionPlan *plan,
+    const LocalMotionTaskDescription *description
 );
 
-int shadowspill_task_valid_allocation_contract(
-    const ShadowSpillTaskDescription *description
+int localmotion_task_valid_allocation_contract(
+    const LocalMotionTaskDescription *description
 );
 
 #endif

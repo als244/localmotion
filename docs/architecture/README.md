@@ -17,7 +17,7 @@ runtime component reads.
 
 - [Architecture overview](overview.md): the public phases, artifacts, source layout and ownership.
 - [Intermediate representation](ir.md): the neutral program, schedule and plan types.
-- [The ShadowSpillProgram](program.md): tasks over objects, alternatives, phases and sinks.
+- [The LocalMotionProgram](program.md): tasks over objects, alternatives, phases and sinks.
 - [Step structure and ordering](step.md): what a built step contains and when its order is chosen.
 
 ## Service and workers

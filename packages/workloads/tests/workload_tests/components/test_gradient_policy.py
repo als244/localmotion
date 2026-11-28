@@ -2,11 +2,11 @@
 
 import pytest
 
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import BatchConfig, Memory, Model, Objective, Optimizer, Weights
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import BatchConfig, Memory, Model, Objective, Optimizer, Weights
 
 
 @pytest.mark.parametrize(
@@ -14,7 +14,7 @@ from shadowspill_client import BatchConfig, Memory, Model, Objective, Optimizer,
 )
 @pytest.mark.parametrize("dtype", [None, "float32", "parameter"])
 def test_optimizer_gradient_precision_reaches_model_build_and_provider(family, dtype):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=Model(family, initialize=Weights.random(seed=0)),

@@ -39,8 +39,8 @@ def distributed_coordination(directory):
     from contextlib import nullcontext
     from types import SimpleNamespace
 
-    import shadowspill
-    from shadowspill.execution import TrainingResult
+    import localmotion
+    from localmotion.execution import TrainingResult
     from tools.measure_plan import run
     from tools.measure_plan import updates as runner_updates
 
@@ -56,7 +56,7 @@ def distributed_coordination(directory):
         timeline=SimpleNamespace(makespan_ns=1_000_000_000),
         memory_budgets=SimpleNamespace(execution_bytes=4096, spill_bytes=2048),
     )
-    shadowspill.Plan.load = lambda path: plan
+    localmotion.Plan.load = lambda path: plan
 
     class Executor:
         def __init__(self, plan, *, rank_map, parameter_norms):
@@ -88,12 +88,12 @@ def distributed_coordination(directory):
         def synchronize(self):
             pass
 
-    shadowspill.Executor = Executor
+    localmotion.Executor = Executor
     times = iter((0, 1 + rank, 0, 1 + rank))
     runner_updates.time = SimpleNamespace(perf_counter=lambda: next(times))
 
     result = run(
-        "unused.ssp",
+        "unused.lmp",
         output_dir=root,
         steps=2,
         monitor=False,
@@ -123,7 +123,7 @@ if __name__ == "__main__":
         if options["nsys"] is not None:
             options["nsys"] = NsysCapture(**options["nsys"])
         run(
-            source / "plans/training.ssp",
+            source / "plans/training.lmp",
             output_dir=output,
             initializer=lambda context: initializer(
                 {"data": source}, {}, rank=context.rank

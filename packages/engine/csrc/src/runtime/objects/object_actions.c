@@ -1,35 +1,35 @@
 #include "internal.h"
 
-typedef struct ShadowSpillProjectedObjectState {
+typedef struct LocalMotionProjectedObjectState {
     uint64_t version;
     uint8_t execution_current;
     uint8_t spill_current;
-} ShadowSpillProjectedObjectState;
+} LocalMotionProjectedObjectState;
 
-static ShadowSpillProjectedObjectState projected_state_locked(
-    const ShadowSpillPlan *plan,
-    ShadowSpillObject *object
+static LocalMotionProjectedObjectState projected_state_locked(
+    const LocalMotionPlan *plan,
+    LocalMotionObject *object
 ) {
-    ShadowSpillQueuedAction *tail = object->action_tail;
+    LocalMotionQueuedAction *tail = object->action_tail;
     if (tail != NULL && tail->scheduled_version ==
             object->authoritative_version) {
-        return (ShadowSpillProjectedObjectState){
+        return (LocalMotionProjectedObjectState){
             .version = tail->scheduled_version,
             .execution_current = tail->produces_current_execution,
             .spill_current = tail->produces_current_spill,
         };
     }
 
-    const ShadowSpillObjectLocation *execution =
-        shadowspill_plan_execution_location(plan, object);
-    const ShadowSpillObjectLocation *spill = shadowspill_plan_spill_location(
+    const LocalMotionObjectLocation *execution =
+        localmotion_plan_execution_location(plan, object);
+    const LocalMotionObjectLocation *spill = localmotion_plan_spill_location(
         plan, object
     );
-    return (ShadowSpillProjectedObjectState){
+    return (LocalMotionProjectedObjectState){
         .version = object->authoritative_version,
         .execution_current =
-            (object->residency == SHADOWSPILL_OBJECT_EXECUTION_READY ||
-             object->residency == SHADOWSPILL_OBJECT_FETCHING) &&
+            (object->residency == LOCALMOTION_OBJECT_EXECUTION_READY ||
+             object->residency == LOCALMOTION_OBJECT_FETCHING) &&
             execution->lease != NULL &&
             execution->version == object->authoritative_version,
         .spill_current = spill->lease != NULL && spill->current &&
@@ -38,8 +38,8 @@ static ShadowSpillProjectedObjectState projected_state_locked(
 }
 
 static void append_action_locked(
-    ShadowSpillObject *object,
-    ShadowSpillQueuedAction *action
+    LocalMotionObject *object,
+    LocalMotionQueuedAction *action
 ) {
     action->object_previous = object->action_tail;
     action->object_next = NULL;
@@ -52,11 +52,11 @@ static void append_action_locked(
 }
 
 /* A write-back of this object still to copy: queued or in flight. */
-static int has_pending_copy_locked(const ShadowSpillObject *object) {
-    for (const ShadowSpillQueuedAction *queued = object->action_head;
+static int has_pending_copy_locked(const LocalMotionObject *object) {
+    for (const LocalMotionQueuedAction *queued = object->action_head;
          queued != NULL;
          queued = queued->object_next) {
-        if (queued->kind == SHADOWSPILL_RUNTIME_WRITE_BACK &&
+        if (queued->kind == LOCALMOTION_RUNTIME_WRITE_BACK &&
             !queued->skips_copy) {
             return 1;
         }
@@ -64,18 +64,18 @@ static int has_pending_copy_locked(const ShadowSpillObject *object) {
     return 0;
 }
 
-ShadowSpillStatus shadowspill_object_schedule_action_locked(
-    ShadowSpillObject *object,
-    ShadowSpillQueuedAction *action
+LocalMotionStatus localmotion_object_schedule_action_locked(
+    LocalMotionObject *object,
+    LocalMotionQueuedAction *action
 ) {
     if (object == NULL || action == NULL || action->plan_owner == NULL ||
         action->object != object || action->object_previous != NULL ||
         action->object_next != NULL || action == object->action_head ||
         action == object->action_tail) {
-        return SHADOWSPILL_STATUS_INVALID_STATE;
+        return LOCALMOTION_STATUS_INVALID_STATE;
     }
 
-    const ShadowSpillProjectedObjectState before = projected_state_locked(
+    const LocalMotionProjectedObjectState before = projected_state_locked(
         action->plan_owner, object
     );
     action->scheduled_version = before.version;
@@ -85,54 +85,54 @@ ShadowSpillStatus shadowspill_object_schedule_action_locked(
     action->retires_when_processed = 0U;
 
     switch (action->kind) {
-        case SHADOWSPILL_RUNTIME_FETCH:
+        case LOCALMOTION_RUNTIME_FETCH:
             if (!before.spill_current || before.execution_current) {
-                return SHADOWSPILL_STATUS_PLAN_VIOLATION;
+                return LOCALMOTION_STATUS_PLAN_VIOLATION;
             }
             action->produces_current_execution = 1U;
             action->produces_current_spill =
                 object->retain_spill_copy ? 1U : 0U;
             break;
-        case SHADOWSPILL_RUNTIME_RELEASE:
+        case LOCALMOTION_RUNTIME_RELEASE:
             if (!before.execution_current) {
-                return SHADOWSPILL_STATUS_PLAN_VIOLATION;
+                return LOCALMOTION_STATUS_PLAN_VIOLATION;
             }
             action->produces_current_spill = before.spill_current;
             action->retires_when_processed =
                 has_pending_copy_locked(object) ? 1U : 0U;
             break;
-        case SHADOWSPILL_RUNTIME_EVICT:
+        case LOCALMOTION_RUNTIME_EVICT:
             if (!before.execution_current) {
-                return SHADOWSPILL_STATUS_PLAN_VIOLATION;
+                return LOCALMOTION_STATUS_PLAN_VIOLATION;
             }
             action->produces_current_spill = 1U;
             break;
-        case SHADOWSPILL_RUNTIME_WRITE_BACK:
+        case LOCALMOTION_RUNTIME_WRITE_BACK:
             if (!before.execution_current) {
-                return SHADOWSPILL_STATUS_PLAN_VIOLATION;
+                return LOCALMOTION_STATUS_PLAN_VIOLATION;
             }
             action->produces_current_execution = 1U;
             action->produces_current_spill = 1U;
             action->skips_copy = before.spill_current;
             break;
         default:
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
 
     append_action_locked(object, action);
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-int shadowspill_object_action_is_head_locked(
-    const ShadowSpillObject *object,
-    const ShadowSpillQueuedAction *action
+int localmotion_object_action_is_head_locked(
+    const LocalMotionObject *object,
+    const LocalMotionQueuedAction *action
 ) {
     return object != NULL && action != NULL && object->action_head == action;
 }
 
-int shadowspill_object_reset_admitted_action_locked(
-    ShadowSpillObject *object,
-    ShadowSpillQueuedAction *action
+int localmotion_object_reset_admitted_action_locked(
+    LocalMotionObject *object,
+    LocalMotionQueuedAction *action
 ) {
     if (object == NULL || action == NULL || !action->admitted ||
         action->object != object || action->object_previous != NULL ||
@@ -146,7 +146,7 @@ int shadowspill_object_reset_admitted_action_locked(
      * readers. Only per-invocation state is reset here, under the object lock.
      */
     action->activation_generation = 0U;
-    action->state = SHADOWSPILL_ACTION_QUEUED;
+    action->state = LOCALMOTION_ACTION_QUEUED;
     action->destination_lease = NULL;
     action->trigger_event = NULL;
     action->completion_event = NULL;
@@ -174,7 +174,7 @@ int shadowspill_object_reset_admitted_action_locked(
     return 0;
 }
 
-void shadowspill_object_note_fetch_queued_locked(ShadowSpillObject *object) {
+void localmotion_object_note_fetch_queued_locked(LocalMotionObject *object) {
     if (object == NULL) {
         return;
     }
@@ -183,7 +183,7 @@ void shadowspill_object_note_fetch_queued_locked(ShadowSpillObject *object) {
     );
 }
 
-static int remove_unpublished_fetch_locked(ShadowSpillObject *object) {
+static int remove_unpublished_fetch_locked(LocalMotionObject *object) {
     if (object == NULL || atomic_load_explicit(
             &object->unpublished_fetch_count, memory_order_acquire
         ) == 0U) {
@@ -195,29 +195,29 @@ static int remove_unpublished_fetch_locked(ShadowSpillObject *object) {
     return 0;
 }
 
-int shadowspill_object_note_fetch_published_locked(
-    ShadowSpillObject *object
+int localmotion_object_note_fetch_published_locked(
+    LocalMotionObject *object
 ) {
     return remove_unpublished_fetch_locked(object);
 }
 
-int shadowspill_object_note_fetch_discarded_locked(
-    ShadowSpillObject *object
+int localmotion_object_note_fetch_discarded_locked(
+    LocalMotionObject *object
 ) {
     return remove_unpublished_fetch_locked(object);
 }
 
-int shadowspill_object_has_unpublished_fetch_locked(
-    const ShadowSpillObject *object
+int localmotion_object_has_unpublished_fetch_locked(
+    const LocalMotionObject *object
 ) {
     return object != NULL && atomic_load_explicit(
         &object->unpublished_fetch_count, memory_order_acquire
     ) != 0U;
 }
 
-int shadowspill_object_remove_action_locked(
-    ShadowSpillObject *object,
-    ShadowSpillQueuedAction *action
+int localmotion_object_remove_action_locked(
+    LocalMotionObject *object,
+    LocalMotionQueuedAction *action
 ) {
     if (object == NULL || action == NULL || action->object != object ||
         (action->object_previous == NULL && object->action_head != action) ||

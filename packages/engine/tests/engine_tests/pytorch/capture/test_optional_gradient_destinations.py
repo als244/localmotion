@@ -8,14 +8,14 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.capture._optional_gradient_destination_ops import fresh
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.gradients import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.gradients import (
     GradientDestinationMapping,
     GradientDestinationRule,
     accumulate_gradient_outputs,
 )
-from shadowspill.pytorch.graph_pairs.serialization import CachedGraphArtifact
+from localmotion.pytorch.graph_pairs.serialization import CachedGraphArtifact
 
 RULE = GradientDestinationRule(
     "gradient_destination_optional_test.fresh.default",

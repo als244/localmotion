@@ -4,10 +4,10 @@ import pytest
 import torch
 
 from engine_tests.build.compilation.test_compiler import Add, artifact
-from shadowspill.build.compilation import compile_task
-from shadowspill.build.compilation.inductor import compiler
-from shadowspill.build.lowering.catalog import CompiledTasks
-from shadowspill.pytorch import numerics
+from localmotion.build.compilation import compile_task
+from localmotion.build.compilation.inductor import compiler
+from localmotion.build.lowering.catalog import CompiledTasks
+from localmotion.pytorch import numerics
 
 
 def test_reduction_setting_separates_aot_cache_and_profile_identity(

@@ -2,8 +2,8 @@ from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
-from shadowspill import Profiles, TaskProfile, apply_profiles
-from shadowspill.ir import TaskOverlapCost, TaskResourcePhase
+from localmotion import Profiles, TaskProfile, apply_profiles
+from localmotion.ir import TaskOverlapCost, TaskResourcePhase
 
 from ._example import profiles, program
 

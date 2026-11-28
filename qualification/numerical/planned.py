@@ -39,7 +39,7 @@ def execute(directory: Path) -> None:
     request.result_path.parent.mkdir(parents=True, exist_ok=True)
     request.result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     print(
-        f"shadowspill {request.case.model_implementation}/{request.case.family} "
+        f"localmotion {request.case.model_implementation}/{request.case.family} "
         f"wrote {request.result_path.name}, {len(failures)} failure(s): "
         f"{time.perf_counter() - started:.3f}s",
         flush=True,

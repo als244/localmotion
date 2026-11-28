@@ -10,14 +10,14 @@ import numpy as np
 import pytest
 
 from engine_tests.server.test_artifacts import reference, store
-from shadowspill.orchestration.launch.publication import OutputSpec
-from shadowspill.orchestration.launch.staging import FileDelivery
-from shadowspill.server.artifact_writer import ProducedArtifacts
-from shadowspill.server.artifacts import INDEX_BYTES
-from shadowspill.training.inputs.frames import InputFrame
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.payload import MEDIA_TYPE
-from shadowspill_client.protocol.payload_io import read_payload
+from localmotion.orchestration.launch.publication import OutputSpec
+from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion.server.artifact_writer import ProducedArtifacts
+from localmotion.server.artifacts import INDEX_BYTES
+from localmotion.training.inputs.frames import InputFrame
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.payload import MEDIA_TYPE
+from localmotion_client.protocol.payload_io import read_payload
 
 
 def spec(ref):

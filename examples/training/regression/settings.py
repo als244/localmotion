@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from shadowspill_client import (
+from localmotion_client import (
     BatchConfig,
     BuildCandidates,
     Memory,
@@ -14,9 +14,9 @@ from shadowspill_client import (
     ProfilingOptions,
     Weights,
 )
-from shadowspill_client.parallelism import data_parallel
+from localmotion_client.parallelism import data_parallel
 
-APPLICATION = "shadowspill.example.regression@1"
+APPLICATION = "localmotion.example.regression@1"
 
 
 def parallelism(ranks):
@@ -66,8 +66,8 @@ class Settings:
         # prepare only the mode the loop uses.
         update = "step" if self.backward_pieces == 1 else "forward_backward"
         return dict(
-            model=Model("shadowspill/regression@1", initialize=Weights.random(seed=0)),
-            objective=Objective("shadowspill/weighted_squared_error@1"),
+            model=Model("localmotion/regression@1", initialize=Weights.random(seed=0)),
+            objective=Objective("localmotion/weighted_squared_error@1"),
             optimizer=Optimizer(
                 "mlops/adamw@1",
                 defaults={"lr": 0.001},

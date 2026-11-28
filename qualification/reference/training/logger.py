@@ -7,7 +7,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 
-from shadowspill.training.observations import MetricTable
+from localmotion.training.observations import MetricTable
 
 
 class Wandb:

@@ -5,7 +5,7 @@ from functools import partial
 
 import torch
 
-from shadowspill import Program, build_step
+from localmotion import Program, build_step
 from tools.planning.cases.full_model import (
     LEARNING_RATE,
     build_model,

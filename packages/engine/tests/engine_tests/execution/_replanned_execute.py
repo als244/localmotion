@@ -13,17 +13,17 @@ CachingAutotuner.autotune_to_one_config = forbidden
 
 # Executor's shared-plan admission uses static planning helpers. Import these
 # before blocking any re-entry to phase preparation during loading/execution.
-from shadowspill import Executor, Plan  # noqa: E402
+from localmotion import Executor, Plan  # noqa: E402
 
 forbid_preparation(
-    "shadowspill.planning",
+    "localmotion.planning",
     "engine_tests.execution._replanned_model",
-    "shadowspill_workloads.models",
+    "localmotion_workloads.models",
     # A saved Plan is read through its own records: what the search admitted
     # and how they are serialized. Reading them is not planning again.
     allowed=(
-        "shadowspill.planning.memory_search",
-        "shadowspill.planning.serialization",
+        "localmotion.planning.memory_search",
+        "localmotion.planning.serialization",
     ),
 )
 directory, gib, kind = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
@@ -33,7 +33,7 @@ provider = {
 }.get(kind)
 if provider:
     assert provider not in sys.modules
-plan = Plan.load(directory / f"plan-{gib}.ssp")
+plan = Plan.load(directory / f"plan-{gib}.lmp")
 oracle = torch.load(directory / "oracle.pt", weights_only=True)
 
 

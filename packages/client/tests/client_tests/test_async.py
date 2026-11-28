@@ -6,7 +6,7 @@ from concurrent.futures import TimeoutError
 
 import pytest
 
-from shadowspill_client._async import TASK_BYTES, ConnectionClosed, ConnectionWork
+from localmotion_client._async import TASK_BYTES, ConnectionClosed, ConnectionWork
 
 
 def test_timeout_and_cancel_do_not_repeat_or_cancel_work():

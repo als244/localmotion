@@ -34,7 +34,7 @@ tests/
 ```
 
 Inside `engine_tests/`, the mirror goes all the way down: a test for
-`packages/engine/src/shadowspill/profiling/` lives in
+`packages/engine/src/localmotion/profiling/` lives in
 `packages/engine/tests/engine_tests/profiling/`. A test that exercises two packages
 belongs to the one it is about, not the one it imports for a fixture.
 
@@ -46,7 +46,7 @@ Independent PyTorch training and checkpoint checks live in
 canaries for those libraries. At its root, the ABI sizes and build canaries are
 about the build as a whole, the SSD canary covers the SSD extension, and
 `test_canaries.py` runs the canaries through `ctest` from the suite, the
-`network` set only when `SHADOWSPILL_NETWORK_PEER` names a peer.
+`network` set only when `LOCALMOTION_NETWORK_PEER` names a peer.
 
 Tests requiring the execution allocator run in fresh workers. Build/profile stay
 in ordinary PyTorch processes; each execution worker installs the allocator before

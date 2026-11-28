@@ -11,10 +11,10 @@ import triton
 import triton.language as tl
 
 from engine_tests.integration.pytorch.runtime_helpers import two_pool_topology
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.runtime.abi import AdapterFailure
-from shadowspill.runtime.bootstrap import install_runtime
-from shadowspill.runtime.failures import read_allocator_failure
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.runtime.abi import AdapterFailure
+from localmotion.runtime.bootstrap import install_runtime
+from localmotion.runtime.failures import read_allocator_failure
 
 
 @triton.jit
@@ -54,7 +54,7 @@ def main() -> int:
             ) from error
         failure = AdapterFailure()
         status = int(
-            installed.library.shadowspill_pytorch_allocator_failure(
+            installed.library.localmotion_pytorch_allocator_failure(
                 ctypes.byref(failure)
             )
         )

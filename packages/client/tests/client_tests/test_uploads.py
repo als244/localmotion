@@ -5,9 +5,9 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client.protocol.codec import RecordCodec, decode, encode
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.uploads import ArtifactUpload, UploadStatus
+from localmotion_client.protocol.codec import RecordCodec, decode, encode
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.uploads import ArtifactUpload, UploadStatus
 
 
 def test_upload_request_and_progress_roundtrip_and_own_their_reference():

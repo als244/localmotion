@@ -9,15 +9,15 @@ import pytest
 from engine_tests.fixtures.component_operations import records
 from engine_tests.server.test_training_client import runtime
 from engine_tests.training.test_prepared_requests import family, variable_inventory
-from shadowspill.training.preparation.artifacts.inspection import summary_rows
-from shadowspill.training.session.prepared import PreparedRequests
-from shadowspill_client import BatchConfig, Datum
-from shadowspill_client.batch_validation import BatchValidator
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.selection import validate_snapshot
-from shadowspill_client.protocol.codec import digest
-from shadowspill_client.protocol.plans import PlanSummaryPage
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion.training.preparation.artifacts.inspection import summary_rows
+from localmotion.training.session.prepared import PreparedRequests
+from localmotion_client import BatchConfig, Datum
+from localmotion_client.batch_validation import BatchValidator
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.selection import validate_snapshot
+from localmotion_client.protocol.codec import digest
+from localmotion_client.protocol.plans import PlanSummaryPage
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def validator(prepared, change=lambda row: row):

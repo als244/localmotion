@@ -3,9 +3,9 @@
 import json
 from types import SimpleNamespace
 
-from shadowspill.diagnostics.collection.transfers import transfer_copies
-from shadowspill.execution.recording.collectives import decode_collectives
-from shadowspill.runtime.trace import RuntimeTraceEvent, RuntimeTraceEventKind
+from localmotion.diagnostics.collection.transfers import transfer_copies
+from localmotion.execution.recording.collectives import decode_collectives
+from localmotion.runtime.trace import RuntimeTraceEvent, RuntimeTraceEventKind
 
 
 def test_collective_phase_preserves_issue_queue_delay_and_group_identity():

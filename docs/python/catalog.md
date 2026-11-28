@@ -7,7 +7,7 @@ Built-ins and the components an extension package adds use the same `Model`,
 
 ## Model architectures
 
-These architectures are supplied by `shadowspill-workloads`:
+These architectures are supplied by `localmotion-workloads`:
 
 | Name | Architecture | Common presets |
 | --- | --- | --- |
@@ -25,12 +25,12 @@ These architectures are supplied by `shadowspill-workloads`:
 For Inkling LoRA, set `config={"architecture": {"expert_storage": "bf16"}}`
 to load the routed weights as BF16. To keep the stored checkpoint compressed
 and use BF16 grouped GEMMs, choose `expert_storage="packed"` and
-`expert_compute="bf16"`. [Inkling expert precision](../../packages/workloads/src/shadowspill_workloads/models/inkling2_mini/README.md#checkpoint-and-expert-precision)
+`expert_compute="bf16"`. [Inkling expert precision](../../packages/workloads/src/localmotion_workloads/models/inkling2_mini/README.md#checkpoint-and-expert-precision)
 
 For a text model, choose a preset and override architecture settings as needed:
 
 ```python
-from shadowspill_client import Model, Weights
+from localmotion_client import Model, Weights
 
 model = Model(
     "llama3",
@@ -79,7 +79,7 @@ Combine compatible objectives explicitly. For example, Qwen MoE and OLMoE can us
 cross entropy with a secondary router-balancing loss:
 
 ```python
-from shadowspill_client import Objective
+from localmotion_client import Objective
 
 objective = Objective.sum(
     {
@@ -104,7 +104,7 @@ See the [objective recipes](advanced/objectives.md) and
 LoRA is a model setting. For example, with an existing Llama checkpoint on the server:
 
 ```python
-from shadowspill_client import LoRA, Model
+from localmotion_client import LoRA, Model
 
 model = Model.from_pretrained(
     "/models/llama",

@@ -9,21 +9,21 @@ import pytest
 import torch
 
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.parallelism import InputPlacement, Parallelism
-from shadowspill.training.components import (
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.parallelism import InputPlacement, Parallelism
+from localmotion.training.components import (
     InitializationContext,
     InitializationRuntime,
     ModelInitialization,
 )
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.worker.initialization import (
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.worker.initialization import (
     initialize,
     open_initialization,
     prepare_initialization,
 )
-from shadowspill_client import Execution, Weights
-from shadowspill_client.buffers import BufferBudget
+from localmotion_client import Execution, Weights
+from localmotion_client.buffers import BufferBudget
 
 
 def preparation(hook=None, **options):
@@ -77,14 +77,14 @@ def test_cpu_preflight_never_imports_framework_catalog_or_opens_loader():
 import importlib.abc, sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
-        if fullname.split('.')[0] in {'torch', 'triton', 'shadowspill_workloads'}:
+        if fullname.split('.')[0] in {'torch', 'triton', 'localmotion_workloads'}:
             raise AssertionError('forbidden description import: ' + fullname)
 sys.meta_path.insert(0, Block())
 from engine_tests.fixtures.installed_component import install
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.worker.initialization import prepare_initialization
-from shadowspill_client import Model, Weights, Objective, Optimizer, BatchConfig, Memory
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.worker.initialization import prepare_initialization
+from localmotion_client import Model, Weights, Objective, Optimizer, BatchConfig, Memory
 from pathlib import Path
 from tempfile import TemporaryDirectory
 with TemporaryDirectory() as path:

@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_SCHEDULE_INTERNAL_H
-#define SHADOWSPILL_SCHEDULE_INTERNAL_H
+#ifndef LOCALMOTION_SCHEDULE_INTERNAL_H
+#define LOCALMOTION_SCHEDULE_INTERNAL_H
 
 /*
  * Where a plan's transfers go: the pressure a span is under, the trigger each
@@ -49,52 +49,52 @@ typedef struct Action {
     uint8_t kind;
 } Action;
 
-uint64_t shadowspill_schedule_cell(uint32_t alias, uint32_t count, uint32_t index);
+uint64_t localmotion_schedule_cell(uint32_t alias, uint32_t count, uint32_t index);
 
-int shadowspill_schedule_checked_cells(uint32_t left, uint32_t right, size_t *result);
+int localmotion_schedule_checked_cells(uint32_t left, uint32_t right, size_t *result);
 
-int shadowspill_schedule_reserve_actions(
-    ShadowSpillScheduleStorage *storage,
+int localmotion_schedule_reserve_actions(
+    LocalMotionScheduleStorage *storage,
     uint32_t capacity
 );
 
-void shadowspill_schedule_storage_clear(ShadowSpillScheduleStorage *storage);
+void localmotion_schedule_storage_clear(LocalMotionScheduleStorage *storage);
 
-uint32_t shadowspill_schedule_collect_spans(
-    const ShadowSpillResidency *residency,
+uint32_t localmotion_schedule_collect_spans(
+    const LocalMotionResidency *residency,
     uint32_t alias,
     Span *spans
 );
 
-int shadowspill_schedule_build_pressure(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+int localmotion_schedule_build_pressure(
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     int fetch_headroom,
     uint64_t *pressure
 );
 
-uint32_t shadowspill_schedule_event_min_task(
-    const ShadowSpillScheduleFacts *facts,
+uint32_t localmotion_schedule_event_min_task(
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     const Span *span
 );
 
-uint32_t shadowspill_schedule_event_max_task(
-    const ShadowSpillScheduleFacts *facts,
+uint32_t localmotion_schedule_event_max_task(
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     const Span *span
 );
 
-int shadowspill_schedule_has_write_since(
-    const ShadowSpillScheduleFacts *facts,
+int localmotion_schedule_has_write_since(
+    const LocalMotionScheduleFacts *facts,
     uint32_t alias,
     int32_t refreshed_at,
     int32_t through
 );
 
-int shadowspill_schedule_reload_rank_compare(const void *left_value, const void *right_value);
+int localmotion_schedule_reload_rank_compare(const void *left_value, const void *right_value);
 
-void shadowspill_schedule_clear_active_reload(
+void localmotion_schedule_clear_active_reload(
     uint64_t *active,
     uint32_t word_count,
     uint32_t rank,
@@ -102,43 +102,43 @@ void shadowspill_schedule_clear_active_reload(
     uint32_t end
 );
 
-uint32_t shadowspill_schedule_first_active_reload(
+uint32_t localmotion_schedule_first_active_reload(
     const uint64_t *active,
     uint32_t word_count,
     uint32_t boundary,
     const ReloadRank *ranked
 );
 
-void shadowspill_schedule_choose_latest_safe_triggers(
-    const ShadowSpillScheduleFacts *facts,
+void localmotion_schedule_choose_latest_safe_triggers(
+    const LocalMotionScheduleFacts *facts,
     Reload *reloads,
     uint32_t reload_count
 );
 
-void shadowspill_schedule_choose_packed_triggers(
-    const ShadowSpillScheduleFacts *facts,
+void localmotion_schedule_choose_packed_triggers(
+    const LocalMotionScheduleFacts *facts,
     Reload *reloads,
     uint32_t reload_count
 );
 
-int shadowspill_schedule_clamp_triggers_to_fit(
-    const ShadowSpillScheduleFacts *facts,
-    const ShadowSpillResidency *residency,
+int localmotion_schedule_clamp_triggers_to_fit(
+    const LocalMotionScheduleFacts *facts,
+    const LocalMotionResidency *residency,
     Reload *reloads,
     uint32_t reload_count,
     int fetch_headroom
 );
 
-void shadowspill_schedule_sort_actions(
-    const ShadowSpillScheduleFacts *facts,
+void localmotion_schedule_sort_actions(
+    const LocalMotionScheduleFacts *facts,
     Action *actions,
     uint32_t count
 );
 
-int shadowspill_schedule_copy_actions(
+int localmotion_schedule_copy_actions(
     const Action *actions,
     uint32_t action_count,
-    ShadowSpillScheduleStorage *storage
+    LocalMotionScheduleStorage *storage
 );
 
-#endif  /* SHADOWSPILL_SCHEDULE_INTERNAL_H */
+#endif  /* LOCALMOTION_SCHEDULE_INTERNAL_H */

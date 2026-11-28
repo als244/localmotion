@@ -5,10 +5,10 @@ import torch
 from torch import nn
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.build.compilation import compile_task
-from shadowspill.build.compilation.inductor import compiler
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.executable import restore_executable
+from localmotion.build.compilation import compile_task
+from localmotion.build.compilation.inductor import compiler
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.executable import restore_executable
 
 
 class Add(nn.Module):
@@ -45,7 +45,7 @@ def test_warm_aot_cache_retains_code_geometry_and_memory(monkeypatch, tmp_path):
         torch.testing.assert_close(output, inputs[0] + inputs[1])
     assert first.manifest == second.manifest
     assert first.memory == second.memory
-    assert not (tmp_path / "shadowspill" / "task_manifests").exists()
+    assert not (tmp_path / "localmotion" / "task_manifests").exists()
 
 
 def test_manifest_describes_optimized_output_alias():

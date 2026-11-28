@@ -10,52 +10,52 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include <shadowspill/pytorch_adapter.h>
-#include <shadowspill/pressurefit/pressurefit.h>
-#include <shadowspill/runtime.h>
-#include <shadowspill/simulator.h>
+#include <localmotion/pytorch_adapter.h>
+#include <localmotion/pressurefit/pressurefit.h>
+#include <localmotion/runtime.h>
+#include <localmotion/simulator.h>
 
 #define REPORT(name) printf("%s %zu\n", #name, sizeof(name))
 #define REPORT_VALUE(name) \
     printf("%s %llu\n", #name, (unsigned long long)(name))
 
 int main(void) {
-    REPORT(ShadowSpillPressureFitOptions);
-    REPORT(ShadowSpillPytorchPoolConfig);
-    REPORT(ShadowSpillPytorchRouteConfig);
-    REPORT(ShadowSpillPytorchAdapterConfig);
-    REPORT(ShadowSpillPytorchAdapterStatistics);
-    REPORT(ShadowSpillPytorchAdapterFailure);
-    REPORT(ShadowSpillMemoryPoolStatistics);
-    REPORT(ShadowSpillRuntimeStatistics);
-    REPORT(ShadowSpillAllocationEvent);
-    REPORT(ShadowSpillTraceConfig);
-    REPORT(ShadowSpillSimulationDevice);
-    REPORT(ShadowSpillSimulationProgram);
-    REPORT(ShadowSpillSimulationResult);
-    REPORT(ShadowSpillScheduleAdmissionResult);
-    REPORT(ShadowSpillTransferRouteKey);
-    REPORT(ShadowSpillTransferCalibrationConfig);
-    REPORT(ShadowSpillTransferProfile);
-    REPORT(ShadowSpillTraceEvent);
-    REPORT(ShadowSpillTraceSummary);
-    REPORT(ShadowSpillAllocation);
-    REPORT(ShadowSpillRuntimeFailure);
-    REPORT(ShadowSpillPlanSlice);
-    REPORT(ShadowSpillObjectBinding);
-    REPORT(ShadowSpillObjectDescription);
-    REPORT(ShadowSpillObjectUpdate);
-    REPORT(ShadowSpillRuntimeAction);
-    REPORT(ShadowSpillTaskPublicationDescription);
-    REPORT(ShadowSpillTaskAllocationContractStep);
-    REPORT(ShadowSpillTaskDescription);
-    REPORT(ShadowSpillFixedPlacementDescription);
-    REPORT(ShadowSpillFixedDependencyDescription);
-    REPORT(ShadowSpillFixedLayoutDescription);
-    REPORT(ShadowSpillObjectSnapshot);
-    REPORT(ShadowSpillObjectLocationSnapshot);
-    REPORT(ShadowSpillPytorchAdapterCapabilities);
-    REPORT(ShadowSpillPytorchPhysicalAdmission);
-    REPORT_VALUE(SHADOWSPILL_PYTORCH_PROFILING_SCOPE_BASE);
+    REPORT(LocalMotionPressureFitOptions);
+    REPORT(LocalMotionPytorchPoolConfig);
+    REPORT(LocalMotionPytorchRouteConfig);
+    REPORT(LocalMotionPytorchAdapterConfig);
+    REPORT(LocalMotionPytorchAdapterStatistics);
+    REPORT(LocalMotionPytorchAdapterFailure);
+    REPORT(LocalMotionMemoryPoolStatistics);
+    REPORT(LocalMotionRuntimeStatistics);
+    REPORT(LocalMotionAllocationEvent);
+    REPORT(LocalMotionTraceConfig);
+    REPORT(LocalMotionSimulationDevice);
+    REPORT(LocalMotionSimulationProgram);
+    REPORT(LocalMotionSimulationResult);
+    REPORT(LocalMotionScheduleAdmissionResult);
+    REPORT(LocalMotionTransferRouteKey);
+    REPORT(LocalMotionTransferCalibrationConfig);
+    REPORT(LocalMotionTransferProfile);
+    REPORT(LocalMotionTraceEvent);
+    REPORT(LocalMotionTraceSummary);
+    REPORT(LocalMotionAllocation);
+    REPORT(LocalMotionRuntimeFailure);
+    REPORT(LocalMotionPlanSlice);
+    REPORT(LocalMotionObjectBinding);
+    REPORT(LocalMotionObjectDescription);
+    REPORT(LocalMotionObjectUpdate);
+    REPORT(LocalMotionRuntimeAction);
+    REPORT(LocalMotionTaskPublicationDescription);
+    REPORT(LocalMotionTaskAllocationContractStep);
+    REPORT(LocalMotionTaskDescription);
+    REPORT(LocalMotionFixedPlacementDescription);
+    REPORT(LocalMotionFixedDependencyDescription);
+    REPORT(LocalMotionFixedLayoutDescription);
+    REPORT(LocalMotionObjectSnapshot);
+    REPORT(LocalMotionObjectLocationSnapshot);
+    REPORT(LocalMotionPytorchAdapterCapabilities);
+    REPORT(LocalMotionPytorchPhysicalAdmission);
+    REPORT_VALUE(LOCALMOTION_PYTORCH_PROFILING_SCOPE_BASE);
     return EXIT_SUCCESS;
 }

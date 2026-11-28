@@ -5,18 +5,18 @@ import sys
 
 import pytest
 
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client.protocol.setup import TrainingSetup
 from qualification.public_training import settings
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client.protocol.setup import TrainingSetup
 
 
 @pytest.mark.parametrize("parallelism", ["dp", "ep"])
 def test_qwen_public_campaign_preserves_readme_batch_and_build_choices(parallelism):
     setup = resolve_training(
-        load_registry(["shadowspill-workloads"]),
+        load_registry(["localmotion-workloads"]),
         TrainingSetup(**settings(parallelism=parallelism)),
     )
     assert setup.context.parallelism.world_size == 8
@@ -52,7 +52,7 @@ def test_qwen_public_campaign_preserves_readme_batch_and_build_choices(paralleli
 def test_four_campaign_settings_remain_framework_free_and_glm_uses_real_base():
     script = """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads'):
     sys.modules[name] = None
 from qualification.public_training import settings
 for kind in ('qwen', 'glm'):

@@ -8,7 +8,7 @@ from typing import Any
 import torch
 from torch import nn
 
-from shadowspill.pytorch.representations import is_wrapper
+from localmotion.pytorch.representations import is_wrapper
 
 
 class Weights:

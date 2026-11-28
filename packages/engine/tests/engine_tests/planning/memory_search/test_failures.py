@@ -3,33 +3,33 @@ from __future__ import annotations
 import pytest
 
 from engine_tests.planning.memory_search._examples import config, recomputation_program
-from shadowspill.errors import PlanInfeasibleError
-from shadowspill.ir import (
+from localmotion.errors import PlanInfeasibleError
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     GenericPlanningOptions,
     pressurefit,
     validate_schedule_feasibility,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
 
 
 def test_missing_initial_residency_uses_semantic_diagnostic() -> None:
     resource = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("input_storage", "cuda_0", 61),),
         objects=(ObjectSpec("input", "input_storage", 0, 61),),
@@ -48,7 +48,7 @@ def test_missing_initial_residency_uses_semantic_diagnostic() -> None:
 
 def test_required_task_geometry_reports_the_exact_capacity_constraint() -> None:
     resource = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("left_storage", "cuda_0", 61),
@@ -106,7 +106,7 @@ def test_required_task_geometry_reports_the_exact_capacity_constraint() -> None:
 
 
 def test_workspace_larger_than_the_device_is_rejected_before_search() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(),
         objects=(),
@@ -135,7 +135,7 @@ def test_workspace_larger_than_the_device_is_rejected_before_search() -> None:
 
 def test_non_overlapping_workspace_and_object_maxima_are_not_combined() -> None:
     resource = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("state_storage", "cuda_0", 80),),
         objects=(ObjectSpec("state", "state_storage", 0, 80),),
@@ -173,7 +173,7 @@ def test_non_overlapping_workspace_and_object_maxima_are_not_combined() -> None:
 
 def test_same_task_workspace_and_objects_remain_jointly_required() -> None:
     resource = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("state_storage", "cuda_0", 80),),
         objects=(ObjectSpec("state", "state_storage", 0, 80),),

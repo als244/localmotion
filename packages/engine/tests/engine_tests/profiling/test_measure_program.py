@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from engine_tests.build.test_training import Network, objective
-from shadowspill import (
+from localmotion import (
     Profiles,
     ProfilingOptions,
     Program,
@@ -15,7 +15,7 @@ from shadowspill import (
     apply_profiles,
     measure_program,
 )
-from shadowspill.build import build_forward_backward, build_step
+from localmotion.build import build_forward_backward, build_step
 
 
 @pytest.mark.cuda
@@ -42,8 +42,8 @@ def test_saved_training_program_measurement_without_runtime_pools(
         )
     else:
         program = build_forward_backward(model, **args)
-    program.save(tmp_path / "program.ssp")
-    program = Program.load(tmp_path / "program.ssp")
+    program.save(tmp_path / "program.lmp")
+    program = Program.load(tmp_path / "program.lmp")
     before = program.digest
     timing = ProfilingOptions(
         conditioning_seconds=0.001,
@@ -62,8 +62,8 @@ def test_saved_training_program_measurement_without_runtime_pools(
     assert program.digest == before
     assert profiles.metadata["profiling_options"] == timing.to_dict()
     assert torch.cuda.memory.get_allocator_backend() == "native"
-    profiles.save(tmp_path / "profiles.ssp")
-    profiles = Profiles.load(tmp_path / "profiles.ssp")
+    profiles.save(tmp_path / "profiles.lmp")
+    profiles = Profiles.load(tmp_path / "profiles.lmp")
     assert profiles.fixed_device_bytes is not None
     assert profiles.metadata["external_headroom_bytes"] == 512 << 20
     assert profiles.fixed_device_bytes == (
@@ -79,7 +79,7 @@ def test_saved_training_program_measurement_without_runtime_pools(
         if key != "invocation_start"
         and not sum(profile.metadata["warmup_persistent_bytes"])
     }
-    from shadowspill.profiling import session
+    from localmotion.profiling import session
 
     actual_measure = session.measure_task
     measured = []
@@ -143,8 +143,8 @@ def test_saved_training_program_measurement_without_runtime_pools(
                 sys.executable,
                 *(["-S"] if sys.flags.no_site else []),
                 str(Path(__file__).with_name("_measure_saved.py")),
-                str(tmp_path / "program.ssp"),
-                str(tmp_path / "worker-profiles.ssp"),
+                str(tmp_path / "program.lmp"),
+                str(tmp_path / "worker-profiles.lmp"),
             ],
             env=environment,
             check=True,
@@ -157,8 +157,8 @@ def test_saved_training_program_measurement_without_runtime_pools(
                 sys.executable,
                 *(["-S"] if sys.flags.no_site else []),
                 str(Path(__file__).with_name("_qualify_allocator.py")),
-                str(tmp_path / "program.ssp"),
-                str(tmp_path / "profiles.ssp"),
+                str(tmp_path / "program.lmp"),
+                str(tmp_path / "profiles.lmp"),
             ],
             capture_output=True,
             text=True,

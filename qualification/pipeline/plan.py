@@ -4,10 +4,10 @@ import json
 import sys
 from pathlib import Path
 
-from shadowspill import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
-from shadowspill.errors import PlanInfeasibleError, PlanSearchExhaustedError
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions
-from shadowspill.step import StepDataOrdering
+from localmotion import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
+from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
+from localmotion.step import StepDataOrdering
 
 
 def run(directory: Path) -> None:
@@ -15,11 +15,11 @@ def run(directory: Path) -> None:
     ordering = settings.get("data_ordering")
     try:
         plan = plan_program(
-            ProfiledProgram.load(directory / "profiled.ssp"),
+            ProfiledProgram.load(directory / "profiled.lmp"),
             memory_budgets=MemoryBudgets(
                 settings["execution_bytes"], settings["spill_bytes"]
             ),
-            communication_info=CommunicationInfo.load(directory / "communication.ssp"),
+            communication_info=CommunicationInfo.load(directory / "communication.lmp"),
             ordering=None
             if ordering is None
             else StepDataOrdering.from_label(ordering),
@@ -45,7 +45,7 @@ def run(directory: Path) -> None:
             json.dumps(details, indent=2) + "\n"
         )
         raise
-    plan.save(directory / "plan.ssp")
+    plan.save(directory / "plan.lmp")
     (directory / "summary.json").write_text(json.dumps(plan.summary, indent=2) + "\n")
     if "torch" in sys.modules:
         raise AssertionError("CPU planning imported PyTorch")

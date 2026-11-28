@@ -1,12 +1,12 @@
 # The C tree
 
-`csrc/` builds one library, `libshadowspill`, plus the pieces that are
+`csrc/` builds one library, `liblocalmotion`, plus the pieces that are
 pluggable: the device backends, the network and SSD extensions, the daemon
 that holds the far side of it, and the PyTorch adapter.
 
 ```text
 csrc/
-├── include/shadowspill/   every public header the library exports
+├── include/localmotion/   every public header the library exports
 │   ├── runtime/           the runtime API by subsystem, included by the
 │   │                      umbrella `runtime.h`: vocabulary, lanes, pool
 │   │                      memory, extension libraries, descriptions,
@@ -64,7 +64,7 @@ csrc/
 ├── daemon/                the far side: a process that holds registered
 │   └── src/               memory and the queue pairs a peer reaches it by
 └── adapter/pytorch/       narrow allocator/storage bridge into PyTorch
-    ├── include/shadowspill/  its one public header
+    ├── include/localmotion/  its one public header
     ├── lifecycle/         bootstrap, close, and the physical-memory ledger
     ├── allocator/         the callbacks PyTorch's pluggable allocator makes
     ├── failure/           what a failed call latches, and the report it makes
@@ -80,8 +80,8 @@ csrc/
 
 Everything under `src/` builds into one shared object. The simulator, the
 planner and the runtime have a strict dependency order between them and nothing
-that links them apart, so they share one `SHADOWSPILL_ABI_VERSION` and one
-`ShadowSpillStatus` rather than an ABI and a status vocabulary each.
+that links them apart, so they share one `LOCALMOTION_ABI_VERSION` and one
+`LocalMotionStatus` rather than an ABI and a status vocabulary each.
 
 Backends are separate because that is what they are for: each is dlopened and
 built against the backend contract alone, and a provider backend needs a
@@ -92,13 +92,13 @@ contract of its own and can differ from the library it is used with.
 
 `network/` implements the runtime's pool-memory and lane contracts and exports
 one symbol, a descriptor read by whatever loads it.
-**`libshadowspill` does not link it and does not load it**: the dlopen happens
+**`liblocalmotion` does not link it and does not load it**: the dlopen happens
 one layer up, where a backend's already does, so the library that plans and
 executes a step still links libc and nothing else. Nothing in `src/runtime/`
 may include `network/internal.h`, and nothing does.
 
-`daemon/` links ibverbs and **not `libshadowspill`**, which is the point: the
-far side of a remote pool is not a second ShadowSpill but a process that owns a
+`daemon/` links ibverbs and **not `liblocalmotion`**, which is the point: the
+far side of a remote pool is not a second LocalMotion but a process that owns a
 registered region. Both it and `network/` build only where verbs headers and
 libraries are available. See [its README](daemon/README.md) for the protocol.
 
@@ -106,7 +106,7 @@ libraries are available. See [its README](daemon/README.md) for the protocol.
 temporary or a persistent image, plus direct-I/O lanes, with bounded pinned
 staging and Linux AIO syscalls; it needs no `libaio` or device SDK. Its disk
 worker never calls the backend. The public configuration is
-`include/shadowspill/ssd.h`; see the
+`include/localmotion/ssd.h`; see the
 [SSD C API](../../../docs/c/ssd.md) for registration, ownership and synchronization.
 
 `src/common/platform.h` holds what the library asks of the operating system
@@ -115,8 +115,8 @@ thread name, and the logical CPU count. Everything else it needs - threads,
 mutexes, atomics - comes from pthreads and `<stdatomic.h>`, which a Windows
 build gets from its toolchain rather than from a shim here.
 
-Public headers live in `include/shadowspill/`. `runtime.h` is an umbrella: it
-includes one header per subsystem from `include/shadowspill/runtime/`, so a
+Public headers live in `include/localmotion/`. `runtime.h` is an umbrella: it
+includes one header per subsystem from `include/localmotion/runtime/`, so a
 caller may take the whole API or just the part it uses, and each part compiles
 on its own. A private header named `internal.h` belongs to the
 directory holding it, and is included by path from anywhere else, so

@@ -40,7 +40,7 @@ pinned host memory.
 The suite probes dtype support in a child process before collection, leaving its
 own allocator uninitialized. Its generic low-precision tests use BF16 when
 supported and FP16 otherwise. Explicit pytest `--test-dtype` overrides
-`SHADOWSPILL_TEST_DTYPE`, which overrides automatic selection; the choice is
+`LOCALMOTION_TEST_DTYPE`, which overrides automatic selection; the choice is
 forwarded to CTest workers. BF16-specific CPU fixtures retain their declared dtype.
 
 The numerical gate uses nearest AdamW moment rounding and deterministic kernels

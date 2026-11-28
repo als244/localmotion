@@ -6,7 +6,7 @@
  * the middle: device -> ring -> RDMA write -> tubingen, and back. What is
  * being certified is the lane, not the accelerator.
  *
- * Needs a daemon, named by SHADOWSPILL_NETWORK_PEER as host:port, and skips
+ * Needs a daemon, named by LOCALMOTION_NETWORK_PEER as host:port, and skips
  * when there is none.
  */
 
@@ -18,10 +18,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <shadowspill/backend_mock.h>
+#include <localmotion/backend_mock.h>
 
 #include <stdatomic.h>
-#include <shadowspill/runtime.h>
+#include <localmotion/runtime.h>
 
 #include "../../../../csrc/src/runtime/internal.h"
 #include "../../../../csrc/src/runtime/transfers/internal.h"
@@ -36,11 +36,11 @@
 #define DEFAULT_payload_bytes (256U << 10U)
 
 static const char *library_path(void) {
-    const char *configured = getenv("SHADOWSPILL_NETWORK_LIBRARY");
-    return configured != NULL ? configured : "./libshadowspill_network.so";
+    const char *configured = getenv("LOCALMOTION_NETWORK_LIBRARY");
+    return configured != NULL ? configured : "./liblocalmotion_network.so";
 }
 
-static const ShadowSpillLibraryDescription *load_library(void **handle) {
+static const LocalMotionLibraryDescription *load_library(void **handle) {
     *handle = dlopen(library_path(), RTLD_NOW | RTLD_LOCAL);
     if (*handle == NULL) {
         fprintf(stderr, "remote transfer: %s\n", dlerror());
@@ -48,15 +48,15 @@ static const ShadowSpillLibraryDescription *load_library(void **handle) {
     }
     union {
         void *object;
-        ShadowSpillLibraryDescribe describe;
+        LocalMotionLibraryDescribe describe;
     } describe = {
-        .object = dlsym(*handle, SHADOWSPILL_LIBRARY_DESCRIBE_SYMBOL)
+        .object = dlsym(*handle, LOCALMOTION_LIBRARY_DESCRIBE_SYMBOL)
     };
     if (describe.object == NULL) {
         fprintf(stderr, "remote transfer: no descriptor\n");
         return NULL;
     }
-    const ShadowSpillLibraryDescription *description = describe.describe();
+    const LocalMotionLibraryDescription *description = describe.describe();
     /* Both directions for each of the two local pool kinds. */
     if (description == NULL || description->lane_count != 4U) {
         fprintf(stderr, "remote transfer: the library offers no lanes\n");
@@ -127,7 +127,7 @@ static int check(const uint64_t *words, uint64_t bytes, uint64_t salt) {
  * first attempt.
  */
 typedef struct ConcurrentArm {
-    ShadowSpillRouteState *route;
+    LocalMotionRouteState *route;
     void *destination;
     const void *source;
     uint64_t bytes;
@@ -147,11 +147,11 @@ static void *run_arm(void *argument) {
 }
 
 static int both_directions_at_once(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillAllocation *device,
-    const ShadowSpillAllocation *stored,
-    const ShadowSpillAllocation *second_device,
-    const ShadowSpillAllocation *second_stored,
+    LocalMotionRuntime *runtime,
+    const LocalMotionAllocation *device,
+    const LocalMotionAllocation *stored,
+    const LocalMotionAllocation *second_device,
+    const LocalMotionAllocation *second_stored,
     uint64_t bytes
 ) {
     ConcurrentArm arms[2] = {
@@ -204,17 +204,17 @@ static int both_directions_at_once(
 #define PIECES 8U
 
 static int consecutive_transfers_pipeline(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillAllocation *device,
-    const ShadowSpillAllocation *stored,
+    LocalMotionRuntime *runtime,
+    const LocalMotionAllocation *device,
+    const LocalMotionAllocation *stored,
     uint64_t bytes
 ) {
     const uint64_t piece = (bytes / PIECES) & ~(uint64_t)7U;
     if (piece == 0U) {
         return 0;
     }
-    ShadowSpillRouteState *const evict = &runtime->routes[EVICT_ROUTE];
-    ShadowSpillRouteState *const fetch = &runtime->routes[FETCH_ROUTE];
+    LocalMotionRouteState *const evict = &runtime->routes[EVICT_ROUTE];
+    LocalMotionRouteState *const fetch = &runtime->routes[FETCH_ROUTE];
     uint64_t lane_handle = 0U;
     int failed = 0;
 
@@ -252,7 +252,7 @@ static int consecutive_transfers_pipeline(
 
 int main(void) {
     uint64_t payload_bytes = DEFAULT_payload_bytes;
-    const char *const configured = getenv("SHADOWSPILL_TRANSFER_BYTES");
+    const char *const configured = getenv("LOCALMOTION_TRANSFER_BYTES");
     if (configured != NULL) {
         payload_bytes = strtoull(configured, NULL, 0);
         payload_bytes -= payload_bytes % sizeof(uint64_t);
@@ -263,7 +263,7 @@ int main(void) {
     /* Repeats, so a small transfer can be timed at all: one 4 KiB copy is
        microseconds and the clock's own cost would dominate. */
     uint64_t repeats = 1U;
-    const char *const repeated = getenv("SHADOWSPILL_TRANSFER_REPEATS");
+    const char *const repeated = getenv("LOCALMOTION_TRANSFER_REPEATS");
     if (repeated != NULL) {
         repeats = strtoull(repeated, NULL, 0);
     }
@@ -271,9 +271,9 @@ int main(void) {
         repeats = 1U;
     }
     const uint64_t region_bytes = payload_bytes * 2U;
-    char *const peer = getenv("SHADOWSPILL_NETWORK_PEER");
+    char *const peer = getenv("LOCALMOTION_NETWORK_PEER");
     if (peer == NULL || peer[0] == '\0') {
-        fprintf(stderr, "remote transfer: SHADOWSPILL_NETWORK_PEER unset; skipping\n");
+        fprintf(stderr, "remote transfer: LOCALMOTION_NETWORK_PEER unset; skipping\n");
         return 0;
     }
     char copy[256];
@@ -285,36 +285,36 @@ int main(void) {
         return 1;
     }
     void *handle = NULL;
-    const ShadowSpillLibraryDescription *library = load_library(&handle);
+    const LocalMotionLibraryDescription *library = load_library(&handle);
     if (library == NULL) {
         return 1;
     }
 
-    ShadowSpillBackend mock = {0};
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    if (shadowspill_mock_backend_create(&mock_config, &mock) != 0) {
+    LocalMotionBackend mock = {0};
+    const LocalMotionMockBackendConfig mock_config = {0};
+    if (localmotion_mock_backend_create(&mock_config, &mock) != 0) {
         fprintf(stderr, "remote transfer: the mock backend would not start\n");
         return 1;
     }
-    ShadowSpillRemotePoolConfiguration remote = {
+    LocalMotionRemotePoolConfiguration remote = {
         .host = host, .port = port, .selector = "host"
     };
-    const ShadowSpillMemoryPoolDescription pools[2] = {
+    const LocalMotionMemoryPoolDescription pools[2] = {
         {
             .pool_id = DEVICE_POOL,
-            .kind = SHADOWSPILL_POOL_DEVICE,
+            .kind = LOCALMOTION_POOL_DEVICE,
             .capacity_bytes = region_bytes,
             .minimum_alignment = 1U,
         },
         {
             .pool_id = REMOTE_POOL,
-            .kind = SHADOWSPILL_POOL_REMOTE,
+            .kind = LOCALMOTION_POOL_REMOTE,
             .capacity_bytes = region_bytes,
             .minimum_alignment = 1U,
             .configuration = &remote,
         },
     };
-    const ShadowSpillTransferRouteDescription routes[2] = {
+    const LocalMotionTransferRouteDescription routes[2] = {
         {
             .route_id = FETCH_ROUTE,
             .name = "remote_fetch",
@@ -328,8 +328,8 @@ int main(void) {
             .destination_pool_id = REMOTE_POOL,
         },
     };
-    const ShadowSpillRuntimeConfig config = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    const LocalMotionRuntimeConfig config = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .backend = &mock,
         .pools = pools,
         .pool_count = 2U,
@@ -341,27 +341,27 @@ int main(void) {
         .pool_memory_count = library->pool_memory_count,
         .worker_poll_nanoseconds = 1000U,
     };
-    ShadowSpillRuntime *runtime = NULL;
-    if (shadowspill_runtime_create(&config, &runtime) != SHADOWSPILL_STATUS_OK) {
+    LocalMotionRuntime *runtime = NULL;
+    if (localmotion_runtime_create(&config, &runtime) != LOCALMOTION_STATUS_OK) {
         fprintf(
             stderr,
             "remote transfer: create failed; is a daemon listening on %s:%s?\n",
             host, port
         );
-        shadowspill_backend_destroy(&mock);
+        localmotion_backend_destroy(&mock);
         return 1;
     }
 
-    ShadowSpillBackendStream compute = 0U;
+    LocalMotionBackendStream compute = 0U;
     int failed = mock.create_stream(mock.state, &compute) != 0;
-    ShadowSpillAllocation device = {0};
-    ShadowSpillAllocation stored = {0};
-    failed = failed || shadowspill_memory_pool_allocate(
+    LocalMotionAllocation device = {0};
+    LocalMotionAllocation stored = {0};
+    failed = failed || localmotion_memory_pool_allocate(
         runtime, DEVICE_POOL, payload_bytes, 8U, compute, &device
-    ) != SHADOWSPILL_STATUS_OK;
-    failed = failed || shadowspill_memory_pool_allocate(
+    ) != LOCALMOTION_STATUS_OK;
+    failed = failed || localmotion_memory_pool_allocate(
         runtime, REMOTE_POOL, payload_bytes, 8U, compute, &stored
-    ) != SHADOWSPILL_STATUS_OK;
+    ) != LOCALMOTION_STATUS_OK;
 
     /* The device pool is the mock's malloc, so this is readable here. The
        remote one is a PROT_NONE reservation and reading it would fault, which
@@ -372,7 +372,7 @@ int main(void) {
 
     /* Evict: device -> remote. Timed on its own, because a rate that includes
        filling and checking the pattern is not the lane's rate. */
-    ShadowSpillRouteState *const evict = &runtime->routes[EVICT_ROUTE];
+    LocalMotionRouteState *const evict = &runtime->routes[EVICT_ROUTE];
     /* No trace is running here, so every lane answers 0 and keeps nothing. */
     uint64_t lane_handle = 0U;
     const double evict_started = seconds_now();
@@ -392,7 +392,7 @@ int main(void) {
     }
 
     /* Fetch: remote -> device. */
-    ShadowSpillRouteState *const fetch = &runtime->routes[FETCH_ROUTE];
+    LocalMotionRouteState *const fetch = &runtime->routes[FETCH_ROUTE];
     const double fetch_started = seconds_now();
     for (uint64_t pass = 0U; pass < repeats && !failed; ++pass) {
         failed = failed || fetch->operations->copy(
@@ -415,9 +415,9 @@ int main(void) {
      * early carries the pattern from before the release; a fetch that did has
      * written its destination before it.
      */
-    ShadowSpillBackendSignals release_signals = 0U;
+    LocalMotionBackendSignals release_signals = 0U;
     uint64_t *release = NULL;
-    ShadowSpillBackendEvent dependency = 0U;
+    LocalMotionBackendEvent dependency = 0U;
     failed = failed || mock.allocate_signals(
         mock.state, 1U, &release_signals, &release
     ) != 0;
@@ -469,14 +469,14 @@ int main(void) {
     /* Now both directions at once, on separate ranges so the two arms do not
        race over the same bytes -- what is under test is the lanes, not the
        memory. */
-    ShadowSpillAllocation second_device = {0};
-    ShadowSpillAllocation second_stored = {0};
-    failed = failed || shadowspill_memory_pool_allocate(
+    LocalMotionAllocation second_device = {0};
+    LocalMotionAllocation second_stored = {0};
+    failed = failed || localmotion_memory_pool_allocate(
         runtime, DEVICE_POOL, payload_bytes, 8U, compute, &second_device
-    ) != SHADOWSPILL_STATUS_OK;
-    failed = failed || shadowspill_memory_pool_allocate(
+    ) != LOCALMOTION_STATUS_OK;
+    failed = failed || localmotion_memory_pool_allocate(
         runtime, REMOTE_POOL, payload_bytes, 8U, compute, &second_stored
-    ) != SHADOWSPILL_STATUS_OK;
+    ) != LOCALMOTION_STATUS_OK;
     if (!failed) {
         /* Seed the second remote range so the concurrent fetch has something
            to bring back, and check it afterwards. */
@@ -500,7 +500,7 @@ int main(void) {
     ) != 0;
 
     if (runtime != NULL) {
-        shadowspill_runtime_destroy(runtime);
+        localmotion_runtime_destroy(runtime);
     }
     if (dependency != 0U) {
         (void)mock.destroy_event(mock.state, dependency);
@@ -511,7 +511,7 @@ int main(void) {
     if (compute != 0U) {
         (void)mock.destroy_stream(mock.state, compute);
     }
-    shadowspill_backend_destroy(&mock);
+    localmotion_backend_destroy(&mock);
     if (handle != NULL) {
         (void)dlclose(handle);
     }

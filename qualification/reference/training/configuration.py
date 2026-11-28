@@ -71,7 +71,7 @@ REQUIRED_KEYS = ("run_dir", "data", "max_seq_len", "max_tokens_per_step", "steps
 
 #: What a config may leave out.
 DEFAULTS = {
-    "objective": "@shadowspill_workloads.objectives.next_token:next_token_prediction",
+    "objective": "@localmotion_workloads.objectives.next_token:next_token_prediction",
     "optimizer": "@mlops.optim:AdamW",
 }
 
@@ -121,12 +121,12 @@ def expand_checkpoint(raw):
         shared["max_seq_len"] = raw["max_seq_len"]
     expanded = dict(raw)
     expanded["model"] = {
-        "@call": "shadowspill_workloads.models.catalog:build_from_checkpoint",
+        "@call": "localmotion_workloads.models.catalog:build_from_checkpoint",
         **shared,
         **{k: entry[k] for k in ("implementation", "dtype", "lora") if k in entry},
     }
     expanded["initialize"] = {
-        "@call": "shadowspill_workloads.initialization.decoder:from_checkpoint",
+        "@call": "localmotion_workloads.initialization.decoder:from_checkpoint",
         **shared,
         "seed": entry.get("seed", raw.get("seed", 0)),
     }

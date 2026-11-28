@@ -6,7 +6,7 @@ from math import prod
 import numpy as np
 import pytest
 
-from shadowspill.checkpoint.mapping import (
+from localmotion.checkpoint.mapping import (
     LogicalSpan,
     LogicalView,
     coverage,

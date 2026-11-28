@@ -12,7 +12,7 @@ from qualification.pipeline.retention import EXECUTION_FILES, remove_execution_f
 
 
 def test_only_the_execution_files_leave_the_archive(tmp_path: Path) -> None:
-    kept = ("program.ssp", "profiles.ssp", "plan.ssp", "settings.json", "phases.json")
+    kept = ("program.lmp", "profiles.lmp", "plan.lmp", "settings.json", "phases.json")
     for name in (*kept, *EXECUTION_FILES):
         (tmp_path / name).write_bytes(b"x")
     remove_execution_files(tmp_path)

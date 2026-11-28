@@ -34,7 +34,7 @@ int ssd_io_create(SSDLane *lane) {
     if (lane->requests == NULL || lane->events == NULL || lane->landed == NULL)
         return -1;
     if (syscall(SYS_io_setup, lane->depth, &lane->aio) != 0) {
-        fprintf(stderr, "shadowspill SSD: io_setup: %s\n", strerror(errno));
+        fprintf(stderr, "localmotion SSD: io_setup: %s\n", strerror(errno));
         return -1;
     }
     return 0;
@@ -106,11 +106,11 @@ static int post(SSDLane *lane, SSDWork *work, uint64_t index) {
         const long result = syscall(SYS_io_submit, lane->aio, 1L, &request);
         if (result != 1L) {
             if (result == 0L || errno == EAGAIN || errno == EINTR) return 0;
-            fprintf(stderr, "shadowspill SSD: io_submit: %s\n", strerror(errno));
+            fprintf(stderr, "localmotion SSD: io_submit: %s\n", strerror(errno));
             return -1;
         }
     }
-    shadowspill_lane_counted(&lane->base.chunks, 1U);
+    localmotion_lane_counted(&lane->base.chunks, 1U);
     return 1;
 }
 
@@ -124,7 +124,7 @@ static int collect(SSDLane *lane) {
         const uint64_t slot = event->data % lane->depth;
         if (event->res < 0 || event->res2 != 0 ||
             (uint64_t)event->res != lane->requests[slot].aio_nbytes) {
-            fprintf(stderr, "shadowspill SSD: %s completion failed "
+            fprintf(stderr, "localmotion SSD: %s completion failed "
                     "(result=%" PRId64 ", expected=%" PRIu64 ")\n",
                     lane->writing ? "write" : "read", (int64_t)event->res,
                     (uint64_t)lane->requests[slot].aio_nbytes);

@@ -21,8 +21,8 @@ class Block(importlib.abc.MetaPathFinder):
             "torch",
             "triton",
             "mlops",
-            "shadowspill",
-            "shadowspill_workloads",
+            "localmotion",
+            "localmotion_workloads",
         }:
             raise AssertionError("client imported " + fullname)
 
@@ -34,8 +34,8 @@ application = next(
 )
 sys.path.insert(0, str(application))
 from examples import train_qwen3_distributed, train_qwen35_lora  # noqa: E402
-from shadowspill_client import SSH, ServiceClient  # noqa: E402
-from shadowspill_client.protocol.requests import ArtifactRef  # noqa: E402
+from localmotion_client import SSH, ServiceClient  # noqa: E402
+from localmotion_client.protocol.requests import ArtifactRef  # noqa: E402
 
 
 def completed(service, directory):
@@ -58,7 +58,7 @@ def checkpoint(service, directory, destination, trained, *, lora):
     info = handle.manifest().result().info
     assert info.completed_updates == info.metadata["next_update"] == 3
     handle.download(destination).result()
-    with tarfile.open(destination / "ranks/rank-00000.ssp") as archive:
+    with tarfile.open(destination / "ranks/rank-00000.lmp") as archive:
         manifest = json.load(archive.extractfile("manifest.json"))
         assert (manifest["frozen_state_id"] is not None) == lora
         assert ("embed.weight" in manifest["omitted_parameters"]) == lora
@@ -92,7 +92,7 @@ def checkpoint(service, directory, destination, trained, *, lora):
 
 def qualify(options):
     main = train_qwen35_lora.main if options["lora"] else train_qwen3_distributed.main
-    os.environ["SHADOWSPILL_TOKEN"] = options["token"]
+    os.environ["LOCALMOTION_TOKEN"] = options["token"]
     connection = (
         {"ssh": SSH(options["ssh_host"], options["port"])}
         if options.get("ssh_host")
@@ -104,7 +104,7 @@ def qualify(options):
         else ["--server", connection["base_url"]]
     )
     with (
-        TemporaryDirectory(prefix="shadowspill-qwen-example-") as temporary,
+        TemporaryDirectory(prefix="localmotion-qwen-example-") as temporary,
         ServiceClient(**connection, token=options["token"]) as service,
     ):
         root = Path(temporary)

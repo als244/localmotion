@@ -1,9 +1,9 @@
-#include "shadowspill/pytorch_adapter.h"
+#include "localmotion/pytorch_adapter.h"
 
 #include "internal.h"
 #include "../failure/internal.h"
 
-#ifdef SHADOWSPILL_PYTORCH_STORAGE_ADAPTER
+#ifdef LOCALMOTION_PYTORCH_STORAGE_ADAPTER
 #include <c10/util/Exception.h>
 #endif
 
@@ -13,13 +13,13 @@ namespace {
 
 [[noreturn]] void throw_allocator_failure() {
     char message[4096] = {0};
-    const ShadowSpillStatus status =
-        shadowspill_pytorch_backend_malloc_failure_message(
+    const LocalMotionStatus status =
+        localmotion_pytorch_backend_malloc_failure_message(
             message, sizeof(message)
         );
-#ifdef SHADOWSPILL_PYTORCH_STORAGE_ADAPTER
-    if (status == SHADOWSPILL_STATUS_OUT_OF_MEMORY ||
-        status == SHADOWSPILL_STATUS_NO_PROGRESS) {
+#ifdef LOCALMOTION_PYTORCH_STORAGE_ADAPTER
+    if (status == LOCALMOTION_STATUS_OUT_OF_MEMORY ||
+        status == LOCALMOTION_STATUS_NO_PROGRESS) {
         C10_THROW_ERROR(OutOfMemoryError, message);
     }
     C10_THROW_ERROR(Error, message);
@@ -31,12 +31,12 @@ namespace {
 
 }  // namespace
 
-void *shadowspill_pytorch_backend_malloc(
+void *localmotion_pytorch_backend_malloc(
     ptrdiff_t bytes,
     int32_t device_ordinal,
     void *stream
 ) {
-    void *const address = shadowspill_pytorch_backend_malloc_impl(
+    void *const address = localmotion_pytorch_backend_malloc_impl(
         bytes, device_ordinal, stream
     );
     if (address == nullptr && bytes > 0) {

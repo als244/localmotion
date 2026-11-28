@@ -8,12 +8,12 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.offline.test_state_inventory import training
-from shadowspill import Program
-from shadowspill.artifacts.program import TaskDefinition
-from shadowspill.artifacts.state_inventory import program_state
-from shadowspill.artifacts.tasks import stage_jobs
-from shadowspill.ir import AliasGroupSpec, ObjectSpec
-from shadowspill.planning.training.operations import optimizer_program
+from localmotion import Program
+from localmotion.artifacts.program import TaskDefinition
+from localmotion.artifacts.state_inventory import program_state
+from localmotion.artifacts.tasks import stage_jobs
+from localmotion.ir import AliasGroupSpec, ObjectSpec
+from localmotion.planning.training.operations import optimizer_program
 
 
 def step_program(*, reduction=False):
@@ -109,8 +109,8 @@ def test_derive_reuses_update_and_reduction_dependencies_without_forward(
     assert list(stage_jobs(result, None)) == [
         {"optimizer": result.bindings["optimizer_templates"][0]}
     ]
-    result.save(tmp_path / "optimizer.ssp")
-    assert Program.load(tmp_path / "optimizer.ssp") == result
+    result.save(tmp_path / "optimizer.lmp")
+    assert Program.load(tmp_path / "optimizer.lmp") == result
 
 
 def test_an_update_that_never_reads_a_gradient_is_refused():
@@ -155,18 +155,18 @@ def test_forward_or_missing_optimizer_cannot_be_mislabeled_as_an_update():
 
 
 def test_saved_derivation_imports_no_framework_or_sdk(tmp_path):
-    step_program().save(tmp_path / "step.ssp")
+    step_program().save(tmp_path / "step.lmp")
     code = """
 import sys
-for module in ('torch', 'shadowspill_client.service',
-               'shadowspill_client.training', 'shadowspill_client.transport',
-               'shadowspill_workloads', 'mlops'):
+for module in ('torch', 'localmotion_client.service',
+               'localmotion_client.training', 'localmotion_client.transport',
+               'localmotion_workloads', 'mlops'):
     sys.modules[module] = None
-from shadowspill import Program, optimizer_program
-step = Program.load('step.ssp')
+from localmotion import Program, optimizer_program
+step = Program.load('step.lmp')
 result = optimizer_program(step)
-result.save('optimizer.ssp')
-assert Program.load('optimizer.ssp') == result
+result.save('optimizer.lmp')
+assert Program.load('optimizer.lmp') == result
 assert result.executables == {'optimizer': b'already compiled'}
 """
     run = subprocess.run(
@@ -180,7 +180,7 @@ assert result.executables == {'optimizer': b'already compiled'}
 
 
 def test_optimizer_call_rejects_unexpected_examples_before_accessing_storage():
-    from shadowspill.execution.inputs import stage_inputs
+    from localmotion.execution.inputs import stage_inputs
 
     state = SimpleNamespace(
         plan=SimpleNamespace(program=SimpleNamespace(bindings={"num_examples": 0}))

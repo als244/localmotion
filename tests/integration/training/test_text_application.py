@@ -6,20 +6,20 @@ import pytest
 
 from examples.training.text.preparation import resolve
 from examples.training.text.settings import TextSettings
-from shadowspill.parallelism import Parallelism
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import Model, Objective
-from shadowspill_client.parallelism import data_parallel, expert_parallel
+from localmotion.parallelism import Parallelism
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import Model, Objective
+from localmotion_client.parallelism import data_parallel, expert_parallel
 
 
 @pytest.mark.parametrize("family", ["llama3", "qwen3moe"])
 def test_dp_fields_are_resolved_from_model_and_objective_before_build(family):
-    from shadowspill_client import BatchConfig, Memory, Optimizer
+    from localmotion_client import BatchConfig, Memory, Optimizer
 
     setup = resolve_training(
-        load_registry(["shadowspill-workloads"]),
+        load_registry(["localmotion-workloads"]),
         model=Model(family, config={"preset": "tiny"}),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
@@ -43,7 +43,7 @@ def test_dp_fields_are_resolved_from_model_and_objective_before_build(family):
     assert setup.config.origins["parallelism.inputs.fields"] == "engine_default"
     # Saved resolved settings have complete placement and survive re-resolution.
     assert (
-        resolve_training(load_registry(["shadowspill-workloads"]), setup.config).config
+        resolve_training(load_registry(["localmotion-workloads"]), setup.config).config
         == setup.config
     )
 
@@ -60,21 +60,21 @@ def test_common_settings_prepare_multiple_models_with_the_same_scheduled_cap(fam
         tail_save_counts=(0, 2),
     )
     model = Model(
-        f"shadowspill/{family}@1",
+        f"localmotion/{family}@1",
         config={"preset": "tiny", "architecture": {"max_seq_len": 4}},
     )
-    tokens = Objective("shadowspill/cross_entropy@1")
+    tokens = Objective("localmotion/cross_entropy@1")
     objective = (
         tokens
         if family == "llama3"
         else Objective.sum(
-            {"primary": tokens, "routing": Objective("shadowspill/moe_balance@1")},
+            {"primary": tokens, "routing": Objective("localmotion/moe_balance@1")},
             weights={"routing": 0.25},
         )
     )
     request = settings.request(model=model, objective=objective, parallelism=None)
     checkpoint_coefficient = family in {"qwen3moe", "qwen35moe"}
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     calls = []
 
     def describe(**options):

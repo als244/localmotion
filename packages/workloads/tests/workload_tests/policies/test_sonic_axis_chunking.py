@@ -11,21 +11,21 @@ from torch.fx.experimental.proxy_tensor import make_fx
 from torch.utils._python_dispatch import TorchDispatchMode
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.chunking import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.chunking import (
     AxisChunks,
     ChunkAxis,
 )
-from shadowspill.pytorch.chunking.geometry import LocalLayout
-from shadowspill.pytorch.chunking.transform import chunk_artifact
-from shadowspill_workloads.integrations.mlops import operator_chunk_rules
+from localmotion.pytorch.chunking.geometry import LocalLayout
+from localmotion.pytorch.chunking.transform import chunk_artifact
+from localmotion_workloads.integrations.mlops import operator_chunk_rules
 
 
 def sonic_rules(batch):
     """Candidate contracts; no readonly, replay, or FP8 certification here."""
-    from shadowspill_workloads.integrations.mlops import sonicmoe_chunk_rules
+    from localmotion_workloads.integrations.mlops import sonicmoe_chunk_rules
 
     return (*operator_chunk_rules(batch), *sonicmoe_chunk_rules())
 

@@ -5,8 +5,8 @@ import json
 import pytest
 
 from engine_tests.offline._example import communication, options, profiled
-from shadowspill import MemoryBudgets, plan_program
-from shadowspill.reporting.runtime import runtime_html
+from localmotion import MemoryBudgets, plan_program
+from localmotion.reporting.runtime import runtime_html
 
 
 def evidence(plan):

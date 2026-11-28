@@ -1,4 +1,4 @@
-#include <shadowspill/backend_mock.h>
+#include <localmotion/backend_mock.h>
 
 #include <pthread.h>
 #include <stdint.h>
@@ -119,13 +119,13 @@ typedef struct MockStream {
     struct MockStream *next;
 } MockStream;
 
-struct ShadowSpillMockBackend {
+struct LocalMotionMockBackend {
     pthread_mutex_t mutex;
     /* Raised when a stream gains work, so the drain thread sleeps rather than
        polls while every queue is empty. */
     pthread_cond_t queued;
-    ShadowSpillMockBackendConfig config;
-    ShadowSpillBackendStatistics statistics;
+    LocalMotionMockBackendConfig config;
+    LocalMotionBackendStatistics statistics;
     uint64_t operation_count;
     uint64_t fail_operation;
     /* The stream a framework handle of 0 names; see resolve_stream. */
@@ -149,7 +149,7 @@ static void sleep_briefly(void) {
     (void)nanosleep(&delay, NULL);
 }
 
-static int operation_fails(ShadowSpillMockBackend *backend) {
+static int operation_fails(LocalMotionMockBackend *backend) {
     pthread_mutex_lock(&backend->mutex);
     const uint64_t operation = ++backend->operation_count;
     const int fails =
@@ -158,24 +158,24 @@ static int operation_fails(ShadowSpillMockBackend *backend) {
     return fails;
 }
 
-static void count(ShadowSpillMockBackend *backend, uint64_t *counter, uint64_t by) {
+static void count(LocalMotionMockBackend *backend, uint64_t *counter, uint64_t by) {
     pthread_mutex_lock(&backend->mutex);
     *counter += by;
     pthread_mutex_unlock(&backend->mutex);
 }
 
-static MockStream *stream_pointer(ShadowSpillBackendStream stream) {
+static MockStream *stream_pointer(LocalMotionBackendStream stream) {
     return (MockStream *)stream;
 }
 
-static MockEvent *event_pointer(ShadowSpillBackendEvent event) {
+static MockEvent *event_pointer(LocalMotionBackendEvent event) {
     return (MockEvent *)event;
 }
 
 /* ---------------------------------------------------------------- memory */
 
 static int allocate_device(void *state, uint64_t bytes, void **address) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (address == NULL || bytes > SIZE_MAX || operation_fails(backend)) {
         return -1;
     }
@@ -189,7 +189,7 @@ static int allocate_device(void *state, uint64_t bytes, void **address) {
 }
 
 static int free_device(void *state, void *address, uint64_t bytes) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -200,7 +200,7 @@ static int free_device(void *state, void *address, uint64_t bytes) {
 }
 
 static int register_host_memory(void *state, void *address, uint64_t bytes) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (address == NULL || bytes == 0U || operation_fails(backend)) {
         return -1;
     }
@@ -210,7 +210,7 @@ static int register_host_memory(void *state, void *address, uint64_t bytes) {
 }
 
 static int unregister_host_memory(void *state, void *address, uint64_t bytes) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (address == NULL || operation_fails(backend)) {
         return -1;
     }
@@ -275,7 +275,7 @@ static void perform_entry(const MockOperation *entry) {
 
 /* What the entry did to the clock, applied with the backend's lock held. */
 static void apply_entry_locked(
-    ShadowSpillMockBackend *backend, MockStream *stream, const MockOperation *entry
+    LocalMotionMockBackend *backend, MockStream *stream, const MockOperation *entry
 ) {
     const uint64_t now = now_nanoseconds();
     switch (entry->kind) {
@@ -314,7 +314,7 @@ static void apply_entry_locked(
  * something to hold a backend-wide lock across, and two streams have to be able
  * to copy at once.
  */
-static void drain_locked(ShadowSpillMockBackend *backend, MockStream *stream) {
+static void drain_locked(LocalMotionMockBackend *backend, MockStream *stream) {
     if (stream->draining) {
         return;
     }
@@ -345,7 +345,7 @@ static void drain_locked(ShadowSpillMockBackend *backend, MockStream *stream) {
  * frees it whether or not the queue advances.
  */
 static void submit(
-    ShadowSpillMockBackend *backend, MockStream *stream, MockOperation *entry
+    LocalMotionMockBackend *backend, MockStream *stream, MockOperation *entry
 ) {
     pthread_mutex_lock(&backend->mutex);
     entry->next = NULL;
@@ -383,7 +383,7 @@ static MockOperation *entry_for(MockOperationKind kind) {
  * held, and the caller has established that no drainer is inside.
  */
 static void discard_queue_locked(
-    ShadowSpillMockBackend *backend, MockStream *stream
+    LocalMotionMockBackend *backend, MockStream *stream
 ) {
     while (stream->head != NULL) {
         MockOperation *const entry = stream->head;
@@ -407,7 +407,7 @@ static void discard_queue_locked(
  * so a stream cannot be destroyed under it.
  */
 static void *drain_streams(void *argument) {
-    ShadowSpillMockBackend *backend = argument;
+    LocalMotionMockBackend *backend = argument;
     pthread_mutex_lock(&backend->mutex);
     for (;;) {
         if (backend->stopping) {
@@ -433,8 +433,8 @@ static void *drain_streams(void *argument) {
 
 /* --------------------------------------------------------------- streams */
 
-static int create_stream(void *state, ShadowSpillBackendStream *stream) {
-    ShadowSpillMockBackend *backend = state;
+static int create_stream(void *state, LocalMotionBackendStream *stream) {
+    LocalMotionMockBackend *backend = state;
     if (stream == NULL || operation_fails(backend)) {
         return -1;
     }
@@ -446,13 +446,13 @@ static int create_stream(void *state, ShadowSpillBackendStream *stream) {
     created->next = backend->streams;
     backend->streams = created;
     pthread_mutex_unlock(&backend->mutex);
-    *stream = (ShadowSpillBackendStream)(uintptr_t)created;
+    *stream = (LocalMotionBackendStream)(uintptr_t)created;
     count(backend, &backend->statistics.streams_created, 1U);
     return 0;
 }
 
 static void unlink_stream_locked(
-    ShadowSpillMockBackend *backend, MockStream *stream
+    LocalMotionMockBackend *backend, MockStream *stream
 ) {
     MockStream **link = &backend->streams;
     while (*link != NULL && *link != stream) {
@@ -463,8 +463,8 @@ static void unlink_stream_locked(
     }
 }
 
-static int destroy_stream(void *state, ShadowSpillBackendStream stream) {
-    ShadowSpillMockBackend *backend = state;
+static int destroy_stream(void *state, LocalMotionBackendStream stream) {
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -491,8 +491,8 @@ static int destroy_stream(void *state, ShadowSpillBackendStream stream) {
     return 0;
 }
 
-static int synchronize_stream(void *state, ShadowSpillBackendStream stream) {
-    ShadowSpillMockBackend *backend = state;
+static int synchronize_stream(void *state, LocalMotionBackendStream stream) {
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -519,25 +519,25 @@ static int synchronize_stream(void *state, ShadowSpillBackendStream stream) {
  * table, except 0, which is the default stream: the one a driver runs work
  * on when the caller names no stream. Without it a caller with no stream of
  * its own could not drive the table at all. */
-static ShadowSpillBackendStream resolve_stream(
+static LocalMotionBackendStream resolve_stream(
     void *state, uint64_t stream_handle
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     /* The mock keeps its own stream objects, so 0 -- the default stream --
        has to name one it owns. Every other handle is already one of ours. */
     return stream_handle == 0U
-        ? (ShadowSpillBackendStream)(uintptr_t)&backend->default_stream
-        : (ShadowSpillBackendStream)stream_handle;
+        ? (LocalMotionBackendStream)(uintptr_t)&backend->default_stream
+        : (LocalMotionBackendStream)stream_handle;
 }
 
 /* ---------------------------------------------------------------- copies */
 
 static int delayed_copy(
-    ShadowSpillMockBackend *backend,
+    LocalMotionMockBackend *backend,
     void *destination,
     const void *source,
     uint64_t bytes,
-    ShadowSpillBackendStream stream,
+    LocalMotionBackendStream stream,
     uint64_t delay_nanoseconds,
     uint64_t *copies,
     uint64_t *copied_bytes
@@ -570,9 +570,9 @@ static int delayed_copy(
 
 static int copy_host_to_device(
     void *state, void *device, const void *host, uint64_t bytes,
-    ShadowSpillBackendStream stream
+    LocalMotionBackendStream stream
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     return delayed_copy(
         backend, device, host, bytes, stream,
         backend->config.fetch_delay_nanoseconds,
@@ -583,9 +583,9 @@ static int copy_host_to_device(
 
 static int copy_device_to_host(
     void *state, void *host, const void *device, uint64_t bytes,
-    ShadowSpillBackendStream stream
+    LocalMotionBackendStream stream
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     return delayed_copy(
         backend, host, device, bytes, stream,
         backend->config.evict_delay_nanoseconds,
@@ -596,9 +596,9 @@ static int copy_device_to_host(
 
 static int copy_device_to_device(
     void *state, void *destination, const void *source, uint64_t bytes,
-    ShadowSpillBackendStream stream
+    LocalMotionBackendStream stream
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     return delayed_copy(
         backend, destination, source, bytes, stream, 0U,
         &backend->statistics.copies_device_to_device,
@@ -608,8 +608,8 @@ static int copy_device_to_device(
 
 /* ---------------------------------------------------------------- events */
 
-static int create_event(void *state, ShadowSpillBackendEvent *event, uint8_t timing) {
-    ShadowSpillMockBackend *backend = state;
+static int create_event(void *state, LocalMotionBackendEvent *event, uint8_t timing) {
+    LocalMotionMockBackend *backend = state;
     (void)timing;
     if (event == NULL || operation_fails(backend)) {
         return -1;
@@ -619,13 +619,13 @@ static int create_event(void *state, ShadowSpillBackendEvent *event, uint8_t tim
         return -1;
     }
     created->references = 1U;
-    *event = (ShadowSpillBackendEvent)(uintptr_t)created;
+    *event = (LocalMotionBackendEvent)(uintptr_t)created;
     count(backend, &backend->statistics.events_created, 1U);
     return 0;
 }
 
-static int destroy_event(void *state, ShadowSpillBackendEvent event) {
-    ShadowSpillMockBackend *backend = state;
+static int destroy_event(void *state, LocalMotionBackendEvent event) {
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -651,9 +651,9 @@ static int destroy_event(void *state, ShadowSpillBackendEvent event) {
  * that wait does.
  */
 static int record_event(
-    void *state, ShadowSpillBackendEvent event, ShadowSpillBackendStream stream
+    void *state, LocalMotionBackendEvent event, LocalMotionBackendStream stream
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -676,8 +676,8 @@ static int record_event(
     return 0;
 }
 
-static int query_event(void *state, ShadowSpillBackendEvent event, int *complete) {
-    ShadowSpillMockBackend *backend = state;
+static int query_event(void *state, LocalMotionBackendEvent event, int *complete) {
+    LocalMotionMockBackend *backend = state;
     if (complete == NULL || operation_fails(backend)) {
         return -1;
     }
@@ -711,17 +711,17 @@ typedef struct MockSignals {
     uint32_t count;
 } MockSignals;
 
-static MockSignals *signals_pointer(ShadowSpillBackendSignals signals) {
+static MockSignals *signals_pointer(LocalMotionBackendSignals signals) {
     return (MockSignals *)(uintptr_t)signals;
 }
 
 static int allocate_signals(
     void *state,
     uint32_t count,
-    ShadowSpillBackendSignals *signals,
+    LocalMotionBackendSignals *signals,
     uint64_t **host
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -738,13 +738,13 @@ static int allocate_signals(
         return -1;
     }
     created->count = count;
-    *signals = (ShadowSpillBackendSignals)(uintptr_t)created;
+    *signals = (LocalMotionBackendSignals)(uintptr_t)created;
     *host = created->words;
     return 0;
 }
 
-static int free_signals(void *state, ShadowSpillBackendSignals signals) {
-    ShadowSpillMockBackend *backend = state;
+static int free_signals(void *state, LocalMotionBackendSignals signals) {
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -759,12 +759,12 @@ static int free_signals(void *state, ShadowSpillBackendSignals signals) {
 
 static int wait_value(
     void *state,
-    ShadowSpillBackendStream stream,
-    ShadowSpillBackendSignals signals,
+    LocalMotionBackendStream stream,
+    LocalMotionBackendSignals signals,
     uint32_t index,
     uint64_t value
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -792,12 +792,12 @@ static int wait_value(
  */
 static int write_value(
     void *state,
-    ShadowSpillBackendStream stream,
-    ShadowSpillBackendSignals signals,
+    LocalMotionBackendStream stream,
+    LocalMotionBackendSignals signals,
     uint32_t index,
     uint64_t value
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -818,9 +818,9 @@ static int write_value(
 }
 
 static int wait_event(
-    void *state, ShadowSpillBackendStream stream, ShadowSpillBackendEvent event
+    void *state, LocalMotionBackendStream stream, LocalMotionBackendEvent event
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -851,8 +851,8 @@ static int wait_event(
     return 0;
 }
 
-static int synchronize_event(void *state, ShadowSpillBackendEvent event) {
-    ShadowSpillMockBackend *backend = state;
+static int synchronize_event(void *state, LocalMotionBackendEvent event) {
+    LocalMotionMockBackend *backend = state;
     if (operation_fails(backend)) {
         return -1;
     }
@@ -879,10 +879,10 @@ static int synchronize_event(void *state, ShadowSpillBackendEvent event) {
 }
 
 static int elapsed_nanoseconds(
-    void *state, ShadowSpillBackendEvent from, ShadowSpillBackendEvent to,
+    void *state, LocalMotionBackendEvent from, LocalMotionBackendEvent to,
     uint64_t *nanoseconds
 ) {
-    ShadowSpillMockBackend *backend = state;
+    LocalMotionMockBackend *backend = state;
     if (nanoseconds == NULL || operation_fails(backend)) {
         return -1;
     }
@@ -910,11 +910,11 @@ static int elapsed_nanoseconds(
 
 /* ----------------------------------------------------------------- facts */
 
-static int capabilities(void *state, ShadowSpillBackendCapabilities *out) {
+static int capabilities(void *state, LocalMotionBackendCapabilities *out) {
     if (state == NULL || out == NULL) {
         return -1;
     }
-    *out = (ShadowSpillBackendCapabilities){
+    *out = (LocalMotionBackendCapabilities){
         .device_ordinal = 0,
         .minimum_alignment = 256U,
         .provider = "mock",
@@ -922,20 +922,20 @@ static int capabilities(void *state, ShadowSpillBackendCapabilities *out) {
     return 0;
 }
 
-static int physical_memory(void *state, ShadowSpillBackendPhysicalMemory *out) {
+static int physical_memory(void *state, LocalMotionBackendPhysicalMemory *out) {
     if (state == NULL || out == NULL) {
         return -1;
     }
     /* Host memory stands in for the device: nothing is used, and the total
        is large enough for any budget a test asks for. */
-    *out = (ShadowSpillBackendPhysicalMemory){
+    *out = (LocalMotionBackendPhysicalMemory){
         .device_total_bytes = UINT64_C(1) << 40U,
     };
     return 0;
 }
 
-static void statistics(void *state, ShadowSpillBackendStatistics *out) {
-    ShadowSpillMockBackend *backend = state;
+static void statistics(void *state, LocalMotionBackendStatistics *out) {
+    LocalMotionMockBackend *backend = state;
     if (backend == NULL || out == NULL) {
         return;
     }
@@ -946,9 +946,9 @@ static void statistics(void *state, ShadowSpillBackendStatistics *out) {
 
 /* -------------------------------------------------------------- lifetime */
 
-static ShadowSpillBackend interface_for(ShadowSpillMockBackend *backend) {
-    return (ShadowSpillBackend){
-        .abi_version = SHADOWSPILL_BACKEND_ABI_VERSION,
+static LocalMotionBackend interface_for(LocalMotionMockBackend *backend) {
+    return (LocalMotionBackend){
+        .abi_version = LOCALMOTION_BACKEND_ABI_VERSION,
         .state = backend,
         .allocate_device = allocate_device,
         .free_device = free_device,
@@ -978,14 +978,14 @@ static ShadowSpillBackend interface_for(ShadowSpillMockBackend *backend) {
     };
 }
 
-int shadowspill_mock_backend_create(
-    const ShadowSpillMockBackendConfig *config,
-    ShadowSpillBackend *backend
+int localmotion_mock_backend_create(
+    const LocalMotionMockBackendConfig *config,
+    LocalMotionBackend *backend
 ) {
     if (config == NULL || backend == NULL) {
         return -1;
     }
-    ShadowSpillMockBackend *mock = calloc(1U, sizeof(*mock));
+    LocalMotionMockBackend *mock = calloc(1U, sizeof(*mock));
     if (mock == NULL) {
         return -1;
     }
@@ -1010,25 +1010,25 @@ int shadowspill_mock_backend_create(
     return 0;
 }
 
-SHADOWSPILL_BACKEND_MOCK_API int shadowspill_backend_create(
-    const ShadowSpillBackendConfig *config,
-    ShadowSpillBackend *backend
+LOCALMOTION_BACKEND_MOCK_API int localmotion_backend_create(
+    const LocalMotionBackendConfig *config,
+    LocalMotionBackend *backend
 ) {
     if (config == NULL || backend == NULL ||
-        config->abi_version != SHADOWSPILL_BACKEND_ABI_VERSION) {
+        config->abi_version != LOCALMOTION_BACKEND_ABI_VERSION) {
         return -1;
     }
-    const ShadowSpillMockBackendConfig mock_config = {0};
-    return shadowspill_mock_backend_create(&mock_config, backend);
+    const LocalMotionMockBackendConfig mock_config = {0};
+    return localmotion_mock_backend_create(&mock_config, backend);
 }
 
-SHADOWSPILL_BACKEND_MOCK_API void shadowspill_backend_destroy(
-    ShadowSpillBackend *backend
+LOCALMOTION_BACKEND_MOCK_API void localmotion_backend_destroy(
+    LocalMotionBackend *backend
 ) {
     if (backend == NULL || backend->state == NULL) {
         return;
     }
-    ShadowSpillMockBackend *mock = backend->state;
+    LocalMotionMockBackend *mock = backend->state;
     pthread_mutex_lock(&mock->mutex);
     mock->stopping = 1;
     pthread_cond_broadcast(&mock->queued);
@@ -1052,45 +1052,45 @@ SHADOWSPILL_BACKEND_MOCK_API void shadowspill_backend_destroy(
 
 /* -------------------------------------------------------------- topology */
 
-void shadowspill_mock_runtime_topology(
-    const ShadowSpillBackend *backend,
+void localmotion_mock_runtime_topology(
+    const LocalMotionBackend *backend,
     uint64_t execution_pool_bytes,
     uint64_t spill_pool_bytes,
     uint64_t minimum_alignment,
     uint64_t worker_poll_nanoseconds,
-    ShadowSpillMockRuntimeTopology *topology
+    LocalMotionMockRuntimeTopology *topology
 ) {
     if (topology == NULL || backend == NULL) {
         return;
     }
     memset(topology, 0, sizeof(*topology));
     topology->backend = *backend;
-    topology->pools[0] = (ShadowSpillMemoryPoolDescription){
+    topology->pools[0] = (LocalMotionMemoryPoolDescription){
         .pool_id = 0U,
-        .kind = SHADOWSPILL_POOL_DEVICE,
+        .kind = LOCALMOTION_POOL_DEVICE,
         .capacity_bytes = execution_pool_bytes,
         .minimum_alignment = minimum_alignment,
     };
-    topology->pools[1] = (ShadowSpillMemoryPoolDescription){
+    topology->pools[1] = (LocalMotionMemoryPoolDescription){
         .pool_id = 1U,
-        .kind = SHADOWSPILL_POOL_PINNED_HOST,
+        .kind = LOCALMOTION_POOL_PINNED_HOST,
         .capacity_bytes = spill_pool_bytes,
         .minimum_alignment = 1U,
     };
-    topology->routes[0] = (ShadowSpillTransferRouteDescription){
+    topology->routes[0] = (LocalMotionTransferRouteDescription){
         .route_id = 0U,
-        .name = "shadowspill_fetch",
+        .name = "localmotion_fetch",
         .source_pool_id = 1U,
         .destination_pool_id = 0U,
     };
-    topology->routes[1] = (ShadowSpillTransferRouteDescription){
+    topology->routes[1] = (LocalMotionTransferRouteDescription){
         .route_id = 1U,
-        .name = "shadowspill_evict",
+        .name = "localmotion_evict",
         .source_pool_id = 0U,
         .destination_pool_id = 1U,
     };
-    topology->runtime = (ShadowSpillRuntimeConfig){
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    topology->runtime = (LocalMotionRuntimeConfig){
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .backend = &topology->backend,
         .pools = topology->pools,
         .pool_count = 2U,
@@ -1102,12 +1102,12 @@ void shadowspill_mock_runtime_topology(
 
 /* ------------------------------------------------------------ test hooks */
 
-int shadowspill_mock_enqueue_compute(
-    const ShadowSpillBackend *backend,
-    ShadowSpillBackendStream stream,
+int localmotion_mock_enqueue_compute(
+    const LocalMotionBackend *backend,
+    LocalMotionBackendStream stream,
     uint64_t duration_nanoseconds
 ) {
-    ShadowSpillMockBackend *mock = backend == NULL ? NULL : backend->state;
+    LocalMotionMockBackend *mock = backend == NULL ? NULL : backend->state;
     if (mock == NULL || operation_fails(mock)) {
         return -1;
     }
@@ -1124,10 +1124,10 @@ int shadowspill_mock_enqueue_compute(
     return 0;
 }
 
-void shadowspill_mock_fail_operation(
-    const ShadowSpillBackend *backend, uint64_t operation_number
+void localmotion_mock_fail_operation(
+    const LocalMotionBackend *backend, uint64_t operation_number
 ) {
-    ShadowSpillMockBackend *mock = backend == NULL ? NULL : backend->state;
+    LocalMotionMockBackend *mock = backend == NULL ? NULL : backend->state;
     if (mock == NULL) {
         return;
     }
@@ -1136,8 +1136,8 @@ void shadowspill_mock_fail_operation(
     pthread_mutex_unlock(&mock->mutex);
 }
 
-void shadowspill_mock_fail_next_operation(const ShadowSpillBackend *backend) {
-    ShadowSpillMockBackend *mock = backend == NULL ? NULL : backend->state;
+void localmotion_mock_fail_next_operation(const LocalMotionBackend *backend) {
+    LocalMotionMockBackend *mock = backend == NULL ? NULL : backend->state;
     if (mock == NULL) {
         return;
     }
@@ -1146,10 +1146,10 @@ void shadowspill_mock_fail_next_operation(const ShadowSpillBackend *backend) {
     pthread_mutex_unlock(&mock->mutex);
 }
 
-void shadowspill_mock_backend_statistics(
-    const ShadowSpillBackend *backend, ShadowSpillMockBackendStatistics *statistics
+void localmotion_mock_backend_statistics(
+    const LocalMotionBackend *backend, LocalMotionMockBackendStatistics *statistics
 ) {
-    ShadowSpillMockBackend *mock = backend == NULL ? NULL : backend->state;
+    LocalMotionMockBackend *mock = backend == NULL ? NULL : backend->state;
     if (mock == NULL || statistics == NULL) {
         return;
     }

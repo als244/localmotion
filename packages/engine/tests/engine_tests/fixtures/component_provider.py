@@ -2,8 +2,8 @@
 
 from dataclasses import asdict, dataclass
 
-from shadowspill.resources import Resource
-from shadowspill.training.components import ModelBuild
+from localmotion.resources import Resource
+from localmotion.training.components import ModelBuild
 
 
 @dataclass(frozen=True)

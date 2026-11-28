@@ -8,7 +8,7 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
-from shadowspill.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.profiled_program import ProfiledProgram
 from tools._serialization import atomic_json, json_mapping, read_mapping
 
 from .corpus import (

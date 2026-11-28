@@ -182,7 +182,7 @@ def create_parser() -> argparse.ArgumentParser:
         "--retain-execution-files",
         action="store_true",
         help=(
-            "keep each cell's inputs.pt and checkpoint.ssp after its verdict, "
+            "keep each cell's inputs.pt and checkpoint.lmp after its verdict, "
             "for execution-only reruns; they are most of a cell's archive"
         ),
     )

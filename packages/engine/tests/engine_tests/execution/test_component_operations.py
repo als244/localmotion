@@ -14,30 +14,30 @@ from engine_tests.fixtures import external_component
 from engine_tests.fixtures.component_operations import components, example
 from engine_tests.fixtures.installed_component import install
 from engine_tests.training.test_setup_resolution import arguments
-from shadowspill import ProfiledProgram, Program
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.orchestration.launch.admission import NodeAdmission
-from shadowspill.orchestration.launch.host_arena import HostArena
-from shadowspill.orchestration.launch.node_capacity import discover_capacity
-from shadowspill.orchestration.launch.phases import NodePhases
-from shadowspill.training.components import InitializationRuntime, load_registry
-from shadowspill.training.preparation.capture.operation_build import (
+from localmotion import ProfiledProgram, Program
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.orchestration.launch.admission import NodeAdmission
+from localmotion.orchestration.launch.host_arena import HostArena
+from localmotion.orchestration.launch.node_capacity import discover_capacity
+from localmotion.orchestration.launch.phases import NodePhases
+from localmotion.training.components import InitializationRuntime, load_registry
+from localmotion.training.preparation.capture.operation_build import (
     build_operation,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.phases import job
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.worker.initialization import prepare_initialization
-from shadowspill_client import (
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.phases import job
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.worker.initialization import prepare_initialization
+from localmotion_client import (
     BuildCandidates,
     Memory,
     PlanningOptions,
     Preparation,
     ProfilingOptions,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.operations import OperationKey
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.operations import OperationKey
 
 
 def prepare_owned(root, setup):
@@ -158,7 +158,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
     )
     family = bundle.recheck(registry)
     for key, template in inventory.templates.items():
-        program = Program.load(tmp_path / "programs" / f"{key}.ssp")
+        program = Program.load(tmp_path / "programs" / f"{key}.lmp")
         assert program.bindings["operation_mode"] == template.binding.contract.key.mode
         saved = program.bindings["training_operation"]
         assert saved["objective"]["source"] == objective.source.to_dict()
@@ -181,7 +181,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
                 == "fixture/shape-fixed-scale@1"
                 for task in proof["tasks"].values()
             )
-        profiled = ProfiledProgram.load(tmp_path / "profiled" / f"{key}.ssp")
+        profiled = ProfiledProgram.load(tmp_path / "profiled" / f"{key}.lmp")
         assert profiled.profiles.metadata["preparation_template"] == key
         assert (
             profiled.profiles.metadata["profiling_scenario"]
@@ -236,7 +236,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
                 sys.executable,
                 "-m",
                 "engine_tests.training._bundle_checks",
-                str(tmp_path / "training.ssp"),
+                str(tmp_path / "training.lmp"),
             ],
             env={**os.environ, "PYTHONHASHSEED": seed},
             capture_output=True,
@@ -263,11 +263,11 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
         ("evaluation", evaluation.main),
         ("optim", backward.optimizer),
     ):
-        family.plans[0][identity].save(tmp_path / f"{name}.ssp")
+        family.plans[0][identity].save(tmp_path / f"{name}.lmp")
         used.add(identity)
     extra = sorted(family.plans[0].keys() - used)
     for identity in extra:
-        family.plans[0][identity].save(tmp_path / f"{identity}.ssp")
+        family.plans[0][identity].save(tmp_path / f"{identity}.lmp")
     (tmp_path / "extra-plans.json").write_text(json.dumps(extra))
 
     reference = resolved.create()

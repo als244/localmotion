@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 
 class Block(importlib.abc.MetaPathFinder):
-    blocked = frozenset({"torch", "triton", "pynvml", "shadowspill_workloads"})
+    blocked = frozenset({"torch", "triton", "pynvml", "localmotion_workloads"})
 
     def find_spec(self, fullname, path=None, target=None):
         if fullname.split(".")[0] in self.blocked:
@@ -29,58 +29,66 @@ sys.meta_path.insert(0, Block())
 import numpy as np  # noqa: E402
 
 from engine_tests.fixtures.component_operations import records  # noqa: E402
-from shadowspill.orchestration.launch.admission import NodeAdmission  # noqa: E402
-from shadowspill.orchestration.launch.host_arena import HostArena  # noqa: E402
-from shadowspill.orchestration.launch.node_capacity import discover_capacity  # noqa: E402
-from shadowspill.orchestration.launch.publication import require_output  # noqa: E402
-from shadowspill.orchestration.launch.staging import FileDelivery  # noqa: E402
-from shadowspill.server import Allocation, Server, ServerLimits  # noqa: E402
-from shadowspill.server.authentication import BearerTokens  # noqa: E402
-from shadowspill.server.http import HTTP_SCRATCH_BYTES, HTTPService, RunAccess  # noqa: E402
-from shadowspill.server.jobs import RunJobs  # noqa: E402
-from shadowspill.server.live import LiveRun  # noqa: E402
-from shadowspill.server.records.requests import RunIdentity  # noqa: E402
-from shadowspill.server.results import ResultPublisher  # noqa: E402
-from shadowspill.server.startup.configuration import LocalCreationLimits  # noqa: E402
-from shadowspill.server.startup.logs import archived_chunks  # noqa: E402
-from shadowspill.server.storage import ServiceStorage  # noqa: E402
-from shadowspill.training.components import load_registry  # noqa: E402
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle  # noqa: E402
-from shadowspill.training.preparation.phases.job import (  # noqa: E402
+from localmotion.orchestration.launch.admission import NodeAdmission  # noqa: E402
+from localmotion.orchestration.launch.host_arena import HostArena  # noqa: E402
+from localmotion.orchestration.launch.node_capacity import (  # noqa: E402
+    discover_capacity,
+)
+from localmotion.orchestration.launch.publication import require_output  # noqa: E402
+from localmotion.orchestration.launch.staging import FileDelivery  # noqa: E402
+from localmotion.server import Allocation, Server, ServerLimits  # noqa: E402
+from localmotion.server.authentication import BearerTokens  # noqa: E402
+from localmotion.server.http import (  # noqa: E402
+    HTTP_SCRATCH_BYTES,
+    HTTPService,
+    RunAccess,
+)
+from localmotion.server.jobs import RunJobs  # noqa: E402
+from localmotion.server.live import LiveRun  # noqa: E402
+from localmotion.server.records.requests import RunIdentity  # noqa: E402
+from localmotion.server.results import ResultPublisher  # noqa: E402
+from localmotion.server.startup.configuration import LocalCreationLimits  # noqa: E402
+from localmotion.server.startup.logs import archived_chunks  # noqa: E402
+from localmotion.server.storage import ServiceStorage  # noqa: E402
+from localmotion.training.components import load_registry  # noqa: E402
+from localmotion.training.preparation.artifacts.bundle import (  # noqa: E402
+    TrainingBundle,
+)
+from localmotion.training.preparation.phases.job import (  # noqa: E402
     JOB_NAME,
     PreparationJob,
 )
-from shadowspill.training.session.controller import RunController  # noqa: E402
-from shadowspill.training.session.prepared import PreparedRequests  # noqa: E402
-from shadowspill.training.session.state import OperationState  # noqa: E402
-from shadowspill.training.worker.launch import start_processes  # noqa: E402
-from shadowspill.training.worker.node import WorkerNode  # noqa: E402
-from shadowspill.training.worker.protocol import WorkerScope  # noqa: E402
-from shadowspill.training.worker.requests import WorkerRequests  # noqa: E402
-from shadowspill.training.worker.resources import WorkerHost  # noqa: E402
-from shadowspill.training.worker.runtime import PreparedWorker  # noqa: E402
-from shadowspill_client.buffers import BufferBudget  # noqa: E402
-from shadowspill_client.protocol.codec import decode, encode  # noqa: E402
-from shadowspill_client.protocol.payload import MEDIA_TYPE, snapshot_batch  # noqa: E402
-from shadowspill_client.protocol.payload_io import read_payload  # noqa: E402
-from shadowspill_client.protocol.progress import ProgressRequest  # noqa: E402
-from shadowspill_client.protocol.requests import (  # noqa: E402
+from localmotion.training.session.controller import RunController  # noqa: E402
+from localmotion.training.session.prepared import PreparedRequests  # noqa: E402
+from localmotion.training.session.state import OperationState  # noqa: E402
+from localmotion.training.worker.launch import start_processes  # noqa: E402
+from localmotion.training.worker.node import WorkerNode  # noqa: E402
+from localmotion.training.worker.protocol import WorkerScope  # noqa: E402
+from localmotion.training.worker.requests import WorkerRequests  # noqa: E402
+from localmotion.training.worker.resources import WorkerHost  # noqa: E402
+from localmotion.training.worker.runtime import PreparedWorker  # noqa: E402
+from localmotion_client.buffers import BufferBudget  # noqa: E402
+from localmotion_client.protocol.codec import decode, encode  # noqa: E402
+from localmotion_client.protocol.payload import MEDIA_TYPE, snapshot_batch  # noqa: E402
+from localmotion_client.protocol.payload_io import read_payload  # noqa: E402
+from localmotion_client.protocol.progress import ProgressRequest  # noqa: E402
+from localmotion_client.protocol.requests import (  # noqa: E402
     ArtifactRef,
     OperationRequest,
     RequestIdentity,
 )
-from shadowspill_client.transport.http import HTTPTransport  # noqa: E402
+from localmotion_client.transport.http import HTTPTransport  # noqa: E402
 
 root = Path(sys.argv[1])
 directory = root / "daemon"
 directory.mkdir()
 packages = PreparationJob.load(root / JOB_NAME).packages
-family = TrainingBundle.load(root / "training.ssp").recheck(load_registry(packages))
-with (root / "training.ssp").open("rb") as stream:
+family = TrainingBundle.load(root / "training.lmp").recheck(load_registry(packages))
+with (root / "training.lmp").open("rb") as stream:
     reference = ArtifactRef(
         "bundle",
         hashlib.file_digest(stream, "sha256").hexdigest(),
-        (root / "training.ssp").stat().st_size,
+        (root / "training.lmp").stat().st_size,
     )
 bundle_reference = reference
 prepared_worker = PreparedWorker.resolve(
@@ -135,7 +143,7 @@ def new_storage(memory):
             "configuration", hashlib.sha256(config).hexdigest(), len(config)
         )
         artifacts.put(config_ref, lambda _: io.BytesIO(config))
-        artifacts.put(bundle_reference, lambda _: (root / "training.ssp").open("rb"))
+        artifacts.put(bundle_reference, lambda _: (root / "training.lmp").open("rb"))
         _, created = storage.catalog.create(
             run_identity, request_sha256=config_ref.sha256, configuration=config_ref
         )
@@ -252,7 +260,7 @@ with (
     memory, metadata = transfers.budget, commands.budget
     arena_bytes = (304 << 20) + execution.max_staging_bytes + 3 * HTTP_SCRATCH_BYTES
     assert admission.used.host_bytes == arena_bytes
-    processes = node.start(lambda _: (root / "training.ssp").open("rb"))
+    processes = node.start(lambda _: (root / "training.lmp").open("rb"))
     process, lease = processes[0], node.lease
     outputs, logs = node.files.outputs, node.logs[0]
     assert admission.used.host_bytes == lease.request.host_bytes + arena_bytes
@@ -633,7 +641,7 @@ def qualify_public_server():
                 "config": prepared_worker.bindings.setup.config.to_dict(),
                 "oracle": oracle,
             }
-            host = os.environ.get("SHADOWSPILL_DEMO_CLIENT_HOST")
+            host = os.environ.get("LOCALMOTION_DEMO_CLIENT_HOST")
             if host:
                 command = [
                     "ssh",
@@ -644,9 +652,9 @@ def qualify_public_server():
                     host,
                     shlex.join(
                         [
-                            os.environ["SHADOWSPILL_DEMO_CLIENT_PYTHON"],
+                            os.environ["LOCALMOTION_DEMO_CLIENT_PYTHON"],
                             "-I",
-                            os.environ["SHADOWSPILL_DEMO_CLIENT_SCRIPT"],
+                            os.environ["LOCALMOTION_DEMO_CLIENT_SCRIPT"],
                         ]
                     ),
                 ]
@@ -737,8 +745,8 @@ def qualify_public_server():
                 assert checkpoint_manifest.info.plans == info.plans
                 assert checkpoint_manifest.info.weights == result["checkpoint_weights"]
                 for row in checkpoint_manifest.ranks:
-                    from shadowspill.checkpoint.archive import read_manifest
-                    from shadowspill.checkpoint.random_streams import read_snapshot
+                    from localmotion.checkpoint.archive import read_manifest
+                    from localmotion.checkpoint.random_streams import read_snapshot
 
                     with (
                         artifacts.open(row.archive) as stream,

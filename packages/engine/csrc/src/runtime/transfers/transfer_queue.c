@@ -1,7 +1,7 @@
 #include "../internal.h"
 
 
-int shadowspill_transfer_queue_initialize(ShadowSpillTransferQueue *queue) {
+int localmotion_transfer_queue_initialize(LocalMotionTransferQueue *queue) {
     if (queue == NULL || pthread_mutex_init(&queue->lock, NULL) != 0) {
         return -1;
     }
@@ -9,7 +9,7 @@ int shadowspill_transfer_queue_initialize(ShadowSpillTransferQueue *queue) {
     return 0;
 }
 
-void shadowspill_transfer_queue_destroy(ShadowSpillTransferQueue *queue) {
+void localmotion_transfer_queue_destroy(LocalMotionTransferQueue *queue) {
     if (queue == NULL || !queue->lock_initialized) {
         return;
     }
@@ -22,23 +22,23 @@ void shadowspill_transfer_queue_destroy(ShadowSpillTransferQueue *queue) {
     queue->lock_initialized = 0U;
 }
 
-ShadowSpillTransferQueue *shadowspill_transfer_queue_for_action(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillQueuedAction *action
+LocalMotionTransferQueue *localmotion_transfer_queue_for_action(
+    LocalMotionRuntime *runtime,
+    const LocalMotionQueuedAction *action
 ) {
     (void)runtime;
     if (action == NULL || action->route == NULL ||
-        action->kind == SHADOWSPILL_RUNTIME_RELEASE ||
-        (action->kind == SHADOWSPILL_RUNTIME_WRITE_BACK &&
+        action->kind == LOCALMOTION_RUNTIME_RELEASE ||
+        (action->kind == LOCALMOTION_RUNTIME_WRITE_BACK &&
          action->skips_copy)) {
         return NULL;
     }
     return &action->route->queue;
 }
 
-void shadowspill_transfer_queue_enqueue(
-    ShadowSpillTransferQueue *queue,
-    ShadowSpillQueuedAction *action
+void localmotion_transfer_queue_enqueue(
+    LocalMotionTransferQueue *queue,
+    LocalMotionQueuedAction *action
 ) {
     if (queue == NULL || action == NULL) {
         return;
@@ -46,7 +46,7 @@ void shadowspill_transfer_queue_enqueue(
     pthread_mutex_lock(&queue->lock);
     action->queue_previous = queue->pending_tail;
     action->queue_next = NULL;
-    action->queue_state = SHADOWSPILL_QUEUE_PENDING;
+    action->queue_state = LOCALMOTION_QUEUE_PENDING;
     if (queue->pending_tail == NULL) {
         queue->pending_head = action;
     } else {
@@ -56,16 +56,16 @@ void shadowspill_transfer_queue_enqueue(
     pthread_mutex_unlock(&queue->lock);
 }
 
-int shadowspill_transfer_queue_claim(
-    ShadowSpillTransferQueue *queue,
-    ShadowSpillQueuedAction *action
+int localmotion_transfer_queue_claim(
+    LocalMotionTransferQueue *queue,
+    LocalMotionQueuedAction *action
 ) {
     if (queue == NULL || action == NULL) {
         return 0;
     }
     pthread_mutex_lock(&queue->lock);
     if (queue->pending_head != action ||
-        action->queue_state != SHADOWSPILL_QUEUE_PENDING) {
+        action->queue_state != LOCALMOTION_QUEUE_PENDING) {
         pthread_mutex_unlock(&queue->lock);
         return 0;
     }
@@ -77,7 +77,7 @@ int shadowspill_transfer_queue_claim(
     }
     action->queue_previous = NULL;
     action->queue_next = NULL;
-    action->queue_state = SHADOWSPILL_QUEUE_NONE;
+    action->queue_state = LOCALMOTION_QUEUE_NONE;
     pthread_mutex_unlock(&queue->lock);
     return 1;
 }
@@ -88,9 +88,9 @@ int shadowspill_transfer_queue_claim(
  * has already been popped, and it has to go back in front rather than behind,
  * or the queue's order stops being the order the boundaries triggered.
  */
-void shadowspill_transfer_queue_return(
-    ShadowSpillTransferQueue *queue,
-    ShadowSpillQueuedAction *action
+void localmotion_transfer_queue_return(
+    LocalMotionTransferQueue *queue,
+    LocalMotionQueuedAction *action
 ) {
     if (queue == NULL || action == NULL) {
         return;
@@ -104,13 +104,13 @@ void shadowspill_transfer_queue_return(
         queue->pending_tail = action;
     }
     queue->pending_head = action;
-    action->queue_state = SHADOWSPILL_QUEUE_PENDING;
+    action->queue_state = LOCALMOTION_QUEUE_PENDING;
     pthread_mutex_unlock(&queue->lock);
 }
 
-void shadowspill_transfer_queue_publish_inflight(
-    ShadowSpillTransferQueue *queue,
-    ShadowSpillQueuedAction *action
+void localmotion_transfer_queue_publish_inflight(
+    LocalMotionTransferQueue *queue,
+    LocalMotionQueuedAction *action
 ) {
     if (queue == NULL || action == NULL) {
         return;
@@ -118,7 +118,7 @@ void shadowspill_transfer_queue_publish_inflight(
     pthread_mutex_lock(&queue->lock);
     action->queue_previous = queue->inflight_tail;
     action->queue_next = NULL;
-    action->queue_state = SHADOWSPILL_QUEUE_INFLIGHT;
+    action->queue_state = LOCALMOTION_QUEUE_INFLIGHT;
     if (queue->inflight_tail == NULL) {
         queue->inflight_head = action;
     } else {
@@ -129,30 +129,30 @@ void shadowspill_transfer_queue_publish_inflight(
     pthread_mutex_unlock(&queue->lock);
 }
 
-int shadowspill_transfer_queue_is_inflight_head(
-    ShadowSpillTransferQueue *queue,
-    const ShadowSpillQueuedAction *action
+int localmotion_transfer_queue_is_inflight_head(
+    LocalMotionTransferQueue *queue,
+    const LocalMotionQueuedAction *action
 ) {
     if (queue == NULL || action == NULL) {
         return 0;
     }
     pthread_mutex_lock(&queue->lock);
     const int is_head = queue->inflight_head == action &&
-        action->queue_state == SHADOWSPILL_QUEUE_INFLIGHT;
+        action->queue_state == LOCALMOTION_QUEUE_INFLIGHT;
     pthread_mutex_unlock(&queue->lock);
     return is_head;
 }
 
-int shadowspill_transfer_queue_complete(
-    ShadowSpillTransferQueue *queue,
-    ShadowSpillQueuedAction *action
+int localmotion_transfer_queue_complete(
+    LocalMotionTransferQueue *queue,
+    LocalMotionQueuedAction *action
 ) {
     if (queue == NULL || action == NULL) {
         return -1;
     }
     pthread_mutex_lock(&queue->lock);
     if (queue->inflight_head != action ||
-        action->queue_state != SHADOWSPILL_QUEUE_INFLIGHT) {
+        action->queue_state != LOCALMOTION_QUEUE_INFLIGHT) {
         pthread_mutex_unlock(&queue->lock);
         return -1;
     }
@@ -164,7 +164,7 @@ int shadowspill_transfer_queue_complete(
     }
     action->queue_previous = NULL;
     action->queue_next = NULL;
-    action->queue_state = SHADOWSPILL_QUEUE_NONE;
+    action->queue_state = LOCALMOTION_QUEUE_NONE;
     atomic_fetch_sub_explicit(&queue->inflight_count, 1U, memory_order_relaxed);
     pthread_mutex_unlock(&queue->lock);
     return 0;

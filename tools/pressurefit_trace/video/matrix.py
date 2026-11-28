@@ -10,22 +10,22 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from shadowspill.ir import MemoryLocation
-from shadowspill.planning.memory_search import plan_program
-from shadowspill.planning.memory_search.admission.layout.build import (
+from localmotion.ir import MemoryLocation
+from localmotion.planning.memory_search import plan_program
+from localmotion.planning.memory_search.admission.layout.build import (
     build_fixed_layout_admission,
 )
-from shadowspill.planning.memory_search.admission.refinement import (
+from localmotion.planning.memory_search.admission.refinement import (
     FixedLayoutAttempt,
     placement_facts,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit.tracing import (
+from localmotion.planning.memory_search.algorithms.pressurefit.tracing import (
     record_plan_trace,
 )
-from shadowspill.planning.memory_search.annotated_plan import AnnotatedProgramPlan
-from shadowspill.planning.memory_search.program_inputs import ShadowSpillPlanningProblem
-from shadowspill.planning.memory_search.result import certified_result
-from shadowspill.planning.memory_search.toolkit.resolution import recompute_share
+from localmotion.planning.memory_search.annotated_plan import AnnotatedProgramPlan
+from localmotion.planning.memory_search.program_inputs import LocalMotionPlanningProblem
+from localmotion.planning.memory_search.result import certified_result
+from localmotion.planning.memory_search.toolkit.resolution import recompute_share
 
 from ..data import Trajectory
 
@@ -147,7 +147,7 @@ def prepare(planning, output, *, dump=None, workers=4):
             raise ValueError(
                 "matrix preparation requires a deterministic source search"
             )
-        problem = ShadowSpillPlanningProblem.from_json(
+        problem = LocalMotionPlanningProblem.from_json(
             (source / entry["problem"]).read_text()
         )
         if problem.digest != reference.program.digest:

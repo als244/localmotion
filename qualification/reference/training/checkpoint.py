@@ -8,8 +8,8 @@ from pathlib import Path
 
 import torch
 
+from localmotion.pytorch._rng import restore_rng, rng_state
 from qualification.reference.training import state as checkpoints
-from shadowspill.pytorch._rng import restore_rng, rng_state
 
 
 def save(path, engine, source, step, elapsed, options):

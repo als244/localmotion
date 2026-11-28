@@ -1,54 +1,54 @@
-#ifndef SHADOWSPILL_PLANNER_ADMISSION_INTERNAL_H
-#define SHADOWSPILL_PLANNER_ADMISSION_INTERNAL_H
+#ifndef LOCALMOTION_PLANNER_ADMISSION_INTERNAL_H
+#define LOCALMOTION_PLANNER_ADMISSION_INTERNAL_H
 
 #include <stdint.h>
 
-#include <shadowspill/admission_replay.h>
-#include <shadowspill/planner.h>
+#include <localmotion/admission_replay.h>
+#include <localmotion/planner.h>
 
-typedef enum ShadowSpillAdmissionBoundaryKind {
-    SHADOWSPILL_ADMISSION_BOUNDARY_INITIAL = 0,
-    SHADOWSPILL_ADMISSION_BOUNDARY_TASK_START = 1,
-    SHADOWSPILL_ADMISSION_BOUNDARY_TASK_COMPLETION = 2,
-    SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER = 3,
-    SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION = 4,
-} ShadowSpillAdmissionBoundaryKind;
+typedef enum LocalMotionAdmissionBoundaryKind {
+    LOCALMOTION_ADMISSION_BOUNDARY_INITIAL = 0,
+    LOCALMOTION_ADMISSION_BOUNDARY_TASK_START = 1,
+    LOCALMOTION_ADMISSION_BOUNDARY_TASK_COMPLETION = 2,
+    LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER = 3,
+    LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION = 4,
+} LocalMotionAdmissionBoundaryKind;
 
-typedef struct ShadowSpillAdmissionAnnotation {
+typedef struct LocalMotionAdmissionAnnotation {
     uint32_t index;
     uint8_t boundary;
-} ShadowSpillAdmissionAnnotation;
+} LocalMotionAdmissionAnnotation;
 
 /* Why a lease exists. The boundary above says where an operation sits in the
  * step; this says what it is for, which is what lifetime construction and the
  * fixed/dynamic split need. Declaration order matches `_PURPOSES` in
- * `shadowspill.planning.memory_search.admission.layout.lifetimes`, which decodes these codes
+ * `localmotion.planning.memory_search.admission.layout.lifetimes`, which decodes these codes
  * into `AdmissionReplayPurpose`. */
-typedef enum ShadowSpillAdmissionPurpose {
-    SHADOWSPILL_ADMISSION_PURPOSE_INITIAL_OBJECT = 0,
-    SHADOWSPILL_ADMISSION_PURPOSE_TASK_WORKSPACE = 1,
-    SHADOWSPILL_ADMISSION_PURPOSE_TASK_OUTPUT = 2,
-    SHADOWSPILL_ADMISSION_PURPOSE_MUTATION_REPLACEMENT = 3,
-    SHADOWSPILL_ADMISSION_PURPOSE_RELEASE = 4,
-    SHADOWSPILL_ADMISSION_PURPOSE_EVICTION = 5,
-    SHADOWSPILL_ADMISSION_PURPOSE_FETCH_DESTINATION = 6,
-    SHADOWSPILL_ADMISSION_PURPOSE_TERMINAL_COMPLETION = 7,
-} ShadowSpillAdmissionPurpose;
+typedef enum LocalMotionAdmissionPurpose {
+    LOCALMOTION_ADMISSION_PURPOSE_INITIAL_OBJECT = 0,
+    LOCALMOTION_ADMISSION_PURPOSE_TASK_WORKSPACE = 1,
+    LOCALMOTION_ADMISSION_PURPOSE_TASK_OUTPUT = 2,
+    LOCALMOTION_ADMISSION_PURPOSE_MUTATION_REPLACEMENT = 3,
+    LOCALMOTION_ADMISSION_PURPOSE_RELEASE = 4,
+    LOCALMOTION_ADMISSION_PURPOSE_EVICTION = 5,
+    LOCALMOTION_ADMISSION_PURPOSE_FETCH_DESTINATION = 6,
+    LOCALMOTION_ADMISSION_PURPOSE_TERMINAL_COMPLETION = 7,
+} LocalMotionAdmissionPurpose;
 
-typedef struct ShadowSpillPendingRetirement {
+typedef struct LocalMotionPendingRetirement {
     uint64_t lease_id;
     uint64_t dependency_id;
     uint32_t completion_index;
     uint8_t completion_boundary;
     uint8_t completion_purpose;
-} ShadowSpillPendingRetirement;
+} LocalMotionPendingRetirement;
 
-typedef struct ShadowSpillCandidateAdmissionWorkspace {
-    ShadowSpillAdmissionReplayOperation *operations;
-    ShadowSpillAdmissionReplayDecision *decisions;
-    ShadowSpillAdmissionReuseDependency *dependencies;
-    ShadowSpillAdmissionReplayLiveLease *live_leases;
-    ShadowSpillAdmissionAnnotation *annotations;
+typedef struct LocalMotionCandidateAdmissionWorkspace {
+    LocalMotionAdmissionReplayOperation *operations;
+    LocalMotionAdmissionReplayDecision *decisions;
+    LocalMotionAdmissionReuseDependency *dependencies;
+    LocalMotionAdmissionReplayLiveLease *live_leases;
+    LocalMotionAdmissionAnnotation *annotations;
     uint8_t *purposes;
     uint32_t *allocation_offsets;
     uint64_t operation_capacity;
@@ -69,7 +69,7 @@ typedef struct ShadowSpillCandidateAdmissionWorkspace {
     uint32_t *predecessor_actions;
     uint32_t *predecessor_tasks;
     uint8_t *handoff_sources;
-    ShadowSpillPendingRetirement *pending_retirements;
+    LocalMotionPendingRetirement *pending_retirements;
 
     int64_t *task_start_deltas;
     int64_t *task_completion_deltas;
@@ -81,9 +81,9 @@ typedef struct ShadowSpillCandidateAdmissionWorkspace {
     uint32_t *reuse_successor_actions;
     uint32_t action_capacity;
     uint32_t projected_reuse_count;
-    ShadowSpillSimulationDevice physical_device;
+    LocalMotionSimulationDevice physical_device;
 
-    ShadowSpillAdmissionReplayWorkspace *replay;
+    LocalMotionAdmissionReplayWorkspace *replay;
     uint64_t initial_physical_bytes;
     uint64_t decision_digest;
     uint64_t peak_allocated_bytes;
@@ -91,23 +91,23 @@ typedef struct ShadowSpillCandidateAdmissionWorkspace {
     uint64_t peak_fragmentation_bytes;
     uint64_t calls;
     uint64_t time_ns;
-} ShadowSpillCandidateAdmissionWorkspace;
+} LocalMotionCandidateAdmissionWorkspace;
 
-int shadowspill_candidate_admission_workspace_create(
-    const ShadowSpillScheduleContext *context,
-    ShadowSpillCandidateAdmissionWorkspace *workspace
+int localmotion_candidate_admission_workspace_create(
+    const LocalMotionScheduleContext *context,
+    LocalMotionCandidateAdmissionWorkspace *workspace
 );
 
-void shadowspill_candidate_admission_workspace_destroy(
-    ShadowSpillCandidateAdmissionWorkspace *workspace
+void localmotion_candidate_admission_workspace_destroy(
+    LocalMotionCandidateAdmissionWorkspace *workspace
 );
 
-ShadowSpillStatus shadowspill_admit_indexed_schedule(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace,
-    ShadowSpillSimulationProgram *program,
-    ShadowSpillAdmissionReplayResult *replay_result
+LocalMotionStatus localmotion_admit_indexed_schedule(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace,
+    LocalMotionSimulationProgram *program,
+    LocalMotionAdmissionReplayResult *replay_result
 );
 
 /* A running count of everything one schedule has produced so far, and the
@@ -115,7 +115,7 @@ ShadowSpillStatus shadowspill_admit_indexed_schedule(
  * entry takes, so the tally is both the total and the cursor. `operations.c`
  * fills one; `candidate.c` owns it so it can replay and project the result. */
 typedef struct OperationTally {
-    ShadowSpillCandidateAdmissionWorkspace *workspace;
+    LocalMotionCandidateAdmissionWorkspace *workspace;
     uint64_t operation_count;
     uint64_t lease_count;
     uint64_t dependency_count;
@@ -127,26 +127,26 @@ typedef struct OperationTally {
 } OperationTally;
 
 /* facts.c */
-int shadowspill_admission_counts(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
+int localmotion_admission_counts(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
     uint64_t *lease_count,
     uint64_t *operation_count
 );
-int shadowspill_admission_facts_valid(
-    const ShadowSpillScheduleContext *context
+int localmotion_admission_facts_valid(
+    const LocalMotionScheduleContext *context
 );
-int shadowspill_admission_reserve_buffers(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace
+int localmotion_admission_reserve_buffers(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace
 );
 
 /* operations.c */
-int shadowspill_admission_build_operations(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace,
+int localmotion_admission_build_operations(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace,
     OperationTally *tally
 );
 
@@ -154,12 +154,12 @@ int shadowspill_admission_build_operations(
  * one: the operations are built into `workspace`, grown to this schedule if
  * it is smaller, and copied into `result`. A caller placing the schedule it
  * just admitted holds a workspace already sized for it. */
-ShadowSpillStatus shadowspill_build_admission_operations_reusing(
-    const ShadowSpillSimulationProgram *simulation,
-    const ShadowSpillAdmissionFacts *admission,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace,
-    ShadowSpillAdmissionOperations *result
+LocalMotionStatus localmotion_build_admission_operations_reusing(
+    const LocalMotionSimulationProgram *simulation,
+    const LocalMotionAdmissionFacts *admission,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace,
+    LocalMotionAdmissionOperations *result
 );
 
 

@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.execution import worker
-from shadowspill.runtime import RuntimeConfigurationError
+from localmotion.execution import worker
+from localmotion.runtime import RuntimeConfigurationError
 
 
 class _Runtime:
@@ -96,7 +96,7 @@ def test_a_cleanup_that_could_not_close_the_runtime_names_the_setup_error(
 def test_numeric_mismatch_precedes_opening_runtime_and_spill_pool(monkeypatch):
     import torch
 
-    from shadowspill.pytorch.numerics import capture_numerical_settings
+    from localmotion.pytorch.numerics import capture_numerical_settings
 
     contract = capture_numerical_settings()
     matmul = torch.backends.cuda.matmul

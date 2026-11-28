@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
     EntrypointSpec,
     ExecutionPlan,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -20,7 +21,6 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskAlternativeChoice,
     TaskAlternativeGroup,
     TaskAlternativeOption,
@@ -31,10 +31,10 @@ from shadowspill.ir import (
 SAVE_SELECTION = (TaskAlternativeChoice("activation_tradeoff", "save"),)
 
 
-def representative_program() -> ShadowSpillProgram:
+def representative_program() -> LocalMotionProgram:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
     control = ResourceSpec("cuda_0", ResourceKind.CONTROL)
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("input_storage", "cuda_0", 64),
@@ -191,12 +191,12 @@ def representative_plan() -> ExecutionPlan:
     )
 
 
-def write_back_program() -> ShadowSpillProgram:
+def write_back_program() -> LocalMotionProgram:
     """One retained state alias: `update` writes it in place, `consume` reads
     it after a spacer long enough for a copy to land in between."""
 
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("state_storage", "cuda_0", 128, retain_spill_copy=True),

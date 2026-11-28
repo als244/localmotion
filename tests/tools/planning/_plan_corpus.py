@@ -7,7 +7,7 @@ import sys
 
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        blocked = ("shadowspill.build", "shadowspill.execution", "shadowspill.pytorch")
+        blocked = ("localmotion.build", "localmotion.execution", "localmotion.pytorch")
         if fullname == "torch" or fullname.startswith(blocked):
             raise AssertionError(fullname)
 

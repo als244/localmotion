@@ -17,13 +17,13 @@ from engine_tests.fixtures import stochastic_component
 from engine_tests.fixtures.component_operations import example
 from engine_tests.fixtures.installed_component import install
 from engine_tests.training.test_setup_resolution import arguments
-from shadowspill.artifacts.tensors import TensorChunk
-from shadowspill.pytorch._rng import preserve_rng
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import InitializationRuntime, load_registry
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill.training.worker.initialization import prepare_initialization
-from shadowspill_client import (
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.pytorch._rng import preserve_rng
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import InitializationRuntime, load_registry
+from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.worker.initialization import prepare_initialization
+from localmotion_client import (
     BuildCandidates,
     Execution,
     Memory,

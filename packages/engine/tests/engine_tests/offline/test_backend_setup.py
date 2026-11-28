@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from shadowspill.communication.binding import backend as module
-from shadowspill.communication.requests import CollectiveRequest
-from shadowspill.execution.distributed import worker as distributed_worker
+from localmotion.communication.binding import backend as module
+from localmotion.communication.requests import CollectiveRequest
+from localmotion.execution.distributed import worker as distributed_worker
 
 
 class Group:

@@ -6,10 +6,10 @@ import argparse
 import os
 from pathlib import Path
 
+from localmotion.memory import SpillPool
+from localmotion.network import RemotePool
+from localmotion.ssd import SSDPool, ssd
 from qualification.spill import parse_remote
-from shadowspill.memory import SpillPool
-from shadowspill.network import RemotePool
-from shadowspill.ssd import SSDPool, ssd
 
 from .tolerances import SPILL_BUDGET
 
@@ -24,8 +24,8 @@ def add_spill_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--ssd-directory",
         type=Path,
-        default=os.environ.get("SHADOWSPILL_SSD_DIRECTORY"),
-        help="existing local SSD directory (or SHADOWSPILL_SSD_DIRECTORY)",
+        default=os.environ.get("LOCALMOTION_SSD_DIRECTORY"),
+        help="existing local SSD directory (or LOCALMOTION_SSD_DIRECTORY)",
     )
     parser.add_argument(
         "--ssd-staging-mib",
@@ -67,7 +67,7 @@ def configured_spill(
             return None
         if arguments.ssd_directory is None:
             raise ValueError(
-                "SSD spill requires --ssd-directory or SHADOWSPILL_SSD_DIRECTORY"
+                "SSD spill requires --ssd-directory or LOCALMOTION_SSD_DIRECTORY"
             )
         return ssd(
             capacity=SPILL_BUDGET,

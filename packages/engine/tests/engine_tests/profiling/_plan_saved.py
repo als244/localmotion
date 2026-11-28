@@ -14,10 +14,10 @@ class BlockGPU(importlib.abc.MetaPathFinder):
                 "torch",
                 "triton",
                 "mlops",
-                "shadowspill.runtime",
-                "shadowspill.pytorch",
-                "shadowspill.build",
-                "shadowspill.store",
+                "localmotion.runtime",
+                "localmotion.pytorch",
+                "localmotion.build",
+                "localmotion.store",
             )
         ):
             raise AssertionError(f"CPU placement imported {fullname}")
@@ -25,7 +25,7 @@ class BlockGPU(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, BlockGPU())
 
-from shadowspill import (  # noqa: E402
+from localmotion import (  # noqa: E402
     CommunicationInfo,
     MemoryBudgets,
     Plan,
@@ -38,7 +38,7 @@ from shadowspill import (  # noqa: E402
 
 directory = Path(sys.argv[1])
 profiled = apply_profiles(
-    Program.load(directory / "program.ssp"), Profiles.load(directory / "profiles.ssp")
+    Program.load(directory / "program.lmp"), Profiles.load(directory / "profiles.lmp")
 )
 plan = plan_program(
     profiled,
@@ -50,8 +50,8 @@ plan = plan_program(
 )
 assert plan.memory_layout is not None
 assert not plan.simulation_only_reasons
-plan.save(directory / "plan.ssp")
-restored = Plan.load(directory / "plan.ssp")
+plan.save(directory / "plan.lmp")
+restored = Plan.load(directory / "plan.lmp")
 assert restored.memory_layout.digest == plan.memory_layout.digest
 assert restored._admission_facts.digest == plan._admission_facts.digest
 write_report(restored, directory / "report")

@@ -1,30 +1,30 @@
 # Backend contract
 
-`<shadowspill/backend.h>` is the whole contract between ShadowSpill and an
-accelerator provider: one header, one version, `SHADOWSPILL_BACKEND_ABI_VERSION`.
+`<localmotion/backend.h>` is the whole contract between LocalMotion and an
+accelerator provider: one header, one version, `LOCALMOTION_BACKEND_ABI_VERSION`.
 A backend is a flat table of driver-level calls that one shared object per
 provider implements and exports through two symbols. Everything built from
 those calls -- pools, routes, lanes, event pools, calibration -- is
-ShadowSpill's, so a backend carries no policy and owns nothing beyond the
+LocalMotion's, so a backend carries no policy and owns nothing beyond the
 provider context.
 [Backends](../architecture/backends.md) explains the boundary; this page is the
 reference.
 
 ## Tokens and records
 
-- `ShadowSpillBackendStream`, `ShadowSpillBackendEvent`: opaque one-word
+- `LocalMotionBackendStream`, `LocalMotionBackendEvent`: opaque one-word
   provider tokens the runtime stores and returns unread.
-- `ShadowSpillBackendSignals`: one opaque word naming a
+- `LocalMotionBackendSignals`: one opaque word naming a
   [signal block](#signals-and-waiting-on-one).
-- `ShadowSpillProfilerRange`: a range identifier from `range_begin`.
-- `ShadowSpillBackendConfig`: `abi_version`, `device_ordinal`.
-- `ShadowSpillBackendCapabilities`: `device_ordinal`, `minimum_alignment` for
+- `LocalMotionProfilerRange`: a range identifier from `range_begin`.
+- `LocalMotionBackendConfig`: `abi_version`, `device_ordinal`.
+- `LocalMotionBackendCapabilities`: `device_ordinal`, `minimum_alignment` for
   device allocations, and `provider`, the platform's short lowercase name for
   diagnostics (`"mock"` for the mock), in a fixed
-  `SHADOWSPILL_BACKEND_PROVIDER_NAME_CAPACITY` buffer.
-- `ShadowSpillBackendPhysicalMemory`: `process_bytes`, `device_used_bytes`,
+  `LOCALMOTION_BACKEND_PROVIDER_NAME_CAPACITY` buffer.
+- `LocalMotionBackendPhysicalMemory`: `process_bytes`, `device_used_bytes`,
   `device_total_bytes` as the platform accounts for them now.
-- `ShadowSpillBackendStatistics`: counters of the calls made through the
+- `LocalMotionBackendStatistics`: counters of the calls made through the
   table: device allocations and frees with their byte totals, pinned-host
   registrations and unregistrations with theirs, streams and events created
   and destroyed, copies and bytes per direction, event queries, stream waits,
@@ -34,8 +34,8 @@ reference.
 
 ## The table
 
-`ShadowSpillBackend` carries `abi_version`, which must equal
-`SHADOWSPILL_BACKEND_ABI_VERSION` so a library and a header from different
+`LocalMotionBackend` carries `abi_version`, which must equal
+`LOCALMOTION_BACKEND_ABI_VERSION` so a library and a header from different
 builds cannot be paired; the provider object `state` that every entry receives;
 and these entries. Each returns 0 on success and nonzero on failure unless
 noted.
@@ -52,7 +52,7 @@ noted.
 | profiler, optional | `name_thread(name)`, `name_stream(stream, name)`, `profiler_enable(enabled)`, `range_begin(name)` returning a range, `range_end(range)`; the rest return nothing |
 
 Memory: device memory is the backend's to allocate; host memory is
-ShadowSpill's, mapped by the pinned-host pool and registered here so the
+LocalMotion's, mapped by the pinned-host pool and registered here so the
 provider can copy from it asynchronously. Frees and unregistrations carry the
 byte count so the backend keeps no size bookkeeping.
 
@@ -155,20 +155,20 @@ could not supply the other, and has no reason to know it exists.
 ## The two symbols
 
 ```c
-int shadowspill_backend_create(const ShadowSpillBackendConfig *config,
-                               ShadowSpillBackend *backend);
-void shadowspill_backend_destroy(ShadowSpillBackend *backend);
+int localmotion_backend_create(const LocalMotionBackendConfig *config,
+                               LocalMotionBackend *backend);
+void localmotion_backend_destroy(LocalMotionBackend *backend);
 ```
 
-`shadowspill_backend_create()` fills the table and returns 0, or returns
-nonzero leaving nothing to destroy. `shadowspill_backend_destroy()` releases the
+`localmotion_backend_create()` fills the table and returns 0, or returns
+nonzero leaving nothing to destroy. `localmotion_backend_destroy()` releases the
 provider object and zeroes the table; it runs after the runtime it served is
 gone, so every stream, event, mapping, and allocation has already been returned
-through the table. `SHADOWSPILL_BACKEND_CREATE_SYMBOL` and
-`SHADOWSPILL_BACKEND_DESTROY_SYMBOL` name them for `dlsym()`, and
-`ShadowSpillBackendCreate` and `ShadowSpillBackendDestroy` are the
-function-pointer types to cast the results to. `shadowspill_backend_is_valid()`
-in `<shadowspill/runtime.h>` is the check both the runtime and the adapter apply
+through the table. `LOCALMOTION_BACKEND_CREATE_SYMBOL` and
+`LOCALMOTION_BACKEND_DESTROY_SYMBOL` name them for `dlsym()`, and
+`LocalMotionBackendCreate` and `LocalMotionBackendDestroy` are the
+function-pointer types to cast the results to. `localmotion_backend_is_valid()`
+in `<localmotion/runtime.h>` is the check both the runtime and the adapter apply
 to a table before using it.
 
 ## Threading and lifetime
@@ -181,10 +181,10 @@ separate streams, so streams must be independent.
 ## Adding a backend
 
 A new provider is a directory `packages/engine/csrc/backends/<provider>/` built
-against this header alone, as `libshadowspill_backend_<provider>.so` beside the
+against this header alone, as `liblocalmotion_backend_<provider>.so` beside the
 runtime library, exporting the two symbols.
 `packages/engine/csrc/backends/CMakeLists.txt` builds every provider whose
-toolchain is installed, or the ones named in `SHADOWSPILL_BACKENDS`.
+toolchain is installed, or the ones named in `LOCALMOTION_BACKENDS`.
 `Runtime(backend="<provider>")` selects it by name; `Runtime(backend=None)`
 selects the one accelerator backend installed. The tree holds one accelerator
 backend and the accelerator-free mock backend (`mock/`), which the C canaries
@@ -195,22 +195,22 @@ and sanitizer tests use.
 The mock implements the table with host memory standing in for the device and
 streams, events and copies simulated with delays on a monotonic clock. A
 stream is a real ordered queue, so an entry behind an unsatisfied value wait
-has not happened yet. `<shadowspill/backend_mock.h>` adds two calls that set
+has not happened yet. `<localmotion/backend_mock.h>` adds two calls that set
 one up and four test hooks:
 
-- `shadowspill_mock_backend_create(config, &backend)` makes a mock with the
-  fetch, evict and event delays in a `ShadowSpillMockBackendConfig`;
-  `shadowspill_backend_create()` makes one with none, and
-  `shadowspill_backend_destroy()` releases either.
-- `shadowspill_mock_runtime_topology(...)` fills a
-  `ShadowSpillMockRuntimeTopology` with one device pool, one pinned-host pool
+- `localmotion_mock_backend_create(config, &backend)` makes a mock with the
+  fetch, evict and event delays in a `LocalMotionMockBackendConfig`;
+  `localmotion_backend_create()` makes one with none, and
+  `localmotion_backend_destroy()` releases either.
+- `localmotion_mock_runtime_topology(...)` fills a
+  `LocalMotionMockRuntimeTopology` with one device pool, one pinned-host pool
   and the fetch and evict routes between them, ready for
-  `shadowspill_runtime_create()`.
-- `shadowspill_mock_enqueue_compute(backend, stream, duration)` queues a delay
+  `localmotion_runtime_create()`.
+- `localmotion_mock_enqueue_compute(backend, stream, duration)` queues a delay
   standing for compute work on a stream.
-- `shadowspill_mock_fail_operation(backend, n)` makes the mock's `n`th
-  operation fail, once; `shadowspill_mock_fail_next_operation(backend)` makes
+- `localmotion_mock_fail_operation(backend, n)` makes the mock's `n`th
+  operation fail, once; `localmotion_mock_fail_next_operation(backend)` makes
   the next one fail.
-- `shadowspill_mock_backend_statistics(backend, &statistics)` reports
+- `localmotion_mock_backend_statistics(backend, &statistics)` reports
   `operation_count`, the operations performed so far, for choosing which to
   fail.

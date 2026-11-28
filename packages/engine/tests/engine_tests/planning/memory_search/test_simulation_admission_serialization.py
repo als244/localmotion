@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-from shadowspill.planning.serialization.simulation_admission import (
+from localmotion.planning.serialization.simulation_admission import (
     _simulation_admission_from_value,
     simulation_admission_value,
 )
-from shadowspill.simulator import MemoryReuseDependency, SimulationAdmission
+from localmotion.simulator import MemoryReuseDependency, SimulationAdmission
 
 
 @pytest.mark.parametrize(

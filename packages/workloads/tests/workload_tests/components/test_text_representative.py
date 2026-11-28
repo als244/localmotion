@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from shadowspill.training.components import UniformIntegers
-from shadowspill.training.preparation.capture.representative import (
+from localmotion.training.components import UniformIntegers
+from localmotion.training.preparation.capture.representative import (
     representative_inputs,
 )
 from workload_tests.components.test_expert_components import prepared

@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_RUNTIME_MEMORY_INTERNAL_H
-#define SHADOWSPILL_RUNTIME_MEMORY_INTERNAL_H
+#ifndef LOCALMOTION_RUNTIME_MEMORY_INTERNAL_H
+#define LOCALMOTION_RUNTIME_MEMORY_INTERNAL_H
 
 /*
  * Ranges, pools, leases and retirement.
@@ -14,33 +14,33 @@
 #include <stdatomic.h>
 #include <stdint.h>
 
-#include <shadowspill/runtime.h>
+#include <localmotion/runtime.h>
 
 #include "../sync/internal.h"
 
-typedef struct ShadowSpillRange {
+typedef struct LocalMotionRange {
     uint64_t offset;
     uint64_t bytes;
-    struct ShadowSpillRange *next;
-} ShadowSpillRange;
+    struct LocalMotionRange *next;
+} LocalMotionRange;
 
-typedef struct ShadowSpillRangeAllocator {
+typedef struct LocalMotionRangeAllocator {
     uint64_t capacity;
     uint64_t allocated;
     uint64_t peak_allocated;
-    ShadowSpillRange *free_ranges;
+    LocalMotionRange *free_ranges;
     /*
      * Production pools leave these fields null and allocate range nodes from
      * the process heap. Admission workspaces supply a bounded borrowed arena
      * so repeated candidate evaluation executes the identical range policy
      * without per-operation heap traffic.
      */
-    ShadowSpillRange *node_storage;
+    LocalMotionRange *node_storage;
     uint64_t node_capacity;
-    ShadowSpillRange *available_nodes;
-} ShadowSpillRangeAllocator;
+    LocalMotionRange *available_nodes;
+} LocalMotionRangeAllocator;
 
-typedef struct ShadowSpillObject ShadowSpillObject;
+typedef struct LocalMotionObject LocalMotionObject;
 
 /*
  * One reusable record follows a lease use from stream attribution through
@@ -48,50 +48,50 @@ typedef struct ShadowSpillObject ShadowSpillObject;
  * live, ``event`` is null; an ordinary asynchronous free fills the event in
  * place and transfers ownership of the complete list to the retirement queue.
  */
-typedef struct ShadowSpillLeaseUseRecord {
-    ShadowSpillBackendStream stream;
-    ShadowSpillEventLease *event;
-    struct ShadowSpillLeaseUseRecord *next;
-    struct ShadowSpillLeaseUseRecord *ownership_next;
-    struct ShadowSpillLeaseUseRecord *free_next;
-} ShadowSpillLeaseUseRecord;
+typedef struct LocalMotionLeaseUseRecord {
+    LocalMotionBackendStream stream;
+    LocalMotionEventLease *event;
+    struct LocalMotionLeaseUseRecord *next;
+    struct LocalMotionLeaseUseRecord *ownership_next;
+    struct LocalMotionLeaseUseRecord *free_next;
+} LocalMotionLeaseUseRecord;
 
-typedef enum ShadowSpillMemoryPlacement {
-    SHADOWSPILL_MEMORY_FIRST_FIT = 0,
-    SHADOWSPILL_MEMORY_BEST_FIT_LOW = 1,
-    SHADOWSPILL_MEMORY_BEST_FIT_HIGH = 2,
-} ShadowSpillMemoryPlacement;
+typedef enum LocalMotionMemoryPlacement {
+    LOCALMOTION_MEMORY_FIRST_FIT = 0,
+    LOCALMOTION_MEMORY_BEST_FIT_LOW = 1,
+    LOCALMOTION_MEMORY_BEST_FIT_HIGH = 2,
+} LocalMotionMemoryPlacement;
 
 /*
  * Owns one bounded region and its suballocation geometry. A device pool's
  * memory is backend memory; a pinned-host pool's is host memory the pool
  * allocates and the backend registers.
  */
-typedef struct ShadowSpillMemoryPool {
+typedef struct LocalMotionMemoryPool {
     pthread_mutex_t lock;
     _Atomic uint64_t foreground_waiters;
     _Atomic uint64_t reservation_waiters;
     _Atomic uint64_t capacity_epoch;
-    ShadowSpillRangeAllocator ranges;
+    LocalMotionRangeAllocator ranges;
     /* Physical range owners currently registered with the range allocator. */
-    struct ShadowSpillMemoryLease *range_leases;
+    struct LocalMotionMemoryLease *range_leases;
     /* Complete lease metadata owned by this pool until runtime teardown. */
-    struct ShadowSpillMemoryLease *owned_leases;
+    struct LocalMotionMemoryLease *owned_leases;
     /* Reusable metadata records; these own no physical range while linked. */
-    struct ShadowSpillMemoryLease *free_lease_records;
+    struct LocalMotionMemoryLease *free_lease_records;
     /* Reusable stream-use and retirement-requirement records. */
-    ShadowSpillLeaseUseRecord *owned_use_records;
-    ShadowSpillLeaseUseRecord *free_use_records;
-    struct ShadowSpillMemoryLease *active_leases;
-    struct ShadowSpillMemoryLease **leases_by_id;
-    struct ShadowSpillMemoryLease **leases_by_pointer;
-    struct ShadowSpillMemoryLease **reusable_leases_by_size;
+    LocalMotionLeaseUseRecord *owned_use_records;
+    LocalMotionLeaseUseRecord *free_use_records;
+    struct LocalMotionMemoryLease *active_leases;
+    struct LocalMotionMemoryLease **leases_by_id;
+    struct LocalMotionMemoryLease **leases_by_pointer;
+    struct LocalMotionMemoryLease **reusable_leases_by_size;
     /* Cold-reserved workspace for prospective causal-release queries. */
-    struct ShadowSpillMemoryLease **release_frontier_workspace;
-    ShadowSpillRange *release_range_workspace;
+    struct LocalMotionMemoryLease **release_frontier_workspace;
+    LocalMotionRange *release_range_workspace;
     /* How this pool's memory was obtained, and whatever that kind needs kept
        in order to give it back. The pool never looks inside the state. */
-    ShadowSpillPoolMemoryDescription memory;
+    LocalMotionPoolMemoryDescription memory;
     void *memory_state;
     uint8_t kind;
     void *base;
@@ -128,22 +128,22 @@ typedef struct ShadowSpillMemoryPool {
     _Atomic uint64_t free_bytes_snapshot;
     _Atomic uint64_t largest_free_bytes_snapshot;
     uint8_t initialized;
-} ShadowSpillMemoryPool;
+} LocalMotionMemoryPool;
 
-typedef enum ShadowSpillMemoryLeaseState {
-    SHADOWSPILL_LEASE_FREE = 0,
-    SHADOWSPILL_LEASE_IN_USE = 1,
-    SHADOWSPILL_LEASE_RETIRE_PENDING = 2,
-    SHADOWSPILL_LEASE_RESERVED = 3,
-    SHADOWSPILL_LEASE_SUCCESSOR_RESERVED = 4,
-    SHADOWSPILL_LEASE_PREDECESSOR_TRANSFERRED = 5,
-} ShadowSpillMemoryLeaseState;
+typedef enum LocalMotionMemoryLeaseState {
+    LOCALMOTION_LEASE_FREE = 0,
+    LOCALMOTION_LEASE_IN_USE = 1,
+    LOCALMOTION_LEASE_RETIRE_PENDING = 2,
+    LOCALMOTION_LEASE_RESERVED = 3,
+    LOCALMOTION_LEASE_SUCCESSOR_RESERVED = 4,
+    LOCALMOTION_LEASE_PREDECESSOR_TRANSFERRED = 5,
+} LocalMotionMemoryLeaseState;
 
-typedef struct ShadowSpillMemoryLease {
+typedef struct LocalMotionMemoryLease {
     /* Stable metadata owner; unlike ``pool``, this survives physical release. */
-    ShadowSpillMemoryPool *metadata_owner;
-    ShadowSpillMemoryPool *pool;
-    ShadowSpillMemoryLeaseState state;
+    LocalMotionMemoryPool *metadata_owner;
+    LocalMotionMemoryPool *pool;
+    LocalMotionMemoryLeaseState state;
     uint64_t allocation_id;
     uint64_t generation;
     uint64_t requested_bytes;
@@ -167,11 +167,11 @@ typedef struct ShadowSpillMemoryLease {
     int plan_owned;
     int ever_plan_owned;
     int framework_free_seen;
-    ShadowSpillObject *bound_object;
-    ShadowSpillLeaseUseRecord *uses;
+    LocalMotionObject *bound_object;
+    LocalMotionLeaseUseRecord *uses;
     /* Queue-owned alias of ``uses`` while ordinary events are pending. */
-    ShadowSpillLeaseUseRecord *retirement_requirements;
-    ShadowSpillEventLease *retirement_event;
+    LocalMotionLeaseUseRecord *retirement_requirements;
+    LocalMotionEventLease *retirement_event;
     uint64_t retirement_enqueued_generation;
     /*
      * A causal successor owns a future claim on this exact physical range.
@@ -179,28 +179,28 @@ typedef struct ShadowSpillMemoryLease {
      * completion is observed or the successor's stream has accepted the
      * published dependency. Exactly one successor may exist.
      */
-    struct ShadowSpillMemoryLease *causal_predecessor;
-    struct ShadowSpillMemoryLease *causal_successor;
+    struct LocalMotionMemoryLease *causal_predecessor;
+    struct LocalMotionMemoryLease *causal_successor;
     uint64_t causal_predecessor_generation;
-    ShadowSpillEventLease *causal_event;
+    LocalMotionEventLease *causal_event;
     uint8_t causal_dependency_expected;
-    struct ShadowSpillMemoryLease *ownership_next;
-    struct ShadowSpillMemoryLease *free_record_next;
-    struct ShadowSpillMemoryLease *id_index_next;
-    struct ShadowSpillMemoryLease *pointer_index_next;
-    struct ShadowSpillMemoryLease *reusable_index_next;
-    struct ShadowSpillMemoryLease *active_next;
-    struct ShadowSpillMemoryLease **active_previous_link;
+    struct LocalMotionMemoryLease *ownership_next;
+    struct LocalMotionMemoryLease *free_record_next;
+    struct LocalMotionMemoryLease *id_index_next;
+    struct LocalMotionMemoryLease *pointer_index_next;
+    struct LocalMotionMemoryLease *reusable_index_next;
+    struct LocalMotionMemoryLease *active_next;
+    struct LocalMotionMemoryLease **active_previous_link;
     /*
      * Dispatcher-local frees are linked directly to the active task scope.
      * A lease stays linked when it is reused within that task; after_task()
      * examines its final state exactly once instead of scanning every active
      * execution lease.
      */
-    struct ShadowSpillMemoryLease *task_retirement_next;
+    struct LocalMotionMemoryLease *task_retirement_next;
     uint8_t task_retirement_linked;
-    struct ShadowSpillMemoryLease *pool_next;
-    struct ShadowSpillMemoryLease **pool_previous_link;
+    struct LocalMotionMemoryLease *pool_next;
+    struct LocalMotionMemoryLease **pool_previous_link;
     uint8_t in_reusable_index;
     uint8_t in_id_index;
     uint8_t in_pointer_index;
@@ -211,12 +211,12 @@ typedef struct ShadowSpillMemoryLease {
      * plan slice) and therefore must never free those bytes independently.
      */
     uint8_t owns_pool_range;
-} ShadowSpillMemoryLease;
+} LocalMotionMemoryLease;
 
-typedef struct ShadowSpillRetirementRecord {
-    ShadowSpillMemoryLease *allocation;
-    ShadowSpillMemoryPool *pool;
-    struct ShadowSpillPlan *plan_owner;
+typedef struct LocalMotionRetirementRecord {
+    LocalMotionMemoryLease *allocation;
+    LocalMotionMemoryPool *pool;
+    struct LocalMotionPlan *plan_owner;
     uint64_t allocation_id;
     uint64_t allocation_generation;
     /*
@@ -224,18 +224,18 @@ typedef struct ShadowSpillRetirementRecord {
      * the same pointers while its generation remains retirement-pending so
      * the allocator can make causal-reuse decisions without copying them.
      */
-    ShadowSpillLeaseUseRecord *requirements;
-    ShadowSpillEventLease *task_completion_event;
-    struct ShadowSpillRetirementRecord *next;
-    struct ShadowSpillRetirementRecord *free_next;
+    LocalMotionLeaseUseRecord *requirements;
+    LocalMotionEventLease *task_completion_event;
+    struct LocalMotionRetirementRecord *next;
+    struct LocalMotionRetirementRecord *free_next;
     uint8_t pool_owned;
-} ShadowSpillRetirementRecord;
+} LocalMotionRetirementRecord;
 
-typedef struct ShadowSpillRetirementRecordBlock {
-    ShadowSpillRetirementRecord *records;
+typedef struct LocalMotionRetirementRecordBlock {
+    LocalMotionRetirementRecord *records;
     uint64_t count;
-    struct ShadowSpillRetirementRecordBlock *next;
-} ShadowSpillRetirementRecordBlock;
+    struct LocalMotionRetirementRecordBlock *next;
+} LocalMotionRetirementRecordBlock;
 
 /*
  * Producers publish only fully described retirements.  The worker thread
@@ -243,12 +243,12 @@ typedef struct ShadowSpillRetirementRecordBlock {
  * polling nor pending-list traversal holds this lock.  Device-pool ownership
  * is entered separately and only for the final validated range release.
  */
-typedef struct ShadowSpillRetirementQueue {
+typedef struct LocalMotionRetirementQueue {
     pthread_mutex_t lock;
-    ShadowSpillRetirementRecord *head;
-    ShadowSpillRetirementRecord *tail;
-    ShadowSpillRetirementRecord *free_head;
-    ShadowSpillRetirementRecordBlock *blocks;
+    LocalMotionRetirementRecord *head;
+    LocalMotionRetirementRecord *tail;
+    LocalMotionRetirementRecord *free_head;
+    LocalMotionRetirementRecordBlock *blocks;
     _Atomic uint64_t count;
     uint64_t capacity;
     uint64_t available;
@@ -257,92 +257,92 @@ typedef struct ShadowSpillRetirementQueue {
     uint64_t growth_rejections;
     uint8_t lock_initialized;
     uint8_t sealed;
-} ShadowSpillRetirementQueue;
+} LocalMotionRetirementQueue;
 
-typedef struct ShadowSpillRetirementWork {
+typedef struct LocalMotionRetirementWork {
     uint8_t pool_busy;
-} ShadowSpillRetirementWork;
+} LocalMotionRetirementWork;
 
-typedef struct ShadowSpillObjectLocation {
-    ShadowSpillMemoryLease *lease;
+typedef struct LocalMotionObjectLocation {
+    LocalMotionMemoryLease *lease;
     uint64_t version;
     uint8_t current;
     uint8_t owns_lease;
-} ShadowSpillObjectLocation;
+} LocalMotionObjectLocation;
 
-int shadowspill_range_initialize(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_initialize(
+    LocalMotionRangeAllocator *allocator,
     uint64_t capacity
 );
 
-int shadowspill_range_initialize_with_nodes(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_initialize_with_nodes(
+    LocalMotionRangeAllocator *allocator,
     uint64_t capacity,
-    ShadowSpillRange *nodes,
+    LocalMotionRange *nodes,
     uint64_t node_capacity
 );
 
-int shadowspill_range_clone_extended_with_nodes(
-    const ShadowSpillRangeAllocator *source,
+int localmotion_range_clone_extended_with_nodes(
+    const LocalMotionRangeAllocator *source,
     uint64_t capacity,
-    ShadowSpillRangeAllocator *destination,
-    ShadowSpillRange *nodes,
+    LocalMotionRangeAllocator *destination,
+    LocalMotionRange *nodes,
     uint64_t node_capacity
 );
 
-void shadowspill_range_destroy(ShadowSpillRangeAllocator *allocator);
+void localmotion_range_destroy(LocalMotionRangeAllocator *allocator);
 
-int shadowspill_range_allocate(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate(
+    LocalMotionRangeAllocator *allocator,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t *offset
 );
 
-int shadowspill_range_allocate_best_fit_low(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate_best_fit_low(
+    LocalMotionRangeAllocator *allocator,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t *offset
 );
 
-int shadowspill_range_allocate_best_fit_high(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate_best_fit_high(
+    LocalMotionRangeAllocator *allocator,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t *offset
 );
 
-int shadowspill_range_allocate_highest(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate_highest(
+    LocalMotionRangeAllocator *allocator,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t minimum_offset,
     uint64_t *offset
 );
 
-int shadowspill_range_allocate_at(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_allocate_at(
+    LocalMotionRangeAllocator *allocator,
     uint64_t offset,
     uint64_t bytes
 );
 
-int shadowspill_range_free(
-    ShadowSpillRangeAllocator *allocator,
+int localmotion_range_free(
+    LocalMotionRangeAllocator *allocator,
     uint64_t offset,
     uint64_t bytes
 );
 
-uint64_t shadowspill_range_free_bytes(
-    const ShadowSpillRangeAllocator *allocator
+uint64_t localmotion_range_free_bytes(
+    const LocalMotionRangeAllocator *allocator
 );
 
-uint64_t shadowspill_range_free_prefix(
-    const ShadowSpillRangeAllocator *allocator
+uint64_t localmotion_range_free_prefix(
+    const LocalMotionRangeAllocator *allocator
 );
 
-uint64_t shadowspill_range_largest_free(
-    const ShadowSpillRangeAllocator *allocator
+uint64_t localmotion_range_largest_free(
+    const LocalMotionRangeAllocator *allocator
 );
 
 /*
@@ -350,196 +350,196 @@ uint64_t shadowspill_range_largest_free(
  * the config registered. One lookup serves both, which is the point -- nothing
  * asks whether a pool is remote.
  */
-typedef struct ShadowSpillPoolMemoryTable {
-    ShadowSpillPoolMemoryDescription *entries;
+typedef struct LocalMotionPoolMemoryTable {
+    LocalMotionPoolMemoryDescription *entries;
     uint32_t count;
-} ShadowSpillPoolMemoryTable;
+} LocalMotionPoolMemoryTable;
 
-int shadowspill_pool_memory_table_initialize(
-    ShadowSpillPoolMemoryTable *table,
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillPoolMemoryDescription *registered,
+int localmotion_pool_memory_table_initialize(
+    LocalMotionPoolMemoryTable *table,
+    LocalMotionRuntime *runtime,
+    const LocalMotionPoolMemoryDescription *registered,
     uint32_t registered_count
 );
-void shadowspill_pool_memory_table_destroy(ShadowSpillPoolMemoryTable *table);
+void localmotion_pool_memory_table_destroy(LocalMotionPoolMemoryTable *table);
 
 /* The entry for a kind, or NULL if none supplies it. */
-const ShadowSpillPoolMemoryDescription *shadowspill_pool_memory_for_kind(
-    const ShadowSpillPoolMemoryTable *table, uint8_t kind
+const LocalMotionPoolMemoryDescription *localmotion_pool_memory_for_kind(
+    const LocalMotionPoolMemoryTable *table, uint8_t kind
 );
 
-void shadowspill_builtin_pool_memory_describe(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillPoolMemoryDescription descriptions[2]
+void localmotion_builtin_pool_memory_describe(
+    LocalMotionRuntime *runtime,
+    LocalMotionPoolMemoryDescription descriptions[2]
 );
 
-int shadowspill_memory_pool_initialize(
-    ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_initialize(
+    LocalMotionMemoryPool *pool,
     uint32_t pool_id,
-    const ShadowSpillPoolMemoryDescription *memory,
+    const LocalMotionPoolMemoryDescription *memory,
     uint8_t kind,
     uint64_t capacity,
     uint64_t minimum_alignment
 );
 
-void shadowspill_memory_pool_close(ShadowSpillMemoryPool *pool);
+void localmotion_memory_pool_close(LocalMotionMemoryPool *pool);
 
-ShadowSpillStatus shadowspill_memory_pool_reserve_lease_records(
-    ShadowSpillMemoryPool *pool,
+LocalMotionStatus localmotion_memory_pool_reserve_lease_records(
+    LocalMotionMemoryPool *pool,
     uint64_t minimum_free_records
 );
 
-ShadowSpillLeaseUseRecord *shadowspill_memory_pool_acquire_use_record_locked(
-    ShadowSpillMemoryPool *pool
+LocalMotionLeaseUseRecord *localmotion_memory_pool_acquire_use_record_locked(
+    LocalMotionMemoryPool *pool
 );
 
-int shadowspill_memory_pool_release_use_records_locked(
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillLeaseUseRecord *records
+int localmotion_memory_pool_release_use_records_locked(
+    LocalMotionMemoryPool *pool,
+    LocalMotionLeaseUseRecord *records
 );
 
-void shadowspill_memory_pool_lock_foreground(ShadowSpillMemoryPool *pool);
+void localmotion_memory_pool_lock_foreground(LocalMotionMemoryPool *pool);
 
-void shadowspill_memory_pool_unlock_foreground(ShadowSpillMemoryPool *pool);
+void localmotion_memory_pool_unlock_foreground(LocalMotionMemoryPool *pool);
 
-void shadowspill_memory_pool_declare_reservation(ShadowSpillMemoryPool *pool);
+void localmotion_memory_pool_declare_reservation(LocalMotionMemoryPool *pool);
 
-void shadowspill_memory_pool_relinquish_reservation(ShadowSpillMemoryPool *pool);
+void localmotion_memory_pool_relinquish_reservation(LocalMotionMemoryPool *pool);
 
-void shadowspill_memory_pool_lock_reservation(ShadowSpillMemoryPool *pool);
+void localmotion_memory_pool_lock_reservation(LocalMotionMemoryPool *pool);
 
-int shadowspill_memory_pool_try_lock_reservation(ShadowSpillMemoryPool *pool);
+int localmotion_memory_pool_try_lock_reservation(LocalMotionMemoryPool *pool);
 
-void shadowspill_memory_pool_unlock_reservation(ShadowSpillMemoryPool *pool);
+void localmotion_memory_pool_unlock_reservation(LocalMotionMemoryPool *pool);
 
-int shadowspill_memory_pool_try_lock_reclamation(ShadowSpillMemoryPool *pool);
+int localmotion_memory_pool_try_lock_reclamation(LocalMotionMemoryPool *pool);
 
-void shadowspill_memory_pool_unlock_reclamation(ShadowSpillMemoryPool *pool);
+void localmotion_memory_pool_unlock_reclamation(LocalMotionMemoryPool *pool);
 
-int shadowspill_memory_pool_reserve_locked(
-    ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_reserve_locked(
+    LocalMotionMemoryPool *pool,
     uint64_t bytes,
     uint64_t alignment,
-    ShadowSpillMemoryPlacement placement,
+    LocalMotionMemoryPlacement placement,
     uint64_t *offset
 );
 
-int shadowspill_memory_pool_release_locked(
-    ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_release_locked(
+    LocalMotionMemoryPool *pool,
     uint64_t offset,
     uint64_t bytes
 );
 
 /* Reserve exactly [offset, offset + bytes): 0 when taken, 1 while any of it
    is not free, -1 for a range outside the pool. */
-int shadowspill_memory_pool_reserve_at_locked(
-    ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_reserve_at_locked(
+    LocalMotionMemoryPool *pool,
     uint64_t offset,
     uint64_t bytes
 );
 
-int shadowspill_memory_pool_reserve_lease_locked(
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillMemoryLease *lease,
+int localmotion_memory_pool_reserve_lease_locked(
+    LocalMotionMemoryPool *pool,
+    LocalMotionMemoryLease *lease,
     uint64_t bytes,
     uint64_t alignment,
-    ShadowSpillMemoryPlacement placement
+    LocalMotionMemoryPlacement placement
 );
 
-int shadowspill_memory_pool_release_lease_locked(
-    ShadowSpillMemoryLease *lease
+int localmotion_memory_pool_release_lease_locked(
+    LocalMotionMemoryLease *lease
 );
 
-int shadowspill_memory_pool_mark_reserved_locked(
-    ShadowSpillMemoryLease *lease
+int localmotion_memory_pool_mark_reserved_locked(
+    LocalMotionMemoryLease *lease
 );
 
-int shadowspill_memory_pool_begin_retirement_locked(
-    ShadowSpillMemoryLease *lease,
-    ShadowSpillEventLease *dependency_event,
+int localmotion_memory_pool_begin_retirement_locked(
+    LocalMotionMemoryLease *lease,
+    LocalMotionEventLease *dependency_event,
     int dependency_expected
 );
 
-int shadowspill_memory_pool_publish_retirement_dependency_locked(
-    ShadowSpillMemoryLease *lease,
-    ShadowSpillEventLease *dependency_event
+int localmotion_memory_pool_publish_retirement_dependency_locked(
+    LocalMotionMemoryLease *lease,
+    LocalMotionEventLease *dependency_event
 );
 
-int shadowspill_memory_pool_cancel_retirement_locked(
-    ShadowSpillMemoryLease *lease
+int localmotion_memory_pool_cancel_retirement_locked(
+    LocalMotionMemoryLease *lease
 );
 
-int shadowspill_memory_pool_reserve_causal_successor_locked(
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillMemoryLease *successor,
+int localmotion_memory_pool_reserve_causal_successor_locked(
+    LocalMotionMemoryPool *pool,
+    LocalMotionMemoryLease *successor,
     uint64_t bytes,
     uint64_t alignment
 );
 
-int shadowspill_memory_pool_can_reserve_after_releases_locked(
-    const ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_can_reserve_after_releases_locked(
+    const LocalMotionMemoryPool *pool,
     uint64_t bytes,
     uint64_t alignment
 );
 
-int shadowspill_memory_pool_find_release_frontier_locked(
-    const ShadowSpillMemoryPool *pool,
+int localmotion_memory_pool_find_release_frontier_locked(
+    const LocalMotionMemoryPool *pool,
     uint64_t bytes,
     uint64_t alignment,
-    ShadowSpillMemoryLease **frontier,
+    LocalMotionMemoryLease **frontier,
     uint64_t frontier_capacity,
     uint64_t *frontier_count
 );
 
-int shadowspill_memory_pool_acquire_reserved_lease_locked(
-    ShadowSpillMemoryLease *lease,
-    ShadowSpillEventLease **dependency_event
+int localmotion_memory_pool_acquire_reserved_lease_locked(
+    LocalMotionMemoryLease *lease,
+    LocalMotionEventLease **dependency_event
 );
 
-int shadowspill_memory_pool_cancel_reservation_locked(
-    ShadowSpillMemoryLease *lease
+int localmotion_memory_pool_cancel_reservation_locked(
+    LocalMotionMemoryLease *lease
 );
 
-int shadowspill_memory_pool_adopt_lease_locked(
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillMemoryLease *lease,
+int localmotion_memory_pool_adopt_lease_locked(
+    LocalMotionMemoryPool *pool,
+    LocalMotionMemoryLease *lease,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t offset
 );
 
-int shadowspill_memory_pool_adopt_borrowed_lease_locked(
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillMemoryLease *lease,
+int localmotion_memory_pool_adopt_borrowed_lease_locked(
+    LocalMotionMemoryPool *pool,
+    LocalMotionMemoryLease *lease,
     uint64_t bytes,
     uint64_t alignment,
     uint64_t offset
 );
 
-uint64_t shadowspill_memory_pool_free_bytes_locked(
-    const ShadowSpillMemoryPool *pool
+uint64_t localmotion_memory_pool_free_bytes_locked(
+    const LocalMotionMemoryPool *pool
 );
 
-uint64_t shadowspill_memory_pool_free_prefix_locked(
-    const ShadowSpillMemoryPool *pool
+uint64_t localmotion_memory_pool_free_prefix_locked(
+    const LocalMotionMemoryPool *pool
 );
 
-uint64_t shadowspill_memory_pool_largest_free_locked(
-    const ShadowSpillMemoryPool *pool
+uint64_t localmotion_memory_pool_largest_free_locked(
+    const LocalMotionMemoryPool *pool
 );
 
-void *shadowspill_memory_pool_pointer(
-    const ShadowSpillMemoryPool *pool,
+void *localmotion_memory_pool_pointer(
+    const LocalMotionMemoryPool *pool,
     uint64_t offset
 );
 
-ShadowSpillMemoryPool *shadowspill_runtime_pool(
-    ShadowSpillRuntime *runtime,
+LocalMotionMemoryPool *localmotion_runtime_pool(
+    LocalMotionRuntime *runtime,
     uint32_t pool_id
 );
 
-const ShadowSpillMemoryPool *shadowspill_runtime_pool_const(
-    const ShadowSpillRuntime *runtime,
+const LocalMotionMemoryPool *localmotion_runtime_pool_const(
+    const LocalMotionRuntime *runtime,
     uint32_t pool_id
 );
 
@@ -550,8 +550,8 @@ const ShadowSpillMemoryPool *shadowspill_runtime_pool_const(
  * same, because work can drain without freeing a range -- and a wait that
  * watches only the epoch then waits for an event that has already happened.
  */
-static inline int shadowspill_memory_pool_has_release_source(
-    const ShadowSpillMemoryPool *pool
+static inline int localmotion_memory_pool_has_release_source(
+    const LocalMotionMemoryPool *pool
 ) {
     return atomic_load_explicit(
         &pool->pending_retirements, memory_order_acquire
@@ -561,29 +561,29 @@ static inline int shadowspill_memory_pool_has_release_source(
 }
 
 
-ShadowSpillObjectLocation *shadowspill_object_location(
-    ShadowSpillObject *object,
+LocalMotionObjectLocation *localmotion_object_location(
+    LocalMotionObject *object,
     uint32_t pool_id
 );
 
 
-ShadowSpillObjectLocation *shadowspill_plan_execution_location(
-    const ShadowSpillPlan *plan,
-    ShadowSpillObject *object
+LocalMotionObjectLocation *localmotion_plan_execution_location(
+    const LocalMotionPlan *plan,
+    LocalMotionObject *object
 );
 
-ShadowSpillObjectLocation *shadowspill_plan_spill_location(
-    const ShadowSpillPlan *plan,
-    ShadowSpillObject *object
+LocalMotionObjectLocation *localmotion_plan_spill_location(
+    const LocalMotionPlan *plan,
+    LocalMotionObject *object
 );
 
-ShadowSpillMemoryLease *shadowspill_find_lease(
-    ShadowSpillMemoryPool *pool,
+LocalMotionMemoryLease *localmotion_find_lease(
+    LocalMotionMemoryPool *pool,
     uint64_t allocation_id
 );
 
-ShadowSpillMemoryLease *shadowspill_find_lease_by_pointer(
-    ShadowSpillMemoryPool *pool,
+LocalMotionMemoryLease *localmotion_find_lease_by_pointer(
+    LocalMotionMemoryPool *pool,
     const void *pointer
 );
 
@@ -596,126 +596,126 @@ ShadowSpillMemoryLease *shadowspill_find_lease_by_pointer(
  * because the origin belongs to the work and not to the thread doing it: a
  * pre-task action batch creates leases for a task it is not running.
  */
-typedef struct ShadowSpillAllocationOrigin {
+typedef struct LocalMotionAllocationOrigin {
     uint64_t plan_id;
     uint64_t task_id;
-} ShadowSpillAllocationOrigin;
+} LocalMotionAllocationOrigin;
 
 /* No plan and no scope made this: a provider taking its own workspace between
  * tasks. A lease stamped with it reports no scope, which is what tells a plan's
  * cleanup that the range is not its to reclaim. */
-#define SHADOWSPILL_ALLOCATION_ORIGIN_NONE             \
-    ((ShadowSpillAllocationOrigin){                    \
+#define LOCALMOTION_ALLOCATION_ORIGIN_NONE             \
+    ((LocalMotionAllocationOrigin){                    \
         .plan_id = 0U,                                 \
-        .task_id = SHADOWSPILL_RUNTIME_NO_ID           \
+        .task_id = LOCALMOTION_RUNTIME_NO_ID           \
     })
 
 /* A runtime-owned object's storage. No plan either, but unlike the above it
  * backs something the program named and any number of plans may bind it, so it
  * is reported as its own scope rather than as nothing. */
-#define SHADOWSPILL_ALLOCATION_ORIGIN_RUNTIME_OBJECT       \
-    ((ShadowSpillAllocationOrigin){                        \
+#define LOCALMOTION_ALLOCATION_ORIGIN_RUNTIME_OBJECT       \
+    ((LocalMotionAllocationOrigin){                        \
         .plan_id = 0U,                                     \
-        .task_id = SHADOWSPILL_RUNTIME_OBJECT_SCOPE_ID     \
+        .task_id = LOCALMOTION_RUNTIME_OBJECT_SCOPE_ID     \
     })
 
-ShadowSpillStatus shadowspill_create_lease_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
+LocalMotionStatus localmotion_create_lease_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
     uint64_t bytes,
     uint64_t alignment,
     int plan_owned,
-    ShadowSpillMemoryPlacement placement,
-    ShadowSpillAllocationOrigin origin,
-    ShadowSpillMemoryLease **record
+    LocalMotionMemoryPlacement placement,
+    LocalMotionAllocationOrigin origin,
+    LocalMotionMemoryLease **record
 );
 
 /* Named for the role because it really is one: a fixed placement belongs to the
  * plan's execution pool, which the plan chose. The other creators take whatever
  * pool they are given and carry no role in their names. */
-ShadowSpillStatus shadowspill_create_fixed_execution_lease_locked(
-    ShadowSpillPlan *plan,
-    const ShadowSpillFixedPlacementDescription *placement,
+LocalMotionStatus localmotion_create_fixed_execution_lease_locked(
+    LocalMotionPlan *plan,
+    const LocalMotionFixedPlacementDescription *placement,
     int plan_owned,
-    ShadowSpillAllocationOrigin origin,
-    ShadowSpillMemoryLease **record
+    LocalMotionAllocationOrigin origin,
+    LocalMotionMemoryLease **record
 );
 
-ShadowSpillStatus shadowspill_create_successor_lease_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
+LocalMotionStatus localmotion_create_successor_lease_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
     uint64_t bytes,
     uint64_t alignment,
-    ShadowSpillAllocationOrigin origin,
-    ShadowSpillMemoryLease **record
+    LocalMotionAllocationOrigin origin,
+    LocalMotionMemoryLease **record
 );
 
-int shadowspill_acquire_reserved_lease_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryLease *lease,
-    ShadowSpillEventLease **dependency_event
+int localmotion_acquire_reserved_lease_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryLease *lease,
+    LocalMotionEventLease **dependency_event
 );
 
-void shadowspill_cancel_reservation_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryLease *lease
+void localmotion_cancel_reservation_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryLease *lease
 );
 
-void shadowspill_release_lease_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryLease *allocation
+void localmotion_release_lease_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryLease *allocation
 );
 
-ShadowSpillMemoryLease *shadowspill_memory_pool_acquire_lease_record_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryPool *pool,
-    ShadowSpillAllocationOrigin origin
+LocalMotionMemoryLease *localmotion_memory_pool_acquire_lease_record_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryPool *pool,
+    LocalMotionAllocationOrigin origin
 );
 
-void shadowspill_memory_lease_retain(ShadowSpillMemoryLease *lease);
+void localmotion_memory_lease_retain(LocalMotionMemoryLease *lease);
 
-void shadowspill_memory_lease_release(ShadowSpillMemoryLease *lease);
+void localmotion_memory_lease_release(LocalMotionMemoryLease *lease);
 
-void shadowspill_memory_pool_try_recycle_lease_record_locked(
-    ShadowSpillMemoryLease *lease
+void localmotion_memory_pool_try_recycle_lease_record_locked(
+    LocalMotionMemoryLease *lease
 );
 
-ShadowSpillStatus shadowspill_publish_task_retirement_event(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_publish_task_retirement_event(
+    LocalMotionRuntime *runtime,
     uint64_t task_id,
-    ShadowSpillBackendStream stream
+    LocalMotionBackendStream stream
 );
 
-void shadowspill_finalize_aborted_task_retirements(
-    ShadowSpillRuntime *runtime,
+void localmotion_finalize_aborted_task_retirements(
+    LocalMotionRuntime *runtime,
     uint64_t task_id
 );
 
-int shadowspill_retirement_queue_initialize(
-    ShadowSpillRetirementQueue *queue
+int localmotion_retirement_queue_initialize(
+    LocalMotionRetirementQueue *queue
 );
 
-ShadowSpillStatus shadowspill_retirement_queue_reserve(
-    ShadowSpillRetirementQueue *queue,
+LocalMotionStatus localmotion_retirement_queue_reserve(
+    LocalMotionRetirementQueue *queue,
     uint64_t minimum_free_records
 );
 
-void shadowspill_retirement_queue_destroy(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillRetirementQueue *queue
+void localmotion_retirement_queue_destroy(
+    LocalMotionRuntime *runtime,
+    LocalMotionRetirementQueue *queue
 );
 
-ShadowSpillStatus shadowspill_retirement_enqueue_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillMemoryLease *allocation
+LocalMotionStatus localmotion_retirement_enqueue_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionMemoryLease *allocation
 );
 
-ShadowSpillRetirementWork shadowspill_handle_retirements(
-    ShadowSpillRuntime *runtime
+LocalMotionRetirementWork localmotion_handle_retirements(
+    LocalMotionRuntime *runtime
 );
 
-int shadowspill_has_actionable_retirement(ShadowSpillRuntime *runtime);
+int localmotion_has_actionable_retirement(LocalMotionRuntime *runtime);
 
-void shadowspill_publish_pool_geometry_locked(ShadowSpillMemoryPool *pool);
+void localmotion_publish_pool_geometry_locked(LocalMotionMemoryPool *pool);
 
 #endif

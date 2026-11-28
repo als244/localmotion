@@ -8,8 +8,8 @@ import torch
 from torch import nn
 from torch.export.graph_signature import InputKind
 
-from shadowspill.pytorch.capture.export import capture_forward
-from shadowspill.pytorch.capture.forward import select_forward
+from localmotion.pytorch.capture.export import capture_forward
+from localmotion.pytorch.capture.forward import select_forward
 
 
 def test_callback_keeps_state_names_and_original_model_call():
@@ -34,12 +34,12 @@ class _WithConstants(nn.Module):
     def __init__(self):
         super().__init__()
         self.weight = nn.Parameter(torch.tensor([0.5, -0.25]), requires_grad=False)
-        self.register_buffer("_shadowspill_constant_0", torch.tensor([0.25, 1.0]))
+        self.register_buffer("_localmotion_constant_0", torch.tensor([0.25, 1.0]))
         self.frequencies = (1.0, 0.125)
 
     def forward(self, x):
         constant = torch.tensor(self.frequencies, device=x.device)
-        return x * self.weight + constant + self._shadowspill_constant_0
+        return x * self.weight + constant + self._localmotion_constant_0
 
 
 @pytest.mark.parametrize("callback", (False, True))
@@ -56,7 +56,7 @@ def test_inline_constants_capture_decompose_and_archive(callback):
         for spec in program.graph_signature.input_specs
         if spec.kind in (InputKind.PARAMETER, InputKind.BUFFER)
     }
-    assert state_targets == {"weight", "_shadowspill_constant_0"}
+    assert state_targets == {"weight", "_localmotion_constant_0"}
     assert all(
         all(part.isidentifier() for part in name.split("."))
         for name in program.constants
@@ -70,7 +70,7 @@ def test_inline_constants_capture_decompose_and_archive(callback):
 
 
 def test_registered_sequence_constant_paths_are_preserved():
-    from shadowspill.pytorch.capture.export import _repair_constant_targets
+    from localmotion.pytorch.capture.export import _repair_constant_targets
 
     class Offset(nn.Module):
         def __init__(self):

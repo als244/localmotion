@@ -6,16 +6,16 @@ import pytest
 import torch
 from torch.nn import functional as F
 
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.training.components import load_registry
-from shadowspill_client import LoRA, Model
-from shadowspill_workloads.models.families import families
-from shadowspill_workloads.models.llama3.config import Config
-from shadowspill_workloads.models.llama3.implementations.mlops import (
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.training.components import load_registry
+from localmotion_client import LoRA, Model
+from localmotion_workloads.models.families import families
+from localmotion_workloads.models.llama3.config import Config
+from localmotion_workloads.models.llama3.implementations.mlops import (
     Model as MlopsLlama,
 )
-from shadowspill_workloads.models.llama3.implementations.pytorch import Model as Llama
-from shadowspill_workloads.models.shared import token_head
+from localmotion_workloads.models.llama3.implementations.pytorch import Model as Llama
+from localmotion_workloads.models.shared import token_head
 
 
 @pytest.mark.parametrize(
@@ -25,9 +25,9 @@ from shadowspill_workloads.models.shared import token_head
 def test_registered_decoder_scalar_loss_has_bounded_saved_gradients(
     family, head_lora, monkeypatch
 ):
-    from shadowspill_workloads.objectives.head.execution import loss
+    from localmotion_workloads.objectives.head.execution import loss
 
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     settings = Model(
         family,
         config={"preset": "tiny", "architecture": {"vocab_size": 47}},
@@ -81,7 +81,7 @@ def test_packed_decoder_rejects_a_projection_only_head_at_construction(monkeypat
     from mlops.modules import LanguageModelHead
 
     monkeypatch.setattr(LanguageModelHead, "objective", None)
-    resolved = load_registry(["shadowspill-workloads"]).resolve_model("inkling2_mini")
+    resolved = load_registry(["localmotion-workloads"]).resolve_model("inkling2_mini")
     with torch.device("meta"), pytest.raises(TypeError, match=r"lm_head\.objective"):
         resolved.create()
 
@@ -93,8 +93,8 @@ def test_installed_token_objective_captures_one_fused_head_and_matches_reference
 ):
     from mlops.objectives import clipped_policy, cross_entropy
 
-    from shadowspill_workloads.components.token import compute
-    from shadowspill_workloads.components.token_evaluation import compute as evaluate
+    from localmotion_workloads.components.token import compute
+    from localmotion_workloads.components.token_evaluation import compute as evaluate
 
     torch.manual_seed(211)
     model = MlopsLlama(Config(1, 16, 2, 1, 32, 31, max_seq_len=8))
@@ -217,13 +217,13 @@ def test_default_head_bound_is_independent_of_total_token_count(monkeypatch):
 def test_qwen_target_logprobs_match_full_head_vjps_and_updates(family, lora):
     from importlib import import_module
 
-    from shadowspill_workloads.lora import configure_lora
+    from localmotion_workloads.lora import configure_lora
     from workload_tests.models.test_qwen_moe import tiny
 
     torch.manual_seed(208)
-    config = import_module(f"shadowspill_workloads.models.{family}.config").Config()
+    config = import_module(f"localmotion_workloads.models.{family}.config").Config()
     model_type = import_module(
-        f"shadowspill_workloads.models.{family}.implementations.mlops"
+        f"localmotion_workloads.models.{family}.implementations.mlops"
     ).Model
     model = model_type(tiny(config))
     if lora:
@@ -260,7 +260,7 @@ def test_qwen_target_logprobs_match_full_head_vjps_and_updates(family, lora):
 @pytest.mark.parametrize("model_type", [Llama, MlopsLlama])
 @pytest.mark.parametrize("mode", ["full", "frozen_head", "lora_head", "tied"])
 def test_llama_target_logprobs_match_full_head_gradients_and_updates(model_type, mode):
-    from shadowspill_workloads.lora import configure_lora
+    from localmotion_workloads.lora import configure_lora
 
     torch.manual_seed(205)
     config = Config(1, 16, 2, 1, 32, 31, max_seq_len=16, tied_embeddings=mode == "tied")

@@ -7,7 +7,7 @@ import torch
 from torch import nn
 
 from engine_tests.pytorch.representation_fixtures import model
-from shadowspill.pytorch.capture.export import capture_forward
+from localmotion.pytorch.capture.export import capture_forward
 
 
 @torch.library.custom_op(

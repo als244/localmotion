@@ -5,7 +5,7 @@ import torch
 from torch import nn
 
 from engine_tests.offline._communication import estimated_communication
-from shadowspill import (
+from localmotion import (
     MemoryBudgets,
     Parallelism,
     ParameterStorage,
@@ -17,7 +17,7 @@ from shadowspill import (
     measure_program,
     plan_program,
 )
-from shadowspill.artifacts.tensors import shared_model_aliases
+from localmotion.artifacts.tensors import shared_model_aliases
 
 
 class Network(nn.Module):
@@ -111,9 +111,9 @@ def test_mixed_ownership_builds_and_profiles_without_groups(
             optimizer_ordering=ordering,
         )
         assert plan.simulation_only_reasons
-        plan.save(tmp_path / f"{ordering}.ssp")
-    program.save(tmp_path / "program.ssp")
-    profiled.save(tmp_path / "profiled.ssp")
+        plan.save(tmp_path / f"{ordering}.lmp")
+    program.save(tmp_path / "program.lmp")
+    profiled.save(tmp_path / "profiled.lmp")
 
     # Sharded optimizer publication pads the 35-element dense weight. All
     # builders must derive the same storage, even when no update is captured.

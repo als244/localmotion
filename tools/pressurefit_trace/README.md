@@ -22,10 +22,10 @@ a planning problem (one saved with its `to_json()`, for example):
 ```python
 from pathlib import Path
 
-from shadowspill.planning.memory_search import GenericPlanningOptions, SearchOptions, plan_program
-from shadowspill.planning.memory_search.program_inputs import ShadowSpillPlanningProblem
+from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions, plan_program
+from localmotion.planning.memory_search.program_inputs import LocalMotionPlanningProblem
 
-problem = ShadowSpillPlanningProblem.from_json(Path("problem.json").read_text())
+problem = LocalMotionPlanningProblem.from_json(Path("problem.json").read_text())
 plan = plan_program(
     problem,
     search_options=SearchOptions(
@@ -46,8 +46,8 @@ Pass `ProfiledProgram` archives and `CommunicationInfo` saved through the
 [phase APIs](../../docs/python/phases.md). Collection runs entirely on CPU:
 
 ```sh
-python -m tools.pressurefit_trace dump runs/example/profiled-*.ssp \
-    --communication runs/example/communication.ssp \
+python -m tools.pressurefit_trace dump runs/example/profiled-*.lmp \
+    --communication runs/example/communication.lmp \
     --physical-gib 24 --spill-gib 128 --output runs/example/dump
 
 python -m tools.pressurefit_trace plan runs/example/dump --output runs/example/plans
@@ -183,6 +183,6 @@ bandwidth overrides for detailed PressureFit analysis.
 - `data.py`, `pressure.py`, `explain.py`: replay, memory accounting and cut decisions.
 - `video/`: every video renderer, command, storyboard, encoder and gallery.
 
-The binary reader lives in `shadowspill.diagnostics.pressurefit_trace`.
+The binary reader lives in `localmotion.diagnostics.pressurefit_trace`.
 Repository tests cover capture and planner evidence; video rendering is checked
 manually when changed.

@@ -11,7 +11,7 @@ from time import monotonic, sleep
 
 import pytest
 
-from shadowspill.orchestration.launch.supervision import OwnedProcess
+from localmotion.orchestration.launch.supervision import OwnedProcess
 
 pytestmark = pytest.mark.skipif(
     sys.platform != "linux", reason="Linux node daemon supervisor"
@@ -62,7 +62,7 @@ while True:
     daemon.write_text("""
 import fcntl, os, sys, time
 from pathlib import Path
-from shadowspill.orchestration.launch.supervision import OwnedProcess
+from localmotion.orchestration.launch.supervision import OwnedProcess
 lock = open('ownership.lock', 'w')
 fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
 process = OwnedProcess(

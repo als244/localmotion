@@ -11,17 +11,17 @@ import numpy as np
 import pytest
 import torch
 
-from shadowspill import Parallelism
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.artifacts.bundle import TrainingBundle
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import Datum
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.packing import pack_batch
-from shadowspill_client.inputs.validation import validate_batch
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_client.protocol.payload import snapshot_batch
+from localmotion import Parallelism
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.artifacts.bundle import TrainingBundle
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import Datum
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.packing import pack_batch
+from localmotion_client.inputs.validation import validate_batch
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_client.protocol.payload import snapshot_batch
 from workload_tests.service.helpers._text_service_client import training_settings
 from workload_tests.service.oracles._expert_oracle import (
     SPLIT,
@@ -117,7 +117,7 @@ def test_expert_weight_product_is_retained_before_bf16_leaf_rounding():
 def test_explicit_oracle_groups_match_every_prepared_count_and_empty_owner(reference):
     requested = training_settings(reference)
     requested["parallelism"] = Parallelism.from_dict(requested["parallelism"])
-    setup = resolve_training(load_registry(["shadowspill-workloads"]), **requested)
+    setup = resolve_training(load_registry(["localmotion-workloads"]), **requested)
     layouts = prepare_layouts(setup)
     key = OperationKey("forward_backward", "metrics")
     budget = BufferBudget(8 << 20, 8)

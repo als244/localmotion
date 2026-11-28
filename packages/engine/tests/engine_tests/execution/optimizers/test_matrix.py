@@ -6,7 +6,7 @@ import torch
 from engine_tests.execution._ownership_fixture import Network, objective, oracle
 from engine_tests.execution.helpers import run_worker, save_plan
 from engine_tests.execution.optimizers.matrix import MatrixNormalizedMomentum
-from shadowspill import build_step
+from localmotion import build_step
 
 
 @pytest.mark.cuda

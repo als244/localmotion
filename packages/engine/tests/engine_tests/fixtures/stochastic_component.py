@@ -3,8 +3,8 @@
 from contextlib import contextmanager
 from dataclasses import replace
 
-from shadowspill.training.components import ModelInitialization
-from shadowspill_client.protocol.components import TensorOutput
+from localmotion.training.components import ModelInitialization
+from localmotion_client.protocol.components import TensorOutput
 
 
 def create(config):
@@ -32,7 +32,7 @@ def initialization(config, context):
     def open_loader(runtime):
         import torch
 
-        from shadowspill.checkpoint.initialization import fill_generated
+        from localmotion.checkpoint.initialization import fill_generated
 
         shapes = {
             "encoder.weight": (8, 4),
@@ -81,7 +81,7 @@ def predictions(model, inputs, loss_inputs, loss_params):
 def loss(model, inputs, loss_inputs, loss_params):
     import torch
 
-    from shadowspill.pytorch.contracts import ObjectiveResult
+    from localmotion.pytorch.contracts import ObjectiveResult
 
     prediction, noise = model(**inputs)
     logits = prediction / loss_params["temperature"]

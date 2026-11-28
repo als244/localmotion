@@ -26,11 +26,11 @@ static int add_delta(int64_t *target, int64_t delta) {
 }
 
 static int project_result(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace,
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace,
     const OperationTally *tally,
-    const ShadowSpillAdmissionReplayResult *result
+    const LocalMotionAdmissionReplayResult *result
 ) {
     const uint32_t tasks = context->simulation->task_count;
     memset(workspace->task_start_deltas, 0, tasks * sizeof(int64_t));
@@ -46,19 +46,19 @@ static int project_result(
     workspace->initial_physical_bytes = 0U;
     workspace->projected_reuse_count = 0U;
     for (uint64_t operation = 0U; operation < tally->operation_count; ++operation) {
-        const ShadowSpillAdmissionAnnotation annotation =
+        const LocalMotionAdmissionAnnotation annotation =
             workspace->annotations[operation];
         const int64_t delta = workspace->decisions[operation].physical_bytes_delta;
-        switch ((ShadowSpillAdmissionBoundaryKind)annotation.boundary) {
-            case SHADOWSPILL_ADMISSION_BOUNDARY_INITIAL:
+        switch ((LocalMotionAdmissionBoundaryKind)annotation.boundary) {
+            case LOCALMOTION_ADMISSION_BOUNDARY_INITIAL:
                 if (delta < 0 || (uint64_t)delta >
                         UINT64_MAX - workspace->initial_physical_bytes) {
                     return -1;
                 }
                 workspace->initial_physical_bytes += (uint64_t)delta;
                 break;
-            case SHADOWSPILL_ADMISSION_BOUNDARY_TASK_START:
-            case SHADOWSPILL_ADMISSION_BOUNDARY_TASK_COMPLETION:
+            case LOCALMOTION_ADMISSION_BOUNDARY_TASK_START:
+            case LOCALMOTION_ADMISSION_BOUNDARY_TASK_COMPLETION:
                 if (annotation.index >= tasks || add_delta(
                         &workspace->task_start_deltas[annotation.index], delta
                     ) != 0) {
@@ -70,14 +70,14 @@ static int project_result(
                         workspace->task_start_deltas[annotation.index];
                 }
                 break;
-            case SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER:
+            case LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER:
                 if (annotation.index >= schedule->action_count || add_delta(
                         &workspace->action_trigger_deltas[annotation.index], delta
                     ) != 0) {
                     return -1;
                 }
                 break;
-            case SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION:
+            case LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION:
                 if (annotation.index >= schedule->action_count || add_delta(
                         &workspace->action_completion_deltas[annotation.index], delta
                     ) != 0) {
@@ -95,7 +95,7 @@ static int project_result(
         workspace->task_completion_deltas[task] = total - peak;
     }
     for (uint64_t index = 0U; index < result->dependency_result_count; ++index) {
-        const ShadowSpillAdmissionReuseDependency dependency =
+        const LocalMotionAdmissionReuseDependency dependency =
             workspace->dependencies[index];
         if (dependency.predecessor_lease_id >= tally->lease_count ||
             dependency.consumer_operation_index >= tally->operation_count) {
@@ -105,7 +105,7 @@ static int project_result(
             workspace->predecessor_actions[dependency.predecessor_lease_id];
         const uint32_t predecessor_task =
             workspace->predecessor_tasks[dependency.predecessor_lease_id];
-        const ShadowSpillAdmissionAnnotation successor =
+        const LocalMotionAdmissionAnnotation successor =
             workspace->annotations[dependency.consumer_operation_index];
         if ((predecessor_action == UINT32_MAX) ==
             (predecessor_task == UINT32_MAX)) {
@@ -113,14 +113,14 @@ static int project_result(
         }
         uint32_t successor_task = UINT32_MAX;
         uint32_t successor_action = UINT32_MAX;
-        if (successor.boundary == SHADOWSPILL_ADMISSION_BOUNDARY_TASK_START ||
+        if (successor.boundary == LOCALMOTION_ADMISSION_BOUNDARY_TASK_START ||
             successor.boundary ==
-                SHADOWSPILL_ADMISSION_BOUNDARY_TASK_COMPLETION) {
+                LOCALMOTION_ADMISSION_BOUNDARY_TASK_COMPLETION) {
             successor_task = successor.index;
         } else if (
-            successor.boundary == SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_TRIGGER ||
+            successor.boundary == LOCALMOTION_ADMISSION_BOUNDARY_ACTION_TRIGGER ||
             successor.boundary ==
-                SHADOWSPILL_ADMISSION_BOUNDARY_ACTION_COMPLETION
+                LOCALMOTION_ADMISSION_BOUNDARY_ACTION_COMPLETION
         ) {
             if (successor.index >= schedule->action_count) {
                 return -1;
@@ -140,7 +140,7 @@ static int project_result(
         }
         if ((predecessor_action != UINT32_MAX &&
              (predecessor_action >= schedule->action_count ||
-              schedule->action_kinds[predecessor_action] != SHADOWSPILL_MEMORY_EVICT)) ||
+              schedule->action_kinds[predecessor_action] != LOCALMOTION_MEMORY_EVICT)) ||
             workspace->projected_reuse_count >= workspace->reuse_dependency_capacity) {
             return -1;
         }
@@ -149,31 +149,31 @@ static int project_result(
         workspace->reuse_predecessor_tasks[projected] = predecessor_task;
         workspace->reuse_successor_tasks[projected] =
             successor_action == UINT32_MAX
-                ? successor_task : SHADOWSPILL_SIMULATOR_NO_INDEX;
+                ? successor_task : LOCALMOTION_SIMULATOR_NO_INDEX;
         workspace->reuse_successor_actions[projected] = successor_action;
     }
     return 0;
 }
 
-ShadowSpillStatus shadowspill_admit_indexed_schedule(
-    const ShadowSpillScheduleContext *context,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillCandidateAdmissionWorkspace *workspace,
-    ShadowSpillSimulationProgram *program,
-    ShadowSpillAdmissionReplayResult *replay_result
+LocalMotionStatus localmotion_admit_indexed_schedule(
+    const LocalMotionScheduleContext *context,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionCandidateAdmissionWorkspace *workspace,
+    LocalMotionSimulationProgram *program,
+    LocalMotionAdmissionReplayResult *replay_result
 ) {
-    if (!shadowspill_admission_facts_valid(context) || schedule == NULL || workspace == NULL ||
+    if (!localmotion_admission_facts_valid(context) || schedule == NULL || workspace == NULL ||
         program == NULL || replay_result == NULL ||
-        shadowspill_admission_reserve_buffers(context, schedule, workspace) != 0) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        localmotion_admission_reserve_buffers(context, schedule, workspace) != 0) {
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
-    const uint64_t started = shadowspill_monotonic_ns();
+    const uint64_t started = localmotion_monotonic_ns();
     OperationTally tally = {0};
-    if (shadowspill_admission_build_operations(context, schedule, workspace, &tally) != 0) {
-        return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+    if (localmotion_admission_build_operations(context, schedule, workspace, &tally) != 0) {
+        return LOCALMOTION_STATUS_INVALID_OPERATIONS;
     }
-    const ShadowSpillAdmissionReplayProgram replay_program = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    const LocalMotionAdmissionReplayProgram replay_program = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .capacity_bytes = context->admission->pool_capacity_bytes,
         .minimum_alignment = context->admission->minimum_alignment,
         .large_request_threshold_bytes = 0U,
@@ -182,7 +182,7 @@ ShadowSpillStatus shadowspill_admit_indexed_schedule(
         .operations = workspace->operations,
         .operation_count = tally.operation_count,
     };
-    *replay_result = (ShadowSpillAdmissionReplayResult){
+    *replay_result = (LocalMotionAdmissionReplayResult){
         .decisions = workspace->decisions,
         .decision_capacity = workspace->operation_capacity,
         .dependencies = workspace->dependencies,
@@ -190,21 +190,21 @@ ShadowSpillStatus shadowspill_admit_indexed_schedule(
         .live_leases = workspace->live_leases,
         .live_lease_capacity = workspace->lease_capacity,
     };
-    const ShadowSpillStatus status =
-        shadowspill_admission_replay_run_reusing(
+    const LocalMotionStatus status =
+        localmotion_admission_replay_run_reusing(
             &replay_program, replay_result, workspace->replay
         );
     ++workspace->calls;
-    workspace->time_ns += shadowspill_monotonic_ns() - started;
-    if (status != SHADOWSPILL_STATUS_OK) {
+    workspace->time_ns += localmotion_monotonic_ns() - started;
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
     if (project_result(
             context, schedule, workspace, &tally, replay_result
         ) != 0) {
-        return SHADOWSPILL_STATUS_INVALID_OPERATIONS;
+        return LOCALMOTION_STATUS_INVALID_OPERATIONS;
     }
-    shadowspill_bind_indexed_schedule(context->simulation, schedule, program);
+    localmotion_bind_indexed_schedule(context->simulation, schedule, program);
     workspace->physical_device = context->simulation->devices[0];
     workspace->physical_device.capacity_bytes =
         context->admission->pool_capacity_bytes;
@@ -228,14 +228,14 @@ ShadowSpillStatus shadowspill_admit_indexed_schedule(
     return status;
 }
 
-ShadowSpillStatus shadowspill_evaluate_schedule_admission(
-    const ShadowSpillSimulationProgram *simulation,
-    const ShadowSpillAdmissionFacts *admission,
-    const ShadowSpillIndexedSchedule *schedule,
-    ShadowSpillScheduleAdmissionResult *result
+LocalMotionStatus localmotion_evaluate_schedule_admission(
+    const LocalMotionSimulationProgram *simulation,
+    const LocalMotionAdmissionFacts *admission,
+    const LocalMotionIndexedSchedule *schedule,
+    LocalMotionScheduleAdmissionResult *result
 ) {
     if (result == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     int64_t *task_start = result->task_start_deltas;
     int64_t *task_completion = result->task_completion_deltas;
@@ -248,8 +248,8 @@ ShadowSpillStatus shadowspill_evaluate_schedule_admission(
     uint32_t *reuse_tasks = result->reuse_successor_tasks;
     uint32_t *reuse_actions = result->reuse_successor_actions;
     const uint32_t reuse_capacity = result->reuse_capacity;
-    *result = (ShadowSpillScheduleAdmissionResult){
-        .status = SHADOWSPILL_STATUS_INVALID_ARGUMENT,
+    *result = (LocalMotionScheduleAdmissionResult){
+        .status = LOCALMOTION_STATUS_INVALID_ARGUMENT,
         .task_start_deltas = task_start,
         .task_completion_deltas = task_completion,
         .task_capacity = task_capacity,
@@ -262,29 +262,29 @@ ShadowSpillStatus shadowspill_evaluate_schedule_admission(
         .reuse_successor_actions = reuse_actions,
         .reuse_capacity = reuse_capacity,
     };
-    const ShadowSpillScheduleContext context = {
+    const LocalMotionScheduleContext context = {
         .simulation = simulation,
         .admission = admission,
     };
-    if (!shadowspill_admission_facts_valid(&context) || schedule == NULL ||
+    if (!localmotion_admission_facts_valid(&context) || schedule == NULL ||
         task_capacity < simulation->task_count ||
         action_capacity < schedule->action_count ||
         (simulation->task_count != 0U &&
          (task_start == NULL || task_completion == NULL)) ||
         (schedule->action_count != 0U &&
          (action_trigger == NULL || action_completion == NULL))) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillCandidateAdmissionWorkspace workspace = {0};
-    if (shadowspill_candidate_admission_workspace_create(
+    LocalMotionCandidateAdmissionWorkspace workspace = {0};
+    if (localmotion_candidate_admission_workspace_create(
             &context, &workspace
         ) != 0) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
-    ShadowSpillSimulationProgram admitted_program = {0};
-    ShadowSpillAdmissionReplayResult replay = {0};
-    const ShadowSpillStatus status =
-        shadowspill_admit_indexed_schedule(
+    LocalMotionSimulationProgram admitted_program = {0};
+    LocalMotionAdmissionReplayResult replay = {0};
+    const LocalMotionStatus status =
+        localmotion_admit_indexed_schedule(
             &context,
             schedule,
             &workspace,
@@ -301,14 +301,14 @@ ShadowSpillStatus shadowspill_evaluate_schedule_admission(
     result->error_free_bytes = replay.error_free_bytes;
     result->error_largest_free_range_bytes =
         replay.error_largest_free_range_bytes;
-    if (status == SHADOWSPILL_STATUS_OK) {
+    if (status == LOCALMOTION_STATUS_OK) {
         result->reuse_count = workspace.projected_reuse_count;
         if (workspace.projected_reuse_count > reuse_capacity ||
             (workspace.projected_reuse_count != 0U &&
              (reuse_predecessors == NULL || reuse_predecessor_tasks == NULL ||
               reuse_tasks == NULL || reuse_actions == NULL))) {
-            shadowspill_candidate_admission_workspace_destroy(&workspace);
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            localmotion_candidate_admission_workspace_destroy(&workspace);
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         result->initial_physical_bytes = workspace.initial_physical_bytes;
         result->reuse_count = workspace.projected_reuse_count;
@@ -358,14 +358,14 @@ ShadowSpillStatus shadowspill_evaluate_schedule_admission(
             );
         }
     }
-    shadowspill_candidate_admission_workspace_destroy(&workspace);
-    if (status == SHADOWSPILL_STATUS_OK) {
-        return SHADOWSPILL_STATUS_OK;
+    localmotion_candidate_admission_workspace_destroy(&workspace);
+    if (status == LOCALMOTION_STATUS_OK) {
+        return LOCALMOTION_STATUS_OK;
     }
-    if (status == SHADOWSPILL_STATUS_REPLAY_INFEASIBLE) {
-        return SHADOWSPILL_STATUS_NO_FEASIBLE_CANDIDATE;
+    if (status == LOCALMOTION_STATUS_REPLAY_INFEASIBLE) {
+        return LOCALMOTION_STATUS_NO_FEASIBLE_CANDIDATE;
     }
-    return status == SHADOWSPILL_STATUS_INTERNAL_FAILURE
-        ? SHADOWSPILL_STATUS_INTERNAL_FAILURE
-        : SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+    return status == LOCALMOTION_STATUS_INTERNAL_FAILURE
+        ? LOCALMOTION_STATUS_INTERNAL_FAILURE
+        : LOCALMOTION_STATUS_INVALID_ARGUMENT;
 }

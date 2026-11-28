@@ -13,10 +13,10 @@ from time import monotonic
 
 import numpy as np
 
-from shadowspill_client import SSH, ServiceClient
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.runs import RunInfo
-from shadowspill_client.protocol.training import ResolvedTraining
+from localmotion_client import SSH, ServiceClient
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.runs import RunInfo
+from localmotion_client.protocol.training import ResolvedTraining
 
 
 def main():
@@ -26,8 +26,8 @@ def main():
                 "torch",
                 "triton",
                 "pynvml",
-                "shadowspill",
-                "shadowspill_workloads",
+                "localmotion",
+                "localmotion_workloads",
             }:
                 raise AssertionError(
                     "engine/framework import in demo client: " + fullname
@@ -192,7 +192,7 @@ def main():
                 assert window.first_request == whole.identity.request_id
                 assert window.last_request == split.identity.request_id
                 path = capture.report.download(
-                    Path(mkdtemp(prefix="shadowspill-nsys-client-")) / "rank-0.nsys-rep"
+                    Path(mkdtemp(prefix="localmotion-nsys-client-")) / "rank-0.nsys-rep"
                 ).result(120)
                 receipt.update(manifest=capture.record.to_dict(), download=str(path))
                 with ServiceClient(
@@ -207,7 +207,7 @@ def main():
         for before, captured in zip(*samples, strict=True):
             np.testing.assert_array_equal(before, captured)
     assert memory.used == client._memory.used == client._work.pending.used == (0, 0)
-    assert not any(name in sys.modules for name in ("torch", "triton", "shadowspill"))
+    assert not any(name in sys.modules for name in ("torch", "triton", "localmotion"))
     print(
         json.dumps(
             {

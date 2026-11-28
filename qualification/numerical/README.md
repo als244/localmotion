@@ -66,19 +66,19 @@ after that stage's final-microbatch backward task by default. Pass
 
 The planned arm uses four separate processes, shared with the performance gate:
 
-1. `prepare.py`: construct the case, call `build_step`, save `program.ssp` and
+1. `prepare.py`: construct the case, call `build_step`, save `program.lmp` and
    exact CPU initialization/input values in `inputs.pt`.
 2. `qualification.pipeline.profile`: load the Program, measure task timing/memory
-   with the ordinary allocator, save `profiles.ssp`, `profiled.ssp` and
-   `communication.ssp`.
+   with the ordinary allocator, save `profiles.lmp`, `profiled.lmp` and
+   `communication.lmp`.
 3. `qualification.pipeline.plan`: load the saved evidence and plan on CPU, with
-   devices hidden and no PyTorch import. Save `plan.ssp` and `summary.json`.
+   devices hidden and no PyTorch import. Save `plan.lmp` and `summary.json`.
 4. `planned.py`: start a fresh execution worker, load Plan into Executor,
    initialize through bounded buffers, run and compare.
 
 Each result has a sibling `<case>.phases/` directory containing these artifacts,
 settings, and `phases.json` timings. The archives are retained independently of
-compiler caches, except `inputs.pt` and `checkpoint.ssp`: each is the size of
+compiler caches, except `inputs.pt` and `checkpoint.lmp`: each is the size of
 the model, only execution reads them, and they are removed once the verdict is
 written unless `--retain-execution-files` asks for an execution-only rerun. A
 failed case keeps them. To replan a case, edit its `settings.json` and run:
@@ -192,7 +192,7 @@ flag is set; do not reuse caches across deterministic/nondeterministic settings.
 The planned arm also accumulates as the reference arm's PyTorch step does: a
 later microbatch's weight gradient narrower than float32 is written at its
 dtype by its multiply and added after it
-(`fuse_narrow_gradient_accumulation=False`), where ShadowSpill by default adds
+(`fuse_narrow_gradient_accumulation=False`), where LocalMotion by default adds
 it inside the multiply. Float32 gradients are added inside the multiply either
 way.
 

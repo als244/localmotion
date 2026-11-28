@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install mlops, the operation library the workloads models and their AdamW
 # component use, with its implementation providers, into an environment that
-# already has PyTorch and ShadowSpill. A checkout named mlops beside this
+# already has PyTorch and LocalMotion. A checkout named mlops beside this
 # repository is used as it is, with a warning when it is not at the pinned
 # revision below or has uncommitted changes; otherwise the pinned revision is
 # cloned into the cache and installed. mlops's own setup builds its providers.
@@ -46,7 +46,7 @@ if [[ -x "${mlops_checkout}/scripts/setup.sh" ]]; then
     echo "warning: installing ${mlops_checkout} at the pinned revision with uncommitted changes" >&2
   fi
 else
-  mlops_checkout="${XDG_CACHE_HOME:-$HOME/.cache}/shadowspill/sources/mlops-${mlops_revision}"
+  mlops_checkout="${XDG_CACHE_HOME:-$HOME/.cache}/localmotion/sources/mlops-${mlops_revision}"
   if [[ ! -d "${mlops_checkout}/.git" ]]; then
     mkdir -p "$(dirname "${mlops_checkout}")"
     git clone --filter=blob:none --no-checkout \

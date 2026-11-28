@@ -17,23 +17,23 @@ from engine_tests.server.test_request_records import request
 from engine_tests.server.test_request_records import store as records_store
 from engine_tests.training.test_prepared_requests import family
 from engine_tests.training.test_worker_checkpoints import dispatch, running, save_call
-from shadowspill.checkpoint import checkpoint_size, load_checkpoint
-from shadowspill.checkpoint.identity import state_identity
-from shadowspill.orchestration.launch.file_grants import resolve_file
-from shadowspill.orchestration.launch.staging import FileDelivery
-from shadowspill.server.checkpoints import publish_checkpoint
-from shadowspill.server.startup.checkpoint import CheckpointResolver
-from shadowspill.training.session.acceptance import AcceptanceOrder
-from shadowspill.training.session.checkpoint import CHECKPOINT_METADATA_BYTES
-from shadowspill.training.session.controls import CallControls
-from shadowspill.training.session.dispatch import RequestDispatcher
-from shadowspill.training.session.prepared import PreparedCall
-from shadowspill.training.session.state import OperationState
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.checkpoints import SaveInfo
-from shadowspill_client.protocol.codec import decode, digest, encode
-from shadowspill_client.protocol.requests import OperationRequest
-from shadowspill_client.results import TrainingRequestError
+from localmotion.checkpoint import checkpoint_size, load_checkpoint
+from localmotion.checkpoint.identity import state_identity
+from localmotion.orchestration.launch.file_grants import resolve_file
+from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion.server.checkpoints import publish_checkpoint
+from localmotion.server.startup.checkpoint import CheckpointResolver
+from localmotion.training.session.acceptance import AcceptanceOrder
+from localmotion.training.session.checkpoint import CHECKPOINT_METADATA_BYTES
+from localmotion.training.session.controls import CallControls
+from localmotion.training.session.dispatch import RequestDispatcher
+from localmotion.training.session.prepared import PreparedCall
+from localmotion.training.session.state import OperationState
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.checkpoints import SaveInfo
+from localmotion_client.protocol.codec import decode, digest, encode
+from localmotion_client.protocol.requests import OperationRequest
+from localmotion_client.results import TrainingRequestError
 
 
 def configuration():
@@ -86,7 +86,7 @@ def compare_saved(artifacts, reference, expected, root):
     for row, original in zip(manifest.ranks, expected, strict=True):
         destination = MemoryExecutor()
         destination.logical_rank = row.rank
-        path = root / f"verify-{row.rank}.ssp"
+        path = root / f"verify-{row.rank}.lmp"
         with artifacts.open(row.archive) as source:
             path.write_bytes(source.read())
         load_checkpoint(destination, path, chunk_bytes=24)

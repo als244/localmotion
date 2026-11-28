@@ -14,8 +14,8 @@ static int excess_entry_before(const ExcessEntry *a, const ExcessEntry *b) {
     return a->device < b->device;
 }
 
-int shadowspill_residency_excess_heap_push(
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+int localmotion_residency_excess_heap_push(
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     ExcessEntry entry
 ) {
     if (workspace->excess_count == workspace->excess_capacity) {
@@ -46,7 +46,7 @@ int shadowspill_residency_excess_heap_push(
     return 0;
 }
 
-static void excess_heap_pop(ShadowSpillPressureFitResidencyWorkspace *workspace) {
+static void excess_heap_pop(LocalMotionPressureFitResidencyWorkspace *workspace) {
     ExcessEntry *entries = workspace->excess_entries;
     uint64_t count = --workspace->excess_count;
     if (count == 0U) {
@@ -81,10 +81,10 @@ static void excess_heap_pop(ShadowSpillPressureFitResidencyWorkspace *workspace)
  * of the current pressure -- capacity and extra pressure are constant within
  * one reduction -- so stale entries are validated and corrected at pop time.
  */
-int shadowspill_residency_seed_excess_heap(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace
+int localmotion_residency_seed_excess_heap(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace
 ) {
     workspace->excess_count = 0U;
     for (uint32_t device = 0U; device < problem->device_count; ++device) {
@@ -93,9 +93,9 @@ int shadowspill_residency_seed_excess_heap(
             const uint64_t position =
                 (uint64_t)device * problem->boundary_count + boundary;
             const uint64_t used =
-                shadowspill_residency_tree_pressure_at(workspace, device, boundary) + options->extra_pressure_bytes[position];
+                localmotion_residency_tree_pressure_at(workspace, device, boundary) + options->extra_pressure_bytes[position];
             const uint64_t capacity =
-                shadowspill_boundary_capacity(problem, device, boundary);
+                localmotion_boundary_capacity(problem, device, boundary);
             if (used <= capacity) {
                 continue;
             }
@@ -105,7 +105,7 @@ int shadowspill_residency_seed_excess_heap(
                 problem->device_priority[device],
                 device,
             };
-            if (shadowspill_residency_excess_heap_push(workspace, entry) != 0) {
+            if (localmotion_residency_excess_heap_push(workspace, entry) != 0) {
                 return -1;
             }
         }
@@ -121,10 +121,10 @@ int shadowspill_residency_seed_excess_heap(
  * whose excess has changed is re-pushed with the current value. Returns 1 with
  * the boundary, 0 when nothing is over capacity, and -1 on failure.
  */
-int shadowspill_residency_pop_worst_boundary(
-    const ShadowSpillPressureFitResidencyProblem *problem,
-    const ShadowSpillPressureFitResidencyOptions *options,
-    ShadowSpillPressureFitResidencyWorkspace *workspace,
+int localmotion_residency_pop_worst_boundary(
+    const LocalMotionPressureFitResidencyProblem *problem,
+    const LocalMotionPressureFitResidencyOptions *options,
+    LocalMotionPressureFitResidencyWorkspace *workspace,
     uint32_t *device,
     uint32_t *boundary,
     uint64_t *used_bytes
@@ -134,9 +134,9 @@ int shadowspill_residency_pop_worst_boundary(
         const uint64_t position =
             (uint64_t)top.device * problem->boundary_count + top.boundary;
         const uint64_t used =
-            shadowspill_residency_tree_pressure_at(workspace, top.device, top.boundary) + options->extra_pressure_bytes[position];
+            localmotion_residency_tree_pressure_at(workspace, top.device, top.boundary) + options->extra_pressure_bytes[position];
         const uint64_t capacity =
-            shadowspill_boundary_capacity(problem, top.device, top.boundary);
+            localmotion_boundary_capacity(problem, top.device, top.boundary);
         if (used <= capacity) {
             excess_heap_pop(workspace);
             continue;
@@ -145,7 +145,7 @@ int shadowspill_residency_pop_worst_boundary(
         if (excess != top.excess) {
             excess_heap_pop(workspace);
             top.excess = excess;
-            if (shadowspill_residency_excess_heap_push(workspace, top) != 0) {
+            if (localmotion_residency_excess_heap_push(workspace, top) != 0) {
                 return -1;
             }
             continue;

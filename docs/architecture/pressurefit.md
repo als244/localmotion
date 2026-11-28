@@ -691,10 +691,10 @@ Paths below are relative to `packages/engine/csrc/src/planner/search/algorithms/
 | Per-candidate jobs and per-problem winner | `candidates/workers.c` |
 
 Python resolution expansion and ordering live in `ordered_resolutions`, in
-`packages/engine/src/shadowspill/planning/memory_search/algorithms/pressurefit/__init__.py`,
-over `packages/engine/src/shadowspill/planning/memory_search/toolkit/resolution.py`.
+`packages/engine/src/localmotion/planning/memory_search/algorithms/pressurefit/__init__.py`,
+over `packages/engine/src/localmotion/planning/memory_search/toolkit/resolution.py`.
 Evaluating the resolutions and materializing the winner live in
-`packages/engine/src/shadowspill/planning/memory_search/algorithms/pressurefit/search.py`.
+`packages/engine/src/localmotion/planning/memory_search/algorithms/pressurefit/search.py`.
 
 ---
 

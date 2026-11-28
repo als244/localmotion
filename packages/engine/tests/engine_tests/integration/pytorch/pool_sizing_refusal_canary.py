@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 from engine_tests.integration.pytorch.runtime_helpers import two_pool_topology
-from shadowspill.pytorch.frontend import PyTorchFrontend
-from shadowspill.runtime.bootstrap import RuntimeInstallError, install_runtime
+from localmotion.pytorch.frontend import PyTorchFrontend
+from localmotion.runtime.bootstrap import RuntimeInstallError, install_runtime
 
 MIB = 1 << 20
 

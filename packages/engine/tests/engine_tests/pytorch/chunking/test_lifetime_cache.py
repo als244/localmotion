@@ -12,10 +12,10 @@ from engine_tests.pytorch.chunking.test_regions import (
     RegionChunks,
     region_executable,
 )
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.torch_deprecations import copy_graph_module
-from shadowspill.pytorch.chunking import (
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
+from localmotion.pytorch.chunking import (
     AxisChunks,
     ChunkRegions,
     ExecutionLifetimes,
@@ -23,17 +23,17 @@ from shadowspill.pytorch.chunking import (
     LifetimeSelection,
     ReadonlyOperator,
 )
-from shadowspill.pytorch.chunking.lifetime_analysis import analyze_lifetimes
-from shadowspill.pytorch.chunking.lifetime_cache import (
+from localmotion.pytorch.chunking.lifetime_analysis import analyze_lifetimes
+from localmotion.pytorch.chunking.lifetime_cache import (
     current_analysis_cache,
     lifetime_analysis_scope,
 )
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.partition import IsolateOperations
 
 
 def test_hit_rebinds_nodes_and_renamed_storage_and_mutation_producers(monkeypatch):
-    import shadowspill.pytorch.chunking.lifetime_analysis as implementation
+    import localmotion.pytorch.chunking.lifetime_analysis as implementation
 
     x, destination = torch.randn(7, 12), torch.zeros(7)
 
@@ -220,12 +220,12 @@ def test_nested_tensor_arguments_do_not_reuse_unrepresented_aliases():
 def test_training_region_entry_reuses_analysis_across_actual_graph_pair_forms(
     monkeypatch,
 ):
-    from shadowspill.build.chunking import chunk_training
-    from shadowspill.build.training_capture import TrainingCapture
-    from shadowspill.pytorch.capture.objective import capture_training_objective
-    from shadowspill.pytorch.chunking import lifetimes
-    from shadowspill.pytorch.graph_pairs import partition_training_capture
-    from shadowspill.pytorch.guards import capture_input_signature
+    from localmotion.build.chunking import chunk_training
+    from localmotion.build.training_capture import TrainingCapture
+    from localmotion.pytorch.capture.objective import capture_training_objective
+    from localmotion.pytorch.chunking import lifetimes
+    from localmotion.pytorch.graph_pairs import partition_training_capture
+    from localmotion.pytorch.guards import capture_input_signature
 
     class Block(torch.nn.Module):
         def __init__(self):

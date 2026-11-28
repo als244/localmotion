@@ -1,29 +1,29 @@
 /* Preparing the problem, then searching it. */
 #include "internal.h"
 
-static ShadowSpillStatus prepare_problem(
-    const ShadowSpillIndexedProblem *source,
-    const ShadowSpillPressureFitOptions *options,
+static LocalMotionStatus prepare_problem(
+    const LocalMotionIndexedProblem *source,
+    const LocalMotionPressureFitOptions *options,
     PreparedProblem *prepared
 ) {
     memset(prepared, 0, sizeof(*prepared));
     prepared->error_device = UINT32_MAX;
     prepared->error_alias = UINT32_MAX;
     prepared->error_boundary = INT32_MIN;
-    const ShadowSpillSimulationProgram *program = source->context.simulation;
-    if (shadowspill_problem_allocate_prepared_buffers(program, prepared) != 0) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    const LocalMotionSimulationProgram *program = source->context.simulation;
+    if (localmotion_problem_allocate_prepared_buffers(program, prepared) != 0) {
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
-    if (shadowspill_problem_bind_residency(program->alias_count, program->initial_count,
+    if (localmotion_problem_bind_residency(program->alias_count, program->initial_count,
                        program->initial_aliases, program->initial_locations,
                        prepared->initial_location) != 0 ||
-        shadowspill_problem_bind_residency(program->alias_count, program->final_count,
+        localmotion_problem_bind_residency(program->alias_count, program->final_count,
                        program->final_aliases, program->final_locations,
                        prepared->final_location) != 0) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
-    ShadowSpillStatus status = shadowspill_problem_derive_task_facts(program, prepared);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    LocalMotionStatus status = localmotion_problem_derive_task_facts(program, prepared);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
     if (source->context.admission != NULL) {
@@ -31,29 +31,29 @@ static ShadowSpillStatus prepare_problem(
             source->context.admission->object_capacity_bytes == 0U ||
             source->context.admission->object_capacity_bytes >
                 source->context.admission->pool_capacity_bytes) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
         prepared->device_capacity_bytes[0] =
             source->context.admission->object_capacity_bytes;
     }
-    status = shadowspill_problem_finalize_alias_facts(program, prepared);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    status = localmotion_problem_finalize_alias_facts(program, prepared);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
-    status = shadowspill_problem_reserve_resident_slice(source, options, prepared);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    status = localmotion_problem_reserve_resident_slice(source, options, prepared);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
-    status = shadowspill_problem_finalize_boundary_capacities(program, prepared);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    status = localmotion_problem_finalize_boundary_capacities(program, prepared);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
-    status = shadowspill_problem_validate_required_floor(program, prepared);
-    if (status != SHADOWSPILL_STATUS_OK) {
+    status = localmotion_problem_validate_required_floor(program, prepared);
+    if (status != LOCALMOTION_STATUS_OK) {
         return status;
     }
-    prepared->residency = (ShadowSpillPressureFitResidencyProblem){
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    prepared->residency = (LocalMotionPressureFitResidencyProblem){
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .alias_count = program->alias_count,
         .boundary_count = program->task_count + 1U,
         .device_count = program->device_count,
@@ -81,11 +81,11 @@ static ShadowSpillStatus prepare_problem(
         .device_priority = source->device_priority,
     };
 
-    if (shadowspill_problem_build_anchor_seed(program, prepared) != 0) {
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    if (localmotion_problem_build_anchor_seed(program, prepared) != 0) {
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
-    prepared->problem = (ShadowSpillPressureFitProblem){
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    prepared->problem = (LocalMotionPressureFitProblem){
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .context = source->context,
         .residency = &prepared->residency,
         .seed = &prepared->seed,
@@ -93,33 +93,33 @@ static ShadowSpillStatus prepare_problem(
     };
     /* The same machine and names, over the resolved program this one plans. */
     prepared->problem.context.simulation = program;
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }
 
-ShadowSpillStatus shadowspill_pressurefit_search(
-    const ShadowSpillIndexedProblem *problems,
+LocalMotionStatus localmotion_pressurefit_search(
+    const LocalMotionIndexedProblem *problems,
     uint32_t problem_count,
-    const ShadowSpillPressureFitOptions *options,
-    ShadowSpillPressureFitResult *results
+    const LocalMotionPressureFitOptions *options,
+    LocalMotionPressureFitResult *results
 ) {
     if (problems == NULL || results == NULL || problem_count == 0U) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     for (uint32_t index = 0U; index < problem_count; ++index) {
         memset(&results[index], 0, sizeof(results[index]));
-        results[index].selected_candidate_index = SHADOWSPILL_PLANNER_NO_INDEX;
-        results[index].status = SHADOWSPILL_STATUS_INVALID_ARGUMENT;
-        if (!shadowspill_problem_program_problem_valid(&problems[index], options)) {
-            return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        results[index].selected_candidate_index = LOCALMOTION_PLANNER_NO_INDEX;
+        results[index].status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
+        if (!localmotion_problem_program_problem_valid(&problems[index], options)) {
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
     }
     PreparedProblem *prepared = calloc(problem_count, sizeof(*prepared));
-    ShadowSpillPressureFitProblem *derived =
+    LocalMotionPressureFitProblem *derived =
         calloc(problem_count, sizeof(*derived));
     if (prepared == NULL || derived == NULL) {
         free(prepared);
         free(derived);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
 
     /* Deriving the residency problems from their Programs, which the
@@ -132,29 +132,29 @@ ShadowSpillStatus shadowspill_pressurefit_search(
     if (evaluated == NULL) {
         free(prepared);
         free(derived);
-        return SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+        return LOCALMOTION_STATUS_INTERNAL_FAILURE;
     }
-    const uint64_t prepare_started = shadowspill_monotonic_ns();
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_OK;
-    ShadowSpillStatus first_refusal = SHADOWSPILL_STATUS_OK;
+    const uint64_t prepare_started = localmotion_monotonic_ns();
+    LocalMotionStatus status = LOCALMOTION_STATUS_OK;
+    LocalMotionStatus first_refusal = LOCALMOTION_STATUS_OK;
     uint32_t evaluated_count = 0U;
     for (uint32_t index = 0U; index < problem_count; ++index) {
-        ShadowSpillStatus prepared_status =
+        LocalMotionStatus prepared_status =
             prepare_problem(&problems[index], options, &prepared[index]);
-        if (prepared_status == SHADOWSPILL_STATUS_OK) {
+        if (prepared_status == LOCALMOTION_STATUS_OK) {
             derived[evaluated_count] = prepared[index].problem;
             evaluated[evaluated_count] = index;
             ++evaluated_count;
         } else {
             results[index].status = prepared_status;
-            if (first_refusal == SHADOWSPILL_STATUS_OK) {
+            if (first_refusal == LOCALMOTION_STATUS_OK) {
                 first_refusal = prepared_status;
             }
         }
     }
-    const uint64_t prepare_ns = shadowspill_monotonic_ns() - prepare_started;
+    const uint64_t prepare_ns = localmotion_monotonic_ns() - prepare_started;
     if (evaluated_count == problem_count) {
-        status = shadowspill_pressurefit_evaluate_resolved(
+        status = localmotion_pressurefit_evaluate_resolved(
             derived, problem_count, options, results
         );
     } else if (evaluated_count > 0U) {
@@ -162,12 +162,12 @@ ShadowSpillStatus shadowspill_pressurefit_search(
          * prepared ones are evaluated in a compact batch and each result is
          * put back where its Program is; a result owns its buffers, and the
          * copy takes them with it. */
-        ShadowSpillPressureFitResult *compact =
+        LocalMotionPressureFitResult *compact =
             calloc(evaluated_count, sizeof(*compact));
         if (compact == NULL) {
-            status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+            status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
         } else {
-            status = shadowspill_pressurefit_evaluate_resolved(
+            status = localmotion_pressurefit_evaluate_resolved(
                 derived, evaluated_count, options, compact
             );
             for (uint32_t slot = 0U; slot < evaluated_count; ++slot) {
@@ -193,14 +193,14 @@ ShadowSpillStatus shadowspill_pressurefit_search(
         prepared[index].resident_slice_bytes = NULL;
         prepared[index].evict_eligible = NULL;
     }
-    const uint64_t teardown_started = shadowspill_monotonic_ns();
+    const uint64_t teardown_started = localmotion_monotonic_ns();
     for (uint32_t index = 0U; index < problem_count; ++index) {
-        shadowspill_problem_prepared_problem_destroy(&prepared[index]);
+        localmotion_problem_prepared_problem_destroy(&prepared[index]);
     }
     free(evaluated);
     free(prepared);
     free(derived);
-    const uint64_t teardown_ns = shadowspill_monotonic_ns() - teardown_started;
+    const uint64_t teardown_ns = localmotion_monotonic_ns() - teardown_started;
 
     /* Both spans sit outside the evaluation's own, so they extend the total
      * as well as their own sections, and the identity still holds. Preparing
@@ -214,25 +214,25 @@ ShadowSpillStatus shadowspill_pressurefit_search(
     return status;
 }
 
-ShadowSpillStatus shadowspill_pressurefit_preflight(
-    const ShadowSpillIndexedProblem *problem,
-    ShadowSpillPressureFitPreflightResult *result
+LocalMotionStatus localmotion_pressurefit_preflight(
+    const LocalMotionIndexedProblem *problem,
+    LocalMotionPressureFitPreflightResult *result
 ) {
     if (result == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     memset(result, 0, sizeof(*result));
-    result->status = SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+    result->status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
     result->error_device = UINT32_MAX;
     result->error_alias = UINT32_MAX;
     result->error_boundary = INT32_MIN;
-    const ShadowSpillPressureFitOptions options = {0};
-    if (!shadowspill_problem_program_problem_valid(problem, &options)) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+    const LocalMotionPressureFitOptions options = {0};
+    if (!localmotion_problem_program_problem_valid(problem, &options)) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
 
     PreparedProblem prepared = {0};
-    ShadowSpillStatus status = prepare_problem(problem, &options, &prepared);
+    LocalMotionStatus status = prepare_problem(problem, &options, &prepared);
     result->status = status;
     result->failure_kind = prepared.failure_kind;
     result->error_device = prepared.error_device;
@@ -240,6 +240,6 @@ ShadowSpillStatus shadowspill_pressurefit_preflight(
     result->error_boundary = prepared.error_boundary;
     result->required_bytes = prepared.failure_required_bytes;
     result->capacity_bytes = prepared.failure_capacity_bytes;
-    shadowspill_problem_prepared_problem_destroy(&prepared);
+    localmotion_problem_prepared_problem_destroy(&prepared);
     return status;
 }

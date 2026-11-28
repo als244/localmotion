@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 import torch
 
-from shadowspill.training.components import load_registry
-from shadowspill_client import LoRA
-from shadowspill_workloads.initialization.decoder import Initialize
+from localmotion.training.components import load_registry
+from localmotion_client import LoRA
+from localmotion_workloads.initialization.decoder import Initialize
 from workload_tests.components.test_moe_components import settings
 from workload_tests.initialization.test_pretrained_initialization import (
     checkpoint,
@@ -34,7 +34,7 @@ def prepare(root, pieces, family="qwen35moe"):
         lora=LoRA(2) if lora else None,
         config={"architecture": architecture, **({"lora_seed": 45} if lora else {})},
     )
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     base = registry.resolve_model(
         requested.name,
         settings=replace(requested, lora=None, config={"architecture": architecture}),

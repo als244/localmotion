@@ -6,10 +6,10 @@ import pytest
 import torch
 
 from engine_tests.execution.test_initialization import storage
-from shadowspill.execution.controls import Controls
-from shadowspill.execution.resources import plan_inventory
-from shadowspill.execution.tensors import tensor_descriptors, visit_tensors
-from shadowspill.execution.views import StorageViews
+from localmotion.execution.controls import Controls
+from localmotion.execution.resources import plan_inventory
+from localmotion.execution.tensors import tensor_descriptors, visit_tensors
+from localmotion.execution.views import StorageViews
 
 
 def control_storage():

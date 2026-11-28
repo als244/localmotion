@@ -1,4 +1,4 @@
-"""Command-line interface for resumable ShadowSpillProgram corpus collection."""
+"""Command-line interface for resumable LocalMotionProgram corpus collection."""
 
 from __future__ import annotations
 
@@ -136,7 +136,7 @@ def _select_requests(
         or any(fnmatch.fnmatchcase(request.case_id, pattern) for pattern in patterns)
     )
     if patterns and not selected:
-        raise ValueError("--case patterns selected no ShadowSpillProgram requests")
+        raise ValueError("--case patterns selected no LocalMotionProgram requests")
     if start_at is not None:
         indices = tuple(
             index
@@ -151,7 +151,7 @@ def _select_requests(
             raise ValueError("--limit must be positive")
         selected = selected[:limit]
     if not selected:
-        raise ValueError("no ShadowSpillProgram requests remain after filtering")
+        raise ValueError("no LocalMotionProgram requests remain after filtering")
     return selected
 
 

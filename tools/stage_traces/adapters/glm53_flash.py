@@ -6,11 +6,11 @@ import hashlib
 
 import torch
 
-from shadowspill_workloads.models.glm53_flash.checkpoint import GLMCheckpoint
-from shadowspill_workloads.models.glm53_flash.config import Config
-from shadowspill_workloads.models.glm53_flash.implementations.mlops import Model
-from shadowspill_workloads.models.shared.glm.checkpoint import physical_state
-from shadowspill_workloads.models.shared.glm.initialization.roles import (
+from localmotion_workloads.models.glm53_flash.checkpoint import GLMCheckpoint
+from localmotion_workloads.models.glm53_flash.config import Config
+from localmotion_workloads.models.glm53_flash.implementations.mlops import Model
+from localmotion_workloads.models.shared.glm.checkpoint import physical_state
+from localmotion_workloads.models.shared.glm.initialization.roles import (
     physical_state_roles,
 )
 from tools.stage_traces.api import TraceWorkload
@@ -61,7 +61,7 @@ def workload(
         )
         initializers[name] = {
             "callable": (
-                "shadowspill_workloads.models.shared.glm.initialization.roles"
+                "localmotion_workloads.models.shared.glm.initialization.roles"
                 ":fill_random_tensor"
             ),
             "kwargs": {

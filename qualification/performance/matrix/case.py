@@ -55,7 +55,7 @@ def run_cell(
         ),
     )
     with compiler_cache(
-        empty=arguments.empty_caches, prefix=f"shadowspill-{manifest.identity}-"
+        empty=arguments.empty_caches, prefix=f"localmotion-{manifest.identity}-"
     ) as environment:
         return_code = console.stream(
             command, cell_log_path=log, prefix=prefix, environment=environment

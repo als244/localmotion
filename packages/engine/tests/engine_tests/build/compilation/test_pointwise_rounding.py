@@ -8,13 +8,13 @@ from torch._inductor import config, metrics
 from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.build.compilation import compile_task
-from shadowspill.build.compilation.pointwise import native_pointwise_rounding
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.serialized_graph import SerializedFxGraph
-from shadowspill.pytorch.capture.storage import capture_task_storage_contract
-from shadowspill.pytorch.executable import restore_executable
-from shadowspill.task.manifest import validate_value_contract
+from localmotion.build.compilation import compile_task
+from localmotion.build.compilation.pointwise import native_pointwise_rounding
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.serialized_graph import SerializedFxGraph
+from localmotion.pytorch.capture.storage import capture_task_storage_contract
+from localmotion.pytorch.executable import restore_executable
+from localmotion.task.manifest import validate_value_contract
 
 
 def _derivative(gradient, output):

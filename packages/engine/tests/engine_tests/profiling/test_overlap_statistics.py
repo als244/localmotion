@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.profiling.overlap_statistics import (
+from localmotion.profiling.overlap_statistics import (
     PairObservation,
     paired_progress,
     probe_trials,

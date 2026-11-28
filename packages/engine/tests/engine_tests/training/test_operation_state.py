@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.training.session.state import OperationState
+from localmotion.training.session.state import OperationState
 
 
 def test_completion_projection_is_the_same_boundary_without_committing_it():

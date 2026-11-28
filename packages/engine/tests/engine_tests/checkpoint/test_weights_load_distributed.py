@@ -12,9 +12,9 @@ import torch.multiprocessing as mp
 from engine_tests.checkpoint.test_weights import manifest
 from engine_tests.checkpoint.test_weights_conversion import flat_states
 from engine_tests.checkpoint.test_weights_load import HostExecutor
-from shadowspill.checkpoint import write_weights
-from shadowspill.checkpoint.weights_load import load_weights
-from shadowspill.communication.binding.groups import GroupBindings
+from localmotion.checkpoint import write_weights
+from localmotion.checkpoint.weights_load import load_weights
+from localmotion.communication.binding.groups import GroupBindings
 
 
 def _worker(launcher_rank, root):
@@ -54,7 +54,7 @@ def _worker(launcher_rank, root):
                         )
 
                 executor.initialize(fill, chunk_bytes=17, restore=True)
-                path = root / f"{elements}-{weights}-{rank}.ssp"
+                path = root / f"{elements}-{weights}-{rank}.lmp"
                 with path.open("wb") as stream:
                     write_weights(executor, stream, chunk_bytes=17, weights=weights)
                 info = manifest(path)

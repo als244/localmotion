@@ -26,10 +26,10 @@
  * -1 when the registry could not grow. Takes the registry's own lock, which is
  * never held while any other runtime lock is taken.
  */
-int shadowspill_plan_registry_claim(
-    ShadowSpillRuntime *runtime,
+int localmotion_plan_registry_claim(
+    LocalMotionRuntime *runtime,
     uint64_t plan_id,
-    ShadowSpillPlan *plan
+    LocalMotionPlan *plan
 ) {
     if (plan_id == 0U || !runtime->plans_by_id.lock_initialized) {
         return 1;
@@ -40,7 +40,7 @@ int shadowspill_plan_registry_claim(
         /* Ids count up from one, so the highest id is the capacity needed.
          * Grown in blocks so plan creation does not reallocate every time. */
         const uint64_t grown = (plan_id + 63U) & ~UINT64_C(63);
-        ShadowSpillPlanSlot *slots = realloc(
+        LocalMotionPlanSlot *slots = realloc(
             runtime->plans_by_id.slots, (size_t)grown * sizeof(*slots)
         );
         if (slots == NULL) {
@@ -56,7 +56,7 @@ int shadowspill_plan_registry_claim(
         }
     }
     if (result == 0) {
-        ShadowSpillPlanSlot *slot = &runtime->plans_by_id.slots[plan_id - 1U];
+        LocalMotionPlanSlot *slot = &runtime->plans_by_id.slots[plan_id - 1U];
         if (slot->claimed != 0U) {
             result = 1;
         } else {
@@ -73,24 +73,24 @@ int shadowspill_plan_registry_claim(
  * may clear it: a creation refused for a duplicate id is torn down holding that
  * id, and must not take the slot from the plan that owns it.
  */
-void shadowspill_plan_registry_release(
-    ShadowSpillRuntime *runtime,
+void localmotion_plan_registry_release(
+    LocalMotionRuntime *runtime,
     uint64_t plan_id,
-    const ShadowSpillPlan *plan
+    const LocalMotionPlan *plan
 ) {
     if (runtime == NULL || !runtime->plans_by_id.lock_initialized ||
         plan_id == 0U || plan_id > runtime->plans_by_id.capacity) {
         return;
     }
     pthread_mutex_lock(&runtime->plans_by_id.lock);
-    ShadowSpillPlanSlot *slot = &runtime->plans_by_id.slots[plan_id - 1U];
+    LocalMotionPlanSlot *slot = &runtime->plans_by_id.slots[plan_id - 1U];
     if (slot->plan == plan) {
         slot->plan = NULL;
     }
     pthread_mutex_unlock(&runtime->plans_by_id.lock);
 }
 
-int shadowspill_plan_registry_initialize(ShadowSpillRuntime *runtime) {
+int localmotion_plan_registry_initialize(LocalMotionRuntime *runtime) {
     if (pthread_mutex_init(&runtime->plans_by_id.lock, NULL) != 0) {
         return -1;
     }
@@ -98,7 +98,7 @@ int shadowspill_plan_registry_initialize(ShadowSpillRuntime *runtime) {
     return 0;
 }
 
-void shadowspill_plan_registry_destroy(ShadowSpillRuntime *runtime) {
+void localmotion_plan_registry_destroy(LocalMotionRuntime *runtime) {
     free(runtime->plans_by_id.slots);
     runtime->plans_by_id.slots = NULL;
     runtime->plans_by_id.capacity = 0U;
@@ -108,8 +108,8 @@ void shadowspill_plan_registry_destroy(ShadowSpillRuntime *runtime) {
     }
 }
 
-ShadowSpillPlan *shadowspill_runtime_plan(
-    ShadowSpillRuntime *runtime,
+LocalMotionPlan *localmotion_runtime_plan(
+    LocalMotionRuntime *runtime,
     uint64_t plan_id
 ) {
     if (runtime == NULL || !runtime->plans_by_id.lock_initialized ||
@@ -117,35 +117,35 @@ ShadowSpillPlan *shadowspill_runtime_plan(
         return NULL;
     }
     pthread_mutex_lock(&runtime->plans_by_id.lock);
-    ShadowSpillPlan *plan = runtime->plans_by_id.slots[plan_id - 1U].plan;
+    LocalMotionPlan *plan = runtime->plans_by_id.slots[plan_id - 1U].plan;
     pthread_mutex_unlock(&runtime->plans_by_id.lock);
     return plan;
 }
 
-ShadowSpillStatus shadowspill_runtime_plan_state(
-    ShadowSpillRuntime *runtime,
+LocalMotionStatus localmotion_runtime_plan_state(
+    LocalMotionRuntime *runtime,
     uint64_t plan_id,
-    ShadowSpillPlanState *state
+    LocalMotionPlanState *state
 ) {
     if (runtime == NULL || state == NULL || plan_id == 0U ||
         !runtime->plans_by_id.lock_initialized) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->plans_by_id.lock);
-    const ShadowSpillPlanSlot slot = plan_id <= runtime->plans_by_id.capacity
+    const LocalMotionPlanSlot slot = plan_id <= runtime->plans_by_id.capacity
         ? runtime->plans_by_id.slots[plan_id - 1U]
-        : (ShadowSpillPlanSlot){NULL, 0U};
+        : (LocalMotionPlanSlot){NULL, 0U};
     pthread_mutex_unlock(&runtime->plans_by_id.lock);
     if (slot.claimed == 0U) {
-        *state = SHADOWSPILL_PLAN_STATE_UNKNOWN;
+        *state = LOCALMOTION_PLAN_STATE_UNKNOWN;
     } else if (slot.plan == NULL) {
-        *state = SHADOWSPILL_PLAN_STATE_DESTROYED;
+        *state = LOCALMOTION_PLAN_STATE_DESTROYED;
     } else if (atomic_load_explicit(
                    &slot.plan->closing, memory_order_acquire
                ) != 0U) {
-        *state = SHADOWSPILL_PLAN_STATE_CLOSED;
+        *state = LOCALMOTION_PLAN_STATE_CLOSED;
     } else {
-        *state = SHADOWSPILL_PLAN_STATE_LIVE;
+        *state = LOCALMOTION_PLAN_STATE_LIVE;
     }
-    return SHADOWSPILL_STATUS_OK;
+    return LOCALMOTION_STATUS_OK;
 }

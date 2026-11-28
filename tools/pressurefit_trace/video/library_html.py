@@ -27,7 +27,7 @@ def shell(title, content, root, directory, *, subtitle=""):
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title><link rel="stylesheet" href="{css}"></head>
-<body><header class="masthead"><a href="{home}">ShadowSpill <span>Video library</span></a>
+<body><header class="masthead"><a href="{home}">LocalMotion <span>Video library</span></a>
 <nav>{guide_link}<a href="{href(root / "README.md", directory)}">README</a>
 <a href="{href(root / "results.csv", directory)}">CSV</a>
 <a href="{href(root / "results.json", directory)}">JSON</a></nav></header>

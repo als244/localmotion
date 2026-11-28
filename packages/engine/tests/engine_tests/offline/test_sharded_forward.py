@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import (
+from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     Parallelism,
@@ -12,8 +12,8 @@ from shadowspill import (
     apply_profiles,
     plan_program,
 )
-from shadowspill.reporting.rows import transfer_rows
-from shadowspill.simulator import TransferDirection
+from localmotion.reporting.rows import transfer_rows
+from localmotion.simulator import TransferDirection
 
 from ._example import options, profiles, program
 
@@ -101,8 +101,8 @@ def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path)
     assert result.summary["spill_peak_bytes"] == 16
     assert result.summary["simulation_only"]
     assert "estimated communicator overhead" in result.simulation_only_reasons
-    result.save(tmp_path / "sharded.ssp")
-    loaded = Plan.load(tmp_path / "sharded.ssp")
+    result.save(tmp_path / "sharded.lmp")
+    loaded = Plan.load(tmp_path / "sharded.lmp")
     assert loaded.program.parallelism == result.program.parallelism
     assert loaded.timeline == result.timeline
 

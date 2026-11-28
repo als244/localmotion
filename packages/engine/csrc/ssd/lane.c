@@ -6,10 +6,10 @@
 
 void ssd_lane_fail(SSDLane *lane) {
     if (atomic_exchange_explicit(&lane->failed, 1, memory_order_acq_rel)) return;
-    shadowspill_lane_counted(&lane->base.failures, 1U);
+    localmotion_lane_counted(&lane->base.failures, 1U);
     if (lane->base.runtime != NULL)
-        shadowspill_lane_latch_failure(lane->base.runtime,
-            SHADOWSPILL_STATUS_BACKEND_FAILURE, SHADOWSPILL_FAILURE_REASON_TRANSFER_REJECTED);
+        localmotion_lane_latch_failure(lane->base.runtime,
+            LOCALMOTION_STATUS_BACKEND_FAILURE, LOCALMOTION_FAILURE_REASON_TRANSFER_REJECTED);
     pthread_mutex_lock(&lane->lock);
     /* Release stream waits only after recording the failure. A failed transfer
        must fail the step, rather than hang its teardown behind an I/O word. */
@@ -19,8 +19,8 @@ void ssd_lane_fail(SSDLane *lane) {
     pthread_mutex_unlock(&lane->lock);
 }
 
-static int lane_wait(ShadowSpillLane *base, ShadowSpillBackendEvent event) {
-    shadowspill_lane_counted(&base->waits, 1U);
+static int lane_wait(LocalMotionLane *base, LocalMotionBackendEvent event) {
+    localmotion_lane_counted(&base->waits, 1U);
     SSDLane *lane = (SSDLane *)base;
     if (!lane->writing && base->backend->wait_event(base->backend->state,
             lane->readiness_stream, event) != 0) {
@@ -34,14 +34,14 @@ static int lane_wait(ShadowSpillLane *base, ShadowSpillBackendEvent event) {
     return 0;
 }
 
-static int in_range(ShadowSpillLaneRange range, const void *pointer, uint64_t bytes) {
+static int in_range(LocalMotionLaneRange range, const void *pointer, uint64_t bytes) {
     const uintptr_t start = (uintptr_t)range.address, at = (uintptr_t)pointer;
     return at >= start && at - start <= range.bytes && bytes <= range.bytes - (at - start);
 }
 
 static int enqueue(SSDLane *lane, const SSDWork *work) {
-    const ShadowSpillBackend *backend = lane->base.backend;
-    const ShadowSpillBackendStream stream = lane->base.stream;
+    const LocalMotionBackend *backend = lane->base.backend;
+    const LocalMotionBackendStream stream = lane->base.stream;
     if (backend->write_value(backend->state,
                             lane->writing ? stream : lane->readiness_stream,
                             lane->signals, SSD_GATE, work->sequence) != 0) return -1;
@@ -68,14 +68,14 @@ static int enqueue(SSDLane *lane, const SSDWork *work) {
     return 0;
 }
 
-static int lane_copy(ShadowSpillLane *base, void *destination, const void *source,
+static int lane_copy(LocalMotionLane *base, void *destination, const void *source,
                      uint64_t bytes, uint64_t *handle) {
     SSDLane *lane = (SSDLane *)base;
     if (handle == NULL || !in_range(base->from_range, source, bytes) ||
         !in_range(base->to_range, destination, bytes)) return -1;
     *handle = 0U;
     SSDTrace *trace = NULL;
-    if (base->runtime != NULL && shadowspill_lane_trace_active(base->runtime)) {
+    if (base->runtime != NULL && localmotion_lane_trace_active(base->runtime)) {
         trace = calloc(1U, sizeof(*trace));
         if (trace == NULL) return -1;
         trace->issued = ssd_now();
@@ -111,8 +111,8 @@ static int lane_copy(ShadowSpillLane *base, void *destination, const void *sourc
     ++lane->accepted;
     pthread_cond_signal(&lane->changed);
     pthread_mutex_unlock(&lane->lock);
-    shadowspill_lane_counted(&base->copies, 1U);
-    shadowspill_lane_counted(&base->bytes, bytes);
+    localmotion_lane_counted(&base->copies, 1U);
+    localmotion_lane_counted(&base->bytes, bytes);
     /* Publish before enqueuing: the device may fill its command queue while
        waiting for this thread's I/O completion words. */
     if (enqueue(lane, &work) != 0) {
@@ -122,9 +122,9 @@ static int lane_copy(ShadowSpillLane *base, void *destination, const void *sourc
     return 0;
 }
 
-static int lane_join(ShadowSpillLane *base) {
+static int lane_join(LocalMotionLane *base) {
     SSDLane *lane = (SSDLane *)base;
-    const ShadowSpillBackend *backend = base->backend;
+    const LocalMotionBackend *backend = base->backend;
     if (backend->wait_value(backend->state, base->stream, lane->signals,
                            SSD_DONE, lane->accepted) != 0) {
         ssd_lane_fail(lane);
@@ -133,10 +133,10 @@ static int lane_join(ShadowSpillLane *base) {
     return 0;
 }
 
-static int lane_signal(ShadowSpillLane *base, uint64_t handle,
-                       ShadowSpillBackendEvent event) {
+static int lane_signal(LocalMotionLane *base, uint64_t handle,
+                       LocalMotionBackendEvent event) {
     (void)handle;
-    shadowspill_lane_counted(&base->signals, 1U);
+    localmotion_lane_counted(&base->signals, 1U);
     if (lane_join(base) != 0 || base->backend->record_event(
             base->backend->state, event, base->stream) != 0) {
         ssd_lane_fail((SSDLane *)base);
@@ -145,7 +145,7 @@ static int lane_signal(ShadowSpillLane *base, uint64_t handle,
     return 0;
 }
 
-static int lane_synchronize(ShadowSpillLane *base) {
+static int lane_synchronize(LocalMotionLane *base) {
     SSDLane *lane = (SSDLane *)base;
     pthread_mutex_lock(&lane->lock);
     while (lane->retired < lane->accepted &&
@@ -156,8 +156,8 @@ static int lane_synchronize(ShadowSpillLane *base) {
     return status == 0 && !atomic_load_explicit(&lane->failed, memory_order_acquire) ? 0 : -1;
 }
 
-static int lane_transfer(ShadowSpillLane *base, uint64_t handle,
-                         ShadowSpillLaneTransfer *result) {
+static int lane_transfer(LocalMotionLane *base, uint64_t handle,
+                         LocalMotionLaneTransfer *result) {
     SSDLane *lane = (SSDLane *)base;
     SSDTrace *trace = (SSDTrace *)(uintptr_t)handle;
     if (trace == NULL || result == NULL) return -1;
@@ -171,17 +171,17 @@ static int lane_transfer(ShadowSpillLane *base, uint64_t handle,
     *link = trace->next;
     pthread_mutex_unlock(&lane->lock);
     (void)ssd_word(lane, SSD_DONE);
-    *result = (ShadowSpillLaneTransfer){
-        .issued_at_nanoseconds = shadowspill_lane_origin_instant(base->runtime, trace->issued),
-        .started_at_nanoseconds = shadowspill_lane_origin_instant(base->runtime, trace->started),
-        .finished_at_nanoseconds = shadowspill_lane_origin_instant(base->runtime, trace->finished),
+    *result = (LocalMotionLaneTransfer){
+        .issued_at_nanoseconds = localmotion_lane_origin_instant(base->runtime, trace->issued),
+        .started_at_nanoseconds = localmotion_lane_origin_instant(base->runtime, trace->started),
+        .finished_at_nanoseconds = localmotion_lane_origin_instant(base->runtime, trace->finished),
         .bytes = trace->bytes, .chunks = trace->chunks,
     };
     free(trace);
     return 0;
 }
 
-static void lane_destroy(ShadowSpillLane *base) {
+static void lane_destroy(LocalMotionLane *base) {
     SSDLane *lane = (SSDLane *)base;
     if (lane->thread_started) {
         /* Normal close has already drained the route. Abandon must also be
@@ -197,7 +197,7 @@ static void lane_destroy(ShadowSpillLane *base) {
         ssd_report(lane, SSD_IO, lane->chunks);
         ssd_report(lane, SSD_DONE, lane->accepted);
     }
-    const ShadowSpillBackend *backend = base->backend;
+    const LocalMotionBackend *backend = base->backend;
     if (lane->readiness_created)
         (void)backend->destroy_stream(backend->state, lane->readiness_stream);
     if (lane->signals != 0U) (void)backend->free_signals(backend->state, lane->signals);
@@ -216,13 +216,13 @@ static void lane_destroy(ShadowSpillLane *base) {
     free(lane);
 }
 
-static int lane_create(const ShadowSpillLane *base, void *configuration,
-                       ShadowSpillLane **result) {
+static int lane_create(const LocalMotionLane *base, void *configuration,
+                       LocalMotionLane **result) {
     (void)configuration;
     SSDLane *lane = calloc(1U, sizeof(*lane));
     if (lane == NULL) return -1;
     lane->base = *base;
-    lane->writing = base->to_kind == SHADOWSPILL_SSD_POOL_KIND;
+    lane->writing = base->to_kind == LOCALMOTION_SSD_POOL_KIND;
     lane->region = ssd_region_find(lane->writing ? base->to_range.address : base->from_range.address);
     if (lane->region == NULL || pthread_mutex_init(&lane->lock, NULL) != 0) {
         free(lane);
@@ -244,7 +244,7 @@ static int lane_create(const ShadowSpillLane *base, void *configuration,
     if (posix_memalign(&lane->ring, (size_t)region->alignment, (size_t)lane->ring_bytes) != 0 ||
         posix_memalign(&lane->edges, (size_t)region->alignment, (size_t)region->alignment) != 0)
         goto fail;
-    const ShadowSpillBackend *backend = base->backend;
+    const LocalMotionBackend *backend = base->backend;
     if (backend->register_host_memory(backend->state, lane->ring, lane->ring_bytes) != 0)
         goto fail;
     lane->registered = 1;
@@ -264,14 +264,14 @@ fail:
     return -1;
 }
 
-static const ShadowSpillLaneOperations operations = {
+static const LocalMotionLaneOperations operations = {
     .wait = lane_wait, .copy = lane_copy, .join = lane_join, .signal = lane_signal,
     .synchronize = lane_synchronize, .transfer = lane_transfer, .destroy = lane_destroy,
 };
 
-const ShadowSpillLaneDescription shadowspill_ssd_lanes[2] = {
-    {.from_kind = SHADOWSPILL_SSD_POOL_KIND, .to_kind = 0U,
+const LocalMotionLaneDescription localmotion_ssd_lanes[2] = {
+    {.from_kind = LOCALMOTION_SSD_POOL_KIND, .to_kind = 0U,
      .operations = &operations, .create = lane_create},
-    {.from_kind = 0U, .to_kind = SHADOWSPILL_SSD_POOL_KIND,
+    {.from_kind = 0U, .to_kind = LOCALMOTION_SSD_POOL_KIND,
      .operations = &operations, .create = lane_create},
 };

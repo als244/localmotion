@@ -1,14 +1,14 @@
 import pytest
 
-from shadowspill.runtime.failures import generic_runtime_error, read_allocator_failure
-from shadowspill.status import Status
+from localmotion.runtime.failures import generic_runtime_error, read_allocator_failure
+from localmotion.status import Status
 
 
 class _EvictionFailure:
     def __init__(self, pool_id):
         self.pool_id = pool_id
 
-    def shadowspill_pytorch_allocator_failure(self, pointer):
+    def localmotion_pytorch_allocator_failure(self, pointer):
         failure = pointer._obj
         failure.device_ordinal = 0
         failure.runtime.pool_id = self.pool_id

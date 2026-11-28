@@ -22,7 +22,7 @@ def build(directory, case):
         policies,
     )
     from engine_tests.execution.narrow_regions.fixture import model_for
-    from shadowspill import build_forward_backward, build_step
+    from localmotion import build_forward_backward, build_step
 
     reference = torch.load(directory / "reference.pt", weights_only=True)
     model = model_for(case, device="meta")
@@ -80,7 +80,7 @@ def build(directory, case):
     selector = options["chunking"].lifetimes.select
     assert selector.calls > 0
     selector.building = False
-    program.save(directory / "program.ssp")
+    program.save(directory / "program.lmp")
     write(
         directory,
         "built.json",
@@ -103,14 +103,14 @@ def build(directory, case):
 
 
 def profile(directory, case):
-    from shadowspill import Program, apply_profiles, measure_program
+    from localmotion import Program, apply_profiles, measure_program
 
-    program = Program.load(directory / "program.ssp")
+    program = Program.load(directory / "program.lmp")
     profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(directory / "profiles.ssp")
+    profiles.save(directory / "profiles.lmp")
     measured = apply_profiles(program, profiles)
     assert not measured.estimated_memory
-    measured.save(directory / "profiled.ssp")
+    measured.save(directory / "profiled.lmp")
 
 
 def communicate(directory, case):
@@ -118,13 +118,13 @@ def communicate(directory, case):
 
     import torch.distributed as dist
 
-    from shadowspill import Program, measure_communication
-    from shadowspill.memory import pinned_host
+    from localmotion import Program, measure_communication
+    from localmotion.memory import pinned_host
 
     dist.init_process_group("gloo", timeout=timedelta(seconds=75))
     try:
         info = measure_communication(
-            program=Program.load(directory / "program.ssp"),
+            program=Program.load(directory / "program.lmp"),
             device="cuda:0",
             rank_map={0: 1, 1: 0},
             sizes_bytes=(1024, 1 << 20, 8 << 20),
@@ -133,7 +133,7 @@ def communicate(directory, case):
             spill=pinned_host(capacity=64 << 20),
         )
         if dist.get_rank() == 0:
-            info.save(directory / "communication.ssp")
+            info.save(directory / "communication.lmp")
     finally:
         dist.destroy_process_group()
 
@@ -156,21 +156,21 @@ def execute(directory, case, *, resume=False):
 
     from engine_tests.execution._cold import forbid_preparation, forbidden
     from engine_tests.execution.narrow_regions.state import export, same_pieces
+    from localmotion import Executor, Plan, load_checkpoint, save_checkpoint
+    from localmotion.memory import pinned_host
+    from localmotion.runtime.occupancy import live_allocations
     from qualification.runtime_evidence import (
         adapter_statistics,
         check_physical_budget,
         statistics_dict,
     )
-    from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint
-    from shadowspill.memory import pinned_host
-    from shadowspill.runtime.occupancy import live_allocations
 
-    selected = Plan.load(directory / "plan.ssp")
+    selected = Plan.load(directory / "plan.lmp")
     assert not selected.simulation_only_reasons
     forbid_preparation(
         "engine_tests.execution.narrow_regions.fixture",
         "engine_tests.execution._distributed_regions",
-        "shadowspill.communication.measure",
+        "localmotion.communication.measure",
     )
     torch.compile = forbidden
     triton.runtime.jit.JITFunction._do_compile = forbidden
@@ -190,7 +190,7 @@ def execute(directory, case, *, resume=False):
             rank_map={0: 1, 1: 0},
             reject_overbudget=True,
         )
-        checkpoint = directory / f"checkpoint-rank-{logical}.ssp"
+        checkpoint = directory / f"checkpoint-rank-{logical}.lmp"
 
         def fill(request, chunk):
             values = reference["initial"][request.name].reshape(-1)
@@ -287,18 +287,18 @@ def inspect(directory, case):
     import torch
 
     from engine_tests.execution.narrow_regions.state import merge, same_pieces
+    from localmotion import Plan
     from qualification.numerical.metrics import tensor_metrics
     from qualification.numerical.tolerances import (
         LOSS_ABSOLUTE_TOLERANCE,
         LOSS_RELATIVE_TOLERANCE,
         meets_tensor_tolerance,
     )
-    from shadowspill import Plan
 
     assert os.environ.get("CUDA_VISIBLE_DEVICES") == ""
     reference = torch.load(directory / "reference.pt", weights_only=True)
     assert reference["reference_contract"] == "ordinary_normal_compiled_cuda"
-    selected = Plan.load(directory / "plan.ssp")
+    selected = Plan.load(directory / "plan.lmp")
     assert not selected.simulation_only_reasons
     assert (selected._accumulation_plan is not None) == (
         case["kind"] == "forward_backward"

@@ -10,16 +10,16 @@ from engine_tests.planning.memory_search._examples import (
     exact_capacity_program,
     exact_capacity_residency,
 )
+from localmotion.planning.memory_search import GenericPlanningOptions, ProgramPlanResult
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
+    PressureFitOptions,
+)
+from localmotion.schema import artifact_schema
 from qualification.plan_record import (
     plan_record,
     write_plan_record,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, ProgramPlanResult
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
-    PressureFitOptions,
-)
-from shadowspill.schema import artifact_schema
 from tests.qualification.reference.admission.test_admission import _causal_facts
 from tests.qualification.reference.simulator.test_admission_accounting import (
     _config as causal_config,

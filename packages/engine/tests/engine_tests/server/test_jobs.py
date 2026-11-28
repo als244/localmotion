@@ -12,14 +12,14 @@ import pytest
 
 from engine_tests.server.test_live import configured as live_run
 from engine_tests.server.test_storage import CONFIG, IDENTITY, PLANS, storage
-from shadowspill.server.authentication import BearerTokens
-from shadowspill.server.http import HTTP_SCRATCH_BYTES, HTTPService
-from shadowspill.server.jobs import RunJobs
-from shadowspill.server.records.requests import RunIdentity
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.requests import OperationRequest, RequestIdentity
-from shadowspill_client.protocol.service import ServiceError
-from shadowspill_client.transport.http import HTTPTransport
+from localmotion.server.authentication import BearerTokens
+from localmotion.server.http import HTTP_SCRATCH_BYTES, HTTPService
+from localmotion.server.jobs import RunJobs
+from localmotion.server.records.requests import RunIdentity
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
+from localmotion_client.protocol.service import ServiceError
+from localmotion_client.transport.http import HTTPTransport
 
 
 def until(predicate):

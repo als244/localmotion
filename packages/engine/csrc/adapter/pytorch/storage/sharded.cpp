@@ -19,7 +19,7 @@
 namespace {
 
 struct ShardedTransfer {
-  ShadowSpillObjectTransfer description{};
+  LocalMotionObjectTransfer description{};
   std::atomic<uint64_t> references{1};
   c10::intrusive_ptr<c10d::ProcessGroup> group;
   c10::intrusive_ptr<c10d::ProcessGroup> replicas;
@@ -43,10 +43,10 @@ void release_transfer(void* context) {
 }
 
 int enqueue_transfer(
-    void* context, const ShadowSpillBackend* backend,
-    ShadowSpillBackendStream stream, uint8_t fetch,
+    void* context, const LocalMotionBackend* backend,
+    LocalMotionBackendStream stream, uint8_t fetch,
     void* destination, const void* source,
-    ShadowSpillTransferCopy copy, void* copy_context) {
+    LocalMotionTransferCopy copy, void* copy_context) {
   (void)backend;
   auto* transfer = static_cast<ShardedTransfer*>(context);
   try {
@@ -121,7 +121,7 @@ int enqueue_transfer(
     work->blockCurrentStream();
     return 0;
   } catch (const std::exception& error) {
-    std::fprintf(stderr, "ShadowSpill sharded transfer failed: %s\n", error.what());
+    std::fprintf(stderr, "LocalMotion sharded transfer failed: %s\n", error.what());
     return -1;
   }
 }
@@ -161,7 +161,7 @@ int64_t create_transfer(const std::optional<std::string>& group_name, int64_t de
               "gradient shards must contain whole elements");
   transfer->offset = transfer->group ? transfer->shard_bytes * transfer->group->getRank() : 0;
   transfer->device = static_cast<c10::DeviceIndex>(device);
-  transfer->description = ShadowSpillObjectTransfer{
+  transfer->description = LocalMotionObjectTransfer{
       static_cast<uint64_t>(transfer->shard_bytes),
       static_cast<uint8_t>(gradient_dtype ? 2U : 1U), transfer.get(),
       retain_transfer, release_transfer, enqueue_transfer};
@@ -172,13 +172,13 @@ int64_t create_transfer(const std::optional<std::string>& group_name, int64_t de
 
 void close_transfer(int64_t descriptor) {
   TORCH_CHECK(descriptor != 0, "invalid sharded transfer descriptor");
-  auto* description = reinterpret_cast<ShadowSpillObjectTransfer*>(descriptor);
+  auto* description = reinterpret_cast<LocalMotionObjectTransfer*>(descriptor);
   release_transfer(description->context);
 }
 
 }  // namespace
 
-TORCH_LIBRARY_FRAGMENT(shadowspill, m) {
+TORCH_LIBRARY_FRAGMENT(localmotion, m) {
   m.def("_create_sharded_transfer(str? group_name, int device, int bytes, "
         "ScalarType? gradient_dtype=None, str? replica_group=None, int logical_bytes=-1) -> int",
         &create_transfer);

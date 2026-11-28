@@ -15,25 +15,25 @@ from engine_tests.execution.test_checkpoint import MemoryExecutor
 from engine_tests.server.test_artifacts import reference, store
 from engine_tests.server.test_request_records import request
 from engine_tests.server.test_request_records import store as records_store
-from shadowspill.checkpoint import load_checkpoint
-from shadowspill.orchestration.launch.file_grants import FileGrants
-from shadowspill.orchestration.launch.publication import OutputFiles
-from shadowspill.server.checkpoints import RunCheckpoints
-from shadowspill.server.results import ResultPublisher
-from shadowspill.training.session.controls import CallControls
-from shadowspill.training.session.dispatch import RequestDispatcher
-from shadowspill.training.session.prepared import PreparedCall
-from shadowspill.training.session.state import OperationState
-from shadowspill.training.worker.bindings import BoundWorkerCall
-from shadowspill.training.worker.connection import WorkerConnection
-from shadowspill.training.worker.group import WorkerGroup
-from shadowspill.training.worker.protocol import WorkerScope
-from shadowspill.training.worker.requests import NodeFiles, WorkerRequests
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.protocol.checkpoint_settings import SaveSettings
-from shadowspill_client.protocol.checkpoints import CheckpointManifest
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.requests import OperationRequest
+from localmotion.checkpoint import load_checkpoint
+from localmotion.orchestration.launch.file_grants import FileGrants
+from localmotion.orchestration.launch.publication import OutputFiles
+from localmotion.server.checkpoints import RunCheckpoints
+from localmotion.server.results import ResultPublisher
+from localmotion.training.session.controls import CallControls
+from localmotion.training.session.dispatch import RequestDispatcher
+from localmotion.training.session.prepared import PreparedCall
+from localmotion.training.session.state import OperationState
+from localmotion.training.worker.bindings import BoundWorkerCall
+from localmotion.training.worker.connection import WorkerConnection
+from localmotion.training.worker.group import WorkerGroup
+from localmotion.training.worker.protocol import WorkerScope
+from localmotion.training.worker.requests import NodeFiles, WorkerRequests
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.checkpoint_settings import SaveSettings
+from localmotion_client.protocol.checkpoints import CheckpointManifest
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.requests import OperationRequest
 
 
 @contextmanager
@@ -248,7 +248,7 @@ def test_ordered_rank_save_admission_receipt_and_publication(
                 }
                 for tensor in restored.values.values():
                     tensor.zero_()
-                path = tmp_path / f"restore-{row.rank}.ssp"
+                path = tmp_path / f"restore-{row.rank}.lmp"
                 with artifacts.open(row.archive) as source:
                     path.write_bytes(source.read())
                 load_checkpoint(restored, path, chunk_bytes=24)
@@ -314,11 +314,11 @@ def test_corrected_save_after_capacity_rejection_executes_once(tmp_path):
 
 
 def test_completion_envelope_is_checked_before_worker_release():
-    from shadowspill.training.worker.checkpoint_records import RankSave
-    from shadowspill.training.worker.loop import WorkerLoop
-    from shadowspill.training.worker.protocol import CODEC, WorkerCall
-    from shadowspill_client.protocol.checkpoints import SaveInfo
-    from shadowspill_client.protocol.requests import ArtifactRef
+    from localmotion.training.worker.checkpoint_records import RankSave
+    from localmotion.training.worker.loop import WorkerLoop
+    from localmotion.training.worker.protocol import CODEC, WorkerCall
+    from localmotion_client.protocol.checkpoints import SaveInfo
+    from localmotion_client.protocol.requests import ArtifactRef
 
     call = save_call()
     command = replace(

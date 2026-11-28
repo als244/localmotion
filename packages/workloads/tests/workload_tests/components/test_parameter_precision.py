@@ -5,10 +5,10 @@ from dataclasses import replace
 import pytest
 import torch
 
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_workloads.models import catalog
-from shadowspill_workloads.models.families import family
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_workloads.models import catalog
+from localmotion_workloads.models.families import family
 from workload_tests.components.test_dense_qwen_components import prepared
 from workload_tests.components.test_dense_qwen_components import (
     settings as dense_settings,
@@ -21,7 +21,7 @@ from workload_tests.components.test_moe_components import settings as moe_settin
 def test_public_precision_overrides_preserve_other_defaults_and_trainability(
     name, lora
 ):
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     settings = (dense_settings if name == "qwen35" else moe_settings)(
         name, dtype="bfloat16", lora=lora
     )
@@ -78,7 +78,7 @@ def test_precision_rules_survive_saved_settings_and_change_setup_identity():
 
 
 def test_misspelled_selector_fails_on_meta_before_capture():
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     settings = dense_settings("qwen35")
     settings = replace(
         settings, precision={"parameter_dtypes": {"*.mixer.Alog": "float32"}}

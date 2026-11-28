@@ -5,11 +5,11 @@ from dataclasses import replace
 import pytest
 
 from client_tests.test_checkpoints import manifest
-from shadowspill_client import Model, Weights
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.components import ComponentSource
-from shadowspill_client.protocol.frozen import FrozenBase
-from shadowspill_client.protocol.requests import ArtifactRef
+from localmotion_client import Model, Weights
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.components import ComponentSource
+from localmotion_client.protocol.frozen import FrozenBase
+from localmotion_client.protocol.requests import ArtifactRef
 
 
 def base():

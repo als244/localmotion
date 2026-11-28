@@ -13,7 +13,7 @@
  * how many leases are live.
  */
 
-#include <shadowspill/planner.h>
+#include <localmotion/planner.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -153,7 +153,7 @@ static uint32_t time_axis_rank(const TimeAxis *axis, uint64_t value)
 }
 
 static int time_axis_build(
-    const ShadowSpillPlacementProblem *context,
+    const LocalMotionPlacementProblem *context,
     TimeAxis *axis
 )
 {
@@ -365,7 +365,7 @@ static int compare_order(const void *left, const void *right)
 }
 
 static OrderKey *placing_order(
-    const ShadowSpillPlacementProblem *context,
+    const LocalMotionPlacementProblem *context,
     const TimeAxis *axis
 )
 {
@@ -512,8 +512,8 @@ static int placer_reserve_heap(Placer *placer)
 }
 
 /* One region: every lease placed from offset zero, offsets in input order. */
-static ShadowSpillStatus place_region(
-    const ShadowSpillLeaseLifetime *lifetimes,
+static LocalMotionStatus place_region(
+    const LocalMotionLeaseLifetime *lifetimes,
     uint32_t count,
     uint64_t *offsets,
     uint64_t *required_bytes
@@ -521,16 +521,16 @@ static ShadowSpillStatus place_region(
 {
     *required_bytes = 0U;
     if (count == 0U) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
-    const ShadowSpillPlacementProblem context = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    const LocalMotionPlacementProblem context = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .lifetime_count = count,
         .lifetimes = lifetimes,
     };
     Placer placer;
     memset(&placer, 0, sizeof(placer));
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    LocalMotionStatus status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
     if (time_axis_build(&context, &placer.axis) != 0 ||
         occupancy_index_create(&placer.index, placer.axis.time_count) != 0) {
         goto done;
@@ -545,7 +545,7 @@ static ShadowSpillStatus place_region(
         const uint32_t lifetime = placer.order[position].lifetime;
         const uint32_t start = placer.axis.start_rank[lifetime];
         const uint32_t end = placer.axis.end_rank[lifetime];
-        const ShadowSpillLeaseLifetime record = lifetimes[lifetime];
+        const LocalMotionLeaseLifetime record = lifetimes[lifetime];
 
         placer.found.count = 0U;
         if (occupancy_index_collect(
@@ -566,7 +566,7 @@ static ShadowSpillStatus place_region(
             goto done;
         }
     }
-    status = SHADOWSPILL_STATUS_OK;
+    status = LOCALMOTION_STATUS_OK;
 
 done:
     placer_destroy(&placer);
@@ -576,8 +576,8 @@ done:
 /* The leases placement is asked for, copied out contiguously so the region
  * placer can run on them, with where each came from. */
 static uint32_t gather(
-    const ShadowSpillPlacementProblem *context,
-    ShadowSpillLeaseLifetime *records,
+    const LocalMotionPlacementProblem *context,
+    LocalMotionLeaseLifetime *records,
     uint32_t *sources
 )
 {
@@ -591,22 +591,22 @@ static uint32_t gather(
     return count;
 }
 
-ShadowSpillStatus shadowspill_place_lifetimes(
-    const ShadowSpillPlacementProblem *context,
-    ShadowSpillPlacementResult *result
+LocalMotionStatus localmotion_place_lifetimes(
+    const LocalMotionPlacementProblem *context,
+    LocalMotionPlacementResult *result
 )
 {
     if (context == NULL || result == NULL ||
-        context->abi_version != SHADOWSPILL_ABI_VERSION) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        context->abi_version != LOCALMOTION_ABI_VERSION) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     result->required_bytes = 0U;
     const uint32_t count = context->lifetime_count;
     if (count == 0U) {
-        return SHADOWSPILL_STATUS_OK;
+        return LOCALMOTION_STATUS_OK;
     }
     if (context->lifetimes == NULL || result->offsets == NULL) {
-        return SHADOWSPILL_STATUS_INVALID_ARGUMENT;
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     if (context->excluded == NULL) {
         return place_region(
@@ -616,16 +616,16 @@ ShadowSpillStatus shadowspill_place_lifetimes(
 
     /* Placement of the leases not left out, written back where they came
      * from; an excluded lease's offset is not touched. */
-    ShadowSpillLeaseLifetime *records = malloc((size_t)count * sizeof(*records));
+    LocalMotionLeaseLifetime *records = malloc((size_t)count * sizeof(*records));
     uint32_t *sources = malloc((size_t)count * sizeof(*sources));
     uint64_t *offsets = malloc((size_t)count * sizeof(*offsets));
-    ShadowSpillStatus status = SHADOWSPILL_STATUS_INTERNAL_FAILURE;
+    LocalMotionStatus status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
     if (records == NULL || sources == NULL || offsets == NULL) {
         goto done;
     }
     const uint32_t placed = gather(context, records, sources);
     status = place_region(records, placed, offsets, &result->required_bytes);
-    if (status == SHADOWSPILL_STATUS_OK) {
+    if (status == LOCALMOTION_STATUS_OK) {
         for (uint32_t index = 0U; index < placed; ++index) {
             result->offsets[sources[index]] = offsets[index];
         }

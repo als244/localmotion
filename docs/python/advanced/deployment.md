@@ -8,13 +8,13 @@ and optional hardware selection.
 ## Start a local service
 
 Install the engine and required component packages on the compute host. With
-the service credential in `SHADOWSPILL_TOKEN`:
+the service credential in `LOCALMOTION_TOKEN`:
 
 ```python
-from shadowspill.server import Allocation, Server
+from localmotion.server import Allocation, Server
 
 server = Server(
-    service_root="/local-ssd/shadowspill/runs",
+    service_root="/local-ssd/localmotion/runs",
     model_root="/models",
     allocation=Allocation.from_environment(pool="lab"),
 )
@@ -27,10 +27,10 @@ to use assigned resources from the current environment and pool `"default"`.
 Slurm step; it does not request capacity. Multiple assigned devices on that host
 can serve one distributed run.
 
-The laptop needs only `shadowspill-client`. Connect using the same credential:
+The laptop needs only `localmotion-client`. Connect using the same credential:
 
 ```python
-from shadowspill_client import SSH, ServiceClient
+from localmotion_client import SSH, ServiceClient
 
 service = ServiceClient(ssh=SSH(host="service-host", server_port=8000))
 print(service.list_hardware().result().summary())
@@ -49,7 +49,7 @@ scripts work through either connection.
 | `cache_root` | Temporary preparation/worker staging; defaults to `.cache` under `service_root`; use local SSD |
 | `workload_packages` | Installed component packages; omission enables the supplied workloads when installed |
 | `allocation` | Already assigned environment and optional pool name |
-| `authentication` | Explicit owner credentials instead of the default `SHADOWSPILL_TOKEN` owner |
+| `authentication` | Explicit owner credentials instead of the default `LOCALMOTION_TOKEN` owner |
 | `limits` | `ServerLimits` for concurrency, host accounting, scratch, artifacts and request I/O |
 | `host`, `port`, `tls` | Listener configuration passed to `serve()` or `start()` |
 
@@ -80,7 +80,7 @@ To change either envelope, replace it on the default limits:
 
 ```python
 from dataclasses import replace
-from shadowspill.server import ServerLimits
+from localmotion.server import ServerLimits
 
 defaults = ServerLimits()
 limits = ServerLimits(creation=replace(defaults.creation, worker_startup_seconds=3600))
@@ -92,7 +92,7 @@ For a directly reachable listener, pass a server TLS context:
 import ssl
 
 tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-tls.load_cert_chain("/etc/shadowspill/server.crt", "/etc/shadowspill/server.key")
+tls.load_cert_chain("/etc/localmotion/server.crt", "/etc/localmotion/server.key")
 server.serve(host="0.0.0.0", port=8443, tls=tls)
 ```
 

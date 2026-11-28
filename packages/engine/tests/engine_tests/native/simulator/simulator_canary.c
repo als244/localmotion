@@ -1,7 +1,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include "shadowspill/simulator.h"
+#include "localmotion/simulator.h"
 
 /* `final_location` for a value the final residency does not name. */
 #define NO_FINAL_RESIDENCY 0xFFU
@@ -10,14 +10,14 @@
  * One 64-byte alias, initially on the device, and one task of 100 ns that
  * writes it when `writes` is set. The actions all trigger at that task.
  */
-static ShadowSpillStatus simulate_one_alias(
-    const ShadowSpillSimulationDevice *devices,
+static LocalMotionStatus simulate_one_alias(
+    const LocalMotionSimulationDevice *devices,
     int writes,
     uint8_t retained,
     const uint8_t *kinds,
     uint32_t action_count,
     uint8_t final_location,
-    ShadowSpillSimulationResult *result
+    LocalMotionSimulationResult *result
 ) {
     static const uint32_t alias_device[] = {0U};
     static const uint64_t alias_size[] = {64U};
@@ -32,11 +32,11 @@ static ShadowSpillStatus simulate_one_alias(
     static const uint32_t alias_zero[] = {0U};
     static const uint32_t triggers[] = {0U, 0U, 0U};
     static const uint32_t aliases[] = {0U, 0U, 0U};
-    static const uint8_t initial_device[] = {SHADOWSPILL_MEMORY_DEVICE};
+    static const uint8_t initial_device[] = {LOCALMOTION_MEMORY_DEVICE};
     const uint8_t retain[] = {retained};
     const uint8_t final_locations[] = {final_location};
-    const ShadowSpillSimulationProgram program = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    const LocalMotionSimulationProgram program = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .device_count = 1U,
         .alias_count = 1U,
         .task_count = 1U,
@@ -72,11 +72,11 @@ static ShadowSpillStatus simulate_one_alias(
     };
     result->task_interval_count = 0U;
     result->transfer_interval_count = 0U;
-    return shadowspill_simulate(&program, result);
+    return localmotion_simulate(&program, result);
 }
 
 int main(void) {
-    const ShadowSpillSimulationDevice devices[] = {
+    const LocalMotionSimulationDevice devices[] = {
         {
             .capacity_bytes = 512U,
             .fetch_solo_bandwidth_bytes_per_second = 1000000000U,
@@ -100,11 +100,11 @@ int main(void) {
     const uint32_t output_offsets[] = {0U, 1U};
     const uint32_t outputs[] = {1U};
     const uint32_t initial_aliases[] = {0U};
-    const uint8_t initial_locations[] = {SHADOWSPILL_MEMORY_DEVICE};
+    const uint8_t initial_locations[] = {LOCALMOTION_MEMORY_DEVICE};
     const uint32_t final_aliases[] = {1U};
-    const uint8_t final_locations[] = {SHADOWSPILL_MEMORY_DEVICE};
-    const ShadowSpillSimulationProgram program = {
-        .abi_version = SHADOWSPILL_ABI_VERSION,
+    const uint8_t final_locations[] = {LOCALMOTION_MEMORY_DEVICE};
+    const LocalMotionSimulationProgram program = {
+        .abi_version = LOCALMOTION_ABI_VERSION,
         .device_count = 1U,
         .alias_count = 2U,
         .task_count = 1U,
@@ -134,10 +134,10 @@ int main(void) {
         .final_aliases = final_aliases,
         .final_locations = final_locations,
     };
-    ShadowSpillTaskInterval task_intervals[1] = {{0}};
-    ShadowSpillTransferInterval transfer_intervals[2] = {{0}};
-    ShadowSpillDevicePeak peaks[1] = {{0}};
-    ShadowSpillSimulationResult result = {
+    LocalMotionTaskInterval task_intervals[1] = {{0}};
+    LocalMotionTransferInterval transfer_intervals[2] = {{0}};
+    LocalMotionDevicePeak peaks[1] = {{0}};
+    LocalMotionSimulationResult result = {
         .task_intervals = task_intervals,
         .task_interval_capacity = 1U,
         .transfer_intervals = transfer_intervals,
@@ -146,11 +146,11 @@ int main(void) {
         .device_peak_capacity = 1U,
     };
 
-    if (shadowspill_abi_version() !=
-        SHADOWSPILL_ABI_VERSION) {
+    if (localmotion_abi_version() !=
+        LOCALMOTION_ABI_VERSION) {
         return EXIT_FAILURE;
     }
-    if (shadowspill_simulate(&program, &result) != SHADOWSPILL_STATUS_OK) {
+    if (localmotion_simulate(&program, &result) != LOCALMOTION_STATUS_OK) {
         return EXIT_FAILURE;
     }
     if (result.makespan_ns != 100U || result.task_interval_count != 1U ||
@@ -165,39 +165,39 @@ int main(void) {
     /* A release of the copy the task has written would drop the only
      * current version of a value the final residency still needs: refused
      * at the release, whether or not the alias retains a spill copy. */
-    const uint8_t release[] = {SHADOWSPILL_MEMORY_RELEASE};
+    const uint8_t release[] = {LOCALMOTION_MEMORY_RELEASE};
     if (simulate_one_alias(
-            devices, 1, 1U, release, 1U, SHADOWSPILL_MEMORY_SPILL, &result
-        ) != SHADOWSPILL_STATUS_INVALID_RELEASE ||
+            devices, 1, 1U, release, 1U, LOCALMOTION_MEMORY_SPILL, &result
+        ) != LOCALMOTION_STATUS_INVALID_RELEASE ||
         simulate_one_alias(
-            devices, 1, 0U, release, 1U, SHADOWSPILL_MEMORY_SPILL, &result
-        ) != SHADOWSPILL_STATUS_INVALID_RELEASE) {
+            devices, 1, 0U, release, 1U, LOCALMOTION_MEMORY_SPILL, &result
+        ) != LOCALMOTION_STATUS_INVALID_RELEASE) {
         return EXIT_FAILURE;
     }
     /* A value nothing needs any more is released freely, whatever its
      * retained spill copy holds. */
     if (simulate_one_alias(
             devices, 1, 1U, release, 1U, NO_FINAL_RESIDENCY, &result
-        ) != SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
         result.makespan_ns != 100U || result.transfer_interval_count != 0U) {
         return EXIT_FAILURE;
     }
     /* A retained spill copy the task has written and nothing refreshed is
      * stale at the end. */
     if (simulate_one_alias(
-            devices, 1, 1U, NULL, 0U, SHADOWSPILL_MEMORY_SPILL, &result
-        ) != SHADOWSPILL_STATUS_FINAL_RESIDENCY) {
+            devices, 1, 1U, NULL, 0U, LOCALMOTION_MEMORY_SPILL, &result
+        ) != LOCALMOTION_STATUS_FINAL_RESIDENCY) {
         return EXIT_FAILURE;
     }
     /* A write-back refreshes the spill copy on the evict lane and keeps the
      * device copy: the object bytes never drop. */
-    const uint8_t write_back[] = {SHADOWSPILL_MEMORY_WRITE_BACK};
+    const uint8_t write_back[] = {LOCALMOTION_MEMORY_WRITE_BACK};
     if (simulate_one_alias(
-            devices, 1, 1U, write_back, 1U, SHADOWSPILL_MEMORY_SPILL, &result
-        ) != SHADOWSPILL_STATUS_OK ||
+            devices, 1, 1U, write_back, 1U, LOCALMOTION_MEMORY_SPILL, &result
+        ) != LOCALMOTION_STATUS_OK ||
         result.makespan_ns != 164U || result.transfer_interval_count != 1U ||
-        result.transfer_intervals[0].kind != SHADOWSPILL_MEMORY_WRITE_BACK ||
-        result.transfer_intervals[0].direction != SHADOWSPILL_TRANSFER_EVICT ||
+        result.transfer_intervals[0].kind != LOCALMOTION_MEMORY_WRITE_BACK ||
+        result.transfer_intervals[0].direction != LOCALMOTION_TRANSFER_EVICT ||
         result.transfer_intervals[0].start_ns != 100U ||
         result.transfer_intervals[0].end_ns != 164U ||
         result.device_peaks[0].object_bytes != 64U) {
@@ -205,15 +205,15 @@ int main(void) {
     }
     /* A write-back of a copy that is already current costs nothing. */
     if (simulate_one_alias(
-            devices, 0, 1U, write_back, 1U, SHADOWSPILL_MEMORY_SPILL, &result
-        ) != SHADOWSPILL_STATUS_OK ||
+            devices, 0, 1U, write_back, 1U, LOCALMOTION_MEMORY_SPILL, &result
+        ) != LOCALMOTION_STATUS_OK ||
         result.makespan_ns != 100U || result.transfer_interval_count != 0U) {
         return EXIT_FAILURE;
     }
     /* A release behind a pending write-back waits for the copy to land. */
     const uint8_t write_back_then_release[] = {
-        SHADOWSPILL_MEMORY_WRITE_BACK,
-        SHADOWSPILL_MEMORY_RELEASE,
+        LOCALMOTION_MEMORY_WRITE_BACK,
+        LOCALMOTION_MEMORY_RELEASE,
     };
     if (simulate_one_alias(
             devices,
@@ -221,21 +221,21 @@ int main(void) {
             1U,
             write_back_then_release,
             2U,
-            SHADOWSPILL_MEMORY_SPILL,
+            LOCALMOTION_MEMORY_SPILL,
             &result
-        ) != SHADOWSPILL_STATUS_OK ||
+        ) != LOCALMOTION_STATUS_OK ||
         result.makespan_ns != 164U || result.transfer_interval_count != 1U ||
-        result.transfer_intervals[0].kind != SHADOWSPILL_MEMORY_WRITE_BACK) {
+        result.transfer_intervals[0].kind != LOCALMOTION_MEMORY_WRITE_BACK) {
         return EXIT_FAILURE;
     }
     /* A second departure while one is on the lane has no version to carry. */
     const uint8_t write_back_twice[] = {
-        SHADOWSPILL_MEMORY_WRITE_BACK,
-        SHADOWSPILL_MEMORY_WRITE_BACK,
+        LOCALMOTION_MEMORY_WRITE_BACK,
+        LOCALMOTION_MEMORY_WRITE_BACK,
     };
     if (simulate_one_alias(
-            devices, 1, 1U, write_back_twice, 2U, SHADOWSPILL_MEMORY_SPILL, &result
-        ) != SHADOWSPILL_STATUS_INVALID_WRITE_BACK) {
+            devices, 1, 1U, write_back_twice, 2U, LOCALMOTION_MEMORY_SPILL, &result
+        ) != LOCALMOTION_STATUS_INVALID_WRITE_BACK) {
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;

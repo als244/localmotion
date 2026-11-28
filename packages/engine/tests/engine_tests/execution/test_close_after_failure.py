@@ -20,17 +20,17 @@ import torch
 from torch import nn
 
 from engine_tests.execution.helpers import save_plan
-from shadowspill.build import build_forward
-from shadowspill.errors import AdmissionError
-from shadowspill.execution import Executor
-from shadowspill.execution.paths import ExecutionPath
-from shadowspill.pytorch.invocation import InvocationResult
-from shadowspill.runtime import Runtime, RuntimeConfigurationError
-from shadowspill.runtime.plan import lifecycle
-from shadowspill.runtime.plan.bridge import RuntimeBridge
-from shadowspill.runtime.plan.lifecycle import PlanMemory
-from shadowspill.runtime.plan.objects import PlanObjects
-from shadowspill.status import Status
+from localmotion.build import build_forward
+from localmotion.errors import AdmissionError
+from localmotion.execution import Executor
+from localmotion.execution.paths import ExecutionPath
+from localmotion.pytorch.invocation import InvocationResult
+from localmotion.runtime import Runtime, RuntimeConfigurationError
+from localmotion.runtime.plan import lifecycle
+from localmotion.runtime.plan.bridge import RuntimeBridge
+from localmotion.runtime.plan.lifecycle import PlanMemory
+from localmotion.runtime.plan.objects import PlanObjects
+from localmotion.status import Status
 
 PLAN = 0xBEEF
 ALIASES = {"alias_000001": 101, "alias_000002": 102}
@@ -50,34 +50,34 @@ class _Libraries:
         self.published = True
         self.caller_outputs = lambda: False
 
-    def shadowspill_plan_clear_tasks(self, handle):
+    def localmotion_plan_clear_tasks(self, handle):
         self.calls.append("plan_clear_tasks")
         return self.latched
 
-    def shadowspill_unregister_object(self, runtime, object_id):
+    def localmotion_unregister_object(self, runtime, object_id):
         self.calls.append(f"unregister_object({object_id})")
         return self.latched
 
-    def shadowspill_plan_close(self, handle):
+    def localmotion_plan_close(self, handle):
         self.calls.append("plan_close")
         return self.latched
 
-    def shadowspill_plan_destroy(self, handle):
+    def localmotion_plan_destroy(self, handle):
         self.calls.append("plan_destroy")
 
-    def shadowspill_pytorch_allocator_failure(self, pointer):
+    def localmotion_pytorch_allocator_failure(self, pointer):
         failure = pointer._obj
         failure.status = failure.runtime.status = self.latched
         return self.latched
 
-    def shadowspill_pytorch_allocator_close(self):
+    def localmotion_pytorch_allocator_close(self):
         self.calls.append("allocator_close")
         if self.caller_outputs():
             return Status.INVALID_STATE
         self.published = False
         return self.latched
 
-    def shadowspill_pytorch_runtime_handle(self, pointer):
+    def localmotion_pytorch_runtime_handle(self, pointer):
         return Status.OK if self.published else Status.CLOSED
 
 
@@ -172,7 +172,7 @@ def _completion_failure(executor, libraries):
 
 
 def _latched_failure(executor, libraries):
-    error = MemoryError("ShadowSpill out of memory, with nothing left to release")
+    error = MemoryError("LocalMotion out of memory, with nothing left to release")
     executor._failed(error)
     return error, lambda: None
 

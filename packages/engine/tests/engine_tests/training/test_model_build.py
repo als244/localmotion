@@ -8,14 +8,14 @@ import pytest
 
 from engine_tests.fixtures.component_operations import components
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.operator_preparation import OperatorPreparation
-from shadowspill.parallelism import GroupRef
-from shadowspill.resources import Resource
-from shadowspill.training.components import ComponentLayout, ModelBuild
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client import BuildCandidates, PlanningOptions, Preparation
+from localmotion.operator_preparation import OperatorPreparation
+from localmotion.parallelism import GroupRef
+from localmotion.resources import Resource
+from localmotion.training.components import ComponentLayout, ModelBuild
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client import BuildCandidates, PlanningOptions, Preparation
 
 
 @dataclass(frozen=True)
@@ -138,7 +138,7 @@ def test_component_coordinates_are_source_bound_before_any_model_construction():
 def test_provider_descriptions_and_inventory_need_no_framework_or_provider_import():
     code = """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill_workloads', 'not_imported'):
+for name in ('torch', 'triton', 'mlops', 'localmotion_workloads', 'not_imported'):
     sys.modules[name] = None
 from dataclasses import replace
 from engine_tests.training import test_model_build as fixture

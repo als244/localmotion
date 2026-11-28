@@ -7,14 +7,14 @@ import torch
 from mlops.dispatch import weight_gradients_at
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill_workloads.lora import configure_lora
-from shadowspill_workloads.models.inkling2_mini.config import PRESETS
-from shadowspill_workloads.models.inkling2_mini.implementations.mlops import Model
-from shadowspill_workloads.models.inkling2_mini.implementations.mlops.attention import (
+from localmotion_workloads.lora import configure_lora
+from localmotion_workloads.models.inkling2_mini.config import PRESETS
+from localmotion_workloads.models.inkling2_mini.implementations.mlops import Model
+from localmotion_workloads.models.inkling2_mini.implementations.mlops.attention import (
     Attention,
     ShortConv,
 )
-from shadowspill_workloads.objectives.head.execution import loss as token_objective
+from localmotion_workloads.objectives.head.execution import loss as token_objective
 
 
 @pytest.mark.parametrize("local", [False, True], ids=["global", "local"])
@@ -27,8 +27,8 @@ from shadowspill_workloads.objectives.head.execution import loss as token_object
     ],
 )
 def test_attention_output_retention_in_recompute(local, settings, operator):
-    from shadowspill.pytorch.capture.aot import capture_graph_pair
-    from shadowspill_workloads.policies.text import retention
+    from localmotion.pytorch.capture.aot import capture_graph_pair
+    from localmotion_workloads.policies.text import retention
 
     torch.manual_seed(947)
     config = replace(PRESETS["tiny"], **settings)
@@ -78,9 +78,9 @@ def test_expert_partition_splits_only_global_visits_in_the_repeated_core(
 ):
     from torch.fx.passes.split_module import split_module
 
-    from shadowspill.pytorch.partition.policy import resolve_partition_assignments
-    from shadowspill_workloads.models.construction import build_on_meta
-    from shadowspill_workloads.models.inkling2_mini.partition import SplitGlobalExperts
+    from localmotion.pytorch.partition.policy import resolve_partition_assignments
+    from localmotion_workloads.models.construction import build_on_meta
+    from localmotion_workloads.models.inkling2_mini.partition import SplitGlobalExperts
 
     class Decoder(torch.nn.Module):
         def __init__(self):
@@ -383,7 +383,7 @@ def test_published_core_has_one_parameter_set_per_physical_layer():
 
 
 def test_published_attention_only_lora_leaves_all_experts_frozen():
-    from shadowspill_workloads.lora import configure_lora
+    from localmotion_workloads.lora import configure_lora
 
     targets = [f"layers.*.attn.{name}" for name in ("wq_du", "wk_dv", "wv_dv", "wo_ud")]
     with torch.device("meta"):
@@ -421,7 +421,7 @@ def test_checkpoint_decodes_unaligned_ranges_across_experts_without_scale_roundi
     from mlops.sequential_moe.precision.safetensors import SafeTensors
     from safetensors.torch import save_file
 
-    from shadowspill_workloads.models.inkling2_mini.checkpoint import _decoded
+    from localmotion_workloads.models.inkling2_mini.checkpoint import _decoded
 
     e, rows, cols = 2, 3, 64
     if fmt == "nvfp4":
@@ -478,7 +478,7 @@ def test_checkpoint_decodes_unaligned_ranges_across_experts_without_scale_roundi
 def test_bf16_storage_selects_grouped_projection_and_preserves_lora(
     storage, layer, alpha
 ):
-    from shadowspill_workloads.lora import configure_lora
+    from localmotion_workloads.lora import configure_lora
 
     c = replace(
         PRESETS["tiny"],
@@ -525,7 +525,7 @@ def test_bf16_storage_selects_grouped_projection_and_preserves_lora(
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA")
 @pytest.mark.parametrize("fmt", ["nvfp4", "mxfp8"])
 def test_auto_and_forced_bf16_dispatch_on_capture_device(fmt):
-    from shadowspill_workloads.models.inkling2_mini.implementations.mlops import experts
+    from localmotion_workloads.models.inkling2_mini.implementations.mlops import experts
 
     c = replace(PRESETS["tiny"], expert_storage="packed", expert_formats=(fmt,) * 4)
     x = torch.zeros(4, c.d_model, device="cuda", dtype=torch.bfloat16)
@@ -554,7 +554,7 @@ def test_auto_and_forced_bf16_dispatch_on_capture_device(fmt):
 
 
 def test_checkpoint_rejects_a_different_activation_rule():
-    from shadowspill_workloads.models.inkling2_mini.config import validate_recipe
+    from localmotion_workloads.models.inkling2_mini.config import validate_recipe
 
     key = "model.llm.layers.0.mlp.experts.w13_weight"
     recipe = {
@@ -577,7 +577,7 @@ def test_checkpoint_rejects_a_different_activation_rule():
 
 
 def test_checkpoint_rejects_an_untyped_cast_of_an_unsupported_storage_dtype():
-    from shadowspill_workloads.models.inkling2_mini.config import validate_recipe
+    from localmotion_workloads.models.inkling2_mini.config import validate_recipe
 
     key = "model.llm.embed.weight"
     group = {"weight_transform": "cast", "tensors": [key]}

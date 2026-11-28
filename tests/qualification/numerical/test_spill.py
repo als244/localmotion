@@ -4,11 +4,11 @@ from dataclasses import replace
 
 import pytest
 
+from localmotion.ssd import SSDPool
 from qualification.numerical.matrix.arguments import create_parser
 from qualification.numerical.matrix.commands import CaseOptions, case_commands
 from qualification.numerical.spill import configured_spill, spill_arguments
 from qualification.numerical.tolerances import SPILL_BUDGET
-from shadowspill.ssd import SSDPool
 
 
 def test_ssd_changes_only_the_planned_arm(tmp_path):
@@ -68,7 +68,7 @@ def test_ssd_changes_only_the_planned_arm(tmp_path):
 
 
 def test_ssd_requires_explicit_storage_and_checks_configuration(tmp_path, monkeypatch):
-    monkeypatch.delenv("SHADOWSPILL_SSD_DIRECTORY", raising=False)
+    monkeypatch.delenv("LOCALMOTION_SSD_DIRECTORY", raising=False)
     parser = create_parser()
     assert configured_spill(parser, parser.parse_args([])) is None
     with pytest.raises(SystemExit):
@@ -92,7 +92,7 @@ def test_ssd_requires_explicit_storage_and_checks_configuration(tmp_path, monkey
                     ]
                 ),
             )
-    monkeypatch.setenv("SHADOWSPILL_SSD_DIRECTORY", str(tmp_path))
+    monkeypatch.setenv("LOCALMOTION_SSD_DIRECTORY", str(tmp_path))
     parser = create_parser()
     assert isinstance(
         configured_spill(parser, parser.parse_args(["--spill-pool", "ssd"])),

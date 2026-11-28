@@ -7,7 +7,7 @@ import re
 import signal
 from pathlib import Path
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 
 # Cell logs may carry one leading "[<utc>] " stamp added by the matrix tee.
 _PLAN_PROGRESS = re.compile(

@@ -1,38 +1,38 @@
-#ifndef SHADOWSPILL_INTERNAL_FAILURE_STATE_H
-#define SHADOWSPILL_INTERNAL_FAILURE_STATE_H
+#ifndef LOCALMOTION_INTERNAL_FAILURE_STATE_H
+#define LOCALMOTION_INTERNAL_FAILURE_STATE_H
 
-#include <shadowspill/runtime.h>
+#include <localmotion/runtime.h>
 
-struct ShadowSpillMemoryPool;
+struct LocalMotionMemoryPool;
 
 /* Thread-safe first-cause publication; callers need not hold another lock. */
 
 /* Latch a failure that can say why. The status is the class a caller acts
  * on; the reason names the condition, so a report can explain itself. */
-void shadowspill_latch_failure_locked(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_latch_failure_locked(
+    LocalMotionRuntime *runtime,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t object_id,
     uint64_t allocation_id,
     uint64_t requested_bytes
 );
 
-void shadowspill_latch_pool_failure_locked(
-    ShadowSpillRuntime *runtime,
-    struct ShadowSpillMemoryPool *pool,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_latch_pool_failure_locked(
+    LocalMotionRuntime *runtime,
+    struct LocalMotionMemoryPool *pool,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t object_id,
     uint64_t allocation_id,
     uint64_t requested_bytes
 );
 
 /* Publish a failure whose causal task is carried by asynchronous work. */
-void shadowspill_latch_task_failure(
-    ShadowSpillRuntime *runtime,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_latch_task_failure(
+    LocalMotionRuntime *runtime,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t task_id,
     uint64_t object_id,
     uint64_t allocation_id,
@@ -40,19 +40,19 @@ void shadowspill_latch_task_failure(
 );
 
 /* A transfer destination can differ from its task's allocation pool. */
-void shadowspill_latch_task_pool_failure(
-    ShadowSpillRuntime *runtime,
-    struct ShadowSpillMemoryPool *pool,
-    ShadowSpillStatus status,
-    ShadowSpillFailureReason reason,
+void localmotion_latch_task_pool_failure(
+    LocalMotionRuntime *runtime,
+    struct LocalMotionMemoryPool *pool,
+    LocalMotionStatus status,
+    LocalMotionFailureReason reason,
     uint64_t task_id,
     uint64_t object_id,
     uint64_t allocation_id,
     uint64_t requested_bytes
 );
 
-void shadowspill_latch_task_envelope_failure(
-    ShadowSpillRuntime *runtime,
+void localmotion_latch_task_envelope_failure(
+    LocalMotionRuntime *runtime,
     uint64_t requested_bytes,
     uint64_t charged_bytes,
     uint64_t live_requested_bytes,
@@ -63,7 +63,7 @@ void shadowspill_latch_task_envelope_failure(
     uint64_t maximum_charged_allocation_bytes
 );
 
-typedef struct ShadowSpillTaskAllocationMismatch {
+typedef struct LocalMotionTaskAllocationMismatch {
     uint64_t operation_index;
     uint64_t expected_ordinal;
     uint64_t actual_ordinal;
@@ -75,19 +75,19 @@ typedef struct ShadowSpillTaskAllocationMismatch {
     uint64_t actual_alignment_bytes;
     uint8_t expected_operation;
     uint8_t actual_operation;
-} ShadowSpillTaskAllocationMismatch;
+} LocalMotionTaskAllocationMismatch;
 
-void shadowspill_latch_task_allocation_contract_failure(
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillTaskAllocationMismatch *mismatch
+void localmotion_latch_task_allocation_contract_failure(
+    LocalMotionRuntime *runtime,
+    const LocalMotionTaskAllocationMismatch *mismatch
 );
 
-ShadowSpillStatus shadowspill_current_status_locked(
-    ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_current_status_locked(
+    LocalMotionRuntime *runtime
 );
 
-ShadowSpillStatus shadowspill_failure_status(
-    const ShadowSpillRuntime *runtime
+LocalMotionStatus localmotion_failure_status(
+    const LocalMotionRuntime *runtime
 );
 
 #endif

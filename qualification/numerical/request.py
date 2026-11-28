@@ -14,13 +14,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from localmotion.memory import SpillPool
 from qualification.numerical.cases import build_case
 from qualification.numerical.model_case import ModelImplementation, NumericalCase
 from qualification.precision import dtype_overrides
-from shadowspill.memory import SpillPool
 from tools.planning.cases.dtypes import TrainingDtypes
 
-#: The reference arm: the same step, fully compiled, without ShadowSpill.
+#: The reference arm: the same step, fully compiled, without LocalMotion.
 REFERENCE_EXECUTION = "torch.compile.inductor.fullgraph"
 
 
@@ -51,7 +51,7 @@ class CaseRequest:
         """Digest everything that decides what the two arms compute.
 
         The walk is deliberately not part of it: the reference is the same
-        step fully torch-compiled without ShadowSpill, which every walk of
+        step fully torch-compiled without LocalMotion, which every walk of
         the step must reproduce.
         """
 
@@ -106,7 +106,7 @@ class PlannedRequest:
     #: It is carried here rather than read from the environment because it is
     #: a property of the case, and a case's evidence should say what it ran on.
     spill_pool: SpillPool | None = None
-    #: Keep ``inputs.pt`` and ``checkpoint.ssp`` after the verdict, for an
+    #: Keep ``inputs.pt`` and ``checkpoint.lmp`` after the verdict, for an
     #: execution-only rerun of this case. They are most of its archive.
     retain_execution_files: bool = False
 

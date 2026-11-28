@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client import (
+from localmotion_client import (
     BatchConfig,
     BuildCase,
     BuildOptions,
@@ -17,17 +17,17 @@ from shadowspill_client import (
     ProfilingOptions,
     Weights,
 )
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.components import (
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.components import (
     ComponentSource,
     OutputSet,
     Participation,
 )
-from shadowspill_client.protocol.controls import ControlSchema
-from shadowspill_client.protocol.inputs import Capacity, InputSchema, TensorField
-from shadowspill_client.protocol.operations import OperationKey
-from shadowspill_client.protocol.preparation import ResolvedPreparation
-from shadowspill_client.protocol.training import ResolvedTraining
+from localmotion_client.protocol.controls import ControlSchema
+from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
+from localmotion_client.protocol.operations import OperationKey
+from localmotion_client.protocol.preparation import ResolvedPreparation
+from localmotion_client.protocol.training import ResolvedTraining
 
 
 def resolved():

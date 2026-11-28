@@ -5,8 +5,8 @@ table; it creates a pending row immediately and fills in results on completion.
 It returns the same future and leaves submission order and batching to your loop.
 
 ```python
-from shadowspill_client.display import CommandTable
-from shadowspill_client.text import text_batch_statistics
+from localmotion_client.display import CommandTable
+from localmotion_client.text import text_batch_statistics
 
 table = CommandTable()
 stats = text_batch_statistics(batch)

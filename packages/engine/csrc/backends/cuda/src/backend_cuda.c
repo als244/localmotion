@@ -13,9 +13,9 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-static _Thread_local ShadowSpillCudaBackend *attached_backend;
+static _Thread_local LocalMotionCudaBackend *attached_backend;
 
-static int record_result(ShadowSpillCudaBackend *backend, CUresult result) {
+static int record_result(LocalMotionCudaBackend *backend, CUresult result) {
     if (result == CUDA_SUCCESS) {
         return 0;
     }
@@ -27,7 +27,7 @@ static int record_result(ShadowSpillCudaBackend *backend, CUresult result) {
     return -1;
 }
 
-static int record_nvml_result(ShadowSpillCudaBackend *backend, nvmlReturn_t result) {
+static int record_nvml_result(LocalMotionCudaBackend *backend, nvmlReturn_t result) {
     if (result == NVML_SUCCESS) {
         return 0;
     }
@@ -41,7 +41,7 @@ static int record_nvml_result(ShadowSpillCudaBackend *backend, nvmlReturn_t resu
 
 /* The provider's context must be current on the calling thread; the runtime
  * worker and the framework's threads all come through here. */
-static int activate_context(ShadowSpillCudaBackend *backend) {
+static int activate_context(LocalMotionCudaBackend *backend) {
     if (attached_backend == backend) {
         return 0;
     }
@@ -63,24 +63,24 @@ static int activate_context(ShadowSpillCudaBackend *backend) {
     return 0;
 }
 
-static void count(ShadowSpillCudaBackend *backend, uint64_t *counter, uint64_t by) {
+static void count(LocalMotionCudaBackend *backend, uint64_t *counter, uint64_t by) {
     pthread_mutex_lock(&backend->mutex);
     *counter += by;
     pthread_mutex_unlock(&backend->mutex);
 }
 
-static CUstream stream_value(ShadowSpillBackendStream stream) {
+static CUstream stream_value(LocalMotionBackendStream stream) {
     return (CUstream)stream;
 }
 
-static CUevent event_value(ShadowSpillBackendEvent event) {
+static CUevent event_value(LocalMotionBackendEvent event) {
     return (CUevent)event;
 }
 
 /* ---------------------------------------------------------------- memory */
 
 static int allocate_device(void *state, uint64_t bytes, void **address) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if (address == NULL || bytes > SIZE_MAX || activate_context(backend) != 0) {
         return -1;
     }
@@ -97,7 +97,7 @@ static int allocate_device(void *state, uint64_t bytes, void **address) {
 }
 
 static int free_device(void *state, void *address, uint64_t bytes) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if (activate_context(backend) != 0 ||
         record_result(backend, cuMemFree((CUdeviceptr)(uintptr_t)address)) != 0) {
         return -1;
@@ -110,7 +110,7 @@ static int free_device(void *state, void *address, uint64_t bytes) {
 }
 
 static int register_host_memory(void *state, void *address, uint64_t bytes) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if (address == NULL || bytes == 0U || bytes > SIZE_MAX ||
         activate_context(backend) != 0 ||
         record_result(
@@ -127,7 +127,7 @@ static int register_host_memory(void *state, void *address, uint64_t bytes) {
 }
 
 static int unregister_host_memory(void *state, void *address, uint64_t bytes) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if (address == NULL || activate_context(backend) != 0 ||
         record_result(backend, cuMemHostUnregister(address)) != 0) {
         return -1;
@@ -141,8 +141,8 @@ static int unregister_host_memory(void *state, void *address, uint64_t bytes) {
 
 /* --------------------------------------------------------------- streams */
 
-static int create_stream(void *state, ShadowSpillBackendStream *stream) {
-    ShadowSpillCudaBackend *backend = state;
+static int create_stream(void *state, LocalMotionBackendStream *stream) {
+    LocalMotionCudaBackend *backend = state;
     if (stream == NULL || activate_context(backend) != 0) {
         return -1;
     }
@@ -150,13 +150,13 @@ static int create_stream(void *state, ShadowSpillBackendStream *stream) {
     if (record_result(backend, cuStreamCreate(&created, CU_STREAM_NON_BLOCKING)) != 0) {
         return -1;
     }
-    *stream = (ShadowSpillBackendStream)(uintptr_t)created;
+    *stream = (LocalMotionBackendStream)(uintptr_t)created;
     count(backend, &backend->statistics.streams_created, 1U);
     return 0;
 }
 
-static int destroy_stream(void *state, ShadowSpillBackendStream stream) {
-    ShadowSpillCudaBackend *backend = state;
+static int destroy_stream(void *state, LocalMotionBackendStream stream) {
+    LocalMotionCudaBackend *backend = state;
     if (activate_context(backend) != 0 ||
         record_result(backend, cuStreamDestroy(stream_value(stream))) != 0) {
         return -1;
@@ -165,8 +165,8 @@ static int destroy_stream(void *state, ShadowSpillBackendStream stream) {
     return 0;
 }
 
-static int synchronize_stream(void *state, ShadowSpillBackendStream stream) {
-    ShadowSpillCudaBackend *backend = state;
+static int synchronize_stream(void *state, LocalMotionBackendStream stream) {
+    LocalMotionCudaBackend *backend = state;
     if (activate_context(backend) != 0 ||
         record_result(backend, cuStreamSynchronize(stream_value(stream))) != 0) {
         return -1;
@@ -175,21 +175,21 @@ static int synchronize_stream(void *state, ShadowSpillBackendStream stream) {
     return 0;
 }
 
-static ShadowSpillBackendStream resolve_stream(
+static LocalMotionBackendStream resolve_stream(
     void *state, uint64_t stream_handle
 ) {
     (void)state;
     /* A CUDA stream is already named by the value its owner holds. */
-    return (ShadowSpillBackendStream)stream_handle;
+    return (LocalMotionBackendStream)stream_handle;
 }
 
 /* ---------------------------------------------------------------- copies */
 
 static int copy_host_to_device(
     void *state, void *device, const void *host, uint64_t bytes,
-    ShadowSpillBackendStream stream
+    LocalMotionBackendStream stream
 ) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if ((bytes != 0U && (device == NULL || host == NULL)) || bytes > SIZE_MAX ||
         activate_context(backend) != 0 ||
         record_result(
@@ -210,9 +210,9 @@ static int copy_host_to_device(
 
 static int copy_device_to_host(
     void *state, void *host, const void *device, uint64_t bytes,
-    ShadowSpillBackendStream stream
+    LocalMotionBackendStream stream
 ) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if ((bytes != 0U && (device == NULL || host == NULL)) || bytes > SIZE_MAX ||
         activate_context(backend) != 0 ||
         record_result(
@@ -233,9 +233,9 @@ static int copy_device_to_host(
 
 static int copy_device_to_device(
     void *state, void *destination, const void *source, uint64_t bytes,
-    ShadowSpillBackendStream stream
+    LocalMotionBackendStream stream
 ) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if ((bytes != 0U && (destination == NULL || source == NULL)) ||
         bytes > SIZE_MAX || activate_context(backend) != 0 ||
         record_result(
@@ -257,8 +257,8 @@ static int copy_device_to_device(
 
 /* ---------------------------------------------------------------- events */
 
-static int create_event(void *state, ShadowSpillBackendEvent *event, uint8_t timing) {
-    ShadowSpillCudaBackend *backend = state;
+static int create_event(void *state, LocalMotionBackendEvent *event, uint8_t timing) {
+    LocalMotionCudaBackend *backend = state;
     if (event == NULL || activate_context(backend) != 0) {
         return -1;
     }
@@ -269,13 +269,13 @@ static int create_event(void *state, ShadowSpillBackendEvent *event, uint8_t tim
         ) != 0) {
         return -1;
     }
-    *event = (ShadowSpillBackendEvent)(uintptr_t)created;
+    *event = (LocalMotionBackendEvent)(uintptr_t)created;
     count(backend, &backend->statistics.events_created, 1U);
     return 0;
 }
 
-static int destroy_event(void *state, ShadowSpillBackendEvent event) {
-    ShadowSpillCudaBackend *backend = state;
+static int destroy_event(void *state, LocalMotionBackendEvent event) {
+    LocalMotionCudaBackend *backend = state;
     if (activate_context(backend) != 0 ||
         record_result(backend, cuEventDestroy(event_value(event))) != 0) {
         return -1;
@@ -294,7 +294,7 @@ static int destroy_event(void *state, ShadowSpillBackendEvent event) {
  * which is what the mapping granularity wants.
  */
 static int export_dma_buf(void *state, void *address, uint64_t bytes, int *fd) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if (fd == NULL || bytes == 0U || bytes > SIZE_MAX ||
         activate_context(backend) != 0) {
         return -1;
@@ -341,10 +341,10 @@ typedef struct CudaSignals {
 static int allocate_signals(
     void *state,
     uint32_t count,
-    ShadowSpillBackendSignals *signals,
+    LocalMotionBackendSignals *signals,
     uint64_t **host
 ) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if (count == 0U || signals == NULL || host == NULL) {
         return -1;
     }
@@ -354,7 +354,7 @@ static int allocate_signals(
     }
     const size_t bytes = (size_t)count * sizeof(uint64_t);
     /*
-     * ShadowSpill's memory, registered by the backend -- the same division of
+     * LocalMotion's memory, registered by the backend -- the same division of
      * labour as every other host allocation a provider reads from, stated at
      * the top of the Memory block. Allocating it through the driver instead
      * was a second way to obtain host memory, and it carried a defect the
@@ -388,13 +388,13 @@ static int allocate_signals(
         free(created);
         return -1;
     }
-    *signals = (ShadowSpillBackendSignals)(uintptr_t)created;
+    *signals = (LocalMotionBackendSignals)(uintptr_t)created;
     *host = created->host;
     return 0;
 }
 
-static int free_signals(void *state, ShadowSpillBackendSignals signals) {
-    ShadowSpillCudaBackend *backend = state;
+static int free_signals(void *state, LocalMotionBackendSignals signals) {
+    LocalMotionCudaBackend *backend = state;
     CudaSignals *target = (CudaSignals *)(uintptr_t)signals;
     if (target == NULL || activate_context(backend) != 0) {
         return -1;
@@ -409,12 +409,12 @@ static int free_signals(void *state, ShadowSpillBackendSignals signals) {
 
 static int wait_value(
     void *state,
-    ShadowSpillBackendStream stream,
-    ShadowSpillBackendSignals signals,
+    LocalMotionBackendStream stream,
+    LocalMotionBackendSignals signals,
     uint32_t index,
     uint64_t value
 ) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     CudaSignals *target = (CudaSignals *)(uintptr_t)signals;
     if (target == NULL || activate_context(backend) != 0) {
         return -1;
@@ -433,9 +433,9 @@ static int wait_value(
 }
 
 static int record_event(
-    void *state, ShadowSpillBackendEvent event, ShadowSpillBackendStream stream
+    void *state, LocalMotionBackendEvent event, LocalMotionBackendStream stream
 ) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if (activate_context(backend) != 0) {
         return -1;
     }
@@ -450,12 +450,12 @@ static int record_event(
    through `cuMemHostGetDevicePointer`, never through the host address. */
 static int write_value(
     void *state,
-    ShadowSpillBackendStream stream,
-    ShadowSpillBackendSignals signals,
+    LocalMotionBackendStream stream,
+    LocalMotionBackendSignals signals,
     uint32_t index,
     uint64_t value
 ) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     CudaSignals *target = (CudaSignals *)(uintptr_t)signals;
     if (target == NULL || activate_context(backend) != 0) {
         return -1;
@@ -471,8 +471,8 @@ static int write_value(
     );
 }
 
-static int query_event(void *state, ShadowSpillBackendEvent event, int *complete) {
-    ShadowSpillCudaBackend *backend = state;
+static int query_event(void *state, LocalMotionBackendEvent event, int *complete) {
+    LocalMotionCudaBackend *backend = state;
     if (complete == NULL || activate_context(backend) != 0) {
         return -1;
     }
@@ -490,41 +490,41 @@ static int query_event(void *state, ShadowSpillBackendEvent event, int *complete
 }
 
 static int wait_event(
-    void *state, ShadowSpillBackendStream stream, ShadowSpillBackendEvent event
+    void *state, LocalMotionBackendStream stream, LocalMotionBackendEvent event
 ) {
-    ShadowSpillCudaBackend *backend = state;
-    const ShadowSpillProfilerRange range =
-        shadowspill_cuda_range_begin(backend, "shadowspill.runtime.wait_event");
+    LocalMotionCudaBackend *backend = state;
+    const LocalMotionProfilerRange range =
+        localmotion_cuda_range_begin(backend, "localmotion.runtime.wait_event");
     if (activate_context(backend) != 0 ||
         record_result(
             backend, cuStreamWaitEvent(stream_value(stream), event_value(event), 0U)
         ) != 0) {
-        shadowspill_cuda_range_end(backend, range);
+        localmotion_cuda_range_end(backend, range);
         return -1;
     }
     count(backend, &backend->statistics.stream_waits, 1U);
-    shadowspill_cuda_range_end(backend, range);
+    localmotion_cuda_range_end(backend, range);
     return 0;
 }
 
-static int synchronize_event(void *state, ShadowSpillBackendEvent event) {
-    ShadowSpillCudaBackend *backend = state;
-    const ShadowSpillProfilerRange range =
-        shadowspill_cuda_range_begin(backend, "shadowspill.runtime.synchronize_event");
+static int synchronize_event(void *state, LocalMotionBackendEvent event) {
+    LocalMotionCudaBackend *backend = state;
+    const LocalMotionProfilerRange range =
+        localmotion_cuda_range_begin(backend, "localmotion.runtime.synchronize_event");
     if (activate_context(backend) != 0 ||
         record_result(backend, cuEventSynchronize(event_value(event))) != 0) {
-        shadowspill_cuda_range_end(backend, range);
+        localmotion_cuda_range_end(backend, range);
         return -1;
     }
-    shadowspill_cuda_range_end(backend, range);
+    localmotion_cuda_range_end(backend, range);
     return 0;
 }
 
 static int elapsed_nanoseconds(
-    void *state, ShadowSpillBackendEvent from, ShadowSpillBackendEvent to,
+    void *state, LocalMotionBackendEvent from, LocalMotionBackendEvent to,
     uint64_t *nanoseconds
 ) {
-    ShadowSpillCudaBackend *backend = state;
+    LocalMotionCudaBackend *backend = state;
     if (nanoseconds == NULL || activate_context(backend) != 0) {
         return -1;
     }
@@ -546,7 +546,7 @@ static int elapsed_nanoseconds(
 /* ----------------------------------------------------------------- facts */
 
 static int host_numa_node(void *state, int32_t *node) {
-    const ShadowSpillCudaBackend *backend = state;
+    const LocalMotionCudaBackend *backend = state;
     int found = -1;
 #if CUDA_VERSION >= 12020
     if (cuDeviceGetAttribute(&found, CU_DEVICE_ATTRIBUTE_HOST_NUMA_ID,
@@ -575,12 +575,12 @@ static int host_numa_node(void *state, int32_t *node) {
 }
 
 
-static int capabilities(void *state, ShadowSpillBackendCapabilities *out) {
-    ShadowSpillCudaBackend *backend = state;
+static int capabilities(void *state, LocalMotionBackendCapabilities *out) {
+    LocalMotionCudaBackend *backend = state;
     if (backend == NULL || out == NULL) {
         return -1;
     }
-    *out = (ShadowSpillBackendCapabilities){
+    *out = (LocalMotionBackendCapabilities){
         .device_ordinal = backend->device_ordinal,
         .minimum_alignment = 256U,
         .provider = "cuda",
@@ -588,8 +588,8 @@ static int capabilities(void *state, ShadowSpillBackendCapabilities *out) {
     return 0;
 }
 
-static int physical_memory(void *state, ShadowSpillBackendPhysicalMemory *out) {
-    ShadowSpillCudaBackend *backend = state;
+static int physical_memory(void *state, LocalMotionBackendPhysicalMemory *out) {
+    LocalMotionCudaBackend *backend = state;
     if (backend == NULL || out == NULL || !backend->nvml_initialized) {
         return -1;
     }
@@ -630,7 +630,7 @@ static int physical_memory(void *state, ShadowSpillBackendPhysicalMemory *out) {
         }
     }
     free(processes);
-    *out = (ShadowSpillBackendPhysicalMemory){
+    *out = (LocalMotionBackendPhysicalMemory){
         .process_bytes = process_bytes,
         .device_used_bytes = (uint64_t)device_memory.used,
         .device_total_bytes = (uint64_t)device_memory.total,
@@ -638,8 +638,8 @@ static int physical_memory(void *state, ShadowSpillBackendPhysicalMemory *out) {
     return 0;
 }
 
-static void statistics(void *state, ShadowSpillBackendStatistics *out) {
-    ShadowSpillCudaBackend *backend = state;
+static void statistics(void *state, LocalMotionBackendStatistics *out) {
+    LocalMotionCudaBackend *backend = state;
     if (backend == NULL || out == NULL) {
         return;
     }
@@ -650,16 +650,16 @@ static void statistics(void *state, ShadowSpillBackendStatistics *out) {
 
 /* -------------------------------------------------------------- lifetime */
 
-SHADOWSPILL_BACKEND_CUDA_API int shadowspill_backend_create(
-    const ShadowSpillBackendConfig *config,
-    ShadowSpillBackend *table
+LOCALMOTION_BACKEND_CUDA_API int localmotion_backend_create(
+    const LocalMotionBackendConfig *config,
+    LocalMotionBackend *table
 ) {
     if (config == NULL || table == NULL ||
-        config->abi_version != SHADOWSPILL_BACKEND_ABI_VERSION ||
+        config->abi_version != LOCALMOTION_BACKEND_ABI_VERSION ||
         config->device_ordinal < 0 || cuInit(0U) != CUDA_SUCCESS) {
         return -1;
     }
-    ShadowSpillCudaBackend *backend = calloc(1U, sizeof(*backend));
+    LocalMotionCudaBackend *backend = calloc(1U, sizeof(*backend));
     if (backend == NULL) {
         return -1;
     }
@@ -712,8 +712,8 @@ SHADOWSPILL_BACKEND_CUDA_API int shadowspill_backend_create(
         backend->last_nvml_error = nvml_result;
         goto release_context;
     }
-    *table = (ShadowSpillBackend){
-        .abi_version = SHADOWSPILL_BACKEND_ABI_VERSION,
+    *table = (LocalMotionBackend){
+        .abi_version = LOCALMOTION_BACKEND_ABI_VERSION,
         .state = backend,
         .allocate_device = allocate_device,
         .free_device = free_device,
@@ -742,11 +742,11 @@ SHADOWSPILL_BACKEND_CUDA_API int shadowspill_backend_create(
         .capabilities = capabilities,
         .physical_memory = physical_memory,
         .statistics = statistics,
-        .name_thread = shadowspill_cuda_name_thread,
-        .name_stream = shadowspill_cuda_name_stream,
-        .profiler_enable = shadowspill_cuda_profiler_enable,
-        .range_begin = shadowspill_cuda_range_begin,
-        .range_end = shadowspill_cuda_range_end,
+        .name_thread = localmotion_cuda_name_thread,
+        .name_stream = localmotion_cuda_name_stream,
+        .profiler_enable = localmotion_cuda_profiler_enable,
+        .range_begin = localmotion_cuda_range_begin,
+        .range_end = localmotion_cuda_range_end,
     };
     return 0;
 release_context:
@@ -764,13 +764,13 @@ fail:
     return -1;
 }
 
-SHADOWSPILL_BACKEND_CUDA_API void shadowspill_backend_destroy(
-    ShadowSpillBackend *table
+LOCALMOTION_BACKEND_CUDA_API void localmotion_backend_destroy(
+    LocalMotionBackend *table
 ) {
     if (table == NULL || table->state == NULL) {
         return;
     }
-    ShadowSpillCudaBackend *backend = table->state;
+    LocalMotionCudaBackend *backend = table->state;
     if (pthread_equal(pthread_self(), backend->creator_thread) != 0) {
         (void)cuCtxSetCurrent(backend->creator_previous_context);
     }

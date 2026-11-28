@@ -19,18 +19,18 @@ import torch.distributed as dist  # noqa: E402
 
 from engine_tests.execution._cold import forbid_preparation  # noqa: E402
 
-forbid_preparation("shadowspill.communication.measure")
+forbid_preparation("localmotion.communication.measure")
 from engine_tests.spill_pool import spill_pool  # noqa: E402
-from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
-from shadowspill.runtime.occupancy import live_allocations  # noqa: E402
+from localmotion import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
+from localmotion.runtime.occupancy import live_allocations  # noqa: E402
 
 directory = Path(sys.argv[1])
 resume = len(sys.argv) > 2 and sys.argv[2] == "resume"
 fixture = torch.load(directory / "oracle.pt", weights_only=True)
 initialize_chunk_bytes, export_chunk_bytes = fixture.get("io_chunk_bytes", (40, 28))
 assert initialize_chunk_bytes > 0 and export_chunk_bytes > 0
-plan = Plan.load(directory / "plan.ssp")
-evaluation = directory / "evaluation-plan.ssp"
+plan = Plan.load(directory / "plan.lmp")
+evaluation = directory / "evaluation-plan.lmp"
 plans = {"evaluation": Plan.load(evaluation)} if evaluation.exists() else None
 dist.init_process_group("gloo", timeout=timedelta(seconds=90))
 logical = 1 - dist.get_rank()
@@ -68,7 +68,7 @@ try:
         spill=spill_pool(plan.memory_budgets.spill_bytes),
         reject_overbudget=True,
     )
-    checkpoint = directory / f"checkpoint-rank-{logical}.ssp"
+    checkpoint = directory / f"checkpoint-rank-{logical}.lmp"
     if resume:
         assert load_checkpoint(
             executor, checkpoint, chunk_bytes=export_chunk_bytes

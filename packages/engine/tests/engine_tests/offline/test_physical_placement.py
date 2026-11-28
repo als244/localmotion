@@ -5,27 +5,27 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE
-from shadowspill import MemoryBudgets, apply_profiles, plan_program
-from shadowspill.errors import PlanInfeasibleError
-from shadowspill.ir import (
+from localmotion import MemoryBudgets, apply_profiles, plan_program
+from localmotion.errors import PlanInfeasibleError
+from localmotion.ir import (
     AliasGroupSpec,
+    LocalMotionProgram,
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.admission.program import program_admission
-from shadowspill.planning.costs import simulation_inputs
-from shadowspill.task.allocations.contract import TaskAllocationContract
-from shadowspill.task.allocations.events import (
+from localmotion.planning.admission.program import program_admission
+from localmotion.planning.costs import simulation_inputs
+from localmotion.task.allocations.contract import TaskAllocationContract
+from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
-from shadowspill.task.layout import reconcile_compiled_task_layout
-from shadowspill.task.profiles import TaskMeasurement
-from shadowspill.task.storage import TaskStorageContract
+from localmotion.task.layout import reconcile_compiled_task_layout
+from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.storage import TaskStorageContract
 
 from ._costed_fixture import split_costed_program
 from ._example import communication, options
@@ -35,7 +35,7 @@ def test_fixed_plan_reuses_space_that_fragments_dynamic_replay():
     # Initial first-fit order is A/B/C. A and C die together, leaving two
     # disjoint 256-byte holes around B. A fixed layout can place B at the end
     # and reuse A/C's adjacent slots for the later 512-byte workspace.
-    captured = ShadowSpillProgram(
+    captured = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=tuple(AliasGroupSpec(a, "cuda_0", 256) for a in "abc"),
         objects=tuple(ObjectSpec(a, a, 0, 256) for a in "abc"),

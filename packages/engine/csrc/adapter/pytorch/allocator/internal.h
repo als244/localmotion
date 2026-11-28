@@ -1,5 +1,5 @@
-#ifndef SHADOWSPILL_PYTORCH_ALLOCATOR_INTERNAL_H
-#define SHADOWSPILL_PYTORCH_ALLOCATOR_INTERNAL_H
+#ifndef LOCALMOTION_PYTORCH_ALLOCATOR_INTERNAL_H
+#define LOCALMOTION_PYTORCH_ALLOCATOR_INTERNAL_H
 
 /*
  * The three calls PyTorch's pluggable allocator makes -- malloc, free,
@@ -11,15 +11,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <shadowspill/pytorch_adapter.h>
+#include <localmotion/pytorch_adapter.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* The C allocation behind shadowspill_pytorch_backend_malloc: returns NULL
+/* The C allocation behind localmotion_pytorch_backend_malloc: returns NULL
    and latches the reason where the C++ wrapper turns that into a throw. */
-void *shadowspill_pytorch_backend_malloc_impl(
+void *localmotion_pytorch_backend_malloc_impl(
     ptrdiff_t bytes,
     int32_t device_ordinal,
     void *stream

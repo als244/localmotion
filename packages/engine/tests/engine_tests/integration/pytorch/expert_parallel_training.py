@@ -3,7 +3,7 @@
 Every execution worker starts with only a saved Plan and keeps the state it
 holds after each step. The eager reference, which shares MLOps' expert kernels
 but uses ordinary PyTorch accumulation and FP32 AdamW, then takes each step
-from the state ShadowSpill held before it and compares the step it took.
+from the state LocalMotion held before it and compares the step it took.
 """
 
 import argparse
@@ -13,14 +13,14 @@ import subprocess
 from fractions import Fraction
 from pathlib import Path
 
-from shadowspill import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
-from shadowspill.orchestration.launch.processes import worker_command
-from shadowspill.planning.memory_search import SearchOptions
-from shadowspill.planning.memory_search.algorithms.pressurefit import PressureFit
-from shadowspill.planning.memory_search.algorithms.pressurefit.options import (
+from localmotion import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
+from localmotion.orchestration.launch.processes import worker_command
+from localmotion.planning.memory_search import SearchOptions
+from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
+from localmotion.planning.memory_search.algorithms.pressurefit.options import (
     PressureFitOptions,
 )
-from shadowspill.step import StepDataOrdering
+from localmotion.step import StepDataOrdering
 
 
 def main():
@@ -77,11 +77,11 @@ def main():
                 check=True,
                 timeout=600,
             )
-    profiled = ProfiledProgram.load(root / "profiled/candidate-0000.ssp")
+    profiled = ProfiledProgram.load(root / "profiled/candidate-0000.lmp")
     plan = plan_program(
         profiled,
         memory_budgets=MemoryBudgets(8 << 30, 2 << 30),
-        communication_info=CommunicationInfo.load(root / "communication.ssp"),
+        communication_info=CommunicationInfo.load(root / "communication.lmp"),
         ordering=StepDataOrdering(depth=2, breadth=2),
         search_options=SearchOptions(
             workers=1,
@@ -93,7 +93,7 @@ def main():
         ),
     )
     assert not plan.simulation_only_reasons
-    plan.save(root / "plan.ssp")
+    plan.save(root / "plan.lmp")
     for phase in ("execute", "reference"):
         command = worker_command(
             "engine_tests.execution.expert_parallel." + phase,

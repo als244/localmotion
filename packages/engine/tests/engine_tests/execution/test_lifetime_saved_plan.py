@@ -7,8 +7,8 @@ from engine_tests.build.test_training import objective
 from engine_tests.execution.test_chunked_saved_plan import _verify_saved
 from engine_tests.execution.test_region_saved_plan import MixerBlock, RegionNetwork
 from engine_tests.pytorch.chunking.test_regions import RegionChunks
-from shadowspill.build import build_step
-from shadowspill.pytorch import (
+from localmotion.build import build_step
+from localmotion.pytorch import (
     ChunkRegions,
     ExecutionLifetimes,
     GraphPairPolicy,
@@ -17,7 +17,7 @@ from shadowspill.pytorch import (
     RetentionPolicy,
     RetentionRule,
 )
-from shadowspill.pytorch.partition import IsolateOperations
+from localmotion.pytorch.partition import IsolateOperations
 
 
 class DelayedBlock(MixerBlock):

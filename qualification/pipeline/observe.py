@@ -6,15 +6,15 @@ from typing import Any
 
 import torch
 
-from qualification.runtime_evidence import adapter_statistics, statistics_dict
-from shadowspill import Executor
-from shadowspill.runtime.timing import Marker
-from shadowspill.runtime.trace import (
+from localmotion import Executor
+from localmotion.runtime.timing import Marker
+from localmotion.runtime.trace import (
     begin_runtime_trace,
     end_runtime_trace,
     prepare_runtime_trace,
     read_runtime_trace,
 )
+from qualification.runtime_evidence import adapter_statistics, statistics_dict
 
 
 class Observe:

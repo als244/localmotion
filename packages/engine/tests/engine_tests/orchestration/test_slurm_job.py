@@ -7,8 +7,8 @@ import sys
 
 import pytest
 
-from shadowspill.orchestration.launch import slurm_job
-from shadowspill.orchestration.launch.slurm_job import DATA_PARSER, parse_job, query_job
+from localmotion.orchestration.launch import slurm_job
+from localmotion.orchestration.launch.slurm_job import DATA_PARSER, parse_job, query_job
 
 
 def snapshot():

@@ -9,10 +9,10 @@ import torch
 from torch import nn
 from torch._subclasses.fake_tensor import FakeTensorMode
 
-from shadowspill.pytorch.capture.fake import fake_device_inputs, fake_device_model
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.pytorch.graph_pairs import partition_training_capture
-from shadowspill.pytorch.graph_pairs.serialization import CachedAotGraphPair
+from localmotion.pytorch.capture.fake import fake_device_inputs, fake_device_model
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.pytorch.graph_pairs import partition_training_capture
+from localmotion.pytorch.graph_pairs.serialization import CachedAotGraphPair
 
 
 @pytest.mark.cuda

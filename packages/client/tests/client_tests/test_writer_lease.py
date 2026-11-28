@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.requests import RequestIdentity, WriterLease
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.requests import RequestIdentity, WriterLease
 
 
 def test_lease_roundtrip_and_exact_fencing_fields():

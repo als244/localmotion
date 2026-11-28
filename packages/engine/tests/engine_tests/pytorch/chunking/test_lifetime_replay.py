@@ -10,12 +10,12 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking._lifetime_ops import alias_observer
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.chunking.lifetime_analysis import analyze_lifetimes
-from shadowspill.pytorch.chunking.lifetime_policy import ReadonlyOperator
-from shadowspill.pytorch.chunking.lifetime_replay import replay_primal
-from shadowspill.pytorch.partition import IsolateOperations
-from shadowspill.pytorch.partition.policy import resolve_partition_assignments
+from localmotion.errors import CaptureError
+from localmotion.pytorch.chunking.lifetime_analysis import analyze_lifetimes
+from localmotion.pytorch.chunking.lifetime_policy import ReadonlyOperator
+from localmotion.pytorch.chunking.lifetime_replay import replay_primal
+from localmotion.pytorch.partition import IsolateOperations
+from localmotion.pytorch.partition.policy import resolve_partition_assignments
 
 SOFTMAX = torch.ops.aten._softmax.default
 
@@ -113,7 +113,7 @@ def test_replay_refuses_a_new_live_projection_across_the_barrier():
 
 @pytest.mark.parametrize("case", ["local", "barrier", "missing_primal", "external"])
 def test_no_replay_candidate_keeps_independent_graph_and_analysis(case, monkeypatch):
-    import shadowspill.pytorch.chunking.lifetime_replay as replay_module
+    import localmotion.pytorch.chunking.lifetime_replay as replay_module
 
     x = torch.randn(17, 5, dtype=torch.float64, requires_grad=True)
 

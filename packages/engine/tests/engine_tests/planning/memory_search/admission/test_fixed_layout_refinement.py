@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE
-from shadowspill.ir import MemorySchedule, ShadowSpillProgram, TaskProfile, TaskSpec
-from shadowspill.planning.memory_search import (
+from localmotion.ir import LocalMotionProgram, MemorySchedule, TaskProfile, TaskSpec
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     CandidateDiagnostic,
     GenericPlanningOptions,
@@ -14,11 +14,11 @@ from shadowspill.planning.memory_search import (
     SearchOptions,
     TaskAdmissionSpec,
 )
-from shadowspill.planning.memory_search.admission.refinement import (
+from localmotion.planning.memory_search.admission.refinement import (
     resolve_fixed_layout_selection,
 )
-from shadowspill.planning.plan_store.records import PlanLookup
-from shadowspill.simulator import SimulationConfig, simulate
+from localmotion.planning.plan_store.records import PlanLookup
+from localmotion.simulator import SimulationConfig, simulate
 
 
 def _selection(
@@ -26,7 +26,7 @@ def _selection(
     *,
     effective_capacity: int | None = None,
 ) -> PlanLookup:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=(),
         objects=(),

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from shadowspill.planning.memory_search.quantization import (
+from localmotion.planning.memory_search.quantization import (
     GIBIBYTE,
     GIGABYTE_PER_SECOND,
     MICROSECOND_NS,

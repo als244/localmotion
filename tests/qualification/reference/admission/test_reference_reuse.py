@@ -6,14 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from qualification.reference.python.admission.reuse import (
-    LayoutRefused,
-    Operations,
-    PlacedLease,
-    Reuse,
-    recover_layout_reuse,
-)
-from shadowspill.planning.memory_search.capi import (
+from localmotion.planning.memory_search.capi import (
     CAdmissionOperations,
     CIndexedSchedule,
     CLayoutReuseProblem,
@@ -22,7 +15,14 @@ from shadowspill.planning.memory_search.capi import (
     CLeaseLifetime,
     planner_api,
 )
-from shadowspill.status import ABI_VERSION
+from localmotion.status import ABI_VERSION
+from qualification.reference.python.admission.reuse import (
+    LayoutRefused,
+    Operations,
+    PlacedLease,
+    Reuse,
+    recover_layout_reuse,
+)
 
 NO_INDEX = (1 << 32) - 1
 NO_ID = (1 << 64) - 1
@@ -96,7 +96,7 @@ def _recover_compiled(
         "successor_actions": (ctypes.c_uint32 * max(room, 1))(),
     }
     result = CLayoutReuseResult(capacity=room, **columns)
-    status = planner_api().shadowspill_recover_layout_reuse(
+    status = planner_api().localmotion_recover_layout_reuse(
         ctypes.byref(problem), ctypes.byref(result)
     )
     if status == INVALID_OPERATIONS:

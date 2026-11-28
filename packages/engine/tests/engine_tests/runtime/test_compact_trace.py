@@ -10,15 +10,15 @@ from pathlib import Path
 
 import pytest
 
-import shadowspill.runtime.trace as trace
+import localmotion.runtime.trace as trace
 from engine_tests.diagnostics.test_invocation_boundaries import _one_fetch
 from engine_tests.diagnostics.test_step_serialization import _diagnostics
 from engine_tests.diagnostics.test_timelines import _ORIGIN_NS, _event
-from shadowspill.diagnostics.collection.transfers import transfer_lanes
-from shadowspill.diagnostics.step_file import read_step_events, write_step_diagnostics
-from shadowspill.runtime._event_records import PackedEventRecords
-from shadowspill.runtime.abi import AllocationEvent, TraceEvent, TraceSummary
-from shadowspill.runtime.telemetry import (
+from localmotion.diagnostics.collection.transfers import transfer_lanes
+from localmotion.diagnostics.step_file import read_step_events, write_step_diagnostics
+from localmotion.runtime._event_records import PackedEventRecords
+from localmotion.runtime.abi import AllocationEvent, TraceEvent, TraceSummary
+from localmotion.runtime.telemetry import (
     NO_ID,
     AllocationCategory,
     AllocationEventKind,
@@ -26,12 +26,12 @@ from shadowspill.runtime.telemetry import (
     decode_allocation_events,
     pack_allocation_events,
 )
-from shadowspill.runtime.trace import (
+from localmotion.runtime.trace import (
     RuntimeTraceEventKind,
     decode_runtime_events,
     pack_runtime_events,
 )
-from shadowspill.status import ABI_VERSION
+from localmotion.status import ABI_VERSION
 
 
 def _buffers():
@@ -67,7 +67,7 @@ class _TraceLibrary:
     def __init__(self):
         self.runtime, self.allocations = _buffers()
 
-    def shadowspill_trace_read(self, handle, output, events, capacity, allocations, n):
+    def localmotion_trace_read(self, handle, output, events, capacity, allocations, n):
         summary = TraceSummary(
             abi_version=ABI_VERSION,
             step_id=19,

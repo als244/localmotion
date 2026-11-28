@@ -7,9 +7,10 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -18,16 +19,15 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
     TransferPhase,
     TransferSpec,
 )
-from shadowspill.simulator import SimulationConfig, simulate
-from shadowspill.simulator.capi import CProgram, simulator_api
-from shadowspill.simulator.indexing.template import index_simulation_template
-from shadowspill.simulator.model import (
+from localmotion.simulator import SimulationConfig, simulate
+from localmotion.simulator.capi import CProgram, simulator_api
+from localmotion.simulator.indexing.template import index_simulation_template
+from localmotion.simulator.model import (
     DeviceSimulationConfig,
     SimulationInfeasibleError,
 )
@@ -73,7 +73,7 @@ def case(*, fetching=True, evicting=False, fetch_recipe=None, evict_recipe=None)
             )
         )
         actions.append(MemoryAction("entry", name, direction))
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         (DeviceSpec("gpu"),),
         tuple(aliases),
         tuple(ObjectSpec(a.alias_group_id, a.alias_group_id, 0, 400) for a in aliases),
@@ -206,7 +206,7 @@ def test_ordered_collective_does_not_overtake_a_reduction_behind_a_copy():
 
 def test_transfer_recipes_round_trip_and_change_program_identity():
     program, _, _ = case()
-    assert ShadowSpillProgram.from_json(program.to_json()) == program
+    assert LocalMotionProgram.from_json(program.to_json()) == program
     ordinary = replace(
         program,
         alias_groups=tuple(replace(a, transfer=None) for a in program.alias_groups),
@@ -234,7 +234,7 @@ def test_retained_writeback_refuses_an_ordered_eviction_recipe():
 def test_pressurefit_uses_the_complete_isolated_recipe_cost():
     program, _, config = case()
     template = index_simulation_template(program, (), config)
-    function = simulator_api().shadowspill_transfer_duration_ns
+    function = simulator_api().localmotion_transfer_duration_ns
     function.argtypes = [
         ctypes.POINTER(CProgram),
         ctypes.c_uint32,

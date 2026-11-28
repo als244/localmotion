@@ -7,9 +7,9 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
-from shadowspill.execution.tensors import TensorChunk
-from shadowspill_workloads.initialization.decoder import FromCheckpoint
-from shadowspill_workloads.lora import configure_lora
+from localmotion.execution.tensors import TensorChunk
+from localmotion_workloads.initialization.decoder import FromCheckpoint
+from localmotion_workloads.lora import configure_lora
 from workload_tests.initialization.test_checkpoints import (
     built,
     huggingface_state,

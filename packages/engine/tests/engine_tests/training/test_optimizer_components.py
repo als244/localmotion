@@ -6,9 +6,9 @@ import pytest
 import torch
 
 from engine_tests.fixtures.external_component import SOURCE
-from shadowspill.pytorch.optimizer import capture_optimizer
-from shadowspill.training.components import OptimizerComponent, Registry
-from shadowspill_client.protocol.controls import ControlSchema, ScalarControl
+from localmotion.pytorch.optimizer import capture_optimizer
+from localmotion.training.components import OptimizerComponent, Registry
+from localmotion_client.protocol.controls import ControlSchema, ScalarControl
 
 
 @dataclass(frozen=True)

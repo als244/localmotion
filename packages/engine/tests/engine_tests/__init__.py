@@ -1,1 +1,1 @@
-"""Tests mirroring the installed :mod:`shadowspill` package."""
+"""Tests mirroring the installed :mod:`localmotion` package."""

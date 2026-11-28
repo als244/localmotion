@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from qualification.reference.python.admission import replay_admission
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -15,15 +15,14 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import AdmissionFacts, TaskAdmissionSpec
-from shadowspill.planning.memory_search.admission.simulation import (
+from localmotion.planning.memory_search import AdmissionFacts, TaskAdmissionSpec
+from localmotion.planning.memory_search.admission.simulation import (
     simulation_admission_from_replay,
 )
-from shadowspill.simulator import (
+from localmotion.simulator import (
     ActionPhysicalDelta,
     MemoryReuseDependency,
     SimulationAdmission,
@@ -31,11 +30,12 @@ from shadowspill.simulator import (
     TaskPhysicalDelta,
     simulate,
 )
+from qualification.reference.python.admission import replay_admission
 
 
-def _program() -> ShadowSpillProgram:
+def _program() -> LocalMotionProgram:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    return ShadowSpillProgram(
+    return LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec(

@@ -5,10 +5,10 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.offline.test_sharded_forward import forward
-from shadowspill import (
+from localmotion import (
     Parallelism,
 )
-from shadowspill.orchestration.communication import communication_probes
+from localmotion.orchestration.communication import communication_probes
 
 
 def reordered(source):

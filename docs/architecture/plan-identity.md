@@ -18,9 +18,9 @@ number, recorded on it directly.
 
 ## The id
 
-`shadowspill_runtime_next_plan_id` hands out the ids. It only counts up, so an
+`localmotion_runtime_next_plan_id` hands out the ids. It only counts up, so an
 id names one plan for the life of the runtime and is never reissued. The caller
-takes an id, then names it in the `ShadowSpillPlanDescription` it creates the
+takes an id, then names it in the `LocalMotionPlanDescription` it creates the
 plan from.
 
 The id is taken before creation rather than returned by it because the caller
@@ -38,7 +38,7 @@ plan may hold it.
 
 ## What a lease records
 
-Every lease carries a `ShadowSpillAllocationOrigin`: the plan id and the task
+Every lease carries a `LocalMotionAllocationOrigin`: the plan id and the task
 id, together. The two travel as one value because neither identifies anything
 alone — the plan id says whose work it is, the task id says which step of that
 work.
@@ -48,8 +48,8 @@ belongs to the work and not to the thread doing it. A pre-task action batch
 creates leases for a task it is not running, and stamping the dispatching
 thread's scope there would attribute the bytes to the wrong task.
 
-`shadowspill_memory_pool_live_allocations` reports both halves, which
-`PoolAllocation.origin` in `shadowspill.runtime.occupancy` names, so a range in
+`localmotion_memory_pool_live_allocations` reports both halves, which
+`PoolAllocation.origin` in `localmotion.runtime.occupancy` names, so a range in
 the pool reads as:
 
     plan 7 task 1112                   a task of plan 7 made it
@@ -64,7 +64,7 @@ while `no scope` is a provider taking its own workspace between tasks and backs
 nothing.
 
 `runtime object` is recorded on the lease and read through the object registry.
-It does not appear in `shadowspill_memory_pool_live_allocations`, which covers the
+It does not appear in `localmotion_memory_pool_live_allocations`, which covers the
 ranges a pool has published, and a registered object's storage is reserved without
 being published. [Shared objects](shared-objects.md) has the detail.
 
@@ -74,8 +74,8 @@ The runtime keeps one slot per plan id that has ever named a plan, holding that
 plan's record while it exists.
 `packages/engine/csrc/src/runtime/plan/registry.c` is all of it.
 
-It answers two questions. `shadowspill_runtime_plan` maps an id to its record,
-and `shadowspill_runtime_plan_state` says what became of an id:
+It answers two questions. `localmotion_runtime_plan` maps an id to its record,
+and `localmotion_runtime_plan_state` says what became of an id:
 
 | state | meaning |
 |---|---|

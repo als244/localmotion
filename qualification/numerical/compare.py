@@ -53,7 +53,7 @@ def compare_planned_run(request: PlannedRequest, run: PlannedRun) -> Comparison:
         request.reference_path, map_location="cpu", weights_only=True
     )
     print(
-        f"shadowspill {case_name} reference loaded from "
+        f"localmotion {case_name} reference loaded from "
         f"{request.reference_path.resolve()}: "
         f"{time.perf_counter() - stage_started:.3f}s",
         flush=True,
@@ -76,7 +76,7 @@ def compare_planned_run(request: PlannedRequest, run: PlannedRun) -> Comparison:
         )
     stage_started = time.perf_counter()
     print(
-        f"shadowspill {case_name} comparing model and "
+        f"localmotion {case_name} comparing model and "
         "optimizer state against the reference, tensor by tensor",
         flush=True,
     )
@@ -85,7 +85,7 @@ def compare_planned_run(request: PlannedRequest, run: PlannedRun) -> Comparison:
         {"model": run.final_state["model"], "optimizer": run.final_state["optimizer"]},
     )
     print(
-        f"shadowspill {case_name} compared "
+        f"localmotion {case_name} compared "
         f"{len(tensor_results)} tensors: "
         f"{time.perf_counter() - stage_started:.3f}s",
         flush=True,
@@ -122,7 +122,7 @@ def compare_planned_run(request: PlannedRequest, run: PlannedRun) -> Comparison:
     # reference comparison uses, and keep the bitwise answer as evidence.
     stage_started = time.perf_counter()
     print(
-        f"shadowspill {case_name} comparing the "
+        f"localmotion {case_name} comparing the "
         "checkpoint-replayed state against the uninterrupted run, tensor by "
         "tensor",
         flush=True,
@@ -138,7 +138,7 @@ def compare_planned_run(request: PlannedRequest, run: PlannedRun) -> Comparison:
         },
     )
     print(
-        f"shadowspill {case_name} compared "
+        f"localmotion {case_name} compared "
         f"{len(replay_results)} replayed tensors: "
         f"{time.perf_counter() - stage_started:.3f}s",
         flush=True,

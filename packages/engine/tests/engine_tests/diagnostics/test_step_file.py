@@ -13,20 +13,20 @@ import pytest
 from engine_tests.diagnostics.test_step_serialization import (
     _diagnostics,
 )
-from shadowspill.diagnostics.step import StepDiagnostics
-from shadowspill.diagnostics.step_file import (
+from localmotion.diagnostics.step import StepDiagnostics
+from localmotion.diagnostics.step_file import (
     StepEvents,
     events_path,
     read_step_events,
     write_step_diagnostics,
     write_step_events,
 )
-from shadowspill.runtime.telemetry import (
+from localmotion.runtime.telemetry import (
     AllocationCategory,
     AllocationEventKind,
     CapturedAllocationEvent,
 )
-from shadowspill.runtime.trace import RuntimeTraceEvent, RuntimeTraceEventKind
+from localmotion.runtime.trace import RuntimeTraceEvent, RuntimeTraceEventKind
 
 _RUNTIME_EVENTS = (
     RuntimeTraceEvent(
@@ -139,7 +139,7 @@ def test_events_of_another_schema_are_refused(tmp_path: Path) -> None:
 
     def other_schema(members: dict[str, np.ndarray]) -> None:
         members["meta"] = np.frombuffer(
-            json.dumps({"schema": "shadowspill.other/v1"}).encode(), dtype=np.uint8
+            json.dumps({"schema": "localmotion.other/v1"}).encode(), dtype=np.uint8
         )
 
     _rewritten(events_path(path), other_schema)

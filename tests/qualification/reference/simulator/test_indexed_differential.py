@@ -23,10 +23,10 @@ from engine_tests.simulator._examples import (
     overlap_program,
     overlap_schedule,
 )
-from qualification.reference.python.simulator import simulate_python
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -36,16 +36,16 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.libraries import shadowspill_library_path
-from shadowspill.simulator import SimulationConfig, SimulationInfeasibleError
-from shadowspill.simulator.indexing import simulate_program
+from localmotion.libraries import localmotion_library_path
+from localmotion.simulator import SimulationConfig, SimulationInfeasibleError
+from localmotion.simulator.indexing import simulate_program
+from qualification.reference.python.simulator import simulate_python
 
 pytestmark = pytest.mark.skipif(
-    shadowspill_library_path() is None,
+    localmotion_library_path() is None,
     reason="the simulator library is not installed",
 )
 
@@ -67,7 +67,7 @@ pytestmark = pytest.mark.skipif(
     ],
 )
 def test_compiled_and_python_results_are_identical(
-    program: ShadowSpillProgram,
+    program: LocalMotionProgram,
     schedule: MemorySchedule,
     selections: tuple,
     capacity: int,
@@ -142,7 +142,7 @@ def test_large_integer_transfer_runtime_does_not_overflow() -> None:
     size = (1 << 63) + 17
     bandwidth = (1 << 63) + 101
     resource = ResourceSpec("cuda_0", ResourceKind.CONTROL)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("storage", "cuda_0", size),),
         objects=(ObjectSpec("object", "storage", 0, size),),
@@ -236,7 +236,7 @@ def test_random_linear_programs_match(
         )
         for index in range(count)
     )
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=aliases,
         objects=objects,
@@ -267,9 +267,9 @@ def test_simulation_result_leaves_its_interval_arrays_behind_when_written_out() 
     import pickle
     from dataclasses import asdict
 
-    from shadowspill.simulator.capi import CTaskInterval, CTransferInterval
-    from shadowspill.simulator.indexing import IntervalArrays
-    from shadowspill.simulator.model import SimulationResult
+    from localmotion.simulator.capi import CTaskInterval, CTransferInterval
+    from localmotion.simulator.indexing import IntervalArrays
+    from localmotion.simulator.model import SimulationResult
 
     result = SimulationResult(
         makespan_ns=1,

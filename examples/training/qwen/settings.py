@@ -4,15 +4,15 @@ from dataclasses import dataclass
 from math import isfinite
 
 from examples.training.text.settings import TextSettings
-from shadowspill_client import LoRA, Model, Objective, Weights
-from shadowspill_client.parallelism import data_parallel, expert_parallel
+from localmotion_client import LoRA, Model, Objective, Weights
+from localmotion_client.parallelism import data_parallel, expert_parallel
 
 
 def objective(weight):
     return Objective.sum(
         {
-            "tokens": Objective("shadowspill/cross_entropy@1"),
-            "balance": Objective("shadowspill/moe_balance@1"),
+            "tokens": Objective("localmotion/cross_entropy@1"),
+            "balance": Objective("localmotion/moe_balance@1"),
         },
         weights={"balance": weight},
     )
@@ -93,7 +93,7 @@ class Settings(TextSettings):
     def application(self):
         family = "qwen3" if self.family == "qwen3moe" else "qwen35"
         method = "full" if self.lora_rank is None else "lora"
-        return f"shadowspill.example.{family}_{method}@1"
+        return f"localmotion.example.{family}_{method}@1"
 
     def request(self):
         model_options = {
@@ -120,7 +120,7 @@ class Settings(TextSettings):
             Model.from_pretrained(self.checkpoint, **model_options)
             if self.checkpoint is not None
             else Model(
-                f"shadowspill/{self.family}@1",
+                f"localmotion/{self.family}@1",
                 initialize=Weights.random(seed=self.seed),
                 **model_options,
             )

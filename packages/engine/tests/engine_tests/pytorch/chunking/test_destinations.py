@@ -9,13 +9,13 @@ from engine_tests.pytorch.chunking.test_regions import (
     RegionChunks,
     region_executable,
 )
-from shadowspill.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
-from shadowspill.pytorch.capture.gradients import accumulate_gradient_outputs
-from shadowspill.pytorch.chunking import ChunkRegions
-from shadowspill.pytorch.chunking.regions import region_artifact
-from shadowspill.pytorch.operations import ACCUMULATE_MATMUL
-from shadowspill.pytorch.partition import IsolateOperations
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
+from localmotion.pytorch.capture.gradients import accumulate_gradient_outputs
+from localmotion.pytorch.chunking import ChunkRegions
+from localmotion.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.operations import ACCUMULATE_MATMUL
+from localmotion.pytorch.partition import IsolateOperations
+from localmotion.task.inputs import TaskInputRole
 
 
 @pytest.mark.parametrize("prior", [False, True])
@@ -64,8 +64,8 @@ def test_separate_projection_contributions_reuse_one_buffer(prior, device, compi
         variant="recompute",
     )
     if compiled:
-        from shadowspill.build.common import compile_artifacts
-        from shadowspill.pytorch.executable import restore_executable
+        from localmotion.build.common import compile_artifacts
+        from localmotion.pytorch.executable import restore_executable
 
         built = compile_artifacts([composed], torch.device("cuda:0"))[
             composed.compatibility_digest
@@ -107,8 +107,8 @@ def test_separate_projection_contributions_reuse_one_buffer(prior, device, compi
 
 @pytest.mark.cuda
 def test_region_compilation_keeps_retained_host_input_off_device():
-    from shadowspill.build.common import compile_artifacts
-    from shadowspill.pytorch.executable import restore_executable
+    from localmotion.build.common import compile_artifacts
+    from localmotion.pytorch.executable import restore_executable
 
     x = torch.randn(17, 5, device="cuda")
     control = torch.tensor([0, 8, 17], dtype=torch.int64, device="cpu")

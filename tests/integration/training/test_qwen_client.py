@@ -16,13 +16,13 @@ from examples.training.application.setup import read_resume, start
 from examples.training.qwen.settings import Settings, qwen3_settings
 from examples.training.qwen.setup import resolve
 from examples.training.text_data import TokenBatches
-from shadowspill.parallelism import Parallelism
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.configuration.layouts import prepare_layouts
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client.parallelism import MIN_SHARD_BYTES
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_workloads.components.expert_parallel import ownership
+from localmotion.parallelism import Parallelism
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client.parallelism import MIN_SHARD_BYTES
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_workloads.components.expert_parallel import ownership
 from workload_tests.initialization.test_local_pretrained import checkpoint
 
 
@@ -66,7 +66,7 @@ def test_setup_keeps_exact_chunk_choices_global_capacity_and_checkpoint_coeffici
         family=family,
         lora_rank=32 if family == "qwen35moe" else None,
     )
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     requests = []
 
     def describe(**request):
@@ -141,9 +141,9 @@ def test_qwen3_full_defaults_preserve_global_update_and_existing_ownership(kind)
         )
     assert replace(parallel, inputs=None) == expected
     assert parallel.inputs.partitions.groups == tuple((r,) for r in range(8))
-    registry = load_registry(["shadowspill-workloads"])
+    registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(registry, **{**request, "parallelism": parallel})
-    assert setup.config.model.name == "shadowspill/qwen3moe@1"
+    assert setup.config.model.name == "localmotion/qwen3moe@1"
     assert setup.config.model.config["architecture"]["d_model"] == 2048
     assert setup.config.preparation.external_headroom_bytes == 768 << 20
     assert setup.config.execution.reject_overbudget is False
@@ -156,7 +156,7 @@ def test_full_cli_is_framework_free_and_uses_global_sequences(tmp_path):
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion', 'localmotion_workloads'):
     sys.modules[name] = None
 from examples.train_qwen3_distributed import arguments
 from examples.training.qwen.settings import qwen3_settings
@@ -326,7 +326,7 @@ def test_framework_free_cli_and_resume_preserve_explicit_settings(tmp_path):
             "-c",
             """
 import sys
-for name in ('torch', 'triton', 'mlops', 'shadowspill', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'mlops', 'localmotion', 'localmotion_workloads'):
     sys.modules[name] = None
 from examples.train_qwen35_lora import arguments
 from examples.training.qwen.settings import Settings

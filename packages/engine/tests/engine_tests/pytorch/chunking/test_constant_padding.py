@@ -5,12 +5,12 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
-from shadowspill.errors import CaptureError
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.capture.artifacts import GraphArtifact
-from shadowspill.pytorch.capture.export import capture_forward, inference_artifact
-from shadowspill.pytorch.chunking import AxisChunks, ChunkAxis
-from shadowspill.pytorch.chunking.transform import chunk_artifact
+from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.pytorch.capture.export import capture_forward, inference_artifact
+from localmotion.pytorch.chunking import AxisChunks, ChunkAxis
+from localmotion.pytorch.chunking.transform import chunk_artifact
 
 
 @pytest.mark.parametrize("budget", [0.0, 1.0])

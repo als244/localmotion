@@ -8,11 +8,11 @@ import torch
 from engine_tests.execution._cold import forbid_preparation
 
 forbid_preparation()
-from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
-from shadowspill.training.observations import StepObservations  # noqa: E402
+from localmotion import Executor, Plan, load_checkpoint, save_checkpoint  # noqa: E402
+from localmotion.training.observations import StepObservations  # noqa: E402
 
 directory, mode = Path(sys.argv[1]), sys.argv[2]
-plan = Plan.load(directory / "plan.ssp")
+plan = Plan.load(directory / "plan.lmp")
 oracle = torch.load(directory / "oracle.pt", weights_only=True)
 
 
@@ -25,7 +25,7 @@ def fill(request, chunk):
 with Executor(plan) as executor:
     position = 0
     if mode == "resume":
-        position = load_checkpoint(executor, directory / "part.ssp", chunk_bytes=28)[
+        position = load_checkpoint(executor, directory / "part.lmp", chunk_bytes=28)[
             "position"
         ]
         assert position == 2
@@ -50,7 +50,7 @@ with Executor(plan) as executor:
     if mode == "part":
         save_checkpoint(
             executor,
-            directory / "part.ssp",
+            directory / "part.lmp",
             chunk_bytes=40,
             metadata={"position": position},
         )

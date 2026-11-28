@@ -26,8 +26,8 @@ loads the saved decisions and binds actual worker resources.
 ## Planning one candidate
 
 ```python
-from shadowspill import MemoryBudgets, plan_program, write_report
-from shadowspill.step import StepDataOrdering
+from localmotion import MemoryBudgets, plan_program, write_report
+from localmotion.step import StepDataOrdering
 
 plan = plan_program(
     profiled_program,
@@ -38,7 +38,7 @@ plan = plan_program(
     ordering=StepDataOrdering(depth=2, breadth=4),
     optimizer_ordering="stage_interleaved",
 )
-plan.save("plan.ssp")
+plan.save("plan.lmp")
 write_report(plan, "report")
 ```
 

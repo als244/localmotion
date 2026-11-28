@@ -3,8 +3,8 @@
 from contextlib import nullcontext
 from types import SimpleNamespace
 
-from shadowspill import Profiles, TaskProfile
-from shadowspill.profiling import overlap
+from localmotion import Profiles, TaskProfile
+from localmotion.profiling import overlap
 
 
 def test_admission_precedes_single_buffer_and_warmup_without_route_cache_flushes(

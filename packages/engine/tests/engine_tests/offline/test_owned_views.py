@@ -4,10 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from shadowspill import Parallelism, Program
-from shadowspill.communication.binding.ranks import RankAssignment
-from shadowspill.ir import AliasGroupSpec, DeviceSpec, ObjectSpec
-from shadowspill.parallelism.views import owned_view_offsets
+from localmotion import Parallelism, Program
+from localmotion.communication.binding.ranks import RankAssignment
+from localmotion.ir import AliasGroupSpec, DeviceSpec, ObjectSpec
+from localmotion.parallelism.views import owned_view_offsets
 
 
 def program():
@@ -38,8 +38,8 @@ def program():
 
 def test_owned_views_follow_logical_group_order_after_worker_reassignment(tmp_path):
     source = program()
-    source.save(tmp_path / "program.ssp")
-    source = Program.load(tmp_path / "program.ssp")
+    source.save(tmp_path / "program.lmp")
+    source = Program.load(tmp_path / "program.lmp")
     assignment = RankAssignment.resolve(4, {0: 2, 1: 1, 2: 0, 3: 3})
     offsets = [
         owned_view_offsets(source, logical)["owned"]

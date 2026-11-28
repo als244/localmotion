@@ -7,7 +7,7 @@ import torch
 
 from engine_tests.execution.helpers import run_worker, save_plan
 from engine_tests.execution.optimizers.reference import Network, objective, oracle
-from shadowspill import build_step
+from localmotion import build_step
 
 _BF16, _FP32 = torch.bfloat16, torch.float32
 

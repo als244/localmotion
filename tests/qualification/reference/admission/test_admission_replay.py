@@ -5,9 +5,9 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE
-from qualification.reference.python.admission import replay_admission
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -15,23 +15,23 @@ from shadowspill.ir import (
     MutationSpec,
     ObjectSpec,
     ResidencySpec,
-    ShadowSpillProgram,
     SharedResidencyPolicy,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     StorageHandoff,
     TaskAdmissionSpec,
     TaskAllocationStep,
     TaskAllocationStepKind,
 )
-from shadowspill.planning.memory_search.admission.admission_replay import (
+from localmotion.planning.memory_search.admission.admission_replay import (
     AdmissionReplayPurpose,
     OwnershipTransitionKind,
 )
-from shadowspill.runtime import AdmissionReplayOperationKind
+from localmotion.runtime import AdmissionReplayOperationKind
+from qualification.reference.python.admission import replay_admission
 
 
 def _program(
@@ -41,8 +41,8 @@ def _program(
     *,
     workspace_bytes: int = 0,
     runtime_ns: int = 10,
-) -> ShadowSpillProgram:
-    return ShadowSpillProgram(
+) -> LocalMotionProgram:
+    return LocalMotionProgram(
         devices=(DEVICE,),
         alias_groups=alias_groups,
         objects=objects,
@@ -94,7 +94,7 @@ def _task_admission(
     )
 
 
-def _empty_facts(program: ShadowSpillProgram, pool_bytes: int) -> AdmissionFacts:
+def _empty_facts(program: LocalMotionProgram, pool_bytes: int) -> AdmissionFacts:
     return AdmissionFacts(
         "cuda_0",
         pool_bytes,

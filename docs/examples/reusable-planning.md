@@ -7,11 +7,11 @@ pool. Planning accepts new memory budgets and communication costs each time.
 ## Replan one program
 
 ```python
-from shadowspill import (
+from localmotion import (
     ProfiledProgram, CommunicationInfo, MemoryBudgets, plan_program, write_report,
 )
 
-program = ProfiledProgram.load("profiled.ssp")
+program = ProfiledProgram.load("profiled.lmp")
 communication = CommunicationInfo(
     fetch_bytes_per_second=24e9, evict_bytes_per_second=20e9,
 )
@@ -21,7 +21,7 @@ for gib in (8, 16, 28):
         memory_budgets=MemoryBudgets(execution_bytes=gib << 30, spill_bytes=144 << 30),
         communication_info=communication,
     )
-    plan.save(f"plan-{gib}.ssp")
+    plan.save(f"plan-{gib}.lmp")
     write_report(plan, f"report-{gib}")
     print(gib, plan.summary)
 ```
@@ -40,15 +40,15 @@ traversal; use an explicit loop to compare orderings. See
 [planning and search options](../reference/engine/planning.rst).
 
 ```python
-from shadowspill import sweep_programs
+from localmotion import sweep_programs
 
 result = sweep_programs(
-    {"batch4": ProfiledProgram.load("batch4.ssp"),
-     "batch8": ProfiledProgram.load("batch8.ssp")},
+    {"batch4": ProfiledProgram.load("batch4.lmp"),
+     "batch8": ProfiledProgram.load("batch8.lmp")},
     memory_budgets=[MemoryBudgets(gib << 30, 144 << 30) for gib in (8, 16, 28)],
     communication_info=communication,
 )
-result.save("sweep.ssp")
+result.save("sweep.lmp")
 write_report(result, "sweep-report")
 for budget, plan in result.best_per_budget.items():
     print(budget, plan.summary)

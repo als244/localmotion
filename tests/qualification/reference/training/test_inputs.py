@@ -5,13 +5,13 @@ import json
 import pytest
 import torch
 
+from localmotion.pytorch.guards import capture_input_signature
 from qualification.reference.training import config
 from qualification.reference.training.text.inputs import (
     call_inputs,
     candidates,
     source,
 )
-from shadowspill.pytorch.guards import capture_input_signature
 from tests.qualification.reference.training._text_config import _config
 
 

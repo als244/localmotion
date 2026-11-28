@@ -3,22 +3,22 @@ from __future__ import annotations
 import pytest
 import torch
 
-from shadowspill_workloads.models.llama3.config import Config as Llama3Config
-from shadowspill_workloads.models.llama3.implementations.mlops import (
+from localmotion_workloads.models.llama3.config import Config as Llama3Config
+from localmotion_workloads.models.llama3.implementations.mlops import (
     Model as MlopsLlama3,
 )
-from shadowspill_workloads.models.llama3.implementations.pytorch import Model as Llama3
-from shadowspill_workloads.models.olmoe.config import Config as OLMoEConfig
-from shadowspill_workloads.models.olmoe.implementations.mlops import Model as MlopsOLMoE
-from shadowspill_workloads.models.olmoe.implementations.pytorch import Model as OLMoE
-from shadowspill_workloads.models.qwen3.config import Config as Qwen3Config
-from shadowspill_workloads.models.qwen3.implementations.mlops import Model as MlopsQwen3
-from shadowspill_workloads.models.qwen3.implementations.pytorch import Model as Qwen3
-from shadowspill_workloads.models.qwen35.config import Config as Qwen35Config
-from shadowspill_workloads.models.qwen35.implementations.mlops import (
+from localmotion_workloads.models.llama3.implementations.pytorch import Model as Llama3
+from localmotion_workloads.models.olmoe.config import Config as OLMoEConfig
+from localmotion_workloads.models.olmoe.implementations.mlops import Model as MlopsOLMoE
+from localmotion_workloads.models.olmoe.implementations.pytorch import Model as OLMoE
+from localmotion_workloads.models.qwen3.config import Config as Qwen3Config
+from localmotion_workloads.models.qwen3.implementations.mlops import Model as MlopsQwen3
+from localmotion_workloads.models.qwen3.implementations.pytorch import Model as Qwen3
+from localmotion_workloads.models.qwen35.config import Config as Qwen35Config
+from localmotion_workloads.models.qwen35.implementations.mlops import (
     Model as MlopsQwen35,
 )
-from shadowspill_workloads.models.qwen35.implementations.pytorch import Model as Qwen35
+from localmotion_workloads.models.qwen35.implementations.pytorch import Model as Qwen35
 
 
 def _assert_state_dict_compatible(

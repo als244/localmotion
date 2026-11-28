@@ -101,9 +101,9 @@ def build(directory, case):
     import torch
     from mlops.dispatch.context import weight_gradients_at
 
-    from shadowspill import OperatorPreparation, build_forward_backward, build_step
-    from shadowspill.pytorch import IsolateOperations
-    from shadowspill_workloads.integrations.mlops import (
+    from localmotion import OperatorPreparation, build_forward_backward, build_step
+    from localmotion.pytorch import IsolateOperations
+    from localmotion_workloads.integrations.mlops import (
         sonicmoe_gradient_destination_rules,
     )
     from workload_tests.providers.prepared_sonic.model import (
@@ -154,7 +154,7 @@ def build(directory, case):
     assert set(program.bindings["operator_preparation"]["tasks"]) == set(
         program.executables
     )
-    program.save(directory / "program.ssp")
+    program.save(directory / "program.lmp")
     write(
         directory,
         "built.json",
@@ -172,16 +172,16 @@ def build(directory, case):
 
 def profile(directory, case):
 
-    from shadowspill import CommunicationInfo, Program, apply_profiles, measure_program
+    from localmotion import CommunicationInfo, Program, apply_profiles, measure_program
     from workload_tests.providers.prepared_sonic.guards import forbid_provider_tuning
 
-    program = Program.load(directory / "program.ssp")
+    program = Program.load(directory / "program.lmp")
     forbid_provider_tuning(program.setup["capability"])
     profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(directory / "profiles.ssp")
-    apply_profiles(program, profiles).save(directory / "profiled.ssp")
+    profiles.save(directory / "profiles.lmp")
+    apply_profiles(program, profiles).save(directory / "profiled.lmp")
     CommunicationInfo(fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10).save(
-        directory / "communication.ssp"
+        directory / "communication.lmp"
     )
 
 
@@ -199,21 +199,21 @@ def execute(directory, case, *, resume=False):
 
     from engine_tests.execution._cold import forbid_preparation
     from engine_tests.execution._trace_checks import check_trace
+    from localmotion import Executor, Plan, load_checkpoint, save_checkpoint
+    from localmotion.memory import pinned_host
     from qualification.runtime_evidence import (
         adapter_statistics,
         check_physical_budget,
         statistics_dict,
     )
-    from shadowspill import Executor, Plan, load_checkpoint, save_checkpoint
-    from shadowspill.memory import pinned_host
     from workload_tests.providers.prepared_sonic.guards import forbid_provider_tuning
 
-    plan = Plan.load(directory / "plan.ssp")
+    plan = Plan.load(directory / "plan.lmp")
     forbid_provider_tuning(plan.program.setup["capability"])
     forbid_preparation(
         "workload_tests.providers.prepared_sonic.model",
         "workload_tests.providers.prepared_sonic.policy",
-        "shadowspill_workloads.integrations.mlops",
+        "localmotion_workloads.integrations.mlops",
     )
     reference = torch.load(directory / "reference.pt", weights_only=True)
     from workload_tests.providers.prepared_sonic.observe import DestinationObserver
@@ -237,7 +237,7 @@ def execute(directory, case, *, resume=False):
         assert adapter_statistics().physical_budget_sealed
         if resume:
             assert load_checkpoint(
-                executor, directory / "checkpoint.ssp", chunk_bytes=4096
+                executor, directory / "checkpoint.lmp", chunk_bytes=4096
             ) == {"step": 1}
         for step in steps:
             calls = reference["examples"][step]
@@ -290,13 +290,13 @@ def execute(directory, case, *, resume=False):
             if step == 0:
                 save_checkpoint(
                     executor,
-                    directory / "checkpoint.ssp",
+                    directory / "checkpoint.lmp",
                     metadata={"step": 1},
                     chunk_bytes=4096,
                 )
                 executor.initialize(lambda request, chunk: chunk.zero_(), restore=True)
                 assert load_checkpoint(
-                    executor, directory / "checkpoint.ssp", chunk_bytes=4096
+                    executor, directory / "checkpoint.lmp", chunk_bytes=4096
                 ) == {"step": 1}
                 restored = {}
 

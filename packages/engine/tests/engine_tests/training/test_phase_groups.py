@@ -6,16 +6,16 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.training.test_preparation_templates import inventory
-from shadowspill.orchestration.launch.phases import PhaseResult
-from shadowspill.parallelism import (
+from localmotion.orchestration.launch.phases import PhaseResult
+from localmotion.parallelism import (
     GroupRef,
     InputFieldPlacement,
     InputPlacement,
     OutputPlacement,
     Parallelism,
 )
-from shadowspill.training.preparation.capture.groups import capture_groups
-from shadowspill.training.preparation.phases import launcher as phases
+from localmotion.training.preparation.capture.groups import capture_groups
+from localmotion.training.preparation.phases import launcher as phases
 
 
 def test_capture_groups_deduplicate_counts_but_preserve_all_worker_ownership():
@@ -127,7 +127,7 @@ def test_a_failed_phase_leads_with_its_error(tmp_path, monkeypatch):
     monkeypatch.setattr(
         phases, "worker_command", lambda module, args, *, ranks: [module]
     )
-    error = "shadowspill.errors.PlanInfeasibleError: no family fits"
+    error = "localmotion.errors.PlanInfeasibleError: no family fits"
 
     def launch(invocation):
         out = invocation.log_path.parent / "stdout.log"

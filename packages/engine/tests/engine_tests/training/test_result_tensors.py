@@ -6,14 +6,14 @@ import numpy as np
 import pytest
 
 from engine_tests.training.test_frame_reader import encoded
-from shadowspill.training.inputs.frame_reader import FrameReader
-from shadowspill.training.inputs.frames import FRAME_CHUNK_BYTES
-from shadowspill.training.result_tensors import (
+from localmotion.training.inputs.frame_reader import FrameReader
+from localmotion.training.inputs.frames import FRAME_CHUNK_BYTES
+from localmotion.training.result_tensors import (
     REDUCTION_SCRATCH_BYTES,
     write_tensor_region,
 )
-from shadowspill_client.buffers import BufferBudget
-from shadowspill_client.inputs.values import _convert
+from localmotion_client.buffers import BufferBudget
+from localmotion_client.inputs.values import _convert
 
 
 def pieces(value):

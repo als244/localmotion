@@ -6,15 +6,15 @@ import pytest
 import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
-from shadowspill.pytorch.capture.artifacts import TaskInputProvenance
-from shadowspill.pytorch.graph_pairs import GraphPairStore
-from shadowspill.pytorch.numerics import capture_numerical_settings
-from shadowspill.pytorch.partition.artifacts import (
+from localmotion.pytorch.capture.artifacts import TaskInputProvenance
+from localmotion.pytorch.graph_pairs import GraphPairStore
+from localmotion.pytorch.numerics import capture_numerical_settings
+from localmotion.pytorch.partition.artifacts import (
     Stage,
     StageExample,
     StageValueSource,
 )
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.task.inputs import TaskInputRole
 
 
 @torch.library.custom_op("numerical_cache_test::seven", mutates_args=())

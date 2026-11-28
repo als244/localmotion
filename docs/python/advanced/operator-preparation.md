@@ -10,7 +10,7 @@ configuration metadata and binaries to a Program. Pass descriptions through
 `build_forward_backward`, or `build_step`:
 
 ```python
-from shadowspill import OperatorPreparation, build_step
+from localmotion import OperatorPreparation, build_step
 
 program = build_step(
     model,
@@ -30,7 +30,7 @@ surface it claims, including generated epilogues, tails, accumulation forms,
 helper kernels and native launchers.
 
 Provider-specific autotuning, cache layouts, version checks and source hashes
-belong in the provider package. ShadowSpill treats the manifest as opaque: it
+belong in the provider package. LocalMotion treats the manifest as opaque: it
 captures it during build, includes it in profile compatibility, loads selected
 bindings before admission and activates them for task execution. It does not
 import an operation library merely because that library is installed. A provider
@@ -76,7 +76,7 @@ live device/stream queries. Missing specializations refuse even if another task
 has warmed the process's eager caches. Bindings may be activated on executor
 threads; use task-local state rather than unscoped process-global cache changes.
 
-ShadowSpill hashes the factory module. Providers must additionally record and
+LocalMotion hashes the factory module. Providers must additionally record and
 validate transitive source dependencies and their own compiler/runtime contract;
 the factory-module hash alone is not that contract.
 

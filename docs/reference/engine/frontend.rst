@@ -22,67 +22,67 @@ candidate is built and profiled; planning then chooses among the measured
 variants and where their values live. A value a variant keeps for backward may
 still be spilled.
 
-.. autoclass:: shadowspill.pytorch.Runtime
+.. autoclass:: localmotion.pytorch.Runtime
 
-.. autoclass:: shadowspill.frontend.RuntimeFrontend
+.. autoclass:: localmotion.frontend.RuntimeFrontend
 
-.. autoclass:: shadowspill.pytorch.InvocationResult
+.. autoclass:: localmotion.pytorch.InvocationResult
    :exclude-members: wait
 
-.. autoclass:: shadowspill.pytorch.ObjectiveResult
+.. autoclass:: localmotion.pytorch.ObjectiveResult
 
-.. autoclass:: shadowspill.pytorch.TensorSpec
+.. autoclass:: localmotion.pytorch.TensorSpec
 
-.. autoclass:: shadowspill.pytorch.PartitionPolicy
+.. autoclass:: localmotion.pytorch.PartitionPolicy
 
-.. autodata:: shadowspill.pytorch.partition.policy.PartitionSpec
+.. autodata:: localmotion.pytorch.partition.policy.PartitionSpec
 
-.. autoclass:: shadowspill.pytorch.IsolateOperations
+.. autoclass:: localmotion.pytorch.IsolateOperations
 
-.. autoclass:: shadowspill.pytorch.GraphPairPolicy
+.. autoclass:: localmotion.pytorch.GraphPairPolicy
 
-.. autoclass:: shadowspill.pytorch.RetentionPolicy
+.. autoclass:: localmotion.pytorch.RetentionPolicy
 
-.. autoclass:: shadowspill.pytorch.RetentionRule
+.. autoclass:: localmotion.pytorch.RetentionRule
 
-.. autoclass:: shadowspill.pytorch.OperatorClass
+.. autoclass:: localmotion.pytorch.OperatorClass
 
-.. autoclass:: shadowspill.pytorch.ChunkPolicy
+.. autoclass:: localmotion.pytorch.ChunkPolicy
 
-.. autoclass:: shadowspill.pytorch.StageInfo
+.. autoclass:: localmotion.pytorch.StageInfo
 
-.. autoclass:: shadowspill.pytorch.capture.TensorGeometry
+.. autoclass:: localmotion.pytorch.capture.TensorGeometry
 
-.. autoclass:: shadowspill.pytorch.AxisChunks
+.. autoclass:: localmotion.pytorch.AxisChunks
 
-.. autoclass:: shadowspill.pytorch.ChunkAxis
+.. autoclass:: localmotion.pytorch.ChunkAxis
 
-.. autoclass:: shadowspill.pytorch.AxisFrom
+.. autoclass:: localmotion.pytorch.AxisFrom
 
-.. autoclass:: shadowspill.pytorch.ChunkLocal
+.. autoclass:: localmotion.pytorch.ChunkLocal
 
-.. autoclass:: shadowspill.pytorch.OperatorRule
+.. autoclass:: localmotion.pytorch.OperatorRule
 
-.. autoclass:: shadowspill.pytorch.ChunkRegions
+.. autoclass:: localmotion.pytorch.ChunkRegions
 
-.. autoclass:: shadowspill.pytorch.ExecutionLifetimes
+.. autoclass:: localmotion.pytorch.ExecutionLifetimes
 
-.. autoclass:: shadowspill.pytorch.LifetimeRule
+.. autoclass:: localmotion.pytorch.LifetimeRule
 
-.. autoclass:: shadowspill.pytorch.LifetimeSelection
+.. autoclass:: localmotion.pytorch.LifetimeSelection
 
-.. autoclass:: shadowspill.pytorch.LifetimeOperation
+.. autoclass:: localmotion.pytorch.LifetimeOperation
 
-.. autoclass:: shadowspill.pytorch.ReadonlyOperator
+.. autoclass:: localmotion.pytorch.ReadonlyOperator
 
-.. autoclass:: shadowspill.pytorch.LayoutIndependentOperator
+.. autoclass:: localmotion.pytorch.LayoutIndependentOperator
 
-.. autoclass:: shadowspill.pytorch.GradientDestinationRule
+.. autoclass:: localmotion.pytorch.GradientDestinationRule
 
-.. autoclass:: shadowspill.pytorch.GradientDestinationContext
+.. autoclass:: localmotion.pytorch.GradientDestinationContext
 
-.. autoclass:: shadowspill.pytorch.GradientDestination
+.. autoclass:: localmotion.pytorch.GradientDestination
 
-.. autoclass:: shadowspill.pytorch.GradientDestinationMapping
+.. autoclass:: localmotion.pytorch.GradientDestinationMapping
 
-.. autoclass:: shadowspill.pytorch.DestinationView
+.. autoclass:: localmotion.pytorch.DestinationView

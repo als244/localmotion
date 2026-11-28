@@ -8,15 +8,15 @@ import pytest
 
 from engine_tests.fixtures.external_component import SOURCE
 from engine_tests.training.test_preparation_resolution import preset, stacked_context
-from shadowspill.training.components import PolicyComponent, Registry
-from shadowspill.training.preparation.configuration.policies import (
+from localmotion.training.components import PolicyComponent, Registry
+from localmotion.training.preparation.configuration.policies import (
     materialize_build_options,
     resolve_build_policies,
 )
-from shadowspill.training.preparation.configuration.resolution import (
+from localmotion.training.preparation.configuration.resolution import (
     resolve_preparation,
 )
-from shadowspill_client import BuildCandidates, BuildOptions, Policy, Preparation
+from localmotion_client import BuildCandidates, BuildOptions, Policy, Preparation
 
 
 @dataclass(frozen=True)
@@ -34,8 +34,8 @@ class RetentionConfig:
 
 
 def create_policy(config):
-    from shadowspill.pytorch.capture.retention import RetentionPolicy
-    from shadowspill.pytorch.graph_pairs.policy import GraphPairPolicy
+    from localmotion.pytorch.capture.retention import RetentionPolicy
+    from localmotion.pytorch.graph_pairs.policy import GraphPairPolicy
 
     return GraphPairPolicy(
         save=RetentionPolicy(default=config.save),
@@ -52,7 +52,7 @@ def component(create=create_policy):
 def settings():
     return Preparation(
         build=BuildOptions(
-            partition=Policy("shadowspill/partition@1", {"mode": "whole"})
+            partition=Policy("localmotion/partition@1", {"mode": "whole"})
         ),
         candidates=BuildCandidates(
             microbatch_sizes=[1],
@@ -133,23 +133,23 @@ def test_unknown_policy_config_kind_or_request_module_names_fail_closed():
         registry.add_policy(component(), source=SOURCE)
     with pytest.raises(ValueError, match="mode must"):
         registry.resolve_policy(
-            "shadowspill/partition@1", kind="partition", config={"mode": None}
+            "localmotion/partition@1", kind="partition", config={"mode": None}
         )
 
 
 def test_policy_source_and_config_resolution_are_framework_free():
     script = """
 import sys
-for name in ('torch', 'triton', 'shadowspill_workloads'):
+for name in ('torch', 'triton', 'localmotion_workloads'):
     sys.modules[name] = None
 from engine_tests.training.test_policy_components import (
     component, settings, stacked_context, preset, SOURCE,
 )
-from shadowspill.training.components import Registry
-from shadowspill.training.preparation.configuration.resolution import (
+from localmotion.training.components import Registry
+from localmotion.training.preparation.configuration.resolution import (
     resolve_preparation,
 )
-from shadowspill.training.preparation.configuration.policies import (
+from localmotion.training.preparation.configuration.policies import (
     resolve_build_policies,
 )
 registry = Registry()

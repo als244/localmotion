@@ -12,6 +12,7 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_initial,
     training_chain_program,
 )
+from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
 from qualification.reference.python.pressurefit.facts import build_facts
 from qualification.reference.python.pressurefit.residency import (
     ResidencyPlan,
@@ -22,7 +23,6 @@ from qualification.reference.python.pressurefit.residency import (
     reduce_pressure,
     seed_residency,
 )
-from shadowspill.planning.memory_search import GenericPlanningOptions, pressurefit
 
 
 @pytest.mark.parametrize("workers", [1, 2, 0])
@@ -41,7 +41,7 @@ def test_candidate_parallelism_preserves_the_complete_result(workers: int) -> No
 
     assert (
         result.schedule.digest
-        == "f7443cc16b764df6e26ae980807157ff6d7f6bb12c28139ee048ea19d4322060"
+        == "c6924a8cffb6fb70696a8127936c299fea049cbc5e2fbd3718133ba609e23e8f"
     )
     assert result.diagnostics.selected_makespan_ns == 4_000
     # Two residency strategies and four fetch rules.
@@ -128,7 +128,7 @@ def test_direct_required_floor_matches_minimal_residency_sweep() -> None:
         (
             1,
             224,
-            "2b2c8a40cd0bf39928f6e58fd0027b105be9a406f22797ef141f60a2b08b327a",
+            "e198962c255e22a4bcf4905b34d1b135454da69e142db8bac5c65eeb65802010",
             64_000,
             "tight-stall/packed-fit",
             15,
@@ -136,7 +136,7 @@ def test_direct_required_floor_matches_minimal_residency_sweep() -> None:
         (
             2,
             224,
-            "8930d44dacbbcab9e299071ee903033cd084c9c02e7d73166c69cb4c57b7766c",
+            "fa6bb56aacefeebd3c2adb6d5d7a8669d3603a3ae64942bf0262ca83de060716",
             118_000,
             "tight-stall/packed-fit",
             26,
@@ -144,7 +144,7 @@ def test_direct_required_floor_matches_minimal_residency_sweep() -> None:
         (
             5,
             800,
-            "90f81d896f3470ac31857ae278365418352cc36e2aab4974fe717386de81f9d6",
+            "b13e288cd79191022cc935c30085da986e1f80f99b33fdb584c1634d92172678",
             164_000,
             "headroom-stall/packed-fifo",
             41,
@@ -152,7 +152,7 @@ def test_direct_required_floor_matches_minimal_residency_sweep() -> None:
         (
             10,
             500,
-            "7d4b160615a1fa712d13437dd5246d947d00b7a71bc7ce287077a9bc1031c54d",
+            "a3e79cf7ee76abee86e9c3eef810bd1f23bc8e38062284b057f26a6708b2ff02",
             310_000,
             "headroom-stall/packed-fifo",
             104,

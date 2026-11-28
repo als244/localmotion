@@ -6,10 +6,10 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill import Parallelism, ParameterStorage, Sharded
-from shadowspill.build.parallelism import model_parallelism
-from shadowspill.parallelism.reductions import gradient_reduction
-from shadowspill_client.parallelism import (
+from localmotion import Parallelism, ParameterStorage, Sharded
+from localmotion.build.parallelism import model_parallelism
+from localmotion.parallelism.reductions import gradient_reduction
+from localmotion_client.parallelism import (
     MIN_SHARD_BYTES,
     data_parallel,
     expert_parallel,

@@ -13,14 +13,14 @@ from engine_tests.pytorch.capture._gradient_destination_ops import (
 )
 from engine_tests.pytorch.capture.test_gradient_destinations import RULE
 from engine_tests.pytorch.chunking.test_custom_destinations import AXIS_RULES
-from shadowspill import build_step
-from shadowspill.pytorch import (
+from localmotion import build_step
+from localmotion.pytorch import (
     AxisChunks,
     ChunkRegions,
     IsolateOperations,
     OperatorRule,
 )
-from shadowspill.task.inputs import TaskInputRole
+from localmotion.task.inputs import TaskInputRole
 
 PROJECTION = "gradient_destination_test.projection.default"
 RULES = (*AXIS_RULES, OperatorRule(PROJECTION, "1", (0,)))

@@ -5,10 +5,10 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.server.test_request_records import request, result, store
-from shadowspill.training.session.recovery import fail_interrupted_requests
-from shadowspill.training.session.state import OperationState
-from shadowspill_client.protocol.requests import ArtifactRef
-from shadowspill_client.protocol.results import ExecutionReceipt, Failure
+from localmotion.training.session.recovery import fail_interrupted_requests
+from localmotion.training.session.state import OperationState
+from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.results import ExecutionReceipt, Failure
 
 
 def test_execution_receipt_is_immutable_and_persists_before_output_publication(

@@ -36,13 +36,13 @@ calls the same `matrix.run.main` entry; there is no second matrix implementation
 
 | Process | Input | Output |
 |---|---|---|
-| `prepare.py` | Manifest and seed | `program.ssp`, exact CPU `inputs.pt` |
-| `qualification.pipeline.profile` | Program | `profiles.ssp`, `profiled.ssp`, `communication.ssp` |
-| `qualification.pipeline.plan` | ProfiledProgram, communication information, budgets | `plan.ssp`, `summary.json` |
+| `prepare.py` | Manifest and seed | `program.lmp`, exact CPU `inputs.pt` |
+| `qualification.pipeline.profile` | Program | `profiles.lmp`, `profiled.lmp`, `communication.lmp` |
+| `qualification.pipeline.plan` | ProfiledProgram, communication information, budgets | `plan.lmp`, `summary.json` |
 | `execute.py` | Plan and initialization values | Timing samples, runtime evidence, verdict |
 
 `<result>.phases/` retains the archives, request, settings, and `phases.json`.
-`inputs.pt`, and `checkpoint.ssp` when checkpointing is enabled, are removed once
+`inputs.pt`, and `checkpoint.lmp` when checkpointing is enabled, are removed once
 the execute phase has written a passing verdict, unless `--retain-execution-files`
 asks for an execution-only rerun; a failed cell, or one whose phase stops on an
 error, keeps them.

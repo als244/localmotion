@@ -8,7 +8,7 @@ import pytest
 import torch
 from torch import nn
 
-from shadowspill import (
+from localmotion import (
     Parallelism,
     ProfiledProgram,
     apply_profiles,
@@ -39,9 +39,9 @@ def test_build_profile_locally_then_plan_sharded_forward_on_cpu(tmp_path, monkey
     profiles = measure_program(program, warmup_seconds=0.005, measure_seconds=0.01)
     profiled = apply_profiles(program, profiles)
     assert not profiled.estimated_memory
-    profiled.save(tmp_path / "profiled.ssp")
+    profiled.save(tmp_path / "profiled.lmp")
     assert (
-        ProfiledProgram.load(tmp_path / "profiled.ssp").program.parallelism
+        ProfiledProgram.load(tmp_path / "profiled.lmp").program.parallelism
         == program.parallelism
     )
     code = """
@@ -49,10 +49,10 @@ import importlib.abc, sys
 class CPUOnly(importlib.abc.MetaPathFinder):
     def find_spec(self, name, *args):
         if (name.split('.')[0] in ('torch', 'mlops')
-            or name.startswith('shadowspill.runtime')):
+            or name.startswith('localmotion.runtime')):
             raise AssertionError('CPU planning imported ' + name)
 sys.meta_path.insert(0, CPUOnly())
-from shadowspill import (ProfiledProgram, CommunicationInfo, MemoryBudgets,
+from localmotion import (ProfiledProgram, CommunicationInfo, MemoryBudgets,
                         plan_program, write_report)
 from engine_tests.offline._communication import estimated_communication
 profiled = ProfiledProgram.load(sys.argv[1])
@@ -78,8 +78,8 @@ print('single-GPU build/measurement and CPU-only sharded simulation passed')
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             code,
-            str(tmp_path / "profiled.ssp"),
-            str(tmp_path / "plan.ssp"),
+            str(tmp_path / "profiled.lmp"),
+            str(tmp_path / "plan.lmp"),
             str(tmp_path / "report"),
         ],
         env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},

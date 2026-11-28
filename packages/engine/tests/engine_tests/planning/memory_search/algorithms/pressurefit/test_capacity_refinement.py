@@ -9,17 +9,17 @@ from engine_tests.planning.memory_search._examples import (
     training_chain_initial,
     training_chain_program,
 )
-from shadowspill.planning.memory_search import (
+from localmotion.planning.memory_search import (
     AdmissionFacts,
     GenericPlanningOptions,
     TaskAdmissionSpec,
     TaskAllocationStep,
     TaskAllocationStepKind,
 )
-from shadowspill.planning.memory_search.admission.layout.build import (
+from localmotion.planning.memory_search.admission.layout.build import (
     build_fixed_layout_admission,
 )
-from shadowspill.planning.memory_search.algorithms.pressurefit import (
+from localmotion.planning.memory_search.algorithms.pressurefit import (
     PressureFit,
     PressureFitOptions,
 )

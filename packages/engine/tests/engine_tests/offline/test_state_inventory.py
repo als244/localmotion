@@ -6,11 +6,11 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.offline.test_shared_plans import registered
-from shadowspill.artifacts.state import StateId, StateInventory
-from shadowspill.artifacts.state_inventory import program_state
-from shadowspill.ir import AliasGroupSpec, ObjectSpec
-from shadowspill.parallelism import Parallelism
-from shadowspill.parallelism.ownership import ParameterOwnership, StorageOwnership
+from localmotion.artifacts.state import StateId, StateInventory
+from localmotion.artifacts.state_inventory import program_state
+from localmotion.ir import AliasGroupSpec, ObjectSpec
+from localmotion.parallelism import Parallelism
+from localmotion.parallelism.ownership import ParameterOwnership, StorageOwnership
 
 
 def training(*, prefix=""):

@@ -10,9 +10,10 @@ from engine_tests.ir._examples import (
     representative_program,
     representative_schedule,
 )
-from shadowspill.ir import (
+from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
+    LocalMotionProgram,
     MemoryAction,
     MemoryActionKind,
     MemoryLocation,
@@ -22,11 +23,10 @@ from shadowspill.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    ShadowSpillProgram,
     TaskProfile,
     TaskSpec,
 )
-from shadowspill.simulator import (
+from localmotion.simulator import (
     DeviceSimulationConfig,
     SimulationConfig,
     SimulationInfeasibleError,
@@ -41,7 +41,7 @@ def test_public_simulator_fails_closed_without_the_library(
 ) -> None:
     # The library is loaded where the projection runs, which is the module
     # the public name is re-exported from.
-    implementation = importlib.import_module("shadowspill.simulator.indexing.results")
+    implementation = importlib.import_module("localmotion.simulator.indexing.results")
 
     def missing_library() -> None:
         raise RuntimeError("the simulator unavailable")
@@ -73,7 +73,7 @@ def test_initial_device_capacity_failure_is_structured() -> None:
 
 
 def test_initial_spill_capacity_failure_is_structured() -> None:
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("spill_storage", "cuda_0", 128),),
         objects=(
@@ -119,7 +119,7 @@ def test_pending_evict_reports_spill_capacity_root_cause() -> None:
 
 def test_pending_fetch_reports_device_capacity_root_cause() -> None:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("resident_storage", "cuda_0", 64),
@@ -163,7 +163,7 @@ def test_pending_fetch_reports_device_capacity_root_cause() -> None:
 
 def test_fetch_reserves_capacity_at_trigger_before_lane_head() -> None:
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
-    program = ShadowSpillProgram(
+    program = LocalMotionProgram(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(
             AliasGroupSpec("resident_storage", "cuda_0", 64),

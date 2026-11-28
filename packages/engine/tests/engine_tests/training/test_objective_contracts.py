@@ -12,15 +12,15 @@ from engine_tests.fixtures.component_operations import (
 )
 from engine_tests.fixtures.external_component import classification_loss
 from engine_tests.training.test_setup_resolution import arguments, installed
-from shadowspill.pytorch.capture.objective import capture_training_objective
-from shadowspill.pytorch.contracts import ObjectiveResult
-from shadowspill.training.components import Registry
-from shadowspill.training.preparation.configuration.operations import OperationContract
-from shadowspill.training.preparation.setup import resolve_training
-from shadowspill_client.protocol.codec import decode, encode
-from shadowspill_client.protocol.components import OutputSet, TensorOutput
-from shadowspill_client.protocol.controls import ControlSchema
-from shadowspill_client.protocol.operations import OperationKey
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.pytorch.contracts import ObjectiveResult
+from localmotion.training.components import Registry
+from localmotion.training.preparation.configuration.operations import OperationContract
+from localmotion.training.preparation.setup import resolve_training
+from localmotion_client.protocol.codec import decode, encode
+from localmotion_client.protocol.components import OutputSet, TensorOutput
+from localmotion_client.protocol.controls import ControlSchema
+from localmotion_client.protocol.operations import OperationKey
 
 
 def training_predictions(model, inputs, loss_inputs, loss_params):

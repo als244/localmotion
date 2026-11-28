@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from shadowspill.execution.observations.bindings import norm_inputs
-from shadowspill.execution.observations.collector import ParameterNorms
-from shadowspill.ir import ResourceKind, ResourceSpec
+from localmotion.execution.observations.bindings import norm_inputs
+from localmotion.execution.observations.collector import ParameterNorms
+from localmotion.ir import ResourceKind, ResourceSpec
 
 
 def path(ownership=()):
@@ -106,7 +106,7 @@ def test_finish_sums_squares_and_returns_cpu_norms():
 def test_norm_kernel_handles_strides_scalars_and_bounded_multi_pass(dtype):
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
-    from shadowspill.execution.observations.kernels import (
+    from localmotion.execution.observations.kernels import (
         BLOCK,
         PARTIALS,
         grid,

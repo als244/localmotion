@@ -19,7 +19,7 @@
  *   3. the value the stream wrote means the copy before it landed, which is
  *      the question a lane staging through a ring asks of every slot.
  */
-#include <shadowspill/backend.h>
+#include <localmotion/backend.h>
 
 #include <dlfcn.h>
 #include <stdint.h>
@@ -87,20 +87,20 @@ int main(int argc, char **argv) {
     }
     union {
         void *object;
-        ShadowSpillBackendCreate create;
-    } create = {.object = dlsym(library, SHADOWSPILL_BACKEND_CREATE_SYMBOL)};
+        LocalMotionBackendCreate create;
+    } create = {.object = dlsym(library, LOCALMOTION_BACKEND_CREATE_SYMBOL)};
     union {
         void *object;
-        ShadowSpillBackendDestroy destroy;
-    } destroy = {.object = dlsym(library, SHADOWSPILL_BACKEND_DESTROY_SYMBOL)};
+        LocalMotionBackendDestroy destroy;
+    } destroy = {.object = dlsym(library, LOCALMOTION_BACKEND_DESTROY_SYMBOL)};
     if (create.object == NULL || destroy.object == NULL) {
         FAIL("the backend does not export both contract symbols");
     }
-    const ShadowSpillBackendConfig config = {
-        .abi_version = SHADOWSPILL_BACKEND_ABI_VERSION,
+    const LocalMotionBackendConfig config = {
+        .abi_version = LOCALMOTION_BACKEND_ABI_VERSION,
         .device_ordinal = 0,
     };
-    ShadowSpillBackend backend = {0};
+    LocalMotionBackend backend = {0};
     if (create.create(&config, &backend) != 0) {
         FAIL("create failed");
     }
@@ -110,11 +110,11 @@ int main(int argc, char **argv) {
     fill(source, sizeof(source));
     memset(destination, UNWRITTEN, sizeof(destination));
 
-    ShadowSpillBackendSignals signals = 0U;
+    LocalMotionBackendSignals signals = 0U;
     uint64_t *words = NULL;
-    ShadowSpillBackendStream stream = 0U;
+    LocalMotionBackendStream stream = 0U;
     void *device = NULL;
-    ShadowSpillBackendEvent arrived = 0U;
+    LocalMotionBackendEvent arrived = 0U;
     if (backend.allocate_signals(backend.state, 2U, &signals, &words) != 0 ||
         words == NULL) {
         FAIL("could not allocate signal words");

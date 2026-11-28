@@ -18,16 +18,16 @@ storages and publishes the results. Boundary timing includes both layers:
 ```text
 opening boundary
     validate input devices and resolve the compute stream
-    shadowspill_before_task_handle(...) -> borrowed input bindings
+    localmotion_before_task_handle(...) -> borrowed input bindings
     validate bindings and rebind frontend storages
-    shadowspill_wait_task_allocations_handle(...)
+    localmotion_wait_task_allocations_handle(...)
 
 compiled task: enqueue kernels and allocate through the active scope
 
 closing boundary
     adopt result storage and rebind replacement views
     dematerialize released objects
-    shadowspill_after_task_handle(...)
+    localmotion_after_task_handle(...)
 ```
 
 Every frontend action between tasks belongs to a boundary. The
@@ -37,7 +37,7 @@ raises after the scope opens, the frontend must close or abort it.
 
 ## What each call does
 
-### `shadowspill_before_task_handle`
+### `localmotion_before_task_handle`
 
 1. Validate the runtime/task handle and claim the invocation. Concurrent use of
    the same task handle is refused. Record the opening trace event and establish
@@ -52,7 +52,7 @@ Bindings borrow the task record's array. Do not free them or keep them past
 `after_task`. A worker failure prevents the next object acquisition and therefore
 stops new task submission.
 
-### `shadowspill_wait_task_allocations_handle`
+### `localmotion_wait_task_allocations_handle`
 
 Inputs have been acquired, but future workspace allocations may reuse ranges
 still held by a transfer or earlier task. This call establishes those dependencies
@@ -73,7 +73,7 @@ Establishing all range dependencies here can delay the first kernel for a range
 used only later in the task. It also makes that wait observable at the boundary;
 the allocation itself finds its dependency already published.
 
-### `shadowspill_after_task_handle`
+### `localmotion_after_task_handle`
 
 1. Check the latched status and completed allocation sequence.
 2. Publish mutations by advancing authoritative object versions.
@@ -88,7 +88,7 @@ have finished. On failure, discard unpublished actions, clear pending handoffs
 and latch the error. Retirement still receives a fence so released allocations
 can be reclaimed safely. The scope is closed on either path.
 
-### `shadowspill_abort_task_handle`
+### `localmotion_abort_task_handle`
 
 Abort closes an opened scope when frontend rebinding, argument assembly, kernel
 launch, result publication or interruption prevents normal completion. It is
@@ -115,8 +115,8 @@ At return from `after_task`:
 Fetch publication is the closing boundary's worker handshake. Opening a task
 can also wait for allocation-range event publication, and capacity reservations
 can wait for pending releases. Thus asynchronous execution does not mean every
-host boundary is nonblocking. `shadowspill_plan_wait_idle` drains one Plan;
-`shadowspill_runtime_wait_idle` drains the runtime.
+host boundary is nonblocking. `localmotion_plan_wait_idle` drains one Plan;
+`localmotion_runtime_wait_idle` drains the runtime.
 
 | Responsibility | Dispatching thread | Worker |
 |---|---|---|
@@ -175,7 +175,7 @@ For a PyTorch tensor, the release chain is:
 last owning reference disappears
     -> tensor storage frees its address
     -> pluggable allocator maps address to allocation
-    -> shadowspill_memory_pool_free releases or defers the lease
+    -> localmotion_memory_pool_free releases or defers the lease
     -> worker returns the range after its completion fence
 ```
 
@@ -232,8 +232,8 @@ Unifying handles does not copy device data.
 
 ## Failure
 
-Both boundaries return `ShadowSpillStatus`. A failure latched on either thread
-reaches a subsequent boundary; `shadowspill_runtime_failure()` preserves its
+Both boundaries return `LocalMotionStatus`. A failure latched on either thread
+reaches a subsequent boundary; `localmotion_runtime_failure()` preserves its
 first cause separately from the current call's status. Always finish cleanup
 through the closing or abort path after a scope has opened.
 

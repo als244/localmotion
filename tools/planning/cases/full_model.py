@@ -10,14 +10,14 @@ from typing import Any, cast
 import torch
 import torch.nn as nn
 
-from shadowspill_workloads.models import catalog
-from shadowspill_workloads.models.construction import build_on_meta
-from shadowspill_workloads.models.construction import initialize as initialize_model
-from shadowspill_workloads.models.shared.decoder import (
+from localmotion_workloads.models import catalog
+from localmotion_workloads.models.construction import build_on_meta
+from localmotion_workloads.models.construction import initialize as initialize_model
+from localmotion_workloads.models.shared.decoder import (
     auxiliary_share,
     language_model_loss,
 )
-from shadowspill_workloads.providers import MODEL_DTYPES, ModelImplementation
+from localmotion_workloads.providers import MODEL_DTYPES, ModelImplementation
 from tools.planning.cases.dtypes import TrainingDtypes
 
 # Shared by both qualification arms and phase benchmarks; supplied per update.

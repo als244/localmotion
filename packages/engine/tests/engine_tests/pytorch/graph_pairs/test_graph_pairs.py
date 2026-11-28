@@ -7,11 +7,11 @@ import torch
 import torch.nn as nn
 from torch._subclasses.fake_tensor import FakeTensorMode
 
-from shadowspill.pytorch.capture import aot as aot_module
-from shadowspill.pytorch.capture.fake import fake_device_inputs, fake_device_model
-from shadowspill.pytorch.capture.objective import capture_training
-from shadowspill.pytorch.capture.retention import RetentionPolicy, RetentionRule
-from shadowspill.pytorch.graph_pairs import (
+from localmotion.pytorch.capture import aot as aot_module
+from localmotion.pytorch.capture.fake import fake_device_inputs, fake_device_model
+from localmotion.pytorch.capture.objective import capture_training
+from localmotion.pytorch.capture.retention import RetentionPolicy, RetentionRule
+from localmotion.pytorch.graph_pairs import (
     DifferentiatedStage,
     GraphPairStore,
     capture_training_stages,
@@ -19,9 +19,9 @@ from shadowspill.pytorch.graph_pairs import (
     saved_value_footprint,
     validate_graph_pair_variants,
 )
-from shadowspill.pytorch.graph_pairs.policy import GraphPairPolicy
-from shadowspill.pytorch.partition import PartitionedExport, partition_export
-from shadowspill.pytorch.partition.differentiability import (
+from localmotion.pytorch.graph_pairs.policy import GraphPairPolicy
+from localmotion.pytorch.partition import PartitionedExport, partition_export
+from localmotion.pytorch.partition.differentiability import (
     differentiable_output_positions,
 )
 
@@ -367,7 +367,7 @@ def test_rounding_an_accumulation_once_is_a_form_of_its_own() -> None:
 
     mode, partitioned = _capture(torch.bfloat16)
     store = GraphPairStore()
-    adding_inside = torch.ops.shadowspill.accumulate_matmul_.default
+    adding_inside = torch.ops.localmotion.accumulate_matmul_.default
 
     def added_inside(round_once: bool) -> set[bool]:
         with mode:
@@ -516,8 +516,8 @@ def test_activation_cotangents_have_independent_boundary_storage():
     """One shared derivative must not back separate canonical activation grads."""
     from torch.fx.experimental.proxy_tensor import make_fx
 
-    from shadowspill.pytorch.capture.aot import capture_graph_pair
-    from shadowspill.pytorch.graph_pairs.artifacts import (
+    from localmotion.pytorch.capture.aot import capture_graph_pair
+    from localmotion.pytorch.graph_pairs.artifacts import (
         GraphPairVariant,
         parameter_gradient_leaves,
     )

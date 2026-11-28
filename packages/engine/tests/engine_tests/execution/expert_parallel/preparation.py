@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from shadowspill import (
+from localmotion import (
     ProfiledProgram,
     Program,
     apply_profiles,
@@ -13,9 +13,9 @@ from shadowspill import (
     measure_overlap,
     measure_program,
 )
-from shadowspill.orchestration.communication import communication_probes
-from shadowspill.orchestration.launch.workers import workers
-from shadowspill.orchestration.profiling import profiling_options
+from localmotion.orchestration.communication import communication_probes
+from localmotion.orchestration.launch.workers import workers
+from localmotion.orchestration.profiling import profiling_options
 
 
 def read(path):
@@ -32,7 +32,7 @@ def experiment(request, *, logical_rank=0):
 
 def run(root, phase):
     request = read(root / "request.json")
-    filename = "candidate-0000.ssp"
+    filename = "candidate-0000.lmp"
     with workers(2, rank_map=request["rank_map"]) as group:
         if phase == "build":
             setup = experiment(request, logical_rank=group.logical_rank)
@@ -76,7 +76,7 @@ def run(root, phase):
             profiled, communication, device="cuda:0", rank_map=group.rank_map
         )
         if group.rank == 0:
-            communication.save(root / "communication.ssp")
+            communication.save(root / "communication.lmp")
             apply_profiles(program, profiled.profiles.merge(overlap)).save(
                 root / "profiled" / filename
             )

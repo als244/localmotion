@@ -11,7 +11,7 @@
  * from the other.
  */
 
-static int entry_is_valid(const ShadowSpillPoolMemoryDescription *entry) {
+static int entry_is_valid(const LocalMotionPoolMemoryDescription *entry) {
     /* `write` and `read` are optional, but optional *together*. A kind that
        could take state and not give it back would import a model and then fail
        to export it -- at the point the values were wanted, long after the entry
@@ -20,10 +20,10 @@ static int entry_is_valid(const ShadowSpillPoolMemoryDescription *entry) {
            (entry->write == NULL) == (entry->read == NULL);
 }
 
-int shadowspill_pool_memory_table_initialize(
-    ShadowSpillPoolMemoryTable *table,
-    ShadowSpillRuntime *runtime,
-    const ShadowSpillPoolMemoryDescription *registered,
+int localmotion_pool_memory_table_initialize(
+    LocalMotionPoolMemoryTable *table,
+    LocalMotionRuntime *runtime,
+    const LocalMotionPoolMemoryDescription *registered,
     uint32_t registered_count
 ) {
     if (table == NULL || runtime == NULL ||
@@ -36,13 +36,13 @@ int shadowspill_pool_memory_table_initialize(
     if (table->entries == NULL) {
         return -1;
     }
-    shadowspill_builtin_pool_memory_describe(runtime, table->entries);
+    localmotion_builtin_pool_memory_describe(runtime, table->entries);
     table->count = builtin_count;
     for (uint32_t index = 0U; index < registered_count; ++index) {
-        const ShadowSpillPoolMemoryDescription *entry = &registered[index];
+        const LocalMotionPoolMemoryDescription *entry = &registered[index];
         if (!entry_is_valid(entry) ||
-            shadowspill_pool_memory_for_kind(table, entry->kind) != NULL) {
-            shadowspill_pool_memory_table_destroy(table);
+            localmotion_pool_memory_for_kind(table, entry->kind) != NULL) {
+            localmotion_pool_memory_table_destroy(table);
             return -1;
         }
         table->entries[table->count++] = *entry;
@@ -50,7 +50,7 @@ int shadowspill_pool_memory_table_initialize(
     return 0;
 }
 
-void shadowspill_pool_memory_table_destroy(ShadowSpillPoolMemoryTable *table) {
+void localmotion_pool_memory_table_destroy(LocalMotionPoolMemoryTable *table) {
     if (table == NULL) {
         return;
     }
@@ -59,8 +59,8 @@ void shadowspill_pool_memory_table_destroy(ShadowSpillPoolMemoryTable *table) {
     table->count = 0U;
 }
 
-const ShadowSpillPoolMemoryDescription *shadowspill_pool_memory_for_kind(
-    const ShadowSpillPoolMemoryTable *table, uint8_t kind
+const LocalMotionPoolMemoryDescription *localmotion_pool_memory_for_kind(
+    const LocalMotionPoolMemoryTable *table, uint8_t kind
 ) {
     if (table == NULL) {
         return NULL;

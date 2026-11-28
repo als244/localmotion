@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from shadowspill.schema import artifact_schema
+from localmotion.schema import artifact_schema
 from tests.tools.planning._fixtures import _fixture, problem
 from tools._serialization import atomic_json
 from tools.planning.corpus.artifacts import save_profiled_program

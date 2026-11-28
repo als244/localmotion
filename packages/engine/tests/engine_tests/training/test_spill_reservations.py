@@ -2,9 +2,9 @@
 
 from types import SimpleNamespace
 
-from shadowspill.artifacts.state import StateId
-from shadowspill.training.preparation.planning import reservations as module
-from shadowspill.training.preparation.planning.reservations import spill_reservations
+from localmotion.artifacts.state import StateId
+from localmotion.training.preparation.planning import reservations as module
+from localmotion.training.preparation.planning.reservations import spill_reservations
 
 WEIGHT = StateId("parameter", "weight")
 MASTER = StateId("master", "weight")

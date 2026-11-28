@@ -2,15 +2,15 @@ from __future__ import annotations
 
 import torch
 
-from shadowspill_workloads.models.olmoe.config import PRESETS as OLMOE_PRESETS
-from shadowspill_workloads.models.olmoe.config import Config as OLMoEConfig
-from shadowspill_workloads.models.olmoe.implementations.pytorch import Model as OLMoE
-from shadowspill_workloads.models.qwen35.config import PRESETS as QWEN35_PRESETS
-from shadowspill_workloads.models.qwen35.config import Config as Qwen35Config
-from shadowspill_workloads.models.qwen35.implementations.pytorch import (
+from localmotion_workloads.models.olmoe.config import PRESETS as OLMOE_PRESETS
+from localmotion_workloads.models.olmoe.config import Config as OLMoEConfig
+from localmotion_workloads.models.olmoe.implementations.pytorch import Model as OLMoE
+from localmotion_workloads.models.qwen35.config import PRESETS as QWEN35_PRESETS
+from localmotion_workloads.models.qwen35.config import Config as Qwen35Config
+from localmotion_workloads.models.qwen35.implementations.pytorch import (
     Model as Qwen35,
 )
-from shadowspill_workloads.models.qwen35.implementations.pytorch.delta_rule import (
+from localmotion_workloads.models.qwen35.implementations.pytorch.delta_rule import (
     operation,
     reference,
 )

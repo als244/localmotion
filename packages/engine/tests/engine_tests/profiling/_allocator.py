@@ -9,12 +9,12 @@ from typing import Any
 import torch
 from torch.utils._pytree import tree_flatten
 
-from shadowspill.errors import CaptureError
-from shadowspill.runtime.abi import PROFILING_SCOPE_BASE, Allocation
-from shadowspill.runtime.failures import wait_allocator_idle
-from shadowspill.runtime.telemetry import AllocationTelemetryError
-from shadowspill.runtime.timing import wait_for_stream
-from shadowspill.task.profiles import TaskOutputInputBinding
+from localmotion.errors import CaptureError
+from localmotion.runtime.abi import PROFILING_SCOPE_BASE, Allocation
+from localmotion.runtime.failures import wait_allocator_idle
+from localmotion.runtime.telemetry import AllocationTelemetryError
+from localmotion.runtime.timing import wait_for_stream
+from localmotion.task.profiles import TaskOutputInputBinding
 
 _scope_ids = itertools.count(PROFILING_SCOPE_BASE)
 
@@ -28,7 +28,7 @@ class AllocatorBoundary:
     @contextmanager
     def scope(self, stream: torch.cuda.Stream) -> Iterator[int]:
         scope_id = next(_scope_ids)
-        status = self.library.shadowspill_pytorch_allocation_scope_begin(
+        status = self.library.localmotion_pytorch_allocation_scope_begin(
             self.plan_id, scope_id
         )
         if status:
@@ -36,9 +36,9 @@ class AllocatorBoundary:
         try:
             yield scope_id
         except BaseException:
-            self.library.shadowspill_pytorch_allocation_scope_abort()
+            self.library.localmotion_pytorch_allocation_scope_abort()
             raise
-        status = self.library.shadowspill_pytorch_allocation_scope_end(
+        status = self.library.localmotion_pytorch_allocation_scope_end(
             scope_id, stream.cuda_stream
         )
         if status:
@@ -58,12 +58,12 @@ class AllocatorBoundary:
 
     def allocation_for_pointer(self, address: int) -> Allocation:
         allocation = Allocation()
-        status = self.library.shadowspill_pytorch_allocation_for_pointer(
+        status = self.library.localmotion_pytorch_allocation_for_pointer(
             address, ctypes.byref(allocation)
         )
         if status:
             raise CaptureError(
-                "compiled task returned storage outside the ShadowSpill slab"
+                "compiled task returned storage outside the LocalMotion slab"
             )
         return allocation
 

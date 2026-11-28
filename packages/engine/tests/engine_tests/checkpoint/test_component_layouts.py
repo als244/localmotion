@@ -14,18 +14,18 @@ from engine_tests.checkpoint.test_conversion import (
 )
 from engine_tests.checkpoint.test_exports import decode
 from engine_tests.checkpoint.test_state import plan
-from shadowspill.artifacts.component_layouts import (
+from localmotion.artifacts.component_layouts import (
     ComponentLayout,
     attach_component_layouts,
 )
-from shadowspill.artifacts.program import Program
-from shadowspill.artifacts.state import StateId
-from shadowspill.checkpoint import write_weights
-from shadowspill.checkpoint.compatibility import describe_family, require_compatible
-from shadowspill.checkpoint.conversion import convert_state
-from shadowspill.checkpoint.state import PlanState
-from shadowspill.checkpoint.weights_conversion import convert_weights
-from shadowspill.training.components import ModelBuild
+from localmotion.artifacts.program import Program
+from localmotion.artifacts.state import StateId
+from localmotion.checkpoint import write_weights
+from localmotion.checkpoint.compatibility import describe_family, require_compatible
+from localmotion.checkpoint.conversion import convert_state
+from localmotion.checkpoint.state import PlanState
+from localmotion.checkpoint.weights_conversion import convert_weights
+from localmotion.training.components import ModelBuild
 
 
 def states(count, dim, *, mapped=True, axes=(0, 1), encoding="example/bf16@1"):
@@ -132,7 +132,7 @@ def test_master_export_keeps_explicit_component_payload_and_weight_only_conversi
         manifest, values = decode(stream.getvalue())
         assert set(values) == {"linear.weight.payload", "master.linear.weight"}
         assert not manifest["derived_tensors"]
-        path = tmp_path / f"weights-{rank}.ssp"
+        path = tmp_path / f"weights-{rank}.lmp"
         path.write_bytes(stream.getvalue())
         sources.append((state, path))
     targets = states(4, 1)
@@ -343,7 +343,7 @@ def test_block_scale_resharding_copies_encoded_values_without_conversion(
         worker = HostRank(state, initialize=True)
         stream = io.BytesIO()
         write_weights(worker, stream, chunk_bytes=16)
-        path = tmp_path / f"block-scales-{rank}.ssp"
+        path = tmp_path / f"block-scales-{rank}.lmp"
         path.write_bytes(stream.getvalue())
         sources.append((state, path))
     targets = scale_states(target_count, 1)

@@ -7,17 +7,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-char *shadowspill_copy_action_trace_label(
-    const ShadowSpillRuntimeAction *action,
+char *localmotion_copy_action_trace_label(
+    const LocalMotionRuntimeAction *action,
     uint64_t task_id,
     uint64_t size_bytes
 ) {
     if (action->trace_label != NULL) {
         const size_t length = strnlen(
             action->trace_label,
-            SHADOWSPILL_RUNTIME_TRACE_LABEL_MAX_BYTES + 1U
+            LOCALMOTION_RUNTIME_TRACE_LABEL_MAX_BYTES + 1U
         );
-        if (length > SHADOWSPILL_RUNTIME_TRACE_LABEL_MAX_BYTES) {
+        if (length > LOCALMOTION_RUNTIME_TRACE_LABEL_MAX_BYTES) {
             return NULL;
         }
         char *copy = malloc(length + 1U);
@@ -27,16 +27,16 @@ char *shadowspill_copy_action_trace_label(
         memcpy(copy, action->trace_label, length + 1U);
         return copy;
     }
-    const char *operation = action->kind == SHADOWSPILL_RUNTIME_FETCH
+    const char *operation = action->kind == LOCALMOTION_RUNTIME_FETCH
         ? "fetch"
-        : action->kind == SHADOWSPILL_RUNTIME_EVICT ? "evict"
-        : action->kind == SHADOWSPILL_RUNTIME_WRITE_BACK ? "write_back"
+        : action->kind == LOCALMOTION_RUNTIME_EVICT ? "evict"
+        : action->kind == LOCALMOTION_RUNTIME_WRITE_BACK ? "write_back"
         : "release";
     char fallback[256];
     const int written = snprintf(
         fallback,
         sizeof(fallback),
-        "shadowspill.runtime.transfer.%s.object_%llu.bytes_%llu.trigger_task_%llu",
+        "localmotion.runtime.transfer.%s.object_%llu.bytes_%llu.trigger_task_%llu",
         operation,
         (unsigned long long)action->object_id,
         (unsigned long long)size_bytes,
@@ -48,8 +48,8 @@ char *shadowspill_copy_action_trace_label(
     return strdup(fallback);
 }
 
-uint64_t shadowspill_task_bucket(
-    const ShadowSpillTaskTable *table,
+uint64_t localmotion_task_bucket(
+    const LocalMotionTaskTable *table,
     uint64_t task_id
 ) {
     task_id ^= task_id >> 33U;
@@ -58,15 +58,15 @@ uint64_t shadowspill_task_bucket(
     return task_id % table->bucket_count;
 }
 
-ShadowSpillTaskRecord *shadowspill_task_find_unlocked(
-    const ShadowSpillTaskTable *table,
+LocalMotionTaskRecord *localmotion_task_find_unlocked(
+    const LocalMotionTaskTable *table,
     uint64_t task_id
 ) {
     if (table->by_id == NULL || table->bucket_count == 0U) {
         return NULL;
     }
-    const uint64_t bucket = shadowspill_task_bucket(table, task_id);
-    for (ShadowSpillTaskRecord *record = table->by_id[bucket];
+    const uint64_t bucket = localmotion_task_bucket(table, task_id);
+    for (LocalMotionTaskRecord *record = table->by_id[bucket];
          record != NULL; record = record->hash_next) {
         if (record->task_id == task_id) {
             return record;
@@ -75,12 +75,12 @@ ShadowSpillTaskRecord *shadowspill_task_find_unlocked(
     return NULL;
 }
 
-void shadowspill_task_destroy_record(ShadowSpillTaskRecord *record) {
+void localmotion_task_destroy_record(LocalMotionTaskRecord *record) {
     if (record == NULL) {
         return;
     }
     if (record->completion_event != NULL) {
-        (void)shadowspill_event_lease_release(
+        (void)localmotion_event_lease_release(
             record->plan_owner->runtime, record->completion_event
         );
     }
@@ -88,16 +88,16 @@ void shadowspill_task_destroy_record(ShadowSpillTaskRecord *record) {
         pthread_mutex_destroy(&record->completion_lock);
     }
     for (uint32_t index = 0U; index < record->input_count; ++index) {
-        shadowspill_object_release(record->inputs[index]);
+        localmotion_object_release(record->inputs[index]);
     }
     for (uint32_t index = 0U; index < record->update_count; ++index) {
-        shadowspill_object_release(record->updates[index].object);
+        localmotion_object_release(record->updates[index].object);
     }
     for (uint32_t index = 0U; index < record->publication_count; ++index) {
-        shadowspill_object_release(record->publications[index].object);
+        localmotion_object_release(record->publications[index].object);
     }
     for (uint32_t index = 0U; index < record->action_count; ++index) {
-        shadowspill_object_release(record->actions[index].object);
+        localmotion_object_release(record->actions[index].object);
         free(record->actions[index].trace_label);
     }
     free(record->inputs);
@@ -118,17 +118,17 @@ void shadowspill_task_destroy_record(ShadowSpillTaskRecord *record) {
     free(record);
 }
 
-int shadowspill_task_compare_release_bindings(const void *left, const void *right) {
-    const ShadowSpillTaskReleaseBinding *lhs = left;
-    const ShadowSpillTaskReleaseBinding *rhs = right;
+int localmotion_task_compare_release_bindings(const void *left, const void *right) {
+    const LocalMotionTaskReleaseBinding *lhs = left;
+    const LocalMotionTaskReleaseBinding *rhs = right;
     const uintptr_t lhs_object = (uintptr_t)lhs->object;
     const uintptr_t rhs_object = (uintptr_t)rhs->object;
     return lhs_object < rhs_object ? -1 : lhs_object > rhs_object ? 1 : 0;
 }
 
-ShadowSpillQueuedAction *shadowspill_task_release_action(
-    const ShadowSpillTaskRecord *record,
-    const ShadowSpillObject *object
+LocalMotionQueuedAction *localmotion_task_release_action(
+    const LocalMotionTaskRecord *record,
+    const LocalMotionObject *object
 ) {
     if (record == NULL || object == NULL) {
         return NULL;
@@ -152,14 +152,14 @@ ShadowSpillQueuedAction *shadowspill_task_release_action(
         : NULL;
 }
 
-void shadowspill_task_clear_pending_handoffs(
-    const ShadowSpillTaskRecord *record
+void localmotion_task_clear_pending_handoffs(
+    const LocalMotionTaskRecord *record
 ) {
     if (record == NULL) {
         return;
     }
     for (uint32_t index = 0U; index < record->release_binding_count; ++index) {
-        ShadowSpillQueuedAction *action =
+        LocalMotionQueuedAction *action =
             record->release_bindings[index].action;
         if (!action->active) {
             action->handoff_lease = NULL;
@@ -168,8 +168,8 @@ void shadowspill_task_clear_pending_handoffs(
     }
 }
 
-int shadowspill_task_table_initialize(
-    ShadowSpillTaskTable *table,
+int localmotion_task_table_initialize(
+    LocalMotionTaskTable *table,
     uint64_t bucket_count
 ) {
     if (table == NULL || bucket_count == 0U || bucket_count > SIZE_MAX) {
@@ -189,29 +189,29 @@ int shadowspill_task_table_initialize(
     return 0;
 }
 
-void shadowspill_task_table_destroy(ShadowSpillTaskTable *table) {
+void localmotion_task_table_destroy(LocalMotionTaskTable *table) {
     if (table == NULL) {
         return;
     }
-    ShadowSpillTaskRecord *record = table->owned_head;
+    LocalMotionTaskRecord *record = table->owned_head;
     while (record != NULL) {
-        ShadowSpillTaskRecord *next = record->ownership_next;
-        shadowspill_task_destroy_record(record);
+        LocalMotionTaskRecord *next = record->ownership_next;
+        localmotion_task_destroy_record(record);
         record = next;
     }
     free(table->by_id);
     if (table->lock_initialized) {
         pthread_rwlock_destroy(&table->lock);
     }
-    *table = (ShadowSpillTaskTable){0};
+    *table = (LocalMotionTaskTable){0};
 }
 
-void shadowspill_task_table_clear(ShadowSpillTaskTable *table) {
+void localmotion_task_table_clear(LocalMotionTaskTable *table) {
     if (table == NULL || !table->lock_initialized) {
         return;
     }
     pthread_rwlock_wrlock(&table->lock);
-    ShadowSpillTaskRecord *record = table->owned_head;
+    LocalMotionTaskRecord *record = table->owned_head;
     table->owned_head = NULL;
     memset(
         table->by_id,
@@ -221,21 +221,21 @@ void shadowspill_task_table_clear(ShadowSpillTaskTable *table) {
     pthread_rwlock_unlock(&table->lock);
 
     while (record != NULL) {
-        ShadowSpillTaskRecord *next = record->ownership_next;
-        shadowspill_task_destroy_record(record);
+        LocalMotionTaskRecord *next = record->ownership_next;
+        localmotion_task_destroy_record(record);
         record = next;
     }
 }
 
-ShadowSpillTaskRecord *shadowspill_task_table_acquire(
-    ShadowSpillTaskTable *table,
+LocalMotionTaskRecord *localmotion_task_table_acquire(
+    LocalMotionTaskTable *table,
     uint64_t task_id
 ) {
     if (table == NULL || !table->lock_initialized) {
         return NULL;
     }
     pthread_rwlock_rdlock(&table->lock);
-    ShadowSpillTaskRecord *record = shadowspill_task_find_unlocked(table, task_id);
+    LocalMotionTaskRecord *record = localmotion_task_find_unlocked(table, task_id);
     pthread_rwlock_unlock(&table->lock);
     return record;
 }

@@ -7,15 +7,15 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from shadowspill_client import SSH, ServiceClient
-from shadowspill_client.protocol.training import ResolvedTraining
+from localmotion_client import SSH, ServiceClient
+from localmotion_client.protocol.training import ResolvedTraining
 
 raw = sys.stdin.buffer.read((1 << 20) + 1)
 assert len(raw) <= 1 << 20
 options = json.loads(raw)
 absent = {
     name: importlib.util.find_spec(name) is None
-    for name in ("torch", "triton", "shadowspill", "shadowspill_workloads")
+    for name in ("torch", "triton", "localmotion", "localmotion_workloads")
 }
 assert all(absent.values())
 config = ResolvedTraining.from_dict(options["config"])
@@ -39,8 +39,8 @@ with ServiceClient(**connection) as service:
     saved = service.get_plans(run_id, name=name).result(10)
     assert saved.reference == reference
     assert saved.summary().result(10).plans == reference
-    with TemporaryDirectory(prefix="shadowspill-plan-download-") as directory:
-        path = saved.download(Path(directory) / "training.ssp").result(10)
+    with TemporaryDirectory(prefix="localmotion-plan-download-") as directory:
+        path = saved.download(Path(directory) / "training.lmp").result(10)
         assert path.stat().st_size == reference.size_bytes
     reused = service.create_training_client(config=config, plans=saved).result(20)
     reused.close().result(10)

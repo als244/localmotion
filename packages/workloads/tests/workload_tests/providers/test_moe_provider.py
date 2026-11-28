@@ -2,14 +2,14 @@
 
 import pytest
 
-from shadowspill.artifacts.program import Program
-from shadowspill.ir import DeviceSpec
-from shadowspill.training.components import load_registry
-from shadowspill.training.preparation.capture.allocation_coverage import (
+from localmotion.artifacts.program import Program
+from localmotion.ir import DeviceSpec
+from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.allocation_coverage import (
     allocation_coverage,
 )
-from shadowspill.training.preparation.capture.templates import capture_inventory
-from shadowspill_workloads.components import moe_provider, source
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion_workloads.components import moe_provider, source
 from workload_tests.components.test_moe_components import FAMILIES, prepared
 
 
@@ -114,9 +114,9 @@ def test_provider_changes_invalidate_each_supplied_moe_component(provider, monke
     monkeypatch.setattr(source, "_provider_digest", digest)
 
     def identities():
-        registry = load_registry(["shadowspill-workloads"])
+        registry = load_registry(["localmotion-workloads"])
         return {
-            family: registry.resolve_model(f"shadowspill/{family}@1").source
+            family: registry.resolve_model(f"localmotion/{family}@1").source
             for family in FAMILIES
         }
 

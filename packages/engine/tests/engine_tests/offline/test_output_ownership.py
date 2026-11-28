@@ -3,8 +3,8 @@
 import torch
 from torch import nn
 
-from shadowspill.build.outputs import own_public_outputs
-from shadowspill.pytorch.capture.export import capture_forward
+from localmotion.build.outputs import own_public_outputs
+from localmotion.pytorch.capture.export import capture_forward
 
 
 class MutatedOutputs(nn.Module):

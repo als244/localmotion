@@ -7,11 +7,11 @@ import pytest
 import torch
 
 from engine_tests.execution._spill import MemorySpill
-from shadowspill import Parallelism, Program
-from shadowspill.artifacts.tensors import tensor_geometry
-from shadowspill.execution.tensor_regions import tensor_regions
-from shadowspill.execution.tensors import tensor_entries, visit_tensors
-from shadowspill.ir import AliasGroupSpec, DeviceSpec, ObjectSpec
+from localmotion import Parallelism, Program
+from localmotion.artifacts.tensors import tensor_geometry
+from localmotion.execution.tensor_regions import tensor_regions
+from localmotion.execution.tensors import tensor_entries, visit_tensors
+from localmotion.ir import AliasGroupSpec, DeviceSpec, ObjectSpec
 
 
 def fixture(elements=15, kind="step"):

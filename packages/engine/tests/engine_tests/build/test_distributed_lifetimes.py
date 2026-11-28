@@ -12,8 +12,8 @@ from engine_tests.execution._distributed_regions import (
     policies,
 )
 from engine_tests.pytorch.chunking.test_composition import executable
-from shadowspill.pytorch.capture.aot import capture_graph_pair
-from shadowspill.pytorch.chunking.regions import region_artifact
+from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.chunking.regions import region_artifact
 
 
 @pytest.mark.parametrize(
