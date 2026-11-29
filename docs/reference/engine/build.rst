@@ -1,11 +1,13 @@
 Build
 =====
 
-Capture a model and representative calls as a `Program`. A builder
-partitions the model's computation into checkpoint stages, lowers each to
-tasks and finalizes their code on a representative device: `build_step`
-captures a complete training update, `build_forward_backward` the objective
-and backward without an optimizer, and `build_forward` one forward call.
+Capture a PyTorch model and representative calls into a portable `Program`.
+Builders partition computation into checkpoint stages, lower each stage to
+tasks with save/recompute alternatives, and finalize compiled task code on a
+representative device.
+
+Builders
+--------
 
 .. autofunction:: localmotion.build_step
 
@@ -13,12 +15,18 @@ and backward without an optimizer, and `build_forward` one forward call.
 
 .. autofunction:: localmotion.build_forward
 
+Program and artifact base
+-------------------------
+
 .. autoclass:: localmotion.Program
    :show-inheritance:
 
 .. autoclass:: localmotion.artifacts.TaskDefinition
 
 .. autoclass:: localmotion.artifacts.archive.Artifact
+
+Operator preparation and resources
+----------------------------------
 
 .. autoclass:: localmotion.OperatorPreparation
 

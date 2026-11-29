@@ -1,7 +1,15 @@
 Parallelism
 ===========
 
-How a run is spread over its workers.
+Declare how a run distributes parameters, gradients, optimizer state, and
+batches across workers.
+
+Built-in helpers
+----------------
+
+Most distributed runs use `data_parallel` or `expert_parallel` and pass the
+resulting declaration as ``parallelism=...`` to
+`ServiceClient.create_training_client`.
 
 .. autofunction:: localmotion_client.parallelism.data_parallel
 
@@ -11,8 +19,8 @@ How a run is spread over its workers.
 
 .. _parallelism-declaration:
 
-The parallelism declaration
----------------------------
+Advanced: raw parallelism declaration
+-------------------------------------
 
 `data_parallel` and `expert_parallel` return a parallelism declaration: a dict
 of plain values that a run takes as its ``parallelism`` setting. Any dict of

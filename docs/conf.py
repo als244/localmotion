@@ -34,20 +34,27 @@ extensions = [
     "myst_parser",
 ]
 
-# Only the reference is built for now; the Markdown guides join it later.
+# Core onboarding guides are built alongside the API reference; deeper guides
+# and architecture manuals stay linked on GitHub for now.
 exclude_patterns = [
     "_build",
     "_templates",
+    "assets",
     "internal",
     "architecture",
     "c",
     "development",
-    "examples",
     "integrations",
-    "python",
     "README.md",
-    "install.md",
+    "python/README.md",
+    "python/advanced",
+    "examples/README.md",
+    "examples/custom-partitioning.md",
+    "examples/diagnostics.md",
+    "examples/forward-only.md",
+    "examples/reusable-planning.md",
 ]
+myst_heading_anchors = 3
 
 # Signatures show names and defaults; each docstring states the types.
 autodoc_typehints = "none"
@@ -189,6 +196,7 @@ Validator.signature_parameters = property(
 
 html_theme = "furo"
 html_title = "LocalMotion"
+html_logo = "assets/localmotion-logo.png"
 # No theme credit or empty copyright line at the foot of each page.
 html_show_sphinx = False
 html_show_copyright = False
@@ -198,7 +206,44 @@ html_theme_options = {
     "source_repository": "https://github.com/als244/localmotion",
     "source_branch": "master",
     "source_directory": "docs/",
+    "sidebar_hide_name": True,
 }
+
+_GITHUB_BLOB = "https://github.com/als244/localmotion/blob/master/"
+_MD_LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)")
+
+
+def _rewrite_repo_markdown_links(app, docname, source):
+    """Rewrite Markdown links targeting files outside the Sphinx build to GitHub."""
+    doc_path = Path(app.srcdir) / f"{docname}.md"
+    if not doc_path.is_file():
+        return
+    srcdir = Path(app.srcdir).resolve()
+    found = app.env.found_docs
+
+    def replace(match):
+        label, raw = match.group(1), match.group(2).strip()
+        if (
+            not raw
+            or "://" in raw
+            or raw.startswith(("#", "mailto:", "plugin:"))
+        ):
+            return match.group(0)
+        path_part, sep, fragment = raw.partition("#")
+        target = (doc_path.parent / path_part).resolve()
+        if not target.exists():
+            return match.group(0)
+        if target.is_relative_to(srcdir) and target.suffix in {".md", ".rst"}:
+            target_doc = target.relative_to(srcdir).with_suffix("").as_posix()
+            if target_doc in found:
+                return match.group(0)
+        if not target.is_relative_to(ROOT):
+            return match.group(0)
+        rel = target.relative_to(ROOT).as_posix()
+        suffix = f"#{fragment}" if sep else ""
+        return f"[{label}]({_GITHUB_BLOB}{rel}{suffix})"
+
+    source[0] = _MD_LINK.sub(replace, source[0])
 
 
 def _skip_dataclass_fields(app, what, name, obj, skip, options):
@@ -431,6 +476,7 @@ def _source_module(app, modname, attribute):
 
 
 def setup(app):
+    app.connect("source-read", _rewrite_repo_markdown_links)
     app.connect("missing-reference", _resolve_short_name)
     app.connect("viewcode-follow-imported", _source_module)
     app.connect("env-purge-doc", _purge_fields)

@@ -1,7 +1,11 @@
 Preparation
 ===========
 
-How the service builds, measures and plans a run before training, and what it reports back.
+Optional controls for how the service builds, profiles, and plans candidate
+layouts before training begins.
+
+Preparation settings
+--------------------
 
 .. autoclass:: localmotion_client.Preparation
 
@@ -12,6 +16,9 @@ How the service builds, measures and plans a run before training, and what it re
 .. autoclass:: localmotion_client.ProfilingOptions
 
 .. autoclass:: localmotion_client.PlanningOptions
+
+Futures, handles and resolved state
+-----------------------------------
 
 .. autoclass:: localmotion_client.preparation.PreparationFuture
 

@@ -1,17 +1,22 @@
 Execution and checkpoints
 =========================
 
-Run a Plan, and save and load its state. An `Executor` opens the process's
-one runtime, which installs the device allocator for the life of the process:
-a process runs one Executor, and after `Executor.close` or a failed run the
-next needs a new process. The spill pool it opens (`SpillPool` and its kinds)
-must match the one the Plan's transfers were measured with.
+Run a verified `Plan` in a fresh worker process and stream checkpoints or
+exported weights. An `Executor` installs the bounded device allocator for the
+life of the process; after `Executor.close` or a failure, start a new process.
+The spill pool must match the one measured during profiling.
+
+Executor and results
+--------------------
 
 .. autoclass:: localmotion.Executor
 
 .. autoclass:: localmotion.TrainingResult
 
 .. autoclass:: localmotion.TensorChunk
+
+Checkpoints and weight export
+-----------------------------
 
 .. autofunction:: localmotion.save_checkpoint
 
@@ -24,6 +29,9 @@ must match the one the Plan's transfers were measured with.
 .. autofunction:: localmotion.checkpoint.write_weights
 
 .. autofunction:: localmotion.checkpoint.weights_size
+
+Spill pools
+-----------
 
 .. autoclass:: localmotion.memory.SpillPool
 

@@ -1,11 +1,20 @@
 Service connection
 ==================
 
-Connect to a service, inspect its hardware and fetch stored artifacts.
+Connect to a running LocalMotion service, inspect its hardware, create training
+runs, and transfer stored artifacts.
+
+Connection
+----------
 
 .. autoclass:: localmotion_client.ServiceClient
 
 .. autoclass:: localmotion_client.SSH
+
+Artifacts
+---------
+
+Accessed through `ServiceClient.artifacts` and returned artifact handles.
 
 .. autoclass:: localmotion_client.artifacts.ArtifactTransfers
 

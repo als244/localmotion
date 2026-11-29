@@ -1,34 +1,55 @@
-Engine
-======
+Engine API
+==========
 
-``localmotion`` builds, profiles, plans and runs a training step within device
-and spill memory budgets, and serves training runs to clients. Each phase
-returns an artifact the next one takes, and each artifact saves to one archive
-and loads back (`Artifact.save`, `Artifact.load`), so a phase can run in a
-process of its own:
+``localmotion`` compiles, profiles, plans, and executes PyTorch workloads
+within bounded device and spill memory budgets, and runs the training service
+that clients connect to.
 
-- `build_step`, `build_forward_backward` or `build_forward` captures a model
-  as a `Program`, on a representative device.
-- `measure_program` measures the Program's tasks as `Profiles`, and
-  `apply_profiles` attaches them, giving a `ProfiledProgram`.
-  `measure_communication`, `measure_overlap` and `measure_pool_memory` measure
-  transfers, their contention with tasks, and a spill pool's device cost.
-- `~localmotion.plan_program` chooses a `Plan` within `MemoryBudgets`, on the
-  CPU.
-- An `Executor` runs the Plan in a fresh worker process, where it opens the
-  execution and spill pools.
+Each phase returns a self-contained ``.lmp`` artifact (`Artifact.save`,
+`Artifact.load`) passed to the next phase:
 
-The pages follow those phases; the framework-neutral core they share is
-documented under Internals.
+.. list-table::
+   :header-rows: 1
+   :widths: 14 34 26 26
+
+   * - Phase
+     - Entry points
+     - Output
+     - Environment
+   * - :doc:`build`
+     - `build_step`, `build_forward_backward`, `build_forward`
+     - `Program`
+     - Representative GPU
+   * - :doc:`profiling`
+     - `measure_program`, `apply_profiles`, `measure_communication`, `measure_overlap`, `measure_pool_memory`
+     - `Profiles`, `ProfiledProgram`, `CommunicationInfo`, `PoolMemoryProfile`
+     - GPU (applying profiles is CPU-only)
+   * - :doc:`planning`
+     - `~localmotion.plan_program`, `sweep_programs`
+     - `Plan`, `SweepResult`
+     - CPU-only (no PyTorch)
+   * - :doc:`execution`
+     - `Executor`, `~localmotion.save_checkpoint`, `~localmotion.load_checkpoint`
+     - `~localmotion.TrainingResult`
+     - Fresh GPU worker process
+
+The framework-neutral IR, memory search, simulator, and C runtime bindings
+shared across phases live under :doc:`../internals/index`.
 
 .. toctree::
    :maxdepth: 1
+   :caption: Core phases
 
    build
    profiling
    planning
    execution
-   parallelism
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Service, parallelism and frontend
+
    service
+   parallelism
    frontend
    diagnostics

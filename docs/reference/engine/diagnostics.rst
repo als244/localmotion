@@ -1,9 +1,12 @@
 Diagnostics and errors
 ======================
 
-Reports of planned work, what a traced run measured, and the errors the
-phases raise. A failure in a live runtime raises `RuntimeExecutionError`
-instead.
+Offline HTML reports of planned work, traced runtime measurements, and the
+typed exceptions raised by build, profiling, planning, and admission phases.
+(Live runtime failures raise `RuntimeExecutionError`.)
+
+Reports and traced steps
+------------------------
 
 .. autofunction:: localmotion.write_report
 
@@ -12,6 +15,9 @@ instead.
 .. autoclass:: localmotion.diagnostics.StepTimingSummary
 
 .. autoclass:: localmotion.diagnostics.Timelines
+
+Phase errors
+------------
 
 .. autoexception:: localmotion.errors.PlanningError
    :show-inheritance:

@@ -1,13 +1,19 @@
 Batches
 =======
 
-Build, describe and validate the batches a run trains on.
+Build, inspect, and validate global training batches on the client.
+
+Batch records and text helpers
+------------------------------
 
 .. autoclass:: localmotion_client.Datum
 
+.. autofunction:: localmotion_client.text.text_batch
+
 .. autofunction:: localmotion_client.text.text_datum
 
-.. autofunction:: localmotion_client.text.text_batch
+Candidate sizing and live display
+---------------------------------
 
 .. autofunction:: localmotion_client.text.build_candidates
 

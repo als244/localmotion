@@ -1,16 +1,26 @@
 Profiling
 =========
 
-Measure what a `Program` costs on the hardware it will run on:
-`measure_program` its tasks' time and memory, `measure_communication` its
-transfers and collectives, `measure_overlap` their contention with its tasks,
-and `measure_pool_memory` a spill pool's device memory. Each result is saved
-and passed to planning, which measures nothing; `apply_profiles` attaches the
-task profiles, with any overlap profiles merged in, on the CPU.
+Measure what a `Program` costs on target hardware—task timings and allocations,
+host/collective transfers, compute-transfer overlap, and spill-pool overhead—
+then attach those measurements on CPU to create a `ProfiledProgram`.
+
+Task profiling
+--------------
 
 .. autofunction:: localmotion.measure_program
 
+.. autoclass:: localmotion.Profiles
+   :show-inheritance:
+
+.. autofunction:: localmotion.apply_profiles
+
+.. autoclass:: localmotion.ProfiledProgram
+   :show-inheritance:
+
 .. autoclass:: localmotion.ProfilingOptions
+
+.. autoclass:: localmotion.TaskProfile
 
 .. autoclass:: localmotion.task.profiling.TimingWindow
 
@@ -18,15 +28,8 @@ task profiles, with any overlap profiles merged in, on the CPU.
 
 .. autoclass:: localmotion.profiling.cache.CachedTask
 
-.. autoclass:: localmotion.Profiles
-   :show-inheritance:
-
-.. autoclass:: localmotion.TaskProfile
-
-.. autofunction:: localmotion.apply_profiles
-
-.. autoclass:: localmotion.ProfiledProgram
-   :show-inheritance:
+Communication and overlap
+-------------------------
 
 .. autofunction:: localmotion.measure_communication
 
@@ -36,6 +39,9 @@ task profiles, with any overlap profiles merged in, on the CPU.
 .. autofunction:: localmotion.measure_overlap
 
 .. autoclass:: localmotion.OverlapProfileCache
+
+Spill-pool memory calibration
+-----------------------------
 
 .. autofunction:: localmotion.measure_pool_memory
 
