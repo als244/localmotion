@@ -12,16 +12,22 @@ LocalMotion compiles PyTorch training steps, profiles their actual compute and m
 - **Inspect before you train:** Download an offline interactive `plan.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `runtime.html` traces.
 - **Thin client, zero boilerplate:** A NumPy-only Python client submits global batches to a GPU server (locally or over SSH) with no `torchrun` or per-rank scripts; datasets stay on the client.
 
+## Models
+
+LocalMotion ships built-in support (full-parameter and LoRA) for **Llama 3**, **Qwen3 / Qwen3-MoE**, **Qwen3.5 / Qwen3.5-MoE**, **OLMoE**, **GLM-5.3 / GLM-5.3-Flash**, and **Inkling-2-Mini** — see the [model catalog](docs/python/catalog.md) for presets, objectives, and optimizer precision options.
+
+You can also train **your own custom PyTorch models**: register them in an [extension package](docs/python/advanced/writing-extensions.md) to use the client/server service, or call `import localmotion` directly through the [phase API](docs/python/phases.md).
+
 ## Example workloads
 
-Concrete configurations from the [runnable demos](examples/demos/README.md) (budgets are per worker):
+Concrete configurations from the [runnable demos](examples/demos/README.md):
 
-| Workload | Batch / Context | GPU / Spill budget | Demo |
-| --- | --- | --- | --- |
-| Full-parameter `Qwen3.5-9B` | 64K tokens/step, up to 8K convs | 24 / 128 GiB | [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py) |
-| LoRA `Qwen3.5-35B-A3B` (MoE) | 64K tokens/step, up to 8K convs | 24 / 128 GiB | [qwen35_35b_lora.py](examples/demos/qwen35_35b_lora.py) |
-| Long-context LoRA `Qwen3.5-35B-A3B` | 128K sequence, 8K chunks | 31 / 128 GiB | [qwen35_35b_128k.py](examples/demos/qwen35_35b_128k.py) |
-| 8-GPU DP pretraining `Qwen3-30B-A3B` | 2M tokens/step, 4K seqs | 20 / 96 GiB | [qwen3_30b_dp8.py](examples/demos/qwen3_30b_dp8.py) |
+| Workload | Tokens / step | Max sequence | GPU / Spill (per worker) | Demo |
+| --- | ---: | ---: | ---: | --- |
+| `Qwen3.5-9B` (Full SFT) | 64K | 8K | 24 / 128 GiB | [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py) |
+| `Qwen3.5-35B-A3B` (LoRA SFT) | 64K | 8K | 24 / 128 GiB | [qwen35_35b_lora.py](examples/demos/qwen35_35b_lora.py) |
+| `Qwen3.5-35B-A3B` (Long-context LoRA) | 128K | 128K | 31 / 128 GiB | [qwen35_35b_128k.py](examples/demos/qwen35_35b_128k.py) |
+| `Qwen3-30B-A3B` (8-GPU DP pretraining) | 2M | 4K | 20 / 96 GiB | [qwen3_30b_dp8.py](examples/demos/qwen3_30b_dp8.py) |
 
 ## Install
 
