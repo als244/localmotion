@@ -136,3 +136,5 @@ and enable it, then select `Model("my_model")`, `Optimizer("my_optimizer")` or
 implementation installed. [Writing extensions](advanced/writing-extensions.md)
 builds one step by step, and the [component hooks](advanced/components.md) give
 the full contracts.
+
+Next: [Build, profile, plan and execute](phases.md) to run custom PyTorch models directly with the engine API.

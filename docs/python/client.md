@@ -133,4 +133,4 @@ training = service.create_training_client(
 - Always call `training.close().result()` before `service.close()` — closing the connection alone leaves the server run active.
 - A wait timeout never cancels or retries an update. If disconnected, [reconnect and inspect the request](advanced/service-client.md#saved-plans-and-reconnect).
 
-See [Advanced usage](advanced/README.md) for preparation tuning, artifact uploads/downloads, and custom extensions.
+Next: [Models, optimizers and objectives](catalog.md), or [Advanced usage](advanced/README.md) for preparation tuning, artifact transfers, and custom extensions.

@@ -138,4 +138,4 @@ result = training.step(batch, optim={"lr": 0.0003}).result()
 - When splitting one update across multiple `forward_backward()` calls, build `text_batch(...)` once first, then slice the returned list so normalization stays global.
 - For custom per-token weights, use `text_datum(tokens, weights=...)` or construct `Datum` records directly.
 
-Next: [Save and resume](../python/client.md#save-and-resume), [Client guide](../python/client.md), or [Advanced usage](../python/advanced/README.md).
+Next: [Training client](../python/client.md), [Models, optimizers and objectives](../python/catalog.md), or [Advanced usage](../python/advanced/README.md).
