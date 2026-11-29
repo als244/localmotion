@@ -59,7 +59,7 @@ def build(directory: str | Path) -> None:
         )
         for index, peers in enumerate(groups, 1):
             key = peers[group.logical_rank]
-            path = root / "programs" / f"{key}.lmp"
+            path = root / "programs" / f"{key}.lm"
 
             def capture(
                 *, key: str = key, path: Path = path, canonical_key: str = peers[0]
@@ -72,7 +72,7 @@ def build(directory: str | Path) -> None:
                     program.save(path)
                 if group.count > 1:
                     group.gather(None)  # All rank artifacts must exist before reuse.
-                    canonical_path = root / "programs" / f"{canonical_key}.lmp"
+                    canonical_path = root / "programs" / f"{canonical_key}.lm"
                     if canonical_path.is_file():
                         canonical = Program.load(canonical_path)
                         shared = reuse_compiled_tasks(program, canonical)
@@ -108,7 +108,7 @@ def profile(directory: str | Path) -> None:
         groups = capture_groups(inventory)
         for index, peers in enumerate(groups, 1):
             key = peers[group.logical_rank]
-            path = root / "profiled" / f"{key}.lmp"
+            path = root / "profiled" / f"{key}.lm"
 
             def measure(*, key: str = key, path: Path = path) -> None:
                 if (
@@ -156,7 +156,7 @@ def communicate(directory: str | Path) -> None:
                 key = peers[group.logical_rank]
                 if (
                     reused(
-                        root / "communication" / f"{key}.lmp",
+                        root / "communication" / f"{key}.lm",
                         group,
                         partial(calibration_at, root, inventory, key),
                     )
@@ -196,8 +196,8 @@ def communicate(directory: str | Path) -> None:
                 with phase("Save calibrated measurements"):
                     apply_profiles(
                         profiled.program, profiled.profiles.merge(overlap)
-                    ).save(root / "calibrated" / f"{key}.lmp")
-                    communication.save(root / "communication" / f"{key}.lmp")
+                    ).save(root / "calibrated" / f"{key}.lm")
+                    communication.save(root / "communication" / f"{key}.lm")
 
 
 @logged_phase("Plan")
@@ -209,11 +209,11 @@ def plan(directory: str | Path) -> None:
     inventory, rejected = admitted_inventory(root, original)
     with phase("Load measured programs and communication"):
         measured = {
-            key: ProfiledProgram.load(root / "calibrated" / f"{key}.lmp")
+            key: ProfiledProgram.load(root / "calibrated" / f"{key}.lm")
             for key in inventory.templates
         }
         communication = {
-            key: CommunicationInfo.load(root / "communication" / f"{key}.lmp")
+            key: CommunicationInfo.load(root / "communication" / f"{key}.lm")
             for key in inventory.templates
         }
     with phase("Search layouts and orderings"):

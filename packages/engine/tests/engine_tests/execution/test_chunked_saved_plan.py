@@ -219,13 +219,13 @@ def _verify_saved(
     host_output_leaves=(),
     bf16_reduction=None,
 ):
-    program.save(tmp_path / "program.lmp")
-    program = Program.load(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
+    program = Program.load(tmp_path / "program.lm")
     profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(tmp_path / "profiles.lmp")
-    apply_profiles(program, profiles).save(tmp_path / "profiled.lmp")
+    profiles.save(tmp_path / "profiles.lm")
+    apply_profiles(program, profiles).save(tmp_path / "profiled.lm")
     CommunicationInfo(fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10).save(
-        tmp_path / "communication.lmp"
+        tmp_path / "communication.lm"
     )
     (tmp_path / "settings.json").write_text(
         json.dumps({"execution_bytes": 2 << 30, "spill_bytes": 64 << 20})

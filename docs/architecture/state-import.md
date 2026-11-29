@@ -21,7 +21,7 @@ layout, allocates persistent storage and accepts a bounded initializer.
 ```python
 from localmotion import Executor, Plan
 
-plan = Plan.load("training.lmp")
+plan = Plan.load("training.lm")
 
 def fill_tensor(request, destination):
     # Application-owned reader fills exactly this physical storage region.
@@ -217,11 +217,11 @@ repeated saves do not serialize the entire graph again merely for provenance.
 ```python
 from localmotion import load_checkpoint, save_checkpoint
 
-save_checkpoint(executor, "step.lmp", chunk_bytes=64 << 20)
-load_checkpoint(executor, "step.lmp", chunk_bytes=64 << 20)
+save_checkpoint(executor, "step.lm", chunk_bytes=64 << 20)
+load_checkpoint(executor, "step.lm", chunk_bytes=64 << 20)
 
 # Optional smaller checkpoint: restoring masters loses compute-rounding bits.
-save_checkpoint(executor, "compute-step.lmp", weights="compute")
+save_checkpoint(executor, "compute-step.lm", weights="compute")
 ```
 
 Restore validates the logical rank and the training state, not the Program: the

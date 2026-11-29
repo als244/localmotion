@@ -40,7 +40,7 @@ def test_parallel_search_matches_serial_plans_and_joint_admission(measured):  # 
             right.pop("diagnostics")
             assert left == right
     # Two counts, searched once each, instead of once per physical rank.
-    assert len(list((root / "searched").glob("*/*.lmp"))) == 2
+    assert len(list((root / "searched").glob("*/*.lm"))) == 2
     for name, plan in actual.plans[0].items():
         assert all(plans[name] is plan for plans in actual.plans.values())
     with pytest.raises(ValueError, match="exactly the Plan requests"):
@@ -71,7 +71,7 @@ def test_shared_plans_decode_and_validate_once_without_skipping_changed_rank(
     assert len(planned) == 2
     bundle = TrainingBundle.from_prepared(prepared, inputs.sources)
     assert checked == []  # Assembly does not repeat admission.
-    path = tmp_path / "shared.lmp"
+    path = tmp_path / "shared.lm"
     bundle.save(path)
     loaded = TrainingBundle.load(path)
     for name, plan in loaded.plans[0].items():
@@ -170,11 +170,11 @@ def test_parallel_search_includes_variants_of_distinct_hardware(measured):  # no
     setup = {**source.program.setup, "gpu": "different worker hardware"}
     program = certify(inventory.templates[key], replace(source.program, setup=setup))
     sources[key] = replace(source, program=program, setup=setup)
-    path = root / "calibrated" / f"{key}.lmp"
+    path = root / "calibrated" / f"{key}.lm"
     path.unlink()
     sources[key].save(path)
     searched = parallel_search(root, inventory, sources=sources, max_processes=2)
-    assert len(list((root / "searched").glob("*/*.lmp"))) == 4
+    assert len(list((root / "searched").glob("*/*.lm"))) == 4
     assert len({id(plan) for plan in searched.values()}) == 4
     actual = plan_family(
         inventory, sources, inputs.communication, search_results=searched

@@ -16,9 +16,9 @@ from localmotion import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_
 from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
 
 answer = plan_program(
-    ProfiledProgram.load("measured.lmp"),
+    ProfiledProgram.load("measured.lm"),
     memory_budgets=MemoryBudgets(execution_bytes=16 << 30, spill_bytes=112 << 30),
-    communication_info=CommunicationInfo.load("communication.lmp"),
+    communication_info=CommunicationInfo.load("communication.lm"),
     search_options=SearchOptions(
         generic=GenericPlanningOptions(deterministic=True),
         trace_directory="/tmp/pressurefit-recordings",

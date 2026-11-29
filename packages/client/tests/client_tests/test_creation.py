@@ -40,7 +40,7 @@ def test_creation_does_not_accept_unknown_paths_or_executable_setup():
                 {**TrainingCreation(resolved()).to_dict(), name: value}
             )
     with pytest.raises(TypeError, match="ArtifactRef"):
-        TrainingCreation(resolved(), plans="/client/private/training.lmp")
+        TrainingCreation(resolved(), plans="/client/private/training.lm")
 
 
 def test_creation_organization_is_owned_validated_and_part_of_the_digest():

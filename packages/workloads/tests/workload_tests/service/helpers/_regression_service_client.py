@@ -134,7 +134,7 @@ def prediction(training, memory):
     assert result.loss is None
     handle = result.outputs["prediction"]
     with TemporaryDirectory(prefix="localmotion-regression-prediction-") as directory:
-        path = handle.download(Path(directory) / "output.lmp").result(30)
+        path = handle.download(Path(directory) / "output.lm").result(30)
         with (
             path.open("rb") as stream,
             read_payload(stream, handle.reference, memory) as decoded,
@@ -147,7 +147,7 @@ def weights(training):
     handle = training.export_weights().result(120)
     with TemporaryDirectory(prefix="localmotion-regression-weights-") as directory:
         root = handle.download(Path(directory) / "weights").result(60)
-        with tarfile.open(root / "ranks/rank-00000.lmp") as archive:
+        with tarfile.open(root / "ranks/rank-00000.lm") as archive:
             manifest = json.loads(archive.extractfile("manifest.json").read())
             tensors = {
                 row["name"]: np.frombuffer(

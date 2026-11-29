@@ -44,7 +44,7 @@ def executor():
 def test_partial_restore_fills_only_frozen_base_and_preserves_all_other_state(tmp_path):
     value = executor()
     expected = {name: tensor.clone() for name, tensor in value.values.items()}
-    path = tmp_path / "adapters.lmp"
+    path = tmp_path / "adapters.lm"
     save_checkpoint(value, path, chunk_bytes=7, frozen_state_id="base-v1")
     with tarfile.open(path) as archive:
         manifest = json.loads(archive.extractfile("manifest.json").read())
@@ -71,7 +71,7 @@ def test_partial_restore_fills_only_frozen_base_and_preserves_all_other_state(tm
 @pytest.mark.parametrize("identity", [None, "wrong-base"])
 def test_identity_mismatch_fails_before_loading_any_tensors(tmp_path, identity):
     value = executor()
-    path = tmp_path / "adapters.lmp"
+    path = tmp_path / "adapters.lm"
     save_checkpoint(value, path, frozen_state_id="base-v1")
     with pytest.raises(ValueError, match="frozen_state_id"):
         load_checkpoint(value, path, frozen_state_id=identity)
@@ -80,7 +80,7 @@ def test_identity_mismatch_fails_before_loading_any_tensors(tmp_path, identity):
 
 def test_partial_restore_never_assumes_current_base_is_correct(tmp_path):
     value = executor()
-    path = tmp_path / "adapters.lmp"
+    path = tmp_path / "adapters.lm"
     save_checkpoint(value, path, frozen_state_id="base-v1")
     with pytest.raises(ValueError, match="requires fill_tensor"):
         load_checkpoint(value, path, frozen_state_id="base-v1")
@@ -90,7 +90,7 @@ def test_partial_restore_never_assumes_current_base_is_correct(tmp_path):
 def test_trainable_alias_prevents_omitting_the_shared_storage(tmp_path):
     value = executor()
     value.plan.program.bindings["registrations"][-1]["trainable"] = True
-    path = tmp_path / "adapters.lmp"
+    path = tmp_path / "adapters.lm"
     save_checkpoint(value, path, frozen_state_id="base-v1")
     with tarfile.open(path) as archive:
         assert (
@@ -105,12 +105,12 @@ def test_old_program_cannot_claim_missing_trainability_is_frozen(tmp_path):
     value = executor()
     del value.plan.program.bindings["registrations"][0]["trainable"]
     with pytest.raises(ValueError, match="trainability metadata"):
-        save_checkpoint(value, tmp_path / "adapters.lmp", frozen_state_id="base-v1")
+        save_checkpoint(value, tmp_path / "adapters.lm", frozen_state_id="base-v1")
 
 
 def test_missing_mutable_tensor_is_not_delegated_to_base_loader(tmp_path):
     value = executor()
-    path = tmp_path / "adapters.lmp"
+    path = tmp_path / "adapters.lm"
     save_checkpoint(value, path, frozen_state_id="base-v1")
     with tarfile.open(path) as archive:
         contents = {

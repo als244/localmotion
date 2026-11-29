@@ -38,7 +38,7 @@ plan = plan_program(
     ordering=StepDataOrdering(depth=2, breadth=4),
     optimizer_ordering="stage_interleaved",
 )
-plan.save("plan.lmp")
+plan.save("plan.lm")
 write_report(plan, "report")
 ```
 

@@ -74,7 +74,7 @@ PATH`. Numerical and performance workers do not load this plugin.
 Every matrix gate starts with fresh phase artifacts and empty Inductor/Triton
 caches. Compiler caches are disposable; phase archives remain available for
 inspection and replanning. A cell's exact inputs (`inputs.pt`) and streamed
-checkpoint (`checkpoint.lmp`) are each the size of its model, so they are
+checkpoint (`checkpoint.lm`) are each the size of its model, so they are
 removed once its verdict is recorded; `--retain-execution-files` keeps them for
 an execution-only rerun. A failed cell keeps them. Tests use isolated
 temporary planning stores.

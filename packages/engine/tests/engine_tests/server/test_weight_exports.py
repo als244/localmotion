@@ -74,7 +74,7 @@ def test_public_export_orders_close_and_copies_to_fresh_service(
         assert manifest.info.metadata["cursor"] == (3, 7)
         destination = saved.download(tmp_path / "weights", resume=True).result(10)
         assert decode((destination / "manifest.json").read_bytes()) == manifest
-        raw = (destination / "ranks/rank-00000.lmp").read_bytes()
+        raw = (destination / "ranks/rank-00000.lm").read_bytes()
         assert hashlib.sha256(raw).hexdigest() == manifest.ranks[0].archive.sha256
         rank, tensors = decode_rank(raw)
         expected = "master.linear.weight" if weights == "master" else "linear.weight"
@@ -96,7 +96,7 @@ def test_public_export_orders_close_and_copies_to_fresh_service(
         assert uploaded.reference == saved.reference
         assert uploaded.manifest().result(5) == manifest
         copy = uploaded.download(tmp_path / "downloaded").result(10)
-        assert (copy / "ranks/rank-00000.lmp").read_bytes() == raw
+        assert (copy / "ranks/rank-00000.lm").read_bytes() == raw
 
 
 def test_export_rejects_open_accumulation_unknown_format_and_optimizer_restore(
@@ -236,7 +236,7 @@ def test_interrupted_weights_download_resumes_after_worker_exit(tmp_path, monkey
             saved.manifest().result(5).info.request_id
         ).result(5)
         assert status.weights == saved and status.outcome == "completed"
-        with (directory / "ranks/rank-00000.lmp").open("rb") as stream:
+        with (directory / "ranks/rank-00000.lm").open("rb") as stream:
             assert hashlib.file_digest(stream, "sha256").hexdigest() == rank.sha256
 
 

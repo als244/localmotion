@@ -202,7 +202,7 @@ def train(service, batch, data, output, steps, requested, lr, *, prepared=None):
         config = ResolvedTraining.from_dict(
             json.loads((prepared / "training-config.json").read_text())
         )
-        plans = service.artifacts.upload(prepared / "plans.lmp").result(600)
+        plans = service.artifacts.upload(prepared / "plans.lm").result(600)
         training = service.create_training_client(
             config=config, plans=plans, progress=True
         ).result(14400)
@@ -234,7 +234,7 @@ def train(service, batch, data, output, steps, requested, lr, *, prepared=None):
     write_json(output / "receipt.json", receipt)
     try:
         write_json(output / "training-config.json", training.get_config().to_dict())
-        training.plans.download(output / "plans.lmp").result(600)
+        training.plans.download(output / "plans.lm").result(600)
         write_json(output / "plans.json", training.plans.reference.to_dict())
         training.plans.report().result(300).download(output / "plan.html").result(300)
         assert report_document(output / "plan.html")["views"]
@@ -325,7 +325,7 @@ def main():
     parser.add_argument(
         "--prepared",
         type=Path,
-        help="Reuse plans.lmp and training-config.json from a completed preparation",
+        help="Reuse plans.lm and training-config.json from a completed preparation",
     )
     args = parser.parse_args()
     if args.steps < 2:

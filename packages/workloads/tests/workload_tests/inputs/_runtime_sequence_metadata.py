@@ -26,7 +26,7 @@ def initialize(request, chunk):
     raise AssertionError(f"metadata-only model has no state to load: {request.name}")
 
 
-with Executor(Plan.load(root / "plan.lmp")) as executor:
+with Executor(Plan.load(root / "plan.lm")) as executor:
     executor.initialize(initialize)
     for arguments, expected in zip(oracle["calls"], oracle["expected"], strict=True):
         actual = executor.run(args=(arguments,)).result()

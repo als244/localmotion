@@ -70,8 +70,8 @@ for key, capture in manifest["captures"].items():
     assert changed.timeline.makespan_ns >= planned.timeline.makespan_ns
     assert not changed.simulation_only_reasons
     assert changed.profiled_program.fixed_device_bytes == measured.fixed_device_bytes
-    changed.save(root / "plans" / f"{key}.lmp")
-    assert Plan.load(root / "plans" / f"{key}.lmp").to_dict() == changed.to_dict()
+    changed.save(root / "plans" / f"{key}.lm")
+    assert Plan.load(root / "plans" / f"{key}.lm").to_dict() == changed.to_dict()
     rows.append(
         {
             "capture": key,

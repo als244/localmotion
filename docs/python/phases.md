@@ -40,8 +40,8 @@ program = localmotion.build_step(
     example_args=(inputs, targets), num_examples=4,
 )
 profiles = localmotion.measure_program(program)
-localmotion.apply_profiles(program, profiles).save("profiled.lmp")
-localmotion.measure_communication(program=program).save("communication.lmp")
+localmotion.apply_profiles(program, profiles).save("profiled.lm")
+localmotion.measure_communication(program=program).save("communication.lm")
 ```
 
 `num_examples=4` means four complete rank-local microbatch calls per update.
@@ -54,11 +54,11 @@ Plan on CPU, reusing those artifacts:
 
 ```python
 plan = localmotion.plan_program(
-    localmotion.ProfiledProgram.load("profiled.lmp"),
+    localmotion.ProfiledProgram.load("profiled.lm"),
     memory_budgets=localmotion.MemoryBudgets(execution_bytes=24 << 30, spill_bytes=128 << 30),
-    communication_info=localmotion.CommunicationInfo.load("communication.lmp"),
+    communication_info=localmotion.CommunicationInfo.load("communication.lm"),
 )
-plan.save("training.lmp")
+plan.save("training.lm")
 localmotion.write_report(plan, "report")
 ```
 
@@ -67,7 +67,7 @@ Execute in a **fresh process**, before another device allocator initializes:
 ```python
 import localmotion
 
-executor = localmotion.Executor(localmotion.Plan.load("training.lmp"))
+executor = localmotion.Executor(localmotion.Plan.load("training.lm"))
 executor.initialize(fill_tensor)
 for batch in training_batches():
     result = executor.run(**batch).result()

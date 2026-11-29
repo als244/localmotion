@@ -114,7 +114,7 @@ def test_real_codec_conversion_uses_declared_defaults_and_preserves_counter(tmp_
         initialize_temporary=TemporaryDefaults(targets),
     ) as converted:
         for rank in converted.ranks:
-            path = tmp_path / f"converted-{rank.logical_rank}.lmp"
+            path = tmp_path / f"converted-{rank.logical_rank}.lm"
             save_checkpoint(rank, path, chunk_bytes=17)
             loaded = HostRank(rank.state)
             load_checkpoint(loaded, path, chunk_bytes=17)

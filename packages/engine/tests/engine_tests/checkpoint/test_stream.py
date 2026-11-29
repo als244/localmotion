@@ -28,7 +28,7 @@ from localmotion_client.protocol.requests import ArtifactRef
 def test_partial_nonseekable_writes_match_atomic_file_and_freeze_metadata(tmp_path):
     executor = MemoryExecutor()
     metadata = {"updates": 7, "cursor": [1, 2]}
-    path = tmp_path / "expected.lmp"
+    path = tmp_path / "expected.lm"
     save_checkpoint(executor, path, metadata=metadata, chunk_bytes=16)
 
     class ShortSink:
@@ -134,7 +134,7 @@ def test_socket_stream_commits_only_after_writer_success_and_restores(tmp_path, 
             assert artifacts.used == (0, 0)
         else:
             ref = artifacts.produce(spec, receive)
-            path = tmp_path / "restore.lmp"
+            path = tmp_path / "restore.lm"
             with artifacts.open(ref) as source, path.open("wb") as destination:
                 while block := source.read(64 << 10):
                     destination.write(block)

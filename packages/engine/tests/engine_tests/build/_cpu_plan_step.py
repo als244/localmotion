@@ -35,8 +35,8 @@ plan = plan_program(
     ),
 )
 destination = Path(sys.argv[2])
-plan.save(destination / "plan.lmp")
-loaded = Plan.load(destination / "plan.lmp")
+plan.save(destination / "plan.lm")
+loaded = Plan.load(destination / "plan.lm")
 assert loaded.simulation_only_reasons
 assert loaded._accumulation_plan is None
 assert loaded.summary["logical_ranks"] == world

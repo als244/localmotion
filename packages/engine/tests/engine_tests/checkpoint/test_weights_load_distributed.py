@@ -54,7 +54,7 @@ def _worker(launcher_rank, root):
                         )
 
                 executor.initialize(fill, chunk_bytes=17, restore=True)
-                path = root / f"{elements}-{weights}-{rank}.lmp"
+                path = root / f"{elements}-{weights}-{rank}.lm"
                 with path.open("wb") as stream:
                     write_weights(executor, stream, chunk_bytes=17, weights=weights)
                 info = manifest(path)

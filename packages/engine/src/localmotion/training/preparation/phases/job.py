@@ -23,8 +23,8 @@ from localmotion.training.preparation.setup import resolve_training
 from localmotion_client._records import names
 from localmotion_client.protocol.training import ResolvedTraining
 
-JOB_NAME = "preparation.lmp"
-BUNDLE_NAME = "training.lmp"
+JOB_NAME = "preparation.lm"
+BUNDLE_NAME = "training.lm"
 
 
 @contextmanager

@@ -23,7 +23,7 @@ def compilation_finished(**event):
 triton.knobs.compilation.listener = compilation_finished
 root, mode = Path(sys.argv[1]), sys.argv[2]
 plan, evaluation = (
-    Plan.load(root / f"{name}.lmp") for name in ("training", "evaluation")
+    Plan.load(root / f"{name}.lm") for name in ("training", "evaluation")
 )
 oracle = torch.load(root / "oracle.pt", weights_only=True)
 for saved in (plan, evaluation):
@@ -69,7 +69,7 @@ def check(executor, index):
     return actual
 
 
-checkpoint = root / "checkpoint.lmp"
+checkpoint = root / "checkpoint.lm"
 with Executor(plan, plans={"evaluation": evaluation}) as executor:
     if mode == "train":
         executor.initialize(fill, chunk_bytes=40)

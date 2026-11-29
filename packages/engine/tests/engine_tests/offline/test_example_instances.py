@@ -193,8 +193,8 @@ def test_private_storage_repeats_while_state_and_compiled_forms_stay_shared(
     assert all(t.mutations[0].object_id == "gradient" for t in backwards[1:])
     optimizer = next(t for t in result.tasks if t.phase == "optimizer")
     assert {t.task_id for t in backwards} <= set(optimizer.dependencies)
-    result.save(tmp_path / "count.lmp")
-    assert Program.load(tmp_path / "count.lmp") == result
+    result.save(tmp_path / "count.lm")
+    assert Program.load(tmp_path / "count.lm") == result
     repeated = instantiate_examples(result, [0, 0])
     assert program_state(repeated) == program_state(source)
     assert len({slot[0]["object_id"] for slot in repeated.bindings["root_inputs"]}) == 2
@@ -248,7 +248,7 @@ def test_collective_descriptions_survive_rebinding_and_wait_for_every_contributi
 
 
 def test_instantiation_roundtrip_without_framework_or_client(tmp_path):
-    captured().save(tmp_path / "source.lmp")
+    captured().save(tmp_path / "source.lm")
     run = subprocess.run(
         [
             sys.executable,
@@ -260,10 +260,10 @@ for name in ('torch', 'triton', 'localmotion_client.service',
                'localmotion_workloads', 'mlops'):
     sys.modules[name] = None
 from localmotion import Program, instantiate_examples
-source = Program.load('source.lmp')
+source = Program.load('source.lm')
 result = instantiate_examples(source, [1, 0, 1])
-result.save('count.lmp')
-assert Program.load('count.lmp') == result
+result.save('count.lm')
+assert Program.load('count.lm') == result
 assert result.executables == source.executables
 """,
         ],

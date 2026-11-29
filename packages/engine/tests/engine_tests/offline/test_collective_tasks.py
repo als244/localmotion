@@ -175,8 +175,8 @@ def test_collective_memory_can_be_deferred_to_communication_info():
 def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path):
     source = collective_program(workspace=8)
     profiled = apply_profiles(source, compute_profiles())
-    profiled.save(tmp_path / "profiled.lmp")
-    profiled = ProfiledProgram.load(tmp_path / "profiled.lmp")
+    profiled.save(tmp_path / "profiled.lm")
+    profiled = ProfiledProgram.load(tmp_path / "profiled.lm")
     assert profiled.task_profiles["reduce"].duration_seconds is None
     assert collective_requests(source, None)[0].ranks == (1, 0)
     results = [
@@ -206,8 +206,8 @@ def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path)
         assert row["resource"] == "communication"
         assert row["collective_cost_source"] == "measurement"
         assert row["collective_ring_equivalent_bytes"] == 16
-        result.save(tmp_path / "plan.lmp")
-        assert Plan.load(tmp_path / "plan.lmp").summary == result.summary
+        result.save(tmp_path / "plan.lm")
+        assert Plan.load(tmp_path / "plan.lm").summary == result.summary
     assert (
         results[1].summary["duration_seconds"] > results[0].summary["duration_seconds"]
     )

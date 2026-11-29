@@ -21,8 +21,8 @@ def saved_profiles(tmp_path):
         ("first", first),
         ("second", replace(first, fixed_device_bytes=80)),
     ):
-        value.save(source / f"{name}.lmp")
-    communication().save(source / "communication.lmp")
+        value.save(source / f"{name}.lm")
+    communication().save(source / "communication.lm")
     return source
 
 
@@ -33,10 +33,10 @@ def read(path):
 def dump_command(source, output, physical=4096):
     return [
         "dump",
-        str(source / "first.lmp"),
-        str(source / "second.lmp"),
+        str(source / "first.lm"),
+        str(source / "second.lm"),
         "--communication",
-        str(source / "communication.lmp"),
+        str(source / "communication.lm"),
         "--physical-gib",
         str(physical / (1 << 30)),
         "--spill-gib",
@@ -50,7 +50,7 @@ def test_saved_collection_is_cpu_only_and_preserves_evidence(saved_profiles, tmp
     output, plans, traces, exported = (
         tmp_path / p for p in ("dump", "plans", "traces", "export")
     )
-    original = {path: path.read_bytes() for path in saved_profiles.rglob("*.lmp")}
+    original = {path: path.read_bytes() for path in saved_profiles.rglob("*.lm")}
     script = """
 import importlib.abc
 import json
@@ -103,7 +103,7 @@ for argv in json.loads(sys.argv[1]):
 def test_estimated_memory_is_not_promoted_to_allocation_evidence(
     saved_profiles, tmp_path
 ):
-    profiled().save(saved_profiles / "first.lmp")
+    profiled().save(saved_profiles / "first.lm")
     with pytest.raises(SystemExit) as failure:
         main(dump_command(saved_profiles, tmp_path / "bad"))
     assert failure.value.code == 2

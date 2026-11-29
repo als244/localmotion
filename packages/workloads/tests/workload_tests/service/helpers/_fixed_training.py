@@ -33,8 +33,8 @@ checkpoints.mkdir()
 data = Inputs(options)
 
 with Executor(
-    Plan.load(root / "training.lmp"),
-    plans={"evaluation": Plan.load(root / "evaluation.lmp")},
+    Plan.load(root / "training.lm"),
+    plans={"evaluation": Plan.load(root / "evaluation.lm")},
 ) as executor:
     position = 0
     if len(sys.argv) > 3:
@@ -84,13 +84,13 @@ with Executor(
                 )
             save_checkpoint(
                 executor,
-                checkpoints / f"step_{position:08d}.lmp",
+                checkpoints / f"step_{position:08d}.lm",
                 frozen_state_id=frozen,
                 metadata={
                     "step": position,
                     "data": metadata_values.encode(data.state_dict()),
                 },
             )
-            for path in sorted(checkpoints.glob("step_*.lmp"))[:-2]:
+            for path in sorted(checkpoints.glob("step_*.lm"))[:-2]:
                 path.unlink()
     assert data.data.next_step == position == 5

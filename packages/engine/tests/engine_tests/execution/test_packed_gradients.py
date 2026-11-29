@@ -52,7 +52,7 @@ def test_packed_parameter_gradients_in_cold_worker(tmp_path):
         example_args=(sample,),
         partition="whole",
     )
-    save_plan(program, tmp_path / "plan.lmp")
+    save_plan(program, tmp_path / "plan.lm")
     torch.save(
         dict(
             initial=initial,

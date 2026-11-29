@@ -59,7 +59,7 @@ def warm_step(
     directory: Path,
     physical_statuses: list[int],
 ) -> WarmStep:
-    checkpoint = directory / "checkpoint.lmp"
+    checkpoint = directory / "checkpoint.lm"
     checkpoint_seconds = restore_seconds = 0.0
     restored = None
     if not arguments.skip_checkpoint:

@@ -181,7 +181,7 @@ def test_model_export_does_not_require_unrelated_optimizer_logical_placement():
 
 def test_weights_archive_cannot_be_mistaken_for_optimizer_resume(tmp_path):
     worker = HostRank(family(1, 0)[0], initialize=True)
-    path = tmp_path / "weights.lmp"
+    path = tmp_path / "weights.lm"
     with path.open("wb") as stream:
         write_weights(worker, stream, chunk_bytes=16)
     with pytest.raises(ValueError, match="format"):

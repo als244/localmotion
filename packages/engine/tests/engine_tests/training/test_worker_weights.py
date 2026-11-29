@@ -69,7 +69,7 @@ def source(tmp_path, *, partial=False, weights="master"):
         frozen_state_id=None if base is None else base.identity,
         kind="weights",
     )
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     with path.open("wb") as stream:
         write_weights(
             HostRank(state, initialize=True),

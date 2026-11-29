@@ -27,12 +27,12 @@ Common flags: `--steps` (default 4), `--data`, `--output`, `--port`, and `--repe
 Each demo writes to its output directory:
 - `plan.html` — predicted timeline and memory breakdown (offline).
 - `runtime.html` — traced final step vs. prediction (offline).
-- `plans.lmp` and `training-config.json` — reusable prepared Plans and setup.
+- `plans.lm` and `training-config.json` — reusable prepared Plans and setup.
 - `results.json` and `run.json` — command records and session/run IDs for reattaching.
 
 ## Reuse saved Plans
 
-Skip build, profiling, and planning by uploading a demo's saved `plans.lmp` and `training-config.json`:
+Skip build, profiling, and planning by uploading a demo's saved `plans.lm` and `training-config.json`:
 
 ```bash
 python -m examples.demos.saved_plan \

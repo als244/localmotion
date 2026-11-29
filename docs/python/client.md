@@ -1,6 +1,6 @@
 # Training client
 
-`ServiceClient` connects to a running LocalMotion service and prepares a training run; `TrainingClient` submits batches, runs updates, and manages checkpoints. The service owns model construction, planning, and workers—the client needs only Python 3.12+ and NumPy.
+`ServiceClient` connects to a running LocalMotion `Server` and prepares a training run; `TrainingClient` submits global batches, runs updates, and manages checkpoints. The service owns model construction, planning, and durable records—driving local GPUs directly on one machine or coordinating one or more compute nodes through registered `NodeDaemon` processes—using the same client API in both cases. The client needs only Python 3.12+ and NumPy.
 
 See [Text training examples](../examples/client-training.md) for dataset preparation and complete scripts.
 

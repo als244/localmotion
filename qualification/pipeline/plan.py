@@ -15,11 +15,11 @@ def run(directory: Path) -> None:
     ordering = settings.get("data_ordering")
     try:
         plan = plan_program(
-            ProfiledProgram.load(directory / "profiled.lmp"),
+            ProfiledProgram.load(directory / "profiled.lm"),
             memory_budgets=MemoryBudgets(
                 settings["execution_bytes"], settings["spill_bytes"]
             ),
-            communication_info=CommunicationInfo.load(directory / "communication.lmp"),
+            communication_info=CommunicationInfo.load(directory / "communication.lm"),
             ordering=None
             if ordering is None
             else StepDataOrdering.from_label(ordering),
@@ -45,7 +45,7 @@ def run(directory: Path) -> None:
             json.dumps(details, indent=2) + "\n"
         )
         raise
-    plan.save(directory / "plan.lmp")
+    plan.save(directory / "plan.lm")
     (directory / "summary.json").write_text(json.dumps(plan.summary, indent=2) + "\n")
     if "torch" in sys.modules:
         raise AssertionError("CPU planning imported PyTorch")

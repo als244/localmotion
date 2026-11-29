@@ -42,8 +42,8 @@ def test_saved_training_program_measurement_without_runtime_pools(
         )
     else:
         program = build_forward_backward(model, **args)
-    program.save(tmp_path / "program.lmp")
-    program = Program.load(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
+    program = Program.load(tmp_path / "program.lm")
     before = program.digest
     timing = ProfilingOptions(
         conditioning_seconds=0.001,
@@ -62,8 +62,8 @@ def test_saved_training_program_measurement_without_runtime_pools(
     assert program.digest == before
     assert profiles.metadata["profiling_options"] == timing.to_dict()
     assert torch.cuda.memory.get_allocator_backend() == "native"
-    profiles.save(tmp_path / "profiles.lmp")
-    profiles = Profiles.load(tmp_path / "profiles.lmp")
+    profiles.save(tmp_path / "profiles.lm")
+    profiles = Profiles.load(tmp_path / "profiles.lm")
     assert profiles.fixed_device_bytes is not None
     assert profiles.metadata["external_headroom_bytes"] == 512 << 20
     assert profiles.fixed_device_bytes == (
@@ -143,8 +143,8 @@ def test_saved_training_program_measurement_without_runtime_pools(
                 sys.executable,
                 *(["-S"] if sys.flags.no_site else []),
                 str(Path(__file__).with_name("_measure_saved.py")),
-                str(tmp_path / "program.lmp"),
-                str(tmp_path / "worker-profiles.lmp"),
+                str(tmp_path / "program.lm"),
+                str(tmp_path / "worker-profiles.lm"),
             ],
             env=environment,
             check=True,
@@ -157,8 +157,8 @@ def test_saved_training_program_measurement_without_runtime_pools(
                 sys.executable,
                 *(["-S"] if sys.flags.no_site else []),
                 str(Path(__file__).with_name("_qualify_allocator.py")),
-                str(tmp_path / "program.lmp"),
-                str(tmp_path / "profiles.lmp"),
+                str(tmp_path / "program.lm"),
+                str(tmp_path / "profiles.lm"),
             ],
             capture_output=True,
             text=True,

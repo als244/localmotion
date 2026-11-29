@@ -2,14 +2,17 @@ Service
 =======
 
 Run the training service that `localmotion_client.ServiceClient` connects to.
-A `Server` serves one `Allocation`; `ServerLimits` bounds memory, storage, and
-concurrency across its runs and workers. (Low-level worker and collector limit
-records are documented under :doc:`../internals/plumbing`.)
+A `Server` coordinates one local `Allocation` directly or one or more remote
+compute nodes via registered `NodeDaemon` instances; `ServerLimits` bounds
+memory, storage, and concurrency across its runs and workers. (Low-level worker
+and collector limit records are documented under :doc:`../internals/plumbing`.)
 
 Server and deployment
 ---------------------
 
 .. autoclass:: localmotion.server.Server
+
+.. autoclass:: localmotion.server.NodeDaemon
 
 .. autoclass:: localmotion.server.Allocation
 

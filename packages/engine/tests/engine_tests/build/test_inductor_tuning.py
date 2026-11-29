@@ -44,7 +44,7 @@ def test_dependent_indices_finalize_before_profile_and_cold_execution(
     )
     (key,) = program.executables
     assert len(program.bindings["inductor_kernels"][key]) >= 2
-    program.save(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
     shutil.rmtree(cache)
     script = """
 import sys
@@ -77,7 +77,7 @@ for lengths in ([20, 28, 16, 0], [7, 13, 25, 19]):
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             script,
-            str(tmp_path / "program.lmp"),
+            str(tmp_path / "program.lm"),
         ],
         env={
             **os.environ,
@@ -102,7 +102,7 @@ def test_saved_reduction_does_not_expand_tiles_or_retune_on_cold_load(
     monkeypatch.setenv("TORCHINDUCTOR_CACHE_DIR", str(cache / "inductor"))
     inputs = tuple(torch.randn(1024, 4096, dtype=torch.bfloat16) for _ in range(2))
     program = build_forward(NormalizeGradient(), example_args=inputs)
-    program.save(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
     torch.save(inputs, tmp_path / "inputs.pt")
     shutil.rmtree(cache)
     script = """
@@ -122,7 +122,7 @@ CachingAutotuner.autotune_to_one_config = forbidden
 CachingAutotuner.coordinate_descent_tuning = forbidden
 CachingAutotuner._combo_sequential_autotune = forbidden
 root = Path(sys.argv[1])
-program = Program.load(root / 'program.lmp')
+program = Program.load(root / 'program.lm')
 key, = program.executables
 function = restore_executable(program.executables[key])
 inputs = tuple(x.cuda() for x in torch.load(root / 'inputs.pt', weights_only=True))

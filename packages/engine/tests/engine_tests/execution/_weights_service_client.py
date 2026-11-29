@@ -8,7 +8,7 @@ import numpy as np
 
 def read_weights(directory, initial):
     """Inspect one fully owned rank without the engine or a model framework."""
-    with tarfile.open(directory / "ranks/rank-00000.lmp") as archive:
+    with tarfile.open(directory / "ranks/rank-00000.lm") as archive:
         manifest = json.loads(archive.extractfile("manifest.json").read())
         assert manifest["format"] == "localmotion.weights" and manifest["version"] == 1
         assert not manifest["gathered_tensors"]

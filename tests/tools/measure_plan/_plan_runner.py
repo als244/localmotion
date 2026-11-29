@@ -93,7 +93,7 @@ def distributed_coordination(directory):
     runner_updates.time = SimpleNamespace(perf_counter=lambda: next(times))
 
     result = run(
-        "unused.lmp",
+        "unused.lm",
         output_dir=root,
         steps=2,
         monitor=False,
@@ -123,7 +123,7 @@ if __name__ == "__main__":
         if options["nsys"] is not None:
             options["nsys"] = NsysCapture(**options["nsys"])
         run(
-            source / "plans/training.lmp",
+            source / "plans/training.lm",
             output_dir=output,
             initializer=lambda context: initializer(
                 {"data": source}, {}, rank=context.rank

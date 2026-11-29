@@ -80,7 +80,7 @@ def build(directory, case):
     selector = options["chunking"].lifetimes.select
     assert selector.calls > 0
     selector.building = False
-    program.save(directory / "program.lmp")
+    program.save(directory / "program.lm")
     write(
         directory,
         "built.json",
@@ -105,12 +105,12 @@ def build(directory, case):
 def profile(directory, case):
     from localmotion import Program, apply_profiles, measure_program
 
-    program = Program.load(directory / "program.lmp")
+    program = Program.load(directory / "program.lm")
     profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(directory / "profiles.lmp")
+    profiles.save(directory / "profiles.lm")
     measured = apply_profiles(program, profiles)
     assert not measured.estimated_memory
-    measured.save(directory / "profiled.lmp")
+    measured.save(directory / "profiled.lm")
 
 
 def communicate(directory, case):
@@ -124,7 +124,7 @@ def communicate(directory, case):
     dist.init_process_group("gloo", timeout=timedelta(seconds=75))
     try:
         info = measure_communication(
-            program=Program.load(directory / "program.lmp"),
+            program=Program.load(directory / "program.lm"),
             device="cuda:0",
             rank_map={0: 1, 1: 0},
             sizes_bytes=(1024, 1 << 20, 8 << 20),
@@ -133,7 +133,7 @@ def communicate(directory, case):
             spill=pinned_host(capacity=64 << 20),
         )
         if dist.get_rank() == 0:
-            info.save(directory / "communication.lmp")
+            info.save(directory / "communication.lm")
     finally:
         dist.destroy_process_group()
 
@@ -165,7 +165,7 @@ def execute(directory, case, *, resume=False):
         statistics_dict,
     )
 
-    selected = Plan.load(directory / "plan.lmp")
+    selected = Plan.load(directory / "plan.lm")
     assert not selected.simulation_only_reasons
     forbid_preparation(
         "engine_tests.execution.narrow_regions.fixture",
@@ -190,7 +190,7 @@ def execute(directory, case, *, resume=False):
             rank_map={0: 1, 1: 0},
             reject_overbudget=True,
         )
-        checkpoint = directory / f"checkpoint-rank-{logical}.lmp"
+        checkpoint = directory / f"checkpoint-rank-{logical}.lm"
 
         def fill(request, chunk):
             values = reference["initial"][request.name].reshape(-1)
@@ -298,7 +298,7 @@ def inspect(directory, case):
     assert os.environ.get("CUDA_VISIBLE_DEVICES") == ""
     reference = torch.load(directory / "reference.pt", weights_only=True)
     assert reference["reference_contract"] == "ordinary_normal_compiled_cuda"
-    selected = Plan.load(directory / "plan.lmp")
+    selected = Plan.load(directory / "plan.lm")
     assert not selected.simulation_only_reasons
     assert (selected._accumulation_plan is not None) == (
         case["kind"] == "forward_backward"

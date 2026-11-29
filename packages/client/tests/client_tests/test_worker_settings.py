@@ -87,6 +87,7 @@ def test_split_workers_separates_portable_and_physical_settings() -> None:
     assert extracted[1] == Resources(node="tubingen", gpu_type="RTX 3090")
     assert all(w.resources is None for w in portable["workers"])
     assert [w.input_share for w in portable["workers"]] == [3.0, 1.0]
+    assert portable["memory"] == Memory(24, 64)
 
     with pytest.raises(ValueError, match="cannot specify both"):
         ServiceClient._split_workers(

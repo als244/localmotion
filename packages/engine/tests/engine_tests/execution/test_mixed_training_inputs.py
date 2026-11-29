@@ -116,7 +116,7 @@ def test_mixed_calls_keep_weights_metrics_and_group_controls(tmp_path, breadth):
         communication_info=CommunicationInfo(1e10, 1e10),
         ordering=StepDataOrdering(2 // breadth, breadth, pair_loss=False),
     )
-    plan.save(tmp_path / "plan.lmp")
+    plan.save(tmp_path / "plan.lm")
     child = subprocess.run(
         [
             sys.executable,

@@ -59,7 +59,7 @@ def measurement_phases(monkeypatch, *, fail=False):
         for stage in ("programs", "profiled", "calibrated", "communication"):
             (root / stage).mkdir(exist_ok=True)
             for key in inventory.templates:
-                (root / stage / f"{key}.lmp").write_bytes(f"{stage}:{key}".encode())
+                (root / stage / f"{key}.lm").write_bytes(f"{stage}:{key}".encode())
 
     def forbidden(*args, **kwargs):
         raise AssertionError("measurement-only job attempted planning/initialization")

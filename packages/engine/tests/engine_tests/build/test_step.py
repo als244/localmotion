@@ -51,8 +51,8 @@ def test_adam_updates_and_moments_match_pytorch_without_rebuilding(tmp_path, tie
     )
     assert not optimizer.state
     assert all(value.is_meta for value in model.parameters())
-    program.save(tmp_path / "step.lmp")
-    program = Program.load(tmp_path / "step.lmp")
+    program.save(tmp_path / "step.lm")
+    program = Program.load(tmp_path / "step.lm")
     examples = [
         (
             (torch.randn(4, 8, device="cuda"),),
@@ -99,4 +99,4 @@ def test_adam_updates_and_moments_match_pytorch_without_rebuilding(tmp_path, tie
             )
         assert bound.executables == program.executables
     if not tied:
-        _check_cpu_planning(tmp_path, "step.lmp")
+        _check_cpu_planning(tmp_path, "step.lm")

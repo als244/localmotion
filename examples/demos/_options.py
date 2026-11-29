@@ -35,7 +35,7 @@ def arguments(name, dataset, *, saved_plan=False, checkpoint=None):
             "--prepared",
             type=Path,
             required=True,
-            help="directory with plans.lmp and training-config.json",
+            help="directory with plans.lm and training-config.json",
         )
     options = parser.parse_args()
     if options.steps < 1:

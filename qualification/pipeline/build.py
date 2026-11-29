@@ -51,7 +51,7 @@ def build_case(
         operator_preparation=operator_preparations(implementation, dtypes.model_dtype),
         **dtypes.plan_arguments(),
     )
-    program.save(directory / "program.lmp")
+    program.save(directory / "program.lm")
     print(
         f"built {len(program.tasks)} tasks; "
         f"{len(program.task_definitions)} unique forms",

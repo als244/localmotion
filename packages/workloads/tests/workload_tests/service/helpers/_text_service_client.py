@@ -61,7 +61,7 @@ def read_weights(
     than assuming every rank contains a complete contiguous parameter.
     """
     manifests = []
-    for path in sorted((root / "ranks").glob("rank-*.lmp")):
+    for path in sorted((root / "ranks").glob("rank-*.lm")):
         with tarfile.open(path) as archive:
             manifest = json.loads(archive.extractfile("manifest.json").read())
             arrays = {}
@@ -163,7 +163,7 @@ def logprobs(training, records, budget, output_name="logprobs"):
     assert result.loss is None
     handle = result.outputs[output_name]
     with TemporaryDirectory(prefix="localmotion-llama-logprobs-") as directory:
-        path = handle.download(Path(directory) / "output.lmp").result(60)
+        path = handle.download(Path(directory) / "output.lm").result(60)
         with (
             path.open("rb") as stream,
             read_payload(stream, handle.reference, budget) as decoded,

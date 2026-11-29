@@ -118,8 +118,8 @@ def test_glm_checkpoint_step_split_evaluation_and_resume(tmp_path):
         ("after-four", "resumed-four", 4),
     ):
         comparisons[after] = compare_state(
-            tmp_path / "states" / before / "ranks/rank-00000.lmp",
-            tmp_path / "states" / after / "ranks/rank-00000.lmp",
+            tmp_path / "states" / before / "ranks/rank-00000.lm",
+            tmp_path / "states" / after / "ranks/rank-00000.lm",
             steps=steps,
             include_gradients=after != "split",
         )

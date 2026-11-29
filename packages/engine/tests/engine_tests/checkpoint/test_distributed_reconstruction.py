@@ -84,7 +84,7 @@ def _worker(launcher_rank, root):
                 length = elements if region is None else region.length
                 tensor[:length].copy_(complete[offset : offset + length])
             expected = {name: value.clone() for name, value in executor.values.items()}
-            checkpoint = root / f"{elements}-{weights}-{replicated}-rank-{rank}.lmp"
+            checkpoint = root / f"{elements}-{weights}-{replicated}-rank-{rank}.lm"
             save_checkpoint(
                 executor, checkpoint, chunk_bytes=20, weights=weights or "master"
             )

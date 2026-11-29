@@ -41,10 +41,10 @@ def attempt(
     try_candidate(entry, phase, operation, device=0)
     if "failure" in entry:
         PreparationFailure(key, phase, entry["failure"]["message"]).save(
-            root / "failures" / f"{key}.lmp"
+            root / "failures" / f"{key}.lm"
         )
     else:
-        (root / "failures" / f"{key}.lmp").unlink(missing_ok=True)
+        (root / "failures" / f"{key}.lm").unlink(missing_ok=True)
     return "failure" not in entry
 
 
@@ -67,7 +67,7 @@ def reused[T](path: Path, group: Workers, load: Callable[[], T]) -> T | None:
 
 
 def program_at(root: Path, inventory: TemplateInventory, key: str) -> Program:
-    program = Program.load(root / "programs" / f"{key}.lmp")
+    program = Program.load(root / "programs" / f"{key}.lm")
     validate_template(inventory.templates[key], program)
     validate_allocation_coverage(inventory.templates[key], program)
     check_target(program)
@@ -75,7 +75,7 @@ def program_at(root: Path, inventory: TemplateInventory, key: str) -> Program:
 
 
 def profile_at(root: Path, inventory: TemplateInventory, key: str) -> ProfiledProgram:
-    profiled = ProfiledProgram.load(root / "profiled" / f"{key}.lmp")
+    profiled = ProfiledProgram.load(root / "profiled" / f"{key}.lm")
     validate_profile(inventory, key, profiled)
     check_target(profiled.program)
     source = program_at(root, inventory, key)
@@ -87,8 +87,8 @@ def profile_at(root: Path, inventory: TemplateInventory, key: str) -> ProfiledPr
 def calibration_at(root: Path, inventory: TemplateInventory, key: str) -> bool:
     """Retained overlap/communication must preserve the original memory evidence."""
     source = profile_at(root, inventory, key)
-    calibrated = ProfiledProgram.load(root / "calibrated" / f"{key}.lmp")
-    communication = CommunicationInfo.load(root / "communication" / f"{key}.lmp")
+    calibrated = ProfiledProgram.load(root / "calibrated" / f"{key}.lm")
+    communication = CommunicationInfo.load(root / "communication" / f"{key}.lm")
     validate_profile(inventory, key, calibrated)
     if (
         calibrated.program.digest != source.program.digest
@@ -121,6 +121,6 @@ def admitted_inventory(
     failures = {
         key: PreparationFailure.load(path)
         for key in inventory.templates
-        if (path := root / "failures" / f"{key}.lmp").is_file()
+        if (path := root / "failures" / f"{key}.lm").is_file()
     }
     return prune_failed_templates(inventory, failures)

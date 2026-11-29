@@ -80,7 +80,7 @@ def test_saved_updates_and_cold_resume_match_independent_eager_loop(tmp_path):
             fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10
         ),
     )
-    plan.save(tmp_path / "plan.lmp")
+    plan.save(tmp_path / "plan.lm")
     for mode in ("whole", "part", "resume"):
         worker = subprocess.run(
             [

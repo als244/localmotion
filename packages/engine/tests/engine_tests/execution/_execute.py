@@ -28,7 +28,7 @@ from localmotion.runtime.occupancy import plan_slices  # noqa: E402
 from qualification.runtime_evidence import adapter_statistics  # noqa: E402
 
 directory = Path(sys.argv[1])
-plan = Plan.load(directory / "plan.lmp")
+plan = Plan.load(directory / "plan.lm")
 oracle = torch.load(directory / "oracle.pt", weights_only=True)
 if "bf16_reduction" in oracle:
     torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction = oracle[
@@ -244,7 +244,7 @@ for index, (outputs, state) in enumerate(oracle["expected"]):
             == steady_statistics.backend.device_allocations
         )
     if index == 0:
-        checkpoint = directory / "checkpoint.lmp"
+        checkpoint = directory / "checkpoint.lm"
         before_checkpoint = adapter_statistics()
         save_checkpoint(executor, checkpoint, metadata={"completed": 1}, chunk_bytes=40)
         executor.initialize(lambda request, chunk: chunk.zero_(), restore=True)
@@ -256,7 +256,7 @@ for index, (outputs, state) in enumerate(oracle["expected"]):
         )
         assert steady_statistics.free_callbacks == before_checkpoint.free_callbacks
         if oracle.get("weights_initialization") is not None:
-            weights_path = directory / "weights.lmp"
+            weights_path = directory / "weights.lm"
             with weights_path.open("wb") as stream:
                 write_weights(
                     executor,

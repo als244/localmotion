@@ -103,12 +103,12 @@ def _reuse_compiled_across_nodes(job_root: Path) -> None:
     for peers in groups:
         if len(peers) <= 1:
             continue
-        canonical_path = root / "programs" / f"{peers[0]}.lmp"
+        canonical_path = root / "programs" / f"{peers[0]}.lm"
         if not canonical_path.is_file():
             continue
         canonical = Program.load(canonical_path)
         for key in peers[1:]:
-            path = root / "programs" / f"{key}.lmp"
+            path = root / "programs" / f"{key}.lm"
             if not path.is_file():
                 continue
             program = Program.load(path)
@@ -137,15 +137,15 @@ def _phase_inputs(
     if phase == "build":
         for key in sorted(rank_templates):
             for subdir in ("programs", "failures"):
-                p = job_root / subdir / f"{key}.lmp"
+                p = job_root / subdir / f"{key}.lm"
                 if p.is_file():
-                    files.append((f"{subdir}/{key}.lmp", p))
+                    files.append((f"{subdir}/{key}.lm", p))
     elif phase == "profile":
         for key in sorted(rank_templates):
             for subdir in ("programs", "profiled", "failures"):
-                p = job_root / subdir / f"{key}.lmp"
+                p = job_root / subdir / f"{key}.lm"
                 if p.is_file():
-                    files.append((f"{subdir}/{key}.lmp", p))
+                    files.append((f"{subdir}/{key}.lm", p))
     elif phase == "communicate":
         for key in sorted(rank_templates):
             for subdir in (
@@ -155,9 +155,9 @@ def _phase_inputs(
                 "communication",
                 "failures",
             ):
-                p = job_root / subdir / f"{key}.lmp"
+                p = job_root / subdir / f"{key}.lm"
                 if p.is_file():
-                    files.append((f"{subdir}/{key}.lmp", p))
+                    files.append((f"{subdir}/{key}.lm", p))
     return files
 
 

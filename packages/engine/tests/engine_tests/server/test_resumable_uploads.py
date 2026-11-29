@@ -200,7 +200,7 @@ def checkpoint_directory(path, payloads=(b"rank zero", b"rank one")):
             row.archive, size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
         )
         rows.append(replace(row, archive=reference))
-        (path / "ranks" / f"rank-{row.rank:05d}.lmp").write_bytes(data)
+        (path / "ranks" / f"rank-{row.rank:05d}.lm").write_bytes(data)
     manifest = replace(sample, ranks=rows)
     body = encode(manifest)
     (path / "manifest.json").write_bytes(body)
@@ -236,8 +236,8 @@ def test_checkpoint_directory_keeps_rank_ids_and_requires_every_published_member
             path / "manifest.json"
         ).read_bytes()
         for row in manifest.ranks:
-            assert (target / "ranks" / f"rank-{row.rank:05d}.lmp").read_bytes() == (
-                path / "ranks" / f"rank-{row.rank:05d}.lmp"
+            assert (target / "ranks" / f"rank-{row.rank:05d}.lm").read_bytes() == (
+                path / "ranks" / f"rank-{row.rank:05d}.lm"
             ).read_bytes()
         # Configuration/Plans are not silently copied or required for a backup's
         # registration. Existing restore admission reports them before workers.
@@ -268,11 +268,11 @@ def test_invalid_local_checkpoint_is_rejected_before_starting_any_upload(
 ):
     path = tmp_path / "checkpoint"
     checkpoint_directory(path)
-    rank = path / "ranks/rank-00001.lmp"
+    rank = path / "ranks/rank-00001.lm"
     if damage in ("missing_rank", "symlink_rank"):
         rank.unlink()
         if damage == "symlink_rank":
-            rank.symlink_to(path / "ranks/rank-00000.lmp")
+            rank.symlink_to(path / "ranks/rank-00000.lm")
     elif damage == "short_rank":
         rank.write_bytes(b"bad")
     elif damage == "bad_manifest":

@@ -84,12 +84,12 @@ def test_quantized_training_evaluation_and_cold_checkpoint(
     assert bindings["compute.weight.payload"]["component_path"] == ("payload",)
     assert bindings["compute.weight.scale"]["component_path"] == ("scale",)
     assert bindings["weight"]["initialization"]["kind"] == "external"
-    selected = save_plan(training, tmp_path / "training.lmp")
+    selected = save_plan(training, tmp_path / "training.lm")
     assert selected.selections and all(
         c.option_id == variant for c in selected.selections
     )
     evaluation = build_forward(template, example_args=(sample,), partition="whole")
-    save_plan(evaluation, tmp_path / "evaluation.lmp")
+    save_plan(evaluation, tmp_path / "evaluation.lm")
 
     reference = model()
     master = torch.nn.Parameter(reference.weight.dense().detach())

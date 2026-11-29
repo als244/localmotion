@@ -65,7 +65,7 @@ def source(tmp_path, *, corrupt=False):
         worker.startup.bundle,
         sys.byteorder,
     )
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     save_checkpoint(
         executor,
         path,

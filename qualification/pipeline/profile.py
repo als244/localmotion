@@ -13,7 +13,7 @@ from qualification.spill import resolve
 
 def run(directory: Path) -> None:
     settings = json.loads((directory / "settings.json").read_text())
-    program = Program.load(directory / "program.lmp")
+    program = Program.load(directory / "program.lm")
     timing = {"options": profiling_options(settings)}
     with deterministic_kernels(settings.get("deterministic", False)):
         profiles = measure_program(
@@ -21,10 +21,10 @@ def run(directory: Path) -> None:
             external_headroom_bytes=settings.get("external_headroom_bytes", 512 << 20),
             **timing,
         )
-    profiles.save(directory / "profiles.lmp")
-    apply_profiles(program, profiles).save(directory / "profiled.lmp")
+    profiles.save(directory / "profiles.lm")
+    apply_profiles(program, profiles).save(directory / "profiled.lm")
     measure_communication(spill=resolve(settings), **timing).save(
-        directory / "communication.lmp"
+        directory / "communication.lm"
     )
 
 

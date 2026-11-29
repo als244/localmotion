@@ -256,7 +256,7 @@ def compare(tensors, expected, rate):
 
 def reference(root, request, group):
     setup = experiment(request, logical_rank=group.logical_rank)
-    plan = Plan.load(root / "plan.lmp")
+    plan = Plan.load(root / "plan.lm")
     rank = group.logical_rank
     states = [
         torch.load(root / f"state-{index}.pt", weights_only=True)

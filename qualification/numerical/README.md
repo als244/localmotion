@@ -66,19 +66,19 @@ after that stage's final-microbatch backward task by default. Pass
 
 The planned arm uses four separate processes, shared with the performance gate:
 
-1. `prepare.py`: construct the case, call `build_step`, save `program.lmp` and
+1. `prepare.py`: construct the case, call `build_step`, save `program.lm` and
    exact CPU initialization/input values in `inputs.pt`.
 2. `qualification.pipeline.profile`: load the Program, measure task timing/memory
-   with the ordinary allocator, save `profiles.lmp`, `profiled.lmp` and
-   `communication.lmp`.
+   with the ordinary allocator, save `profiles.lm`, `profiled.lm` and
+   `communication.lm`.
 3. `qualification.pipeline.plan`: load the saved evidence and plan on CPU, with
-   devices hidden and no PyTorch import. Save `plan.lmp` and `summary.json`.
+   devices hidden and no PyTorch import. Save `plan.lm` and `summary.json`.
 4. `planned.py`: start a fresh execution worker, load Plan into Executor,
    initialize through bounded buffers, run and compare.
 
 Each result has a sibling `<case>.phases/` directory containing these artifacts,
 settings, and `phases.json` timings. The archives are retained independently of
-compiler caches, except `inputs.pt` and `checkpoint.lmp`: each is the size of
+compiler caches, except `inputs.pt` and `checkpoint.lm`: each is the size of
 the model, only execution reads them, and they are removed once the verdict is
 written unless `--retain-execution-files` asks for an execution-only rerun. A
 failed case keeps them. To replan a case, edit its `settings.json` and run:

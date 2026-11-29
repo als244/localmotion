@@ -43,7 +43,7 @@ class ShardedExecutor(MemoryExecutor):
 def test_checkpoint_roundtrip_owns_only_declared_region(tmp_path, rank):
     executor = ShardedExecutor(rank)
     expected = executor.shard.clone()
-    path = tmp_path / "checkpoint.lmp"
+    path = tmp_path / "checkpoint.lm"
     save_checkpoint(executor, path, chunk_bytes=12)
     with tarfile.open(path) as archive:
         manifest = json.loads(archive.extractfile("manifest.json").read())

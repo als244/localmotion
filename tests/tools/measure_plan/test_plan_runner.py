@@ -204,10 +204,10 @@ def test_runner_initializes_after_allocator_and_publishes_after_cleanup(
     )
     if fail:
         with pytest.raises(RuntimeError, match="step failed"):
-            run("unused.lmp", **kwargs)
+            run("unused.lm", **kwargs)
         assert not (tmp_path / "result.json").exists()
     else:
-        result = run("unused.lmp", **kwargs)
+        result = run("unused.lm", **kwargs)
         assert result["median_seconds"] == result["predicted_seconds"] == 1.0
         assert result["per_rank"][0]["spill_capacity_bytes"] == 123
     assert actions[-1] == ("closed", RuntimeError if fail else None)
@@ -371,7 +371,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
             fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10
         ),
     )
-    plan.save(source / "plans/training.lmp")
+    plan.save(source / "plans/training.lm")
     before = {path: path.read_bytes() for path in source.rglob("*") if path.is_file()}
     output = tmp_path / "benchmark"
     from dataclasses import asdict
@@ -404,7 +404,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
     )
     assert result["median_seconds"] > 0 and result["units_per_second"] > 0
     assert result["predicted_seconds"] == plan.timeline.makespan_ns / 1e9
-    assert result["plan"] == str((source / "plans/training.lmp").resolve())
+    assert result["plan"] == str((source / "plans/training.lm").resolve())
     assert result["steady_steps"] == [2] and result["trace_step"] == steps
     trace = result["per_rank"][0]["trace"]
     assert trace["step"] == steps
@@ -434,7 +434,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
     written = next(i for i, row in enumerate(phases) if row["name"] == "trace.write")
     assert closed < written
     assert all(path.read_bytes() == data for path, data in before.items())
-    assert not list(output.rglob("*.lmp"))
+    assert not list(output.rglob("*.lm"))
     timing = report(output)
     assert not timing["unfinished"]
     assert timing["monitors"][0]["status"] == "stopped"

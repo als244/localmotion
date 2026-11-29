@@ -130,7 +130,7 @@ def test_saved_plan_executes_without_build_or_measurement(
             fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10
         ),
     )
-    plan.save(tmp_path / "plan.lmp")
+    plan.save(tmp_path / "plan.lm")
     oracle_kind = "forward_backward" if kind.startswith("backward_") else kind
     expected = oracle(model, examples, oracle_kind)
     expected["check_task_streams"] = variant == "streams"

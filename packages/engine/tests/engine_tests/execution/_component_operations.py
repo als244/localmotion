@@ -71,14 +71,14 @@ from localmotion_client.protocol.results import OperationResult  # noqa: E402
 
 root = Path(sys.argv[1])
 registry = load_registry(PreparationJob.load(root / JOB_NAME).packages)
-family = TrainingBundle.load(root / "training.lmp").recheck(registry)
+family = TrainingBundle.load(root / "training.lm").recheck(registry)
 prepared = PreparedRequests(family, cache_root=root)
-with (root / "training.lmp").open("rb") as bundle_file:
+with (root / "training.lm").open("rb") as bundle_file:
     bundle_digest = hashlib.file_digest(bundle_file, "sha256").hexdigest()
 startup = PreparedWorker.resolve(
     family,
     WorkerScope("run", "worker", "execution-1", 0),
-    bundle=ArtifactRef("plans", bundle_digest, (root / "training.lmp").stat().st_size),
+    bundle=ArtifactRef("plans", bundle_digest, (root / "training.lm").stat().st_size),
 )
 worker = startup.bindings
 worker_invocations = count(1)

@@ -167,10 +167,10 @@ def measured(tmp_path, monkeypatch, request):
                 },
             ),
         )
-        program.save(root / "programs" / f"{key}.lmp")
+        program.save(root / "programs" / f"{key}.lm")
         for stage in ("profiled", "calibrated"):
-            source.save(root / stage / f"{key}.lmp")
-        communication().save(root / "communication" / f"{key}.lmp")
+            source.save(root / stage / f"{key}.lm")
+        communication().save(root / "communication" / f"{key}.lm")
     path = export_measurements(
         root, tmp_path / "measured.zip", max_disk_bytes=16 << 20, max_files=100
     )
@@ -247,12 +247,12 @@ def test_local_cpu_plans_roundtrip_and_reconcile_original_memory_without_binarie
         for key, value in inputs.communication.items()
     }
     proposal = inputs.plan(config=config, profiles=profiles, communication=comm)
-    ref = proposal.write(tmp_path / "local.lmp")
-    with zipfile.ZipFile(tmp_path / "local.lmp") as archive:
+    ref = proposal.write(tmp_path / "local.lm")
+    with zipfile.ZipFile(tmp_path / "local.lm") as archive:
         assert set(archive.namelist()) == {"manifest.json", "artifact.bin"}
         assert not json.loads(archive.read("manifest.json"))["blobs"]
     assert ref.media_type == "application/vnd.localmotion.local-plans+zip"
-    restored = LocalPlans.load(tmp_path / "local.lmp")
+    restored = LocalPlans.load(tmp_path / "local.lm")
     bundle, edits = reconcile_local_plans(restored, root, target)
     assert edits and all(
         row["tasks"] and row["communication"] for row in edits.values()
@@ -287,8 +287,8 @@ def test_local_shared_plans_decode_and_validate_once_without_sharing_mutable_val
     proposal = inputs.plan(config=target.layouts.setup.config)
     assert len(proposal.plans) == 4
     assert len({id(value) for value in proposal.plans.values()}) == 2
-    proposal.write(tmp_path / "shared.lmp")
-    restored = LocalPlans.load(tmp_path / "shared.lmp")
+    proposal.write(tmp_path / "shared.lm")
+    restored = LocalPlans.load(tmp_path / "shared.lm")
     assert len({id(value) for value in restored.plans.values()}) == 2
     bundle, edits = reconcile_local_plans(restored, root, target)
     assert not edits

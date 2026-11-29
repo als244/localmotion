@@ -106,7 +106,7 @@ def build(path, kind, ownership="sharded"):
             )
         else:
             program = build_forward_backward(template, **common)
-    program.save(path / "program.lmp")
+    program.save(path / "program.lm")
     torch.save(fixture, path / "oracle.pt")
     if kind == "step":
         build_forward(
@@ -115,7 +115,7 @@ def build(path, kind, ownership="sharded"):
             forward_fn=(None if masters else lambda model, x: model.predict(x)),
             parallelism=common["parallelism"],
             partition="auto",
-        ).save(path / "evaluation-program.lmp")
+        ).save(path / "evaluation-program.lm")
     assert not torch.distributed.is_initialized()
 
 
@@ -123,13 +123,13 @@ def profile(path):
     from localmotion import Program, apply_profiles, measure_program
 
     for prefix in ("", "evaluation-"):
-        archive = path / f"{prefix}program.lmp"
+        archive = path / f"{prefix}program.lm"
         if archive.exists():
             program = Program.load(archive)
             profiles = measure_program(
                 program, warmup_seconds=0.001, measure_seconds=0.002
             )
-            apply_profiles(program, profiles).save(path / f"{prefix}profiled.lmp")
+            apply_profiles(program, profiles).save(path / f"{prefix}profiled.lm")
 
 
 def communicate(path):
@@ -144,7 +144,7 @@ def communicate(path):
     dist.init_process_group("gloo", timeout=timedelta(seconds=90))
     try:
         info = measure_communication(
-            program=Program.load(path / "program.lmp"),
+            program=Program.load(path / "program.lm"),
             rank_map={0: 1, 1: 0},
             device=f"cuda:{os.environ['LOCAL_RANK']}",
             sizes_bytes=(1024, 1 << 20),
@@ -153,7 +153,7 @@ def communicate(path):
             spill=spill_pool(64 << 20),
         )
         if dist.get_rank() == 0:
-            info.save(path / "communication.lmp")
+            info.save(path / "communication.lm")
             print(
                 "Measured communication:",
                 info.fixed_device_bytes,
@@ -195,10 +195,10 @@ def plan(path, variant="auto", memory_policy="default"):
         plan_program,
     )
 
-    info = CommunicationInfo.load(path / "communication.lmp")
+    info = CommunicationInfo.load(path / "communication.lm")
     assert memory_policy in {"default", "gradient_spill"}
     for prefix in ("", "evaluation-"):
-        archive = path / f"{prefix}profiled.lmp"
+        archive = path / f"{prefix}profiled.lm"
         if archive.exists():
             profiled = ProfiledProgram.load(archive)
             if prefix == "" and variant != "auto":
@@ -221,7 +221,7 @@ def plan(path, variant="auto", memory_policy="default"):
 
                 assert variant == "recompute"
                 result = constrain_gradient_memory(profiled, info, result, path)
-            result.save(path / f"{prefix}plan.lmp")
+            result.save(path / f"{prefix}plan.lm")
     assert "torch" not in sys.modules, "planning imported PyTorch"
 
 

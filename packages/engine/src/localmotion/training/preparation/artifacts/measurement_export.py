@@ -47,7 +47,7 @@ def _files(root: Path, max_bytes: int, max_files: int) -> tuple[list[Path], int]
             if relative in (Path(JOB_NAME), Path(REUSE_NAME)) or (
                 len(relative.parts) == 2
                 and relative.parts[0] in _STAGES
-                and path.suffix == ".lmp"
+                and path.suffix == ".lm"
             ):
                 if not path.is_file():
                     raise ValueError("preparation artifact must be a regular file")

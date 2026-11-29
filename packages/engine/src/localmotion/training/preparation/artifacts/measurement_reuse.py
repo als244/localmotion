@@ -83,7 +83,7 @@ def stage_measurements(
             raise ValueError("reuse manifest exceeds its metadata bound")
         existing = tuple(root.iterdir())
         if any(
-            path.name not in {"preparation.lmp", ".preparation.lock"}
+            path.name not in {"preparation.lm", ".preparation.lock"}
             or not path.is_file()
             or path.is_symlink()
             for path in existing
@@ -168,7 +168,7 @@ def _select(
             if path is None:
                 # Retry failed cases; retain their old diagnostics in the source.
                 continue
-            if path != f"{stage}/{key}.lmp" or path not in descriptions:
+            if path != f"{stage}/{key}.lm" or path not in descriptions:
                 raise ValueError("measurement file is outside its declared capture")
             description, entry = descriptions[path], by_name[path]
             if (

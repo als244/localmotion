@@ -22,14 +22,14 @@ def fill(request, chunk):
 
 
 with Executor(
-    Plan.load(directory / "training.lmp"),
-    plans={"evaluation": Plan.load(directory / "evaluation.lmp")},
+    Plan.load(directory / "training.lm"),
+    plans={"evaluation": Plan.load(directory / "evaluation.lm")},
 ) as executor:
     position = 0
     if mode == "resume":
         metadata = load_checkpoint(
             executor,
-            directory / "partial.lmp",
+            directory / "partial.lm",
             fill_tensor=fill,
             chunk_bytes=20,
             frozen_state_id="immutable-base-v1",
@@ -54,12 +54,12 @@ with Executor(
             ).result()
             save_checkpoint(
                 executor,
-                directory / "partial.lmp",
+                directory / "partial.lm",
                 chunk_bytes=12,
                 frozen_state_id="immutable-base-v1",
                 metadata={"position": position},
             )
-            with tarfile.open(directory / "partial.lmp") as archive:
+            with tarfile.open(directory / "partial.lm") as archive:
                 manifest = json.loads(archive.extractfile("manifest.json").read())
             assert manifest["omitted_parameters"] == [
                 "base",

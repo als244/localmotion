@@ -101,8 +101,8 @@ def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path)
     assert result.summary["spill_peak_bytes"] == 16
     assert result.summary["simulation_only"]
     assert "estimated communicator overhead" in result.simulation_only_reasons
-    result.save(tmp_path / "sharded.lmp")
-    loaded = Plan.load(tmp_path / "sharded.lmp")
+    result.save(tmp_path / "sharded.lm")
+    loaded = Plan.load(tmp_path / "sharded.lm")
     assert loaded.program.parallelism == result.program.parallelism
     assert loaded.timeline == result.timeline
 

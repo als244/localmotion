@@ -158,7 +158,7 @@ def plan_result(plan: Plan, directory: Path) -> dict[str, Any]:
         "predicted_spill_peak_bytes": summary["spill_peak_bytes"],
         "transfer_bytes_evicted": summary["evict_bytes"],
         "transfer_bytes_fetched": summary["fetch_bytes"],
-        "plan_artifact": _artifact_identity(directory / "plan.lmp"),
+        "plan_artifact": _artifact_identity(directory / "plan.lm"),
         "phase_artifacts": str(directory),
         "communication_info": plan.communication_info.to_dict(),
     }

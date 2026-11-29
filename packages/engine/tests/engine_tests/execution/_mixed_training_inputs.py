@@ -33,7 +33,7 @@ def snapshot(executor):
     return values
 
 
-with Executor(Plan.load(directory / "plan.lmp"), parameter_norms=True) as executor:
+with Executor(Plan.load(directory / "plan.lm"), parameter_norms=True) as executor:
     executor.initialize(fill, chunk_bytes=20)
     actual = snapshot(executor)
     for name, value in oracle["initial"].items():

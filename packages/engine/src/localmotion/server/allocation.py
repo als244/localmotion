@@ -85,11 +85,11 @@ class Allocation:
 
     @classmethod
     def controller(cls) -> Allocation:
-        """Describe a host that is only the controller.
+        """Describe a coordinating service host without local compute devices.
 
-        The service runs its processing and storage here and offers none of
-        this host's devices. Registered node daemons take no runs, so no run
-        can start.
+        The service runs its HTTP endpoint, planning, and storage here and
+        offers none of this host's devices directly; training runs execute on
+        registered `NodeDaemon` instances (including a daemon on this host).
 
         Returns
         -------

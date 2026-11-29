@@ -109,8 +109,8 @@ def test_derive_reuses_update_and_reduction_dependencies_without_forward(
     assert list(stage_jobs(result, None)) == [
         {"optimizer": result.bindings["optimizer_templates"][0]}
     ]
-    result.save(tmp_path / "optimizer.lmp")
-    assert Program.load(tmp_path / "optimizer.lmp") == result
+    result.save(tmp_path / "optimizer.lm")
+    assert Program.load(tmp_path / "optimizer.lm") == result
 
 
 def test_an_update_that_never_reads_a_gradient_is_refused():
@@ -155,7 +155,7 @@ def test_forward_or_missing_optimizer_cannot_be_mislabeled_as_an_update():
 
 
 def test_saved_derivation_imports_no_framework_or_sdk(tmp_path):
-    step_program().save(tmp_path / "step.lmp")
+    step_program().save(tmp_path / "step.lm")
     code = """
 import sys
 for module in ('torch', 'localmotion_client.service',
@@ -163,10 +163,10 @@ for module in ('torch', 'localmotion_client.service',
                'localmotion_workloads', 'mlops'):
     sys.modules[module] = None
 from localmotion import Program, optimizer_program
-step = Program.load('step.lmp')
+step = Program.load('step.lm')
 result = optimizer_program(step)
-result.save('optimizer.lmp')
-assert Program.load('optimizer.lmp') == result
+result.save('optimizer.lm')
+assert Program.load('optimizer.lm') == result
 assert result.executables == {'optimizer': b'already compiled'}
 """
     run = subprocess.run(

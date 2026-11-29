@@ -25,7 +25,7 @@ def test_preflight_reads_descriptors_without_exporting_or_initializing(
     tmp_path, monkeypatch
 ):
     value = MemoryExecutor()
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     save_checkpoint(value, path, metadata={"cursor": [1, 2]})
 
     def uncalled(*args, **kwargs):
@@ -54,7 +54,7 @@ def test_extensions_are_rejected_before_tarfile_parses_the_first_header(
 ):
     info = tarfile.TarInfo("extension")
     info.type, info.size = kind, 1 << 40
-    path = tmp_path / "extension.lmp"
+    path = tmp_path / "extension.lm"
     path.write_bytes(info.tobuf(format=tarfile.GNU_FORMAT))
     monkeypatch.setattr(
         tarfile, "open", lambda *a, **k: pytest.fail("unbounded TAR parser reached")
@@ -66,7 +66,7 @@ def test_extensions_are_rejected_before_tarfile_parses_the_first_header(
 def test_member_count_is_bounded_before_the_tar_directory_is_created(
     tmp_path, monkeypatch
 ):
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     save_checkpoint(MemoryExecutor(), path)
     monkeypatch.setattr(inspection, "MEMBER_LIMIT", 2)
     monkeypatch.setattr(
@@ -80,7 +80,7 @@ def test_member_count_is_bounded_before_the_tar_directory_is_created(
     "change", ["truncate", "missing_end", "hidden_data", "extra_padding"]
 )
 def test_payload_boundaries_and_end_padding_are_checked(tmp_path, change):
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     save_checkpoint(MemoryExecutor(), path)
     original = path.read_bytes()
     data = {
@@ -100,7 +100,7 @@ def test_payload_boundaries_and_end_padding_are_checked(tmp_path, change):
 @pytest.mark.parametrize("metadata", [b'{"x":NaN}', b'{"x":1e9999}', b'{"x":1,"x":2}'])
 def test_nonfinite_and_duplicate_json_are_rejected_before_loading(tmp_path, metadata):
     value = MemoryExecutor()
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     save_checkpoint(value, path)
     rows = contents(path)
     rows["manifest.json"] = metadata
@@ -113,7 +113,7 @@ def test_nonfinite_and_duplicate_json_are_rejected_before_loading(tmp_path, meta
 @pytest.mark.parametrize("kind", ["depth", "nodes"])
 def test_json_growth_is_rejected_before_decoding(tmp_path, monkeypatch, kind):
     value = MemoryExecutor()
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     save_checkpoint(value, path)
     rows = contents(path)
     if kind == "depth":
@@ -143,7 +143,7 @@ def test_last_tensor_geometry_or_checksum_description_fails_before_any_mutation(
     tmp_path, field, value
 ):
     executor = MemoryExecutor()
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     save_checkpoint(executor, path)
     rows = contents(path)
     manifest = json.loads(rows["manifest.json"])

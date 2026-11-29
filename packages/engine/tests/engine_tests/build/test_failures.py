@@ -59,8 +59,8 @@ def build_failures(inputs):
 
 def profile_failure(tmp_path, inputs):
     program = build_forward(models.Opaque(), example_args=(inputs,))
-    program.save(tmp_path / "program.lmp")
-    program = Program.load(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
+    program = Program.load(tmp_path / "program.lm")
     options = dict(warmup_seconds=0.001, measure_seconds=0.002)
     models.profiling_failure = True
     try:
@@ -110,6 +110,6 @@ def test_phase_failures_leave_preparation_reusable(tmp_path):
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=communication,
     )
-    plan.save(tmp_path / "plan.lmp")
+    plan.save(tmp_path / "plan.lm")
     torch.save(oracle(model, [((inputs,), {})], "forward"), tmp_path / "oracle.pt")
     run_worker(tmp_path)

@@ -77,11 +77,11 @@ def main():
                 check=True,
                 timeout=600,
             )
-    profiled = ProfiledProgram.load(root / "profiled/candidate-0000.lmp")
+    profiled = ProfiledProgram.load(root / "profiled/candidate-0000.lm")
     plan = plan_program(
         profiled,
         memory_budgets=MemoryBudgets(8 << 30, 2 << 30),
-        communication_info=CommunicationInfo.load(root / "communication.lmp"),
+        communication_info=CommunicationInfo.load(root / "communication.lm"),
         ordering=StepDataOrdering(depth=2, breadth=2),
         search_options=SearchOptions(
             workers=1,
@@ -93,7 +93,7 @@ def main():
         ),
     )
     assert not plan.simulation_only_reasons
-    plan.save(root / "plan.lmp")
+    plan.save(root / "plan.lm")
     for phase in ("execute", "reference"):
         command = worker_command(
             "engine_tests.execution.expert_parallel." + phase,

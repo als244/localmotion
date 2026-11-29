@@ -74,8 +74,8 @@ def measured_info():
 
 def test_memory_records_roundtrip(tmp_path):
     info = measured_info()
-    info.save(tmp_path / "communication.lmp")
-    loaded = CommunicationInfo.load(tmp_path / "communication.lmp")
+    info.save(tmp_path / "communication.lm")
+    loaded = CommunicationInfo.load(tmp_path / "communication.lm")
     assert loaded.to_dict() == info.to_dict()
     with pytest.raises(TypeError):
         loaded.measurements[0]["memory"]["workspace_bytes"] = 0
@@ -119,8 +119,8 @@ def test_planning_binds_communication_memory_without_compute_remeasurement(tmp_p
             "external communication scratch" in r
             for r in result.simulation_only_reasons
         )
-        result.save(tmp_path / "plan.lmp")
-        assert type(result).load(tmp_path / "plan.lmp").summary == result.summary
+        result.save(tmp_path / "plan.lm")
+        assert type(result).load(tmp_path / "plan.lm").summary == result.summary
 
 
 def test_planning_rejects_missing_or_incompatible_communication_memory():

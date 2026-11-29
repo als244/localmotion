@@ -66,7 +66,7 @@ def open_sources(stack, tmp_path, mappings, logical, *, change=None):
         if change is not None:
             change(rank, owned)
         state = StoredView(mapping, owned, rank)
-        path = tmp_path / f"rank-{rank}.lmp"
+        path = tmp_path / f"rank-{rank}.lm"
         save_checkpoint(state, path, chunk_bytes=32)
         reader = stack.enter_context(read_rank(state, path, chunk_bytes=32))
         result.append(SourceView(reader, reader.chunks["state"], mapping))

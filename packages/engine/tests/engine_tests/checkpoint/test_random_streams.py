@@ -90,7 +90,7 @@ def test_native_archive_preserves_rng_and_the_next_stochastic_optimizer_update(
 
     update()
     saved = RandomState(stream(), payload(generator.get_state()))
-    path = tmp_path / "state.lmp"
+    path = tmp_path / "state.lm"
     executor = MemoryExecutor()
     executor.values = {"parameter": model.detach()}
     save_checkpoint(

@@ -35,14 +35,14 @@ def main(mode, root):
             partition="whole",
         )
         profiles = measure_program(program, warmup_seconds=0.005, measure_seconds=0.01)
-        apply_profiles(program, profiles).save(root / "profiled.lmp")
+        apply_profiles(program, profiles).save(root / "profiled.lm")
         return
 
     import torch.distributed as dist
 
     dist.init_process_group("gloo", timeout=timedelta(seconds=180))
     try:
-        profiled = ProfiledProgram.load(root / "profiled.lmp")
+        profiled = ProfiledProgram.load(root / "profiled.lm")
         info = measure_communication(
             program=profiled.program,
             device="cuda:0",
@@ -130,11 +130,11 @@ def main(mode, root):
         ]
         assert all(cost.timing_class in classes for cost in costs)
         if dist.get_rank() == 0:
-            overlap.save(root / "overlap.lmp")
-            assert Profiles.load(root / "overlap.lmp").to_dict() == overlap.to_dict()
-            merged.save(root / "profiled-overlap.lmp")
-            info.save(root / "communication.lmp")
-            plan.save(root / "plan.lmp")
+            overlap.save(root / "overlap.lm")
+            assert Profiles.load(root / "overlap.lm").to_dict() == overlap.to_dict()
+            merged.save(root / "profiled-overlap.lm")
+            info.save(root / "communication.lm")
+            plan.save(root / "plan.lm")
             result = {
                 "status": "PASS",
                 "task_forms": len(overlap.tasks),

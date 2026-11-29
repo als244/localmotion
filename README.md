@@ -14,7 +14,7 @@ LocalMotion compiles PyTorch training steps, profiles their actual compute and m
 
 - **Certified memory budgets:** The planner verifies that scheduled allocations fit the configured device and spill pools before training starts.
 - **Inspect before you train:** Download an offline interactive `plan.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `runtime.html` traces.
-- **Thin client:** A lightweight NumPy-only Python client connects locally, over SSH, or over HTTPS and submits global batches to the training service (single-node or multi-node via node daemons); datasets stay on the client.
+- **Decoupled service architecture:** A lightweight NumPy-only client (`ServiceClient`) submits global batches to a coordinating `Server` endpoint—locally, over SSH, or over HTTPS. On one machine the service drives local GPUs directly; across multiple (even heterogeneous) machines, a `NodeDaemon` on each compute node registers outbound with the service while workers run direct GPU collectives. Datasets always stay on the client.
 
 ## Models
 
@@ -42,7 +42,7 @@ Concrete configurations from the [runnable demos](examples/demos/README.md):
 
 ## Install
 
-On a **Linux GPU server** with an NVIDIA driver and CUDA toolkit (`nvcc`):
+On a **Linux compute node** with an NVIDIA driver and CUDA toolkit (`nvcc`):
 
 ```bash
 git clone https://github.com/als244/localmotion.git
@@ -51,17 +51,17 @@ cd localmotion
 source .venv/bin/activate
 ```
 
-The server install includes both the client and offline planner. For a standalone **client-only** install (Linux/macOS, Python 3.12+ and NumPy only), an existing **Conda** environment, or the **CPU-only offline planner**, see the [installation guide](docs/install.md).
+The compute-node install includes the engine (`Server` and `NodeDaemon`), client, and offline planner. For a standalone **client-only** install (Linux/macOS, Python 3.12+ and NumPy only), an existing **Conda** environment, or the **CPU-only offline planner**, see the [installation guide](docs/install.md).
 
 ## Start the service
 
-Set `LOCALMOTION_TOKEN` to a shared secret (32–512 ASCII characters) on both server and client:
+Set `LOCALMOTION_TOKEN` to a shared secret (32–512 ASCII characters) on both service and client:
 
 ```bash
 export LOCALMOTION_TOKEN="$(openssl rand -hex 24)"
 ```
 
-Save this as `serve.py` on the GPU server and run `python serve.py`:
+For single-node training, save this as `serve.py` on the compute node and run `python serve.py`:
 
 ```python
 from localmotion.server import Server
@@ -69,7 +69,7 @@ from localmotion.server import Server
 Server(service_root="runs/service", model_root="/path/to/models").serve()
 ```
 
-The service listens on `127.0.0.1:8000` using its visible GPUs. `service_root` stores sessions, logs, reports, and checkpoints; omit `model_root` if you do not have local pretrained checkpoint directories.
+The service listens on `127.0.0.1:8000` and uses its local GPUs directly (`service_root` stores sessions, logs, reports, and checkpoints; omit `model_root` if you do not have local pretrained checkpoint directories). To coordinate **multiple machines** (including heterogeneous GPUs), start the service with `Allocation.controller()` and run a `NodeDaemon` on each compute node—clients connect to the same service endpoint with the same API. See [Service deployment](docs/python/advanced/deployment.md#multi-node-deployment-with-node-daemons).
 
 ## Quickstart: Fine-tune Qwen3.5-9B
 
@@ -139,7 +139,7 @@ service.close()
 | Guide | What it covers |
 | --- | --- |
 | [Documentation (Read the Docs)](https://localmotion.readthedocs.io/en/latest/) | Hosted user guides and Python API reference |
-| [Installation](docs/install.md) | GPU server, client-only, Conda, and CPU-only offline planner setup |
+| [Installation](docs/install.md) | Compute-node, client-only, Conda, and CPU-only offline planner setup |
 | [Client guide](docs/python/client.md) | Connections, training runs, plans, validation, and checkpoints |
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
 | [Runnable demos](examples/demos/README.md) | Ready-to-run fine-tuning, long-context, saved-plan, and offline-sweep scripts |

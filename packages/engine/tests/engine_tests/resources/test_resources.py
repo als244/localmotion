@@ -21,8 +21,8 @@ def test_description_roundtrip_does_not_import_provider(tmp_path):
         {"team": parallel.group("all_ranks")},
     )
     artifact = replace(program(), parallelism=parallel, resources={"lookup": resource})
-    artifact.save(tmp_path / "program.lmp")
-    restored = Program.load(tmp_path / "program.lmp")
+    artifact.save(tmp_path / "program.lm")
+    restored = Program.load(tmp_path / "program.lm")
     assert restored.resources == artifact.resources
     assert restored.digest == artifact.digest
     with pytest.raises(TypeError):

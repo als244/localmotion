@@ -122,7 +122,7 @@ def test_ordered_restore_delivers_base_and_later_saves_adopt_or_clear_it(tmp_pat
                 manifest = decode(stream.read())
             assert manifest.info.frozen_base == expected_base
             row = manifest.ranks[0]
-            path = tmp_path / f"verify-{index}.lmp"
+            path = tmp_path / f"verify-{index}.lm"
             with artifacts.open(row.archive) as stream:
                 path.write_bytes(stream.read())
             files[row.archive] = path

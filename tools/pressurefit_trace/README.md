@@ -46,8 +46,8 @@ Pass `ProfiledProgram` archives and `CommunicationInfo` saved through the
 [phase APIs](../../docs/python/phases.md). Collection runs entirely on CPU:
 
 ```sh
-python -m tools.pressurefit_trace dump runs/example/profiled-*.lmp \
-    --communication runs/example/communication.lmp \
+python -m tools.pressurefit_trace dump runs/example/profiled-*.lm \
+    --communication runs/example/communication.lm \
     --physical-gib 24 --spill-gib 128 --output runs/example/dump
 
 python -m tools.pressurefit_trace plan runs/example/dump --output runs/example/plans

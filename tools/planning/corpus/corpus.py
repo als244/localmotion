@@ -17,7 +17,7 @@ from tools.planning.geometry import DataGeometry
 
 _CORPUS_SCHEMA = "localmotion.planning_corpus/v2"
 CASE_SCHEMA = "localmotion.planning_corpus.case/v3"
-PROGRAM_FILENAME = "profiled_program.lmp"
+PROGRAM_FILENAME = "profiled_program.lm"
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +137,7 @@ def _safe(value: str) -> str:
 _README = """# Planning input dataset
 
 Each case stores an immutable manifest and a self-contained phase archive
-(`profiled_program.lmp`). Cases are grouped by provider/model,
+(`profiled_program.lm`). Cases are grouped by provider/model,
 data geometry and content digest. Checksums cover each saved artifact.
 
 Collection builds and measures tasks with the ordinary PyTorch allocator.

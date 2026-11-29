@@ -21,7 +21,7 @@ from localmotion.training.observations import to_host  # noqa: E402
 
 root = Path(sys.argv[1])
 plans = {
-    name: Plan.load(root / f"{name}.lmp") for name in ("count", "single", "repeated")
+    name: Plan.load(root / f"{name}.lm") for name in ("count", "single", "repeated")
 }
 oracle = torch.load(root / "oracle.pt", weights_only=True)
 

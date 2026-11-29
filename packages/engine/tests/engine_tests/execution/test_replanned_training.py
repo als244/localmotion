@@ -43,7 +43,7 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
         num_examples=len(oracle["calls"]),
     )
     profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-    apply_profiles(program, profiles).save(tmp_path / "profiled.lmp")
+    apply_profiles(program, profiles).save(tmp_path / "profiled.lm")
     child(
         [
             "-c",
@@ -67,8 +67,8 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
                 CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program,
             )
             directory = Path(sys.argv[1])
-            profiled = ProfiledProgram.load(directory / "profiled.lmp")
-            original = (directory / "profiled.lmp").read_bytes()
+            profiled = ProfiledProgram.load(directory / "profiled.lm")
+            original = (directory / "profiled.lm").read_bytes()
             for gib in (2, 3):
                 plan = plan_program(
                     profiled, memory_budgets=MemoryBudgets(gib << 30, 64 << 20),
@@ -83,8 +83,8 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
                 assert plan.fixed_device_bytes > 0
                 required = plan.memory_layout.required_bytes + plan.fixed_device_bytes
                 assert required <= gib << 30
-                plan.save(directory / f"plan-{gib}.lmp")
-            assert (directory / "profiled.lmp").read_bytes() == original
+                plan.save(directory / f"plan-{gib}.lm")
+            assert (directory / "profiled.lm").read_bytes() == original
         """),
             str(tmp_path),
         ],

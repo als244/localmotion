@@ -141,7 +141,7 @@ def test_complete_socket_generation_reopens_and_restores_every_rank(tmp_path, we
         assert isinstance(manifest, CheckpointManifest) and manifest.info == info
         assert len(manifest.ranks) == 2
         for rank in manifest.ranks:
-            path = tmp_path / f"restore-{rank.rank}.lmp"
+            path = tmp_path / f"restore-{rank.rank}.lm"
             with artifacts.open(rank.archive) as stream, path.open("wb") as output:
                 while block := stream.read(64 << 10):
                     output.write(block)
@@ -300,7 +300,7 @@ def test_selected_weights_and_momentum_continue_a_real_cpu_optimizer(tmp_path, w
         )
         with artifacts.open(saved) as stream:
             manifest = decode(stream.read())
-        path = tmp_path / "resume.lmp"
+        path = tmp_path / "resume.lm"
         with (
             artifacts.open(manifest.ranks[0].archive) as source,
             path.open("wb") as dest,

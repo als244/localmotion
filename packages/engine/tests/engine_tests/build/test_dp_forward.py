@@ -39,9 +39,9 @@ def test_build_profile_locally_then_plan_sharded_forward_on_cpu(tmp_path, monkey
     profiles = measure_program(program, warmup_seconds=0.005, measure_seconds=0.01)
     profiled = apply_profiles(program, profiles)
     assert not profiled.estimated_memory
-    profiled.save(tmp_path / "profiled.lmp")
+    profiled.save(tmp_path / "profiled.lm")
     assert (
-        ProfiledProgram.load(tmp_path / "profiled.lmp").program.parallelism
+        ProfiledProgram.load(tmp_path / "profiled.lm").program.parallelism
         == program.parallelism
     )
     code = """
@@ -78,8 +78,8 @@ print('single-GPU build/measurement and CPU-only sharded simulation passed')
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             code,
-            str(tmp_path / "profiled.lmp"),
-            str(tmp_path / "plan.lmp"),
+            str(tmp_path / "profiled.lm"),
+            str(tmp_path / "plan.lm"),
             str(tmp_path / "report"),
         ],
         env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},

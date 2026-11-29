@@ -137,7 +137,7 @@ def test_public_save_freezes_metadata_orders_close_and_downloads_after_worker_ex
         destination = saved.download(tmp_path / "copy").result(10)
         assert decode((destination / "manifest.json").read_bytes()) == manifest
         for row in manifest.ranks:
-            with (destination / "ranks" / f"rank-{row.rank:05d}.lmp").open(
+            with (destination / "ranks" / f"rank-{row.rank:05d}.lm").open(
                 "rb"
             ) as source:
                 assert (

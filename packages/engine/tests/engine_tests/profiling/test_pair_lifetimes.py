@@ -29,8 +29,8 @@ def test_pair_inputs_are_released_between_measurements_and_on_failure(
         example_kwargs={"labels": torch.empty(4, 8)},
         num_examples=2,
     )
-    program.save(tmp_path / "program.lmp")
-    program = Program.load(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
+    program = Program.load(tmp_path / "program.lm")
     references, completed = [], []
     pair, measure = MeasurementSession.pair, MeasurementSession.measure
     failing_key = None
@@ -63,9 +63,9 @@ def test_pair_inputs_are_released_between_measurements_and_on_failure(
         assert len(set(completed)) > 1
         assert installed_runtime() is None
         assert torch.cuda.memory.get_allocator_backend() == "native"
-        profiles.save(tmp_path / f"profiles-{attempt}.lmp")
+        profiles.save(tmp_path / f"profiles-{attempt}.lm")
         assert (
-            Profiles.load(tmp_path / f"profiles-{attempt}.lmp").to_dict()
+            Profiles.load(tmp_path / f"profiles-{attempt}.lm").to_dict()
             == profiles.to_dict()
         )
 

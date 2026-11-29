@@ -63,7 +63,7 @@ def write_ranks(
     write = write_checkpoint if info.kind == "checkpoint" else write_weights
     completed = []
     for rank in description.ranks:
-        path = directory / f"rank-{rank.rank}.lmp"
+        path = directory / f"rank-{rank.rank}.lm"
         with path.open("xb") as stream:
             manifest = write(
                 converted.ranks[rank.rank],

@@ -248,7 +248,7 @@ def test_ordered_rank_save_admission_receipt_and_publication(
                 }
                 for tensor in restored.values.values():
                     tensor.zero_()
-                path = tmp_path / f"restore-{row.rank}.lmp"
+                path = tmp_path / f"restore-{row.rank}.lm"
                 with artifacts.open(row.archive) as source:
                     path.write_bytes(source.read())
                 load_checkpoint(restored, path, chunk_bytes=24)

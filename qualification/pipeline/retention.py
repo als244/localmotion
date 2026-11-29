@@ -5,7 +5,7 @@ from pathlib import Path
 #: Written by the build and execute phases and read by nothing after the
 #: verdict: the exact initial values and the streamed checkpoint are each the
 #: size of the model, and together they are most of a cell's archive.
-EXECUTION_FILES = ("inputs.pt", "checkpoint.lmp")
+EXECUTION_FILES = ("inputs.pt", "checkpoint.lm")
 
 
 def remove_execution_files(directory: Path) -> None:

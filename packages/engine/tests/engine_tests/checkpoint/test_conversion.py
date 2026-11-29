@@ -168,7 +168,7 @@ class HostRank:
 def save_sources(tmp_path, states, weights):
     sources = []
     for state in states:
-        path = tmp_path / f"source-{state.logical_rank}.lmp"
+        path = tmp_path / f"source-{state.logical_rank}.lm"
         save_checkpoint(
             HostRank(state, initialize=True),
             path,
@@ -254,7 +254,7 @@ def test_converted_generation_loads_and_takes_the_next_adam_update(
         with artifacts.open(result) as stream:
             manifest = decode(stream.read())
         for rank in manifest.ranks:
-            path = tmp_path / f"target-{rank.rank}.lmp"
+            path = tmp_path / f"target-{rank.rank}.lm"
             with artifacts.open(rank.archive) as stream:
                 path.write_bytes(stream.read())
             executor = HostRank(targets[rank.rank])
@@ -335,7 +335,7 @@ def test_incompatible_state_fails_before_any_source_file_or_staging_is_opened(
     with (
         pytest.raises(ValueError, match=error),
         convert_state(
-            [(sources[0], tmp_path / "not-opened.lmp")],
+            [(sources[0], tmp_path / "not-opened.lm")],
             [target],
             tmp_path,
             scratch_bytes=128,
@@ -404,7 +404,7 @@ def test_unproved_internal_overlap_needs_an_explicit_conversion_mapping():
 
 def test_encoder_cannot_silently_change_the_converted_weight_selection(tmp_path):
     sources = save_sources(tmp_path, family(2, 0), "compute")
-    destination = tmp_path / "existing.lmp"
+    destination = tmp_path / "existing.lm"
     destination.write_bytes(b"keep existing publication")
     with (
         convert_state(

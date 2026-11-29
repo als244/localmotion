@@ -59,8 +59,8 @@ def test_overlap_overlay_preserves_measured_timing_memory_and_round_trips(tmp_pa
             )
         },
     )
-    overlay.save(tmp_path / "overlap.lmp")
-    merged = source.merge(Profiles.load(tmp_path / "overlap.lmp"))
+    overlay.save(tmp_path / "overlap.lm")
+    merged = source.merge(Profiles.load(tmp_path / "overlap.lm"))
     record = merged.tasks["update_impl"]
     assert record.duration_seconds == baseline.duration_seconds
     assert record.workspace_bytes == baseline.workspace_bytes

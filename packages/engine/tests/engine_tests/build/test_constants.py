@@ -35,8 +35,8 @@ def test_literal_geometry_and_host_values_survive_example_rebinding(tmp_path, tr
         )
     else:
         program = build_forward(model, **options)
-    program.save(tmp_path / "program.lmp")
-    program = Program.load(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
+    program = Program.load(tmp_path / "program.lm")
     constants = [
         s for s in program.bindings["root_sources"] if s["kind"] == "CONSTANT_TENSOR"
     ]

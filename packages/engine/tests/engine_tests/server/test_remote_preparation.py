@@ -46,18 +46,18 @@ def test_node_exchange_path_safety_and_envelopes(tmp_path: Path) -> None:
     assert ex.get_grant("n1", "asgn1", "f0") == grant
 
     # Reject path traversal and disallowed prefixes.
-    for bad in ("../escape.lmp", "/etc/passwd", "arbitrary/file.lmp", "programs/../x"):
+    for bad in ("../escape.lm", "/etc/passwd", "arbitrary/file.lm", "programs/../x"):
         with pytest.raises(ValueError):
             ex.prepare_upload("n1", "asgn1", "s0", relpath=bad, content_length=10)
 
     # Reject exceeding byte bound.
     with pytest.raises(ValueError, match="bytes exceed"):
         ex.prepare_upload(
-            "n1", "asgn1", "s0", relpath="programs/a.lmp", content_length=2048
+            "n1", "asgn1", "s0", relpath="programs/a.lm", content_length=2048
         )
 
     tmp, final = ex.prepare_upload(
-        "n1", "asgn1", "s0", relpath="programs/a.lmp", content_length=100
+        "n1", "asgn1", "s0", relpath="programs/a.lm", content_length=100
     )
     assert final.is_relative_to(upload_root)
     tmp.write_bytes(b"x" * 100)
@@ -66,7 +66,7 @@ def test_node_exchange_path_safety_and_envelopes(tmp_path: Path) -> None:
         "n1",
         "asgn1",
         "s0",
-        relpath="programs/a.lmp",
+        relpath="programs/a.lm",
         path=final,
         size_bytes=100,
         sha256="0" * 64,
@@ -199,14 +199,14 @@ def test_loopback_node_file_download_and_upload_routes(
             max_upload_files=8,
         )
         # Test download via NodeTransport.
-        src = tmp_path / "bundle.lmp"
+        src = tmp_path / "bundle.lm"
         src.write_bytes(b"payload-bytes-12345" * 100)
         sha, size = file_sha256(src)
         server._node_exchange.grant_path(
             "remote-1", "asgn-xfer", "f1", src, sha256=sha, size_bytes=size
         )
         transport = NodeTransport(endpoint, NODE_TOKEN)
-        dest = tmp_path / "downloaded.lmp"
+        dest = tmp_path / "downloaded.lm"
         got = transport.download_file(
             "asgn-xfer", scope, "f1", dest, expected_sha256=sha, max_bytes=size
         )
@@ -218,26 +218,26 @@ def test_loopback_node_file_download_and_upload_routes(
                 "asgn-xfer",
                 scope,
                 "f1",
-                tmp_path / "bad.lmp",
+                tmp_path / "bad.lm",
                 expected_sha256="f" * 64,
                 max_bytes=size,
             )
 
         # Test upload via NodeTransport.
-        out_src = tmp_path / "rank0.lmp"
+        out_src = tmp_path / "rank0.lm"
         out_src.write_bytes(b"program-artifact" * 200)
         up_sha, up_size = transport.upload_file(
-            "asgn-xfer", scope, "u1", out_src, relpath="programs/rank0.lmp"
+            "asgn-xfer", scope, "u1", out_src, relpath="programs/rank0.lm"
         )
         assert up_sha == hashlib.sha256(out_src.read_bytes()).hexdigest()
         assert up_size == out_src.stat().st_size
-        assert (upload_root / "programs/rank0.lmp").read_bytes() == out_src.read_bytes()
+        assert (upload_root / "programs/rank0.lm").read_bytes() == out_src.read_bytes()
 
         # Wrong membership rejected.
         bad_scope = NodeScope(scope.controller, "wrong-membership")
         with pytest.raises(NodeUnavailable):
             transport.upload_file(
-                "asgn-xfer", bad_scope, "u2", out_src, relpath="programs/bad.lmp"
+                "asgn-xfer", bad_scope, "u2", out_src, relpath="programs/bad.lm"
             )
 
         stop_rec = commander.execute("remote-1", "asgn-xfer", "stop", {}, timeout=10)

@@ -105,7 +105,7 @@ def test_public_named_plans_survive_close_reconnect_restart_and_skip_preparation
         assert saved.reference == reference
         saved.save(name="after restart").result(5)
         assert saved.summary().result(5).plans == reference
-        path = saved.download(tmp_path / "saved.lmp").result(5)
+        path = saved.download(tmp_path / "saved.lm").result(5)
         assert path.stat().st_size == reference.size_bytes
         assert not ctx.owners and not ctx.phases and ctx.jobs.used == (0, 0)
         resumed = client.create_training_client(config=ctx.config, plans=saved).result(

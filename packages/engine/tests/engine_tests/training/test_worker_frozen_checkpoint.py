@@ -139,7 +139,7 @@ def save(tmp_path, reader, boundary, files):
     bound = writer.prepare(BoundWorkerCall(command, None, CallControls(), {}, ()))
     saved = writer(bound)
     wire.seek(0)
-    path = tmp_path / (boundary.request_id + ".lmp")
+    path = tmp_path / (boundary.request_id + ".lm")
     with path.open("wb") as destination:
         receive_stream(wire, destination, size_bytes=bound.checkpoint.size_bytes)
     row = bound.checkpoint.reference(boundary.request_id + ".rank", saved.sha256)

@@ -63,7 +63,7 @@ def tables(
 
 
 def prune(directory: Path, keep_last: int) -> None:
-    checkpoints = sorted(directory.glob("step_????????.lmp"))
+    checkpoints = sorted(directory.glob("step_????????.lm"))
     for path in checkpoints[:-keep_last]:
         if path.is_file():
             path.unlink()

@@ -159,7 +159,7 @@ def test_invalid_or_unbounded_exports_cannot_complete_staging(
         if damage == "member":
             manifest["captures"][key]["files"]["programs"] = "../unrelated"
         if damage == "file_hash":
-            manifest["files"][f"programs/{key}.lmp"]["sha256"] = "0" * 64
+            manifest["files"][f"programs/{key}.lm"]["sha256"] = "0" * 64
         files["manifest.json"] = json.dumps(manifest).encode()
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as archive:

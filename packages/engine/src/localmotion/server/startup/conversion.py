@@ -202,7 +202,7 @@ def prepare_state[Saved: (ResolvedCheckpoint, ResolvedWeights)](
                     written = completed
                 saved = written.ranks[rank.rank]
                 rank.confirm(description.info, saved.manifest)
-                with (Path(directory) / f"rank-{rank.rank}.lmp").open("rb") as stream:
+                with (Path(directory) / f"rank-{rank.rank}.lm").open("rb") as stream:
                     while block := stream.read(64 << 10):
                         writer.write(memoryview(block))
                 return saved

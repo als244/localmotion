@@ -23,8 +23,8 @@ def test_saved_program_derives_unique_gathers_with_logical_order(tmp_path):
             },
         },
     )
-    source.save(tmp_path / "program.lmp")
-    requests = collective_requests(Program.load(tmp_path / "program.lmp"), None)
+    source.save(tmp_path / "program.lm")
+    requests = collective_requests(Program.load(tmp_path / "program.lm"), None)
     assert requests == (
         CollectiveRequest("all_gather", (3, 1, 0, 2), 64, "torch.uint8", inplace=True),
     )

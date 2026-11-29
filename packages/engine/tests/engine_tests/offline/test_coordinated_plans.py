@@ -236,7 +236,7 @@ def test_common_schedule_keeps_local_kernels_costs_and_physical_admission(
         assert plan.memory_layout.program_digest == original._costed_program.digest
         assert plan.memory_layout.schedule_digest == plan.schedule.digest
         assert not plan.simulation_only_reasons
-        path = tmp_path / f"worker-{rank}.lmp"
+        path = tmp_path / f"worker-{rank}.lm"
         plan.save(path)
         loaded = Plan.load(path)
         assert loaded.memory_layout == plan.memory_layout

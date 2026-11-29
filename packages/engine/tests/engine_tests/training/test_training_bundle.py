@@ -180,7 +180,7 @@ def test_bundle_roundtrip_preserves_all_dependencies_and_deduplicates_code(
     saved_family, tmp_path
 ):
     bundle, checked = saved_family
-    path = tmp_path / "training.lmp"
+    path = tmp_path / "training.lm"
     bundle.save(path)
     restored = TrainingBundle.load(path)
     actual = restored.recheck(installed())
@@ -229,7 +229,7 @@ def test_saved_bundle_reuses_computation_with_different_initial_weights(
     rebound = bundle.with_initialization(config)
     assert rebound.config == config and bundle.config != config
     assert rebound.sources == bundle.sources and rebound.plans == bundle.plans
-    path = tmp_path / "rebound.lmp"
+    path = tmp_path / "rebound.lm"
     rebound.save(path)
     restored = TrainingBundle.load(path)
     assert manifest(restored.recheck(registry)) == plain(bundle.metadata)
@@ -379,7 +379,7 @@ def test_bundle_archive_tables_preserve_old_json_reading_and_checksum_checks(
     saved_family, tmp_path
 ):
     bundle, _ = saved_family
-    path = tmp_path / "bundle.lmp"
+    path = tmp_path / "bundle.lm"
     bundle.save(path)
     with zipfile.ZipFile(path) as source:
         manifest = json.loads(source.read("manifest.json"))
@@ -389,7 +389,7 @@ def test_bundle_archive_tables_preserve_old_json_reading_and_checksum_checks(
     data = bytearray(corrupted["artifact.bin"])
     data[-1] ^= 1
     corrupted["artifact.bin"] = bytes(data)
-    invalid = tmp_path / "corrupt.lmp"
+    invalid = tmp_path / "corrupt.lm"
     with zipfile.ZipFile(invalid, "w") as output:
         for name, data in corrupted.items():
             output.writestr(name, data)
@@ -401,7 +401,7 @@ def test_bundle_archive_tables_preserve_old_json_reading_and_checksum_checks(
     manifest.update(
         version=1, payload="artifact.json", sha256=hashlib.sha256(raw).hexdigest()
     )
-    original = tmp_path / "original.lmp"
+    original = tmp_path / "original.lm"
     with zipfile.ZipFile(original, "w") as output:
         output.writestr("manifest.json", json.dumps(manifest))
         output.writestr("artifact.json", raw)
@@ -421,7 +421,7 @@ def test_bundle_raw_load_and_inventory_rejection_need_no_framework(
     # process without the test's native fixture substitutions.
     metadata = plain(bundle.metadata)
     metadata["candidates"].pop()
-    path = tmp_path / "missing.lmp"
+    path = tmp_path / "missing.lm"
     replace(bundle, metadata=metadata).save(path)
     script = """
 import sys

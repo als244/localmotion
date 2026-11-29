@@ -30,7 +30,7 @@ def test_saved_program_overlap_measurement_across_two_gpus(tmp_path):
         "-c",
         "import sys; sys.modules['torch']=None; "
         "from localmotion import Plan; p=Plan.load(sys.argv[1]); print(p.summary)",
-        str(tmp_path / "plan.lmp"),
+        str(tmp_path / "plan.lm"),
     ]
     process = subprocess.run(command, capture_output=True, text=True, timeout=30)
     assert process.returncode == 0, process.stdout + process.stderr

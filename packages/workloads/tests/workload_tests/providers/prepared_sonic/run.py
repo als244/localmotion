@@ -162,11 +162,11 @@ def run_case(directory, case):
         )
         for name in (
             "reference.pt",
-            "program.lmp",
-            "profiles.lmp",
-            "profiled.lmp",
-            "communication.lmp",
-            "plan.lmp",
+            "program.lm",
+            "profiles.lm",
+            "profiled.lm",
+            "communication.lm",
+            "plan.lm",
         ):
             if (directory / name).is_file():
                 artifacts[name] = _digest(directory / name)

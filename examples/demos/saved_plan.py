@@ -25,7 +25,7 @@ service = (
     if options.url
     else ServiceClient(ssh=SSH(options.host, options.port))
 )
-plans = service.artifacts.upload(options.prepared / "plans.lmp").result()
+plans = service.artifacts.upload(options.prepared / "plans.lm").result()
 creation = service.create_training_client(config=config, plans=plans, progress=True)
 (options.output / "run.json").write_text(
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)

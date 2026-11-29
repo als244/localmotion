@@ -50,7 +50,7 @@ artifact folders or live model for inspection.
 ```python
 from localmotion import Plan, write_report
 
-plan = Plan.load("training.lmp")
+plan = Plan.load("training.lm")
 print(plan.summary)
 print(plan.simulation_only_reasons)
 write_report(plan, "reports/training")

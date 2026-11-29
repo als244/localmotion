@@ -111,7 +111,7 @@ def outputs(result, memory):
     values = {}
     with TemporaryDirectory(prefix="localmotion-rng-output-") as directory:
         for name, handle in result.outputs.items():
-            path = handle.download(Path(directory) / (name + ".lmp")).result(30)
+            path = handle.download(Path(directory) / (name + ".lm")).result(30)
             with (
                 path.open("rb") as stream,
                 read_payload(stream, handle.reference, memory) as decoded,

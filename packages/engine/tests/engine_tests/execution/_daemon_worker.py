@@ -83,12 +83,12 @@ root = Path(sys.argv[1])
 directory = root / "daemon"
 directory.mkdir()
 packages = PreparationJob.load(root / JOB_NAME).packages
-family = TrainingBundle.load(root / "training.lmp").recheck(load_registry(packages))
-with (root / "training.lmp").open("rb") as stream:
+family = TrainingBundle.load(root / "training.lm").recheck(load_registry(packages))
+with (root / "training.lm").open("rb") as stream:
     reference = ArtifactRef(
         "bundle",
         hashlib.file_digest(stream, "sha256").hexdigest(),
-        (root / "training.lmp").stat().st_size,
+        (root / "training.lm").stat().st_size,
     )
 bundle_reference = reference
 prepared_worker = PreparedWorker.resolve(
@@ -143,7 +143,7 @@ def new_storage(memory):
             "configuration", hashlib.sha256(config).hexdigest(), len(config)
         )
         artifacts.put(config_ref, lambda _: io.BytesIO(config))
-        artifacts.put(bundle_reference, lambda _: (root / "training.lmp").open("rb"))
+        artifacts.put(bundle_reference, lambda _: (root / "training.lm").open("rb"))
         _, created = storage.catalog.create(
             run_identity, request_sha256=config_ref.sha256, configuration=config_ref
         )
@@ -260,7 +260,7 @@ with (
     memory, metadata = transfers.budget, commands.budget
     arena_bytes = (304 << 20) + execution.max_staging_bytes + 3 * HTTP_SCRATCH_BYTES
     assert admission.used.host_bytes == arena_bytes
-    processes = node.start(lambda _: (root / "training.lmp").open("rb"))
+    processes = node.start(lambda _: (root / "training.lm").open("rb"))
     process, lease = processes[0], node.lease
     outputs, logs = node.files.outputs, node.logs[0]
     assert admission.used.host_bytes == lease.request.host_bytes + arena_bytes

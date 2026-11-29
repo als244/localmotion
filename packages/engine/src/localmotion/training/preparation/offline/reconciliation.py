@@ -69,7 +69,7 @@ def reconcile_local_plans(
     sources, communication, edits = {}, {}, {}
     payloads: dict[str, bytes] = {}
     for key in submitted.profiles:
-        original = ProfiledProgram.load(root / "calibrated" / f"{key}.lmp")
+        original = ProfiledProgram.load(root / "calibrated" / f"{key}.lm")
         validate_profile(inventory, key, original)
         edits[key] = {
             "tasks": profile_edits(original.profiles, submitted.profiles[key]),
@@ -77,7 +77,7 @@ def reconcile_local_plans(
         }
         sources[key] = apply_profiles(original.program, submitted.profiles[key])
         communication[key] = CommunicationInfo.load(
-            root / "communication" / f"{key}.lmp"
+            root / "communication" / f"{key}.lm"
         )
         payloads.update(original._archive_payloads())
     plans: dict[int, dict[str, Plan]] = {}

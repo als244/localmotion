@@ -194,6 +194,8 @@ class ServiceClient:
                 )
             explicit = extracted
         setup["workers"] = tuple(replace(item, resources=None) for item in resolved)
+        if "memory" not in setup and all(item.memory is not None for item in resolved):
+            setup["memory"] = resolved[0].memory
         return setup, explicit
 
     @staticmethod

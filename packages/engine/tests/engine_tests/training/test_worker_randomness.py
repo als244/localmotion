@@ -74,7 +74,7 @@ def test_native_checkpoint_roundtrip_replays_training_and_evaluation(tmp_path):
     draw()
     with streams.evaluation():
         draw()
-    path = tmp_path / "checkpoint.lmp"
+    path = tmp_path / "checkpoint.lm"
     save_checkpoint(
         MemoryExecutor(),
         path,

@@ -101,13 +101,13 @@ def test_step_build_measure_plan_and_local_owned_updates(
     monkeypatch.setattr("torch._inductor.utils.clone_preserve_strides", alignment_copy)
     _check_local_math(program, master_dtype)
     if master_dtype is not None:
-        profiled.save(tmp_path / "profiled.lmp")
+        profiled.save(tmp_path / "profiled.lm")
         result = subprocess.run(
             [
                 sys.executable,
                 *(["-S"] if sys.flags.no_site else []),
                 str(Path(__file__).with_name("_cpu_plan_step.py")),
-                str(tmp_path / "profiled.lmp"),
+                str(tmp_path / "profiled.lm"),
                 str(tmp_path),
             ],
             env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},

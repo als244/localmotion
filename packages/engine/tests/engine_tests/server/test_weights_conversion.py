@@ -119,7 +119,7 @@ def exported(
         config_ref = reference(body, "fresh-config")
         artifacts.put(config_ref, lambda _: io.BytesIO(body))
         target = TrainingBundle(config, {}, updated, {})
-        path = tmp_path / "fresh-target.lmp"
+        path = tmp_path / "fresh-target.lm"
         target.save(path)
         plans_ref = ArtifactRef(
             "fresh-plans",

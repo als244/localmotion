@@ -260,10 +260,10 @@ def test_checkpoint_resume_keeps_completed_rank_and_publishes_manifest_last(
         with connect(ctx) as client, pytest.raises((ProtocolError, TransportError)):
             client.artifact(reference).download(destination, resume=True).result(10)
         assert not (destination / "manifest.json").exists()
-        complete = destination / "ranks/rank-00000.lmp"
+        complete = destination / "ranks/rank-00000.lm"
         assert complete.read_bytes() == payloads[0]
         assert (
-            partial_path(destination / "ranks/rank-00001.lmp") / "data"
+            partial_path(destination / "ranks/rank-00001.lm") / "data"
         ).stat().st_size == 131189
         if corrupt_completed:
             with complete.open("r+b") as stream:
@@ -295,7 +295,7 @@ def test_checkpoint_resume_keeps_completed_rank_and_publishes_manifest_last(
                 }
                 for row, payload in zip(rows, payloads, strict=True):
                     assert (
-                        destination / "ranks" / f"rank-{row.rank:05d}.lmp"
+                        destination / "ranks" / f"rank-{row.rank:05d}.lm"
                     ).read_bytes() == payload
                 assert requests == [
                     reference.id,

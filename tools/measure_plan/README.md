@@ -21,7 +21,7 @@ def inputs(context):
 
 
 run(
-    "training.lmp",
+    "training.lm",
     initializer=initialize,
     inputs=inputs,
     output_dir="runs/measurement",

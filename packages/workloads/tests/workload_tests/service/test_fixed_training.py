@@ -77,9 +77,9 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
     )
     evaluation = build_forward(model.eval(), forward_fn=loss, **common)
     for name, program in (("training", training), ("evaluation", evaluation)):
-        program.save(tmp_path / f"{name}.program.lmp")
+        program.save(tmp_path / f"{name}.program.lm")
         profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-        profiles.save(tmp_path / f"{name}.profiles.lmp")
+        profiles.save(tmp_path / f"{name}.profiles.lm")
         plan = plan_program(
             apply_profiles(program, profiles),
             memory_budgets=MemoryBudgets(4 << 30, 64 << 20),
@@ -87,7 +87,7 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
                 fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10
             ),
         )
-        plan.save(tmp_path / f"{name}.lmp")
+        plan.save(tmp_path / f"{name}.lm")
 
     whole, resumed = tmp_path / "whole", tmp_path / "resumed"
     for output in (whole, resumed):
@@ -99,13 +99,13 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
             str(output),
         ]
         if output == resumed:
-            command.append(str(whole / "checkpoints/step_00000004.lmp"))
+            command.append(str(whole / "checkpoints/step_00000004.lm"))
         worker = subprocess.run(
             command, env=os.environ, capture_output=True, text=True, timeout=180
         )
         assert worker.returncode == 0, worker.stdout + worker.stderr
-    expected = checkpoint(whole / "checkpoints/step_00000005.lmp")
-    actual = checkpoint(resumed / "checkpoints/step_00000005.lmp")
+    expected = checkpoint(whole / "checkpoints/step_00000005.lm")
+    actual = checkpoint(resumed / "checkpoints/step_00000005.lm")
     if partial_checkpoint:
         assert "embed.weight" in expected["omitted_parameters"]
         assert "lm_head.weight" not in expected["omitted_parameters"]
@@ -113,8 +113,8 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
         x["name"]: x["blake3"] for x in expected["tensors"]
     }
     assert sorted(p.name for p in (whole / "checkpoints").iterdir()) == [
-        "step_00000004.lmp",
-        "step_00000005.lmp",
+        "step_00000004.lm",
+        "step_00000005.lm",
     ]
     for filename, keys in (
         ("metrics.jsonl", ("train/loss", "hyperparameters/optimizer_group.0.lr")),

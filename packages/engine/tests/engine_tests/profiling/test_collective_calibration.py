@@ -255,7 +255,7 @@ def test_nccl_calibration_on_two_gpus(tmp_path):
 
     workers = mp.spawn(
         _gpu_worker,
-        args=((tmp_path / "rendezvous").as_uri(), str(tmp_path / "communication.lmp")),
+        args=((tmp_path / "rendezvous").as_uri(), str(tmp_path / "communication.lm")),
         nprocs=2,
         join=False,
     )

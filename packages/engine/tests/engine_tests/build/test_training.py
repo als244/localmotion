@@ -129,8 +129,8 @@ def test_training_forms_and_orderings_match_autograd(tmp_path, tied, network):
         example_kwargs={"labels": torch.empty(4, 8)},
         num_examples=2,
     )
-    program.save(tmp_path / "training.lmp")
-    program = Program.load(tmp_path / "training.lmp")
+    program.save(tmp_path / "training.lm")
+    program = Program.load(tmp_path / "training.lm")
     actual_model = network(tied=tied).cuda()
     examples = [
         (
@@ -175,7 +175,7 @@ def test_training_forms_and_orderings_match_autograd(tmp_path, tied, network):
         _check_cpu_planning(tmp_path)
 
 
-def _check_cpu_planning(directory, filename="training.lmp"):
+def _check_cpu_planning(directory, filename="training.lm"):
     code = textwrap.dedent("""
         import importlib.abc, sys
         class NoExecutionImports(importlib.abc.MetaPathFinder):
@@ -209,8 +209,8 @@ def _check_cpu_planning(directory, filename="training.lmp"):
             signatures.append(tuple(t.task_id for t in plan.program.tasks))
             assert plan.program.executables == p.executables
             assert plan.program.bindings['ordering'] == ordering.to_dict()
-            plan.save(f'plan-{index}.lmp')
-            restored = Plan.load(f'plan-{index}.lmp')
+            plan.save(f'plan-{index}.lm')
+            restored = Plan.load(f'plan-{index}.lm')
             assert restored.to_dict() == plan.to_dict()
             write_report(restored, f'report-{index}')
         assert len(set(signatures)) == 3

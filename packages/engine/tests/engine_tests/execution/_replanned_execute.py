@@ -33,7 +33,7 @@ provider = {
 }.get(kind)
 if provider:
     assert provider not in sys.modules
-plan = Plan.load(directory / f"plan-{gib}.lmp")
+plan = Plan.load(directory / f"plan-{gib}.lm")
 oracle = torch.load(directory / "oracle.pt", weights_only=True)
 
 

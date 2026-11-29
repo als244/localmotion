@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from localmotion.orchestration.nodes.authentication import (
         NodeTokens as NodeTokens,
     )
+    from localmotion.orchestration.nodes.daemon import NodeDaemon as NodeDaemon
     from localmotion.training.worker.protocol import WorkerScope as WorkerScope
     from localmotion.training.worker.protocol import WorkerStartup as WorkerStartup
     from localmotion.training.worker.resources import WorkerHost as WorkerHost
@@ -29,6 +30,7 @@ __all__ = [
     "CollectorLimits",
     "LocalCreationLimits",
     "NodeAccess",
+    "NodeDaemon",
     "NodeTokens",
     "Server",
     "ServerLimits",
@@ -43,6 +45,7 @@ _MODULES = {
     "CollectorLimits": "localmotion.orchestration.capture.files",
     "LocalCreationLimits": ".startup.configuration",
     "NodeAccess": "localmotion.orchestration.nodes.authentication",
+    "NodeDaemon": "localmotion.orchestration.nodes.daemon",
     "NodeTokens": "localmotion.orchestration.nodes.authentication",
     "Server": ".service",
     "ServerLimits": ".deployment",

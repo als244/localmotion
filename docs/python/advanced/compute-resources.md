@@ -131,7 +131,6 @@ training = service.create_training_client(
     optimizer=optimizer,
     parallelism=data_parallel(2),
     batch=batch_config,
-    memory=Memory(device_gib=16, spill_gib=24),  # Default for unspecified workers
     workers=[
         WorkerSettings(
             resources=Resources(node="chicago"),

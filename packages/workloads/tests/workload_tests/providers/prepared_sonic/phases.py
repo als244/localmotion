@@ -154,7 +154,7 @@ def build(directory, case):
     assert set(program.bindings["operator_preparation"]["tasks"]) == set(
         program.executables
     )
-    program.save(directory / "program.lmp")
+    program.save(directory / "program.lm")
     write(
         directory,
         "built.json",
@@ -175,13 +175,13 @@ def profile(directory, case):
     from localmotion import CommunicationInfo, Program, apply_profiles, measure_program
     from workload_tests.providers.prepared_sonic.guards import forbid_provider_tuning
 
-    program = Program.load(directory / "program.lmp")
+    program = Program.load(directory / "program.lm")
     forbid_provider_tuning(program.setup["capability"])
     profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(directory / "profiles.lmp")
-    apply_profiles(program, profiles).save(directory / "profiled.lmp")
+    profiles.save(directory / "profiles.lm")
+    apply_profiles(program, profiles).save(directory / "profiled.lm")
     CommunicationInfo(fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10).save(
-        directory / "communication.lmp"
+        directory / "communication.lm"
     )
 
 
@@ -208,7 +208,7 @@ def execute(directory, case, *, resume=False):
     )
     from workload_tests.providers.prepared_sonic.guards import forbid_provider_tuning
 
-    plan = Plan.load(directory / "plan.lmp")
+    plan = Plan.load(directory / "plan.lm")
     forbid_provider_tuning(plan.program.setup["capability"])
     forbid_preparation(
         "workload_tests.providers.prepared_sonic.model",
@@ -237,7 +237,7 @@ def execute(directory, case, *, resume=False):
         assert adapter_statistics().physical_budget_sealed
         if resume:
             assert load_checkpoint(
-                executor, directory / "checkpoint.lmp", chunk_bytes=4096
+                executor, directory / "checkpoint.lm", chunk_bytes=4096
             ) == {"step": 1}
         for step in steps:
             calls = reference["examples"][step]
@@ -290,13 +290,13 @@ def execute(directory, case, *, resume=False):
             if step == 0:
                 save_checkpoint(
                     executor,
-                    directory / "checkpoint.lmp",
+                    directory / "checkpoint.lm",
                     metadata={"step": 1},
                     chunk_bytes=4096,
                 )
                 executor.initialize(lambda request, chunk: chunk.zero_(), restore=True)
                 assert load_checkpoint(
-                    executor, directory / "checkpoint.lmp", chunk_bytes=4096
+                    executor, directory / "checkpoint.lm", chunk_bytes=4096
                 ) == {"step": 1}
                 restored = {}
 

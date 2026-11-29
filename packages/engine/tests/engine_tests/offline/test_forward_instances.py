@@ -159,8 +159,8 @@ def test_repeat_forward_preserves_state_profiles_alias_views_and_order(count, tm
             == roots[index][0]["object_id"]
         )
         assert entry["storage_handoffs"][0]["destination_object_id"] == output
-    result.save(tmp_path / "forward.lmp")
-    assert Program.load(tmp_path / "forward.lmp") == result
+    result.save(tmp_path / "forward.lm")
+    assert Program.load(tmp_path / "forward.lm") == result
     repeated = instantiate_examples(result, [count - 1, 0, count - 1])
     assert repeated.bindings["num_examples"] == 3
     assert program_state(repeated) == program_state(source)
@@ -192,7 +192,7 @@ def test_rejects_borrowed_state_outputs_and_malformed_groups():
 
 
 def test_forward_count_instantiation_does_not_import_frameworks(tmp_path):
-    captured_forward().save(tmp_path / "source.lmp")
+    captured_forward().save(tmp_path / "source.lm")
     run = subprocess.run(
         [
             sys.executable,
@@ -205,11 +205,11 @@ for module in ('torch', 'triton', 'mlops', 'localmotion_client.service',
                'localmotion_workloads'):
     sys.modules[module] = None
 from localmotion import Program, instantiate_examples
-source = Program.load('source.lmp')
+source = Program.load('source.lm')
 count = instantiate_examples(source, [0, 0, 0])
 result = instantiate_examples(count, [2, 0, 2])
-result.save('count.lmp')
-assert result == Program.load('count.lmp')
+result.save('count.lm')
+assert result == Program.load('count.lm')
 assert result.executables == source.executables
 """,
         ],

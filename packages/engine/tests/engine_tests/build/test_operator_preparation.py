@@ -98,8 +98,8 @@ def prepared_program():
 
 def test_archive_deduplicates_binary_and_loads_only_requested_tasks(tmp_path):
     program = prepared_program()
-    program.save(tmp_path / "program.lmp")
-    restored = Program.load(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
+    restored = Program.load(tmp_path / "program.lm")
     assert restored.digest == program.digest
     assert len(restored.operator_binaries) == 1
     assert len(restored._archive_payloads()) == 3

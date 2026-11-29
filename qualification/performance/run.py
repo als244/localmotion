@@ -64,7 +64,7 @@ def _run(arguments: argparse.Namespace) -> dict[str, object]:
         from .verdict import plan_result
 
         return {
-            **plan_result(Plan.load(directory / "plan.lmp"), directory),
+            **plan_result(Plan.load(directory / "plan.lm"), directory),
             "schema": artifact_schema("full_model_qualification"),
             "manifest": manifest.as_dict(),
             "plan_only": True,
@@ -119,7 +119,7 @@ def main() -> int:
         "--retain-execution-files",
         action="store_true",
         help=(
-            "keep inputs.pt and checkpoint.lmp in the cell's .phases/ after its "
+            "keep inputs.pt and checkpoint.lm in the cell's .phases/ after its "
             "verdict, for an execution-only rerun; they are most of the archive"
         ),
     )

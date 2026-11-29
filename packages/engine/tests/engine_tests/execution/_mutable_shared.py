@@ -22,7 +22,7 @@ from localmotion.training.session.state import OperationState  # noqa: E402
 
 root = Path(sys.argv[1])
 plans = {
-    name: Plan.load(root / f"{name}.lmp")
+    name: Plan.load(root / f"{name}.lm")
     for name in (
         "evaluation",
         "backward0",

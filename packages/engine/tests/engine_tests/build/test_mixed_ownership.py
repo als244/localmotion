@@ -111,9 +111,9 @@ def test_mixed_ownership_builds_and_profiles_without_groups(
             optimizer_ordering=ordering,
         )
         assert plan.simulation_only_reasons
-        plan.save(tmp_path / f"{ordering}.lmp")
-    program.save(tmp_path / "program.lmp")
-    profiled.save(tmp_path / "profiled.lmp")
+        plan.save(tmp_path / f"{ordering}.lm")
+    program.save(tmp_path / "program.lm")
+    profiled.save(tmp_path / "profiled.lm")
 
     # Sharded optimizer publication pads the 35-element dense weight. All
     # builders must derive the same storage, even when no update is captured.

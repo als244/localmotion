@@ -32,7 +32,7 @@ def experiment(request, *, logical_rank=0):
 
 def run(root, phase):
     request = read(root / "request.json")
-    filename = "candidate-0000.lmp"
+    filename = "candidate-0000.lm"
     with workers(2, rank_map=request["rank_map"]) as group:
         if phase == "build":
             setup = experiment(request, logical_rank=group.logical_rank)
@@ -76,7 +76,7 @@ def run(root, phase):
             profiled, communication, device="cuda:0", rank_map=group.rank_map
         )
         if group.rank == 0:
-            communication.save(root / "communication.lmp")
+            communication.save(root / "communication.lm")
             apply_profiles(program, profiled.profiles.merge(overlap)).save(
                 root / "profiled" / filename
             )

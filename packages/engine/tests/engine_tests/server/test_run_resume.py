@@ -77,7 +77,7 @@ def test_native_resume_reads_checkpoint_defaults_without_a_generated_plan_summar
         ):
             plans = service.artifact(ctx.saved)
             if reupload:
-                path = plans.download(tmp_path / "saved-plan.lmp").result(5)
+                path = plans.download(tmp_path / "saved-plan.lm").result(5)
                 plans = service.artifacts.upload(path).result(5)
                 assert plans.reference.id != ctx.saved.id
                 with ctx.service.artifacts("owner") as artifacts:

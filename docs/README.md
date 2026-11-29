@@ -2,7 +2,7 @@
 
 ## Start here
 
-1. [Install LocalMotion](install.md) on your GPU server (and optionally a separate client or CPU-only planner).
+1. [Install LocalMotion](install.md) on your compute node(s) (and optionally a separate client or CPU-only planner).
 2. Run the [Quickstart](../README.md#start-the-service) or prepare datasets in [Text training examples](examples/client-training.md).
 
 ## User guides

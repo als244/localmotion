@@ -69,7 +69,7 @@ def test_bounded_archive_save_preserves_original_and_never_overwrites_allowance(
     tmp_path, monkeypatch, limit
 ):
     source = program()
-    path = tmp_path / "program.lmp"
+    path = tmp_path / "program.lm"
     source.save(path)
     original = path.read_bytes()
     limit = len(original) - 1 if limit == "almost" else limit
@@ -77,7 +77,7 @@ def test_bounded_archive_save_preserves_original_and_never_overwrites_allowance(
     unlink = Path.unlink
 
     def check_cleanup(file, *args, **kwargs):
-        if file.name.startswith(".program.lmp."):
+        if file.name.startswith(".program.lm."):
             removed.append(file.stat().st_size)
         return unlink(file, *args, **kwargs)
 
@@ -117,7 +117,7 @@ def test_save_syncs_the_file_and_then_its_directory(tmp_path, monkeypatch):
     monkeypatch.setattr(archive.os, "open", opened)
     monkeypatch.setattr(archive.os, "fsync", synced)
     monkeypatch.setattr(archive.os, "replace", replaced)
-    path = tmp_path / "nested" / "program.lmp"
+    path = tmp_path / "nested" / "program.lm"
     program().save(path)
     # The rename is durable once the directory naming the archive is synced.
     assert events == [
@@ -129,7 +129,7 @@ def test_save_syncs_the_file_and_then_its_directory(tmp_path, monkeypatch):
 
 
 def test_archive_rejects_wrong_kind_and_corrupt_payload(tmp_path):
-    path = tmp_path / "program.lmp"
+    path = tmp_path / "program.lm"
     program().save(path)
     with pytest.raises(ValueError, match="unsupported archive"):
         Profiles.load(path)
@@ -154,7 +154,7 @@ def test_nested_payloads_are_packed_once_and_checked(tmp_path):
         communication_info=communication(),
         search_options=options(),
     )
-    path = tmp_path / "sweep.lmp"
+    path = tmp_path / "sweep.lm"
     sweep.save(path)
     restored = type(sweep).load(path)
     assert restored.to_dict() == sweep.to_dict()
@@ -178,8 +178,8 @@ def test_report_from_restored_plan_has_numeric_rows_and_figures(tmp_path):
         communication_info=communication(2e-6),
         search_options=options(),
     )
-    plan.save(tmp_path / "plan.lmp")
-    restored = Plan.load(tmp_path / "plan.lmp")
+    plan.save(tmp_path / "plan.lm")
+    restored = Plan.load(tmp_path / "plan.lm")
     index = write_report(restored, tmp_path / "report")
     assert "linear.weight update" in index.read_text()
     assert "Simulation only" in index.read_text()
@@ -201,7 +201,7 @@ def test_report_from_restored_plan_has_numeric_rows_and_figures(tmp_path):
 def test_archive_size_limits_precede_any_content_read(tmp_path, monkeypatch, limit):
     source = program()
     source = replace(source, executables={"one": b"x" * 4096})
-    path = tmp_path / "bounded.lmp"
+    path = tmp_path / "bounded.lm"
     source.save(path)
     with zipfile.ZipFile(path) as archive:
         metadata = sum(
@@ -236,7 +236,7 @@ def test_archive_size_limits_precede_any_content_read(tmp_path, monkeypatch, lim
 def test_archive_rejects_ambiguous_metadata_even_with_valid_checksum(
     tmp_path, data, message
 ):
-    path = tmp_path / "invalid.lmp"
+    path = tmp_path / "invalid.lm"
     source = program()
     source.save(path)
     with zipfile.ZipFile(path) as archive:

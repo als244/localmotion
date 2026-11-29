@@ -4,11 +4,11 @@ Choose the installation that matches what you need on this machine:
 
 | Install | Platform | What you need |
 | --- | --- | --- |
-| **GPU training server** *(includes client & planner)* | Linux with NVIDIA GPU(s) | NVIDIA driver, CUDA toolkit (`nvcc`), Python 3.12 (installed by setup if absent) |
+| **Compute node & service** *(includes client & planner)* | Linux with NVIDIA GPU(s) | NVIDIA driver, CUDA toolkit (`nvcc`), Python 3.12 (installed by setup if absent) |
 | **Client only** | Linux or macOS | Python 3.12+ and NumPy only — no GPU or PyTorch required |
-| **CPU-only offline planner** | Linux or macOS | Python 3.12+, C/C++ compiler, and CMake 3.25+ — no GPU or PyTorch required |
+| **CPU-only service / offline planner** | Linux or macOS | Python 3.12+, C/C++ compiler, and CMake 3.25+ — no GPU or PyTorch required |
 
-If you run the client or offline planner on the GPU server itself, the GPU server installation already includes both. Native Windows is not supported (on Windows, use WSL2).
+If you run the client, coordinating service, or offline planner on the compute node itself, the compute-node installation already includes all three. Native Windows is not supported (on Windows, use WSL2).
 
 ## Clone the repository
 
@@ -17,9 +17,9 @@ git clone https://github.com/als244/localmotion.git
 cd localmotion
 ```
 
-## GPU training server
+## Compute node & service
 
-`./scripts/setup.sh` sets up a complete server environment: it creates `.venv` with Python 3.12 (via `uv`), installs PyTorch 2.13 for your GPU, compiles and installs the `localmotion` engine, `localmotion-client`, and `localmotion-workloads` packages, installs the pinned `mlops` kernel library, and verifies the CUDA backend and PyTorch storage adapter.
+`./scripts/setup.sh` sets up a complete compute-node environment: it creates `.venv` with Python 3.12 (via `uv`), installs PyTorch 2.13 for your GPU, compiles and installs the `localmotion` engine (`Server` and `NodeDaemon`), `localmotion-client`, and `localmotion-workloads` packages, installs the pinned `mlops` kernel library, and verifies the CUDA backend and PyTorch storage adapter.
 
 ```bash
 ./scripts/setup.sh
@@ -51,7 +51,7 @@ For expert-parallel MoE workloads, install the optional `mlops` expert-parallel 
 
 ## Client only (no GPU)
 
-To connect to a GPU server from another Linux or macOS machine (or a minimal environment without PyTorch), install only `localmotion-client` (which depends only on NumPy):
+To connect to a LocalMotion service from another Linux or macOS machine (or a minimal environment without PyTorch), install only `localmotion-client` (which depends only on NumPy):
 
 ```bash
 python3 -m venv .venv
@@ -61,7 +61,7 @@ python -m pip install ./packages/client
 
 ## CPU-only offline planner (no GPU)
 
-To inspect saved `.lmp` artifacts, render HTML reports, or run offline memory/bandwidth sweeps on Linux or macOS without PyTorch or a GPU:
+To inspect saved `.lm` artifacts, render HTML reports, or run offline memory/bandwidth sweeps on Linux or macOS without PyTorch or a GPU:
 
 ```bash
 python -m pip install ./packages/client ./packages/engine \

@@ -132,7 +132,7 @@ def test_master_export_keeps_explicit_component_payload_and_weight_only_conversi
         manifest, values = decode(stream.getvalue())
         assert set(values) == {"linear.weight.payload", "master.linear.weight"}
         assert not manifest["derived_tensors"]
-        path = tmp_path / f"weights-{rank}.lmp"
+        path = tmp_path / f"weights-{rank}.lm"
         path.write_bytes(stream.getvalue())
         sources.append((state, path))
     targets = states(4, 1)
@@ -343,7 +343,7 @@ def test_block_scale_resharding_copies_encoded_values_without_conversion(
         worker = HostRank(state, initialize=True)
         stream = io.BytesIO()
         write_weights(worker, stream, chunk_bytes=16)
-        path = tmp_path / f"block-scales-{rank}.lmp"
+        path = tmp_path / f"block-scales-{rank}.lm"
         path.write_bytes(stream.getvalue())
         sources.append((state, path))
     targets = scale_states(target_count, 1)

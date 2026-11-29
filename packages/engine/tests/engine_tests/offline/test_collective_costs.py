@@ -53,8 +53,8 @@ def test_measurement_requires_exact_group_geometry_dtype_and_setup(tmp_path):
         duration_seconds=0.001,
     )
     calibrated = replace(info(), measurements=(measurement,))
-    calibrated.save(tmp_path / "communication.lmp")
-    loaded = CommunicationInfo.load(tmp_path / "communication.lmp")
+    calibrated.save(tmp_path / "communication.lm")
+    loaded = CommunicationInfo.load(tmp_path / "communication.lm")
     assert cost(loaded).source == "measurement"
     assert cost(loaded).duration_seconds == 0.001
     estimated = replace(

@@ -40,7 +40,7 @@ with ServiceClient(**connection) as service:
     assert saved.reference == reference
     assert saved.summary().result(10).plans == reference
     with TemporaryDirectory(prefix="localmotion-plan-download-") as directory:
-        path = saved.download(Path(directory) / "training.lmp").result(10)
+        path = saved.download(Path(directory) / "training.lm").result(10)
         assert path.stat().st_size == reference.size_bytes
     reused = service.create_training_client(config=config, plans=saved).result(20)
     reused.close().result(10)

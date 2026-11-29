@@ -13,7 +13,7 @@ from localmotion.checkpoint.reading import read_rank
 
 def saved(tmp_path):
     state = MemoryExecutor()
-    path = tmp_path / "source.lmp"
+    path = tmp_path / "source.lm"
     save_checkpoint(state, path, metadata={"updates": 7}, chunk_bytes=16)
     return state, path
 

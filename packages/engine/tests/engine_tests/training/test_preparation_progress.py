@@ -41,7 +41,7 @@ def test_attempt_returns_rejection_and_keeps_the_failure_record(tmp_path):
         raise torch.cuda.OutOfMemoryError("test head workspace")
 
     assert not attempt(tmp_path, key, "build", exhausted, workers)
-    path = tmp_path / "failures" / f"{key}.lmp"
+    path = tmp_path / "failures" / f"{key}.lm"
     failure = PreparationFailure.load(path)
     assert "test head workspace" in failure.reason
     assert attempt(tmp_path, key, "build", lambda: None, workers)

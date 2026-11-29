@@ -28,7 +28,7 @@ def measured(tmp_path, monkeypatch):
         (root / stage).mkdir()
         for key in prepared.templates:
             # Producer contents are opaque to this streaming export layer.
-            (root / stage / f"{key}.lmp").write_bytes(f"{stage}:{key}".encode())
+            (root / stage / f"{key}.lm").write_bytes(f"{stage}:{key}".encode())
     return root, prepared
 
 
@@ -40,7 +40,7 @@ def export(root, destination, *, max_disk_bytes=8 << 20, max_files=128):
 
 def test_export_retains_every_case_and_original_phase_file(measured, tmp_path):
     root, prepared = measured
-    before = {p: p.read_bytes() for p in root.rglob("*.lmp")}
+    before = {p: p.read_bytes() for p in root.rglob("*.lm")}
     first = export(root, tmp_path / "first.zip")
     second = export(root, tmp_path / "second.zip")
     assert first.read_bytes() == second.read_bytes()
@@ -67,9 +67,9 @@ def test_incomplete_or_unsafe_exports_never_create_output(measured, tmp_path, da
     root, prepared = measured
     key = next(iter(prepared.templates))
     if damage == "missing":
-        (root / "calibrated" / f"{key}.lmp").unlink()
+        (root / "calibrated" / f"{key}.lm").unlink()
     elif damage == "extra":
-        (root / "programs" / ("f" * 64 + ".lmp")).write_bytes(b"unrequested")
+        (root / "programs" / ("f" * 64 + ".lm")).write_bytes(b"unrequested")
     elif damage == "link":
         (root / "link").symlink_to(tmp_path / "unrelated")
     destination = tmp_path / "export.zip"
@@ -84,7 +84,7 @@ def test_export_growth_obeys_shared_disk_bound_and_preserves_unrelated_files(
     measured, tmp_path
 ):
     root, prepared = measured
-    payload = root / "calibrated" / f"{next(iter(prepared.templates))}.lmp"
+    payload = root / "calibrated" / f"{next(iter(prepared.templates))}.lm"
     payload.write_bytes(b"x" * (2 << 20))
     destination = tmp_path / "export.zip"
     with pytest.raises(ValueError, match="reserved disk envelope"):

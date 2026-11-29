@@ -39,7 +39,7 @@ def exported(executor):
 
 
 def execute(root, request, group):
-    plan = Plan.load(root / "plan.lmp")
+    plan = Plan.load(root / "plan.lm")
     with Executor(plan, device=0, rank_map=group.rank_map) as executor:
         setup = experiment(request, logical_rank=group.logical_rank)
         executor.initialize(setup["fill_tensor"], chunk_bytes=8192)
@@ -59,7 +59,7 @@ def execute(root, request, group):
                 check_trace(plan, diagnostics)
             states.append({"losses": losses, "tensors": exported(executor)})
             if index == 0:
-                checkpoint = root / f"checkpoint-{group.logical_rank}.lmp"
+                checkpoint = root / f"checkpoint-{group.logical_rank}.lm"
                 save_checkpoint(executor, checkpoint, chunk_bytes=8192)
                 executor.initialize(lambda request, chunk: chunk.zero_(), restore=True)
                 load_checkpoint(executor, checkpoint, chunk_bytes=4096)

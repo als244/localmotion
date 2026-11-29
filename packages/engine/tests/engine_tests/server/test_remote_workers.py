@@ -15,15 +15,20 @@ import numpy as np
 import pytest
 import torch
 
-from localmotion.orchestration.nodes.authentication import NodeAccess, NodeTokens
-from localmotion.orchestration.nodes.daemon import NodeDaemon
 from localmotion.orchestration.nodes.exchange import (
     RELAY_SYNC_BIT,
     NodeExchange,
 )
 from localmotion.orchestration.nodes.protocol import Join
 from localmotion.orchestration.nodes.registry import NodeRegistry
-from localmotion.server import Allocation, BearerTokens, Server
+from localmotion.server import (
+    Allocation,
+    BearerTokens,
+    NodeAccess,
+    NodeDaemon,
+    NodeTokens,
+    Server,
+)
 from localmotion.server.startup.daemon_workers import RelayedStream
 from localmotion.training.worker.channel import read_message, write_message
 from localmotion.training.worker.protocol import (
@@ -233,10 +238,9 @@ def test_relay_channel_and_relayed_stream_framing_and_fencing() -> None:
 def test_remote_daemon_training_checkpoint_trace_and_resume(
     tmp_path: Path,
 ) -> None:
-    # Service host has 0 local GPUs so all work runs through the NodeDaemon.
-    service_env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}
+    # Service runs as a controller-only coordinator; all work runs on NodeDaemon.
     server = Server(
-        allocation=Allocation(pool="lab", environment=service_env),
+        allocation=Allocation.controller(),
         service_root=tmp_path / "service",
         authentication=BearerTokens({CLIENT_TOKEN: "owner"}),
         node_authentication=NodeTokens({NODE_TOKEN: NodeAccess("gpu-node-1", "lab")}),
@@ -306,7 +310,7 @@ def test_remote_daemon_training_checkpoint_trace_and_resume(
             fwd = training.forward(_regression_records(targets=False)).result(120)
             assert fwd.loss is None and "prediction" in fwd.outputs
             pred_path = fwd.outputs["prediction"].download(
-                tmp_path / "pred.lmp"
+                tmp_path / "pred.lm"
             ).result(60)
             assert pred_path.stat().st_size > 0
 
@@ -336,9 +340,8 @@ def test_remote_daemon_training_checkpoint_trace_and_resume(
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA GPU")
 def test_remote_daemon_worker_crash_and_recovery(tmp_path: Path) -> None:
-    service_env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}
     server = Server(
-        allocation=Allocation(pool="lab", environment=service_env),
+        allocation=Allocation.controller(),
         service_root=tmp_path / "service",
         authentication=BearerTokens({CLIENT_TOKEN: "owner"}),
         node_authentication=NodeTokens(

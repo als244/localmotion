@@ -140,7 +140,7 @@ def qualify_conversion(client, config, memory, oracle, checkpoint, saved):
     ):
         handle = value.outputs["prediction"]
         with TemporaryDirectory(prefix="localmotion-demo-converted-") as directory:
-            path = handle.download(Path(directory) / "prediction.lmp").result(30)
+            path = handle.download(Path(directory) / "prediction.lm").result(30)
             with (
                 path.open("rb") as stream,
                 read_payload(stream, handle.reference, memory) as decoded,
@@ -255,7 +255,7 @@ def qualify(client, config, memory, oracle):
         assert ready(client._transport, route, state="closed").plans == saved.reference
         # Public output handles download only on explicit request, after worker exit.
         with TemporaryDirectory(prefix="localmotion-demo-output-") as directory:
-            path = output.download(Path(directory) / "predictions.lmp").result(30)
+            path = output.download(Path(directory) / "predictions.lm").result(30)
             with (
                 path.open("rb") as stream,
                 read_payload(stream, output.reference, memory) as decoded,
@@ -267,7 +267,7 @@ def qualify(client, config, memory, oracle):
                 )
         resumed_output = resumed_prediction.outputs["prediction"]
         with TemporaryDirectory(prefix="localmotion-demo-restored-") as directory:
-            path = resumed_output.download(Path(directory) / "predictions.lmp").result(
+            path = resumed_output.download(Path(directory) / "predictions.lm").result(
                 30
             )
             with (
@@ -285,7 +285,7 @@ def qualify(client, config, memory, oracle):
                 decode((copied / "manifest.json").read_bytes()) == checkpoint_manifest
             )
             for row in checkpoint_manifest.ranks:
-                archive = copied / "ranks" / f"rank-{row.rank:05d}.lmp"
+                archive = copied / "ranks" / f"rank-{row.rank:05d}.lm"
                 assert archive.stat().st_size == row.archive.size_bytes
                 with archive.open("rb") as stream:
                     assert (
@@ -338,7 +338,7 @@ def qualify(client, config, memory, oracle):
         for value, expected in ((first, "after_step"), (final, "after_split")):
             handle = value.outputs["prediction"]
             with TemporaryDirectory(prefix="localmotion-demo-resumed-") as directory:
-                path = handle.download(Path(directory) / "prediction.lmp").result(30)
+                path = handle.download(Path(directory) / "prediction.lm").result(30)
                 with (
                     path.open("rb") as stream,
                     read_payload(stream, handle.reference, memory) as decoded,

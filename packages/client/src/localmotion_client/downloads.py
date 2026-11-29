@@ -290,7 +290,7 @@ def resume_checkpoint(
             ranks.mkdir(mode=0o700, exist_ok=True)
             if not stat.S_ISDIR(ranks.lstat().st_mode):
                 raise ValueError("checkpoint ranks must be a directory")
-            names = {f"rank-{row.rank:05d}.lmp" for row in manifest.ranks}
+            names = {f"rank-{row.rank:05d}.lm" for row in manifest.ranks}
             with os.scandir(ranks) as entries:
                 for entry in entries:
                     if entry.name not in names and not (
@@ -299,7 +299,7 @@ def resume_checkpoint(
                     ):
                         raise ValueError("checkpoint ranks contain an unrelated file")
             for row in manifest.ranks:
-                target = ranks / f"rank-{row.rank:05d}.lmp"
+                target = ranks / f"rank-{row.rank:05d}.lm"
                 if target.exists() or target.is_symlink():
                     # Reuse the same bounded full-prefix verifier, without I/O
                     # to the service or overwriting a previously completed rank.

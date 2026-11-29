@@ -66,7 +66,7 @@ def check_reused_training(client, settings, prepared, initial, *, local=None):
         assert planned.returncode == 0, planned.stdout + planned.stderr
         proposed = json.loads((root / "proposal.json").read_text())
         uploaded = client.artifacts.upload(
-            root / "local-plans.lmp",
+            root / "local-plans.lm",
             reference=ArtifactRef.from_dict(proposed["reference"]),
         ).result(60)
         training = client.create_training_client(

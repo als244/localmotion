@@ -86,7 +86,7 @@ def compare_saved(artifacts, reference, expected, root):
     for row, original in zip(manifest.ranks, expected, strict=True):
         destination = MemoryExecutor()
         destination.logical_rank = row.rank
-        path = root / f"verify-{row.rank}.lmp"
+        path = root / f"verify-{row.rank}.lm"
         with artifacts.open(row.archive) as source:
             path.write_bytes(source.read())
         load_checkpoint(destination, path, chunk_bytes=24)

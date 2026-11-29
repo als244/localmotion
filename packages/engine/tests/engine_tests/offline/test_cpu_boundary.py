@@ -23,7 +23,7 @@ def test_fresh_cpu_process_load_plan_replan_and_report(tmp_path):
         communication_info=communication(),
         search_options=options(),
     )
-    original.save(tmp_path / "input.lmp")
+    original.save(tmp_path / "input.lm")
     root = Path(__file__).resolve().parents[5]
     env = dict(
         os.environ,
@@ -55,7 +55,7 @@ from localmotion import (CommunicationInfo, Plan, Profiles, TaskProfile,
 from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
 from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
 from localmotion.planning.shared import shared_memory
-plan = Plan.load('input.lmp')
+plan = Plan.load('input.lm')
 parallelism = Parallelism.dp(
     ranks_per_replica=8, num_replicas=2, min_shard_bytes=0
 )
@@ -74,8 +74,8 @@ result = plan_program(apply_profiles(plan.program, updated),
     search_options=SearchOptions(generic=GenericPlanningOptions(
         minimum_object_bytes_evict_eligible=0), workers=1))
 assert result.timeline.makespan_ns == 4000
-result.save('output.lmp')
-restored = Plan.load('output.lmp')
+result.save('output.lm')
+restored = Plan.load('output.lm')
 assert restored.program.executables == plan.program.executables
 write_report(restored, 'report')
 assert not Path('.localmotion').exists()

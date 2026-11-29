@@ -31,7 +31,7 @@ from workload_tests.service.helpers._text_service_client import close
 
 def state(checkpoint, directory):
     root = checkpoint.download(directory).result(60)
-    with tarfile.open(root / "ranks/rank-00000.lmp") as archive:
+    with tarfile.open(root / "ranks/rank-00000.lm") as archive:
         manifest = json.loads(archive.extractfile("manifest.json").read())
         values = {}
         for row in manifest["tensors"]:

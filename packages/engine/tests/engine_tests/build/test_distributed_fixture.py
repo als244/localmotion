@@ -33,7 +33,7 @@ def test_distributed_variants_keep_terminal_save_and_recompute_earlier_stages(
         pytest.skip("requires one representative GPU")
     build(tmp_path, kind, ownership)
     profile(tmp_path)
-    profiled = ProfiledProgram.load(tmp_path / "profiled.lmp")
+    profiled = ProfiledProgram.load(tmp_path / "profiled.lm")
     bindings = {
         b["name"]: b for b in profiled.program.bindings.get("optimizer_bindings", ())
     }
@@ -82,7 +82,7 @@ def test_frozen_fp8_shards_keep_physical_dtypes_and_shared_evaluation(tmp_path, 
         pytest.skip("requires one representative GPU")
     build(tmp_path, "step", "fp8_cutoff" if cutoff else "fp8")
     profile(tmp_path)
-    profiled = ProfiledProgram.load(tmp_path / "profiled.lmp")
+    profiled = ProfiledProgram.load(tmp_path / "profiled.lm")
     program = profiled.program
     objects = {o.object_id: o for o in program.objects}
     entries = {
@@ -112,7 +112,7 @@ def test_frozen_fp8_shards_keep_physical_dtypes_and_shared_evaluation(tmp_path, 
             assert scale not in regions  # full local scale; no gather or padding
         else:
             assert regions[scale].length == 1 - rank
-    evaluation = ProfiledProgram.load(tmp_path / "evaluation-profiled.lmp")
+    evaluation = ProfiledProgram.load(tmp_path / "evaluation-profiled.lm")
     assert len(shared_model_aliases(program, evaluation.program)) == 3
     result = plan_program(
         profiled,

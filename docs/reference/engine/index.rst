@@ -5,7 +5,7 @@ Engine API
 within bounded device and spill memory budgets, and runs the training service
 that clients connect to.
 
-Each phase returns a self-contained ``.lmp`` artifact (`Artifact.save`,
+Each phase returns a self-contained ``.lm`` artifact (`Artifact.save`,
 `Artifact.load`) passed to the next phase:
 
 .. list-table::

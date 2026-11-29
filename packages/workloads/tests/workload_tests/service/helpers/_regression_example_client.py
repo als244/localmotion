@@ -59,7 +59,7 @@ def final_checkpoint(service, directory, destination, initial, ranks):
     covered = {name: np.zeros(value.shape, bool) for name, value in values.items()}
     hashes = {}
     for rank in range(ranks):
-        with tarfile.open(destination / f"ranks/rank-{rank:05d}.lmp") as archive:
+        with tarfile.open(destination / f"ranks/rank-{rank:05d}.lm") as archive:
             manifest = json.load(archive.extractfile("manifest.json"))
             assert not manifest["derived_tensors"] and not manifest["gathered_tensors"]
             for row in manifest["tensors"]:

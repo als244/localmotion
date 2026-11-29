@@ -78,7 +78,7 @@ def test_selected_copy_roundtrip_strided_storage_and_tied_registration(
         assert not torch.equal(
             expected["master.weight"], executor.values["master.weight"]
         )
-    path = tmp_path / "one-copy.lmp"
+    path = tmp_path / "one-copy.lm"
     save_checkpoint(executor, path, weights=weights, chunk_bytes=11)
     info = manifest(path)
     selected, derived = (
@@ -101,14 +101,14 @@ def test_selected_copy_roundtrip_strided_storage_and_tied_registration(
 @pytest.mark.parametrize("weights", ["unknown", None, {}])
 def test_invalid_selection_is_rejected_before_creating_archive(tmp_path, weights):
     with pytest.raises(ValueError, match="weights must"):
-        save_checkpoint(mixed_executor(), tmp_path / "invalid.lmp", weights=weights)
+        save_checkpoint(mixed_executor(), tmp_path / "invalid.lm", weights=weights)
     assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize("alter", ["source", "missing", "policy"])
 def test_reconstruction_manifest_must_match_receiving_bindings(tmp_path, alter):
     executor = mixed_executor()
-    path = tmp_path / "one-copy.lmp"
+    path = tmp_path / "one-copy.lm"
     save_checkpoint(executor, path)
 
     def change(info, _contents):
@@ -127,7 +127,7 @@ def test_reconstruction_manifest_must_match_receiving_bindings(tmp_path, alter):
 
 def test_corrupted_selected_master_cannot_publish_derived_state(tmp_path):
     executor = mixed_executor()
-    path = tmp_path / "one-copy.lmp"
+    path = tmp_path / "one-copy.lm"
     save_checkpoint(executor, path)
 
     def change(info, contents):
@@ -154,7 +154,7 @@ def test_encoded_or_different_storage_layouts_remain_explicit(tmp_path):
     )
     executor = mixed_executor()
     executor.values["master.weight"] = executor.values["master.weight"].contiguous()
-    path = tmp_path / "layouts.lmp"
+    path = tmp_path / "layouts.lm"
     save_checkpoint(executor, path)
     info = manifest(path)
     assert not info["derived_tensors"]
@@ -173,7 +173,7 @@ def test_nonlogical_backing_elements_remain_independent(tmp_path):
     compute_view = compute.as_strided((3, 5), (10, 1))
     compute_view.copy_(master_view)
     executor.values = {"weight": compute_view, "master.weight": master_view}
-    path = tmp_path / "backing.lmp"
+    path = tmp_path / "backing.lm"
     save_checkpoint(executor, path)
     expected_compute, expected_master = compute.clone(), master.clone()
     compute.zero_()
@@ -231,7 +231,7 @@ def test_owned_tail_shards_and_replicated_compute_copies(
         expected["master"][: target.length].copy_(
             expected["weight"][start : start + target.length]
         )
-    path = tmp_path / "shard.lmp"
+    path = tmp_path / "shard.lm"
     save_checkpoint(executor, path, weights=weights, chunk_bytes=11)
     info = manifest(path)
     assert len(info["derived_tensors"]) == 1
@@ -250,7 +250,7 @@ def test_owned_tail_shards_and_replicated_compute_copies(
 def test_empty_owned_regions_do_not_require_payloads(tmp_path):
     executor = OwnedExecutor(fixture(elements=1), rank=0)
     assert all(not region.length for region in executor.storage.regions.values())
-    path = tmp_path / "empty.lmp"
+    path = tmp_path / "empty.lm"
     save_checkpoint(executor, path)
     load_checkpoint(executor, path, chunk_bytes=8)
     assert all(not value.count_nonzero() for value in executor.values.values())

@@ -107,7 +107,7 @@ def save(tmp_path, executor, streams, budget):
     call = writer.prepare(BoundWorkerCall(command, None, CallControls(), {}, ()))
     saved = writer(call)
     wire.seek(0)
-    path = tmp_path / "rank.lmp"
+    path = tmp_path / "rank.lm"
     with path.open("wb") as destination:
         receive_stream(wire, destination, size_bytes=call.checkpoint.size_bytes)
     return path, RankRestore(

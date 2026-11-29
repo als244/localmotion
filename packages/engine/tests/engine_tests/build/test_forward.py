@@ -85,8 +85,8 @@ def test_meta_build_roundtrips_and_executes_bound_stages(tmp_path):
     ] == [1, 3]
     assert any("layers.0" in task.module_paths for task in program.task_definitions)
     assert all(task.workspace_bytes is None for task in program.task_definitions[1:])
-    program.save(tmp_path / "program.lmp")
-    loaded = Program.load(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
+    loaded = Program.load(tmp_path / "program.lm")
     assert loaded.to_dict() == program.to_dict()
     assert loaded.executables == program.executables
     with pytest.raises(TypeError):
@@ -125,7 +125,7 @@ def test_meta_build_roundtrips_and_executes_bound_stages(tmp_path):
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             script,
-            str(tmp_path / "program.lmp"),
+            str(tmp_path / "program.lm"),
         ],
         env={
             **os.environ,
@@ -144,5 +144,5 @@ def test_archive_preserves_opaque_code_without_loading_it(tmp_path):
     from engine_tests.offline._example import program
 
     value = replace(program(), executables={"task": b"opaque executable bytes"})
-    value.save(tmp_path / "program.lmp")
-    assert Program.load(tmp_path / "program.lmp").executables == value.executables
+    value.save(tmp_path / "program.lm")
+    assert Program.load(tmp_path / "program.lm").executables == value.executables

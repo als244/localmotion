@@ -52,7 +52,7 @@ def final_checkpoint(service, directory, destination):
     info = checkpoint.manifest().result().info
     assert info.completed_updates == info.metadata["next_update"] == 3
     checkpoint.download(destination).result()
-    with tarfile.open(destination / "ranks/rank-00000.lmp") as archive:
+    with tarfile.open(destination / "ranks/rank-00000.lm") as archive:
         manifest = json.load(archive.extractfile("manifest.json"))
     return {row["name"]: row["blake3"] for row in manifest["tensors"]}
 

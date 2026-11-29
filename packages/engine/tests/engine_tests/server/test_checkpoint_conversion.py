@@ -125,7 +125,7 @@ def configured(
         artifacts.put(config_ref, lambda _: io.BytesIO(body))
         plan_refs = []
         for name, saved in (("source-plans", source), ("target-plans", target)):
-            path = tmp_path / (name + ".lmp")
+            path = tmp_path / (name + ".lm")
             saved.save(path)
             ref = ArtifactRef(
                 name, hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size
@@ -293,7 +293,7 @@ def test_creation_converts_publishes_reuses_and_preserves_next_adam_update(
         )
         expected, _ = adam(expected_weight, FIRST, SECOND, GRADIENT, 17)
         for state, row in zip(plan_states(target), result.manifest.ranks, strict=True):
-            path = tmp_path / f"converted-{row.rank}.lmp"
+            path = tmp_path / f"converted-{row.rank}.lm"
             with artifacts.open(row.archive) as stream:
                 path.write_bytes(stream.read())
             restored = HostRank(state)
@@ -343,7 +343,7 @@ def test_partial_conversion_preserves_base_omission_exact_sizes_and_next_update(
         assert result.manifest.info.frozen_base == source.manifest.info.frozen_base
         expected, _ = adam(WEIGHT, FIRST, SECOND, GRADIENT, 17)
         for state, row in zip(plan_states(target), result.manifest.ranks, strict=True):
-            path = tmp_path / f"partial-{row.rank}.lmp"
+            path = tmp_path / f"partial-{row.rank}.lm"
             with artifacts.open(row.archive) as stream:
                 path.write_bytes(stream.read())
             assert path.stat().st_size == row.archive.size_bytes
@@ -488,7 +488,7 @@ def test_rng_conversion_preserves_mapped_draws_and_records_new_rank_seeds(
             for state, rank in zip(
                 plan_states(target), converted.manifest.ranks, strict=True
             ):
-                path = tmp_path / f"converted-rng-{rank.rank}.lmp"
+                path = tmp_path / f"converted-rng-{rank.rank}.lm"
                 with artifacts.open(rank.archive) as stream:
                     path.write_bytes(stream.read())
                 metadata = load_checkpoint(HostRank(state), path, chunk_bytes=17)

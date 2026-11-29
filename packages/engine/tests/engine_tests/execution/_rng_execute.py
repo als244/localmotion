@@ -18,7 +18,7 @@ def fill(request, destination):
     destination.copy_(value[request.offset : request.offset + destination.numel()])
 
 
-with Executor(Plan.load(directory / "plan.lmp")) as executor:
+with Executor(Plan.load(directory / "plan.lm")) as executor:
     executor.initialize(fill, chunk_bytes=40)
     torch.manual_seed(916)
     cpu, device = torch.get_rng_state(), torch.cuda.get_rng_state()

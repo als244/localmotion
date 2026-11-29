@@ -47,13 +47,13 @@ class PlannedRun:
 
 
 def run_planned_case(request: PlannedRequest, directory: Path) -> PlannedRun:
-    plan = Plan.load(directory / "plan.lmp")
+    plan = Plan.load(directory / "plan.lm")
     inputs = load_inputs(directory)
     metadata = json.loads((directory / "case.json").read_text())
     recorded = json.loads((directory / "phases.json").read_text())
     phases = {key: recorded[key] for key in ("build", "profile", "plan")}
     losses, timings, compute, summaries, diagnostics, statuses = [], [], [], [], [], []
-    checkpoint_path = directory / "checkpoint.lmp"
+    checkpoint_path = directory / "checkpoint.lm"
     with (
         deterministic_kernels(True),
         Executor(
@@ -120,7 +120,7 @@ def run_planned_case(request: PlannedRequest, directory: Path) -> PlannedRun:
         metadata["workload_metadata"],
         metadata["input_digest"],
         metadata["kernel_selection_digest"],
-        directory / "plan.lmp",
+        directory / "plan.lm",
         losses,
         timings,
         compute,

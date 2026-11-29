@@ -177,7 +177,7 @@ def test_cross_layout_conversion_then_fresh_initialization_preserves_master_prec
     with convert_weights(
         sources, states, tmp_path, scratch_bytes=128, max_disk_bytes=4096
     ) as converted:
-        path = tmp_path / "target.lmp"
+        path = tmp_path / "target.lm"
         with path.open("wb") as stream:
             write_weights(converted.ranks[0], stream, chunk_bytes=17)
     target = HostExecutor(states[0])

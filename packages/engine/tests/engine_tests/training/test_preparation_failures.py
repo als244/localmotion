@@ -20,7 +20,7 @@ def test_training_failure_prunes_every_dependent_operation_without_lowering_capa
         if t.kind == "step" and t.binding.inputs.layout.buffer.max_datums == 4
     )
     failure = PreparationFailure(key, "profile", "device exhausted")
-    path = tmp_path / "failure.lmp"
+    path = tmp_path / "failure.lm"
     failure.save(path)
     assert PreparationFailure.load(path) == failure
     actual, rejected = prune_failed_templates(prepared, {key: failure})

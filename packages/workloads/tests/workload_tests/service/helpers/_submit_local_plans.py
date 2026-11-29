@@ -61,7 +61,7 @@ candidates = [
 proposal = inputs.plan(
     config=config, profiles=profiles, communication=communication, candidates=candidates
 )
-reference = proposal.write(root / "local-plans.lmp")
+reference = proposal.write(root / "local-plans.lm")
 (root / "proposal.json").write_text(
     json.dumps(
         {

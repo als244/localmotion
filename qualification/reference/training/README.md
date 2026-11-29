@@ -44,4 +44,4 @@ Checkpoints retain the PyTorch reference format:
 optimizer, schedules, RNG and packing progress. `checkpoint_weights="compute"`
 chooses compute weights instead of masters; `checkpoint_include_optimizer=false`
 omits optimizer state and resumes with a fresh optimizer. Checkpoints from the
-saved-Plan runner are separate `.lmp` archives.
+saved-Plan runner are separate `.lm` archives.

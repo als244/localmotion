@@ -78,8 +78,8 @@ def test_derivation_keeps_all_backward_forms_and_producer_gradients(
         task.profile_id for task in accumulated.tasks if task.phase == "backward"
     } == {"backward0.True"}
     assert any(r.alias_group_id == "gradient" for r in accumulated.initial_residency)
-    result.save(tmp_path / "backward.lmp")
-    assert Program.load(tmp_path / "backward.lmp") == result
+    result.save(tmp_path / "backward.lm")
+    assert Program.load(tmp_path / "backward.lm") == result
 
 
 def test_nonstep_or_missing_templates_fail_without_preparation():
@@ -94,7 +94,7 @@ def test_nonstep_or_missing_templates_fail_without_preparation():
 
 
 def test_derivation_does_not_import_framework_or_client(tmp_path):
-    captured().save(tmp_path / "source.lmp")
+    captured().save(tmp_path / "source.lm")
     run = subprocess.run(
         [
             sys.executable,
@@ -108,14 +108,14 @@ for name in ('torch', 'triton', 'mlops', 'localmotion_client.service',
 from localmotion import (
     Program, backward_program, optimizer_program, instantiate_examples,
 )
-source = Program.load('source.lmp')
+source = Program.load('source.lm')
 backward = backward_program(source)
 optimizer = optimizer_program(source)
 assert (backward.bindings['persistent_gradients']
         == optimizer.bindings['persistent_gradients'])
 repeated = instantiate_examples(backward, [0, 0, 0])
-repeated.save('backward.lmp')
-assert repeated == Program.load('backward.lmp')
+repeated.save('backward.lm')
+assert repeated == Program.load('backward.lm')
 """,
         ],
         cwd=tmp_path,
@@ -173,7 +173,7 @@ def test_saved_backward_identity_is_independent_of_python_hash_seed(tmp_path):
             replace(alias, alias_group_id="gradient.second"),
         ),
     )
-    path = tmp_path / "source.lmp"
+    path = tmp_path / "source.lm"
     source.save(path)
     identities = []
     for seed in (0, 1, 2, 3):

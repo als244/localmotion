@@ -19,7 +19,7 @@ from .verdict import measured_result
 
 def run(directory: Path) -> None:
     arguments, manifest = read_request(directory)
-    plan = Plan.load(directory / "plan.lmp")
+    plan = Plan.load(directory / "plan.lm")
     inputs = load_inputs(directory)
     settings = json.loads((directory / "settings.json").read_text())
     regression = regression_comparison(

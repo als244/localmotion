@@ -97,7 +97,7 @@ def test_one_gpu_build_profiles_compute_and_plans_sharded_gradient_spills(
             ranks_per_replica=2, num_replicas=2, min_shard_bytes=0
         ),
     )
-    source.save(tmp_path / "program.lmp")
+    source.save(tmp_path / "program.lm")
     check_shard_loading(source)
     assert source.parallelism.world_size == 4
     assert not source.bindings["gradient_templates"]
@@ -183,7 +183,7 @@ def test_one_gpu_build_profiles_compute_and_plans_sharded_gradient_spills(
         "reduce_scatter",
         "all_reduce",
     }
-    profiled.save(tmp_path / "profiled.lmp")
+    profiled.save(tmp_path / "profiled.lm")
     assert all(parameter.is_meta for parameter in model.parameters())
     code = """
 import importlib.abc, sys
@@ -217,8 +217,8 @@ print('CPU-only reduced-gradient planning and archive roundtrip passed')
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             code,
-            str(tmp_path / "profiled.lmp"),
-            str(tmp_path / "plan.lmp"),
+            str(tmp_path / "profiled.lm"),
+            str(tmp_path / "plan.lm"),
             str(tmp_path / "report"),
         ],
         env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},

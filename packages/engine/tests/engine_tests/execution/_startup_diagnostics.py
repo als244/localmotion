@@ -35,9 +35,9 @@ def snapshot(executor):
     return values
 
 
-with Executor(Plan.load(directory / "plan.lmp")) as executor:
+with Executor(Plan.load(directory / "plan.lm")) as executor:
     executor.initialize(fill)
-    save_checkpoint(executor, directory / "initial.lmp")
+    save_checkpoint(executor, directory / "initial.lm")
     initial = snapshot(executor)
     counters = {
         n: v
@@ -50,7 +50,7 @@ with Executor(Plan.load(directory / "plan.lmp")) as executor:
     torch.manual_seed(1709)
     executor.run(args=[oracle["args"]]).result()
     first = snapshot(executor)
-    load_checkpoint(executor, directory / "initial.lmp")
+    load_checkpoint(executor, directory / "initial.lm")
     torch.manual_seed(1709)
     cpu_rng, cuda_rng = torch.get_rng_state(), torch.cuda.get_rng_state()
     summary = diagnose(
@@ -106,10 +106,10 @@ with Executor(Plan.load(directory / "plan.lmp")) as executor:
         raise AssertionError("input-loader failure was swallowed")
     torch.testing.assert_close(current, snapshot(executor), rtol=0, atol=0)
     populated_rng = rng_state(executor.device)
-    save_checkpoint(executor, directory / "populated.lmp")
+    save_checkpoint(executor, directory / "populated.lm")
     executor.run(args=[oracle["args"]]).result()
     updated = snapshot(executor)
-    load_checkpoint(executor, directory / "populated.lmp")
+    load_checkpoint(executor, directory / "populated.lm")
     restore_rng(populated_rng, executor.device)
     executor.run(args=[oracle["args"]]).result()
     torch.testing.assert_close(updated, snapshot(executor), rtol=0, atol=0)

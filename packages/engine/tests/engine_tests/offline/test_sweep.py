@@ -22,8 +22,8 @@ def test_sweep_keeps_each_plan_and_failure_across_archive_roundtrip(tmp_path):
         communication_info=communication(),
         search_options=options(),
     )
-    result.save(tmp_path / "sweep.lmp")
-    loaded = SweepResult.load(tmp_path / "sweep.lmp")
+    result.save(tmp_path / "sweep.lm")
+    loaded = SweepResult.load(tmp_path / "sweep.lm")
     assert loaded.to_dict() == result.to_dict()
     assert len(loaded.cases) == 6
     assert len(loaded.best_per_budget) == 2

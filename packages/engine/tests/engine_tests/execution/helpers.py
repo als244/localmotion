@@ -22,7 +22,7 @@ def save_plan(program, directory, *, profiles=None):
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(1e10, 1e10),
     )
-    plan.save(directory / "plan.lmp")
+    plan.save(directory / "plan.lm")
     return plan
 
 

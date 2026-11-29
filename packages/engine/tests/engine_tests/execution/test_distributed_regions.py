@@ -306,7 +306,7 @@ def test_dp_parameter_gradient_spill_before_accumulation(tmp_path, kind, lora):
     _verify(tmp_path, kind, "recompute", "regions", memory_policy="gradient_spill")
     paths = {
         path["mode"]: path
-        for path in gradient_spill_evidence(Plan.load(tmp_path / "plan.lmp"))
+        for path in gradient_spill_evidence(Plan.load(tmp_path / "plan.lm"))
     }
     for invocation in range(3):
         _check_collective_traces(tmp_path, invocation)

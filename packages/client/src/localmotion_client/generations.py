@@ -109,7 +109,7 @@ class GenerationHandle[Manifest: CheckpointManifest | WeightsManifest](ArtifactH
                 ranks.mkdir()
                 created_ranks = True
                 for row in manifest.ranks:
-                    target = ranks / f"rank-{row.rank:05d}.lmp"
+                    target = ranks / f"rank-{row.rank:05d}.lm"
                     with target.open("xb") as stream:
                         files.append(target)
                         self._service._transport.download(

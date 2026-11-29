@@ -58,7 +58,7 @@ def checkpoint(service, directory, destination, trained, *, lora):
     info = handle.manifest().result().info
     assert info.completed_updates == info.metadata["next_update"] == 3
     handle.download(destination).result()
-    with tarfile.open(destination / "ranks/rank-00000.lmp") as archive:
+    with tarfile.open(destination / "ranks/rank-00000.lm") as archive:
         manifest = json.load(archive.extractfile("manifest.json"))
         assert (manifest["frozen_state_id"] is not None) == lora
         assert ("embed.weight" in manifest["omitted_parameters"]) == lora

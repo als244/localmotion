@@ -38,7 +38,7 @@ from localmotion import (  # noqa: E402
 
 directory = Path(sys.argv[1])
 profiled = apply_profiles(
-    Program.load(directory / "program.lmp"), Profiles.load(directory / "profiles.lmp")
+    Program.load(directory / "program.lm"), Profiles.load(directory / "profiles.lm")
 )
 plan = plan_program(
     profiled,
@@ -50,8 +50,8 @@ plan = plan_program(
 )
 assert plan.memory_layout is not None
 assert not plan.simulation_only_reasons
-plan.save(directory / "plan.lmp")
-restored = Plan.load(directory / "plan.lmp")
+plan.save(directory / "plan.lm")
+restored = Plan.load(directory / "plan.lm")
 assert restored.memory_layout.digest == plan.memory_layout.digest
 assert restored._admission_facts.digest == plan._admission_facts.digest
 write_report(restored, directory / "report")

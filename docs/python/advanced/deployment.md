@@ -123,26 +123,26 @@ discover unrelated extension packages.
 
 ## Multi-node deployment with node daemons
 
-To span multiple machines (including heterogeneous GPUs or a CPU-only service
-host coordinating remote GPU servers), enable `node_authentication` on the
-`Server` over TLS and run one `NodeDaemon` on each participating compute host.
-Every machine in a multi-node run is driven uniformly through its `NodeDaemon`;
-if the service host also contributes GPUs, hide them from the service process
-(`CUDA_VISIBLE_DEVICES=""`) and run a local `NodeDaemon` alongside it.
+To span multiple compute machines (including heterogeneous GPUs or a CPU-only
+coordinating service driving remote compute nodes), start `Server` with
+`Allocation.controller()` and `node_authentication=NodeTokens(...)` over TLS,
+and run one `NodeDaemon` on each participating compute node (including the
+service host itself if it also contributes GPUs). Every machine in a multi-node
+run is driven uniformly through its `NodeDaemon`, while clients connect to the
+same `Server` endpoint using the same `ServiceClient` API.
 
-### 1. Start the service with node credentials and TLS
+### 1. Start the coordinating service with node credentials and TLS
 
 ```python
 import os, ssl
-from localmotion.orchestration.nodes.authentication import NodeAccess, NodeTokens
-from localmotion.server import Allocation, BearerTokens, Server
+from localmotion.server import Allocation, BearerTokens, NodeAccess, NodeTokens, Server
 
 tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 tls.load_cert_chain("/etc/localmotion/server.crt", "/etc/localmotion/server.key")
 
 server = Server(
     service_root="/local-ssd/localmotion/runs",
-    allocation=Allocation(pool="lab", environment={**os.environ, "CUDA_VISIBLE_DEVICES": ""}),
+    allocation=Allocation.controller(),
     authentication=BearerTokens({os.environ["LOCALMOTION_TOKEN"]: "owner"}),
     node_authentication=NodeTokens({
         os.environ["NODE_A_TOKEN"]: NodeAccess("node-a", "lab"),
@@ -155,16 +155,16 @@ server.serve(host="0.0.0.0", port=8443, tls=tls)
 Each node credential is distinct from client credentials and authorizes only
 its assigned `(node_id, pool)`.
 
-### 2. Start one `NodeDaemon` per compute machine
+### 2. Start one `NodeDaemon` per compute node
 
-On each GPU host, start `NodeDaemon` with the service HTTPS URL, its node
-credential, an optional local `checkpoint_root` (for fast host-local shard
+On each GPU compute node, start `NodeDaemon` with the service HTTPS URL, its
+node credential, an optional local `checkpoint_root` (for fast host-local shard
 caching without requiring a shared filesystem), and `worker_address` set to the
 IP/interface reachable by peer workers for direct NCCL/Gloo collectives:
 
 ```python
 import os, ssl
-from localmotion.orchestration.nodes.daemon import NodeDaemon
+from localmotion.server import NodeDaemon
 
 tls = ssl.create_default_context(cafile="/etc/localmotion/ca.crt")
 daemon = NodeDaemon(

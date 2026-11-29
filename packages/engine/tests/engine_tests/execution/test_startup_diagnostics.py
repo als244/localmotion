@@ -148,15 +148,15 @@ def test_saved_startup_diagnostics_preserve_state_and_rng(tmp_path, stochastic):
         example_args=args,
         partition="whole",
     )
-    program.save(tmp_path / "program.lmp")
-    program = Program.load(tmp_path / "program.lmp")
+    program.save(tmp_path / "program.lm")
+    program = Program.load(tmp_path / "program.lm")
     assert program.bindings["optimizer_zero_lr_preserves_state"]
     profile = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
     plan_program(
         apply_profiles(program, profile),
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(1e10, 1e10),
-    ).save(tmp_path / "plan.lmp")
+    ).save(tmp_path / "plan.lm")
     child = subprocess.run(
         [
             sys.executable,

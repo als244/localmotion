@@ -793,11 +793,47 @@ class DaemonAssignments:
 
 
 class NodeDaemon:
-    """One operator-supplied machine/step; discovery never uses SSH host lists.
+    """Compute-node daemon that registers one machine with a coordinating `Server`.
 
-    Construction is resource-free. ``serve`` holds node/device ownership locks,
-    probes local assignment and joins the configured service. ``close`` fences
-    new work and stops local children. Failed cleanup keeps ownership retryable.
+    Construction acquires no resources. `serve` acquires local node and device
+    ownership locks, probes assigned GPUs and host memory, reconciles any
+    journaled prior incarnation, and maintains an authenticated outbound
+    membership with the service. `close` fences new work and stops local
+    children.
+
+    Parameters
+    ----------
+    service_url : str
+        Origin URL of the coordinating `Server` (HTTPS for remote nodes;
+        loopback HTTP is accepted on the same host).
+    node_id : str
+        Stable node identity authorized by the service's `NodeTokens`.
+    work_root : str or path
+        Private directory for the membership journal, phase scratch, and
+        worker staging on this node.
+    token : str, optional
+        Node bearer credential. Defaults to ``LOCALMOTION_NODE_TOKEN`` in
+        ``environment``.
+    pool : str, default "default"
+        Compute pool name authorized for this node.
+    workload_packages : sequence of str, default ("localmotion-workloads",)
+        Installed component packages enabled on this compute node.
+    worker_address : str, optional
+        IP address or hostname peer workers use to establish direct NCCL/Gloo
+        collectives with this node. Required on rank 0 for multi-node runs.
+    environment : mapping of str to str, optional
+        Environment inherited by local probes, phases, and workers (for
+        example ``NCCL_SOCKET_IFNAME`` and ``GLOO_SOCKET_IFNAME``). Defaults
+        to ``os.environ`` without service/node tokens.
+    ssl_context : ssl.SSLContext, optional
+        Client TLS context verifying the service's certificate and hostname.
+    host_bytes : int, default 256 MiB
+        Host memory allowance reserved for the daemon process itself.
+    model_root : str or path, optional
+        Optional local directory of read-only pretrained checkpoints.
+    checkpoint_root : str or path, optional
+        Optional local directory caching verified checkpoint shards by
+        SHA-256 for fast local restore without a shared filesystem.
     """
 
     def __init__(
@@ -870,6 +906,7 @@ class NodeDaemon:
             os.close(directory)
 
     def serve(self) -> None:
+        """Register this compute node and serve commands until closed."""
         if self._served or self.closed:
             raise RuntimeError("node daemon can only serve once")
         self._served = True
@@ -937,6 +974,7 @@ class NodeDaemon:
             self.close()
 
     def close(self) -> None:
+        """Stop local assignments, release ownership locks, and end membership."""
         self._membership.stop.set()
         if self._assignments is not None:
             self._assignments.close()

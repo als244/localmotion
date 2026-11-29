@@ -274,8 +274,8 @@ setup["prepare"] = replace(setup["prepare"], reuse=prepared.reuse)
 config = service.describe_training(**setup).result().config
 inputs = PlanningInputs.load("measured-inputs.zip")
 proposal = inputs.plan(config=config)
-reference = proposal.write("local-plans.lmp")
-uploaded = service.artifacts.upload("local-plans.lmp", reference=reference).result()
+reference = proposal.write("local-plans.lm")
+uploaded = service.artifacts.upload("local-plans.lm", reference=reference).result()
 training = service.create_training_client(config=config, plans=uploaded).result()
 ```
 

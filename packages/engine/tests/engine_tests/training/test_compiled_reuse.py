@@ -81,8 +81,8 @@ def test_shared_binaries_restore_strict_profile_agreement_and_keep_rank_metadata
         assert shared.bindings[name] == local.bindings[name]
         assert shared.bindings[name] != canonical.bindings[name]
     assert shared.tasks == local.tasks and shared.objects == local.objects
-    shared.save(tmp_path / "rank1.lmp")
-    restored = Program.load(tmp_path / "rank1.lmp")
+    shared.save(tmp_path / "rank1.lm")
+    restored = Program.load(tmp_path / "rank1.lm")
     combine(canonical, restored)
     assert restored.executables == canonical.executables
     assert reuse_compiled_tasks(restored, canonical) is restored
@@ -189,8 +189,8 @@ def test_build_shares_frozen_binaries_and_refreshes_local_allocation_evidence(
     monkeypatch, tmp_path, resume
 ):
     canonical, local = fixture(256), fixture(128, rank=1)
-    canonical.save(tmp_path / "programs" / "rank0.lmp")
-    local_path = tmp_path / "programs" / "rank1.lmp"
+    canonical.save(tmp_path / "programs" / "rank0.lm")
+    local_path = tmp_path / "programs" / "rank1.lm"
     if resume:
         local.save(local_path)
     group = SimpleNamespace(

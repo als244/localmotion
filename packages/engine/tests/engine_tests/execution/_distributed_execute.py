@@ -29,8 +29,8 @@ resume = len(sys.argv) > 2 and sys.argv[2] == "resume"
 fixture = torch.load(directory / "oracle.pt", weights_only=True)
 initialize_chunk_bytes, export_chunk_bytes = fixture.get("io_chunk_bytes", (40, 28))
 assert initialize_chunk_bytes > 0 and export_chunk_bytes > 0
-plan = Plan.load(directory / "plan.lmp")
-evaluation = directory / "evaluation-plan.lmp"
+plan = Plan.load(directory / "plan.lm")
+evaluation = directory / "evaluation-plan.lm"
 plans = {"evaluation": Plan.load(evaluation)} if evaluation.exists() else None
 dist.init_process_group("gloo", timeout=timedelta(seconds=90))
 logical = 1 - dist.get_rank()
@@ -68,7 +68,7 @@ try:
         spill=spill_pool(plan.memory_budgets.spill_bytes),
         reject_overbudget=True,
     )
-    checkpoint = directory / f"checkpoint-rank-{logical}.lmp"
+    checkpoint = directory / f"checkpoint-rank-{logical}.lm"
     if resume:
         assert load_checkpoint(
             executor, checkpoint, chunk_bytes=export_chunk_bytes

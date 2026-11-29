@@ -11,9 +11,14 @@ collective communication, and asynchronous GPU ↔ spill data movement**.
 Core objects at a glance
 ------------------------
 
-Most users train through the lightweight **Client** (which talks to a GPU
-server locally, over SSH, or over HTTPS). Advanced users and researchers can
-also call the **Engine** phase APIs directly with ``import localmotion``.
+Most users train through the lightweight **Client** (``localmotion_client``),
+which connects to a coordinating **Service** (`~localmotion.server.Server`)
+locally, over SSH, or over HTTPS. On a single machine the service drives local
+GPUs directly; across multiple (including heterogeneous) machines, a
+`~localmotion.server.NodeDaemon` on each compute node registers outbound with
+the service while workers run direct GPU collectives. Advanced users and
+researchers can also call the **Engine** phase APIs directly with
+``import localmotion``.
 
 Service client (``localmotion_client``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -57,7 +62,7 @@ Direct engine (``localmotion``)
    * - `~localmotion.Plan`
      - Verified schedule, residency choices, and physical memory layout within `~localmotion.MemoryBudgets` (`~localmotion.plan_program` / `~localmotion.sweep_programs`).
    * - `~localmotion.Executor`, `~localmotion.ExecutionResult`
-     - Executes a saved ``.lmp`` Plan in a fresh GPU worker process with bounded execution and spill pools, returning losses, outputs, and optional diagnostics.
+     - Executes a saved ``.lm`` Plan in a fresh GPU worker process with bounded execution and spill pools, returning losses, outputs, and optional diagnostics.
 
 .. toctree::
    :maxdepth: 2

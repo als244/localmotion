@@ -22,7 +22,7 @@ from localmotion.ir import AliasGroupSpec, TransferPhase, TransferSpec
 def saved(tmp_path, states, *, weights="master", frozen_state_id=None):
     result = []
     for state in states:
-        path = tmp_path / f"source-{state.logical_rank}.lmp"
+        path = tmp_path / f"source-{state.logical_rank}.lm"
         with path.open("wb") as stream:
             write_weights(
                 HostRank(state, initialize=True),
@@ -211,7 +211,7 @@ def test_model_incompatibility_fails_before_any_source_or_staging_opens(
     with (
         pytest.raises(ValueError, match=match),
         convert_weights(
-            [(family(1, 0)[0], tmp_path / "absent.lmp")],
+            [(family(1, 0)[0], tmp_path / "absent.lm")],
             targets,
             tmp_path,
             scratch_bytes=128,
@@ -278,7 +278,7 @@ def test_omitted_base_cannot_change_when_target_training_selection_changes(tmp_p
     with (
         pytest.raises(ValueError, match="omitted frozen-base inventory"),
         convert_weights(
-            [(family(1, 0, frozen=True)[0], tmp_path / "absent.lmp")],
+            [(family(1, 0, frozen=True)[0], tmp_path / "absent.lm")],
             targets,
             tmp_path,
             scratch_bytes=128,
@@ -332,8 +332,8 @@ def test_failures_never_publish_or_leave_unowned_staging(tmp_path, fault):
             raise RuntimeError("publisher failed")
         pytest.fail("invalid weights were published")
     assert sorted(path.name for path in tmp_path.iterdir()) == [
-        "source-0.lmp",
-        "source-1.lmp",
+        "source-0.lm",
+        "source-1.lm",
     ]
 
 
@@ -447,7 +447,7 @@ def test_flat_shards_empty_owners_and_replicas_follow_declared_groups(
             value.copy_(
                 whole[chunk.region_offset : chunk.region_offset + value.numel()]
             )
-        path = tmp_path / f"rank-{state.logical_rank}.lmp"
+        path = tmp_path / f"rank-{state.logical_rank}.lm"
         with path.open("wb") as stream:
             write_weights(worker, stream, chunk_bytes=17, weights=weights)
         sources.append((state, path))

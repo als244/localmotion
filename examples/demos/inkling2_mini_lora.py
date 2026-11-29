@@ -73,7 +73,7 @@ def main():
             training.plans.report().result().download(
                 options.output / "plan.html"
             ).result()
-            training.plans.download(options.output / "plans.lmp").result()
+            training.plans.download(options.output / "plans.lm").result()
             (options.output / "training-config.json").write_text(
                 json.dumps(training.get_config().to_dict(), indent=2) + "\n"
             )

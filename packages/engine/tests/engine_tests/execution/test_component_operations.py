@@ -157,7 +157,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
     )
     family = bundle.recheck(registry)
     for key, template in inventory.templates.items():
-        program = Program.load(tmp_path / "programs" / f"{key}.lmp")
+        program = Program.load(tmp_path / "programs" / f"{key}.lm")
         assert program.bindings["operation_mode"] == template.binding.contract.key.mode
         saved = program.bindings["training_operation"]
         assert saved["objective"]["source"] == objective.source.to_dict()
@@ -180,7 +180,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
                 == "fixture/shape-fixed-scale@1"
                 for task in proof["tasks"].values()
             )
-        profiled = ProfiledProgram.load(tmp_path / "profiled" / f"{key}.lmp")
+        profiled = ProfiledProgram.load(tmp_path / "profiled" / f"{key}.lm")
         assert profiled.profiles.metadata["preparation_template"] == key
         assert (
             profiled.profiles.metadata["profiling_scenario"]
@@ -235,7 +235,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
                 sys.executable,
                 "-m",
                 "engine_tests.training._bundle_checks",
-                str(tmp_path / "training.lmp"),
+                str(tmp_path / "training.lm"),
             ],
             env={**os.environ, "PYTHONHASHSEED": seed},
             capture_output=True,
@@ -262,11 +262,11 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
         ("evaluation", evaluation.main),
         ("optim", backward.optimizer),
     ):
-        family.plans[0][identity].save(tmp_path / f"{name}.lmp")
+        family.plans[0][identity].save(tmp_path / f"{name}.lm")
         used.add(identity)
     extra = sorted(family.plans[0].keys() - used)
     for identity in extra:
-        family.plans[0][identity].save(tmp_path / f"{identity}.lmp")
+        family.plans[0][identity].save(tmp_path / f"{identity}.lm")
     (tmp_path / "extra-plans.json").write_text(json.dumps(extra))
 
     reference = resolved.create()

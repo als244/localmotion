@@ -13,7 +13,7 @@ import torch
 from localmotion import Executor, Plan
 from localmotion.status import Status
 
-plan = Plan.load(Path(sys.argv[1]) / "plan.lmp")
+plan = Plan.load(Path(sys.argv[1]) / "plan.lm")
 executor = Executor(plan)
 executor.initialize(lambda request, chunk: chunk.zero_())
 held = []

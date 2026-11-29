@@ -104,7 +104,7 @@ def test_shared_evaluation_and_checkpoint_in_cold_workers(tmp_path):
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )
-        plans[name].save(tmp_path / f"{name}.lmp")
+        plans[name].save(tmp_path / f"{name}.lm")
     shared = shared_memory(plans["training"], {"evaluation": plans["evaluation"]})
     assert any(a != b for a, b in shared.aliases["evaluation"].items())
     assert shared.fixed_slice_bytes == max(

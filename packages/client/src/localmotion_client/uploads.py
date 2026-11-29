@@ -181,14 +181,14 @@ def _checkpoint(
             if not stat.S_ISDIR(ranks.lstat().st_mode):
                 raise ValueError("checkpoint ranks require a real directory")
             for row in manifest.ranks:
-                target = ranks / f"rank-{row.rank:05d}.lmp"
+                target = ranks / f"rank-{row.rank:05d}.lm"
                 with _source(target) as source:
                     if os.fstat(source.fileno()).st_size != row.archive.size_bytes:
                         raise ValueError(
                             "checkpoint rank size differs from its reference"
                         )
             for row in manifest.ranks:
-                _file(service, ranks / f"rank-{row.rank:05d}.lmp", row.archive)
+                _file(service, ranks / f"rank-{row.rank:05d}.lm", row.archive)
             _unchanged(manifest_path, stream, original)
             # Register the manifest last, after all exact rank references exist.
             return _file(service, manifest_path, expected)

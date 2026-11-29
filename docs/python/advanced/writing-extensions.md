@@ -202,11 +202,12 @@ server = Server(
 server.serve(host="127.0.0.1", port=8000)
 ```
 
-Set the same `LOCALMOTION_TOKEN` on the server and client. Start
-[`server.py`](../../../examples/extensions/custom_training/server.py) inside your
-GPU server. Adding `"localmotion-workloads"` to `workload_packages` enables the
-optional model catalog and its MLOps AdamW optimizer. This example needs
-neither.
+Set the same `LOCALMOTION_TOKEN` on the service and client. Start
+[`server.py`](../../../examples/extensions/custom_training/server.py) on your
+compute node (and install the extension package on every registered `NodeDaemon`
+host in a multi-node deployment). Adding `"localmotion-workloads"` to
+`workload_packages` enables the optional model catalog and its MLOps AdamW
+optimizer. This example needs neither.
 
 ## 7. Select the components and train
 

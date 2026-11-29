@@ -38,8 +38,8 @@ def program():
 
 def test_owned_views_follow_logical_group_order_after_worker_reassignment(tmp_path):
     source = program()
-    source.save(tmp_path / "program.lmp")
-    source = Program.load(tmp_path / "program.lmp")
+    source.save(tmp_path / "program.lm")
+    source = Program.load(tmp_path / "program.lm")
     assignment = RankAssignment.resolve(4, {0: 2, 1: 1, 2: 0, 3: 3})
     offsets = [
         owned_view_offsets(source, logical)["owned"]

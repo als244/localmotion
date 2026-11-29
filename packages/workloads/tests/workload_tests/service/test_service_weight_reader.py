@@ -21,7 +21,7 @@ def test_real_archives_restore_model_shards_ties_and_frozen_base(
 ):
     (tmp_path / "ranks").mkdir()
     for state in family(ranks, dim, master=master, frozen=frozen):
-        with (tmp_path / f"ranks/rank-{state.logical_rank:05}.lmp").open("wb") as sink:
+        with (tmp_path / f"ranks/rank-{state.logical_rank:05}.lm").open("wb") as sink:
             write_weights(
                 HostRank(state, initialize=True),
                 sink,
@@ -83,21 +83,21 @@ def test_flat_storage_shards_keep_strides_offsets_and_check_replica_equality(tmp
         region_offset=0,
         region_elements=4,
     )
-    archive(ranks / "rank-00000.lmp", view, [-99, 1, 2, 3])
+    archive(ranks / "rank-00000.lm", view, [-99, 1, 2, 3])
     other = {**view, "region_offset": 4, "region_elements": 3}
-    archive(ranks / "rank-00001.lmp", other, [4, 5, 6])
+    archive(ranks / "rank-00001.lm", other, [4, 5, 6])
     expected = {"weight": [[1, 4], [2, 5], [3, 6]]}
     np.testing.assert_array_equal(
         read_weights(tmp_path, ["weight"], expected)["weight"], expected["weight"]
     )
-    archive(ranks / "rank-00002.lmp", deepcopy(other), [4, 5, 6])
+    archive(ranks / "rank-00002.lm", deepcopy(other), [4, 5, 6])
     np.testing.assert_array_equal(
         read_weights(tmp_path, ["weight"], expected)["weight"], expected["weight"]
     )
-    archive(ranks / "rank-00002.lmp", other, [4, 5, 7])
+    archive(ranks / "rank-00002.lm", other, [4, 5, 7])
     with pytest.raises(AssertionError):
         read_weights(tmp_path, ["weight"], expected)
-    (ranks / "rank-00002.lmp").unlink()
-    (ranks / "rank-00001.lmp").unlink()
+    (ranks / "rank-00002.lm").unlink()
+    (ranks / "rank-00001.lm").unlink()
     with pytest.raises(AssertionError, match="incomplete logical weights"):
         read_weights(tmp_path, ["weight"], expected)

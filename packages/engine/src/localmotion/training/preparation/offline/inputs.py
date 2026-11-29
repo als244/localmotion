@@ -106,7 +106,7 @@ class PlanningInputs:
                 name = manifest["captures"][key]["files"][stage]
                 expected = manifest["files"][name]
                 if (
-                    name != f"{stage}/{key}.lmp"
+                    name != f"{stage}/{key}.lm"
                     or expected["size_bytes"] != files[name].file_size
                 ):
                     raise ValueError("measurement file differs from its capture")

@@ -70,6 +70,6 @@ def preparation_files(
             total += 4096 + (path.stat().st_size if path.is_file() else 0)
             if total > max_disk_bytes:
                 raise ValueError("preparation exceeds its configured disk envelope")
-            if path.is_file() and path.suffix == ".lmp":
+            if path.is_file() and path.suffix == ".lm":
                 files.append(path)
     return tuple(sorted(files))

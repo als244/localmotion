@@ -587,7 +587,7 @@ def build(path, kind):
     assert program.bindings.get("num_examples") == 2
     if options["checkpoint_cuts"]:
         assert all(len(stages) > 2 for stages in program.bindings["training_templates"])
-    program.save(path / "program.lmp")
+    program.save(path / "program.lm")
     torch.save(fixture, path / "oracle.pt")
     (path / "regions-built.json").write_text(
         json.dumps(

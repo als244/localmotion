@@ -46,8 +46,8 @@ def _measurements(root: str, key: str) -> tuple[ProfiledProgram, CommunicationIn
     # reuse it; large Program trees never cross the multiprocessing pipe.
     directory = Path(root)
     return (
-        ProfiledProgram.load(directory / "calibrated" / f"{key}.lmp"),
-        CommunicationInfo.load(directory / "communication" / f"{key}.lmp"),
+        ProfiledProgram.load(directory / "calibrated" / f"{key}.lm"),
+        CommunicationInfo.load(directory / "communication" / f"{key}.lm"),
     )
 
 
@@ -103,7 +103,7 @@ def _search(
             Path(root)
             / "searched"
             / request.use.template
-            / f"{request.id}_{budgets.execution_bytes}_{budgets.spill_bytes}.lmp"
+            / f"{request.id}_{budgets.execution_bytes}_{budgets.spill_bytes}.lm"
         )
         plan.save(path)
         return {"path": str(path)}
@@ -131,7 +131,7 @@ def parallel_search(
     }
     if sources is None:
         sources = {
-            key: ProfiledProgram.load(root / "calibrated" / f"{key}.lmp")
+            key: ProfiledProgram.load(root / "calibrated" / f"{key}.lm")
             for key in inventory.templates
         }
     reservations = spill_reservations(
@@ -145,7 +145,7 @@ def parallel_search(
     )
     if communication is None:
         communication = {
-            key: CommunicationInfo.load(root / "communication" / f"{key}.lmp")
+            key: CommunicationInfo.load(root / "communication" / f"{key}.lm")
             for key in inventory.templates
         }
     return search_requests(
