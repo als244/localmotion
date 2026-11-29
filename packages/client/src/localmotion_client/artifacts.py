@@ -12,6 +12,8 @@ from .protocol.requests import ArtifactRef
 if TYPE_CHECKING:
     from .service import ServiceClient
 
+__all__ = ["ArtifactHandle", "ArtifactRef", "ArtifactTransfers"]
+
 
 @dataclass(frozen=True)
 class ArtifactHandle:

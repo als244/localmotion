@@ -17,21 +17,21 @@ Server and deployment
 Authentication
 --------------
 
-.. autoclass:: localmotion.server.authentication.BearerTokens
+.. autoclass:: localmotion.server.BearerTokens
 
-.. autoclass:: localmotion.orchestration.nodes.authentication.NodeTokens
+.. autoclass:: localmotion.server.NodeTokens
 
-.. autoclass:: localmotion.orchestration.nodes.authentication.NodeAccess
+.. autoclass:: localmotion.server.NodeAccess
 
 Limits and worker records
 -------------------------
 
-.. autoclass:: localmotion.server.startup.configuration.LocalCreationLimits
+.. autoclass:: localmotion.server.LocalCreationLimits
 
-.. autoclass:: localmotion.orchestration.capture.files.CollectorLimits
+.. autoclass:: localmotion.server.CollectorLimits
 
-.. autoclass:: localmotion.training.worker.resources.WorkerHost
+.. autoclass:: localmotion.server.WorkerHost
 
-.. autoclass:: localmotion.training.worker.protocol.WorkerStartup
+.. autoclass:: localmotion.server.WorkerStartup
 
-.. autoclass:: localmotion.training.worker.protocol.WorkerScope
+.. autoclass:: localmotion.server.WorkerScope

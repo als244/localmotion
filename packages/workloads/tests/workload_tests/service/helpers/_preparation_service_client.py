@@ -17,18 +17,20 @@ import numpy as np
 from localmotion_client import (
     SSH,
     BatchConfig,
-    BuildCandidates,
     Memory,
     Model,
     Objective,
     Optimizer,
-    PlanningOptions,
     Preparation,
-    ProfilingOptions,
     ServiceClient,
     Weights,
 )
 from localmotion_client.buffers import BufferBudget
+from localmotion_client.preparation import (
+    BuildCandidates,
+    PlanningOptions,
+    ProfilingConfig,
+)
 from localmotion_client.protocol.requests import ArtifactRef
 
 
@@ -165,7 +167,7 @@ def main():
             prepare=Preparation(
                 candidates=BuildCandidates(microbatch_sizes=[4, 8]),
                 planning=PlanningOptions(microbatch_counts=[1, 2]),
-                profiling=ProfilingOptions(
+                profiling=ProfilingConfig(
                     conditioning_seconds=0.001, measurement_seconds=0.002
                 ),
             ),

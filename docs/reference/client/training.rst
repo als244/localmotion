@@ -40,7 +40,7 @@ Futures and request queries
 
 Every remote call returns a future; call ``.result()`` to wait for completion.
 
-.. autoclass:: localmotion_client.creation.TrainingFuture
+.. autoclass:: localmotion_client._async.RunFuture
 
 .. autoclass:: localmotion_client.results.OperationFuture
 

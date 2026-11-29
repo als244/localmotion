@@ -10,7 +10,7 @@ import pytest
 import torch
 
 from localmotion.artifacts.tensors import public_tensor_geometry
-from localmotion.execution.results import TrainingResult
+from localmotion.execution.results import ExecutionResult
 from localmotion.training.worker.output_frame import WorkerOutputFrame
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.components import OutputSet, TensorOutput
@@ -83,7 +83,7 @@ def result(*, forward=False, dtype=torch.float32, count=2):
     return (
         groups
         if forward
-        else TrainingResult(
+        else ExecutionResult(
             tuple(loss for loss, _ in groups), tuple(values for _, values in groups)
         )
     )

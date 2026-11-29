@@ -29,14 +29,13 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.phases import job
 from localmotion.training.preparation.setup import resolve_training
 from localmotion.training.worker.initialization import prepare_initialization
-from localmotion_client import (
-    BuildCandidates,
-    Memory,
-    PlanningOptions,
-    Preparation,
-    ProfilingOptions,
-)
+from localmotion_client import Memory, Preparation
 from localmotion_client.buffers import BufferBudget
+from localmotion_client.preparation import (
+    BuildCandidates,
+    PlanningOptions,
+    ProfilingConfig,
+)
 from localmotion_client.protocol.operations import OperationKey
 
 
@@ -140,7 +139,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
         prepare=Preparation(
             candidates=BuildCandidates(microbatch_sizes=[2, 4]),
             planning=PlanningOptions(microbatch_counts=[1, 2]),
-            profiling=ProfilingOptions(
+            profiling=ProfilingConfig(
                 conditioning_seconds=0.001, measurement_seconds=0.002
             ),
         ),

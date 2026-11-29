@@ -55,7 +55,7 @@ def test_invalid_build_candidates_fail_on_the_client(field, values):
 
 
 def test_per_microbatch_sequence_capacity_survives_portable_roundtrip():
-    from localmotion_client import BuildCandidates
+    from localmotion_client.preparation import BuildCandidates
     from localmotion_client.text import build_candidates
 
     candidates = build_candidates(

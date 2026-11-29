@@ -15,7 +15,8 @@ from localmotion.training.preparation.capture.build import build_template
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BuildCandidates, Optimizer, PlanningOptions, Preparation
+from localmotion_client import Optimizer, Preparation
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_workloads.components import adamw
 
 

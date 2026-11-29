@@ -118,7 +118,7 @@ class TrainingClient:
     """A handle to one training run, for submitting operations and reading results.
 
     `ServiceClient.create_training_client` and
-    `ServiceClient.get_training_client` return it, through a `TrainingFuture`.
+    `ServiceClient.get_training_client` return it, through a `RunFuture`.
     Each operation call copies its batch and controls, checks the batch
     locally against the prepared layouts, and returns an `OperationFuture`
     before uploading. The service runs a handle's operations in submission

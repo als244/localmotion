@@ -6,7 +6,7 @@ from types import MappingProxyType
 from typing import Literal
 
 from .._records import Record, Value, integer, mapping, record, text
-from ..config.preparation import BuildCase, PlanningOptions, ProfilingOptions
+from ..config.preparation import BuildCase, PlanningOptions, ProfilingConfig
 from .components import ComponentSource
 
 PREPARATION_MEDIA_TYPE = "application/vnd.localmotion.operator_preparation+zip"
@@ -27,7 +27,7 @@ class ResolvedPreparation(Record):
     cases : sequence of BuildCase
         Every build case, each with its ``partition``, ``chunking`` and
         ``graph_pair_policy`` chosen.
-    profiling : ProfilingOptions
+    profiling : ProfilingConfig
         Profiling settings.
     planning : PlanningOptions
         Planning settings, with ``microbatch_counts``, ``search`` and
@@ -47,7 +47,7 @@ class ResolvedPreparation(Record):
     preset: str
     source: ComponentSource
     cases: Sequence[BuildCase]
-    profiling: ProfilingOptions
+    profiling: ProfilingConfig
     planning: PlanningOptions
     origins: Mapping[str, Literal["explicit", "preset", "engine_default"]]
     reuse: Mapping[str, Value] = field(default_factory=dict)
@@ -58,7 +58,7 @@ class ResolvedPreparation(Record):
         integer(self.external_headroom_bytes, "external_headroom_bytes")
         for name, kind in (
             ("source", ComponentSource),
-            ("profiling", ProfilingOptions),
+            ("profiling", ProfilingConfig),
             ("planning", PlanningOptions),
         ):
             object.__setattr__(self, name, record(kind, getattr(self, name), name))

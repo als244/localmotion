@@ -17,20 +17,22 @@ import numpy as np
 from localmotion_client import (
     SSH,
     BatchConfig,
-    BuildCandidates,
-    BuildOptions,
     Datum,
     Memory,
     Model,
     Objective,
     Optimizer,
-    PlanningOptions,
     Preparation,
-    ProfilingOptions,
     ServiceClient,
     Weights,
 )
 from localmotion_client.buffers import BufferBudget
+from localmotion_client.preparation import (
+    BuildCandidates,
+    BuildOptions,
+    PlanningOptions,
+    ProfilingConfig,
+)
 from localmotion_client.protocol.payload_io import read_payload
 
 
@@ -275,7 +277,7 @@ def training_settings(options):
             planning=PlanningOptions(
                 microbatch_counts=options.get("microbatch_counts", [1, 2])
             ),
-            profiling=ProfilingOptions(
+            profiling=ProfilingConfig(
                 conditioning_seconds=0.001, measurement_seconds=0.002
             ),
         ),

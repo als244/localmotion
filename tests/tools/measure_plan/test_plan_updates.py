@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from localmotion.execution import TrainingResult
+from localmotion.execution import ExecutionResult
 from tools.measure_plan.api import _traced_inputs
 from tools.measure_plan.updates import updates
 
@@ -22,7 +22,7 @@ def test_controls_and_owned_observations_survive_executor_release():
         invoked.append(inputs)
         value.fill_(len(invoked))
         return SimpleNamespace(
-            result=lambda: TrainingResult((value,), ({"metric": value},)),
+            result=lambda: ExecutionResult((value,), ({"metric": value},)),
             diagnostics=diagnostics,
         )
 

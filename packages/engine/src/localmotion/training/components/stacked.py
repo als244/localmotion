@@ -8,10 +8,11 @@ from importlib.resources import files
 from math import ceil, floor
 from pathlib import Path
 
-from localmotion_client import BuildCandidates, BuildCase, PlanningOptions, Preparation
+from localmotion_client import Preparation
 from localmotion_client.inputs.coverage_bounds import input_bounds
 from localmotion_client.inputs.shapes import BufferShape
 from localmotion_client.inputs.validation import Path as FieldPath
+from localmotion_client.preparation import BuildCandidates, BuildCase, PlanningOptions
 from localmotion_client.protocol.components import ComponentSource
 
 from .preparation import (

@@ -63,7 +63,8 @@ The service uses physical GPU 3 as its one visible device. From the laptop:
 ```python
 import json
 from pathlib import Path
-from localmotion_client import SSH, ResolvedTraining, ServiceClient
+from localmotion_client import SSH, ServiceClient
+from localmotion_client.preparation import ResolvedTraining
 
 service = ServiceClient(ssh=SSH("target-host", 8000))
 config = ResolvedTraining.from_dict(json.loads(Path("training-config.json").read_text()))

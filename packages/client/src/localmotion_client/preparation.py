@@ -7,11 +7,20 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from ._async import CallFuture
+from ._async import CallFuture, RunFuture
 from ._progress import ProgressDisplay
 from ._records import Value, mapping, record
 from .artifacts import ArtifactHandle
-from .config import Resources
+from .config import (
+    BuildCandidates,
+    BuildCase,
+    BuildOptions,
+    PlanningOptions,
+    Policy,
+    Preparation,
+    ProfilingConfig,
+    Resources,
+)
 from .creation import CreationError, _automatic, _info
 from .plans import PlansHandle
 from .protocol.creation import TrainingCreation
@@ -24,12 +33,25 @@ from .protocol.training import ResolvedTraining
 if TYPE_CHECKING:
     from .service import ServiceClient
 
+__all__ = [
+    "BuildCandidates",
+    "BuildCase",
+    "BuildOptions",
+    "PlanningOptions",
+    "Policy",
+    "Preparation",
+    "PreparationHandle",
+    "ProfilingConfig",
+    "ResolvedTraining",
+    "RunFuture",
+]
+
 
 @dataclass(frozen=True)
 class PreparationHandle:
     """A completed measurement job and its measured cases.
 
-    The value of the `PreparationFuture` that `ServiceClient.prepare_training`
+    The value of the `RunFuture` that `ServiceClient.prepare_training`
     and `ServiceClient.get_preparation` return.
 
     Attributes
@@ -82,47 +104,6 @@ class PreparationHandle:
         )
 
 
-class _JobFuture[T](CallFuture[T]):
-    def __init__(self, session_id: str, run_id: str) -> None:
-        super().__init__()
-        self.session_id, self.run_id = session_id, run_id
-
-
-class PreparationFuture(_JobFuture[PreparationHandle]):
-    """`CallFuture` of a `PreparationHandle` for a measurement job.
-
-    `ServiceClient.prepare_training` and `ServiceClient.get_preparation`
-    return it. ``result()`` blocks until measurement finishes and returns the
-    handle. A wait that times out raises `TimeoutError` and leaves the job
-    running.
-
-    Attributes
-    ----------
-    session_id : str
-        The session the job belongs to.
-    run_id : str
-        The job's run ID, known at once. Pass it to
-        `ServiceClient.get_preparation` to rejoin the job.
-    """
-
-
-class PlanningFuture(_JobFuture[PlansHandle]):
-    """`CallFuture` of a `PlansHandle` for a planning job.
-
-    `ServiceClient.plan_training` and `ServiceClient.get_planning` return it.
-    ``result()`` blocks until planning finishes and returns the Plans. A wait
-    that times out raises `TimeoutError` and leaves the job running.
-
-    Attributes
-    ----------
-    session_id : str
-        The session the job belongs to.
-    run_id : str
-        The job's run ID, known at once. Pass it to
-        `ServiceClient.get_planning` to rejoin the job.
-    """
-
-
 def _completed(
     service: ServiceClient, run_id: str, kind: RunKind, display: ProgressDisplay
 ) -> RunInfo:
@@ -149,7 +130,7 @@ def _completed(
 def _submit[T](
     service: ServiceClient,
     *,
-    future: _JobFuture[T],
+    future: RunFuture[T],
     result: Callable[[RunInfo], T],
     kind: RunKind,
     config: ResolvedTraining | None,
@@ -159,7 +140,7 @@ def _submit[T](
     progress: bool,
     resources: Resources | None,
     setup: dict[str, Any],
-) -> _JobFuture[T]:
+) -> RunFuture[T]:
     display = ProgressDisplay(progress)
     settings = service._setup(config, setup)
     frozen_labels = organization(name, {} if labels is None else labels)
@@ -208,8 +189,8 @@ def prepare_training(
     progress: bool = False,
     resources: Resources | None = None,
     **setup: Any,
-) -> PreparationFuture:
-    future = PreparationFuture(service.session_id, uuid4().hex)
+) -> RunFuture[PreparationHandle]:
+    future: RunFuture[PreparationHandle] = RunFuture(service.session_id, uuid4().hex)
     _submit(
         service,
         future=future,
@@ -241,9 +222,9 @@ def plan_training(
     progress: bool = False,
     resources: Resources | None = None,
     **setup: Any,
-) -> PlanningFuture:
+) -> RunFuture[PlansHandle]:
     """Build/profile/plan without loading training state or persistent workers."""
-    future = PlanningFuture(service.session_id, uuid4().hex)
+    future: RunFuture[PlansHandle] = RunFuture(service.session_id, uuid4().hex)
     _submit(
         service,
         future=future,
@@ -262,11 +243,11 @@ def plan_training(
 
 def get_preparation(
     service: ServiceClient, run_id: str, *, progress: bool = False
-) -> PreparationFuture:
+) -> RunFuture[PreparationHandle]:
     """Reattach read-only after disconnect, without recreating or replaying a job."""
     identifier(run_id, "preparation run ID")
     display = ProgressDisplay(progress)
-    future = PreparationFuture(service.session_id, run_id)
+    future: RunFuture[PreparationHandle] = RunFuture(service.session_id, run_id)
     service._work.submit(
         lambda: PreparationHandle(
             _completed(service, run_id, "preparation", display), service
@@ -278,11 +259,11 @@ def get_preparation(
 
 def get_planning(
     service: ServiceClient, run_id: str, *, progress: bool = False
-) -> PlanningFuture:
+) -> RunFuture[PlansHandle]:
     """Rejoin an accepted planning job without rerunning its phases."""
     identifier(run_id, "planning run ID")
     display = ProgressDisplay(progress)
-    future = PlanningFuture(service.session_id, run_id)
+    future: RunFuture[PlansHandle] = RunFuture(service.session_id, run_id)
     service._work.submit(
         lambda: _plans(service, _completed(service, run_id, "planning", display)),
         future=future,

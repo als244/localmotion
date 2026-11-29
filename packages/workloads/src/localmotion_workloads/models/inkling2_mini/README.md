@@ -47,7 +47,8 @@ In checkpoint mode, NVFP4 activations use a per-token outer scale and `fourovers
 The default partition follows decoder visits. The optional split places a boundary before the expert MLP at each of the six global-attention visits in the repeated core. Offer both as ordinary build cases so the planner can compare them under the same budget.
 
 ```python
-from localmotion_client import BuildCandidates, BuildCase, BuildOptions, Policy, Preparation
+from localmotion_client import Preparation
+from localmotion_client.preparation import BuildCandidates, BuildCase, BuildOptions, Policy
 
 split = Policy("localmotion/inkling2_mini_split_global_experts@1", {})
 prepare = Preparation(candidates=BuildCandidates(cases=[

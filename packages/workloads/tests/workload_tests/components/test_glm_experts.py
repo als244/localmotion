@@ -17,7 +17,6 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     LoRA,
     Memory,
     Model,
@@ -27,6 +26,7 @@ from localmotion_client import (
     Weights,
 )
 from localmotion_client.parallelism import expert_parallel
+from localmotion_client.preparation import BuildCandidates
 from localmotion_workloads.models.shared.glm.checkpoint import physical_state
 from workload_tests.components.test_glm_components import mark_family
 from workload_tests.initialization.test_glm53_checkpoint import _write

@@ -116,6 +116,29 @@ class CallFuture[T]:
         self._future.set_exception(error)
 
 
+class RunFuture[T](CallFuture[T]):
+    """`CallFuture` for a training, preparation or planning run on the service.
+
+    `ServiceClient.create_training_client`, `ServiceClient.prepare_training`,
+    `ServiceClient.plan_training` and their ``get_*`` counterparts return one.
+    ``result()`` blocks until the run is ready and returns its handle
+    (`TrainingClient`, `PreparationHandle` or `PlansHandle`). A wait that times
+    out raises `TimeoutError` and leaves the run going.
+
+    Attributes
+    ----------
+    session_id : str
+        The session the run belongs to.
+    run_id : str
+        The run's ID, known before the run is ready. Pass it to the matching
+        ``get_*`` method on `ServiceClient` to reattach.
+    """
+
+    def __init__(self, session_id: str, run_id: str) -> None:
+        super().__init__()
+        self.session_id, self.run_id = session_id, run_id
+
+
 class ConnectionWork:
     def __init__(self, max_pending: int, workers: int) -> None:
         integer(max_pending, "max_pending_requests", minimum=1)

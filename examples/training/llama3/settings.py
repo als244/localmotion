@@ -6,15 +6,17 @@ from pathlib import Path
 
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     Memory,
     Model,
     Objective,
     Optimizer,
-    PlanningOptions,
     Preparation,
-    ProfilingOptions,
     Weights,
+)
+from localmotion_client.preparation import (
+    BuildCandidates,
+    PlanningOptions,
+    ProfilingConfig,
 )
 
 APPLICATION = "localmotion.example.llama3@1"
@@ -33,8 +35,8 @@ class Settings:
     seed: int = 0
     execution_gib: float = 28
     spill_gib: float = 144
-    warmup_seconds: float = ProfilingOptions().conditioning_seconds
-    measure_seconds: float = ProfilingOptions().measurement_seconds
+    warmup_seconds: float = ProfilingConfig().conditioning_seconds
+    measure_seconds: float = ProfilingConfig().measurement_seconds
     backward_pieces: int = 1
 
     def __post_init__(self):
@@ -104,7 +106,7 @@ class Settings:
                 planning=PlanningOptions(
                     microbatch_counts=sorted({1, capacity // size})
                 ),
-                profiling=ProfilingOptions(
+                profiling=ProfilingConfig(
                     conditioning_seconds=self.warmup_seconds,
                     measurement_seconds=self.measure_seconds,
                 ),

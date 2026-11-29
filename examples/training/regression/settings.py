@@ -4,17 +4,19 @@ from dataclasses import dataclass
 
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     Memory,
     Model,
     Objective,
     Optimizer,
-    PlanningOptions,
     Preparation,
-    ProfilingOptions,
     Weights,
 )
 from localmotion_client.parallelism import data_parallel
+from localmotion_client.preparation import (
+    BuildCandidates,
+    PlanningOptions,
+    ProfilingConfig,
+)
 
 APPLICATION = "localmotion.example.regression@1"
 
@@ -42,8 +44,8 @@ class Settings:
     seed: int = 711
     execution_gib: float = 4
     spill_gib: float = 1
-    warmup_seconds: float = ProfilingOptions().conditioning_seconds
-    measure_seconds: float = ProfilingOptions().measurement_seconds
+    warmup_seconds: float = ProfilingConfig().conditioning_seconds
+    measure_seconds: float = ProfilingConfig().measurement_seconds
 
     def __post_init__(self):
         for name in ("ranks", "steps", "samples_per_rank", "backward_pieces"):
@@ -82,7 +84,7 @@ class Settings:
             prepare=Preparation(
                 candidates=BuildCandidates(microbatch_sizes=[self.samples_per_rank]),
                 planning=PlanningOptions(microbatch_counts=[1]),
-                profiling=ProfilingOptions(
+                profiling=ProfilingConfig(
                     conditioning_seconds=self.warmup_seconds,
                     measurement_seconds=self.measure_seconds,
                 ),

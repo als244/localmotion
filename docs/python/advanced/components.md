@@ -577,7 +577,8 @@ For packed inputs, `token_capacity` in the chunk policy is the physical buffer
 width. Keep it paired with the corresponding microbatch size using complete cases:
 
 ```python
-from localmotion_client import BuildCandidates, BuildCase, BuildOptions, Policy, Preparation
+from localmotion_client import Preparation
+from localmotion_client.preparation import BuildCandidates, BuildCase, BuildOptions, Policy
 
 prepare = Preparation(
     candidates=BuildCandidates(cases=[

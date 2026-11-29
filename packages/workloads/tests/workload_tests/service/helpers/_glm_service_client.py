@@ -12,17 +12,19 @@ import numpy as np
 
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     Datum,
     LoRA,
     Memory,
     Model,
     Objective,
     Optimizer,
-    PlanningOptions,
     Preparation,
-    ProfilingOptions,
     ServiceClient,
+)
+from localmotion_client.preparation import (
+    BuildCandidates,
+    PlanningOptions,
+    ProfilingConfig,
 )
 from workload_tests.service.helpers._text_service_client import close
 
@@ -76,7 +78,7 @@ def qualify(client, options):
         prepare=Preparation(
             candidates=BuildCandidates(microbatch_sizes=[32]),
             planning=PlanningOptions(microbatch_counts=[1], workers=2),
-            profiling=ProfilingOptions(
+            profiling=ProfilingConfig(
                 conditioning_seconds=0.001, measurement_seconds=0.002
             ),
         ),

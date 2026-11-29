@@ -11,7 +11,7 @@ from .preparation import (
     PlanningOptions,
     Policy,
     Preparation,
-    ProfilingOptions,
+    ProfilingConfig,
 )
 from .resources import Resources
 
@@ -30,7 +30,7 @@ __all__ = [
     "PlanningOptions",
     "Policy",
     "Preparation",
-    "ProfilingOptions",
+    "ProfilingConfig",
     "Resources",
     "Weights",
 ]

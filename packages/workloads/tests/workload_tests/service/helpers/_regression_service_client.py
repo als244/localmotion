@@ -14,20 +14,22 @@ import numpy as np
 from localmotion_client import (
     SSH,
     BatchConfig,
-    BuildCandidates,
     Datum,
     Memory,
     Model,
     Objective,
     Optimizer,
-    PlanningOptions,
     Preparation,
-    ProfilingOptions,
     Resources,
     ServiceClient,
     Weights,
 )
 from localmotion_client.buffers import BufferBudget
+from localmotion_client.preparation import (
+    BuildCandidates,
+    PlanningOptions,
+    ProfilingConfig,
+)
 from localmotion_client.protocol.payload_io import read_payload
 
 INPUTS = np.linspace(-0.7, 0.9, 5 * 16, dtype=np.float32).reshape(5, 16)
@@ -227,7 +229,7 @@ def qualify(client, initial, dtype, memory, master_dtype=None, *, plan_first=Fal
         prepare=Preparation(
             candidates=BuildCandidates(microbatch_sizes=[4]),
             planning=PlanningOptions(microbatch_counts=[1, 2]),
-            profiling=ProfilingOptions(
+            profiling=ProfilingConfig(
                 conditioning_seconds=0.001, measurement_seconds=0.002
             ),
         ),

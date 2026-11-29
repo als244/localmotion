@@ -7,7 +7,7 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from ._async import CallFuture
+from ._async import RunFuture
 from ._progress import ProgressDisplay
 from ._records import record
 from .artifacts import ArtifactHandle
@@ -44,28 +44,6 @@ class CreationError(RuntimeError):
     def __init__(self, info: RunInfo) -> None:
         self.info = info
         super().__init__(f"training run {info.run_id} is {info.state}: {info.error}")
-
-
-class TrainingFuture(CallFuture[TrainingClient]):
-    """`CallFuture` of a `TrainingClient` being created or reattached.
-
-    `ServiceClient.create_training_client` and
-    `ServiceClient.get_training_client` return it. ``result()`` blocks until
-    the client is ready and returns it. A wait that times out raises
-    `TimeoutError` and leaves the work running.
-
-    Attributes
-    ----------
-    session_id : str
-        The session the run belongs to.
-    run_id : str
-        The run's ID, known before the run is ready. Pass it to
-        `ServiceClient.get_training_client` to reattach.
-    """
-
-    def __init__(self, session_id: str, run_id: str) -> None:
-        super().__init__()
-        self.session_id, self.run_id = session_id, run_id
 
 
 def _info(service: ServiceClient, value: object, run_id: str) -> RunInfo:
@@ -140,12 +118,12 @@ def get_training_client(
     *,
     read_only: bool = False,
     progress: bool = False,
-) -> TrainingFuture:
+) -> RunFuture[TrainingClient]:
     identifier(run_id, "run ID")
     if type(read_only) is not bool:
         raise TypeError("read_only must be boolean")
     display = ProgressDisplay(progress)
-    future = TrainingFuture(service.session_id, run_id)
+    future: RunFuture[TrainingClient] = RunFuture(service.session_id, run_id)
 
     def attach() -> TrainingClient:
         info = _ready(service, run_id, read_only=read_only, progress=display)
@@ -201,7 +179,7 @@ def create_training_client(
     progress: bool = False,
     resources: Resources | None = None,
     **setup: Any,
-) -> TrainingFuture:
+) -> RunFuture[TrainingClient]:
     display = ProgressDisplay(progress)
     plan_ref = plans.reference if isinstance(plans, ArtifactHandle) else plans
     checkpoint_ref = (
@@ -227,7 +205,7 @@ def create_training_client(
         and checkpoint_ref is not None
         else service._setup(config, setup)
     )
-    future = TrainingFuture(service.session_id, uuid4().hex)
+    future: RunFuture[TrainingClient] = RunFuture(service.session_id, uuid4().hex)
 
     def create() -> TrainingClient:
         selected = resource_request

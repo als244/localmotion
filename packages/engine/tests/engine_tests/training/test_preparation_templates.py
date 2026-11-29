@@ -27,13 +27,9 @@ from localmotion.training.preparation.capture.templates import (
 )
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import (
-    BatchConfig,
-    BuildCandidates,
-    PlanningOptions,
-    Preparation,
-)
+from localmotion_client import BatchConfig, Preparation
 from localmotion_client.inputs.shapes import BufferShape
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.operations import OperationKey
 
 

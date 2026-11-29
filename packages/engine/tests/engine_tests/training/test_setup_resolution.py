@@ -18,7 +18,6 @@ from localmotion.training.components import ModelReferenceComponent, Registry
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     Execution,
     LoRA,
     Memory,
@@ -26,10 +25,10 @@ from localmotion_client import (
     Objective,
     Operation,
     Optimizer,
-    PlanningOptions,
     Preparation,
     Weights,
 )
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.operations import OperationKey
 from localmotion_client.protocol.setup import TrainingSetup

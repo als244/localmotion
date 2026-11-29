@@ -13,7 +13,6 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     LoRA,
     Memory,
     Model,
@@ -23,6 +22,7 @@ from localmotion_client import (
     Weights,
 )
 from localmotion_client.parallelism import data_parallel, expert_parallel
+from localmotion_client.preparation import BuildCandidates
 
 # These exact calls were missing from the full GLM Flash H100 capture. Keep this
 # independent of the declaration table so a removed/renamed rule fails on CPU.

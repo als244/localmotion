@@ -27,9 +27,10 @@ client; the runtime section below has no build or worker initialization code.
 import numpy as np
 
 from localmotion_client import (
-    SSH, BatchConfig, BuildCandidates, Datum, Memory, Model, Objective,
-    Optimizer, PlanningOptions, Preparation, ServiceClient, Weights,
+    SSH, BatchConfig, Datum, Memory, Model, Objective,
+    Optimizer, Preparation, ServiceClient, Weights,
 )
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
 def prepare_run(service):
     preview = service.describe_training(

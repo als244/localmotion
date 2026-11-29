@@ -47,14 +47,8 @@ from localmotion.training.preparation.offline.reconciliation import (
 )
 from localmotion.training.preparation.phases import job
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import (
-    BatchConfig,
-    BuildCandidates,
-    Memory,
-    PlanningOptions,
-    Preparation,
-    Weights,
-)
+from localmotion_client import BatchConfig, Memory, Preparation, Weights
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
 
 @pytest.fixture

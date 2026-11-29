@@ -15,7 +15,7 @@ from .storage import Storage
 
 
 @dataclass(frozen=True)
-class TrainingResult:
+class ExecutionResult:
     """The losses and metrics of one training run, per example.
 
     The handle `Executor.run` returns resolves to one for a step,
@@ -75,4 +75,4 @@ def collect_outputs(state: Storage, acquisition: int) -> Any:
         for position, value in zip(schema["tensor_positions"], values[1:], strict=True):
             leaves[position] = value
         metrics.append(tree_unflatten(leaves, treespec_loads(schema["tree"])))
-    return TrainingResult(tuple(values[0] for values in outputs), tuple(metrics))
+    return ExecutionResult(tuple(values[0] for values in outputs), tuple(metrics))

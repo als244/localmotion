@@ -25,7 +25,7 @@ from .distributed.checks import check_external_budget, check_invocation, coordin
 from .distributed.sequence import independent_plans
 from .inputs import stage_inputs
 from .paths import ExecutionPath
-from .results import TrainingResult, collect_outputs
+from .results import ExecutionResult, collect_outputs
 from .tensor_copies import reconstruct_replicas
 from .tensors import TensorChunk, tensor_descriptors, visit_tensors
 from .tracing import InvocationTrace
@@ -67,7 +67,7 @@ class Executor:
         refused.
     parameter_norms : bool, default False
         Collect each parameter's weight and gradient norms during runs of a
-        step Plan, in `TrainingResult.parameter_metrics`.
+        step Plan, in `ExecutionResult.parameter_metrics`.
     spill : SpillPool, optional
         The spill pool configuration. Its capacity must cover the Plans'
         spill requirement and fit their spill budget. By default a pinned host
@@ -516,7 +516,7 @@ class Executor:
         -------
         InvocationResult
             The run's handle. Its ``result()`` waits, and returns the model's
-            outputs for a forward Plan or a `TrainingResult` for any other.
+            outputs for a forward Plan or an `ExecutionResult` for any other.
 
         Raises
         ------
@@ -629,7 +629,7 @@ class Executor:
                         )
             payload = collect_outputs(path.storage, path.acquisition)
             if observations is not None:
-                assert isinstance(payload, TrainingResult)
+                assert isinstance(payload, ExecutionResult)
                 payload = replace(payload, parameter_metrics=parameter_metrics)
             wait = self._completion.record()
             if trace is not None:

@@ -4,8 +4,9 @@ import json
 from itertools import repeat
 
 from examples.training.text_data import ConversationBatches
-from localmotion_client import SSH, ResolvedTraining, ServiceClient
+from localmotion_client import SSH, ServiceClient
 from localmotion_client.display import CommandTable
+from localmotion_client.preparation import ResolvedTraining
 from localmotion_client.text import text_batch_statistics
 
 from ._options import arguments

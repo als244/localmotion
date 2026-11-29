@@ -30,7 +30,7 @@ Each phase returns a self-contained ``.lmp`` artifact (`Artifact.save`,
      - CPU-only (no PyTorch)
    * - :doc:`execution`
      - `Executor`, `~localmotion.save_checkpoint`, `~localmotion.load_checkpoint`
-     - `~localmotion.TrainingResult`
+     - `ExecutionResult`
      - Fresh GPU worker process
 
 The framework-neutral IR, memory search, simulator, and C runtime bindings

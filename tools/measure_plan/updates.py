@@ -4,7 +4,7 @@ import time
 from collections.abc import Mapping
 from contextlib import nullcontext
 
-from localmotion.execution import TrainingResult
+from localmotion.execution import ExecutionResult
 from localmotion.training.observations import MetricSummary, StepObservations, to_host
 from localmotion.training.results import StepResult
 
@@ -76,7 +76,7 @@ def updates(
                 )
                 result = pending.result()
                 try:
-                    if not isinstance(result, TrainingResult):
+                    if not isinstance(result, ExecutionResult):
                         raise TypeError("training Plan returned an invalid result")
                     host = StepObservations.collect(
                         result.losses, result.metrics, result.parameter_metrics

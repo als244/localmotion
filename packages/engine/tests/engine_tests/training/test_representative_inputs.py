@@ -28,14 +28,10 @@ from localmotion.training.preparation.capture.representative import (
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import (
-    BatchConfig,
-    BuildCandidates,
-    PlanningOptions,
-    Preparation,
-)
+from localmotion_client import BatchConfig, Preparation
 from localmotion_client.inputs.shapes import BufferShape
 from localmotion_client.inputs.validation import combined_schema
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.inputs import InputSchema, TensorField
 
 

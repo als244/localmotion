@@ -16,7 +16,8 @@ from localmotion.training.preparation.configuration.policies import (
 from localmotion.training.preparation.configuration.resolution import (
     resolve_preparation,
 )
-from localmotion_client import BuildCandidates, BuildOptions, Policy, Preparation
+from localmotion_client import Preparation
+from localmotion_client.preparation import BuildCandidates, BuildOptions, Policy
 
 
 @dataclass(frozen=True)

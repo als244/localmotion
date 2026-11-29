@@ -8,7 +8,7 @@ from localmotion.training.preparation.capture.templates import (
     CaptureTemplate,
     TemplateInventory,
 )
-from localmotion_client import Policy
+from localmotion_client.preparation import Policy
 
 
 def candidate_title(template: CaptureTemplate, index: int, count: int) -> str:

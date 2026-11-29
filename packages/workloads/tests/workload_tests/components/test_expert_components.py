@@ -20,16 +20,15 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     LoRA,
     Memory,
     Model,
     Objective,
     Optimizer,
-    PlanningOptions,
     Preparation,
     Weights,
 )
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_workloads.components.expert_parallel import ownership
 
 FAMILIES = ("qwen3moe", "qwen35moe", "olmoe")

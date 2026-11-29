@@ -23,7 +23,7 @@ forbid_preparation()
 
 from engine_tests.fixtures.component_operations import records  # noqa: E402
 from localmotion.artifacts.state_inventory import program_state  # noqa: E402
-from localmotion.execution.results import TrainingResult  # noqa: E402
+from localmotion.execution.results import ExecutionResult  # noqa: E402
 from localmotion.orchestration.launch.publication import (  # noqa: E402
     OutputFiles,
     require_output,
@@ -121,11 +121,11 @@ def collect(call, value, budget):
     assert budget is running.staging and budget.used == (0, 0)
     reference = FileOutputs.collect(output_sink, call, value, budget)
     logical = (
-        (value.losses, value.metrics) if isinstance(value, TrainingResult) else value
+        (value.losses, value.metrics) if isinstance(value, ExecutionResult) else value
     )
     host = to_host(logical)
     groups = (
-        tuple(zip(*host, strict=True)) if isinstance(value, TrainingResult) else host
+        tuple(zip(*host, strict=True)) if isinstance(value, ExecutionResult) else host
     )
     with (
         require_output(output_storage.root, output_sink.spec(call)).open(

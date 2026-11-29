@@ -236,7 +236,7 @@ class BuildCandidates(Record):
 
 
 @dataclass(frozen=True)
-class ProfilingOptions(Record):
+class ProfilingConfig(Record):
     """Bounds on how each task is timed during preparation.
 
     Time floors count device time; wall-time limits bound further runs.
@@ -348,7 +348,7 @@ class Preparation(Record):
         Policy choices fixed for every build case.
     candidates : BuildCandidates, default BuildCandidates()
         Build cases to prepare and compare.
-    profiling : ProfilingOptions, optional
+    profiling : ProfilingConfig, optional
         Task timing bounds.
     planning : PlanningOptions, default PlanningOptions()
         Plan search settings.
@@ -378,7 +378,7 @@ class Preparation(Record):
 
     build: BuildOptions = field(default_factory=BuildOptions)
     candidates: BuildCandidates = field(default_factory=BuildCandidates)
-    profiling: ProfilingOptions | None = None
+    profiling: ProfilingConfig | None = None
     planning: PlanningOptions = field(default_factory=PlanningOptions)
     preset: str | None = None
     reuse: Mapping[str, Value] = field(default_factory=dict)
@@ -395,7 +395,7 @@ class Preparation(Record):
             object.__setattr__(self, name, record(kind, getattr(self, name), name))
         if self.profiling is not None:
             object.__setattr__(
-                self, "profiling", record(ProfilingOptions, self.profiling, "profiling")
+                self, "profiling", record(ProfilingConfig, self.profiling, "profiling")
             )
         if self.preset is not None:
             text(self.preset, "preset")

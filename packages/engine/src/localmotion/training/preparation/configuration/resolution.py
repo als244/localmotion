@@ -13,15 +13,15 @@ from localmotion.training.components.preparation import (
     PreparationContext,
     ResolvedPreparationComponent,
 )
-from localmotion_client import (
+from localmotion_client import Preparation
+from localmotion_client._records import integer, plain
+from localmotion_client.preparation import (
     BuildCase,
     BuildOptions,
     PlanningOptions,
     Policy,
-    Preparation,
-    ProfilingOptions,
+    ProfilingConfig,
 )
-from localmotion_client._records import integer, plain
 from localmotion_client.protocol.preparation import ResolvedPreparation
 
 type Origin = Literal["explicit", "preset", "engine_default"]
@@ -187,7 +187,7 @@ def resolve_preparation(
         if supplied.profiling is not None
         else (preset.profiling, "preset")
         if preset.profiling is not None
-        else (ProfilingOptions(), "engine_default")
+        else (ProfilingConfig(), "engine_default")
     )
     origins["profiling"] = origin
     headroom, origin = (

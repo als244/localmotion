@@ -7,7 +7,7 @@ from typing import Any, cast
 
 from localmotion.training.components.policies import PolicyKind
 from localmotion.training.components.registry import Registry
-from localmotion_client import BuildOptions, Policy
+from localmotion_client.preparation import BuildOptions, Policy
 from localmotion_client.protocol.components import ComponentSource
 from localmotion_client.protocol.preparation import ResolvedPreparation
 

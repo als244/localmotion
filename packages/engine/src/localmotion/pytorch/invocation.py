@@ -78,7 +78,7 @@ class InvocationResult[T]:
         Returns
         -------
         object
-            For a training Plan, a `TrainingResult`; for a forward Plan, its
+            For a training Plan, an `ExecutionResult`; for a forward Plan, its
             outputs.
 
         Raises

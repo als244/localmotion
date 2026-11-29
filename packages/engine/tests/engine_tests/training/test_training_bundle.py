@@ -36,14 +36,9 @@ from localmotion.training.preparation.planning.selection import (
     certificate,
     joint_memory,
 )
-from localmotion_client import (
-    BatchConfig,
-    BuildCandidates,
-    PlanningOptions,
-    Preparation,
-    Weights,
-)
+from localmotion_client import BatchConfig, Preparation, Weights
 from localmotion_client.inputs.coverage_bounds import CoverageError
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
 
 @pytest.fixture

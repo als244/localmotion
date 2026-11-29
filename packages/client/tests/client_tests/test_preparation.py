@@ -4,14 +4,14 @@ from dataclasses import replace
 
 import pytest
 
-from localmotion_client import (
+from localmotion_client import Preparation
+from localmotion_client.preparation import (
     BuildCandidates,
     BuildCase,
     BuildOptions,
     PlanningOptions,
     Policy,
-    Preparation,
-    ProfilingOptions,
+    ProfilingConfig,
 )
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.components import ComponentSource
@@ -26,7 +26,7 @@ def test_preparation_roundtrip_keeps_explicit_unchunked_choices_and_counts():
             chunking=[None, Policy("external/chunks@1", {"size": 32})],
         ),
         planning=PlanningOptions(microbatch_counts=[1, 2, 4]),
-        profiling=ProfilingOptions(),
+        profiling=ProfilingConfig(),
         external_headroom_bytes=768 << 20,
     )
     restored = decode(encode(value))
@@ -73,8 +73,8 @@ def test_complete_cases_express_coupled_choices_without_cross_expansion():
         lambda: BuildOptions.from_dict({"misspelled": None}),
         lambda: PlanningOptions(microbatch_counts=[True]),
         lambda: PlanningOptions(microbatch_counts=[0]),
-        lambda: ProfilingOptions(minimum_samples=4, maximum_samples=3),
-        lambda: ProfilingOptions(measurement_seconds=float("nan")),
+        lambda: ProfilingConfig(minimum_samples=4, maximum_samples=3),
+        lambda: ProfilingConfig(measurement_seconds=float("nan")),
         lambda: Preparation(external_headroom_bytes=-1),
         lambda: Preparation(external_headroom_bytes=True),
         lambda: Preparation(external_headroom_bytes=0.5),
@@ -105,7 +105,7 @@ def test_resolved_preparation_is_portable_immutable_and_complete():
                 ),
             )
         ],
-        ProfilingOptions(),
+        ProfilingConfig(),
         PlanningOptions(
             microbatch_counts=[1, 2],
             search={"engine_record": "opaque to SDK"},

@@ -137,7 +137,7 @@ def test_runner_initializes_after_allocator_and_publishes_after_cleanup(
     monkeypatch.setenv("RANK", "0")
     monkeypatch.setattr(localmotion.Plan, "load", lambda path: plan)
 
-    from localmotion.execution import TrainingResult
+    from localmotion.execution import ExecutionResult
     from tools.measure_plan import updates
 
     times = iter((0.0, 1.0, 2.0, 3.0))
@@ -174,7 +174,7 @@ def test_runner_initializes_after_allocator_and_publishes_after_cleanup(
             if fail:
                 raise RuntimeError("step failed")
             return SimpleNamespace(
-                result=lambda: TrainingResult((torch.tensor(2.0),), ())
+                result=lambda: ExecutionResult((torch.tensor(2.0),), ())
             )
 
         def synchronize(self):

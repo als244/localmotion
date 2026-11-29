@@ -28,17 +28,14 @@ sys.meta_path.insert(0, Block())
 
 import numpy as np  # noqa: E402
 
-from localmotion_client import (  # noqa: E402
-    SSH,
-    BuildCandidates,
-    Datum,
-    PlanningOptions,
-    Preparation,
-    ProfilingOptions,
-    ServiceClient,
-)
+from localmotion_client import SSH, Datum, Preparation, ServiceClient  # noqa: E402
 from localmotion_client.buffers import BufferBudget  # noqa: E402
 from localmotion_client.checkpoints import CheckpointHandle  # noqa: E402
+from localmotion_client.preparation import (  # noqa: E402
+    BuildCandidates,
+    PlanningOptions,
+    ProfilingConfig,
+)
 from localmotion_client.protocol.codec import decode, digest  # noqa: E402
 from localmotion_client.protocol.payload_io import read_payload  # noqa: E402
 from localmotion_client.protocol.training import ResolvedTraining  # noqa: E402
@@ -91,7 +88,7 @@ def qualify_conversion(client, config, memory, oracle, checkpoint, saved):
             prepare=Preparation(
                 candidates=BuildCandidates(microbatch_sizes=[4]),
                 planning=PlanningOptions(microbatch_counts=[1]),
-                profiling=ProfilingOptions(
+                profiling=ProfilingConfig(
                     conditioning_seconds=0.001, measurement_seconds=0.002
                 ),
             ),

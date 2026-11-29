@@ -27,18 +27,17 @@ from localmotion.training.preparation.configuration.expansion import expand_sche
 from localmotion.training.preparation.configuration.resolution import (
     resolve_preparation,
 )
-from localmotion_client import (
-    BatchConfig,
+from localmotion_client import BatchConfig, Preparation
+from localmotion_client.inputs.coverage_bounds import CoverageError
+from localmotion_client.inputs.shapes import BufferShape
+from localmotion_client.inputs.validation import combined_schema
+from localmotion_client.preparation import (
     BuildCandidates,
     BuildCase,
     BuildOptions,
     PlanningOptions,
     Policy,
-    Preparation,
 )
-from localmotion_client.inputs.coverage_bounds import CoverageError
-from localmotion_client.inputs.shapes import BufferShape
-from localmotion_client.inputs.validation import combined_schema
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
 

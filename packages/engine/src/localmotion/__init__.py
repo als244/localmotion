@@ -38,7 +38,7 @@ _PUBLIC = {
     "PlanningInputs": "training.preparation.offline.inputs",
     "write_report": "reporting",
     "Executor": "execution",
-    "TrainingResult": "execution",
+    "ExecutionResult": "execution",
     "TensorChunk": "artifacts.tensors",
     "save_checkpoint": "checkpoint",
     "load_checkpoint": "checkpoint",

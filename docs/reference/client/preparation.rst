@@ -7,25 +7,27 @@ layouts before training begins.
 Preparation settings
 --------------------
 
+Import `Preparation` from ``localmotion_client`` and the advanced tuning
+records below from ``localmotion_client.preparation``.
+
 .. autoclass:: localmotion_client.Preparation
 
-.. autoclass:: localmotion_client.BuildCandidates
+.. autoclass:: localmotion_client.preparation.BuildCandidates
 
-.. autoclass:: localmotion_client.Policy
+.. autoclass:: localmotion_client.preparation.Policy
 
-.. autoclass:: localmotion_client.ProfilingOptions
+.. autoclass:: localmotion_client.preparation.ProfilingConfig
 
-.. autoclass:: localmotion_client.PlanningOptions
+.. autoclass:: localmotion_client.preparation.PlanningOptions
 
-Futures, handles and resolved state
------------------------------------
+Handles and resolved state
+--------------------------
 
-.. autoclass:: localmotion_client.preparation.PreparationFuture
+`ServiceClient.prepare_training` and `ServiceClient.plan_training` return a
+`RunFuture`.
 
 .. autoclass:: localmotion_client.preparation.PreparationHandle
 
-.. autoclass:: localmotion_client.preparation.PlanningFuture
-
 .. autoclass:: localmotion_client.protocol.preparation.ResolvedPreparation
 
-.. autoclass:: localmotion_client.ResolvedTraining
+.. autoclass:: localmotion_client.preparation.ResolvedTraining

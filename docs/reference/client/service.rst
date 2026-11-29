@@ -20,4 +20,4 @@ Accessed through `ServiceClient.artifacts` and returned artifact handles.
 
 .. autoclass:: localmotion_client.artifacts.ArtifactHandle
 
-.. autoclass:: localmotion_client.ArtifactRef
+.. autoclass:: localmotion_client.artifacts.ArtifactRef

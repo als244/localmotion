@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from localmotion.parallelism import Parallelism
-from localmotion_client import BatchConfig, BuildCase, Preparation
+from localmotion_client import BatchConfig, Preparation
+from localmotion_client.preparation import BuildCase
 from localmotion_client.protocol.components import ComponentSource
 from localmotion_client.protocol.inputs import InputSchema
 

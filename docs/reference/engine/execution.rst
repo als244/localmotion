@@ -11,7 +11,7 @@ Executor and results
 
 .. autoclass:: localmotion.Executor
 
-.. autoclass:: localmotion.TrainingResult
+.. autoclass:: localmotion.ExecutionResult
 
 .. autoclass:: localmotion.TensorChunk
 

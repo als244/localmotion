@@ -23,13 +23,11 @@ from localmotion.pytorch.capture.objective import capture_training_objective
 from localmotion.training.components import InitializationRuntime, load_registry
 from localmotion.training.preparation.setup import resolve_training
 from localmotion.training.worker.initialization import prepare_initialization
-from localmotion_client import (
+from localmotion_client import Execution, Memory, Preparation
+from localmotion_client.preparation import (
     BuildCandidates,
-    Execution,
-    Memory,
     PlanningOptions,
-    Preparation,
-    ProfilingOptions,
+    ProfilingConfig,
 )
 
 
@@ -104,7 +102,7 @@ def configured(tmp_path, monkeypatch, *, trainable=None):
         prepare=Preparation(
             candidates=BuildCandidates(microbatch_sizes=[2, 4]),
             planning=PlanningOptions(microbatch_counts=[1, 2]),
-            profiling=ProfilingOptions(
+            profiling=ProfilingConfig(
                 conditioning_seconds=0.001, measurement_seconds=0.002
             ),
         ),

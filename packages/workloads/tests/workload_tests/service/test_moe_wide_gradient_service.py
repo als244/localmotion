@@ -2,7 +2,7 @@
 
 import pytest
 
-from localmotion_client import BuildOptions, Policy
+from localmotion_client.preparation import BuildOptions, Policy
 from workload_tests.service.test_moe_bf16_service import bf16_options, qualify
 
 

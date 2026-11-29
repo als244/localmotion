@@ -92,14 +92,14 @@ class WorkerOutputFrame:
         """Borrow exactly the saved result leaves, importing Torch only in a worker."""
         import torch
 
-        from localmotion.execution.results import TrainingResult
+        from localmotion.execution.results import ExecutionResult
 
         if self.forward:
             if not isinstance(value, (tuple, list)):
                 raise ValueError("worker forward results require grouped output pairs")
             groups = value
         else:
-            if not isinstance(value, TrainingResult) or value.parameter_metrics:
+            if not isinstance(value, ExecutionResult) or value.parameter_metrics:
                 raise ValueError(
                     "worker training result differs from its prepared outputs"
                 )

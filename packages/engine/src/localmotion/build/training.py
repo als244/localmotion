@@ -123,7 +123,7 @@ def build_forward_backward(
     Returns
     -------
     Program
-        The forward/backward Program. Its runs return a `TrainingResult`.
+        The forward/backward Program. Its runs return an `ExecutionResult`.
 
     Raises
     ------

@@ -5,15 +5,11 @@ from fractions import Fraction
 from math import isfinite
 from pathlib import Path
 
-from localmotion_client import (
-    BatchConfig,
+from localmotion_client import BatchConfig, Execution, Memory, Optimizer, Preparation
+from localmotion_client.preparation import (
     BuildCandidates,
-    Execution,
-    Memory,
-    Optimizer,
     PlanningOptions,
-    Preparation,
-    ProfilingOptions,
+    ProfilingConfig,
 )
 from localmotion_client.text import build_candidates
 
@@ -41,8 +37,8 @@ class TextSettings:
     execution_gib: float = 28
     spill_gib: float = 144
     search_workers: int = 8
-    warmup_seconds: float = ProfilingOptions().conditioning_seconds
-    measure_seconds: float = ProfilingOptions().measurement_seconds
+    warmup_seconds: float = ProfilingConfig().conditioning_seconds
+    measure_seconds: float = ProfilingConfig().measurement_seconds
     external_headroom_mib: int | None = None
     reject_overbudget: bool = False
 
@@ -184,7 +180,7 @@ class TextSettings:
                     ),
                     workers=self.search_workers,
                 ),
-                profiling=ProfilingOptions(
+                profiling=ProfilingConfig(
                     conditioning_seconds=self.warmup_seconds,
                     measurement_seconds=self.measure_seconds,
                 ),

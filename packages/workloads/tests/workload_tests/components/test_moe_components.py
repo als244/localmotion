@@ -19,15 +19,14 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     LoRA,
     Memory,
     Model,
     Objective,
-    PlanningOptions,
     Preparation,
     Weights,
 )
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.operations import OperationKey
 from localmotion_workloads.models.olmoe.config import Config as OLMoEConfig
 from workload_tests.components.test_llama_component import bound, datums

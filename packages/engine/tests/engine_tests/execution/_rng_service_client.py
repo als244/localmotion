@@ -15,17 +15,14 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from localmotion_client import (
-    SSH,
-    BuildCandidates,
-    Datum,
-    PlanningOptions,
-    Preparation,
-    ProfilingOptions,
-    ServiceClient,
-)
+from localmotion_client import SSH, Datum, Preparation, ServiceClient
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.checkpoints import CheckpointHandle
+from localmotion_client.preparation import (
+    BuildCandidates,
+    PlanningOptions,
+    ProfilingConfig,
+)
 from localmotion_client.protocol.payload_io import read_payload
 from localmotion_client.protocol.training import ResolvedTraining
 
@@ -324,7 +321,7 @@ def qualify(client, config, initial, memory):
                 prepare=Preparation(
                     candidates=BuildCandidates(microbatch_sizes=[4]),
                     planning=PlanningOptions(microbatch_counts=[1]),
-                    profiling=ProfilingOptions(
+                    profiling=ProfilingConfig(
                         conditioning_seconds=0.001, measurement_seconds=0.002
                     ),
                 ),

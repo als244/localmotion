@@ -15,7 +15,8 @@ from localmotion.training.components import ComponentLayout, ModelBuild
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BuildCandidates, PlanningOptions, Preparation
+from localmotion_client import Preparation
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
 
 @dataclass(frozen=True)

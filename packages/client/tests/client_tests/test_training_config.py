@@ -4,18 +4,13 @@ from dataclasses import replace
 
 import pytest
 
-from localmotion_client import (
-    BatchConfig,
+from localmotion_client import BatchConfig, Execution, Memory, Model, Objective, Weights
+from localmotion_client.preparation import (
     BuildCase,
     BuildOptions,
-    Execution,
-    Memory,
-    Model,
-    Objective,
     PlanningOptions,
     Policy,
-    ProfilingOptions,
-    Weights,
+    ProfilingConfig,
 )
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.components import (
@@ -54,7 +49,7 @@ def resolved():
                     ),
                 )
             ],
-            ProfilingOptions(),
+            ProfilingConfig(),
             PlanningOptions(microbatch_counts=[1], search={}, workers=0),
             {},
         ),

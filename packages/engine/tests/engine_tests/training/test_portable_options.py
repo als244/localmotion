@@ -4,8 +4,8 @@ from localmotion.artifacts._values import encoded
 from localmotion.parallelism import Parallelism
 from localmotion.planning.memory_search import SearchOptions
 from localmotion.task.profiling import ProfilingOptions
-from localmotion_client import PlanningOptions
-from localmotion_client import ProfilingOptions as PortableProfilingOptions
+from localmotion_client.preparation import PlanningOptions
+from localmotion_client.preparation import ProfilingConfig as PortableProfilingOptions
 from localmotion_client.protocol.codec import encode
 from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
 

@@ -40,7 +40,7 @@ def distributed_coordination(directory):
     from types import SimpleNamespace
 
     import localmotion
-    from localmotion.execution import TrainingResult
+    from localmotion.execution import ExecutionResult
     from tools.measure_plan import run
     from tools.measure_plan import updates as runner_updates
 
@@ -82,7 +82,7 @@ def distributed_coordination(directory):
                 "collect_parameter_norms": False,
             }
             return SimpleNamespace(
-                result=lambda: TrainingResult((torch.tensor(1.5 + rank),), ())
+                result=lambda: ExecutionResult((torch.tensor(1.5 + rank),), ())
             )
 
         def synchronize(self):

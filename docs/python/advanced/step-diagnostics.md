@@ -11,7 +11,7 @@ off. `profiler_annotations=True` independently emits external-profiler ranges.
 ## Structure
 
 The execution payload is the native model output for forward Plans and a
-`TrainingResult` with `losses`, `metrics` and `parameter_metrics` for training.
+`ExecutionResult` with `losses`, `metrics` and `parameter_metrics` for training.
 The diagnostic record stays on the invocation handle, separate from that payload.
 
 The resolved `StepDiagnostics` has seven views, in two tiers. The first tier

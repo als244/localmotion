@@ -119,7 +119,7 @@ def build_step(
     Returns
     -------
     Program
-        The complete-step Program. Its runs return a `TrainingResult`.
+        The complete-step Program. Its runs return an `ExecutionResult`.
 
     Raises
     ------

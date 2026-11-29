@@ -44,14 +44,12 @@ from localmotion.training.session.prepared import PreparedRequests
 from localmotion.training.session.state import OperationState
 from localmotion_client import (
     BatchConfig,
-    BuildCandidates,
     Datum,
     Execution,
     Memory,
     Model,
     Objective,
     Operation,
-    PlanningOptions,
     Preparation,
     Weights,
 )
@@ -59,6 +57,7 @@ from localmotion_client.buffers import BufferBudget
 from localmotion_client.inputs import selection as selection_module
 from localmotion_client.inputs.packing import PackingError
 from localmotion_client.inputs.shapes import BufferShape
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.components import OutputSet
 from localmotion_client.protocol.controls import ControlSchema, ScalarControl
 from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField

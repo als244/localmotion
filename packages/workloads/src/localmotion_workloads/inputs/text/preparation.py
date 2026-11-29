@@ -9,8 +9,9 @@ from localmotion.training.components import (
     RepresentativeSample,
     UniformIntegers,
 )
-from localmotion_client import BuildCandidates, PlanningOptions, Preparation
+from localmotion_client import Preparation
 from localmotion_client.inputs.shapes import BufferShape
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
 
 TOKENS = ("inputs", "tokens")

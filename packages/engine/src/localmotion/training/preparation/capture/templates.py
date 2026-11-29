@@ -20,9 +20,9 @@ from localmotion.training.preparation.configuration.layouts import (
     PreparedLayouts,
 )
 from localmotion.training.preparation.configuration.operations import OperationContract
-from localmotion_client import BuildOptions
 from localmotion_client._records import number, plain
 from localmotion_client.inputs.shapes import PackingSchedule
+from localmotion_client.preparation import BuildOptions
 from localmotion_client.protocol.operations import OperationKey
 
 type ProgramKind = Literal["step", "forward_backward", "forward", "optim_step"]

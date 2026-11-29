@@ -13,16 +13,13 @@ from localmotion.training.preparation.configuration.policies import (
     materialize_build_options,
 )
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import (
-    BatchConfig,
+from localmotion_client import BatchConfig, Memory, Objective, Preparation
+from localmotion_client.preparation import (
     BuildCandidates,
     BuildCase,
     BuildOptions,
-    Memory,
-    Objective,
     PlanningOptions,
     Policy,
-    Preparation,
 )
 from localmotion_workloads.components import source
 

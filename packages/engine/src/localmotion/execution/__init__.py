@@ -1,7 +1,7 @@
 """Execute admitted saved Plans inside a fresh worker process."""
 
 from .executor import Executor
-from .results import TrainingResult
+from .results import ExecutionResult
 from .tensors import TensorChunk
 
-__all__ = ["Executor", "TensorChunk", "TrainingResult"]
+__all__ = ["ExecutionResult", "Executor", "TensorChunk"]

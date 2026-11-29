@@ -9,20 +9,19 @@ from typing import Any, Self, TypeVar
 from uuid import uuid4
 from weakref import WeakSet
 
-from ._async import CallFuture, ConnectionWork
+from ._async import CallFuture, ConnectionWork, RunFuture
 from ._records import Record, integer
 from .artifacts import ArtifactHandle, ArtifactTransfers
 from .buffers import BufferBudget
 from .captures import NsightCapture, get_nsys
 from .checkpoints import CheckpointHandle
 from .config import Resources
-from .creation import TrainingFuture, create_training_client, get_training_client
+from .creation import create_training_client, get_training_client
 from .downloads import CHECKPOINT_SCRATCH_BYTES, FILE_SCRATCH_BYTES
 from .metrics import MetricQueries
 from .plans import PlansHandle, get_plans
 from .preparation import (
-    PlanningFuture,
-    PreparationFuture,
+    PreparationHandle,
     get_planning,
     get_preparation,
     plan_training,
@@ -263,7 +262,7 @@ class ServiceClient:
             return WeightsHandle(reference, self)
         return ArtifactHandle(reference, self)
 
-    def create_training_client(self, **setup: Any) -> TrainingFuture:
+    def create_training_client(self, **setup: Any) -> RunFuture[TrainingClient]:
         """Create a training run and attach to it once it is ready.
 
         The service builds, measures and plans the run unless ``plans`` is
@@ -328,7 +327,7 @@ class ServiceClient:
 
         Returns
         -------
-        TrainingFuture
+        RunFuture of TrainingClient
             Its ``run_id`` is set at once. It completes with a
             `TrainingClient` attached as the run's writer, and fails with
             `CreationError` if the run ends before it is ready.
@@ -344,7 +343,7 @@ class ServiceClient:
         """
         return create_training_client(self, **setup)
 
-    def prepare_training(self, **setup: Any) -> PreparationFuture:
+    def prepare_training(self, **setup: Any) -> RunFuture[PreparationHandle]:
         """Build and measure a run's cases, without planning or training.
 
         The service builds and profiles every case and measures communication,
@@ -358,7 +357,7 @@ class ServiceClient:
 
         Returns
         -------
-        PreparationFuture
+        RunFuture of PreparationHandle
             Its ``run_id`` is set at once. It completes with a
             `PreparationHandle` when measurement finishes, and fails with
             `CreationError` if the job fails or stops.
@@ -374,7 +373,7 @@ class ServiceClient:
         """
         return prepare_training(self, **setup)
 
-    def plan_training(self, **setup: Any) -> PlanningFuture:
+    def plan_training(self, **setup: Any) -> RunFuture[PlansHandle]:
         """Build, measure and plan a run, without starting training workers.
 
         The service releases the devices it used once planning finishes. Pass
@@ -389,7 +388,7 @@ class ServiceClient:
 
         Returns
         -------
-        PlanningFuture
+        RunFuture of PlansHandle
             Its ``run_id`` is set at once. It completes with a `PlansHandle`
             when planning finishes, and fails with `CreationError` if the job
             fails or stops.
@@ -405,19 +404,21 @@ class ServiceClient:
         """
         return plan_training(self, **setup)
 
-    def get_planning(self, run_id: str, *, progress: bool = False) -> PlanningFuture:
+    def get_planning(
+        self, run_id: str, *, progress: bool = False
+    ) -> RunFuture[PlansHandle]:
         """Rejoin a planning job of this session, without repeating it.
 
         Parameters
         ----------
         run_id : str
-            The job's run ID, the ``run_id`` of its `PlanningFuture`.
+            The job's run ID, the ``run_id`` of its `RunFuture`.
         progress : bool, default False
             Print the job's logs to standard output while waiting.
 
         Returns
         -------
-        PlanningFuture
+        RunFuture of PlansHandle
             Completes with a `PlansHandle` when planning finishes, and fails
             with `CreationError` if the job failed or stopped.
 
@@ -430,19 +431,19 @@ class ServiceClient:
 
     def get_preparation(
         self, run_id: str, *, progress: bool = False
-    ) -> PreparationFuture:
+    ) -> RunFuture[PreparationHandle]:
         """Rejoin a measurement job of this session, without repeating it.
 
         Parameters
         ----------
         run_id : str
-            The job's run ID, the ``run_id`` of its `PreparationFuture`.
+            The job's run ID, the ``run_id`` of its `RunFuture`.
         progress : bool, default False
             Print the job's logs to standard output while waiting.
 
         Returns
         -------
-        PreparationFuture
+        RunFuture of PreparationHandle
             Completes with a `PreparationHandle` when measurement finishes, and
             fails with `CreationError` if the job failed or stopped.
 
@@ -496,13 +497,13 @@ class ServiceClient:
 
     def get_training_client(
         self, run_id: str, *, read_only: bool = False, progress: bool = False
-    ) -> TrainingFuture:
+    ) -> RunFuture[TrainingClient]:
         """Reattach to a training run of this session.
 
         Parameters
         ----------
         run_id : str
-            The run's ID, the ``run_id`` of its `TrainingFuture`.
+            The run's ID, the ``run_id`` of its `RunFuture`.
         read_only : bool, default False
             Attach for inspection only, at once and in any run state. A
             read-only client cannot submit operations and leaves the current
@@ -513,7 +514,7 @@ class ServiceClient:
 
         Returns
         -------
-        TrainingFuture
+        RunFuture of TrainingClient
             Completes with a `TrainingClient`. Unless ``read_only``, it first
             waits for the run to be ready, then attaches as the run's writer,
             which fences any earlier writer; it fails with `CreationError` if

@@ -171,7 +171,8 @@ unless requested. Inspect all resolved choices before building with
 Override the candidate sizes and counts explicitly when needed:
 
 ```python
-from localmotion_client import BuildCandidates, PlanningOptions, Preparation
+from localmotion_client import Preparation
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
 prepare = Preparation(
     candidates=BuildCandidates(microbatch_sizes=[8192, 16384, 32768]),

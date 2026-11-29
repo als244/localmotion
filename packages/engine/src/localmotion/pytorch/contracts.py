@@ -111,7 +111,7 @@ class ObjectiveResult:
     """An objective's loss, with metrics that are not differentiated.
 
     An objective may return one in place of its loss alone or a
-    ``(loss, metrics)`` pair. A run's `TrainingResult` holds each example's
+    ``(loss, metrics)`` pair. A run's `ExecutionResult` holds each example's
     loss and metrics.
 
     Parameters
