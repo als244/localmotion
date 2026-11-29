@@ -69,6 +69,9 @@ compile_commands.json
 *.webm
 *.mov
 /figures/
+# Documentation brand assets.
+!/docs/assets/*.png
+!/docs/assets/*.svg
 # An experiment's published summary keeps its figures.
 !/baselines/experiments/**/results/figures/*.png
 # Local capture, analysis, and video examples from the reusable tool READMEs.

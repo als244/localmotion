@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/localmotion-logo.png" alt="LocalMotion" width="680">
+</p>
+
 # LocalMotion
 
 **High-throughput model training under strict, tight memory budgets.**
