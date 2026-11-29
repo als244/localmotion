@@ -1,10 +1,10 @@
 Internals
 =========
 
-Framework-neutral core subsystems that the engine is built on. Contributors and
-research tools use these directly; ordinary training through
-``localmotion_client`` or the top-level ``localmotion`` phase API does not
-require them.
+Framework-neutral core subsystems and supporting plumbing that the engine is
+built on. Contributors and research tools use these directly; ordinary training
+through ``localmotion_client`` or the top-level ``localmotion`` phase API does
+not require them.
 
 .. list-table::
    :header-rows: 1
@@ -24,6 +24,8 @@ require them.
      - Event-based timeline and memory simulator used during planning.
    * - :doc:`runtime`
      - Python bindings to the C runtime, pools, routes, admission replay, and telemetry.
+   * - :doc:`plumbing`
+     - Supporting engine/service records and low-level checkpoint streaming helpers.
 
 .. toctree::
    :maxdepth: 1
@@ -34,3 +36,4 @@ require them.
    memory-search
    simulator
    runtime
+   plumbing

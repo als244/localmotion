@@ -80,4 +80,12 @@ Direct engine (``localmotion``)
 
    reference/client/index
    reference/engine/index
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Advanced & internals
+
+   reference/client/extensions
+   reference/engine/frontend
+   reference/client/records
    reference/internals/index

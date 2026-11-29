@@ -37,9 +37,7 @@ without rebuilding on GPU.
 Offline service planning
 ------------------------
 
-Replan and compare exported service measurements on a CPU machine. Import
-`PlanningInputs` from ``localmotion`` or ``localmotion.offline`` and the
-supporting offline records from ``localmotion.offline``.
+Replan and compare exported service measurements on a CPU machine.
 
 .. autoclass:: localmotion.PlanningInputs
 
@@ -49,7 +47,3 @@ supporting offline records from ``localmotion.offline``.
 
 .. autoclass:: localmotion.offline.LocalPlans
    :show-inheritance:
-
-.. autoclass:: localmotion.offline.PlanningRequest
-
-.. autoclass:: localmotion.offline.TemplateUse

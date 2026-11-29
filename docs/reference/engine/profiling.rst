@@ -22,11 +22,7 @@ Task profiling
 
 .. autoclass:: localmotion.TaskProfile
 
-.. autoclass:: localmotion.task.profiling.TimingWindow
-
 .. autoclass:: localmotion.TaskProfileCache
-
-.. autoclass:: localmotion.profiling.cache.CachedTask
 
 Communication and overlap
 -------------------------

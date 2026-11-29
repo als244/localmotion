@@ -22,6 +22,9 @@ Most training scripts interact with four core surfaces:
    * - :doc:`training`
      - `~localmotion_client.TrainingClient`, `~localmotion_client.results.TrainingResult`
 
+Extension-author schemas (:doc:`extensions`) and protocol return records
+(:doc:`records`) live under **Advanced & internals**.
+
 .. toctree::
    :maxdepth: 1
    :caption: Core workflow
@@ -40,11 +43,4 @@ Most training scripts interact with four core surfaces:
    schedules
    checkpoints
    diagnostics
-
-.. toctree::
-   :maxdepth: 1
-   :caption: Extensions, errors and records
-
-   extensions
    errors
-   records

@@ -21,8 +21,6 @@ Program and artifact base
 .. autoclass:: localmotion.Program
    :show-inheritance:
 
-.. autoclass:: localmotion.artifacts.TaskDefinition
-
 .. autoclass:: localmotion.artifacts.archive.Artifact
 
 Operator preparation and resources

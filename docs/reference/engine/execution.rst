@@ -1,13 +1,30 @@
 Execution and checkpoints
 =========================
 
-Run a verified `Plan` in a fresh worker process and stream checkpoints or
-exported weights. An `Executor` installs the bounded device allocator for the
-life of the process; after `Executor.close` or a failure, start a new process.
-The spill pool must match the one measured during profiling.
+Run a verified `Plan` in a fresh worker process and save or load checkpoints.
+An `Executor` installs the bounded device allocator for the life of the
+process; after `Executor.close` or a failure, start a new process. The spill
+pool must match the one measured during profiling.
 
 Executor and results
 --------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - Method
+     - Role
+   * - `Executor.initialize`
+     - Populate initial model/optimizer state through bounded CPU views.
+   * - `Executor.run`
+     - Execute one scheduled step and return a handle to `ExecutionResult` (or forward outputs).
+   * - `Executor.close`
+     - Synchronize and release execution and spill pools.
+   * - `Executor.discard_gradients`, `Executor.synchronize`
+     - Clear accumulated gradients or wait for active work to finish.
+   * - `Executor.export_tensors`, `Executor.export_gradients`, `Executor.tensor_chunks`
+     - Stream bounded parameter or gradient chunks to host memory.
 
 .. autoclass:: localmotion.Executor
 
@@ -15,20 +32,12 @@ Executor and results
 
 .. autoclass:: localmotion.TensorChunk
 
-Checkpoints and weight export
------------------------------
+Checkpoints
+-----------
 
 .. autofunction:: localmotion.save_checkpoint
 
 .. autofunction:: localmotion.load_checkpoint
-
-.. autofunction:: localmotion.checkpoint.write_checkpoint
-
-.. autofunction:: localmotion.checkpoint.checkpoint_size
-
-.. autofunction:: localmotion.checkpoint.write_weights
-
-.. autofunction:: localmotion.checkpoint.weights_size
 
 Spill pools
 -----------

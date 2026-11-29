@@ -33,8 +33,8 @@ Each phase returns a self-contained ``.lmp`` artifact (`Artifact.save`,
      - `ExecutionResult`
      - Fresh GPU worker process
 
-The framework-neutral IR, memory search, simulator, and C runtime bindings
-shared across phases live under :doc:`../internals/index`.
+PyTorch capture policies (:doc:`frontend`) and framework-neutral core
+subsystems (:doc:`../internals/index`) live under **Advanced & internals**.
 
 .. toctree::
    :maxdepth: 1
@@ -47,9 +47,8 @@ shared across phases live under :doc:`../internals/index`.
 
 .. toctree::
    :maxdepth: 1
-   :caption: Service, parallelism and frontend
+   :caption: Service, parallelism and diagnostics
 
    service
    parallelism
-   frontend
    diagnostics
