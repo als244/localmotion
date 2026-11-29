@@ -137,7 +137,7 @@ def test_changed_policy_or_assignment_only_reuses_compatible_phases(
         else {"programs", "profiled"}
     )
     assert {
-        name.split("/")[1][:-4] for name in receipt["files"]
+        name.split("/")[1].removesuffix(".lm") for name in receipt["files"]
     } == inv.templates.keys()
     assert not (root / "calibrated").exists()
 
