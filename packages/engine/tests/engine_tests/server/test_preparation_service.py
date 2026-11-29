@@ -18,6 +18,7 @@ from engine_tests.training.test_setup_resolution import installed
 from localmotion.orchestration.launch.phases import PhaseInvocation
 from localmotion.server.records.requests import RunIdentity
 from localmotion.server.startup import creation as module
+from localmotion.server.startup import execution as execution_module
 from localmotion.server.startup import initialization
 from localmotion.training.preparation.phases import job
 from localmotion_client import ServiceClient
@@ -65,8 +66,8 @@ def measurement_phases(monkeypatch, *, fail=False):
 
     monkeypatch.setattr(module, "measure_job", measure)
     monkeypatch.setattr(initialization, "prepare_initialization", forbidden)
-    for name in ("prepare_job", "WorkerNode"):
-        monkeypatch.setattr(module, name, forbidden)
+    monkeypatch.setattr(module, "prepare_job", forbidden)
+    monkeypatch.setattr(execution_module, "WorkerNode", forbidden)
     return phases
 
 

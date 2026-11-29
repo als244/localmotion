@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
@@ -15,7 +15,12 @@ from localmotion.orchestration.launch.admission import (
 )
 from localmotion.orchestration.nodes.hardware import node_hardware
 from localmotion.orchestration.nodes.registry import NodeRegistry
-from localmotion.orchestration.nodes.selection import select_hardware
+from localmotion.orchestration.nodes.selection import Selection, select_hardware
+from localmotion.server.startup.execution import (
+    DirectNodeExecution,
+    NodeExecution,
+    PlacementSelection,
+)
 from localmotion.server.startup.memory import (
     resolve_worker_memories,
     worker_device_request_bytes,
@@ -25,6 +30,7 @@ from localmotion.server.storage import ServiceStorage
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.setup import ResolvedSetup, resolve_training
 from localmotion.training.worker.resources import WorkerHost
+from localmotion_client import Resources
 from localmotion_client._records import integer, names, number, text
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.hardware import HardwareInventory, WorkerPlacement
@@ -142,10 +148,14 @@ class LocalCreationFactory:
         model_root: Path | None = None,
         pool: str = "default",
         nodes: NodeRegistry | None = None,
+        daemon_execution: (
+            Callable[[LocalCreationFactory, PlacementSelection], NodeExecution] | None
+        ) = None,
     ) -> None:
         self.storage, self.node = storage, node
         self.pool = text(pool, "compute pool")
         self.nodes = nodes
+        self._daemon_execution = daemon_execution
         self.packages = names(packages, "component packages")
         self.root, self.cache = root, cache
         self.model_root = model_root
@@ -193,14 +203,83 @@ class LocalCreationFactory:
         }
 
     def startable(self) -> HardwareInventory:
-        """The hardware a run can start on: this service's own node.
+        """The hardware a run can start on.
 
-        ``inventory`` also lists registered nodes, which run no training
-        worker. Creation selects from this node alone, so a preview
-        selects from the same hardware and never shows a placement that
-        creation would not make.
+        When a daemon execution backend is configured alongside registered node
+        daemons, startable hardware includes those registered nodes. Otherwise
+        only this service's own node is selectable, so preview and creation
+        always agree.
         """
+        if self._daemon_execution is not None and self.nodes is not None:
+            return self.inventory()
         return HardwareInventory((node_hardware(self.node, pool=self.pool),))
+
+    def _select(
+        self,
+        setup: ResolvedSetup,
+        *,
+        resources: Resources | None = None,
+        worker_resources: Sequence[Resources | None] = (),
+        wait: bool = False,
+    ) -> tuple[HardwareInventory, Selection, PlacementSelection]:
+        inventory = self.startable()
+        ranks = setup.context.parallelism.world_size
+        cooperating_groups = (
+            None
+            if setup.context.parallelism.inputs is None
+            else setup.context.parallelism.inputs.partitions.groups
+        )
+        selection = select_hardware(
+            inventory,
+            ranks=ranks,
+            device_bytes=worker_device_request_bytes(setup.config, ranks),
+            resources=resources,
+            worker_resources=worker_resources or None,
+            cooperating_groups=cooperating_groups,
+            wait=wait,
+        )
+        remote_ids = (
+            set()
+            if self.nodes is None
+            else {node.id for node in self.nodes.inventory().nodes}
+        )
+        selected_nodes = {worker.node for worker in selection.workers}
+        # D13: a run never mixes direct local execution and node daemons.
+        # If any worker lands on a registered node daemon, every node in that
+        # run must be driven through a registered node daemon.
+        uses_daemons = bool(selected_nodes & remote_ids)
+        if uses_daemons and not selected_nodes <= remote_ids:
+            raise ValueError(
+                "multi-node runs cannot mix direct local GPUs with registered "
+                "node daemons; register a node daemon on every participating node"
+            )
+        return inventory, selection, PlacementSelection(selection.workers, uses_daemons)
+
+    def execution_for(
+        self,
+        setup: ResolvedSetup,
+        *,
+        resources: Resources | None = None,
+        worker_resources: Sequence[Resources | None] = (),
+        wait: bool = False,
+    ) -> NodeExecution:
+        """Select hardware and return the direct or daemon execution backend."""
+        if setup.config.has_automatic_memory():
+            raise ValueError(
+                "a run is created from settings with sized memory budgets; describe "
+                "settings with an automatic (zero) budget first"
+            )
+        _, _, placement = self._select(
+            setup,
+            resources=resources,
+            worker_resources=worker_resources,
+            wait=wait,
+        )
+        if placement.uses_daemons:
+            if self._daemon_execution is None:
+                raise RuntimeError("daemon execution backend is not configured")
+            return self._daemon_execution(self, placement)
+        return DirectNodeExecution(self, placement)
 
     def describe(self, request: TrainingDescription) -> TrainingPreview:
         """Use the same CPU resolver; the caller owns the control-memory envelope.
@@ -215,20 +294,10 @@ class LocalCreationFactory:
                 load_registry(self.packages),
                 local_model_source(settings, self.model_root),
             )
-        inventory = self.startable()
-        ranks = setup.context.parallelism.world_size
-        cooperating_groups = (
-            None
-            if setup.context.parallelism.inputs is None
-            else setup.context.parallelism.inputs.partitions.groups
-        )
-        selection = select_hardware(
-            inventory,
-            ranks=ranks,
-            device_bytes=worker_device_request_bytes(setup.config, ranks),
+        inventory, selection, _ = self._select(
+            setup,
             resources=request.resources,
-            worker_resources=request.worker_resources or None,
-            cooperating_groups=cooperating_groups,
+            worker_resources=request.worker_resources,
             wait=True,
         )
         preview = setup.preview()

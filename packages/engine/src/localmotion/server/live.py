@@ -10,6 +10,7 @@ from threading import Lock, RLock
 
 from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.server.startup.checkpoint import CheckpointResolver
+from localmotion.server.startup.execution import WorkerNodeOwner
 from localmotion.server.startup.logs import publish_logs, publish_metadata
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion.training.session.checkpoint import ResolvedCheckpoint
@@ -18,7 +19,6 @@ from localmotion.training.session.prepared import PreparedRequests
 from localmotion.training.session.state import OperationState
 from localmotion.training.worker.group import WorkerGroup
 from localmotion.training.worker.launch import WorkerProcess, start_processes
-from localmotion.training.worker.node import WorkerNode
 from localmotion.training.worker.requests import WorkerRequests, WorkerResults
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.captures import NsightManifest, NsightWindow
@@ -53,7 +53,7 @@ class LiveRun:
         storage: ServiceStorage,
         identity: RunIdentity,
         family: PreparedPlans,
-        nodes: Sequence[WorkerNode],
+        nodes: Sequence[WorkerNodeOwner],
         *,
         plans: ArtifactRef,
         history_id: str,

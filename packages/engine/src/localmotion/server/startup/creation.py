@@ -21,13 +21,17 @@ from localmotion.orchestration.launch.admission import (
 )
 from localmotion.orchestration.launch.host_arena import HostArena, HostPartition
 from localmotion.orchestration.launch.log_files import LogFiles
-from localmotion.orchestration.launch.phases import NodePhases
 from localmotion.orchestration.launch.processes import worker_command
 from localmotion.server.artifacts import ArtifactStore
 from localmotion.server.live import LiveRun
 from localmotion.server.plan_summaries import publish_summary
 from localmotion.server.records.requests import RunIdentity
 from localmotion.server.startup.conversion import prepare_state
+from localmotion.server.startup.execution import (
+    NodeExecution,
+    PhaseRunner,
+    WorkerNodeOwner,
+)
 from localmotion.server.startup.logs import LogReader, live_chunks
 from localmotion.server.startup.progress import StartupLog
 from localmotion.server.startup.records import load_creation
@@ -56,7 +60,6 @@ from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion.training.preparation.planning.selection import require_host_memory
 from localmotion.training.preparation.setup import ResolvedSetup, resolve_training
 from localmotion.training.session.checkpoint import ResolvedCheckpoint
-from localmotion.training.worker.node import WorkerNode
 from localmotion.training.worker.resources import startup_metadata_bytes
 from localmotion_client.buffers import BufferLease
 from localmotion_client.protocol.creation import TrainingCreation
@@ -68,7 +71,7 @@ from localmotion_client.protocol.training import ResolvedTraining
 
 from .initialization import resolve_initialization
 from .publication import preparation_files, publish_file, publish_metadata
-from .workers import resolve_workers, select_devices
+from .workers import resolve_workers
 
 if TYPE_CHECKING:
     from .configuration import LocalCreationFactory, LocalCreationLimits
@@ -94,11 +97,16 @@ class LocalCreation:
         self._partitions: list[HostPartition] = []
         self._scratch: BufferLease | None = None
         self._directory: TemporaryDirectory[str] | None = None
-        self._phases: NodePhases | None = None
-        self._node: WorkerNode | None = None
+        self._execution: NodeExecution | None = None
+        self._phases: PhaseRunner | None = None
+        self._worker_nodes: tuple[WorkerNodeOwner, ...] = ()
         self._conversion_lease: NodeLease | None = None
         self._conversion_logs: LogFiles | None = None
         self._startup_log = StartupLog()
+
+    @property
+    def _node(self) -> WorkerNodeOwner | None:
+        return self._worker_nodes[0] if len(self._worker_nodes) == 1 else None
 
     def _active(self) -> None:
         if self._cancelled.is_set() or self.closed:
@@ -109,10 +117,8 @@ class LocalCreation:
         logs: dict[str, LogReader] = {"startup": self._startup_log}
         if phases is not None:
             logs.update(phases.logs)
-        if self._node is not None:
-            logs.update(
-                {f"worker-{rank}": log for rank, log in self._node.logs.items()}
-            )
+        for node in self._worker_nodes:
+            logs.update({f"worker-{rank}": log for rank, log in node.logs.items()})
         if conversion is not None:
             logs["converting"] = conversion
         return live_chunks(logs, request)
@@ -190,20 +196,19 @@ class LocalCreation:
                 self._artifacts, self.identity.session_id, creation, setup
             )
             ranks = setup.context.parallelism.world_size
-            devices = select_devices(
-                factory.node,
+            self._execution = factory.execution_for(
                 setup,
-                wait=creation.wait_for_resources,
                 resources=creation.resources,
                 worker_resources=creation.worker_resources,
-                pool=factory.pool,
+                wait=creation.wait_for_resources,
             )
-            for rank, device_id in enumerate(devices):
-                device = factory.node.devices[device_id]
+            placement = self._execution.placement
+            devices = placement.devices
+            for worker in placement.workers:
                 event(
-                    f"Worker {rank}: {factory.node.capacity.node_id}/{device_id}, "
-                    f"{device.name or 'GPU type unknown'}, "
-                    f"{device.capacity_bytes / (1 << 30):.1f} GiB"
+                    f"Worker {worker.rank}: {worker.node}/{worker.device.id}, "
+                    f"{worker.device.gpu_type or 'GPU type unknown'}, "
+                    f"{worker.device.capacity_bytes / (1 << 30):.1f} GiB"
                 )
             self._active()
             self._scratch = factory.disk.reserve(
@@ -230,7 +235,7 @@ class LocalCreation:
                     require_host_memory(
                         family.plans,
                         family.memory,
-                        self._plan_host_limit(creation, len(devices), capture),
+                        self._execution.plan_host_limit(creation, capture),
                     )
             if rebound:
                 # Replace only this run's downloaded copy. Publish a new immutable
@@ -313,36 +318,47 @@ class LocalCreation:
         Measurement-only requests publish their result and return without Plans.
         """
         factory, limits = self._factory, self._factory.limits
-        assert self._artifacts is not None
+        assert self._artifacts is not None and self._execution is not None
         ranks = len(devices)
         job_root = root / "preparation"
-        self._admit_host(
-            limits.transfer_bytes + limits.preparation_host_bytes,
-            2,
-            wait=creation.wait_for_resources,
-        )
-        transfers = self._partition(limits.transfer_bytes, 16 * ranks + 32).budget
-        phase_host = self._partition(limits.preparation_host_bytes, 1)
-        self._phases = NodePhases(
-            factory.node,
-            devices=devices,
-            host_bytes=limits.preparation_host_bytes,
+        if self._execution.local_worker_host_arena:
+            self._admit_host(
+                limits.transfer_bytes + limits.preparation_host_bytes,
+                2,
+                wait=creation.wait_for_resources,
+            )
+            transfers = self._partition(limits.transfer_bytes, 16 * ranks + 32).budget
+            phase_host: HostPartition | None = self._partition(
+                limits.preparation_host_bytes, 1
+            )
+        else:
+            self._admit_host(
+                limits.transfer_bytes,
+                1,
+                wait=creation.wait_for_resources,
+            )
+            transfers = self._partition(limits.transfer_bytes, 16 * ranks + 32).budget
+            phase_host = None
+        self._phases = self._execution.open_phases(
+            creation=creation,
             root=root,
-            disk=factory.disk,
-            memory=transfers,
-            log_limit_bytes=limits.log_bytes,
-            wait_for_resources=creation.wait_for_resources,
+            transfers=transfers,
+            phase_host=phase_host,
             admitted=self._progress,
-            host=phase_host,
         )
         context = {
             "server_incarnation": factory.storage.incarnation,
             "devices": list(devices),
+            **(
+                {"nodes": list(self._execution.placement.nodes)}
+                if self._execution.placement.uses_daemons
+                else {}
+            ),
         }
         host_limit = (
             None
             if creation.kind == "preparation"
-            else self._plan_host_limit(creation, ranks, capture)
+            else self._execution.plan_host_limit(creation, capture)
         )
         stage_preparation_reuse(
             self._artifacts,
@@ -521,48 +537,43 @@ class LocalCreation:
             weights_source=weights_source,
             initial_weights=initial_weights,
         )
+        assert self._execution is not None
         worker_bytes = sum(
             limits.worker.peak_bytes(worker.startup) for worker in workers.values()
         )
         if capture is not None:
             worker_bytes += ranks * limits.nsys.host_bytes
-        self._admit_host(
-            arena_bytes + worker_bytes, 5, wait=creation.wait_for_resources
-        )
+        if self._execution.local_worker_host_arena:
+            self._admit_host(
+                arena_bytes + worker_bytes, 5, wait=creation.wait_for_resources
+            )
+        else:
+            self._admit_host(arena_bytes, 4, wait=creation.wait_for_resources)
         transfers = self._partition(transfer_bytes, 16 * ranks + 32).budget
         publication = self._partition(limits.publication_bytes, 3).budget
         metadata = self._partition(command_bytes, 2).budget
         uploads = self._partition(
             execution.max_staging_bytes, execution.max_pending_requests
         ).budget
-        worker_host = self._partition(worker_bytes, 1)
-        self._node = WorkerNode(
-            factory.node,
-            workers,
-            dict(zip(workers, devices, strict=True)),
-            dict.fromkeys(workers, limits.worker),
-            packages=factory.packages,
+        worker_host = (
+            self._partition(worker_bytes, 1)
+            if self._execution.local_worker_host_arena
+            else None
+        )
+        self._worker_nodes = self._execution.build_worker_nodes(
+            creation=creation,
+            workers=workers,
             weights=weights,
             root=root,
-            cache=factory.cache,
-            disk=factory.disk,
-            memory=transfers,
-            # This adapter owns all ranks on one host. A fresh, run-owned
-            # file rendezvous avoids sharing the allocation's launcher port
-            # with preparation phases or another live training group.
-            environment={
-                **factory.environment,
-                "LOCALMOTION_RENDEZVOUS": (root / "rendezvous").as_uri(),
-            },
-            log_limit_bytes=limits.log_bytes,
-            host_memory=worker_host,
-            capture_limits=None if capture is None else limits.nsys,
+            transfers=transfers,
+            worker_host=worker_host,
+            capture=capture,
         )
         self.run = LiveRun(
             factory.storage,
             self.identity,
             family,
-            [self._node],
+            self._worker_nodes,
             plans=plans,
             history_id="history-" + uuid4().hex,
             checkpoint=checkpoint,
@@ -686,16 +697,16 @@ class LocalCreation:
     def interrupt(self) -> None:
         self._cancelled.set()
         errors = []
-        for stop in (
+        stops: list[object] = [
             None if self._conversion_lease is None else self._conversion_lease.close,
             None if self._phases is None else self._phases.stop,
-            self.run.interrupt
-            if self.run is not None
-            else None
-            if self._node is None
-            else self._node.stop,
-        ):
-            if stop is not None:
+        ]
+        if self.run is not None:
+            stops.append(self.run.interrupt)
+        else:
+            stops.extend(node.stop for node in self._worker_nodes)
+        for stop in stops:
+            if callable(stop):
                 try:
                     stop()
                 except BaseException as error:
@@ -758,8 +769,9 @@ class LocalCreation:
                 raise RuntimeError("join creation before retiring its artifacts")
             if self.run is not None:
                 self.run.close()
-            elif self._node is not None:
-                self._node.close()
+            elif self._worker_nodes:
+                for node in self._worker_nodes:
+                    node.close()
             if self._phases is not None:
                 self._phases.stop()
             self._retire_conversion()
@@ -771,7 +783,9 @@ class LocalCreation:
                 self._phases.close()
             if self._directory is not None:
                 self._directory.cleanup()
-            self._phases = self._node = None
+            self._phases = None
+            self._worker_nodes = ()
+            self._execution = None
             self._release_host()
             if self._scratch is not None:
                 self._scratch.close()

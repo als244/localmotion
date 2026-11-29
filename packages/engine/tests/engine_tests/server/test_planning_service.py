@@ -15,6 +15,7 @@ from engine_tests.server.test_service_client import address
 from engine_tests.server.test_storage import storage
 from localmotion.server.records.requests import RunIdentity
 from localmotion.server.startup import creation as module
+from localmotion.server.startup import execution as execution_module
 from localmotion.server.startup import initialization
 from localmotion_client import ServiceClient
 from localmotion_client._async import ConnectionClosed
@@ -47,7 +48,7 @@ def test_plans_and_reports_wait_for_cleanup_without_training_state(
         ServiceClient(address(server), token=TOKEN) as service,
     ):
         monkeypatch.setattr(initialization, "prepare_initialization", forbidden)
-        monkeypatch.setattr(module, "WorkerNode", forbidden)
+        monkeypatch.setattr(execution_module, "WorkerNode", forbidden)
         future = service.plan_training(config=ctx.config)
         identity = RunIdentity("owner", future.session_id, future.run_id)
         try:
