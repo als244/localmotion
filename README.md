@@ -14,7 +14,7 @@ LocalMotion compiles PyTorch training steps, profiles their actual compute and m
 
 - **Certified memory budgets:** The planner verifies that scheduled allocations fit the configured device and spill pools before training starts.
 - **Inspect before you train:** Download an offline interactive `plan.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `runtime.html` traces.
-- **Thin client:** A lightweight NumPy-only Python client connects locally, over SSH, or over HTTPS and submits global batches to the GPU server; datasets stay on the client.
+- **Thin client:** A lightweight NumPy-only Python client connects locally, over SSH, or over HTTPS and submits global batches to the training service (single-node or multi-node via node daemons); datasets stay on the client.
 
 ## Models
 

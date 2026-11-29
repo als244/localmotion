@@ -4,17 +4,20 @@ One service endpoint coordinates the compute assigned to it. A client connects
 to that endpoint, selects training settings and submits global batches. Process
 launch and physical worker placement belong to the service.
 
-A training run uses the devices of the service's own host: a local machine or a
-single-node Slurm step, as described in [Advanced
-deployment](../../python/advanced/deployment.md). Node daemons register further
-machines with the service. Their hardware appears in its inventory, and no run
-is placed on them.
+A single-node training run can execute directly on the service's own host: a
+local machine or a single-node Slurm step, as described in [Advanced
+deployment](../../python/advanced/deployment.md). For multi-node or remote
+training, one or more `NodeDaemon` processes register assigned machines with
+the service over authenticated outbound HTTPS. Each run executes either
+directly on the service host or uniformly through registered node daemons—one
+run never mixes both.
 
 ```mermaid
 flowchart TB
     C[Client] -->|Setup, batches, results| S[Service endpoint]
-    S --> W[Phase processes and workers on the service's host]
-    A[Node daemon] -->|Authenticated outbound registration| S
+    S -->|Direct single-node| W[Local phase processes and workers]
+    A[Node daemon 1..N] -->|Outbound control, file exchange, worker relay| S
+    A <-->|Direct NCCL / Gloo collectives| A
 ```
 
 ## Component responsibilities
@@ -22,13 +25,14 @@ flowchart TB
 | Component | Responsibility |
 | --- | --- |
 | Client | Own data, inspect hardware/Plans, submit training commands and read results |
-| Service | Authenticate clients/nodes, maintain inventory, select devices on its own host, coordinate preparation and own ordered runs and durable outcomes |
-| Node daemon | Register an operator-assigned machine, keep its membership alive, and reserve or release its local resources on command |
-| Worker | Run build/profile/plan phases or the Executor using its assigned logical rank |
+| Service | Authenticate clients/nodes, maintain inventory, select devices, run CPU planning, coordinate preparation and own ordered runs and durable outcomes |
+| Node daemon | Register an operator-assigned machine, keep its membership alive, reserve/release local resources, run preparation phases and host persistent workers on command |
+| Worker | Run build/profile/communicate phases or the Executor using its assigned logical rank |
 
 On its own host the service applies `NodeAdmission`, the same admission a node
 daemon wraps, directly. Installed models and objectives, packing and optimizer
-semantics stay with their owners; a node daemon has no training state machine.
+semantics stay with their owners; a node daemon has no training state machine
+and runs the same `bootstrap` worker entry over a relayed control stream.
 
 ## Discovery begins at the node
 
@@ -48,12 +52,14 @@ worker readiness and failure handling.
 
 ## Three kinds of traffic
 
-Node control messages carry membership and resource commands. Admitted artifact
-streams carry Plans, inputs, results and logs between client and service.
-Worker collectives exchange model state directly between a run's workers;
-neither the client nor the service relays them. A node daemon registers through
-an outbound HTTPS connection, so it can reach the service across the Internet or
-NAT.
+Node control messages carry membership, resource commands, assignment-scoped
+artifact exchange (`files`/`uploads`), and relayed worker control streams
+(`stream/down` and `stream/up`) over outbound HTTPS from each node daemon.
+Admitted artifact streams carry Plans, inputs, results and logs between client
+and service. Worker collectives exchange model state directly between a run's
+workers over each node's operator-supplied `worker_address`; neither the client
+nor the service relays collectives. Because node daemons initiate outbound
+HTTPS connections, the service never opens inbound connections to compute nodes.
 
 ## Source ownership
 

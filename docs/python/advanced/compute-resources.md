@@ -110,6 +110,57 @@ computation configuration. [Saved Plans](saved-plans.md) can start on other
 compatible devices; target/source checks still apply. Resuming trained weights
 and optimizer state additionally requires a checkpoint.
 
+## Multi-node and heterogeneous workers
+
+When multiple compute nodes are registered through [node daemons](deployment.md#multi-node-deployment-with-node-daemons),
+automatic selection chooses equivalent available GPUs and prefers keeping
+cooperating groups on one node when possible. Automatic selection refuses to
+mix different GPU types silently.
+
+To place workers explicitly across nodes or mix heterogeneous GPUs, memory
+budgets, or batch shares, pass a `workers=[WorkerSettings(...), ...]` list
+whose length matches the logical worker count:
+
+```python
+from localmotion_client import Memory, Resources, WorkerSettings
+from localmotion_client.parallelism import data_parallel
+
+training = service.create_training_client(
+    model=model,
+    objective=objective,
+    optimizer=optimizer,
+    parallelism=data_parallel(2),
+    batch=batch_config,
+    memory=Memory(device_gib=16, spill_gib=24),  # Default for unspecified workers
+    workers=[
+        WorkerSettings(
+            resources=Resources(node="chicago"),
+            memory=Memory(device_gib=24, spill_gib=24),
+            input_share=3.0,  # 75% of each global batch on the faster GPU
+        ),
+        WorkerSettings(
+            resources=Resources(node="tubingen"),
+            memory=Memory(device_gib=16, spill_gib=24),
+            input_share=1.0,  # 25% of each global batch on the slower GPU
+        ),
+    ],
+    progress=True,
+).result()
+```
+
+Each `WorkerSettings` entry may override:
+
+- `resources` — which pool, node, GPU type, or exact device this logical rank uses;
+- `memory` — this worker's device and spill memory budget;
+- `input_share` — positive relative weight controlling this worker's share of
+  each global batch (default `1.0`; normalized across data-parallel partitions
+  while preserving exact global-batch loss and gradient weighting);
+- `prepare` — optional per-worker preparation overrides.
+
+When you preview first with `describe_training(..., workers=...)`, pass both
+`config=preview.config` and `worker_resources=preview.worker_resources` to
+`plan_training` or `create_training_client`.
+
 ## Name a deployment's pool
 
 The operator may name the assigned local machine or single-node Slurm step:

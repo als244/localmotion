@@ -1,28 +1,41 @@
 # Assignments and recovery
 
-The service owns one ordered training run on the devices of its own host, and
-the run's processes and resources there. This division preserves the training
-state machine and [durable result semantics](../service-records.md).
+The service owns one ordered training run—either directly on the devices of its
+own host (`DirectNodeExecution`) or uniformly across registered node daemons
+(`DaemonNodeExecution`). One run never mixes direct local devices and
+registered node daemons. Both backends drive the same `LiveRun`, `WorkerGroup`,
+`WorkerRequests`, `RunController`, and `bootstrap` worker entry, preserving the
+single training state machine and [durable result semantics](../service-records.md).
 
 ## Select, reserve and start
 
-1. Resolve the client's logical parallelism and optional `Resources` selectors
-   against the service's own node. Automatic selection uses equivalent devices;
-   a selection that mixes GPU types is refused.
+1. Resolve the client's logical parallelism, optional `Resources` selectors,
+   and optional per-worker `WorkerSettings` (`workers=[...]`) against either
+   the service host's local devices or registered node daemons. Automatic
+   selection uses equivalent GPU types and prefers placing cooperating groups
+   on one node when possible; mixing GPU types is refused unless explicitly
+   requested via per-worker `WorkerSettings(resources=...)`.
 2. Unless the client supplied saved Plans, run the preparation phases on the
-   selected devices. Plan-set selection refuses a set whose spill pools and
-   trace budgets need more host memory than the node leaves beside the
-   service, the run's arena and the workers' fixed allowances; supplied Plans
-   are checked the same way.
+   selected devices (`build`, `profile`, `communicate` on the assigned host or
+   node daemons; `plan` on the service CPU using artifacts collected over
+   `NodeExchange`). Host-copy calibration combines transfer rates per hardware
+   class rather than across heterogeneous GPU/PCIe setups, and Plan-set
+   selection checks each participating node's available host memory.
 3. Reserve every worker's device and host capacity, and its startup files and
    logs, before launching any child. Resources without confirmed cleanup stay
    unavailable.
-4. Stage the verified Plans and launch the owned worker processes. Distributed
-   workers rendezvous through a file the run owns.
+4. Stage the verified Plans and launch the owned worker processes. Direct
+   single-node runs rendezvous through a private run-owned file; multi-node
+   daemon runs rendezvous directly over TCP using rank 0's operator-supplied
+   `worker_address` and an ephemeral port reserved during rank 0's `claim`.
 5. Wait for every worker to report ready. A worker that exits is seen at once;
    `worker_startup_seconds` bounds one that hangs.
 
-Registered node daemons take no part: no run is placed on them.
+Checkpoints require no shared filesystem: during a multi-node `save_checkpoint`,
+workers stream verified shards to the service (so checkpoints remain durable
+and downloadable from one endpoint) and optionally cache shards locally in each
+node daemon's `checkpoint_root` by SHA-256 for fast local restore without
+re-transferring unchanged shards over the network.
 
 Preview is advisory and makes no claims. Creation may fail if capacity has become
 busy; waiting is explicit. Exact-device selection never silently remaps devices.

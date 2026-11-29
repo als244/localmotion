@@ -40,8 +40,9 @@ controller restart changes its incarnation and cannot continue old assignments.
 The registry combines observed capacity, membership liveness and confirmed
 resource claims. It records each node's devices with their IDs, types and
 capacities, its CPU and host limits, its installed packages and its optional
-worker address. Hardware listings show registered nodes beside the service's
-own; preview and creation select from the service's own node only.
+worker address. Hardware listings show registered node daemons alongside the
+service's own host; preview and creation select from either the service's local
+host or registered node daemons (never mixing both in one run).
 
 ## Outbound HTTP control
 
@@ -72,10 +73,30 @@ transport.
 | `Leave` / `Acknowledged` | End the membership after local cleanup, releasing its claims |
 | `Reconcile` / `Reconcile` | Confirm that a journaled earlier incarnation's children have exited |
 
-A command is `claim`, which reserves a complete local resource subset (bytes on
-each named device, and host bytes), or `stop`, which releases an assignment's
-resources. The node daemon refuses any other operation. A command names
-installed code; it carries no shell command, import or executable.
+A command is one of:
+
+- `claim` — reserves a complete local resource subset (bytes on each named
+  device and host bytes) and optionally allocates a free TCP rendezvous port on
+  rank 0;
+- `phase` — downloads granted preparation inputs, runs `build`, `profile`, or
+  `communicate` on the claimed device, and uploads verified outputs and logs;
+- `worker` — downloads startup grants, launches the installed persistent
+  `localmotion.training.worker.bootstrap` process, and bridges its private
+  control channel to outbound `stream/down` and `stream/up` HTTP exchanges
+  (syncing per-step input grants, output permits, verified outputs/traces, and
+  optional host-local checkpoint shards);
+- `stop` — stops any owned child process, releases the assignment's claimed
+  resources, and removes assignment scratch.
+
+The node daemon refuses any other operation. Commands name installed modules
+only; they carry no shell command, arbitrary import or executable.
+
+Assignment-scoped HTTP routes (`/v1/nodes/assignments/<assignment>/files/<id>`,
+`/uploads/<slot>`, and `/stream/down|up`) authenticate with the node token plus
+the live membership ID and enforce per-assignment SHA-256 checksums, path
+prefixes, and byte/file envelopes. When a node's lease expires or its membership
+is fenced, the registry immediately closes its relay channels so blocked worker
+reads fail without hanging.
 
 Each command and receipt carries the membership scope and a sequence, and a
 command names its assignment. A command's payload is immutable. Late or

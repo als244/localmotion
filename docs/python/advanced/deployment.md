@@ -121,6 +121,94 @@ packages and include every [extension package](writing-extensions.md) whose
 components clients use. Omitting it enables the supplied workloads when installed; it does not
 discover unrelated extension packages.
 
-The public training deployment uses GPUs assigned to one host. Node daemons can
-register further machines, which appear in the hardware inventory and take no
-runs; see [Service and node daemons](../../architecture/service/README.md).
+## Multi-node deployment with node daemons
+
+To span multiple machines (including heterogeneous GPUs or a CPU-only service
+host coordinating remote GPU servers), enable `node_authentication` on the
+`Server` over TLS and run one `NodeDaemon` on each participating compute host.
+Every machine in a multi-node run is driven uniformly through its `NodeDaemon`;
+if the service host also contributes GPUs, hide them from the service process
+(`CUDA_VISIBLE_DEVICES=""`) and run a local `NodeDaemon` alongside it.
+
+### 1. Start the service with node credentials and TLS
+
+```python
+import os, ssl
+from localmotion.orchestration.nodes.authentication import NodeAccess, NodeTokens
+from localmotion.server import Allocation, BearerTokens, Server
+
+tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+tls.load_cert_chain("/etc/localmotion/server.crt", "/etc/localmotion/server.key")
+
+server = Server(
+    service_root="/local-ssd/localmotion/runs",
+    allocation=Allocation(pool="lab", environment={**os.environ, "CUDA_VISIBLE_DEVICES": ""}),
+    authentication=BearerTokens({os.environ["LOCALMOTION_TOKEN"]: "owner"}),
+    node_authentication=NodeTokens({
+        os.environ["NODE_A_TOKEN"]: NodeAccess("node-a", "lab"),
+        os.environ["NODE_B_TOKEN"]: NodeAccess("node-b", "lab"),
+    }),
+)
+server.serve(host="0.0.0.0", port=8443, tls=tls)
+```
+
+Each node credential is distinct from client credentials and authorizes only
+its assigned `(node_id, pool)`.
+
+### 2. Start one `NodeDaemon` per compute machine
+
+On each GPU host, start `NodeDaemon` with the service HTTPS URL, its node
+credential, an optional local `checkpoint_root` (for fast host-local shard
+caching without requiring a shared filesystem), and `worker_address` set to the
+IP/interface reachable by peer workers for direct NCCL/Gloo collectives:
+
+```python
+import os, ssl
+from localmotion.orchestration.nodes.daemon import NodeDaemon
+
+tls = ssl.create_default_context(cafile="/etc/localmotion/ca.crt")
+daemon = NodeDaemon(
+    "https://service-host:8443",
+    node_id="node-a",
+    work_root="/local-ssd/localmotion/daemon",
+    checkpoint_root="/local-ssd/localmotion/checkpoints",
+    token=os.environ["NODE_A_TOKEN"],
+    pool="lab",
+    worker_address="192.168.50.23",  # Address peers use for direct NCCL/Gloo collectives
+    ssl_context=tls,
+)
+daemon.serve()
+```
+
+When nodes communicate over a dedicated interconnect or point-to-point NIC, set
+`NCCL_SOCKET_IFNAME` and `GLOO_SOCKET_IFNAME` in the daemon's environment so
+worker collectives bind to that interface.
+
+### Multi-node Slurm recipe
+
+Inside an existing multi-node Slurm allocation (`salloc` / `sbatch`), start the
+service once on the head node and launch one `NodeDaemon` per allocated node
+with `srun --ntasks-per-node=1` (no SSH host lists required):
+
+```bash
+#!/bin/bash
+#SBATCH --nodes=2
+#SBATCH --ntasks-per-node=1
+#SBATCH --gpus-per-node=4
+
+# 1. Start the service on the first allocated node with TLS and per-node tokens.
+python serve_multinode.py &
+SERVICE_PID=$!
+
+# 2. Launch one NodeDaemon per allocated node; each discovers its own Slurm GPUs.
+srun --ntasks-per-node=1 bash -c '
+  export NODE_ID="node-${SLURM_NODEID}"
+  export WORKER_ADDR="$(hostname -I | awk "{print \$1}")"
+  python run_node_daemon.py
+'
+
+wait "$SERVICE_PID"
+```
+
+See [Service and node daemons](../../architecture/service/README.md) for the
+registration protocol, relay channels, and fault/reconciliation guarantees.
