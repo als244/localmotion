@@ -384,6 +384,7 @@ from localmotion.training.preparation.setup import resolve_training
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion_client import *
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion.parallelism import InputFieldPlacement, InputPlacement
 from dataclasses import replace
 from localmotion_workloads.components.expert_parallel import ownership

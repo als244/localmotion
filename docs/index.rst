@@ -5,8 +5,8 @@ LocalMotion
 
 LocalMotion compiles PyTorch training steps, profiles their actual compute and
 memory costs on hardware, and solves for a verified execution plan that jointly
-optimizes **microbatch sizing, task ordering, recomputation, and asynchronous
-GPU ↔ spill data movement**.
+optimizes **microbatch sizing, task ordering, recomputation, parallelism,
+collective communication, and asynchronous GPU ↔ spill data movement**.
 
 Core objects at a glance
 ------------------------

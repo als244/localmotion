@@ -251,8 +251,8 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion_client import (
     Model, Objective, Weights, BatchConfig, Memory, Preparation,
-    BuildCandidates, PlanningOptions,
 )
+from localmotion_client.preparation import BuildCandidates, PlanningOptions
 registry = load_registry(['localmotion-workloads'])
 for family in ('qwen3moe', 'qwen35moe', 'olmoe'):
     model = registry.resolve_model('localmotion/'+family+'@1')

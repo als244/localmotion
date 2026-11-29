@@ -6,7 +6,7 @@
 
 **High-throughput model training under strict, tight memory budgets.**
 
-LocalMotion compiles PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **microbatch sizing, task ordering, recomputation, and asynchronous GPU ↔ spill data movement**.
+LocalMotion compiles PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **microbatch sizing, task ordering, recomputation, parallelism, collective communication, and asynchronous GPU ↔ spill data movement**.
 
 - **Certified memory budgets:** The planner verifies that scheduled allocations fit the configured device and spill pools before training starts.
 - **Inspect before you train:** Download an offline interactive `plan.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `runtime.html` traces.
