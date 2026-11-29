@@ -30,6 +30,7 @@ from localmotion.server.startup.execution import (
     PlacementSelection,
     WorkerNodeOwner,
 )
+from localmotion.training.preparation.artifacts.measurement_reuse import REUSE_NAME
 from localmotion.training.preparation.capture.allocation_coverage import (
     allocation_coverage,
 )
@@ -37,7 +38,7 @@ from localmotion.training.preparation.capture.compiled_reuse import (
     reuse_compiled_tasks,
 )
 from localmotion.training.preparation.capture.groups import capture_groups
-from localmotion.training.preparation.phases.job import load_job
+from localmotion.training.preparation.phases.job import JOB_NAME, load_job
 from localmotion.training.worker.runtime import PreparedWorker
 from localmotion_client._records import Value
 from localmotion_client.buffers import BufferBudget
@@ -129,24 +130,31 @@ def _phase_inputs(
 ) -> list[tuple[str, Path]]:
     """Collect job_root files a rank's node daemon needs before starting ``phase``."""
     files: list[tuple[str, Path]] = []
-    for name in ("job.json", "reused.json"):
+    for name in (JOB_NAME, REUSE_NAME):
         candidate = job_root / name
         if candidate.is_file():
             files.append((name, candidate))
     if phase == "build":
         for key in sorted(rank_templates):
-            p = job_root / "programs" / f"{key}.lmp"
-            if p.is_file():
-                files.append((f"programs/{key}.lmp", p))
+            for subdir in ("programs", "failures"):
+                p = job_root / subdir / f"{key}.lmp"
+                if p.is_file():
+                    files.append((f"{subdir}/{key}.lmp", p))
     elif phase == "profile":
         for key in sorted(rank_templates):
-            for subdir in ("programs", "profiled"):
+            for subdir in ("programs", "profiled", "failures"):
                 p = job_root / subdir / f"{key}.lmp"
                 if p.is_file():
                     files.append((f"{subdir}/{key}.lmp", p))
     elif phase == "communicate":
         for key in sorted(rank_templates):
-            for subdir in ("programs", "profiled", "calibrated", "communication"):
+            for subdir in (
+                "programs",
+                "profiled",
+                "calibrated",
+                "communication",
+                "failures",
+            ):
                 p = job_root / subdir / f"{key}.lmp"
                 if p.is_file():
                     files.append((f"{subdir}/{key}.lmp", p))
@@ -502,5 +510,59 @@ class DaemonNodeExecution:
         worker_host: HostPartition | None,
         capture: NsysCapture | None,
     ) -> tuple[WorkerNodeOwner, ...]:
-        del creation, workers, weights, root, transfers, worker_host, capture
-        raise NotImplementedError("remote training workers are implemented in Phase 4")
+        del creation, worker_host
+        from .daemon_workers import DaemonWorkerNode
+
+        factory, limits = self._factory, self._factory.limits
+        world_size = len(self._placement.workers)
+        if world_size != len(workers):
+            raise ValueError("daemon placement differs from prepared worker count")
+        rank0_node = self._placement.workers[0].node
+        distinct_nodes = list(dict.fromkeys(w.node for w in self._placement.workers))
+        if distinct_nodes[0] != rank0_node:
+            distinct_nodes.remove(rank0_node)
+            distinct_nodes.insert(0, rank0_node)
+        master_addr: str | None = None
+        if world_size > 1:
+            master_addr = self._registry.worker_address(rank0_node)
+            if master_addr is None:
+                if len(distinct_nodes) == 1:
+                    master_addr = "127.0.0.1"
+                else:
+                    raise ValueError(
+                        f"multi-node training requires worker_address on "
+                        f"rank 0 node {rank0_node!r}"
+                    )
+        rendezvous: dict[str, int | str | None] = {
+            "master_addr": master_addr,
+            "master_port": None,
+        }
+        nodes: list[WorkerNodeOwner] = []
+        for node_id in distinct_nodes:
+            node_placements = [
+                w for w in self._placement.workers if w.node == node_id
+            ]
+            node_prepared = {w.rank: workers[w.rank] for w in node_placements}
+            node_devices = {w.rank: w.device.id for w in node_placements}
+            node_host = dict.fromkeys(node_prepared, limits.worker)
+            nodes.append(
+                DaemonWorkerNode(
+                    node_id,
+                    self._registry,
+                    self._exchange,
+                    self._commander,
+                    node_prepared,
+                    node_devices,
+                    node_host,
+                    world_size=world_size,
+                    rendezvous=rendezvous,
+                    packages=factory.packages,
+                    weights=weights,
+                    root=root,
+                    disk=factory.disk,
+                    memory=transfers,
+                    log_limit_bytes=limits.log_bytes,
+                    capture_limits=None if capture is None else limits.nsys,
+                )
+            )
+        return tuple(nodes)

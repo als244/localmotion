@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
+from collections import deque
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from threading import RLock
+from threading import Condition, RLock
+from time import monotonic
 from typing import BinaryIO
 
 from localmotion_client._records import integer
 from localmotion_client.protocol.requests import identifier
 
 CHUNK_BYTES = 64 << 10
+RELAY_BUFFER_BYTES = 16 << 20
+RELAY_SYNC_BIT = 1 << 30
 ALLOWED_UPLOAD_PREFIXES = (
     "programs/",
     "profiled/",
@@ -74,10 +78,132 @@ class _AssignmentBucket:
     assignment: str
     grants: dict[str, GrantedFile] = field(default_factory=dict)
     upload_root: Path | None = None
+    prefix_roots: dict[str, Path] = field(default_factory=dict)
     max_upload_bytes: int = 0
     max_upload_files: int = 0
     uploaded_bytes: int = 0
     uploaded: dict[str, UploadedFile] = field(default_factory=dict)
+    relay: RelayChannel | None = None
+
+
+class RelayChannel:
+    """Bounded bidirectional byte relay between service RelayedStream and NodeDaemon."""
+
+    def __init__(self, *, max_buffer_bytes: int = RELAY_BUFFER_BYTES) -> None:
+        self._max_bytes = integer(max_buffer_bytes, "relay buffer bytes", minimum=65536)
+        self._cond = Condition()
+        self._down: deque[bytes] = deque()
+        self._down_bytes = 0
+        self._up: deque[bytes] = deque()
+        self._up_bytes = 0
+        self._closed_down = False
+        self._closed_up = False
+        self._fenced = False
+
+    def write_down(self, data: bytes, *, timeout: float = 300) -> None:
+        if not data:
+            return
+        deadline = monotonic() + timeout
+        with self._cond:
+            while (
+                not self._closed_down
+                and not self._fenced
+                and self._down_bytes >= self._max_bytes
+            ):
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("relay downlink buffer full")
+                self._cond.wait(remaining)
+            if self._closed_down or self._fenced:
+                raise BrokenPipeError("relay downlink is closed")
+            self._down.append(data)
+            self._down_bytes += len(data)
+            self._cond.notify_all()
+
+    def poll_down(
+        self, *, max_bytes: int = 1 << 20, timeout: float = 10.0
+    ) -> tuple[bytes, bool]:
+        """Return ``(chunk, eof)`` for the node daemon's outbound downlink poll."""
+        deadline = monotonic() + timeout
+        with self._cond:
+            while not self._down and not self._closed_down and not self._fenced:
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    return b"", False
+                self._cond.wait(remaining)
+            if not self._down:
+                return b"", True
+            out = bytearray()
+            while self._down and len(out) < max_bytes:
+                head = self._down[0]
+                take = max_bytes - len(out)
+                if len(head) <= take:
+                    out.extend(self._down.popleft())
+                    self._down_bytes -= len(head)
+                else:
+                    out.extend(head[:take])
+                    self._down[0] = head[take:]
+                    self._down_bytes -= take
+            self._cond.notify_all()
+            eof = not self._down and (self._closed_down or self._fenced)
+            return bytes(out), eof
+
+    def push_up(self, data: bytes, *, eof: bool = False, timeout: float = 300) -> None:
+        deadline = monotonic() + timeout
+        with self._cond:
+            if data:
+                while (
+                    not self._closed_up
+                    and not self._fenced
+                    and self._up_bytes >= self._max_bytes
+                ):
+                    remaining = deadline - monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError("relay uplink buffer full")
+                    self._cond.wait(remaining)
+                if self._closed_up or self._fenced:
+                    raise BrokenPipeError("relay uplink is closed")
+                self._up.append(data)
+                self._up_bytes += len(data)
+            if eof:
+                self._closed_up = True
+            self._cond.notify_all()
+
+    def read_up(self, size: int, *, timeout: float | None = None) -> bytes:
+        deadline = None if timeout is None else monotonic() + timeout
+        with self._cond:
+            while not self._up and not self._closed_up and not self._fenced:
+                if deadline is not None:
+                    remaining = deadline - monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError("relay uplink read timed out")
+                    self._cond.wait(remaining)
+                else:
+                    self._cond.wait(1.0)
+            if not self._up:
+                return b""
+            head = self._up[0]
+            if size < 0 or len(head) <= size:
+                chunk = self._up.popleft()
+                self._up_bytes -= len(chunk)
+            else:
+                chunk = head[:size]
+                self._up[0] = head[size:]
+                self._up_bytes -= size
+            self._cond.notify_all()
+            return chunk
+
+    def close_down(self) -> None:
+        with self._cond:
+            self._closed_down = True
+            self._cond.notify_all()
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed_down = True
+            self._closed_up = True
+            self._fenced = True
+            self._cond.notify_all()
 
 
 class NodeExchange:
@@ -93,6 +219,7 @@ class NodeExchange:
         assignment: str,
         *,
         upload_root: Path | None = None,
+        prefix_roots: Mapping[str, Path] | None = None,
         max_upload_bytes: int = 0,
         max_upload_files: int = 0,
     ) -> None:
@@ -100,6 +227,11 @@ class NodeExchange:
         identifier(assignment, "assignment")
         integer(max_upload_bytes, "max upload bytes")
         integer(max_upload_files, "max upload files")
+        resolved_prefixes = (
+            {prefix: root.resolve() for prefix, root in prefix_roots.items()}
+            if prefix_roots is not None
+            else {}
+        )
         with self._lock:
             key = (node_id, assignment)
             bucket = self._buckets.get(key)
@@ -108,12 +240,14 @@ class NodeExchange:
                     node_id=node_id,
                     assignment=assignment,
                     upload_root=None if upload_root is None else upload_root.resolve(),
+                    prefix_roots=resolved_prefixes,
                     max_upload_bytes=max_upload_bytes,
                     max_upload_files=max_upload_files,
                 )
             else:
                 if upload_root is not None:
                     bucket.upload_root = upload_root.resolve()
+                bucket.prefix_roots.update(resolved_prefixes)
                 bucket.max_upload_bytes = max(bucket.max_upload_bytes, max_upload_bytes)
                 bucket.max_upload_files = max(bucket.max_upload_files, max_upload_files)
 
@@ -193,22 +327,35 @@ class NodeExchange:
         identifier(slot_id, "upload slot")
         integer(content_length, "upload length")
         parsed = _safe_relpath(relpath)
+        normalized = parsed.as_posix()
         with self._lock:
             bucket = self._buckets.get((node_id, assignment))
-            if bucket is None or bucket.upload_root is None:
+            if bucket is None:
                 raise KeyError("assignment upload target is unavailable")
-            if (
-                slot_id not in bucket.uploaded
-                and len(bucket.uploaded) >= bucket.max_upload_files
-            ):
+            target_root = bucket.upload_root
+            subpath = normalized
+            for prefix, mapped in bucket.prefix_roots.items():
+                if normalized.startswith(prefix):
+                    target_root = mapped
+                    subpath = normalized[len(prefix) :]
+                    break
+            if target_root is None or not subpath:
+                raise KeyError("assignment upload target is unavailable")
+            previous = bucket.uploaded.get(slot_id)
+            if previous is None and len(bucket.uploaded) >= bucket.max_upload_files:
                 raise ValueError("assignment upload file count exceeds envelope")
-            if bucket.uploaded_bytes + content_length > bucket.max_upload_bytes:
+            projected_bytes = (
+                bucket.uploaded_bytes
+                - (0 if previous is None else previous.size_bytes)
+                + content_length
+            )
+            if projected_bytes > bucket.max_upload_bytes:
                 raise ValueError("assignment upload bytes exceed envelope")
-            final = (bucket.upload_root / parsed.as_posix()).resolve()
-            if not final.is_relative_to(bucket.upload_root):
+            final = (target_root / subpath).resolve()
+            if not final.is_relative_to(target_root):
                 raise ValueError("upload target escaped assignment root")
             final.parent.mkdir(parents=True, exist_ok=True)
-            tmp = final.parent / f".upload-{slot_id}.tmp"
+            tmp = final.parent / f".upload-{assignment}-{slot_id}.tmp"
             return tmp, final
 
     def record_upload(
@@ -246,10 +393,44 @@ class NodeExchange:
             bucket = self._buckets.get((node_id, assignment))
             return {} if bucket is None else dict(bucket.uploaded)
 
+    def open_relay(
+        self,
+        node_id: str,
+        assignment: str,
+        *,
+        max_buffer_bytes: int = RELAY_BUFFER_BYTES,
+    ) -> RelayChannel:
+        with self._lock:
+            bucket = self._buckets.get((node_id, assignment))
+            if bucket is None:
+                raise KeyError("assignment exchange is not open")
+            if bucket.relay is None:
+                bucket.relay = RelayChannel(max_buffer_bytes=max_buffer_bytes)
+            return bucket.relay
+
+    def get_relay(self, node_id: str, assignment: str) -> RelayChannel:
+        with self._lock:
+            bucket = self._buckets.get((node_id, assignment))
+            if bucket is None or bucket.relay is None:
+                raise KeyError("assignment relay channel is unavailable")
+            return bucket.relay
+
+    def fence_node(self, node_id: str) -> None:
+        """Close all relay channels owned by a fenced or departing node."""
+        with self._lock:
+            for (nid, _), bucket in self._buckets.items():
+                if nid == node_id and bucket.relay is not None:
+                    bucket.relay.close()
+
     def close_assignment(self, node_id: str, assignment: str) -> None:
         with self._lock:
-            self._buckets.pop((node_id, assignment), None)
+            bucket = self._buckets.pop((node_id, assignment), None)
+            if bucket is not None and bucket.relay is not None:
+                bucket.relay.close()
 
     def close(self) -> None:
         with self._lock:
+            for bucket in self._buckets.values():
+                if bucket.relay is not None:
+                    bucket.relay.close()
             self._buckets.clear()

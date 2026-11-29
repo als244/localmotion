@@ -235,7 +235,7 @@ class Server:
         self._node = self.allocation._local_node(
             self.cache, controller_host_bytes=limits.controller_host_bytes
         )
-        connection_slots = limits.max_http_requests + 3 * limits.max_nodes
+        connection_slots = limits.max_http_requests + 6 * limits.max_nodes
         connection_bytes = (
             0
             if self.node_authentication is None
@@ -264,8 +264,12 @@ class Server:
         )
         connections = None
         if self.node_authentication is not None:
-            self._nodes = NodeRegistry(self.incarnation, max_nodes=limits.max_nodes)
             self._node_exchange = NodeExchange()
+            self._nodes = NodeRegistry(
+                self.incarnation,
+                max_nodes=limits.max_nodes,
+                on_fence=self._node_exchange.fence_node,
+            )
             self._node_commander = OrderedCommander(self._nodes)
             connections = partition(connection_bytes, connection_slots)
         self._disk = BufferBudget(limits.temporary_disk_bytes, limits.temporary_files)

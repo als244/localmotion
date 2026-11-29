@@ -37,10 +37,44 @@ def _dispatch_assignment(
         raise PermissionError("missing node membership header")
     # parts: ("assignments", <assignment>, "files", <file_id>)
     #     or ("assignments", <assignment>, "uploads", <slot_id>)
+    #     or ("assignments", <assignment>, "stream", "down" | "up")
     if len(parts) != 4:
         raise KeyError("unknown node assignment route")
     _, assignment, kind, item_id = parts
     scope = registry.verify_assignment(node_id, membership, assignment)
+    if kind == "stream":
+        relay = exchange.get_relay(node_id, assignment)
+        if item_id == "down" and handler.command == "GET":
+            if body.length:
+                raise ProtocolError("stream poll has no body")
+            chunk, eof = relay.poll_down(timeout=10.0)
+            handler.send_response(200)
+            handler.send_header("Content-Type", "application/octet-stream")
+            handler.send_header("Content-Length", str(len(chunk)))
+            handler.send_header("X-LocalMotion-EOF", "1" if eof else "0")
+            handler.send_header("Connection", "close")
+            handler.end_headers()
+            if chunk:
+                handler.wfile.write(chunk)
+            return
+        if item_id == "up" and handler.command == "POST":
+            if body.length > (4 << 20):
+                raise ProtocolError("stream uplink chunk exceeds 4 MiB bound")
+            eof = handler.headers.get("X-LocalMotion-EOF") == "1"
+            buf = bytearray(body.length)
+            view = memoryview(buf)
+            offset = 0
+            while offset < body.length:
+                count = body.readinto(view[offset:])
+                if not count:
+                    raise OSError("incomplete stream uplink body")
+                offset += count
+            relay.push_up(bytes(buf), eof=eof)
+            handler._reply(
+                Acknowledged(scope, len(buf)), codec=CODEC, max_bytes=CONTROL_BYTES
+            )
+            return
+        raise ProtocolError("invalid node stream direction or method")
     if kind == "files" and handler.command == "GET":
         if body.length:
             raise ProtocolError("file download has no body")

@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import ssl
+import struct
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from contextlib import suppress
+from dataclasses import dataclass, replace
 from pathlib import Path
-from threading import RLock
+from threading import Event, RLock, Thread
+from typing import Any, BinaryIO
 from uuid import uuid4
 
 from localmotion.orchestration.launch.admission import (
@@ -18,18 +23,26 @@ from localmotion.orchestration.launch.admission import (
     NodeLease,
     ResourceRequest,
 )
+from localmotion.orchestration.launch.connected import ConnectedProcess
 from localmotion.orchestration.launch.node_capacity import discover_capacity
 from localmotion.orchestration.launch.processes import worker_command
 from localmotion.training.components import load_registry
+from localmotion.training.worker.binary import _BINARY
+from localmotion.training.worker.protocol import CODEC as WORKER_CODEC
+from localmotion.training.worker.protocol import WorkerReply
 from localmotion_client._records import Value, integer, names
 from localmotion_client.protocol.requests import identifier
 
-from .exchange import ALLOWED_UPLOAD_PREFIXES, file_sha256
+from .exchange import ALLOWED_UPLOAD_PREFIXES, RELAY_SYNC_BIT, file_sha256
 from .hardware import node_hardware
 from .membership import Membership
 from .ownership import NodeOwnership
 from .protocol import Command, Join, Joined, NodeScope, Reconcile
 from .transport import NodeTransport
+
+_FRAME_PREFIX = struct.Struct("!I")
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_UPLINK_COALESCE_BYTES = 2 << 20
 
 
 def _free_tcp_port() -> int:
@@ -62,6 +75,113 @@ def _tail_text(path: Path, max_bytes: int = 4096) -> str:
         return stream.read(max_bytes).decode("utf-8", errors="replace")
 
 
+def _read_exact(
+    stream: BinaryIO, size: int, *, allow_eof: bool = False
+) -> bytes | None:
+    buf = bytearray(size)
+    offset = 0
+    while offset < size:
+        chunk = stream.read(min(size - offset, 64 << 10))
+        if not chunk:
+            if allow_eof and offset == 0:
+                return None
+            raise EOFError("worker control stream ended mid-frame")
+        buf[offset : offset + len(chunk)] = chunk
+        offset += len(chunk)
+    return bytes(buf)
+
+
+def _write_all(stream: BinaryIO, data: bytes) -> None:
+    view = memoryview(data)
+    offset = 0
+    while offset < len(view):
+        written = stream.write(view[offset : offset + (64 << 10)])
+        if not isinstance(written, int) or written <= 0:
+            raise OSError("worker control stream write made no progress")
+        offset += written
+    stream.flush()
+
+
+def _stage_worker_file(
+    transport: NodeTransport,
+    assignment: str,
+    scope: NodeScope,
+    item: Mapping[str, object],
+    files_dir: Path,
+    checkpoint_root: Path | None,
+) -> None:
+    file_id = item.get("file_id")
+    key = item.get("key")
+    expected_sha = item.get("sha256")
+    size_bytes = item.get("size_bytes")
+    if (
+        not isinstance(file_id, str)
+        or not isinstance(key, str)
+        or not _HEX64.match(key)
+        or not isinstance(expected_sha, str)
+        or not _HEX64.match(expected_sha)
+        or type(size_bytes) is not int
+        or size_bytes < 0
+    ):
+        raise ValueError("malformed worker file descriptor")
+    dest = files_dir / key
+    if dest.is_file() and file_sha256(dest) == (expected_sha, size_bytes):
+        return
+    if checkpoint_root is not None:
+        cached = checkpoint_root / f"{expected_sha}.shard"
+        if cached.is_file() and file_sha256(cached) == (expected_sha, size_bytes):
+            dest.unlink(missing_ok=True)
+            try:
+                os.link(cached, dest)
+            except OSError:
+                shutil.copy2(cached, dest)
+            return
+    transport.download_file(
+        assignment,
+        scope,
+        file_id,
+        dest,
+        expected_sha256=expected_sha,
+        max_bytes=size_bytes,
+    )
+
+
+def _write_worker_permit(outputs_dir: Path, item: Mapping[str, object]) -> None:
+    name = item.get("name")
+    content = item.get("content")
+    if (
+        not isinstance(name, str)
+        or not name.endswith(".permit")
+        or not _HEX64.match(name[:-7])
+        or not isinstance(content, str)
+    ):
+        raise ValueError("malformed worker output permit descriptor")
+    raw = content.encode("utf-8")
+    if len(raw) > 4096:
+        raise ValueError("worker output permit exceeds bound")
+    dest = outputs_dir / name
+    if dest.is_file():
+        return
+    tmp = outputs_dir / f".{name}.tmp"
+    try:
+        tmp.write_bytes(raw)
+        tmp.replace(dest)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+@dataclass
+class _ManagedWorker:
+    assignment: str
+    rank: int
+    worker_root: Path
+    child: ConnectedProcess
+    stop_event: Event
+    downlink: Thread
+    uplink: Thread
+
+
 class DaemonAssignments:
     """Reserve/stop local resources and run installed phase/worker adapters."""
 
@@ -84,6 +204,7 @@ class DaemonAssignments:
             None if checkpoint_root is None else checkpoint_root.resolve()
         )
         self._leases: dict[str, NodeLease] = {}
+        self._workers: dict[str, _ManagedWorker] = {}
         self._active: tuple[str, ...] = ()
         self._stopped: set[str] = set()
         self._lock = RLock()
@@ -134,7 +255,7 @@ class DaemonAssignments:
             raise ValueError("invalid job directory")
         job_dir.mkdir(parents=True, exist_ok=True)
         log_dir = job_dir / "phase_logs" / f"{phase_name}-rank{rank}-{command.sequence}"
-        log_dir.mkdir(parents=True, exist_ok=True)
+        log_dir.parent.mkdir(parents=True, exist_ok=True)
 
         # Pull granted input files when absent or changed locally.
         inputs = payload.get("inputs", ())
@@ -272,6 +393,325 @@ class DaemonAssignments:
             "log_tail": tail,
         }
 
+    def _start_worker(self, command: Command) -> Mapping[str, Value]:
+        if self._work_root is None or self._transport is None:
+            raise RuntimeError(
+                "node daemon lacks scratch root or transport for workers"
+            )
+        with self._lock:
+            if self.closed or command.assignment in self._stopped:
+                raise RuntimeError("assignment ownership is stopping")
+            lease = self._leases.get(command.assignment)
+            if command.assignment in self._workers:
+                raise ValueError("assignment already has a running worker")
+        if lease is None:
+            raise ValueError("worker command requires an active claim")
+
+        payload = command.payload
+        device_id = payload.get("device_id")
+        if not isinstance(device_id, str) or device_id not in lease.request.devices:
+            raise ValueError("worker device_id must be claimed by this assignment")
+        rank = integer(payload.get("rank"), "worker rank")
+        world_size = integer(payload.get("world_size"), "worker world_size", minimum=1)
+        log_limit_bytes = integer(
+            payload.get("log_limit_bytes", 64 << 20), "log_limit_bytes", minimum=1024
+        )
+        startup_timeout = payload.get("startup_timeout", 120)
+        if not isinstance(startup_timeout, (int, float)) or startup_timeout <= 0:
+            raise ValueError("worker startup_timeout must be positive")
+        master_addr = payload.get("master_addr")
+        master_port = payload.get("master_port")
+        if world_size > 1 and (
+            not isinstance(master_addr, str)
+            or not master_addr
+            or type(master_port) is not int
+            or not 0 < master_port < 65536
+        ):
+            raise ValueError(
+                "multi-worker training requires master_addr and master_port"
+            )
+
+        worker_root = (self._work_root / "workers" / command.assignment).resolve()
+        if not worker_root.is_relative_to(self._work_root):
+            raise ValueError("invalid worker directory")
+        files_dir = worker_root / "files"
+        outputs_dir = worker_root / "outputs"
+        cache_dir = worker_root / "cache"
+        logs_dir = worker_root / "logs"
+        checksum_cache_dir = self._work_root / "source-digests"
+        for directory in (files_dir, outputs_dir, cache_dir):
+            directory.mkdir(parents=True, exist_ok=True)
+        if self._checkpoint_root is not None:
+            self._checkpoint_root.mkdir(parents=True, exist_ok=True)
+
+        startup_files = payload.get("startup_files", ())
+        if not isinstance(startup_files, (list, tuple)):
+            raise ValueError("worker startup_files must be a sequence")
+        startup_keys: set[str] = set()
+        for item in startup_files:
+            if not isinstance(item, Mapping):
+                raise ValueError("invalid worker startup file descriptor")
+            _stage_worker_file(
+                self._transport,
+                command.assignment,
+                command.scope,
+                item,
+                files_dir,
+                self._checkpoint_root,
+            )
+            key = item.get("key")
+            if isinstance(key, str):
+                startup_keys.add(key)
+
+        child_env = {
+            **self._environment,
+            "RANK": str(rank),
+            "WORLD_SIZE": str(world_size),
+            "LOCAL_RANK": "0",
+            "LOCAL_WORLD_SIZE": "1",
+        }
+        if world_size > 1:
+            child_env["MASTER_ADDR"] = str(master_addr)
+            child_env["MASTER_PORT"] = str(master_port)
+            child_env.setdefault("OMP_NUM_THREADS", "1")
+            child_env.setdefault("TORCH_NCCL_ASYNC_ERROR_HANDLING", "1")
+        if self._model_root is not None:
+            child_env["LOCALMOTION_MODEL_ROOT"] = str(self._model_root)
+
+        def build_cmd(descriptor: int) -> list[str]:
+            return worker_command(
+                "localmotion.training.worker.bootstrap",
+                (
+                    "--control-fd",
+                    descriptor,
+                    "--files",
+                    files_dir,
+                    "--outputs",
+                    outputs_dir,
+                    "--cache",
+                    cache_dir,
+                    "--checksum-cache",
+                    checksum_cache_dir,
+                ),
+            )
+
+        child = lease.launch(
+            device_id,
+            build_cmd,
+            environment=child_env,
+            directory=logs_dir,
+            cwd=worker_root,
+            log_limit_bytes=log_limit_bytes,
+            startup_timeout=float(startup_timeout),
+        )
+        # Service-side RelayedStream enforces startup_timeout; the daemon's
+        # local AF_UNIX relay must stay open across idle gaps between steps.
+        child.ready()
+
+        transport = self._transport
+        assignment = command.assignment
+        scope = command.scope
+        checkpoint_root = self._checkpoint_root
+        stop_event = Event()
+
+        def run_downlink() -> None:
+            buf = bytearray()
+            try:
+                while not stop_event.is_set():
+                    chunk, eof = transport.stream_down(assignment, scope)
+                    if chunk:
+                        buf.extend(chunk)
+                        while len(buf) >= _FRAME_PREFIX.size:
+                            (header,) = _FRAME_PREFIX.unpack(buf[: _FRAME_PREFIX.size])
+                            if header & RELAY_SYNC_BIT:
+                                size = header & ~RELAY_SYNC_BIT
+                                total = _FRAME_PREFIX.size + size
+                                if len(buf) < total:
+                                    break
+                                sync_raw = bytes(buf[_FRAME_PREFIX.size : total])
+                                del buf[:total]
+                                sync = json.loads(sync_raw)
+                                sync_files = sync.get("files", ())
+                                keep_keys = startup_keys | {
+                                    f["key"]
+                                    for f in sync_files
+                                    if isinstance(f, Mapping)
+                                    and isinstance(f.get("key"), str)
+                                }
+                                for existing in files_dir.iterdir():
+                                    if existing.name not in keep_keys:
+                                        existing.unlink(missing_ok=True)
+                                for file_item in sync_files:
+                                    _stage_worker_file(
+                                        transport,
+                                        assignment,
+                                        scope,
+                                        file_item,
+                                        files_dir,
+                                        checkpoint_root,
+                                    )
+                                for permit_item in sync.get("permits", ()):
+                                    _write_worker_permit(outputs_dir, permit_item)
+                            else:
+                                size = header & ~_BINARY
+                                total = _FRAME_PREFIX.size + size
+                                if len(buf) < total:
+                                    break
+                                frame = bytes(buf[:total])
+                                del buf[:total]
+                                _write_all(child.stream, frame)
+                    if eof:
+                        break
+            except Exception:
+                pass
+            finally:
+                with suppress(Exception):
+                    child.disconnect()
+
+        def run_uplink() -> None:
+            pending = bytearray()
+            shard_tmp: Path | None = None
+            shard_file: BinaryIO | None = None
+            shard_digest: Any = None
+
+            def flush_pending(*, eof: bool = False) -> None:
+                if pending or eof:
+                    data = bytes(pending)
+                    pending.clear()
+                    transport.stream_up(assignment, scope, data, eof=eof)
+
+            def abort_shard() -> None:
+                nonlocal shard_tmp, shard_file, shard_digest
+                if shard_file is not None:
+                    with suppress(Exception):
+                        shard_file.close()
+                    shard_file = None
+                if shard_tmp is not None:
+                    with suppress(Exception):
+                        shard_tmp.unlink(missing_ok=True)
+                    shard_tmp = None
+                shard_digest = None
+
+            try:
+                while not stop_event.is_set():
+                    prefix = _read_exact(
+                        child.stream, _FRAME_PREFIX.size, allow_eof=True
+                    )
+                    if prefix is None:
+                        break
+                    (header,) = _FRAME_PREFIX.unpack(prefix)
+                    if header & _BINARY:
+                        size = header & ~_BINARY
+                        if size == 0:
+                            pending.extend(prefix)
+                            if (
+                                shard_file is not None
+                                and shard_tmp is not None
+                                and shard_digest is not None
+                                and checkpoint_root is not None
+                            ):
+                                shard_file.flush()
+                                shard_file.close()
+                                shard_file = None
+                                final_shard = (
+                                    checkpoint_root
+                                    / f"{shard_digest.hexdigest()}.shard"
+                                )
+                                shard_tmp.replace(final_shard)
+                                shard_tmp = None
+                                shard_digest = None
+                            flush_pending()
+                        else:
+                            part = _read_exact(child.stream, size)
+                            assert part is not None
+                            if checkpoint_root is not None:
+                                if shard_file is None:
+                                    shard_tmp = (
+                                        checkpoint_root
+                                        / f".shard-{assignment}-{uuid4().hex[:8]}.tmp"
+                                    )
+                                    shard_file = shard_tmp.open("wb")
+                                    shard_digest = hashlib.sha256()
+                                shard_file.write(part)
+                                assert shard_digest is not None
+                                shard_digest.update(part)
+                            pending.extend(prefix)
+                            pending.extend(part)
+                            if len(pending) >= _UPLINK_COALESCE_BYTES:
+                                flush_pending()
+                    else:
+                        if pending:
+                            flush_pending()
+                        size = header
+                        body = _read_exact(child.stream, size)
+                        assert body is not None
+                        record = WORKER_CODEC.decode(body)
+                        if isinstance(record, WorkerReply):
+                            for slot_id, ref in (
+                                ("result", record.result),
+                                ("trace", record.trace),
+                            ):
+                                if ref is None:
+                                    continue
+                                key = hashlib.sha256(ref.id.encode()).hexdigest()
+                                data_path = outputs_dir / f"{key}.data"
+                                if data_path.is_file():
+                                    transport.upload_file(
+                                        assignment,
+                                        scope,
+                                        slot_id,
+                                        data_path,
+                                        relpath=f"outputs/{key}.data",
+                                    )
+                                    data_path.unlink(missing_ok=True)
+                                    (outputs_dir / f"{key}.permit").unlink(
+                                        missing_ok=True
+                                    )
+                        pending.extend(prefix)
+                        pending.extend(body)
+                        flush_pending()
+            except Exception:
+                abort_shard()
+            finally:
+                abort_shard()
+                for stream_name in ("stdout", "stderr"):
+                    log_file = logs_dir / f"{stream_name}.log"
+                    if log_file.is_file() and log_file.stat().st_size > 0:
+                        with suppress(Exception):
+                            transport.upload_file(
+                                assignment,
+                                scope,
+                                stream_name,
+                                log_file,
+                                relpath=f"logs/worker-rank{rank}-{stream_name}.log",
+                            )
+                with suppress(Exception):
+                    flush_pending(eof=True)
+
+        downlink = Thread(
+            target=run_downlink, name=f"worker-down-{assignment}", daemon=True
+        )
+        uplink = Thread(
+            target=run_uplink, name=f"worker-up-{assignment}", daemon=True
+        )
+        managed = _ManagedWorker(
+            assignment=assignment,
+            rank=rank,
+            worker_root=worker_root,
+            child=child,
+            stop_event=stop_event,
+            downlink=downlink,
+            uplink=uplink,
+        )
+        with self._lock:
+            if self.closed or assignment in self._stopped:
+                child.close()
+                raise RuntimeError("assignment ownership is stopping")
+            self._workers[assignment] = managed
+        downlink.start()
+        uplink.start()
+        return {"started": True}
+
     def handle(self, command: Command) -> Mapping[str, Value]:
         if command.operation == "claim":
             payload = command.payload
@@ -306,6 +746,8 @@ class DaemonAssignments:
             return result
         if command.operation == "phase":
             return self._run_phase(command)
+        if command.operation == "worker":
+            return self._start_worker(command)
         if command.operation == "stop":
             cleanup_job = command.payload.get("cleanup_job")
             self.stop(command.assignment)
@@ -318,13 +760,21 @@ class DaemonAssignments:
         raise ValueError("node has no installed handler for this assignment operation")
 
     def stop(self, assignment: str) -> None:
+        worker: _ManagedWorker | None = None
         with self._lock:
             self._stopped.add(assignment)
+            worker = self._workers.pop(assignment, None)
+            if worker is not None:
+                worker.stop_event.set()
             lease = self._leases.get(assignment)
             if lease is not None:
                 lease.close()
                 del self._leases[assignment]
                 self._active = tuple(self._leases)
+        if worker is not None:
+            worker.uplink.join(timeout=5.0)
+            worker.downlink.join(timeout=5.0)
+            shutil.rmtree(worker.worker_root, ignore_errors=True)
 
     def close(self) -> None:
         with self._lock:

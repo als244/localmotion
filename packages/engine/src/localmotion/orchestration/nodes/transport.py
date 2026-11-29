@@ -223,3 +223,77 @@ class NodeTransport:
             return sha256, size_bytes
         finally:
             connection.close()
+
+    def stream_down(
+        self,
+        assignment: str,
+        scope: NodeScope,
+        *,
+        timeout: float = 30,
+    ) -> tuple[bytes, bool]:
+        """Long-poll for downlink worker stream bytes from the service."""
+        connection = self._connect(timeout=timeout)
+        try:
+            connection.request(
+                "GET",
+                f"/v1/nodes/assignments/{assignment}/stream/down",
+                headers={
+                    "Authorization": "Bearer " + self._token,
+                    "X-LocalMotion-Membership": scope.membership,
+                    "Content-Length": "0",
+                    "Connection": "close",
+                },
+            )
+            response = connection.getresponse()
+            if response.status != 200:
+                body = response.read(CONTROL_BYTES)
+                raise NodeUnavailable(
+                    f"node stream downlink rejected ({response.status}): "
+                    f"{body.decode('utf-8', errors='replace')[:256]}"
+                )
+            length_header = response.getheader("Content-Length")
+            if length_header is None or not length_header.isdecimal():
+                raise ValueError("stream downlink missing Content-Length")
+            expected = int(length_header)
+            data = response.read(expected) if expected else b""
+            if len(data) != expected:
+                raise OSError("incomplete stream downlink body")
+            eof = response.getheader("X-LocalMotion-EOF") == "1"
+            return data, eof
+        finally:
+            connection.close()
+
+    def stream_up(
+        self,
+        assignment: str,
+        scope: NodeScope,
+        data: bytes,
+        *,
+        eof: bool = False,
+        timeout: float = 60,
+    ) -> None:
+        """Push uplink worker stream bytes (and optional EOF) to the service."""
+        connection = self._connect(timeout=timeout)
+        try:
+            connection.request(
+                "POST",
+                f"/v1/nodes/assignments/{assignment}/stream/up",
+                body=data,
+                headers={
+                    "Authorization": "Bearer " + self._token,
+                    "X-LocalMotion-Membership": scope.membership,
+                    "X-LocalMotion-EOF": "1" if eof else "0",
+                    "Content-Type": "application/octet-stream",
+                    "Content-Length": str(len(data)),
+                    "Connection": "close",
+                },
+            )
+            response = connection.getresponse()
+            body = response.read(CONTROL_BYTES)
+            if response.status != 200:
+                raise NodeUnavailable(
+                    f"node stream uplink rejected ({response.status}): "
+                    f"{body.decode('utf-8', errors='replace')[:256]}"
+                )
+        finally:
+            connection.close()

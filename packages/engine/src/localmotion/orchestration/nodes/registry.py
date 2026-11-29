@@ -70,6 +70,7 @@ class NodeRegistry:
         max_nodes: int = 32,
         max_commands: int = 32,
         clock: Callable[[], float] = monotonic,
+        on_fence: Callable[[str], None] | None = None,
     ) -> None:
         self._durations = Joined(
             NodeScope(incarnation, "configuration"),
@@ -81,13 +82,17 @@ class NodeRegistry:
         self.max_nodes = integer(max_nodes, "maximum nodes", minimum=1)
         self.max_commands = integer(max_commands, "maximum pending commands", minimum=1)
         self._clock, self._condition = clock, Condition()
+        self._on_fence = on_fence
         self._members: dict[str, _Member] = {}
         self.closed = False
 
     def _expire(self, member: _Member) -> None:
         if self._clock() >= member.expires:
+            was_fenced = member.fenced
             member.fenced = True
             self._condition.notify_all()
+            if not was_fenced and self._on_fence is not None:
+                self._on_fence(member.join.hardware.id)
 
     def _member(self, node: str, scope: NodeScope, *, live: bool = True) -> _Member:
         member = self._members.get(node)
@@ -349,6 +354,8 @@ class NodeRegistry:
             member.devices.clear()
             member.host_bytes.clear()
             self._condition.notify_all()
+            if self._on_fence is not None:
+                self._on_fence(node)
             return Acknowledged(request.scope, member.retired)
 
     def reconcile(self, node: str, request: Reconcile) -> Reconcile:
@@ -361,11 +368,20 @@ class NodeRegistry:
         with self._condition:
             member = self._members.get(node)
             if member is not None and member.join.incarnation == request.incarnation:
+                was_fenced = member.fenced
                 member.fenced = member.cleaned = True
                 member.devices.clear()
                 member.host_bytes.clear()
                 self._condition.notify_all()
+                if not was_fenced and self._on_fence is not None:
+                    self._on_fence(node)
             return request
+
+    def expire_stale(self) -> None:
+        """Expire any memberships past their lease deadline and trigger fencing."""
+        with self._condition:
+            for member in self._members.values():
+                self._expire(member)
 
     def worker_address(self, node: str) -> str | None:
         """Return the operator-supplied worker address of a live registered node."""
@@ -401,6 +417,12 @@ class NodeRegistry:
     def close(self) -> None:
         with self._condition:
             self.closed = True
-            for member in self._members.values():
-                member.fenced = True
+            fenced_nodes: list[str] = []
+            for node_id, member in self._members.items():
+                if not member.fenced:
+                    member.fenced = True
+                    fenced_nodes.append(node_id)
             self._condition.notify_all()
+            if self._on_fence is not None:
+                for node_id in fenced_nodes:
+                    self._on_fence(node_id)

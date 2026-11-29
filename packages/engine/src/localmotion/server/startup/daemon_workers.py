@@ -1,0 +1,599 @@
+"""Remote training worker owner relaying the worker protocol over NodeDaemon."""
+
+from __future__ import annotations
+
+import errno
+import io
+import json
+import struct
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager, suppress
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Lock, RLock
+from time import monotonic
+from types import MappingProxyType
+from typing import Any, BinaryIO, Self, cast
+from uuid import uuid4
+
+from localmotion.orchestration.capture.files import CaptureFiles, CollectorLimits
+from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.launch.connected import ConnectedProcess
+from localmotion.orchestration.launch.file_grants import (
+    FileGrant,
+    FileGrants,
+    LocalSource,
+    resolve_file,
+)
+from localmotion.orchestration.launch.file_grants import _key as _grant_key
+from localmotion.orchestration.launch.log_files import LogFiles
+from localmotion.orchestration.launch.publication import OutputFiles
+from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion.orchestration.nodes.exchange import (
+    RELAY_SYNC_BIT,
+    NodeExchange,
+    RelayChannel,
+)
+from localmotion.orchestration.nodes.registry import NodeRegistry
+from localmotion.training.worker.binary import _BINARY
+from localmotion.training.worker.channel import write_message
+from localmotion.training.worker.launch import WorkerProcess
+from localmotion.training.worker.protocol import CODEC as WORKER_CODEC
+from localmotion.training.worker.protocol import WorkerCall, WorkerLaunch
+from localmotion.training.worker.requests import NodeFiles
+from localmotion.training.worker.resources import (
+    WorkerHost,
+    startup_metadata_bytes,
+    worker_request,
+)
+from localmotion.training.worker.runtime import PreparedWorker
+from localmotion.training.worker.startup import WorkerStartupConnection
+from localmotion_client._records import Value, integer
+from localmotion_client.buffers import BufferBudget, BufferLease
+from localmotion_client.protocol.requests import ArtifactRef
+
+from .daemon_execution import OrderedCommander
+
+_FRAME_PREFIX = struct.Struct("!I")
+
+
+class RelayedStream(io.RawIOBase):
+    """BinaryIO stream bridging worker connections to a RelayChannel."""
+
+    def __init__(
+        self,
+        relay: RelayChannel,
+        *,
+        registry: NodeRegistry,
+        startup_timeout: float = 120,
+        on_worker_call: Callable[[WorkerCall], Mapping[str, Any] | None] | None = None,
+    ) -> None:
+        self._relay = relay
+        self._registry = registry
+        self._startup_deadline: float | None = monotonic() + startup_timeout
+        self._on_worker_call = on_worker_call
+        self._out_buf = bytearray()
+        self._closed = False
+
+    def clear_startup_deadline(self) -> None:
+        self._startup_deadline = None
+
+    def readable(self) -> bool:
+        return True
+
+    def writable(self) -> bool:
+        return True
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _read_chunk(self, size: int) -> bytes:
+        while True:
+            if self._closed:
+                return b""
+            wait = 1.0
+            if self._startup_deadline is not None:
+                remaining = self._startup_deadline - monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("worker startup timed out")
+                wait = min(wait, remaining)
+            try:
+                return self._relay.read_up(size, timeout=wait)
+            except TimeoutError:
+                self._registry.expire_stale()
+                if (
+                    self._startup_deadline is not None
+                    and monotonic() >= self._startup_deadline
+                ):
+                    raise TimeoutError("worker startup timed out") from None
+
+    def read(self, size: int = -1) -> bytes:
+        if size == 0:
+            return b""
+        return self._read_chunk(size)
+
+    def readinto(self, buffer: Any) -> int:
+        view = memoryview(buffer).cast("B")
+        if not len(view):
+            return 0
+        chunk = self._read_chunk(len(view))
+        n = len(chunk)
+        if n:
+            view[:n] = chunk
+        return n
+
+    def write(self, data: Any) -> int:
+        if self._closed:
+            raise ValueError("I/O operation on closed stream")
+        raw = bytes(data)
+        if not raw:
+            return 0
+        self._out_buf.extend(raw)
+        while len(self._out_buf) >= _FRAME_PREFIX.size:
+            (header,) = _FRAME_PREFIX.unpack(self._out_buf[: _FRAME_PREFIX.size])
+            size = header & ~_BINARY
+            total = _FRAME_PREFIX.size + size
+            if len(self._out_buf) < total:
+                break
+            frame = bytes(self._out_buf[:total])
+            del self._out_buf[:total]
+            if not (header & _BINARY) and self._on_worker_call is not None:
+                record = WORKER_CODEC.decode(frame[_FRAME_PREFIX.size :])
+                if isinstance(record, WorkerCall):
+                    sync = self._on_worker_call(record)
+                    if sync:
+                        sync_bytes = json.dumps(
+                            sync, separators=(",", ":")
+                        ).encode("utf-8")
+                        sync_frame = (
+                            _FRAME_PREFIX.pack(RELAY_SYNC_BIT | len(sync_bytes))
+                            + sync_bytes
+                        )
+                        self._relay.write_down(sync_frame)
+            self._relay.write_down(frame)
+        return len(raw)
+
+    def flush(self) -> None:
+        return None
+
+    def close(self) -> None:
+        if not self._closed:
+            self._closed = True
+            self._relay.close_down()
+
+
+class _RemoteChild:
+    """Minimal child handle matching ConnectedProcess.ready() for start_processes."""
+
+    def __init__(self, stream: RelayedStream) -> None:
+        self.stream = stream
+        self._ready = False
+        self.closed = False
+
+    def ready(self) -> None:
+        if self.closed or self._ready:
+            raise RuntimeError("remote worker channel is closed or already ready")
+        self.stream.clear_startup_deadline()
+        self._ready = True
+
+    def close(self) -> None:
+        if not self.closed:
+            self.stream.close()
+            self.closed = True
+
+
+class DaemonWorkerNode:
+    """One remote `NodeDaemon`'s worker subset, implementing `WorkerNodeOwner`."""
+
+    def __init__(
+        self,
+        node_id: str,
+        registry: NodeRegistry,
+        exchange: NodeExchange,
+        commander: OrderedCommander,
+        prepared: Mapping[int, PreparedWorker],
+        devices: Mapping[int, str],
+        host: Mapping[int, WorkerHost],
+        *,
+        world_size: int,
+        rendezvous: dict[str, int | str | None],
+        packages: Sequence[str],
+        weights: Sequence[ArtifactRef] = (),
+        root: Path,
+        disk: BufferBudget,
+        memory: BufferBudget,
+        log_limit_bytes: int = 64 << 20,
+        capture_limits: CollectorLimits | None = None,
+    ) -> None:
+        if (
+            not prepared
+            or prepared.keys() != devices.keys()
+            or prepared.keys() != host.keys()
+        ):
+            raise ValueError(
+                "daemon workers require matching ranks, devices and host allowances"
+            )
+        if len(set(devices.values())) != len(devices):
+            raise ValueError("physical worker devices cannot be repeated")
+        if any(rank != worker.startup.scope.rank for rank, worker in prepared.items()):
+            raise ValueError(
+                "prepared worker identities differ from assigned logical ranks"
+            )
+        captures = [
+            NsysCapture.from_settings(worker.bindings.setup.config.execution.nsys)
+            for worker in prepared.values()
+        ]
+        if any(c is not None for c in captures) or capture_limits is not None:
+            raise NotImplementedError(
+                "Nsight capture is not supported for daemon-backed runs yet"
+            )
+        self._launches = {
+            rank: WorkerLaunch(
+                worker.startup,
+                packages,
+                weights,
+                worker.restore,
+                worker.initial_weights,
+            )
+            for rank, worker in sorted(prepared.items())
+        }
+        for launch in self._launches.values():
+            WORKER_CODEC.encode(launch)
+
+        self._node_id = node_id
+        self._registry = registry
+        self._exchange = exchange
+        self._commander = commander
+        self._prepared = MappingProxyType(dict(prepared))
+        self._devices = MappingProxyType(dict(devices))
+        self._host = MappingProxyType(dict(host))
+        self._world_size = world_size
+        self._rendezvous = rendezvous
+        self._parent = root.resolve()
+        self._disk = disk
+        self._memory = memory
+        self._log_limit = integer(log_limit_bytes, "per-stream log bytes")
+        self._lock, self._busy = RLock(), Lock()
+        self._metadata: BufferLease | None = None
+        self._directory: TemporaryDirectory[str] | None = None
+        self._delivery: FileDelivery | None = None
+        self._grants: FileGrants | None = None
+        self._grant: FileGrant | None = None
+        self._outputs: OutputFiles | None = None
+        self._files: NodeFiles | None = None
+        self._assignments: dict[int, str] = {}
+        self._relays: dict[int, RelayChannel] = {}
+        self._streams: dict[int, RelayedStream] = {}
+        self._processes: dict[int, WorkerProcess] = {}
+        self._started = self._stopping = self.launched = self.closed = False
+
+    @property
+    def prepared(self) -> Mapping[int, PreparedWorker]:
+        return self._prepared
+
+    @property
+    def files(self) -> NodeFiles:
+        if not self.launched or self.closed or self._files is None:
+            raise RuntimeError("daemon worker file services are not available")
+        return self._files
+
+    @property
+    def logs(self) -> Mapping[int, LogFiles]:
+        return MappingProxyType({})
+
+    @property
+    def captures(self) -> Mapping[int, CaptureFiles]:
+        return MappingProxyType({})
+
+    def _active(self) -> None:
+        with self._lock:
+            if self._stopping or self.closed:
+                raise RuntimeError("daemon worker ownership is stopping or closed")
+
+    def start(
+        self,
+        open_artifact: Callable[[ArtifactRef], AbstractContextManager[BinaryIO]],
+        *,
+        local_source: LocalSource | None = None,
+        wait: bool = False,
+        startup_timeout: float = 120,
+    ) -> Mapping[int, WorkerProcess]:
+        del wait
+        if not self._busy.acquire(blocking=False):
+            raise RuntimeError("daemon worker creation is already in progress")
+        try:
+            self._active()
+            if self._started:
+                raise RuntimeError("daemon workers can only be started once")
+            self._started = True
+            self._metadata = self._memory.reserve(
+                startup_metadata_bytes(len(self._launches)), timeout=0
+            )
+            self._directory = TemporaryDirectory(
+                prefix="remote-workers-", dir=self._parent
+            )
+            root = Path(self._directory.name)
+            first = next(iter(self._launches.values()))
+            references: list[ArtifactRef] = [first.startup.bundle, *first.weights]
+            references.extend(
+                launch.restore.rank.archive
+                for launch in self._launches.values()
+                if launch.restore is not None
+            )
+            references.extend(
+                launch.initial_weights.rank.archive
+                for launch in self._launches.values()
+                if launch.initial_weights is not None
+            )
+            # Deduplicate while preserving order for FileGrants.
+            unique_refs: list[ArtifactRef] = list(
+                dict.fromkeys(references)
+            )
+            if local_source is None:
+                self._delivery = FileDelivery(
+                    unique_refs, root=root, disk=self._disk, memory=self._memory
+                )
+            self._grants = FileGrants(root=root, memory=self._memory)
+            self._outputs = OutputFiles(root=root, disk=self._disk, memory=self._memory)
+            self._active()
+            if local_source is not None:
+                try:
+                    self._grant = self._grants.lend(local_source, unique_refs)
+                except OSError as error:
+                    if error.errno != errno.EXDEV or self._grants.in_use:
+                        raise
+                    self._delivery = FileDelivery(
+                        unique_refs, root=root, disk=self._disk, memory=self._memory
+                    )
+            if self._delivery is not None:
+                self._delivery.receive(open_artifact)
+                self._active()
+                self._grant = self._grants.lend(self._delivery, unique_refs)
+
+            for rank, launch in self._launches.items():
+                self._active()
+                device_id = self._devices[rank]
+                worker_rank = launch.startup.logical_by_worker.index(rank)
+                req = worker_request(
+                    {device_id: (self._prepared[rank].startup, self._host[rank])}
+                )
+                asgn = f"w-{uuid4().hex[:16]}-r{rank}"
+                reserve_port = self._world_size > 1 and worker_rank == 0
+                claim_payload: dict[str, Value] = {
+                    "devices": dict(req.devices),
+                    "host_bytes": req.host_bytes,
+                    **({"reserve_rendezvous_port": True} if reserve_port else {}),
+                }
+                claim_receipt = self._commander.execute(
+                    self._node_id, asgn, "claim", claim_payload, timeout=60
+                )
+                if claim_receipt.error is not None:
+                    raise RuntimeError(
+                        f"node {self._node_id} refused worker claim for rank {rank}: "
+                        f"{claim_receipt.error}"
+                    )
+                with self._lock:
+                    self._assignments[rank] = asgn
+                if reserve_port:
+                    port = claim_receipt.payload.get("rendezvous_port")
+                    if type(port) is not int or not 0 < port < 65536:
+                        raise RuntimeError(
+                            "rank 0 node daemon failed to supply rendezvous port"
+                        )
+                    self._rendezvous["master_port"] = port
+
+                self._exchange.open_assignment(
+                    self._node_id,
+                    asgn,
+                    upload_root=root,
+                    prefix_roots={"outputs/": self._outputs.root},
+                    max_upload_bytes=max(self._disk.max_bytes, 1 << 30),
+                    max_upload_files=64,
+                )
+                relay = self._exchange.open_relay(self._node_id, asgn)
+                with self._lock:
+                    self._relays[rank] = relay
+
+                # Grant this rank's startup files in NodeExchange.
+                rank_startup_refs: list[ArtifactRef] = [
+                    launch.startup.bundle,
+                    *launch.weights,
+                ]
+                if launch.restore is not None:
+                    rank_startup_refs.append(launch.restore.rank.archive)
+                if launch.initial_weights is not None:
+                    rank_startup_refs.append(launch.initial_weights.rank.archive)
+
+                startup_keys: set[str] = set()
+                startup_files: list[dict[str, Value]] = []
+                for idx, ref in enumerate(dict.fromkeys(rank_startup_refs)):
+                    key = _grant_key(ref)
+                    path = resolve_file(self._grants.root, ref)
+                    file_id = f"s{idx}"
+                    self._exchange.grant_path(
+                        self._node_id,
+                        asgn,
+                        file_id,
+                        path,
+                        sha256=ref.sha256,
+                        size_bytes=ref.size_bytes,
+                    )
+                    startup_keys.add(key)
+                    startup_files.append(
+                        {
+                            "file_id": file_id,
+                            "key": key,
+                            "sha256": ref.sha256,
+                            "size_bytes": ref.size_bytes,
+                        }
+                    )
+
+                worker_payload: dict[str, Value] = {
+                    "rank": worker_rank,
+                    "world_size": self._world_size,
+                    "device_id": device_id,
+                    "master_addr": self._rendezvous["master_addr"],
+                    "master_port": self._rendezvous["master_port"],
+                    "startup_files": tuple(startup_files),
+                    "log_limit_bytes": self._log_limit,
+                    "startup_timeout": startup_timeout,
+                }
+                start_receipt = self._commander.execute(
+                    self._node_id,
+                    asgn,
+                    "worker",
+                    worker_payload,
+                    timeout=max(60.0, float(startup_timeout)),
+                )
+                if start_receipt.error is not None:
+                    raise RuntimeError(
+                        f"node {self._node_id} failed to start worker rank {rank}: "
+                        f"{start_receipt.error}"
+                    )
+
+                grants_root = self._grants.root
+                outputs_root = self._outputs.root
+                synced_permits: set[str] = set()
+
+                def make_sync_callback(
+                    asgn_id: str = asgn,
+                    fixed_keys: set[str] = startup_keys,
+                    known_permits: set[str] = synced_permits,
+                    grants_dir: Path = grants_root,
+                    outputs_dir: Path = outputs_root,
+                ) -> Callable[[WorkerCall], Mapping[str, Any] | None]:
+                    def on_worker_call(call: WorkerCall) -> Mapping[str, Any] | None:
+                        call_refs: list[ArtifactRef] = list(call.frames)
+                        if call.restore is not None:
+                            call_refs.append(call.restore.rank.archive)
+                            base = call.restore.info.frozen_base
+                            if base is not None and base.artifact is not None:
+                                call_refs.append(base.artifact)
+                        files_sync: list[dict[str, object]] = []
+                        call_idx = 0
+                        for ref in dict.fromkeys(call_refs):
+                            key = _grant_key(ref)
+                            if key in fixed_keys:
+                                continue
+                            path = resolve_file(grants_dir, ref)
+                            fid = f"c{call_idx}"
+                            call_idx += 1
+                            self._exchange.grant_path(
+                                self._node_id,
+                                asgn_id,
+                                fid,
+                                path,
+                                sha256=ref.sha256,
+                                size_bytes=ref.size_bytes,
+                            )
+                            files_sync.append(
+                                {
+                                    "file_id": fid,
+                                    "key": key,
+                                    "sha256": ref.sha256,
+                                    "size_bytes": ref.size_bytes,
+                                }
+                            )
+                        current_permits = {
+                            p.name: p for p in outputs_dir.glob("*.permit")
+                        }
+                        known_permits.intersection_update(current_permits)
+                        permits_sync: list[dict[str, str]] = []
+                        for name, p in sorted(current_permits.items()):
+                            if name in known_permits:
+                                continue
+                            permits_sync.append(
+                                {"name": name, "content": p.read_text("utf-8")}
+                            )
+                            known_permits.add(name)
+                        if not files_sync and not permits_sync:
+                            return None
+                        return {"files": files_sync, "permits": permits_sync}
+
+                    return on_worker_call
+
+                stream = RelayedStream(
+                    relay,
+                    registry=self._registry,
+                    startup_timeout=startup_timeout,
+                    on_worker_call=make_sync_callback(),
+                )
+                self._streams[rank] = stream
+                write_message(cast(BinaryIO, stream), launch)
+                remote_child = _RemoteChild(stream)
+                self._processes[rank] = WorkerProcess(
+                    cast(ConnectedProcess, remote_child),
+                    WorkerStartupConnection(
+                        launch.startup,
+                        cast(BinaryIO, stream),
+                        cast(BinaryIO, stream),
+                    ),
+                )
+
+            self._active()
+            self._files = NodeFiles(
+                self._parent, self._disk, self._memory, self._grants, self._outputs
+            )
+            self.launched = True
+            return MappingProxyType(dict(self._processes))
+        finally:
+            self._busy.release()
+
+    def stop(self) -> None:
+        """Close all relay channels and stop remote assignments on the daemon."""
+        with self._lock:
+            self._stopping = True
+            if self._delivery is not None:
+                self._delivery.cancel()
+            relays = list(self._relays.values())
+            assignments = list(self._assignments.items())
+            self._assignments.clear()
+            self._relays.clear()
+        # Close relays first so any blocked stream_down / read_up wakes immediately.
+        for relay in relays:
+            relay.close()
+        for _, asgn in assignments:
+            with suppress(Exception):
+                self._commander.execute(self._node_id, asgn, "stop", {}, timeout=30)
+            self._exchange.close_assignment(self._node_id, asgn)
+        if self._busy.locked():
+            raise RuntimeError("daemon worker creation has not finished cleanup")
+
+    def close(self) -> None:
+        with self._lock:
+            if self.closed:
+                return
+            self.stop()
+            for stream in self._streams.values():
+                with suppress(Exception):
+                    stream.close()
+            self._streams.clear()
+            errors: list[BaseException] = []
+            for owner in (
+                self._grant,
+                self._delivery,
+                self._outputs,
+                self._grants,
+            ):
+                if owner is not None:
+                    try:
+                        owner.close()
+                    except BaseException as error:
+                        errors.append(error)
+            if errors:
+                raise BaseExceptionGroup(
+                    "daemon worker files still require cleanup", errors
+                )
+            if self._directory is not None:
+                self._directory.cleanup()
+            if self._metadata is not None:
+                self._metadata.close()
+            self.closed = True
+
+    def __enter__(self) -> Self:
+        self._active()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
