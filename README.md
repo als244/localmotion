@@ -2,9 +2,11 @@
   <img src="docs/assets/localmotion-logo.png" alt="LocalMotion" width="440">
 </p>
 
-# LocalMotion
+<p align="center">
+  <a href="https://localmotion.readthedocs.io/en/latest/"><strong>Documentation</strong></a>
+</p>
 
-[![Documentation](https://readthedocs.org/projects/localmotion/badge/?version=latest)](https://localmotion.readthedocs.io/en/latest/)
+# LocalMotion
 
 **High-throughput model training under strict, tight memory budgets.**
 
