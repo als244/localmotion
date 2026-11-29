@@ -225,7 +225,7 @@ def measure_communication(
             host = replace(
                 host, metadata={**host.metadata, "host_placement": placement}
             )
-            result = combine_host(host, bindings)
+            result = combine_host(host, bindings, hardware_class=setup)
             with phase(f"Collective measurements · {len(requests)} configurations"):
                 measurements = measure_collectives(
                     requests,

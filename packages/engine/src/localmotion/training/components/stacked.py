@@ -19,6 +19,7 @@ from .preparation import (
     PreparationComponent,
     PreparationContext,
     ResolvedPreparationComponent,
+    scale_microbatch_sizes,
 )
 from .samples import RepresentativePattern, RepresentativeSample
 
@@ -65,10 +66,17 @@ def buffers(
     if case.max_datums is not None and case.max_datums != size:
         raise ValueError("stacked microbatch size already specifies its record count")
     fields = {tuple(field.path): field for field in context.schema.fields}
-    shape = BufferShape(
-        size, {path: (size, *(int(n) for n in fields[path].shape)) for path in paths}
+    sizes = scale_microbatch_sizes(size, partitions, context.partition_shares)
+    return tuple(
+        BufferShape(
+            part_size,
+            {
+                path: (part_size, *(int(n) for n in fields[path].shape))
+                for path in paths
+            },
+        )
+        for part_size in sizes
     )
-    return (shape,) * partitions
 
 
 def representative(

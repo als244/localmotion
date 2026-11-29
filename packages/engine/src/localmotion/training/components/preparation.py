@@ -29,6 +29,7 @@ class PreparationContext:
     batches: tuple[BatchConfig, ...]
     parallelism: Parallelism
     requested: Preparation = field(default_factory=Preparation)
+    partition_shares: tuple[float, ...] | None = None
 
     def __post_init__(self) -> None:
         batches = tuple(self.batches)
@@ -41,6 +42,48 @@ class PreparationContext:
                 "preparation context requires a schema and generic parallelism"
             )
         object.__setattr__(self, "batches", batches)
+        if self.partition_shares is not None:
+            shares = tuple(float(s) for s in self.partition_shares)
+            if not shares or any(s <= 0 for s in shares):
+                raise ValueError("partition_shares must contain positive numbers")
+            object.__setattr__(self, "partition_shares", shares)
+
+
+def scale_microbatch_sizes(
+    base_size: int, partitions: int, shares: Sequence[float] | None
+) -> tuple[int, ...]:
+    """Scale a shared per-partition microbatch size across unequal input shares.
+
+    Preserves the total tokens/records per microbatch step (``base_size *
+    partitions``) while apportioning proportionally to ``shares`` via
+    largest-remainder rounding, guaranteeing at least 1 unit per partition.
+    When ``shares`` is None or uniform, returns ``(base_size,) * partitions``.
+    """
+    if shares is None:
+        return (base_size,) * partitions
+    if len(shares) != partitions:
+        raise ValueError("partition shares must match input partition count")
+    if all(s == shares[0] for s in shares):
+        return (base_size,) * partitions
+    total = base_size * partitions
+    if total < partitions:
+        raise ValueError("microbatch size cannot assign at least 1 unit per partition")
+    total_share = sum(shares)
+    exact = [total * (s / total_share) for s in shares]
+    sizes = [max(1, int(q)) for q in exact]
+    diff = total - sum(sizes)
+    if diff > 0:
+        order = sorted(range(partitions), key=lambda i: (-(exact[i] - sizes[i]), i))
+        for i in order[:diff]:
+            sizes[i] += 1
+    elif diff < 0:
+        order = sorted(
+            (i for i in range(partitions) if sizes[i] > 1),
+            key=lambda i: (exact[i] - sizes[i], -i),
+        )
+        for i in order[:-diff]:
+            sizes[i] -= 1
+    return tuple(sizes)
 
 
 @dataclass(frozen=True)

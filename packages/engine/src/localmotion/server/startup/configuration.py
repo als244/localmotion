@@ -17,9 +17,8 @@ from localmotion.orchestration.nodes.hardware import node_hardware
 from localmotion.orchestration.nodes.registry import NodeRegistry
 from localmotion.orchestration.nodes.selection import select_hardware
 from localmotion.server.startup.memory import (
-    automatic,
-    device_request_bytes,
-    resolve_memory,
+    resolve_worker_memories,
+    worker_device_request_bytes,
 )
 from localmotion.server.startup.model_sources import local_model_source
 from localmotion.server.storage import ServiceStorage
@@ -217,34 +216,47 @@ class LocalCreationFactory:
                 local_model_source(settings, self.model_root),
             )
         inventory = self.startable()
-        memory = setup.config.memory
+        ranks = setup.context.parallelism.world_size
+        cooperating_groups = (
+            None
+            if setup.context.parallelism.inputs is None
+            else setup.context.parallelism.inputs.partitions.groups
+        )
         selection = select_hardware(
             inventory,
-            ranks=setup.context.parallelism.world_size,
-            device_bytes=device_request_bytes(memory),
+            ranks=ranks,
+            device_bytes=worker_device_request_bytes(setup.config, ranks),
             resources=request.resources,
+            worker_resources=request.worker_resources or None,
+            cooperating_groups=cooperating_groups,
             wait=True,
         )
         preview = setup.preview()
-        if automatic(memory):
+        if setup.config.has_automatic_memory():
+            memory = setup.config.memory
             sized: dict[str, Origin] = {
                 f"memory.{name}": "engine_default"
                 for name in ("device_gib", "spill_gib")
                 if getattr(memory, name) == 0
             }
+            shared_mem, resolved_workers = resolve_worker_memories(
+                setup.config,
+                selection.workers,
+                inventory,
+                self._reserved_host(setup, selection.workers),
+            )
             preview = replace(
                 preview,
                 config=replace(
                     preview.config,
-                    memory=resolve_memory(
-                        memory,
-                        selection.workers,
-                        inventory,
-                        self._reserved_host(setup, selection.workers),
-                    ),
+                    memory=shared_mem,
+                    workers=resolved_workers,
                     origins={**preview.config.origins, **sized},
                 ),
             )
         return replace(
-            preview, resources=selection.resources, hardware=selection.workers
+            preview,
+            resources=selection.resources,
+            hardware=selection.workers,
+            worker_resources=selection.worker_resources,
         )

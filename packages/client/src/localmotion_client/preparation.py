@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -21,7 +21,7 @@ from .config import (
     ProfilingConfig,
     Resources,
 )
-from .creation import CreationError, _automatic, _info
+from .creation import CreationError, _info
 from .plans import PlansHandle
 from .protocol.creation import TrainingCreation
 from .protocol.preview import TrainingDescription
@@ -139,10 +139,12 @@ def _submit[T](
     labels: Mapping[str, str] | None,
     progress: bool,
     resources: Resources | None,
+    worker_resources: Sequence[Resources | None] | None,
     setup: dict[str, Any],
 ) -> RunFuture[T]:
     display = ProgressDisplay(progress)
-    settings = service._setup(config, setup)
+    portable, extracted_workers = service._split_workers(setup, worker_resources)
+    settings = service._setup(config, portable)
     frozen_labels = organization(name, {} if labels is None else labels)
     resource_request = (
         None if resources is None else record(Resources, resources, "resources")
@@ -152,10 +154,15 @@ def _submit[T](
 
     def create() -> T:
         selected = resource_request
-        if isinstance(settings, TrainingSetup) or _automatic(settings.memory):
+        selected_workers: tuple[Resources | None, ...] = extracted_workers
+        if isinstance(settings, TrainingSetup) or settings.has_automatic_memory():
             # Describing sizes automatic memory budgets on the selected workers.
-            preview = service._describe(TrainingDescription.request(settings, selected))
+            preview = service._describe(
+                TrainingDescription.request(settings, selected, selected_workers)
+            )
             resolved, selected = preview.config, preview.resources
+            if preview.worker_resources:
+                selected_workers = tuple(preview.worker_resources)
         else:
             resolved = settings
         creation = TrainingCreation(
@@ -165,6 +172,7 @@ def _submit[T](
             labels=frozen_labels,
             kind=kind,
             resources=selected,
+            worker_resources=selected_workers,
         )
         _info(
             service,
@@ -188,6 +196,7 @@ def prepare_training(
     labels: Mapping[str, str] | None = None,
     progress: bool = False,
     resources: Resources | None = None,
+    worker_resources: Sequence[Resources | None] | None = None,
     **setup: Any,
 ) -> RunFuture[PreparationHandle]:
     future: RunFuture[PreparationHandle] = RunFuture(service.session_id, uuid4().hex)
@@ -202,6 +211,7 @@ def prepare_training(
         labels=labels,
         progress=progress,
         resources=resources,
+        worker_resources=worker_resources,
         setup=setup,
     )
     return future
@@ -221,6 +231,7 @@ def plan_training(
     labels: Mapping[str, str] | None = None,
     progress: bool = False,
     resources: Resources | None = None,
+    worker_resources: Sequence[Resources | None] | None = None,
     **setup: Any,
 ) -> RunFuture[PlansHandle]:
     """Build/profile/plan without loading training state or persistent workers."""
@@ -236,6 +247,7 @@ def plan_training(
         labels=labels,
         progress=progress,
         resources=resources,
+        worker_resources=worker_resources,
         setup=setup,
     )
     return future

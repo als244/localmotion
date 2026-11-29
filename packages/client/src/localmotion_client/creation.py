@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -178,6 +178,7 @@ def create_training_client(
     labels: Mapping[str, str] | None = None,
     progress: bool = False,
     resources: Resources | None = None,
+    worker_resources: Sequence[Resources | None] | None = None,
     **setup: Any,
 ) -> RunFuture[TrainingClient]:
     display = ProgressDisplay(progress)
@@ -197,25 +198,31 @@ def create_training_client(
     for value in (plan_ref, checkpoint_ref):
         if value is not None and not isinstance(value, ArtifactRef):
             raise TypeError("saved Plans/checkpoint require server artifact references")
+    portable, extracted_workers = service._split_workers(setup, worker_resources)
     settings = (
         None
         if config is None
-        and not setup
+        and not portable
         and plan_ref is not None
         and checkpoint_ref is not None
-        else service._setup(config, setup)
+        else service._setup(config, portable)
     )
     future: RunFuture[TrainingClient] = RunFuture(service.session_id, uuid4().hex)
 
     def create() -> TrainingClient:
         selected = resource_request
+        selected_workers: tuple[Resources | None, ...] = extracted_workers
         if settings is None:
             assert plan_ref is not None and checkpoint_ref is not None
             resolved = _resume_config(service, plan_ref, checkpoint_ref)
-        elif isinstance(settings, TrainingSetup) or _automatic(settings.memory):
+        elif isinstance(settings, TrainingSetup) or settings.has_automatic_memory():
             # Describing sizes automatic memory budgets on the selected workers.
-            preview = service._describe(TrainingDescription.request(settings, selected))
+            preview = service._describe(
+                TrainingDescription.request(settings, selected, selected_workers)
+            )
             resolved, selected = preview.config, preview.resources
+            if preview.worker_resources:
+                selected_workers = tuple(preview.worker_resources)
         else:
             resolved = settings
         creation = TrainingCreation(
@@ -226,6 +233,7 @@ def create_training_client(
             name=name,
             labels=frozen_labels,
             resources=selected,
+            worker_resources=selected_workers,
         )
         encode(creation)
         route = f"/v1/runs/{service.session_id}/{future.run_id}"

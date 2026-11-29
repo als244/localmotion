@@ -1,6 +1,6 @@
 """Immutable creation choices, separate from a computation's resolved settings."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from .._records import Record, record
@@ -20,6 +20,7 @@ class TrainingCreation(Record):
     labels: Mapping[str, str] = field(default_factory=dict)
     kind: RunKind = "training"
     resources: Resources | None = None
+    worker_resources: Sequence[Resources | None] = ()
 
     def __post_init__(self) -> None:
         if self.kind not in ("training", "preparation", "planning"):
@@ -35,6 +36,23 @@ class TrainingCreation(Record):
             object.__setattr__(
                 self, "resources", record(Resources, self.resources, "resources")
             )
+        if (
+            not isinstance(self.worker_resources, (tuple, list))
+            or len(self.worker_resources) > 1024
+        ):
+            raise ValueError("worker_resources exceeds its bound")
+        resolved_wr = tuple(
+            None if item is None else record(Resources, item, "worker_resources")
+            for item in self.worker_resources
+        )
+        if any(
+            item is not None and item.devices is not None and len(item.devices) != 1
+            for item in resolved_wr
+        ):
+            raise ValueError(
+                "per-worker resources.devices must select exactly one device"
+            )
+        object.__setattr__(self, "worker_resources", resolved_wr)
         for name in ("plans", "checkpoint"):
             value = getattr(self, name)
             if value is not None:

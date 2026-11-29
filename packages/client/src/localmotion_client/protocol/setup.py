@@ -15,6 +15,7 @@ from ..config import (
     Operation,
     Optimizer,
     Preparation,
+    WorkerSettings,
 )
 
 
@@ -29,6 +30,7 @@ class TrainingSetup(Record):
     execution: Execution | None = None
     operations: Mapping[str, Sequence[str | Operation]] | None = None
     prepare: Preparation | None = None
+    workers: Sequence[WorkerSettings] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         value = super().to_dict()
@@ -109,3 +111,20 @@ class TrainingSetup(Record):
                     for value in values
                 )
             object.__setattr__(self, "operations", MappingProxyType(operations))
+        if self.workers is not None:
+            if (
+                not isinstance(self.workers, (tuple, list))
+                or not 1 <= len(self.workers) <= 1024
+            ):
+                raise ValueError(
+                    "workers requires a nonempty bounded sequence of WorkerSettings"
+                )
+            resolved_workers = tuple(
+                record(WorkerSettings, item, "worker") for item in self.workers
+            )
+            if any(item.resources is not None for item in resolved_workers):
+                raise ValueError(
+                    "portable TrainingSetup.workers cannot carry physical resources; "
+                    "pass worker_resources on TrainingDescription or TrainingCreation"
+                )
+            object.__setattr__(self, "workers", resolved_workers)

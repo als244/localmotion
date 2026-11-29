@@ -18,6 +18,7 @@ class TrainingDescription(Record):
     setup: TrainingSetup | None = None
     config: ResolvedTraining | None = None
     resources: Resources | None = None
+    worker_resources: Sequence[Resources | None] = ()
 
     def __post_init__(self) -> None:
         if (self.setup is None) == (self.config is None):
@@ -30,14 +31,42 @@ class TrainingDescription(Record):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, record(kind, value, name))
+        if (
+            not isinstance(self.worker_resources, (tuple, list))
+            or len(self.worker_resources) > 1024
+        ):
+            raise ValueError("worker_resources exceeds its bound")
+        resolved_wr = tuple(
+            None if item is None else record(Resources, item, "worker_resources")
+            for item in self.worker_resources
+        )
+        if any(
+            item is not None and item.devices is not None and len(item.devices) != 1
+            for item in resolved_wr
+        ):
+            raise ValueError(
+                "per-worker resources.devices must select exactly one device"
+            )
+        object.__setattr__(self, "worker_resources", resolved_wr)
 
     @classmethod
     def request(
-        cls, settings: TrainingSetup | ResolvedTraining, resources: Resources | None
+        cls,
+        settings: TrainingSetup | ResolvedTraining,
+        resources: Resources | None,
+        worker_resources: Sequence[Resources | None] = (),
     ) -> TrainingDescription:
         if isinstance(settings, ResolvedTraining):
-            return cls(config=settings, resources=resources)
-        return cls(setup=settings, resources=resources)
+            return cls(
+                config=settings,
+                resources=resources,
+                worker_resources=worker_resources,
+            )
+        return cls(
+            setup=settings,
+            resources=resources,
+            worker_resources=worker_resources,
+        )
 
 
 @dataclass(frozen=True)
@@ -102,12 +131,16 @@ class TrainingPreview(Record):
     hardware : sequence of WorkerPlacement, default ()
         The device proposed for each worker, by rank. Empty exactly when
         ``resources`` is None.
+    worker_resources : sequence of Resources, default ()
+        Resolved per-worker resource selectors when per-worker selection was
+        requested, ordered by logical rank.
     """
 
     config: ResolvedTraining
     preparation: Sequence[PreparationEstimate]
     resources: Resources | None = None
     hardware: Sequence[WorkerPlacement] = ()
+    worker_resources: Sequence[Resources] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -140,6 +173,19 @@ class TrainingPreview(Record):
                 "hardware preview requires its resolved resource selection"
             )
         object.__setattr__(self, "hardware", hardware)
+        if (
+            not isinstance(self.worker_resources, (list, tuple))
+            or len(self.worker_resources) > 1024
+        ):
+            raise ValueError("preview worker_resources exceeds its bound")
+        worker_resources = tuple(
+            record(Resources, row, "worker_resources") for row in self.worker_resources
+        )
+        if worker_resources and len(worker_resources) != len(hardware):
+            raise ValueError(
+                "preview worker_resources must match hardware worker count"
+            )
+        object.__setattr__(self, "worker_resources", worker_resources)
 
     def summary(self) -> str:
         """Describe the preview as text for printing.
@@ -167,16 +213,33 @@ class TrainingPreview(Record):
         )
         if self.hardware:
             rows.append("Hardware:")
+            for row in self.hardware:
+                suffix = ""
+                if self.config.workers:
+                    worker = self.config.workers[row.rank]
+                    suffix = (
+                        f", budget {worker.memory.device_gib:g}/"
+                        f"{worker.memory.spill_gib:g} GiB"
+                        f", share {worker.input_share:g}"
+                    )
+                rows.append(
+                    f"  Worker {row.rank}: {row.node}/{row.device.index}, "
+                    f"{row.device.gpu_type or 'unknown GPU'}, "
+                    f"{row.device.capacity_bytes / (1 << 30):.1f} GiB "
+                    f"({'available' if row.device.available else 'busy'}){suffix}"
+                )
+            if not self.config.workers:
+                rows.append(
+                    "Per-worker budgets: "
+                    f"{self.config.memory.device_gib:g} GiB device, "
+                    f"{self.config.memory.spill_gib:g} GiB spill."
+                )
+        elif self.config.workers:
+            rows.append("Per-worker settings:")
             rows.extend(
-                f"  Worker {row.rank}: {row.node}/{row.device.index}, "
-                f"{row.device.gpu_type or 'unknown GPU'}, "
-                f"{row.device.capacity_bytes / (1 << 30):.1f} GiB "
-                f"({'available' if row.device.available else 'busy'})"
-                for row in self.hardware
-            )
-            rows.append(
-                f"Per-worker budgets: {self.config.memory.device_gib:g} GiB device, "
-                f"{self.config.memory.spill_gib:g} GiB spill."
+                f"  Worker {rank}: {worker.memory.device_gib:g} GiB device, "
+                f"{worker.memory.spill_gib:g} GiB spill, share {worker.input_share:g}"
+                for rank, worker in enumerate(self.config.workers)
             )
         rows.append(
             "CPU description only; no measured timings or resource reservation."

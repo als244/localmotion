@@ -1,7 +1,7 @@
 """Choose one measured implementation for equivalent physical workers."""
 
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from localmotion.artifacts._values import digest, plain
@@ -130,3 +130,85 @@ def representative_use(
     use: TemplateUse, representatives: Mapping[str, str]
 ) -> TemplateUse:
     return replace(use, template=representatives[use.template])
+
+
+@dataclass(frozen=True)
+class ProfileOutlier:
+    """An equivalent worker whose measured compute time exceeds its representative."""
+
+    rank: int
+    template: str
+    representative_rank: int
+    representative_template: str
+    member_seconds: float
+    representative_seconds: float
+    ratio: float
+
+
+def _measured_compute_seconds(source: ProfiledProgram) -> dict[str, float]:
+    return {
+        key: float(profile.duration_seconds)
+        for key, profile in source.task_profiles.items()
+        if profile.duration_seconds is not None
+        and profile.duration_seconds > 0
+        and profile.metadata.get("duration_kind") != "estimated"
+    }
+
+
+def profile_outliers(
+    sources: Mapping[str, ProfiledProgram],
+    representatives: Mapping[str, str],
+    *,
+    tolerance: float = 0.10,
+) -> tuple[ProfileOutlier, ...]:
+    """Compare equivalent members' compute durations against their representative.
+
+    The representative's measurements stay authoritative for planning. Any
+    member whose summed duration over shared measured tasks exceeds the
+    representative by more than ``tolerance`` (default 10%) is returned so the
+    preparation summary can flag slow or throttled hardware.
+    """
+    if tolerance <= 0:
+        raise ValueError("outlier tolerance must be positive")
+    totals_by_key: dict[str, dict[str, float]] = {}
+    outliers: list[ProfileOutlier] = []
+    for key, rep_key in sorted(representatives.items()):
+        if key == rep_key or key not in sources or rep_key not in sources:
+            continue
+        member_times = totals_by_key.setdefault(
+            key, _measured_compute_seconds(sources[key])
+        )
+        rep_times = totals_by_key.setdefault(
+            rep_key, _measured_compute_seconds(sources[rep_key])
+        )
+        common = member_times.keys() & rep_times.keys()
+        if not common:
+            continue
+        member_total = sum(member_times[k] for k in common)
+        rep_total = sum(rep_times[k] for k in common)
+        if rep_total <= 0:
+            continue
+        ratio = member_total / rep_total
+        if ratio - 1.0 > tolerance:
+            member_rank = int(
+                sources[key].program.bindings["preparation_template"]["binding"][
+                    "logical_rank"
+                ]
+            )
+            rep_rank = int(
+                sources[rep_key].program.bindings["preparation_template"]["binding"][
+                    "logical_rank"
+                ]
+            )
+            outliers.append(
+                ProfileOutlier(
+                    rank=member_rank,
+                    template=key,
+                    representative_rank=rep_rank,
+                    representative_template=rep_key,
+                    member_seconds=member_total,
+                    representative_seconds=rep_total,
+                    ratio=ratio,
+                )
+            )
+    return tuple(sorted(outliers, key=lambda item: (item.rank, item.template)))

@@ -9,6 +9,7 @@ from localmotion.training.components import (
     RepresentativeSample,
     UniformIntegers,
 )
+from localmotion.training.components.preparation import scale_microbatch_sizes
 from localmotion_client import Preparation
 from localmotion_client.inputs.shapes import BufferShape
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
@@ -151,13 +152,19 @@ def buffers(context, batch, paths, case):
     limits = context.batches[batch].limits
     # Reserve packing headroom per microbatch, not the entire global batch's
     # sequence allowance. Empty sequence slots also cost kernel workspace.
-    count = case.max_datums
-    if count is None:
-        count = min(
-            limits["max_sequences"], 8 * ceil(size / limits["max_sequence_length"])
+    sizes = scale_microbatch_sizes(size, partitions, context.partition_shares)
+    return tuple(
+        BufferShape(
+            case.max_datums
+            if case.max_datums is not None
+            else min(
+                limits["max_sequences"],
+                8 * ceil(part_size / limits["max_sequence_length"]),
+            ),
+            {p: (part_size,) for p in paths},
         )
-    shape = BufferShape(count, {p: (size,) for p in paths})
-    return (shape,) * partitions
+        for part_size in sizes
+    )
 
 
 def representative(context, batch, physical):

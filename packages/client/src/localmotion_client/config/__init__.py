@@ -13,7 +13,7 @@ from .preparation import (
     Preparation,
     ProfilingConfig,
 )
-from .resources import Resources
+from .resources import Resources, WorkerSettings
 
 __all__ = [
     "BatchConfig",
@@ -33,4 +33,5 @@ __all__ = [
     "ProfilingConfig",
     "Resources",
     "Weights",
+    "WorkerSettings",
 ]

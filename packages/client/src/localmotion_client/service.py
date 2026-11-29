@@ -4,18 +4,20 @@ from __future__ import annotations
 
 import os
 import ssl
+from collections.abc import Sequence
+from dataclasses import replace
 from threading import Lock
 from typing import Any, Self, TypeVar
 from uuid import uuid4
 from weakref import WeakSet
 
 from ._async import CallFuture, ConnectionWork, RunFuture
-from ._records import Record, integer
+from ._records import Record, integer, record
 from .artifacts import ArtifactHandle, ArtifactTransfers
 from .buffers import BufferBudget
 from .captures import NsightCapture, get_nsys
 from .checkpoints import CheckpointHandle
-from .config import Resources
+from .config import Resources, WorkerSettings
 from .creation import create_training_client, get_training_client
 from .downloads import CHECKPOINT_SCRATCH_BYTES, FILE_SCRATCH_BYTES
 from .metrics import MetricQueries
@@ -159,6 +161,42 @@ class ServiceClient:
         return result
 
     @staticmethod
+    def _split_workers(
+        setup: dict[str, Any],
+        worker_resources: Sequence[Resources | None] | None = None,
+    ) -> tuple[dict[str, Any], tuple[Resources | None, ...]]:
+        setup = dict(setup)
+        if worker_resources is None:
+            explicit: tuple[Resources | None, ...] = ()
+        else:
+            if not isinstance(worker_resources, (tuple, list)):
+                raise TypeError("worker_resources requires a sequence of Resources")
+            explicit = tuple(
+                None if item is None else record(Resources, item, "worker_resources")
+                for item in worker_resources
+            )
+        raw_workers = setup.get("workers")
+        if raw_workers is None:
+            return setup, explicit
+        if (
+            not isinstance(raw_workers, (tuple, list))
+            or not 1 <= len(raw_workers) <= 1024
+        ):
+            raise ValueError(
+                "workers requires a nonempty bounded sequence of WorkerSettings"
+            )
+        resolved = tuple(record(WorkerSettings, item, "worker") for item in raw_workers)
+        extracted = tuple(item.resources for item in resolved)
+        if any(item is not None for item in extracted):
+            if explicit:
+                raise ValueError(
+                    "cannot specify both worker_resources and WorkerSettings.resources"
+                )
+            explicit = extracted
+        setup["workers"] = tuple(replace(item, resources=None) for item in resolved)
+        return setup, explicit
+
+    @staticmethod
     def _setup(
         config: ResolvedTraining | None, setup: dict[str, Any]
     ) -> TrainingSetup | ResolvedTraining:
@@ -195,6 +233,7 @@ class ServiceClient:
         *,
         config: ResolvedTraining | None = None,
         resources: Resources | None = None,
+        worker_resources: Sequence[Resources | None] | None = None,
         **setup: Any,
     ) -> CallFuture[TrainingPreview]:
         """Resolve a run's settings and propose its workers, without starting work.
@@ -211,9 +250,12 @@ class ServiceClient:
             ``setup``.
         resources : Resources, optional
             Hardware selection. By default, the service chooses.
+        worker_resources : sequence of Resources or None, optional
+            Per-worker hardware selectors (when using ``config``; with keyword
+            setup, prefer ``workers=[WorkerSettings(resources=...)]``).
         **setup
-            The run's settings: the keywords ``model`` through ``prepare`` of
-            `create_training_client`.
+            The run's settings: the keywords ``model`` through ``prepare`` (and
+            optional ``workers``) of `create_training_client`.
 
         Returns
         -------
@@ -229,7 +271,10 @@ class ServiceClient:
         ValueError
             If ``config`` is combined with ``setup``, or a value is invalid.
         """
-        request = TrainingDescription.request(self._setup(config, setup), resources)
+        portable, extracted = self._split_workers(setup, worker_resources)
+        request = TrainingDescription.request(
+            self._setup(config, portable), resources, extracted
+        )
         encode(request)
         return self._work.submit(lambda: self._describe(request))
 

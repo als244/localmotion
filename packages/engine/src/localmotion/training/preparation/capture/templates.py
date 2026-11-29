@@ -127,7 +127,11 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
     model_family = tuple(unique_layouts[key] for key in sorted(unique_layouts))
 
     def remember(binding: OperationBinding, row: LayoutCandidate) -> str:
-        build = setup.config.preparation.cases[row.candidate.case].build
+        build = (
+            setup.config.worker_preparation(binding.inputs.layout.logical_rank)
+            .cases[row.candidate.case]
+            .build
+        )
         physical = binding.inputs.layout.buffer
         pattern_key = (
             row.candidate.batch,

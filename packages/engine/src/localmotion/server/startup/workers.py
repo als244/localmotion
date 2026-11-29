@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import uuid4
 
 from localmotion.diagnostics.progress import phase
@@ -11,7 +12,7 @@ from localmotion.orchestration.launch.admission import (
 from localmotion.orchestration.nodes.hardware import node_hardware
 from localmotion.orchestration.nodes.selection import select_hardware
 from localmotion.server.records.requests import RunIdentity
-from localmotion.server.startup.memory import automatic
+from localmotion.server.startup.memory import worker_device_request_bytes
 from localmotion.server.startup.weights import ResolvedWeights
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion.training.preparation.setup import ResolvedSetup
@@ -30,20 +31,29 @@ def select_devices(
     *,
     wait: bool,
     resources: Resources | None = None,
+    worker_resources: Sequence[Resources | None] = (),
     pool: str = "default",
 ) -> tuple[str, ...]:
     """Choose compatible assigned devices before acquiring any phase owner."""
-    if automatic(setup.config.memory):
+    if setup.config.has_automatic_memory():
         # Describing the run sizes them, and the run records the sizes.
         raise ValueError(
             "a run is created from settings with sized memory budgets; describe "
             "settings with an automatic (zero) budget first"
         )
+    ranks = setup.context.parallelism.world_size
+    cooperating_groups = (
+        None
+        if setup.context.parallelism.inputs is None
+        else setup.context.parallelism.inputs.partitions.groups
+    )
     selection = select_hardware(
         HardwareInventory((node_hardware(node, pool=pool),)),
-        ranks=setup.context.parallelism.world_size,
-        device_bytes=int(setup.config.memory.device_gib * (1 << 30)),
+        ranks=ranks,
+        device_bytes=worker_device_request_bytes(setup.config, ranks),
         resources=resources,
+        worker_resources=worker_resources or None,
+        cooperating_groups=cooperating_groups,
         wait=wait,
     )
     return tuple(worker.device.id for worker in selection.workers)

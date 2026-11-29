@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
 from localmotion_client.config import Memory
 from localmotion_client.protocol.hardware import HardwareInventory, WorkerPlacement
+from localmotion_client.protocol.training import ResolvedTraining, ResolvedWorker
 
 #: Part of a worker's share of a memory that an automatic budget takes.
 AUTOMATIC_SHARE = 0.9
@@ -19,6 +21,43 @@ def automatic(memory: Memory) -> bool:
 def device_request_bytes(memory: Memory) -> int:
     """Device memory, in bytes, a worker's GPU must have; any for automatic."""
     return 1 if memory.device_gib == 0 else int(memory.device_gib * (1 << 30))
+
+
+def worker_device_request_bytes(
+    config: ResolvedTraining, ranks: int
+) -> tuple[int, ...]:
+    """Per-rank device memory requirements in bytes."""
+    return tuple(
+        device_request_bytes(config.worker_memory(rank)) for rank in range(ranks)
+    )
+
+
+def resolve_worker_memories(
+    config: ResolvedTraining,
+    workers: Sequence[WorkerPlacement],
+    inventory: HardwareInventory,
+    reserved_host_bytes: Mapping[str, int] | None = None,
+) -> tuple[Memory, tuple[ResolvedWorker, ...]]:
+    """Size automatic budgets for shared memory and any per-worker overrides.
+
+    When ``config.workers`` is set, each worker with an automatic budget is
+    sized from its own assigned GPU and node rather than the global minimum.
+    """
+    shared = resolve_memory(config.memory, workers, inventory, reserved_host_bytes)
+    if not config.workers:
+        return shared, ()
+    if len(config.workers) != len(workers):
+        raise ValueError("resolved workers count must match selected hardware")
+    resolved = tuple(
+        replace(
+            worker_cfg,
+            memory=resolve_memory(
+                worker_cfg.memory, (placement,), inventory, reserved_host_bytes
+            ),
+        )
+        for worker_cfg, placement in zip(config.workers, workers, strict=True)
+    )
+    return shared, resolved
 
 
 def resolve_memory(

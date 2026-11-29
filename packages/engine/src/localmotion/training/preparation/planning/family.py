@@ -108,19 +108,32 @@ def plan_family(
         SearchOptions.from_dict(configuration.search, "planning.search"),
         workers=configuration.workers,
     )
-    budgets = MemoryBudgets(
-        int(setup.config.memory.device_gib * (1 << 30)),
-        int(setup.config.memory.spill_gib * (1 << 30)),
-    )
+    rank_budgets = {
+        rank: MemoryBudgets(
+            int(setup.config.worker_memory(rank).device_gib * (1 << 30)),
+            int(setup.config.worker_memory(rank).spill_gib * (1 << 30)),
+        )
+        for rank in ranks
+    }
     plans: dict[int, dict[str, Plan]] = {rank: {} for rank in ranks}
+    if setup.config.workers:
+        budget_text = ", ".join(
+            f"w{rank}={setup.config.worker_memory(rank).device_gib:g}/"
+            f"{setup.config.worker_memory(rank).spill_gib:g} GiB"
+            for rank in ranks
+        )
+    else:
+        budget_text = (
+            f"GPU {setup.config.memory.device_gib:g} GiB, "
+            f"spill {setup.config.memory.spill_gib:g} GiB"
+        )
     event(
         f"Search workers: {search.workers or 'Automatic'}; "
         f"logical workers: {len(ranks)}; "
-        f"budgets: GPU {setup.config.memory.device_gib:g} GiB, "
-        f"spill {setup.config.memory.spill_gib:g} GiB"
+        f"budgets: {budget_text}"
     )
     cached: dict[
-        tuple[TemplateUse, str | None, int],
+        tuple[TemplateUse, str | None, int, MemoryBudgets],
         Plan | PlanInfeasibleError | PlanSearchExhaustedError,
     ] = {}
     reservations: dict[str, int] = {}
@@ -161,9 +174,10 @@ def plan_family(
             raise ValueError("template use belongs to another logical worker")
         name = plan_identity(use, order)
         reserved = reservations.get(name, 0)
+        budgets = rank_budgets[rank]
         use = representative_use(use, representatives)
         template = inventory.templates[use.template]
-        key = (use, None if order is None else order.label, reserved)
+        key = (use, None if order is None else order.label, reserved, budgets)
         if key in cached:
             found = cached[key]
             if isinstance(found, Exception):

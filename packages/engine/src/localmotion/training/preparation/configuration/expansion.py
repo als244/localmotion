@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from localmotion.training.components.preparation import (
@@ -69,6 +69,7 @@ def expand_schedules(
     context: PreparationContext,
     required_paths: Sequence[Path],
     *,
+    partition_preparations: Sequence[ResolvedPreparation | None] | None = None,
     max_schedule_cases: int = 4096,
     max_buffers: int = 65536,
 ) -> ExpandedPreparation:
@@ -101,7 +102,7 @@ def expand_schedules(
         if batch.limits.keys() != reductions.keys():
             raise ValueError("batch limits must name exactly the declared capacities")
         for case_index, case in enumerate(resolved.cases):
-            buffers = tuple(
+            default_buffers = tuple(
                 installed.component.buffers(
                     context,
                     batch_index,
@@ -109,9 +110,40 @@ def expand_schedules(
                     case,
                 )
             )
-            if len(buffers) != placement.partition_count or any(
-                set(b.fields) != set(required_paths) for b in buffers
+            if len(default_buffers) != placement.partition_count:
+                raise ValueError(
+                    "preset geometry differs from the input placement or field closure"
+                )
+            if partition_preparations is not None and any(
+                item is not None for item in partition_preparations
             ):
+                if len(partition_preparations) != placement.partition_count:
+                    raise ValueError(
+                        "partition preparation overrides must match partition count"
+                    )
+                unscaled_context = replace(context, partition_shares=None)
+                merged = list(default_buffers)
+                for part_index, override in enumerate(partition_preparations):
+                    if override is None:
+                        continue
+                    part_buffers = tuple(
+                        installed.component.buffers(
+                            unscaled_context,
+                            batch_index,
+                            tuple(required_paths),
+                            override.cases[case_index],
+                        )
+                    )
+                    if len(part_buffers) != placement.partition_count:
+                        raise ValueError(
+                            "preset geometry differs from the input placement "
+                            "or field closure"
+                        )
+                    merged[part_index] = part_buffers[part_index]
+                buffers = tuple(merged)
+            else:
+                buffers = default_buffers
+            if any(set(b.fields) != set(required_paths) for b in buffers):
                 raise ValueError(
                     "preset geometry differs from the input placement or field closure"
                 )

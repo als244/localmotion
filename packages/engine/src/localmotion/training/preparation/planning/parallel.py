@@ -30,6 +30,7 @@ from localmotion.training.preparation.planning.requests import (
 )
 from localmotion.training.preparation.planning.reservations import spill_reservations
 from localmotion.training.preparation.planning.sharing import (
+    profile_outliers,
     representative_sources,
     representative_use,
 )
@@ -98,7 +99,12 @@ def _search(
             }
         if plan.simulation_only_reasons:
             raise ValueError("prepared Plan lacks physical admission")
-        path = Path(root) / "searched" / request.use.template / f"{request.id}.lmp"
+        path = (
+            Path(root)
+            / "searched"
+            / request.use.template
+            / f"{request.id}_{budgets.execution_bytes}_{budgets.spill_bytes}.lmp"
+        )
         plan.save(path)
         return {"path": str(path)}
 
@@ -172,10 +178,20 @@ def search_requests(
     largest.
     """
     representatives = representative_sources(sources, communication=communication)
-    aliases, unique = {}, {}
-    reserved: dict[str, int] = {}
+    for outlier in profile_outliers(sources, representatives):
+        event(
+            f"Profile outlier: worker {outlier.rank} measured "
+            f"{outlier.member_seconds * 1e3:.2f} ms vs representative worker "
+            f"{outlier.representative_rank} "
+            f"({outlier.representative_seconds * 1e3:.2f} ms, "
+            f"{(outlier.ratio - 1.0) * 100:.1f}% slower)"
+        )
+    aliases: dict[str, tuple[str, float, float]] = {}
+    unique: dict[tuple[str, float, float], PlanningRequest] = {}
+    reserved: dict[tuple[str, float, float], int] = {}
     for key, request in requests.items():
         use = representative_use(request.use, representatives)
+        mem = config.worker_memory(request.rank)
         canonical = replace(
             request,
             use=use,
@@ -183,10 +199,11 @@ def search_requests(
                 "binding"
             ]["logical_rank"],
         )
-        aliases[key] = canonical.id
-        unique[canonical.id] = canonical
-        reserved[canonical.id] = max(
-            reserved.get(canonical.id, 0), (reservations or {}).get(key, 0)
+        search_key = (canonical.id, mem.device_gib, mem.spill_gib)
+        aliases[key] = search_key
+        unique[search_key] = canonical
+        reserved[search_key] = max(
+            reserved.get(search_key, 0), (reservations or {}).get(key, 0)
         )
     if len(unique) > max_plan_attempts:
         raise ValueError(
@@ -206,14 +223,10 @@ def search_requests(
     budget = min(available, planning.workers or available)
     processes = min(max_processes, len(unique), budget)
     threads = max(1, budget // processes)
-    settings = plain(
+    base_settings = plain(
         {
             "search": planning.search,
             "threads": threads,
-            "budgets": MemoryBudgets(
-                int(config.memory.device_gib * (1 << 30)),
-                int(config.memory.spill_gib * (1 << 30)),
-            ).to_dict(),
         }
     )
     event(
@@ -221,21 +234,35 @@ def search_requests(
         f"{len(unique)} unique variants for {len(requests)} worker requests "
         f"({len(requests) - len(unique)} shared)"
     )
-    results: dict[str, SearchResult] = {}
+    results: dict[tuple[str, float, float], SearchResult] = {}
     with ProcessPoolExecutor(
         max_workers=processes, mp_context=multiprocessing.get_context("spawn")
     ) as pool:
         futures = {
-            pool.submit(_search, str(root), settings, row.to_dict(), reserved[key]): key
-            for key, row in unique.items()
+            pool.submit(
+                _search,
+                str(root),
+                {
+                    **base_settings,
+                    "budgets": MemoryBudgets(
+                        int(device_gib * (1 << 30)),
+                        int(spill_gib * (1 << 30)),
+                    ).to_dict(),
+                },
+                row.to_dict(),
+                reserved[(canonical_id, device_gib, spill_gib)],
+            ): (canonical_id, device_gib, spill_gib)
+            for (canonical_id, device_gib, spill_gib), row in unique.items()
         }
         for completed, future in enumerate(as_completed(futures), 1):
-            key, result = futures[future], future.result()
+            search_key, result = futures[future], future.result()
             if "path" in result:
-                results[key] = Plan.load(result["path"])
+                results[search_key] = Plan.load(result["path"])
             elif result["exhausted"]:
-                results[key] = PlanSearchExhaustedError(result["error"])
+                results[search_key] = PlanSearchExhaustedError(result["error"])
             else:
-                results[key] = PlanInfeasibleError(result["error"], kind=result["kind"])
+                results[search_key] = PlanInfeasibleError(
+                    result["error"], kind=result["kind"]
+                )
             event(f"Completed CPU variant searches: {completed}/{len(unique)}")
     return {key: results[canonical] for key, canonical in aliases.items()}

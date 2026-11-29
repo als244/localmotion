@@ -32,6 +32,8 @@ Preparation
 
 .. autoclass:: localmotion_client.protocol.preview.PreparationEstimate
 
+.. autoclass:: localmotion_client.protocol.training.ResolvedWorker
+
 Batches
 -------
 

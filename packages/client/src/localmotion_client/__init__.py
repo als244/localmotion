@@ -15,6 +15,7 @@ from .config import (
     Preparation,
     Resources,
     Weights,
+    WorkerSettings,
 )
 from .datum import Datum
 
@@ -40,6 +41,7 @@ __all__ = [
     "ServiceClient",
     "TrainingClient",
     "Weights",
+    "WorkerSettings",
 ]
 
 

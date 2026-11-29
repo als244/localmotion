@@ -37,9 +37,11 @@ def validate_plan(
     )
     profiled = apply_profiles(program, source.profiles)
     ordering = ordering if use.kind in ("step", "forward_backward") else None
+    rank = inventory.templates[use.template].binding.logical_rank
+    worker_memory = setup.config.worker_memory(rank)
     budgets = MemoryBudgets(
-        int(setup.config.memory.device_gib * (1 << 30)),
-        int(setup.config.memory.spill_gib * (1 << 30)),
+        int(worker_memory.device_gib * (1 << 30)),
+        int(worker_memory.spill_gib * (1 << 30)),
     )
     for accumulated, path in ((False, plan), (True, plan._accumulation_plan)):
         if path is None:

@@ -44,6 +44,7 @@ from localmotion_client import (
     Operation,
     Optimizer,
     Preparation,
+    WorkerSettings,
 )
 from localmotion_client._records import plain
 from localmotion_client.inputs.validation import combined_schema
@@ -51,9 +52,14 @@ from localmotion_client.protocol.codec import encode
 from localmotion_client.protocol.components import ComponentSource
 from localmotion_client.protocol.controls import Scalar
 from localmotion_client.protocol.operations import OperationKey
+from localmotion_client.protocol.preparation import ResolvedPreparation
 from localmotion_client.protocol.preview import PreparationEstimate, TrainingPreview
 from localmotion_client.protocol.setup import TrainingSetup
-from localmotion_client.protocol.training import Origin, ResolvedTraining
+from localmotion_client.protocol.training import (
+    Origin,
+    ResolvedTraining,
+    ResolvedWorker,
+)
 
 from .identity import setup_sources
 
@@ -83,6 +89,50 @@ class ResolvedSetup:
         )
 
 
+def _partition_shares(
+    parallelism: Parallelism, shares: Sequence[float]
+) -> tuple[float, ...]:
+    placement = parallelism.inputs
+    assert placement is not None
+    result = []
+    for group in placement.partitions.groups:
+        first = shares[group[0]]
+        if any(shares[rank] != first for rank in group[1:]):
+            raise ValueError(
+                "ranks sharing an input partition must declare equal input_share"
+            )
+        result.append(first)
+    return tuple(result)
+
+
+def _partition_preparations(
+    parallelism: Parallelism, preps: Sequence[ResolvedPreparation | None]
+) -> tuple[ResolvedPreparation | None, ...]:
+    placement = parallelism.inputs
+    assert placement is not None
+    result: list[ResolvedPreparation | None] = []
+    for group in placement.partitions.groups:
+        first = preps[group[0]]
+        for rank in group[1:]:
+            other = preps[rank]
+            if (first is None) != (other is None):
+                raise ValueError(
+                    "ranks sharing an input partition must agree on "
+                    "per-worker prepare overrides"
+                )
+            if (
+                first is not None
+                and other is not None
+                and tuple((c.microbatch_size, c.max_datums) for c in first.cases)
+                != tuple((c.microbatch_size, c.max_datums) for c in other.cases)
+            ):
+                raise ValueError(
+                    "ranks sharing an input partition must agree on buffer geometry"
+                )
+        result.append(first)
+    return tuple(result)
+
+
 def _assemble(
     registry: Registry,
     config: ResolvedTraining,
@@ -92,7 +142,21 @@ def _assemble(
     parallelism: Parallelism,
 ) -> ResolvedSetup:
     schema = combined_schema(model.inputs, objective.inputs)
-    context = PreparationContext(model, schema, tuple(config.batches), parallelism)
+    partition_shares: tuple[float, ...] | None = None
+    partition_preps: tuple[ResolvedPreparation | None, ...] | None = None
+    if config.workers:
+        if len(config.workers) != parallelism.world_size:
+            raise ValueError("resolved workers count must match parallelism world size")
+        partition_shares = _partition_shares(
+            parallelism, [w.input_share for w in config.workers]
+        )
+    context = PreparationContext(
+        model,
+        schema,
+        tuple(config.batches),
+        parallelism,
+        partition_shares=partition_shares,
+    )
     if (
         schema != config.inputs
         or objective.controls != config.loss_controls
@@ -126,6 +190,34 @@ def _assemble(
     )
     if prepared != config.preparation:
         raise ValueError("saved preparation settings are not fully resolved")
+    if config.workers:
+        worker_preps: list[ResolvedPreparation | None] = []
+        for w in config.workers:
+            if w.preparation is None:
+                worker_preps.append(None)
+                continue
+            if (
+                w.preparation.preset != config.preparation.preset
+                or w.preparation.source != config.preparation.source
+                or w.preparation.planning.microbatch_counts
+                != config.preparation.planning.microbatch_counts
+                or len(w.preparation.cases) != len(config.preparation.cases)
+            ):
+                raise ValueError(
+                    "per-worker preparation override must match shared preset, "
+                    "case count, and microbatch counts"
+                )
+            _search(w.preparation.planning.search)
+            checked, _ = resolve_build_policies(
+                registry, w.preparation, sources=config.policy_sources
+            )
+            if checked != w.preparation:
+                raise ValueError(
+                    "saved per-worker preparation settings are not fully resolved"
+                )
+            worker_preps.append(w.preparation)
+        if any(item is not None for item in worker_preps):
+            partition_preps = _partition_preparations(parallelism, worker_preps)
     # Bound the whole operation cross-product, not a separate allowance per
     # output set. Geometry alternatives remain distinct; no profiling or memory
     # admission is implied by these CPU descriptions.
@@ -145,7 +237,11 @@ def _assemble(
         for batch in config.batches:
             input_envelope(schema, batch, contract.required_paths)
         expanded = expand_schedules(
-            config.preparation, preset, context, contract.required_paths
+            config.preparation,
+            preset,
+            context,
+            contract.required_paths,
+            partition_preparations=partition_preps,
         )
         if {item.batch for item in expanded.candidates} != set(
             range(len(config.batches))
@@ -174,6 +270,7 @@ def _describe(
     execution: Execution | None = None,
     operations: Mapping[str, Sequence[str | Operation]] | None = None,
     prepare: Preparation | None = None,
+    workers: Sequence[WorkerSettings] | None = None,
 ) -> ResolvedSetup:
     for name, value, cls in (
         ("model", model, Model),
@@ -287,7 +384,32 @@ def _describe(
                 ),
             )
             origins["parallelism.inputs.fields"] = "engine_default"
-    context = PreparationContext(resolved_model, schema, batches, parallelism)
+    worker_specs: tuple[WorkerSettings, ...] | None = None
+    partition_shares: tuple[float, ...] | None = None
+    if workers is not None:
+        if (
+            not isinstance(workers, (tuple, list))
+            or len(workers) != parallelism.world_size
+        ):
+            raise ValueError("workers count must match parallelism world size")
+        worker_specs = tuple(workers)
+        if any(not isinstance(item, WorkerSettings) for item in worker_specs):
+            raise TypeError("workers requires WorkerSettings entries")
+        if any(item.resources is not None for item in worker_specs):
+            raise ValueError("portable setup workers cannot carry physical resources")
+        shares = [
+            1.0 if item.input_share is None else item.input_share
+            for item in worker_specs
+        ]
+        partition_shares = _partition_shares(parallelism, shares)
+        origins["workers"] = "explicit"
+    context = PreparationContext(
+        resolved_model,
+        schema,
+        batches,
+        parallelism,
+        partition_shares=partition_shares,
+    )
     preset_name = (
         prepare.preset
         if prepare is not None and prepare.preset is not None
@@ -304,6 +426,49 @@ def _describe(
     preparation, policies = resolve_build_policies(
         registry, resolve_preparation(preset, context, prepare)
     )
+    policies = dict(policies)
+    resolved_workers: tuple[ResolvedWorker, ...] = ()
+    if worker_specs is not None:
+        worker_list: list[ResolvedWorker] = []
+        unscaled_context = replace(context, partition_shares=None)
+        for rank, item in enumerate(worker_specs):
+            w_prep: ResolvedPreparation | None = None
+            if item.prepare is not None:
+                if (
+                    item.prepare.preset is not None
+                    and item.prepare.preset != preset_name
+                ):
+                    raise ValueError(
+                        f"worker {rank}: per-worker prepare preset must match "
+                        "run preset"
+                    )
+                w_prep, w_policies = resolve_build_policies(
+                    registry,
+                    resolve_preparation(preset, unscaled_context, item.prepare),
+                )
+                if (
+                    w_prep.planning.microbatch_counts
+                    != preparation.planning.microbatch_counts
+                    or len(w_prep.cases) != len(preparation.cases)
+                ):
+                    raise ValueError(
+                        f"worker {rank}: per-worker prepare override must match shared "
+                        "case count and microbatch counts"
+                    )
+                for p_name, p_source in w_policies.items():
+                    if p_name in policies and policies[p_name] != p_source:
+                        raise ValueError(
+                            f"worker {rank}: conflicting policy source for {p_name}"
+                        )
+                    policies[p_name] = p_source
+            worker_list.append(
+                ResolvedWorker(
+                    memory=item.memory if item.memory is not None else memory,
+                    input_share=1.0 if item.input_share is None else item.input_share,
+                    preparation=w_prep,
+                )
+            )
+        resolved_workers = tuple(worker_list)
     origins.update(
         {f"preparation.{name}": origin for name, origin in preparation.origins.items()}
     )
@@ -343,6 +508,7 @@ def _describe(
         participation=resolved_objective.participation,
         origins=origins,
         reference_component=reference_component,
+        workers=resolved_workers,
     )
     return _assemble(
         registry,
@@ -426,6 +592,7 @@ def resolve_training(
                 "execution": settings.execution,
                 "operations": settings.operations,
                 "prepare": settings.prepare,
+                "workers": settings.workers,
                 "parallelism": None
                 if settings.parallelism is None
                 else Parallelism.from_dict(plain(settings.parallelism)),

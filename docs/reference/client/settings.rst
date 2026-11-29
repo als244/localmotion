@@ -34,3 +34,5 @@ hardware selection.
 .. autoclass:: localmotion_client.Execution
 
 .. autoclass:: localmotion_client.Resources
+
+.. autoclass:: localmotion_client.WorkerSettings

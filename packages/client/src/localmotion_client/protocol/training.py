@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal
 
-from .._records import Record, Value, mapping, record, text
+from .._records import Record, Value, mapping, number, record, text
 from ..config import BatchConfig, Execution, Memory, Model, Objective, Optimizer
 from .components import ComponentSource, OutputSet, Participation
 from .controls import ControlSchema
@@ -14,6 +14,43 @@ from .operations import OperationKey
 from .preparation import ResolvedPreparation
 
 type Origin = Literal["explicit", "component", "preset", "engine_default"]
+
+
+@dataclass(frozen=True)
+class ResolvedWorker(Record):
+    """Portable per-worker compute settings resolved inside `ResolvedTraining`.
+
+    Physical hardware placement stays outside `ResolvedTraining` (on
+    `TrainingPreview` and creation requests).
+
+    Parameters
+    ----------
+    memory : Memory
+        Resolved device and spill memory budgets for this logical rank.
+    input_share : float, default 1.0
+        Positive relative share of the global batch assigned to this rank's
+        input partition.
+    preparation : ResolvedPreparation, optional
+        Explicit per-worker preparation override, or None to inherit the run's
+        shared `ResolvedTraining.preparation`.
+    """
+
+    memory: Memory
+    input_share: float = 1.0
+    preparation: ResolvedPreparation | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "memory", record(Memory, self.memory, "memory"))
+        share = number(self.input_share, "input_share", minimum=0)
+        if share <= 0:
+            raise ValueError("resolved worker input_share must be strictly positive")
+        object.__setattr__(self, "input_share", share)
+        if self.preparation is not None:
+            object.__setattr__(
+                self,
+                "preparation",
+                record(ResolvedPreparation, self.preparation, "preparation"),
+            )
 
 
 @dataclass(frozen=True)
@@ -77,6 +114,10 @@ class ResolvedTraining(Record):
         ID of the installed component that resolved the model's pretrained
         weights. Set exactly when the model initializes from pretrained
         weights.
+    workers : sequence of ResolvedWorker, default ()
+        Optional per-worker overrides (memory budgets, relative input shares,
+        and preparation overrides) ordered by logical rank. Empty when all
+        workers share the run's default settings.
     """
 
     model: Model
@@ -99,6 +140,7 @@ class ResolvedTraining(Record):
     participation: Participation
     origins: Mapping[str, Origin]
     reference_component: str | None = None
+    workers: Sequence[ResolvedWorker] = ()
 
     def __post_init__(self) -> None:
         for name, cls in (
@@ -214,3 +256,74 @@ class ResolvedTraining(Record):
         ):
             raise ValueError("unknown resolved setting origin")
         object.__setattr__(self, "origins", MappingProxyType(origins))
+        if not isinstance(self.workers, (tuple, list)) or len(self.workers) > 1024:
+            raise ValueError("resolved workers exceed bound")
+        object.__setattr__(
+            self,
+            "workers",
+            tuple(record(ResolvedWorker, w, "worker") for w in self.workers),
+        )
+
+    def worker_memory(self, rank: int) -> Memory:
+        """Return the resolved memory budget for one logical worker.
+
+        Parameters
+        ----------
+        rank : int
+            Logical worker rank.
+
+        Returns
+        -------
+        Memory
+            Device and spill memory budgets for ``rank``.
+        """
+        return self.workers[rank].memory if self.workers else self.memory
+
+    def worker_input_share(self, rank: int) -> float:
+        """Return the resolved relative input share for one logical worker.
+
+        Parameters
+        ----------
+        rank : int
+            Logical worker rank.
+
+        Returns
+        -------
+        float
+            Positive relative input share for ``rank``.
+        """
+        return self.workers[rank].input_share if self.workers else 1.0
+
+    def worker_preparation(self, rank: int) -> ResolvedPreparation:
+        """Return the resolved preparation settings for one logical worker.
+
+        Parameters
+        ----------
+        rank : int
+            Logical worker rank.
+
+        Returns
+        -------
+        ResolvedPreparation
+            Per-worker preparation override when present, otherwise the shared
+            `preparation`.
+        """
+        if self.workers and self.workers[rank].preparation is not None:
+            prep = self.workers[rank].preparation
+            assert prep is not None
+            return prep
+        return self.preparation
+
+    def has_automatic_memory(self) -> bool:
+        """Report whether any shared or per-worker memory budget is automatic.
+
+        Returns
+        -------
+        bool
+            True if the shared or any per-worker budget has a zero device or
+            spill size.
+        """
+        budgets = (
+            tuple(w.memory for w in self.workers) if self.workers else (self.memory,)
+        )
+        return any(m.device_gib == 0 or m.spill_gib == 0 for m in budgets)

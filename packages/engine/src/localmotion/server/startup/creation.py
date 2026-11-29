@@ -195,6 +195,7 @@ class LocalCreation:
                 setup,
                 wait=creation.wait_for_resources,
                 resources=creation.resources,
+                worker_resources=creation.worker_resources,
                 pool=factory.pool,
             )
             for rank, device_id in enumerate(devices):

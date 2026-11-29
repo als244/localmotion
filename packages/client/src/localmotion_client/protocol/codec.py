@@ -18,6 +18,7 @@ from ..config import (
     Optimizer,
     Preparation,
     Resources,
+    WorkerSettings,
 )
 from .captures import NsightManifest
 from .checkpoints import CheckpointManifest, WeightsManifest
@@ -44,7 +45,7 @@ from .results import (
 from .runs import RunInfo, RunPage
 from .service import ServiceError, ServiceInfo
 from .setup import TrainingSetup
-from .training import ResolvedTraining
+from .training import ResolvedTraining, ResolvedWorker
 from .uploads import ArtifactUpload, UploadStatus
 
 VERSION = 1
@@ -59,7 +60,9 @@ _KINDS: Mapping[str, type[Record]] = {
     "config.execution": Execution,
     "config.preparation": Preparation,
     "config.resources": Resources,
+    "config.worker_settings": WorkerSettings,
     "config.resolved_preparation": ResolvedPreparation,
+    "config.resolved_worker": ResolvedWorker,
     "config.resolved_training": ResolvedTraining,
     "schema.inputs": InputSchema,
     "schema.controls": ControlSchema,
