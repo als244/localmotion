@@ -1,18 +1,18 @@
 <p align="center">
-  <img src="docs/assets/localmotion-logo.png" alt="LocalMotion" width="680">
+  <img src="docs/assets/localmotion-logo.png" alt="LocalMotion" width="440">
 </p>
 
 # LocalMotion
 
 **High-throughput model training under strict, tight memory budgets.**
 
-LocalMotion compiles fixed-shape PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **recomputation** and **asynchronous GPU ↔ spill memory movement**.
+LocalMotion compiles PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **microbatch sizing, task ordering, recomputation, and asynchronous GPU ↔ spill data movement**.
 
 - **Certified memory budgets:** The planner verifies that scheduled allocations fit the configured device and spill pools before training starts.
 - **Inspect before you train:** Download an offline interactive `plan.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `runtime.html` traces.
 - **Thin client, zero boilerplate:** A NumPy-only Python client submits global batches to a GPU server (locally or over SSH) with no `torchrun` or per-rank scripts; datasets stay on the client.
 
-## What fits
+## Example workloads
 
 Concrete configurations from the [runnable demos](examples/demos/README.md) (budgets are per worker):
 
