@@ -15,7 +15,7 @@ python -m tools.datasets.prepare_chat \
     --out data/ultrachat-qwen35
 ```
 
-Pass a local checkpoint directory to `--tokenizer` if you already have the weights on disk. This renders conversations with the model's chat template, writes token files and assistant-only loss masks, and holds out the first million tokens for validation. Increase `--shards` and `--max-train-tokens` for more data.
+Pass a local checkpoint directory to `--tokenizer` if you already have the weights on disk. This renders conversations with the model's chat template, writes token files and assistant-only loss masks, and holds out the first million tokens for validation. Increase `--max-train-tokens` to include more of this shard.
 
 If running the client on a separate machine, copy the directory over:
 

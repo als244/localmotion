@@ -67,6 +67,7 @@ from localmotion_client import (
 data = ConversationBatches(
     "data/ultrachat-qwen35", max_sequence_length=8192, tokens_per_step=65536,
 )
+model = Model.from_pretrained("Qwen/Qwen3.5-9B")
 optimizer = Optimizer("adamw", precision={
     "gradient_dtype": "bfloat16", "opt_state_dtype": "bfloat16", "master_dtype": "bfloat16",
     "parameter_rounding": "stochastic", "opt_state_rounding": "stochastic",
@@ -74,7 +75,7 @@ optimizer = Optimizer("adamw", precision={
 
 service = ServiceClient("http://127.0.0.1:8000")
 training = service.create_training_client(
-    model=Model.from_pretrained("Qwen/Qwen3.5-9B"),
+    model=model,
     objective=Objective("cross_entropy"),
     optimizer=optimizer,
     batch=BatchConfig(limits={
@@ -107,7 +108,7 @@ service.close()
 
 ## More workflows
 
-- **LoRA fine-tuning (`Qwen3.5-35B-A3B`):** Swap `model` in the script above:
+- **LoRA fine-tuning (`Qwen3.5-35B-A3B`):** Replace the `model` definition above:
   ```python
   from localmotion_client import LoRA, Model
 
