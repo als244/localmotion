@@ -14,7 +14,14 @@ LocalMotion compiles PyTorch training steps, profiles their actual compute and m
 
 ## Models
 
-LocalMotion ships built-in support (full-parameter and LoRA) for **Llama 3**, **Qwen3 / Qwen3-MoE**, **Qwen3.5 / Qwen3.5-MoE**, **OLMoE**, **GLM-5.3 / GLM-5.3-Flash**, and **Inkling-2-Mini** — see the [model catalog](docs/python/catalog.md) for presets, objectives, and optimizer precision options.
+Built-in support (full-parameter and LoRA) via the [model catalog](docs/python/catalog.md):
+
+- **Llama 3**
+- **Qwen3** / **Qwen3-MoE**
+- **Qwen3.5** / **Qwen3.5-MoE**
+- **OLMoE**
+- **GLM-5.3** / **GLM-5.3-Flash**
+- **Inkling-2-Mini**
 
 You can also train **your own custom PyTorch models**: register them in an [extension package](docs/python/advanced/writing-extensions.md) to use the client/server service, or call `import localmotion` directly through the [phase API](docs/python/phases.md).
 
