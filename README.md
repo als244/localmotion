@@ -49,7 +49,7 @@ cd localmotion
 source .venv/bin/activate
 ```
 
-The server install includes the client. For a separate **client-only** machine (Python 3.12+ and NumPy only), an existing **Conda** environment, or the **CPU-only offline planner**, see the [installation guide](docs/install.md).
+The server install includes both the client and offline planner. For a standalone **client-only** install (Linux/macOS, Python 3.12+ and NumPy only), an existing **Conda** environment, or the **CPU-only offline planner**, see the [installation guide](docs/install.md).
 
 ## Start the service
 
@@ -117,7 +117,7 @@ training.close().result()
 service.close()
 ```
 
-- **Remote client over SSH:** On a separate laptop, install `./packages/client`, set the same `LOCALMOTION_TOKEN`, import `SSH` from `localmotion_client`, and replace `ServiceClient("http://127.0.0.1:8000")` with `ServiceClient(ssh=SSH("training-host", 8000))`.
+- **Remote client over SSH:** On another Linux or macOS machine, install `./packages/client`, set the same `LOCALMOTION_TOKEN`, import `SSH` from `localmotion_client`, and replace `ServiceClient("http://127.0.0.1:8000")` with `ServiceClient(ssh=SSH("training-host", 8000))`.
 - **Memory budgets:** `Memory(device_gib=24, spill_gib=128)` sets per-worker execution and spill budgets; leave headroom on the host for runtime overhead and batch staging.
 - **Reports:** Open `plan.html` and `runtime.html` locally in any browser (both work offline). To overlap client batch submission with GPU execution, queue the next `training.step(...)` before calling `.result()` on the previous one (see [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py)).
 

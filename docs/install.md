@@ -1,14 +1,14 @@
 # Installation
 
-Choose the installation that matches what this machine will do:
+Choose the installation that matches what you need on this machine:
 
-| Role | Where it runs | What you need |
+| Install | Platform | What you need |
 | --- | --- | --- |
-| **GPU training server** | Linux host with NVIDIA GPU(s) | NVIDIA driver, CUDA toolkit (`nvcc`), Python 3.12 (installed by setup if absent) |
-| **Lightweight client** | Laptop or login node (Linux/macOS) | Python 3.12+ and NumPy only — no GPU or PyTorch required |
-| **CPU-only offline planner** | Laptop or CPU host | Python 3.12+ and C/C++ compiler + CMake 3.25+ |
+| **GPU training server** *(includes client & planner)* | Linux with NVIDIA GPU(s) | NVIDIA driver, CUDA toolkit (`nvcc`), Python 3.12 (installed by setup if absent) |
+| **Client only** | Linux or macOS | Python 3.12+ and NumPy only — no GPU or PyTorch required |
+| **CPU-only offline planner** | Linux or macOS | Python 3.12+, C/C++ compiler, and CMake 3.25+ — no GPU or PyTorch required |
 
-The GPU server installation already includes the client package.
+If you run the client or offline planner on the GPU server itself, the GPU server installation already includes both. Native Windows is not supported (on Windows, use WSL2).
 
 ## Clone the repository
 
@@ -49,9 +49,9 @@ For expert-parallel MoE workloads, install the optional `mlops` expert-parallel 
 
 > **Note on `mlops`:** If a sibling checkout exists at `../mlops`, setup installs from it directly (warning if it differs from the pinned revision); otherwise setup clones the pinned revision into `${XDG_CACHE_HOME:-$HOME/.cache}/localmotion/sources/`.
 
-## Lightweight client (no GPU)
+## Client only (no GPU)
 
-On a separate laptop or login host, only `localmotion-client` (which depends only on NumPy) is needed:
+To connect to a GPU server from another Linux or macOS machine (or a minimal environment without PyTorch), install only `localmotion-client` (which depends only on NumPy):
 
 ```bash
 python3 -m venv .venv
@@ -61,7 +61,7 @@ python -m pip install ./packages/client
 
 ## CPU-only offline planner (no GPU)
 
-To inspect saved `.lmp` artifacts, render HTML reports, or run offline memory/bandwidth sweeps without PyTorch or a GPU:
+To inspect saved `.lmp` artifacts, render HTML reports, or run offline memory/bandwidth sweeps on Linux or macOS without PyTorch or a GPU:
 
 ```bash
 python -m pip install ./packages/client ./packages/engine \
