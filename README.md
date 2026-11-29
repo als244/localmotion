@@ -4,6 +4,8 @@
 
 # LocalMotion
 
+[![Documentation](https://readthedocs.org/projects/localmotion/badge/?version=latest)](https://localmotion.readthedocs.io/en/latest/)
+
 **High-throughput model training under strict, tight memory budgets.**
 
 LocalMotion compiles PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **microbatch sizing, task ordering, recomputation, parallelism, collective communication, and asynchronous GPU ↔ spill data movement**.
@@ -134,6 +136,7 @@ service.close()
 
 | Guide | What it covers |
 | --- | --- |
+| [Documentation (Read the Docs)](https://localmotion.readthedocs.io/en/latest/) | Hosted user guides and Python API reference |
 | [Installation](docs/install.md) | GPU server, client-only, Conda, and CPU-only offline planner setup |
 | [Client guide](docs/python/client.md) | Connections, training runs, plans, validation, and checkpoints |
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |

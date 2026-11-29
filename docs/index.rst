@@ -40,7 +40,7 @@ Service client (``localmotion_client``)
 Direct engine (``localmotion``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``build_step`` → ``Program`` → ``measure_program`` → ``ProfiledProgram`` → ``plan_program`` → ``Plan`` → ``Executor``
+``build_step`` → ``Program`` → ``measure_program`` → ``ProfiledProgram`` → ``plan_program`` → ``Plan`` → ``Executor`` → ``ExecutionResult``
 
 .. list-table::
    :header-rows: 1
@@ -49,15 +49,15 @@ Direct engine (``localmotion``)
    * - Object
      - Role
    * - `~localmotion.Program`
-     - Captured computation graph, tasks, and save/recompute alternatives (from `~localmotion.build_step`, `~localmotion.build_forward_backward`, or `~localmotion.build_forward`).
+     - Captured computation graph, tasks, and save/recompute alternatives (from `~localmotion.build_step`, `~localmotion.build_forward_backward`, or `~localmotion.build_forward`; split-update programs are derived on CPU with `~localmotion.backward_program` and `~localmotion.optimizer_program`).
    * - `~localmotion.Profiles`, `~localmotion.ProfiledProgram`
      - Measured per-task timings and memory evidence attached to a Program (`~localmotion.measure_program` → `~localmotion.apply_profiles`).
    * - `~localmotion.CommunicationInfo`
      - Measured or estimated host-copy and collective transfer costs (`~localmotion.measure_communication`).
    * - `~localmotion.Plan`
      - Verified schedule, residency choices, and physical memory layout within `~localmotion.MemoryBudgets` (`~localmotion.plan_program` / `~localmotion.sweep_programs`).
-   * - `~localmotion.Executor`
-     - Executes a saved ``.lmp`` Plan in a fresh GPU worker process with bounded execution and spill pools.
+   * - `~localmotion.Executor`, `~localmotion.ExecutionResult`
+     - Executes a saved ``.lmp`` Plan in a fresh GPU worker process with bounded execution and spill pools, returning losses, outputs, and optional diagnostics.
 
 .. toctree::
    :maxdepth: 2

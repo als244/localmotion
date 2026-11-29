@@ -12,6 +12,6 @@ the pinned revision, and otherwise at the pinned revision.
 
 See the [built-in components](../../docs/python/catalog.md),
 [client guide](../../docs/python/client.md), and
-[repository setup](../../docs/development/repository.md).
+[installation guide](../../docs/install.md).
 For contributors, [workload organization](../../docs/development/workloads.md)
 explains the package hierarchy and the steps for adding a built-in family.

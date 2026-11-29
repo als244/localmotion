@@ -15,7 +15,13 @@ models, objectives and optimizers.
 | Profile tasks | `measure_program` → `apply_profiles` | `Profiles` → `ProfiledProgram`: measured tasks and memory | Measurement does; applying profiles is CPU-only |
 | Measure communication | `measure_communication`, optionally `measure_overlap` | `CommunicationInfo` and overlap profiles | Yes, with the required participants |
 | Plan | `plan_program` or `sweep_programs` | `Plan`: selected variants, schedule and memory layout | No |
-| Execute | `Executor` | Results and optional checkpoints | Yes, in a fresh worker |
+| Execute | `Executor` | `ExecutionResult` and optional checkpoints | Yes, in a fresh worker |
+
+For split-update loops (separate gradient accumulation and optimizer steps in
+one `Executor`), derive both programs on CPU from a `build_step` `Program` with
+`backward_program(step)` and `optimizer_program(step)` (there is no separate
+`build_optim_step`). Both reuse the step's compiled tasks and profile keys, so
+`apply_profiles(derived, step_profiles)` requires no rebuilding or re-profiling.
 
 Each artifact can be saved and loaded independently. A Plan includes task code
 and planning evidence; model values come from initialization or a checkpoint.
@@ -71,7 +77,7 @@ executor.close()
 ```
 
 `fill_tensor` fills bounded CPU views. Each item yielded by `training_batches()`
-supplies one update's inputs, matching the Plan's fixed calls. The caller owns
+supplies one update's inputs, matching the Plan's example inputs. The caller owns
 its iteration count, schedule and data cursor. The [Executor reference](../reference/engine/execution.rst)
 explains state loading, bounded checkpoints and sharing training/evaluation state.
 Its default pinned-host pool uses the required spill peak plus 5%, capped by the
@@ -83,6 +89,7 @@ planned budget.
 | --- | --- | --- |
 | Model/objective/optimizer, precision or input shapes | [Build arguments](../reference/engine/build.rst) | Build and profile affected implementations, then plan |
 | Microbatch count using already saved forms | `instantiate_examples` in [planning](../reference/engine/planning.rst) | Instantiate on CPU, reuse compatible profiles, then plan and admit |
+| Split forward/backward and optimizer updates | `backward_program`, `optimizer_program` in [planning](../reference/engine/planning.rst) | Derive on CPU from a `build_step` Program, reuse profiles, then plan |
 | Checkpoint boundaries, split axes/chunk sizes or retained intermediates | `partition`, `chunking`, `graph_pair_policy` in [frontend policies](../reference/engine/frontend.rst) | Build/profile each candidate, then compare Plans |
 | Timing windows, sample caps or external-memory headroom | [Profiling options](../reference/engine/profiling.rst) | Measure with the requested settings, apply profiles, then plan |
 | Transfer backend, collective layout or communication costs | [Communication measurement](../reference/engine/profiling.rst) | Obtain compatible measurements, then plan; changed ownership can also require build |

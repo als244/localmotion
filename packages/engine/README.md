@@ -4,7 +4,7 @@ Build, profile, plan and execute model computations within an explicit memory
 budget. The Python package is `localmotion`; its public phase APIs and native
 planner/runtime are installed together.
 
-See the [repository guide](../../docs/development/repository.md) for setup and
+See the [installation guide](../../docs/install.md) for setup and
 [phase APIs](../../docs/python/phases.md) for use. Built-in model components live
 in the separate [workloads package](../workloads/README.md).
 

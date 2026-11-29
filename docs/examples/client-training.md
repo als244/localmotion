@@ -76,7 +76,7 @@ python -m tools.datasets.prepare_text \
     --out data/fineweb-qwen3
 ```
 
-Start `serve.py` once inside an **eight-GPU allocation on a host**. The service discovers all eight assigned devices and launches workers automatically; the client submits one global batch with no `torchrun` or per-rank scripts:
+Start `serve.py` once inside an **eight-GPU allocation on a host**. The service discovers all eight assigned devices and launches workers automatically; the client submits one global batch:
 
 ```python
 from examples.training.text_data import TokenBatches
