@@ -8,7 +8,7 @@
 
 LocalMotion compiles fixed-shape PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **recomputation** and **asynchronous GPU ↔ spill memory movement**.
 
-- **Certified memory budgets:** Every physical memory range is admitted offline before training starts — no surprise mid-run OOMs.
+- **Certified memory budgets:** The planner verifies that scheduled allocations fit the configured device and spill pools before training starts.
 - **Inspect before you train:** Download an offline interactive `plan.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `runtime.html` traces.
 - **Thin client, zero boilerplate:** A NumPy-only Python client submits global batches to a GPU server (locally or over SSH) with no `torchrun` or per-rank scripts; datasets stay on the client.
 
@@ -101,7 +101,7 @@ training.close().result()
 service.close()
 ```
 
-- **Remote client over SSH:** On a separate laptop, install `./packages/client`, set the same `LOCALMOTION_TOKEN`, and replace `ServiceClient("http://127.0.0.1:8000")` with `ServiceClient(ssh=SSH("training-host", 8000))`.
+- **Remote client over SSH:** On a separate laptop, install `./packages/client`, set the same `LOCALMOTION_TOKEN`, import `SSH` from `localmotion_client`, and replace `ServiceClient("http://127.0.0.1:8000")` with `ServiceClient(ssh=SSH("training-host", 8000))`.
 - **Memory budgets:** `Memory(device_gib=24, spill_gib=128)` sets per-worker execution and spill budgets; leave headroom on the host for runtime overhead and batch staging.
 - **Reports:** Open `plan.html` and `runtime.html` locally in any browser (both work offline). To overlap client batch submission with GPU execution, queue the next `training.step(...)` before calling `.result()` on the previous one (see [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py)).
 

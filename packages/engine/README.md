@@ -11,7 +11,8 @@ in the separate [workloads package](../workloads/README.md).
 For a local planner build without accelerator discovery or the PyTorch adapter:
 
 ```bash
-pip install ./packages/engine --config-setting cmake.define.LOCALMOTION_CPU_ONLY=ON
+python -m pip install ./packages/client ./packages/engine \
+    --config-setting cmake.define.LOCALMOTION_CPU_ONLY=ON
 ```
 
 This installs the native CPU planner, simulator and mock runtime. It

@@ -64,7 +64,7 @@ python -m pip install ./packages/client
 To inspect saved `.lmp` artifacts, render HTML reports, or run offline memory/bandwidth sweeps without PyTorch or a GPU:
 
 ```bash
-python -m pip install ./packages/engine \
+python -m pip install ./packages/client ./packages/engine \
     --config-setting cmake.define.LOCALMOTION_CPU_ONLY=ON
 ```
 
