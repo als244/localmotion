@@ -14,9 +14,14 @@ from uuid import uuid4
 from localmotion.orchestration.launch.admission import NodeAdmission
 from localmotion.orchestration.launch.host_arena import HostArena, HostPartition
 from localmotion.orchestration.nodes.authentication import NodeTokens
+from localmotion.orchestration.nodes.exchange import NodeExchange
 from localmotion.orchestration.nodes.protocol import HTTP_BYTES as NODE_HTTP_BYTES
 from localmotion.orchestration.nodes.registry import NodeRegistry
 from localmotion.server.startup.configuration import LocalCreationFactory
+from localmotion.server.startup.daemon_execution import (
+    DaemonNodeExecution,
+    OrderedCommander,
+)
 from localmotion.training.components import load_registry
 from localmotion_client._records import names
 from localmotion_client.buffers import BufferBudget
@@ -143,6 +148,8 @@ class Server:
         self.node_authentication = node_authentication
         self.incarnation = uuid4().hex
         self._nodes: NodeRegistry | None = None
+        self._node_exchange: NodeExchange | None = None
+        self._node_commander: OrderedCommander | None = None
         self._lock = RLock()
         self._node: NodeAdmission | None = None
         self._host: HostArena | None = None
@@ -258,6 +265,8 @@ class Server:
         connections = None
         if self.node_authentication is not None:
             self._nodes = NodeRegistry(self.incarnation, max_nodes=limits.max_nodes)
+            self._node_exchange = NodeExchange()
+            self._node_commander = OrderedCommander(self._nodes)
             connections = partition(connection_bytes, connection_slots)
         self._disk = BufferBudget(limits.temporary_disk_bytes, limits.temporary_files)
         self._storage = ServiceStorage(
@@ -275,6 +284,9 @@ class Server:
         self._storage.recover()
         environment = dict(self.allocation.environment)
         environment.pop("LOCALMOTION_TOKEN", None)
+        nodes_registry = self._nodes
+        node_exchange = self._node_exchange
+        node_commander = self._node_commander
         factory = LocalCreationFactory(
             self._storage,
             self._node,
@@ -288,6 +300,17 @@ class Server:
             model_root=self.model_root,
             pool=self.allocation.pool,
             nodes=self._nodes,
+            daemon_execution=(
+                None
+                if nodes_registry is None or node_exchange is None
+                else lambda fac, placement: DaemonNodeExecution(
+                    fac,
+                    placement,
+                    nodes_registry,
+                    node_exchange,
+                    commander=node_commander,
+                )
+            ),
         )
         self._jobs = RunJobs(
             self._storage,
@@ -314,6 +337,7 @@ class Server:
             memory=http_memory,
             nodes=self._nodes,
             node_authentication=self.node_authentication,
+            node_exchange=self._node_exchange,
             connections=connections,
             request_timeout=limits.request_timeout,
             tls=tls,
@@ -392,6 +416,8 @@ class Server:
                 self._jobs = None
             if self._nodes is not None:
                 self._nodes.close()
+            if self._node_exchange is not None:
+                self._node_exchange.close()
             if self._http is not None:
                 if self._thread is not None and self._thread.is_alive():
                     self._http.shutdown()

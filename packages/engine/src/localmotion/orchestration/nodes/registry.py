@@ -367,6 +367,37 @@ class NodeRegistry:
                 self._condition.notify_all()
             return request
 
+    def worker_address(self, node: str) -> str | None:
+        """Return the operator-supplied worker address of a live registered node."""
+        with self._condition:
+            member = self._members.get(node)
+            if member is None:
+                raise KeyError(node)
+            self._member(node, member.joined.scope)
+            return member.join.worker_address
+
+    def node_hardware(self, node: str) -> HardwareNode:
+        """Return the current hardware record of a live registered node."""
+        with self._condition:
+            member = self._members.get(node)
+            if member is None:
+                raise KeyError(node)
+            self._member(node, member.joined.scope)
+            return member.join.hardware
+
+    def verify_assignment(
+        self, node: str, membership: str, assignment: str
+    ) -> NodeScope:
+        """Verify ``node`` holds a live membership owning ``assignment``."""
+        with self._condition:
+            member = self._members.get(node)
+            if member is None or member.joined.scope.membership != membership:
+                raise NodeUnavailable("node membership is unavailable")
+            self._member(node, member.joined.scope)
+            if assignment not in member.assignments:
+                raise KeyError("assignment is not owned by this node")
+            return member.joined.scope
+
     def close(self) -> None:
         with self._condition:
             self.closed = True

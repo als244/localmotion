@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import TYPE_CHECKING
 
+from localmotion.orchestration.nodes.exchange import CHUNK_BYTES
 from localmotion.orchestration.nodes.protocol import (
     CODEC,
     CONTROL_BYTES,
+    Acknowledged,
     Heartbeat,
     Join,
     Leave,
@@ -22,11 +25,96 @@ if TYPE_CHECKING:
     from localmotion.server.http import _Body, _Handler
 
 
+def _dispatch_assignment(
+    handler: _Handler, node_id: str, parts: tuple[str, ...], body: _Body
+) -> None:
+    registry = handler.server.nodes
+    exchange = handler.server.node_exchange
+    if registry is None or exchange is None:
+        raise KeyError("node file exchange is unavailable")
+    membership = handler.headers.get("X-LocalMotion-Membership") or ""
+    if not membership:
+        raise PermissionError("missing node membership header")
+    # parts: ("assignments", <assignment>, "files", <file_id>)
+    #     or ("assignments", <assignment>, "uploads", <slot_id>)
+    if len(parts) != 4:
+        raise KeyError("unknown node assignment route")
+    _, assignment, kind, item_id = parts
+    scope = registry.verify_assignment(node_id, membership, assignment)
+    if kind == "files" and handler.command == "GET":
+        if body.length:
+            raise ProtocolError("file download has no body")
+        grant = exchange.get_grant(node_id, assignment, item_id)
+        handler.send_response(200)
+        handler.send_header("Content-Type", "application/octet-stream")
+        handler.send_header("Content-Length", str(grant.size_bytes))
+        handler.send_header("X-LocalMotion-SHA256", grant.sha256)
+        handler.send_header("Connection", "close")
+        handler.end_headers()
+        with grant.open_stream() as stream:
+            remaining = grant.size_bytes
+            while remaining > 0:
+                chunk = stream.read(min(CHUNK_BYTES, remaining))
+                if not chunk:
+                    raise OSError("granted file ended before declared length")
+                handler.wfile.write(chunk)
+                remaining -= len(chunk)
+        return
+    if kind == "uploads" and handler.command == "POST":
+        relpath = handler.headers.get("X-LocalMotion-Relpath") or ""
+        expected_sha = handler.headers.get("X-LocalMotion-SHA256") or ""
+        if len(expected_sha) != 64:
+            raise ProtocolError("upload requires a 64-character hex SHA-256")
+        tmp, final = exchange.prepare_upload(
+            node_id,
+            assignment,
+            item_id,
+            relpath=relpath,
+            content_length=body.length,
+        )
+        digest = hashlib.sha256()
+        written = 0
+        try:
+            with tmp.open("wb") as out:
+                buf = bytearray(CHUNK_BYTES)
+                view = memoryview(buf)
+                while body.remaining > 0:
+                    count = body.readinto(view[: min(CHUNK_BYTES, body.remaining)])
+                    if not count:
+                        raise OSError("incomplete assignment upload body")
+                    out.write(view[:count])
+                    digest.update(view[:count])
+                    written += count
+            if digest.hexdigest() != expected_sha:
+                raise ProtocolError("assignment upload failed checksum verification")
+            tmp.replace(final)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+        exchange.record_upload(
+            node_id,
+            assignment,
+            item_id,
+            relpath=relpath,
+            path=final,
+            size_bytes=written,
+            sha256=expected_sha,
+        )
+        handler._reply(
+            Acknowledged(scope, written), codec=CODEC, max_bytes=CONTROL_BYTES
+        )
+        return
+    raise ProtocolError("invalid node assignment exchange method or route")
+
+
 def dispatch(handler: _Handler, parts: tuple[str, ...], body: _Body) -> None:
     registry, authentication = handler.server.nodes, handler.server.node_authentication
     if registry is None or authentication is None:
         raise KeyError("node membership is unavailable")
     access = authentication.authorize(handler.headers.get_all("Authorization") or ())
+    if parts and parts[0] == "assignments":
+        _dispatch_assignment(handler, access.node_id, parts, body)
+        return
     if (
         handler.command != "POST"
         or handler.headers.get("Content-Type") != CONTROL_MEDIA_TYPE

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from localmotion.orchestration.nodes.authentication import NodeTokens
+from localmotion.orchestration.nodes.exchange import NodeExchange
 from localmotion.orchestration.nodes.protocol import HTTP_BYTES as NODE_HTTP_BYTES
 from localmotion.orchestration.nodes.registry import NodeRegistry
 from localmotion.orchestration.nodes.selection import HardwareSelectionError
@@ -201,6 +202,7 @@ class HTTPService(ThreadingHTTPServer):
         hardware: Callable[[], HardwareInventory] | None = None,
         nodes: NodeRegistry | None = None,
         node_authentication: NodeTokens | None = None,
+        node_exchange: NodeExchange | None = None,
         connections: BufferBudget | None = None,
         request_timeout: float = 120,
         tls: ssl.SSLContext | None = None,
@@ -222,6 +224,7 @@ class HTTPService(ThreadingHTTPServer):
         if node_authentication is not None:
             node_authentication.require_separate(authentication)
         self.nodes, self.node_authentication = nodes, node_authentication
+        self.node_exchange = node_exchange
         self.connections = connections
         if jobs is not None and jobs.storage.incarnation != self.incarnation:
             raise ValueError("creation registry belongs to another server incarnation")
@@ -378,7 +381,7 @@ class _Handler(BaseHTTPRequestHandler):
                 # Small, separately admitted requests keep long polls from owning
                 # the much larger client upload/metadata scratch arena.
                 parsed = urlsplit(self.path)
-                if parsed.query or parsed.fragment or len(self.path) > 256:
+                if parsed.query or parsed.fragment or len(self.path) > 512:
                     raise ProtocolError("invalid node route")
                 node_routes.dispatch(
                     self, tuple(parsed.path.split("/")[3:]), self._body()

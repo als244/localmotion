@@ -72,18 +72,20 @@ def build(directory: str | Path) -> None:
                     program.save(path)
                 if group.count > 1:
                     group.gather(None)  # All rank artifacts must exist before reuse.
-                    canonical = Program.load(root / "programs" / f"{canonical_key}.lmp")
-                    shared = reuse_compiled_tasks(program, canonical)
-                    if shared is not program:
-                        replace(
-                            shared,
-                            bindings={
-                                **shared.bindings,
-                                "allocation_coverage": allocation_coverage(
-                                    inventory.templates[key], shared
-                                ),
-                            },
-                        ).save(path)
+                    canonical_path = root / "programs" / f"{canonical_key}.lmp"
+                    if canonical_path.is_file():
+                        canonical = Program.load(canonical_path)
+                        shared = reuse_compiled_tasks(program, canonical)
+                        if shared is not program:
+                            replace(
+                                shared,
+                                bindings={
+                                    **shared.bindings,
+                                    "allocation_coverage": allocation_coverage(
+                                        inventory.templates[key], shared
+                                    ),
+                                },
+                            ).save(path)
 
             template = inventory.templates[key]
             with phase(candidate_title(template, index, len(groups))) as result:

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import http.client
 import ssl
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from localmotion_client._records import Record, number
@@ -14,7 +16,8 @@ from localmotion_client.protocol.service import (
     bearer_token,
 )
 
-from .protocol import CODEC, CONTROL_BYTES
+from .exchange import CHUNK_BYTES, file_sha256
+from .protocol import CODEC, CONTROL_BYTES, Acknowledged, NodeScope
 from .registry import NodeUnavailable
 
 
@@ -102,5 +105,121 @@ class NodeTransport:
                     raise NodeUnavailable(f"node control rejected: {error.code}")
                 raise NodeUnavailable("node control rejected")
             return CODEC.decode(body, max_bytes=CONTROL_BYTES)
+        finally:
+            connection.close()
+
+    def _connect(self, *, timeout: float) -> http.client.HTTPConnection:
+        url = self._url
+        assert url.hostname is not None
+        if url.scheme == "https":
+            return http.client.HTTPSConnection(
+                url.hostname, url.port, timeout=timeout, context=self._tls
+            )
+        return http.client.HTTPConnection(url.hostname, url.port, timeout=timeout)
+
+    def download_file(
+        self,
+        assignment: str,
+        scope: NodeScope,
+        file_id: str,
+        destination: Path,
+        *,
+        expected_sha256: str,
+        max_bytes: int,
+        timeout: float = 300,
+    ) -> int:
+        """Stream a granted assignment file to ``destination`` with SHA-256 check."""
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        connection = self._connect(timeout=timeout)
+        tmp = destination.parent / f".download-{file_id}.tmp"
+        try:
+            connection.request(
+                "GET",
+                f"/v1/nodes/assignments/{assignment}/files/{file_id}",
+                headers={
+                    "Authorization": "Bearer " + self._token,
+                    "X-LocalMotion-Membership": scope.membership,
+                    "Content-Length": "0",
+                    "Connection": "close",
+                },
+            )
+            response = connection.getresponse()
+            if response.status != 200:
+                body = response.read(CONTROL_BYTES)
+                if response.status in (429, 503):
+                    raise TimeoutError("node file download is busy")
+                raise NodeUnavailable(
+                    f"node file download rejected ({response.status}): "
+                    f"{body.decode('utf-8', errors='replace')[:256]}"
+                )
+            length_header = response.getheader("Content-Length")
+            if (
+                length_header is None
+                or not length_header.isdecimal()
+                or int(length_header) > max_bytes
+            ):
+                raise ValueError("downloaded assignment file exceeds size bound")
+            expected_length = int(length_header)
+            digest = hashlib.sha256()
+            received = 0
+            with tmp.open("wb") as out:
+                while received < expected_length:
+                    chunk = response.read(min(CHUNK_BYTES, expected_length - received))
+                    if not chunk:
+                        raise OSError("incomplete assignment file download")
+                    out.write(chunk)
+                    digest.update(chunk)
+                    received += len(chunk)
+            if digest.hexdigest() != expected_sha256:
+                raise ValueError("downloaded assignment file failed checksum")
+            tmp.replace(destination)
+            return received
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+        finally:
+            connection.close()
+
+    def upload_file(
+        self,
+        assignment: str,
+        scope: NodeScope,
+        slot_id: str,
+        source: Path,
+        *,
+        relpath: str,
+        timeout: float = 300,
+    ) -> tuple[str, int]:
+        """Stream ``source`` to the service's assignment upload slot with SHA-256."""
+        sha256, size_bytes = file_sha256(source)
+        connection = self._connect(timeout=timeout)
+        try:
+            connection.putrequest(
+                "POST", f"/v1/nodes/assignments/{assignment}/uploads/{slot_id}"
+            )
+            connection.putheader("Authorization", "Bearer " + self._token)
+            connection.putheader("X-LocalMotion-Membership", scope.membership)
+            connection.putheader("X-LocalMotion-Relpath", relpath)
+            connection.putheader("X-LocalMotion-SHA256", sha256)
+            connection.putheader("Content-Type", "application/octet-stream")
+            connection.putheader("Content-Length", str(size_bytes))
+            connection.putheader("Connection", "close")
+            connection.endheaders()
+            with source.open("rb") as stream:
+                while chunk := stream.read(CHUNK_BYTES):
+                    connection.send(chunk)
+            response = connection.getresponse()
+            body = response.read(CONTROL_BYTES)
+            if response.status != 200:
+                if response.status in (429, 503):
+                    raise TimeoutError("node file upload is busy")
+                raise NodeUnavailable(
+                    f"node file upload rejected ({response.status}): "
+                    f"{body.decode('utf-8', errors='replace')[:256]}"
+                )
+            reply = CODEC.decode(body, max_bytes=CONTROL_BYTES)
+            if not isinstance(reply, Acknowledged) or reply.scope != scope:
+                raise NodeUnavailable("node file upload acknowledgement mismatch")
+            return sha256, size_bytes
         finally:
             connection.close()
