@@ -3,13 +3,19 @@
 import io
 import json
 import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import suppress
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
+from threading import Event, Lock
 
 from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.artifacts.program import Program
 from localmotion.build.finalize import is_finalized
+from localmotion.build.optimizer import reuse_optimizer_captures
 from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import event, logged_phase, phase
 from localmotion.orchestration.launch.workers import Workers, workers
@@ -44,6 +50,123 @@ from localmotion.training.preparation.phases.progress import (
 from localmotion.training.preparation.planning.sharing import computation_identity
 
 
+def _build_parallelism(pending_count: int) -> tuple[int, int]:
+    """Return ``(candidate_workers, threads_per_worker)`` for CPU-only build."""
+    affinity = max(1, len(os.sched_getaffinity(0)))
+    try:
+        local_world = max(1, int(os.environ.get("LOCAL_WORLD_SIZE", "1")))
+    except ValueError:
+        local_world = 1
+    cpu_budget = max(1, affinity // local_world)
+    raw = os.environ.get("LOCALMOTION_BUILD_WORKERS", "").strip()
+    if raw:
+        try:
+            configured = max(1, int(raw))
+        except ValueError:
+            configured = 1
+        max_workers = min(pending_count, configured)
+    else:
+        max_workers = min(pending_count, max(1, cpu_budget // 4), 4)
+    return max_workers, max(1, cpu_budget // max_workers)
+
+
+def _run_parallel_candidates(
+    root: Path,
+    inventory: TemplateInventory,
+    pending: list[tuple[int, int, str]],
+    group: Workers,
+    *,
+    max_workers: int,
+    threads_per_worker: int,
+) -> None:
+    """Build independent unfinalized templates across bounded CPU subprocesses."""
+    base_env = {
+        **os.environ,
+        "TORCHINDUCTOR_COMPILE_THREADS": str(threads_per_worker),
+        "OMP_NUM_THREADS": str(threads_per_worker),
+    }
+    rank_map_json = json.dumps(group.rank_map)
+    active: set[subprocess.Popen[str]] = set()
+    active_lock = Lock()
+    cancelled = Event()
+
+    def terminate_active() -> None:
+        cancelled.set()
+        with active_lock:
+            procs = list(active)
+        for proc in procs:
+            with suppress(OSError):
+                proc.terminate()
+        for proc in procs:
+            with suppress(Exception):
+                proc.wait(timeout=5)
+            if proc.poll() is None:
+                with suppress(OSError):
+                    proc.kill()
+
+    def run_one(index: int, total: int, key: str) -> tuple[int, str, bool]:
+        if cancelled.is_set():
+            raise RuntimeError("parallel candidate build cancelled")
+        template = inventory.templates[key]
+        title = candidate_title(template, index, total)
+        cmd = [
+            sys.executable,
+            *(("-S",) if sys.flags.no_site else ()),
+            "-u",
+            "-m",
+            "localmotion.training.preparation.phases.build_candidate",
+            str(root),
+            key,
+            str(group.rank),
+            rank_map_json,
+        ]
+        with phase(title) as result:
+            describe_candidate(inventory, template)
+            proc = subprocess.Popen(
+                cmd,
+                env=base_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            with active_lock:
+                active.add(proc)
+            tail: list[str] = []
+            try:
+                assert proc.stdout is not None
+                for line in proc.stdout:
+                    stripped = line.rstrip()
+                    if stripped:
+                        tail.append(stripped)
+                        if len(tail) > 40:
+                            del tail[:-40]
+                rc = proc.wait()
+            finally:
+                with active_lock:
+                    active.discard(proc)
+            if rc != 0:
+                detail = "\n".join(tail[-20:])
+                raise RuntimeError(
+                    f"candidate build {key[:12]} failed (rc={rc}):\n{detail}"
+                )
+            rejected = (root / "failures" / f"{key}.lm").is_file()
+            result.rejected = rejected
+            return index, key, rejected
+
+    try:
+        with ThreadPoolExecutor(
+            max_workers=max_workers, thread_name_prefix="build-cand"
+        ) as pool:
+            futures = [
+                pool.submit(run_one, index, total, key) for index, total, key in pending
+            ]
+            for future in as_completed(futures):
+                future.result()
+    except BaseException:
+        terminate_active()
+        raise
+
+
 @logged_phase("Build")
 def build(directory: str | Path) -> None:
     import torch
@@ -54,33 +177,53 @@ def build(directory: str | Path) -> None:
     root, registry, inventory = load_job(directory)
     with workers(inventory.layouts.setup.context.parallelism.world_size) as group:
         groups = capture_groups(inventory)
+        reused_programs: dict[str, Program] = {}
+        pending: list[tuple[int, tuple[str, ...]]] = []
+        for index, peers in enumerate(groups, 1):
+            key = peers[group.logical_rank]
+            path = root / "programs" / f"{key}.lm"
+            existing = reused(path, group, partial(program_at, root, inventory, key))
+            if existing is not None:
+                reused_programs[key] = existing
+            else:
+                pending.append((index, peers))
+
+        can_parallelize = (
+            len(pending) > 1
+            and (root / JOB_NAME).is_file()
+            and getattr(build_template, "__module__", None)
+            == "localmotion.training.preparation.capture.build"
+        )
+        max_workers, threads_per_worker = (
+            _build_parallelism(len(pending)) if can_parallelize else (1, 1)
+        )
+        mode = (
+            f"up to {max_workers} candidates in parallel "
+            f"({threads_per_worker} threads/worker)"
+            if max_workers > 1
+            else "candidates run sequentially per rank"
+        )
         event(
-            f"Workers: {group.count} rank(s), candidates run sequentially per rank; "
+            f"Workers: {group.count} rank(s), {mode}; "
             f"CPU threads: {torch.get_num_threads()}, "
             f"interop: {torch.get_num_interop_threads()}, "
             f"Inductor compiler pool: {inductor.compile_threads}; "
             f"CPU affinity: {len(os.sched_getaffinity(0))}"
         )
+
+        # Preserve reuse sharing for any already-finalized reused candidates.
         for index, peers in enumerate(groups, 1):
             key = peers[group.logical_rank]
+            if key not in reused_programs:
+                continue
             path = root / "programs" / f"{key}.lm"
-
-            def capture(
-                *, key: str = key, path: Path = path, canonical_key: str = peers[0]
-            ) -> None:
-                program = reused(path, group, partial(program_at, root, inventory, key))
-                if program is None:
-                    program = build_template(
-                        registry,
-                        inventory,
-                        key,
-                        rank_map=group.rank_map,
-                        finalize=False,
-                    )
-                    program.save(path)
+            program = reused_programs[key]
+            template = inventory.templates[key]
+            with phase(candidate_title(template, index, len(groups))):
+                describe_candidate(inventory, template)
                 if group.count > 1 and all(group.gather(is_finalized(program))):
-                    group.gather(None)  # All rank artifacts must exist before reuse.
-                    canonical_path = root / "programs" / f"{canonical_key}.lm"
+                    group.gather(None)
+                    canonical_path = root / "programs" / f"{peers[0]}.lm"
                     if canonical_path.is_file():
                         canonical = Program.load(canonical_path)
                         shared = reuse_compiled_tasks(program, canonical)
@@ -95,10 +238,63 @@ def build(directory: str | Path) -> None:
                                 },
                             ).save(path)
 
-            template = inventory.templates[key]
-            with phase(candidate_title(template, index, len(groups))) as result:
-                describe_candidate(inventory, template)
-                result.rejected = not attempt(root, key, "build", capture, group)
+        if max_workers > 1:
+            _run_parallel_candidates(
+                root,
+                inventory,
+                [
+                    (index, len(groups), peers[group.logical_rank])
+                    for index, peers in pending
+                ],
+                group,
+                max_workers=max_workers,
+                threads_per_worker=threads_per_worker,
+            )
+            if group.count > 1:
+                group.gather(None)
+        else:
+            with reuse_optimizer_captures():
+                for index, peers in pending:
+                    key = peers[group.logical_rank]
+                    path = root / "programs" / f"{key}.lm"
+
+                    def capture(
+                        *,
+                        key: str = key,
+                        path: Path = path,
+                        canonical_key: str = peers[0],
+                    ) -> None:
+                        program = build_template(
+                            registry,
+                            inventory,
+                            key,
+                            rank_map=group.rank_map,
+                            finalize=False,
+                        )
+                        program.save(path)
+                        if group.count > 1 and all(group.gather(is_finalized(program))):
+                            group.gather(None)
+                            canonical_path = root / "programs" / f"{canonical_key}.lm"
+                            if canonical_path.is_file():
+                                canonical = Program.load(canonical_path)
+                                shared = reuse_compiled_tasks(program, canonical)
+                                if shared is not program:
+                                    replace(
+                                        shared,
+                                        bindings={
+                                            **shared.bindings,
+                                            "allocation_coverage": allocation_coverage(
+                                                inventory.templates[key], shared
+                                            ),
+                                        },
+                                    ).save(path)
+
+                    template = inventory.templates[key]
+                    with phase(candidate_title(template, index, len(groups))) as result:
+                        describe_candidate(inventory, template)
+                        result.rejected = not attempt(
+                            root, key, "build", capture, group
+                        )
     admitted_inventory(root, inventory)
 
 
