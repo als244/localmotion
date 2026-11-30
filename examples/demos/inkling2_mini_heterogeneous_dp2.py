@@ -19,13 +19,14 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
+    Parallelism,
     Preparation,
     Resources,
     ServiceClient,
     WorkerSettings,
 )
 from localmotion_client.display import CommandTable
-from localmotion_client.parallelism import data_parallel
+from localmotion_client.parallelism import InputPlacement
 from localmotion_client.text import build_candidates, text_batch_statistics
 
 from ._options import arguments
@@ -80,7 +81,13 @@ def main():
                     "opt_state_dtype": "float32",
                 },
             ),
-            parallelism=data_parallel(2),
+            parallelism=Parallelism.dp(
+                num_replicas=2,
+                weights="replicated",
+                gradients="replicated",
+                optimizer="replicated",
+                inputs=InputPlacement.independent(2),
+            ),
             batch=BatchConfig(
                 limits={
                     "token_capacity": 131072,
@@ -100,9 +107,7 @@ def main():
                     input_share=1.0,
                 ),
             ],
-            prepare=Preparation(
-                candidates=build_candidates(microbatch_tokens=[16384])
-            ),
+            prepare=Preparation(candidates=build_candidates(microbatch_tokens=[16384])),
             operations={"step": ["metrics"]},
             progress=True,
         )
