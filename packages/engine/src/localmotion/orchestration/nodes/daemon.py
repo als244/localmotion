@@ -342,30 +342,35 @@ class DaemonAssignments:
             log_limit_bytes=log_limit_bytes,
         )
         returncode = process.wait()
+        with self._lock:
+            stopped = command.assignment in self._stopped
 
         uploaded: list[Mapping[str, Value]] = []
         slot_index = 0
-        for sub in output_dirs:
-            sub_path = job_dir / sub
-            if not sub_path.is_dir():
-                continue
-            for candidate in sorted(sub_path.rglob("*")):
-                if not candidate.is_file():
+        if not stopped:
+            for sub in output_dirs:
+                sub_path = job_dir / sub
+                if not sub_path.is_dir():
                     continue
-                relpath = candidate.relative_to(job_dir).as_posix()
-                st = candidate.stat()
-                if before.get(relpath) == (st.st_mtime_ns, st.st_size):
-                    continue
-                slot_id = f"p{command.sequence}r{rank}f{slot_index}"
-                slot_index += 1
-                sha, size = self._transport.upload_file(
-                    command.assignment,
-                    command.scope,
-                    slot_id,
-                    candidate,
-                    relpath=relpath,
-                )
-                uploaded.append({"relpath": relpath, "sha256": sha, "size_bytes": size})
+                for candidate in sorted(sub_path.rglob("*")):
+                    if not candidate.is_file():
+                        continue
+                    relpath = candidate.relative_to(job_dir).as_posix()
+                    st = candidate.stat()
+                    if before.get(relpath) == (st.st_mtime_ns, st.st_size):
+                        continue
+                    slot_id = f"p{command.sequence}r{rank}f{slot_index}"
+                    slot_index += 1
+                    sha, size = self._transport.upload_file(
+                        command.assignment,
+                        command.scope,
+                        slot_id,
+                        candidate,
+                        relpath=relpath,
+                    )
+                    uploaded.append(
+                        {"relpath": relpath, "sha256": sha, "size_bytes": size}
+                    )
 
         for stream_name in ("stdout.log", "stderr.log"):
             log_file = log_dir / stream_name

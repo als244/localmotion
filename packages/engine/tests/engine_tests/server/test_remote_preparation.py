@@ -246,3 +246,106 @@ def test_loopback_node_file_download_and_upload_routes(
         daemon.close()
         thread.join(timeout=5)
         server.close()
+
+
+def test_remote_phase_fast_fails_peers_on_first_rank_failure(tmp_path, monkeypatch):
+    """When one rank fails a remote phase, running peers receive stop immediately."""
+    from threading import Event
+    from types import SimpleNamespace
+
+    from localmotion.orchestration.launch.phases import PhaseInvocation
+    from localmotion.orchestration.nodes.exchange import NodeExchange
+    from localmotion.orchestration.nodes.protocol import Receipt
+    from localmotion.server.startup import daemon_execution as mod
+    from localmotion.server.startup.daemon_execution import DaemonPhases
+    from localmotion.server.startup.execution import PlacementSelection
+    from localmotion.training.preparation.phases.job import JOB_NAME
+    from localmotion_client.protocol.hardware import HardwareDevice
+    from localmotion_client.protocol.preview import WorkerPlacement
+
+    peer_stopped = Event()
+    peer_started = Event()
+    scope = NodeScope("ctrl", "m1")
+
+    class _StubCommander:
+        def execute(self, node_id, assignment, operation, payload, *, timeout):
+            if operation == "claim":
+                return Receipt(scope, 1, {"rendezvous_port": 29500})
+            if operation == "stop":
+                if node_id == "node-0":
+                    peer_stopped.set()
+                return Receipt(scope, 3, {"stopped": True})
+            if operation == "phase":
+                if node_id == "node-0":
+                    peer_started.set()
+                    stopped_in_time = peer_stopped.wait(timeout=5.0)
+                    return Receipt(
+                        scope,
+                        2,
+                        {"returncode": -15 if stopped_in_time else 0, "log_tail": ""},
+                    )
+                peer_started.wait(timeout=5.0)
+                return Receipt(
+                    scope,
+                    2,
+                    {"returncode": 1, "log_tail": "ValueError: source mismatch"},
+                )
+            raise AssertionError(f"unexpected operation {operation}")
+
+    class _StubRegistry:
+        def worker_address(self, node_id):
+            return "127.0.0.1"
+
+    job_root = tmp_path / "job"
+    job_root.mkdir()
+    (job_root / JOB_NAME).write_bytes(b"stub-job")
+    log_path = tmp_path / "build.log"
+    monkeypatch.setattr(mod, "load_job", lambda root: (None, None, None))
+    monkeypatch.setattr(mod, "capture_groups", lambda inventory: ())
+    placement = PlacementSelection(
+        workers=(
+            WorkerPlacement(
+                0, "node-0", HardwareDevice("gpu-0", 0, "GPU", 8 << 30, True)
+            ),
+            WorkerPlacement(
+                1, "node-1", HardwareDevice("gpu-1", 0, "GPU", 8 << 30, True)
+            ),
+        ),
+        uses_daemons=True,
+    )
+    factory = SimpleNamespace(
+        limits=SimpleNamespace(
+            preparation_host_bytes=1 << 20,
+            preparation_disk_bytes=1 << 20,
+            max_preparation_files=16,
+            log_bytes=1 << 20,
+            artifact_bytes=1 << 20,
+        ),
+        base_host_bytes=1 << 20,
+    )
+    phases = DaemonPhases(
+        factory,
+        placement,
+        _StubRegistry(),
+        NodeExchange(),
+        _StubCommander(),
+        root=job_root,
+        admitted=lambda phase: None,
+        phase_timeout=30.0,
+    )
+    started = monotonic()
+    result = phases(
+        PhaseInvocation(
+            phase="build",
+            command=("python",),
+            environment={},
+            workers=2,
+            root=job_root,
+            log_path=log_path,
+        )
+    )
+    elapsed = monotonic() - started
+    assert peer_stopped.is_set(), "peer rank 0 should have received stop immediately"
+    assert elapsed < 3.0, f"expected fast-fail, took {elapsed:.2f}s"
+    assert result.returncode != 0
+    assert "source mismatch" in log_path.read_text()

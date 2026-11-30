@@ -69,11 +69,7 @@ def main():
         fast_node, slow_node = _select_nodes(service, options.nodes)
         creation = service.create_training_client(
             model=Model.from_pretrained(
-                options.checkpoint,
-                lora=LoRA(rank=32, alpha=32),
-                # Keep packed checkpoint weights compact while using matching
-                # BF16 expert math across mixed GPU generations.
-                config={"architecture": {"expert_compute": "bf16"}},
+                options.checkpoint, lora=LoRA(rank=32, alpha=32)
             ),
             objective=Objective("cross_entropy"),
             optimizer=Optimizer(

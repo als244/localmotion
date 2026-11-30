@@ -344,12 +344,28 @@ class DaemonPhases:
                     ): w.rank
                     for w in workers
                 }
+                failed = False
                 for future in as_completed(futures):
                     rank = futures[future]
                     try:
-                        receipts[rank] = future.result()
+                        receipt = future.result()
+                        receipts[rank] = receipt
+                        rank_failed = (
+                            receipt.error is not None
+                            or receipt.payload.get("returncode", 1) != 0
+                        )
                     except Exception as error:
                         errors.append(f"worker {rank}: {error}")
+                        rank_failed = True
+                    if rank_failed and not failed:
+                        failed = True
+                        for other_future, other_rank in futures.items():
+                            if other_rank != rank and not other_future.done():
+                                peer_node, _, peer_asgn = assignments[other_rank]
+                                with suppress(Exception):
+                                    self._commander.execute(
+                                        peer_node, peer_asgn, "stop", {}, timeout=15
+                                    )
 
             log_lines: list[str] = []
             returncode = 0
