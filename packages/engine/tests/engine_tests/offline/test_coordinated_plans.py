@@ -21,7 +21,9 @@ from localmotion.ir import (
     MemoryActionKind,
     MemoryLocation,
     MemorySchedule,
+    ObjectRole,
     ObjectSpec,
+    Persistence,
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
@@ -39,48 +41,137 @@ from localmotion.simulator import simulate
 from localmotion.task.allocations.contract import TaskAllocationContract
 from localmotion.task.allocations.events import TaskAllocationEvent as Event
 from localmotion.task.allocations.events import TaskAllocationOperation as Op
-from localmotion.task.layout import reconcile_compiled_task_layout
+from localmotion.task.layout import (
+    ExecutableRootAllocation,
+    reconcile_compiled_task_layout,
+)
 from localmotion.task.profiles import TaskMeasurement
-from localmotion.task.storage import TaskStorageContract
+from localmotion.task.storage import (
+    OutputView,
+    StorageRoot,
+    StorageRootKind,
+    TaskStorageContract,
+)
 
 from ._example import options
 
 
-def worker_plan(gpu, *, size, workspace, duration, order, serial=False, capacity=4096):
+def worker_plan(
+    gpu,
+    *,
+    size,
+    workspace,
+    duration,
+    order,
+    serial=False,
+    capacity=4096,
+    activations=0,
+    alias_prefix="",
+):
     """Two read-only sharded weights, local workspace, explicit fetch order."""
     storage = TaskStorageContract.build((), (), ())
-    trace = (
+    act_ids = tuple(f"act_{i}" for i in range(activations))
+    trace_b = (
         Event(0, Op.ALLOCATE, workspace, workspace),
         Event(0, Op.FREE, workspace, workspace),
     )
-    measurement = TaskMeasurement(
+    trace_a = (
+        Event(0, Op.ALLOCATE, workspace, workspace),
+        Event(0, Op.FREE, workspace, workspace),
+        *(
+            Event(
+                i + 1,
+                Op.ALLOCATE,
+                64,
+                64,
+                output_leaf_indices=(i,),
+                output_view_offsets=(0,),
+            )
+            for i in range(activations)
+        ),
+    )
+    storage_a = TaskStorageContract.build(
+        tuple(
+            StorageRoot(i, StorageRootKind.FRESH, None, f"n{i}", "op", 0, 64)
+            for i in range(activations)
+        ),
+        tuple(
+            OutputView(i, i, 0, 64, (16,), (1,), "torch.float32", "torch.strided")
+            for i in range(activations)
+        ),
+        (),
+    )
+    measurement_b = TaskMeasurement(
         duration,
         workspace,
         workspace,
         (),
         (duration,),
         "static",
-        allocation_trace=trace,
+        allocation_trace=trace_b,
     )
-    memory = {
+    measurement_a = TaskMeasurement(
+        duration,
+        workspace,
+        workspace,
+        (),
+        (duration,),
+        "static",
+        allocation_trace=trace_a,
+    )
+    memory_b = {
         "memory_kind": "static",
-        "allocation_trace": [event.to_dict() for event in trace],
-        "allocation_contract": TaskAllocationContract.capture(trace, storage).to_dict(),
+        "allocation_trace": [event.to_dict() for event in trace_b],
+        "allocation_contract": TaskAllocationContract.capture(
+            trace_b, storage
+        ).to_dict(),
         "compiled_layout": reconcile_compiled_task_layout(
-            storage, measurement
+            storage, measurement_b
+        ).identity(),
+        "output_input_bindings": [],
+        "off_device_output_leaves": [],
+    }
+    roots_a = tuple(ExecutableRootAllocation(i, 64) for i in range(activations))
+    memory_a = {
+        "memory_kind": "static",
+        "allocation_trace": [event.to_dict() for event in trace_a],
+        "allocation_contract": TaskAllocationContract.capture(
+            trace_a, storage_a
+        ).to_dict(),
+        "compiled_layout": reconcile_compiled_task_layout(
+            storage_a, measurement_a, root_allocations=roots_a
         ).identity(),
         "output_input_bindings": [],
         "off_device_output_leaves": [],
     }
     compute = ResourceSpec("gpu", ResourceKind.COMPUTE)
-    entries = tuple(ResidencySpec(name, MemoryLocation.SPILL) for name in ("a", "b"))
+    weight_ids = {name: f"{alias_prefix}{name}" for name in ("a", "b")}
+    gpu_a = f"{gpu}_a" if activations else gpu
+    entries = tuple(
+        ResidencySpec(weight_ids[name], MemoryLocation.SPILL) for name in ("a", "b")
+    )
     program = Program(
         devices=(DeviceSpec("gpu"),),
         alias_groups=tuple(
-            AliasGroupSpec(name, "gpu", size, retain_spill_copy=True)
+            AliasGroupSpec(weight_ids[name], "gpu", size, retain_spill_copy=True)
             for name in ("a", "b")
+        )
+        + tuple(AliasGroupSpec(act, "gpu", 64) for act in act_ids),
+        objects=tuple(
+            ObjectSpec(weight_ids[name], weight_ids[name], 0, size)
+            for name in ("a", "b")
+        )
+        + tuple(
+            ObjectSpec(
+                act,
+                act,
+                0,
+                64,
+                role=ObjectRole.ACTIVATION,
+                persistence=Persistence.STEP,
+            )
+            for act in act_ids
         ),
-        objects=tuple(ObjectSpec(name, name, 0, size) for name in ("a", "b")),
         tasks=(
             TaskSpec(
                 "begin",
@@ -89,35 +180,70 @@ def worker_plan(gpu, *, size, workspace, duration, order, serial=False, capacity
                 phase="control",
                 requires_entrypoint=False,
             ),
-            TaskSpec("compute_a", compute, gpu, inputs=("a",), dependencies=("begin",)),
             TaskSpec(
-                "compute_b", compute, gpu, inputs=("b",), dependencies=("compute_a",)
+                "compute_a",
+                compute,
+                gpu_a,
+                inputs=(weight_ids["a"],),
+                outputs=act_ids,
+                dependencies=("begin",),
+            ),
+            TaskSpec(
+                "compute_b",
+                compute,
+                gpu,
+                inputs=(weight_ids["b"], *act_ids),
+                dependencies=("compute_a",),
             ),
         ),
         task_definitions=(
             TaskDefinition("invocation_start", "start", 0),
             TaskDefinition(gpu, gpu),
+            *((TaskDefinition(gpu_a, gpu_a),) if activations else ()),
         ),
         initial_residency=entries,
         final_residency=entries,
         setup={"gpu": gpu},
         parallelism=Parallelism.dp(ranks_per_replica=2, min_shard_bytes=0),
-        executables={gpu: gpu.encode()},
+        executables={
+            gpu: gpu.encode(),
+            **({gpu_a: gpu_a.encode()} if activations else {}),
+        },
         bindings={
             "kind": "forward",
             "registrations": [
-                {"name": name, "object_id": name, "parameter": True}
+                {"name": name, "object_id": weight_ids[name], "parameter": True}
                 for name in ("a", "b")
             ],
             "entrypoints": [
-                {"task_id": "compute_" + name, "input_slots": [], "output_slots": []}
-                for name in ("a", "b")
+                {
+                    "task_id": "compute_a",
+                    "input_slots": [],
+                    "output_slots": [
+                        {"leaf_index": i, "object_id": act}
+                        for i, act in enumerate(act_ids)
+                    ],
+                },
+                {"task_id": "compute_b", "input_slots": [], "output_slots": []},
             ],
             "manifests": {
-                gpu: {"storage_contract": storage.to_dict(), "root_allocations": []}
+                gpu: {"storage_contract": storage.to_dict(), "root_allocations": []},
+                **(
+                    {
+                        gpu_a: {
+                            "storage_contract": storage_a.to_dict(),
+                            "root_allocations": [
+                                {"root_id": i, "requested_bytes": 64}
+                                for i in range(activations)
+                            ],
+                        }
+                    }
+                    if activations
+                    else {}
+                ),
             },
             "weight_shards": {
-                name: {
+                weight_ids[name]: {
                     "groups": ((0, 1),),
                     "shard_bytes": size // 2,
                     "logical_bytes": size,
@@ -131,7 +257,18 @@ def worker_plan(gpu, *, size, workspace, duration, order, serial=False, capacity
     profiles = Profiles(
         tasks={
             "invocation_start": TaskProfile(0, 0, metadata={"memory_kind": "static"}),
-            gpu: TaskProfile(duration / 1e9, workspace, metadata=memory),
+            gpu: TaskProfile(duration / 1e9, workspace, metadata=memory_b),
+            **(
+                {
+                    gpu_a: TaskProfile(
+                        duration / 1e9,
+                        workspace,
+                        metadata=memory_a,
+                    )
+                }
+                if activations
+                else {}
+            ),
         },
         fixed_device_bytes=0,
         setup=program.setup,
@@ -167,10 +304,16 @@ def worker_plan(gpu, *, size, workspace, duration, order, serial=False, capacity
     assert base.memory_layout is not None
     schedule = MemorySchedule(
         entries,
-        tuple(MemoryAction("begin", name, MemoryActionKind.FETCH) for name in order)
+        tuple(
+            MemoryAction("begin", weight_ids[name], MemoryActionKind.FETCH)
+            for name in order
+        )
         + tuple(
-            MemoryAction("compute_" + name, name, MemoryActionKind.RELEASE)
+            MemoryAction("compute_" + name, weight_ids[name], MemoryActionKind.RELEASE)
             for name in ("a", "b")
+        )
+        + tuple(
+            MemoryAction("compute_b", act, MemoryActionKind.RELEASE) for act in act_ids
         ),
         entries,
     )
@@ -178,10 +321,14 @@ def worker_plan(gpu, *, size, workspace, duration, order, serial=False, capacity
         schedule = replace(
             schedule,
             actions=(
-                MemoryAction("begin", "a", MemoryActionKind.FETCH),
-                MemoryAction("compute_a", "a", MemoryActionKind.RELEASE),
-                MemoryAction("compute_a", "b", MemoryActionKind.FETCH),
-                MemoryAction("compute_b", "b", MemoryActionKind.RELEASE),
+                MemoryAction("begin", weight_ids["a"], MemoryActionKind.FETCH),
+                MemoryAction("compute_a", weight_ids["a"], MemoryActionKind.RELEASE),
+                MemoryAction("compute_a", weight_ids["b"], MemoryActionKind.FETCH),
+                MemoryAction("compute_b", weight_ids["b"], MemoryActionKind.RELEASE),
+                *(
+                    MemoryAction("compute_b", act, MemoryActionKind.RELEASE)
+                    for act in act_ids
+                ),
             ),
         )
     costed, config = simulation_inputs(base.profiled_program, base.memory_budgets, info)
@@ -360,3 +507,33 @@ def test_worker_names_are_not_rebound_to_a_different_group(workers):
     first = {rank: originals[rank]["coordinated"] for rank in workers}
     coordinate_workers(uses, originals, names)
     assert all(originals[rank]["coordinated"] is first[rank] for rank in workers)
+
+
+def test_common_schedule_projects_across_rank_private_activation_differences():
+    fast = worker_plan(
+        "fast",
+        size=256,
+        workspace=256,
+        duration=1000,
+        order=("a", "b"),
+        activations=1,
+        alias_prefix="w0_",
+    )
+    slow = worker_plan(
+        "slow",
+        size=256,
+        workspace=512,
+        duration=2000,
+        order=("b", "a"),
+        activations=3,
+        alias_prefix="w1_",
+    )
+    assert collective_sequence(fast) != collective_sequence(slow)
+    result = coordinate_plans({0: fast, 1: slow})
+    assert collective_sequence(result[0]) == collective_sequence(result[1])
+    for rank, plan in result.items():
+        original = fast if rank == 0 else slow
+        assert plan.program is original.program
+        assert plan.memory_layout.program_digest == original._costed_program.digest
+        assert plan.memory_layout.schedule_digest == plan.schedule.digest
+        assert not plan.simulation_only_reasons

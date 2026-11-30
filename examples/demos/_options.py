@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 
-def arguments(name, dataset, *, saved_plan=False, checkpoint=None):
+def arguments(name, dataset, *, saved_plan=False, checkpoint=None, nodes=0):
     parser = argparse.ArgumentParser(description=name.replace("_", " "))
     connection = parser.add_mutually_exclusive_group()
     connection.add_argument(
@@ -24,6 +24,16 @@ def arguments(name, dataset, *, saved_plan=False, checkpoint=None):
             "--checkpoint",
             default=checkpoint,
             help="Hub ID or absolute path on the training server",
+        )
+    if nodes:
+        parser.add_argument(
+            "--nodes",
+            nargs=nodes,
+            metavar="NODE",
+            help=(
+                f"{nodes} registered node names ordered fastest-first; "
+                "when omitted, picked from list_hardware() by GPU capacity"
+            ),
         )
     parser.add_argument(
         "--repeat-first-batch",

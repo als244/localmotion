@@ -31,7 +31,7 @@ service = (
     else ServiceClient(ssh=SSH(options.host, options.port))
 )
 creation = service.create_training_client(
-    model=Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=16)),
+    model=Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=32, alpha=32)),
     objective=Objective("cross_entropy"),
     optimizer=Optimizer(
         "adamw",

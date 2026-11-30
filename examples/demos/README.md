@@ -15,6 +15,7 @@ python -m examples.demos.qwen35_35b_lora --host training-host
 | File | Workload | Dataset | GPU / spill per worker |
 | --- | --- | --- | --- |
 | [inkling2_mini_lora.py](inkling2_mini_lora.py) | LoRA (rank 32), 64K tokens/step (8× 8K), 8K/16K/32K microbatch candidates | `data/fineweb-inkling` | 30 / 160 GiB |
+| [inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) | 2-node heterogeneous DP2 LoRA (rank 32), 128K tokens/step (16× 8K), 3:1 `input_share` | `data/fineweb-inkling` | 28 / 96 & 20 / 80 GiB |
 | [qwen35_9b_full.py](qwen35_9b_full.py) | Full-parameter SFT; 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
 | [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA SFT; same conversations and batch limits | `data/ultrachat-qwen35` | 24 / 128 GiB |
 | [qwen3_30b_dp8.py](qwen3_30b_dp8.py) | 8-GPU DP pretraining; 2M tokens/step, 4K sequences | `data/fineweb-qwen3` | 20 / 96 GiB |
@@ -29,6 +30,19 @@ Each demo writes to its output directory:
 - `runtime.html` — traced final step vs. prediction (offline).
 - `plans.lm` and `training-config.json` — reusable prepared Plans and setup.
 - `results.json` and `run.json` — command records and session/run IDs for reattaching.
+
+## Multi-node & heterogeneous training
+
+[inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) trains Inkling-2-Mini LoRA across two machines with different GPUs (for example, an RTX 5090 + RTX 3090), using per-worker `Memory` budgets and a 3:1 `input_share` split (`96K` + `32K` = `128K` tokens/step) and downloading per-worker `runtime-rank0.html` and `runtime-rank1.html` traces alongside `plan.html`:
+
+1. Start the coordinating service with `Server(..., allocation=Allocation.controller(), ...)` and TLS + per-node tokens.
+2. Start one `NodeDaemon(...)` on each compute node with its `worker_address` (and `NCCL_SOCKET_IFNAME` / `GLOO_SOCKET_IFNAME` if using a dedicated link). See [multi-node deployment](../../docs/python/advanced/deployment.md#multi-node-deployment-with-node-daemons).
+3. Run the demo, naming the two nodes fastest-first (or omit `--nodes` to select by GPU capacity):
+
+```bash
+python -m examples.demos.inkling2_mini_heterogeneous_dp2 \
+    --url https://service-host:8443 --nodes fast-node slow-node
+```
 
 ## Reuse saved Plans
 

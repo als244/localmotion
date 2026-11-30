@@ -129,7 +129,7 @@ service.close()
   ```python
   from localmotion_client import LoRA, Model
 
-  model = Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=16))
+  model = Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=32, alpha=32))
   ```
 - **Multi-GPU pretraining (`Qwen3-30B-A3B` on 8 GPUs):** Start `serve.py` once inside an 8-GPU host allocation and pass `parallelism=data_parallel(8)`. See the [8-GPU pretraining guide](docs/examples/client-training.md#eight-gpu-data-parallel-pretraining) and [qwen3_30b_dp8.py](examples/demos/qwen3_30b_dp8.py).
 - **Direct engine API (`import localmotion`):** Build, profile, plan, and execute custom PyTorch models directly without the service — see the [phase guide](docs/python/phases.md).

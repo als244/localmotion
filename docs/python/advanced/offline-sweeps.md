@@ -20,7 +20,7 @@ from localmotion_client.text import build_candidates
 
 service = ServiceClient(ssh=SSH("training-host", 8000))
 prepared = service.prepare_training(
-    model=Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=16)),
+    model=Model.from_pretrained("Qwen/Qwen3.5-35B-A3B", lora=LoRA(rank=32, alpha=32)),
     objective=Objective("cross_entropy"),
     optimizer=Optimizer("adamw", precision={
         "gradient_dtype": "bfloat16", "opt_state_dtype": "bfloat16",
