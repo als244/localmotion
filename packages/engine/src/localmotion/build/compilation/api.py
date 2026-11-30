@@ -24,6 +24,7 @@ from localmotion.task.manifest import ExecutableTaskManifest
 from localmotion.task.storage import TaskStorageContract
 
 from ..kernel_names import portable_kernel_names
+from .cache import load_cached_task, save_cached_task, task_cache_key
 from .inductor.compiler import compile_graph
 from .inductor.manifest import toolchain
 from .pointwise import native_pointwise_rounding
@@ -138,6 +139,29 @@ def compile_task(
         artifact.graph_module, emulate=bool(config.emulate_precision_casts)
     )
     numerical_contracts = (*numerical_contracts, capture_numerical_settings())
+    cache_key = task_cache_key(
+        artifact,
+        build_version=_BUILD_VERSION,
+        inputs=inputs,
+        dependencies=dependencies,
+        input_offsets=input_offsets,
+        numerical_contracts=numerical_contracts,
+    )
+    cached = load_cached_task(
+        cache_key,
+        artifact=artifact,
+        numerical_contracts=numerical_contracts,
+    )
+    if cached is not None:
+        manifest, payload, memory = cached
+        return BuiltTask(
+            manifest,
+            payload,
+            memory,
+            dependencies,
+            input_offsets,
+            numerical_contracts,
+        )
 
     def invoke() -> BuiltTask | None:
         compiled = standalone_compile(
@@ -181,6 +205,12 @@ def compile_task(
                 result = invoke()
     if result is None:
         raise CompilationError("task build did not produce portable code and geometry")
+    save_cached_task(
+        cache_key,
+        manifest=result.manifest,
+        payload=result.payload,
+        memory=result.memory,
+    )
     return BuiltTask(
         result.manifest,
         result.payload,

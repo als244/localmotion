@@ -98,3 +98,73 @@ def test_input_alias_outputs_use_storage_origin_before_and_after_input(device):
                 == values.untyped_storage().data_ptr()
             )
             assert output.storage_offset() * output.element_size() == view.offset_bytes
+
+
+def test_persistent_built_task_cache_avoids_recompilation_and_recovers_corruption(
+    monkeypatch, tmp_path
+):
+    from localmotion.build.compilation import api as compilation_api
+
+    monkeypatch.setenv("LOCALMOTION_BUILD_CACHE_DIR", str(tmp_path / "built"))
+    monkeypatch.setenv("TORCHINDUCTOR_CACHE_DIR", str(tmp_path / "inductor"))
+    inputs = (torch.randn(8, 8), torch.randn(8, 8))
+    captured = artifact(Add(), inputs)
+
+    first = compile_task(captured)
+    entries = list((tmp_path / "built").rglob("*.lmtask"))
+    assert len(entries) == 1
+
+    # Warm hit must skip standalone_compile completely (avoids AOT nonce misses).
+    def unexpected(*args, **kwargs):
+        raise AssertionError(
+            "persistent BuiltTask cache hit invoked standalone_compile"
+        )
+
+    monkeypatch.setattr(compilation_api, "standalone_compile", unexpected)
+    second = compile_task(captured)
+    assert second.manifest == first.manifest
+    assert second.memory == first.memory
+    assert second.payload == first.payload
+
+    # Different input_offsets must produce a distinct cache key.
+    from localmotion.build.compilation.cache import task_cache_key
+
+    key_default = task_cache_key(
+        captured,
+        build_version=compilation_api._BUILD_VERSION,
+        inputs=captured.example_arguments,
+        dependencies=(),
+        input_offsets=(),
+        numerical_contracts=first.numerical_contracts,
+    )
+    key_offset = task_cache_key(
+        captured,
+        build_version=compilation_api._BUILD_VERSION,
+        inputs=captured.example_arguments,
+        dependencies=(),
+        input_offsets=((0, 16),),
+        numerical_contracts=first.numerical_contracts,
+    )
+    assert key_default != key_offset
+
+    # Corrupted cache file is safely ignored and overwritten on recompile.
+    monkeypatch.undo()
+    monkeypatch.setenv("LOCALMOTION_BUILD_CACHE_DIR", str(tmp_path / "built"))
+    monkeypatch.setenv("TORCHINDUCTOR_CACHE_DIR", str(tmp_path / "inductor"))
+    entries[0].write_bytes(b"LMTASK01corrupt")
+    recovered = compile_task(captured)
+    (out,) = restore_executable(recovered.payload)(*inputs)
+    torch.testing.assert_close(out, inputs[0] + inputs[1])
+
+    # Explicit disable flag bypasses the persistent cache.
+    monkeypatch.setenv("LOCALMOTION_DISABLE_BUILD_CACHE", "1")
+    calls = []
+    orig = compilation_api.standalone_compile
+
+    def count_compile(*args, **kwargs):
+        calls.append(1)
+        return orig(*args, **kwargs)
+
+    monkeypatch.setattr(compilation_api, "standalone_compile", count_compile)
+    compile_task(captured)
+    assert len(calls) >= 1
