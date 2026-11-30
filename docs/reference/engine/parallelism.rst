@@ -2,12 +2,12 @@ Parallelism
 ===========
 
 Declare how a model's parameters, gradients, and optimizer state are owned
-across ranks (`Parallelism`), and how each batch's inputs, loss, and outputs
-divide among them (`InputPlacement`).
+across ranks (`~localmotion_client.Parallelism`), and how each batch's inputs,
+loss, and outputs divide among them (`InputPlacement`).
 
-`Parallelism.to_dict <localmotion.Parallelism.to_dict>` and
-`Parallelism.from_dict <localmotion.Parallelism.from_dict>` convert to and from
-the plain client dict described in
+`Parallelism.to_dict <localmotion_client.Parallelism.to_dict>` and
+`Parallelism.from_dict <localmotion_client.Parallelism.from_dict>` convert to
+and from the plain dict form described in
 :ref:`the parallelism declaration <parallelism-declaration>`. Gradients are
 summed across replicas (never averaged), so each rank's objective returns its
 share of the global loss.
@@ -15,13 +15,24 @@ share of the global loss.
 Parameter ownership
 -------------------
 
-.. autoclass:: localmotion.Parallelism
+The engine re-exports the declaration types from ``localmotion_client.parallelism``
+under ``localmotion``.
 
-.. autoclass:: localmotion.Replicated
+.. py:data:: localmotion.Parallelism
 
-.. autoclass:: localmotion.Sharded
+   Re-export of `localmotion_client.Parallelism`.
 
-.. autoclass:: localmotion.ParameterStorage
+.. py:data:: localmotion.Replicated
+
+   Re-export of `localmotion_client.parallelism.Replicated`.
+
+.. py:data:: localmotion.Sharded
+
+   Re-export of `localmotion_client.parallelism.Sharded`.
+
+.. py:data:: localmotion.ParameterStorage
+
+   Re-export of `localmotion_client.parallelism.ParameterStorage`.
 
 .. autoclass:: localmotion.GroupRef
 

@@ -20,7 +20,6 @@ from localmotion.parallelism import (
     GroupRef,
     InputFieldPlacement,
     InputPlacement,
-    Parallelism,
 )
 from localmotion.server.startup.memory import (
     resolve_worker_memories,
@@ -70,7 +69,7 @@ def test_resolve_training_with_unequal_input_shares_and_memory() -> None:
         ),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        parallelism=Parallelism.from_dict(data_parallel(2)),
+        parallelism=data_parallel(2),
         batch=BatchConfig(
             limits={
                 "token_capacity": 4096,
@@ -107,7 +106,7 @@ def test_resolve_training_rejects_unequal_shares_within_shared_partition() -> No
     registry = load_registry(("localmotion-workloads",))
     # Two cooperating ranks sharing one input partition cannot have unequal input_share.
     parallelism = replace(
-        Parallelism.from_dict(data_parallel(2)),
+        data_parallel(2),
         inputs=InputPlacement(
             partitions=GroupRef("shared", ((0, 1),)),
             fields=(InputFieldPlacement(("tokens",)),),
@@ -229,7 +228,7 @@ def test_resolve_worker_memories_sizes_each_gpu_individually() -> None:
         ),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        parallelism=Parallelism.from_dict(data_parallel(2)),
+        parallelism=data_parallel(2),
         batch=BatchConfig(
             limits={
                 "token_capacity": 4096,

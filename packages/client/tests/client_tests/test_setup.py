@@ -5,7 +5,8 @@ from dataclasses import replace
 import pytest
 
 from client_tests.test_training_config import resolved
-from localmotion_client import Operation
+from localmotion_client import Operation, Parallelism
+from localmotion_client.parallelism import data_parallel, expert_parallel
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.setup import TrainingSetup
 
@@ -69,3 +70,23 @@ def test_canonical_wire_preserves_operation_and_output_default_order():
     wire["operations"].append(wire["operations"][0])
     with pytest.raises(ValueError, match="duplicate operation"):
         TrainingSetup.from_dict(wire)
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        Parallelism.dp(ranks_per_replica=2, num_replicas=2),
+        data_parallel(4),
+        data_parallel(
+            2, fields=[("inputs", "tokens")], outputs={"pred": {"mode": "leader"}}
+        ),
+        expert_parallel(4, experts=["layers.*.experts.*"]),
+    ],
+)
+def test_setup_accepts_parallelism_objects_and_raw_dicts_identically(declaration):
+    assert isinstance(declaration, Parallelism)
+    from_object = setup(parallelism=declaration)
+    from_dict = setup(parallelism=declaration.to_dict())
+    assert from_object == from_dict
+    assert decode(encode(from_object)) == from_object
+    assert TrainingSetup.from_dict(from_object.to_dict()) == from_object

@@ -74,19 +74,19 @@ def test_the_example_shards_within_a_replica_and_copies_across_replicas():
 
 
 def test_the_helpers_return_declarations_of_the_same_form():
-    for declared in (
+    for spec in (
         data_parallel(4),
         data_parallel(4, fields=[("inputs", "tokens")]),
         expert_parallel(4, experts=["layers.*.experts.*"]),
     ):
-        spec = Parallelism.from_dict(declared)
+        assert isinstance(spec, Parallelism)
         assert spec.world_size == 4
         assert Parallelism.from_dict(spec.to_dict()) == spec
 
 
 def _four_ranks(**changes: Any) -> dict[str, Any]:
     """A one-replica declaration of four ranks, two collections, no floor."""
-    declared = data_parallel(4, min_shard_bytes=0)
+    declared = data_parallel(4, min_shard_bytes=0).to_dict()
     declared["groups"]["pairs"] = [[0, 1], [2, 3]]
     declared["groups"]["local"] = [[0], [1], [2], [3]]
     declared.update(changes)

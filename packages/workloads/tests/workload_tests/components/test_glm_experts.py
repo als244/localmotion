@@ -6,7 +6,6 @@ from importlib import import_module
 import pytest
 import torch
 
-from localmotion import Parallelism
 from localmotion.training.components import (
     InitializationContext,
     InitializationRuntime,
@@ -48,9 +47,7 @@ def prepared(model, *, grad_dtype="float32"):
                 "max_sequences": 8,
             }
         ),
-        parallelism=Parallelism.from_dict(
-            expert_parallel(2, experts=["layers.*.mlp.experts.*"])
-        ),
+        parallelism=expert_parallel(2, experts=["layers.*.mlp.experts.*"]),
         prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[32, 64])),
     )
     return setup, capture_inventory(prepare_layouts(setup))

@@ -70,12 +70,10 @@ def test_small_parameters_stay_whole_by_default():
         == (1 << 20) - 1
     )
     # The portable declaration a client sends carries the same floor.
-    declared = data_parallel(4)["default_parameter_storage"]["min_shard_bytes"]
+    declared = data_parallel(4).default_parameter_storage.min_shard_bytes
     assert declared == MIN_SHARD_BYTES == 2 << 20
     assert (
-        data_parallel(4, min_shard_bytes=0)["default_parameter_storage"][
-            "min_shard_bytes"
-        ]
+        data_parallel(4, min_shard_bytes=0).default_parameter_storage.min_shard_bytes
         == 0
     )
 
@@ -125,9 +123,9 @@ def test_expert_parallel_keeps_small_optimizer_state_whole_and_experts_apart():
         torch.empty(1 << 20, dtype=torch.bfloat16, device="meta")
     )
     model.norm = nn.Parameter(torch.empty(64, dtype=torch.bfloat16, device="meta"))
-    wire = expert_parallel(4, experts=["experts"])
-    assert wire["default_parameter_storage"]["min_shard_bytes"] == MIN_SHARD_BYTES
-    _, (experts, large, norm) = model_parallelism(model, Parallelism.from_dict(wire))
+    spec = expert_parallel(4, experts=["experts"])
+    assert spec.default_parameter_storage.min_shard_bytes == MIN_SHARD_BYTES
+    _, (experts, large, norm) = model_parallelism(model, spec)
     # Each rank holds its own experts, however small they are.
     assert experts.local_shape == (2, 16) and experts.global_shape == (8, 16)
     assert experts.weights.capacity == 32
@@ -137,7 +135,7 @@ def test_expert_parallel_keeps_small_optimizer_state_whole_and_experts_apart():
     assert large.optimizer.capacity == (1 << 20) // 4
     assert norm.weights.capacity == norm.optimizer.capacity == 64
     zero = expert_parallel(4, experts=["experts"], min_shard_bytes=0)
-    _, (_, _, norm) = model_parallelism(model, Parallelism.from_dict(zero))
+    _, (_, _, norm) = model_parallelism(model, zero)
     assert norm.optimizer.capacity == 16
 
 

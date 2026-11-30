@@ -17,6 +17,7 @@ from ..config import (
     Preparation,
     WorkerSettings,
 )
+from ..parallelism import Parallelism
 
 
 @dataclass(frozen=True)
@@ -26,7 +27,7 @@ class TrainingSetup(Record):
     batch: BatchConfig | Sequence[BatchConfig]
     memory: Memory
     optimizer: Optimizer | None = None
-    parallelism: Mapping[str, Value] | None = None
+    parallelism: Parallelism | Mapping[str, Value] | None = None
     execution: Execution | None = None
     operations: Mapping[str, Sequence[str | Operation]] | None = None
     prepare: Preparation | None = None
@@ -88,9 +89,12 @@ class TrainingSetup(Record):
             raise ValueError("batch requires one or at most 4096 batch options")
         object.__setattr__(self, "batch", batches)
         if self.parallelism is not None:
-            object.__setattr__(
-                self, "parallelism", mapping(self.parallelism, "parallelism")
+            raw = (
+                self.parallelism.to_dict()
+                if isinstance(self.parallelism, Parallelism)
+                else self.parallelism
             )
+            object.__setattr__(self, "parallelism", mapping(raw, "parallelism"))
         if self.operations is not None:
             if not isinstance(self.operations, Mapping):
                 raise TypeError("operations requires a mapping")

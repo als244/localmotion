@@ -40,8 +40,8 @@ def test_global_inputs_are_repeatable_distinct_and_mean_normalized():
 @pytest.mark.parametrize("ranks", [1, 2])
 def test_settings_use_generic_dp_and_cover_the_global_scheduled_cap(ranks):
     settings = Settings(ranks=ranks)
-    record = parallelism(ranks)
-    generic = Parallelism.from_dict(record)
+    generic = parallelism(ranks)
+    assert isinstance(generic, Parallelism)
     assert generic == Parallelism.dp(ranks_per_replica=ranks, inputs=generic.inputs)
     setup = resolve_training(
         load_registry(["localmotion-workloads"]),

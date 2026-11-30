@@ -7,9 +7,9 @@ batches across workers.
 Built-in helpers
 ----------------
 
-Most distributed runs use `data_parallel` or `expert_parallel` and pass the
-resulting declaration as ``parallelism=...`` to
-`ServiceClient.create_training_client`.
+Most distributed runs use `data_parallel` or `expert_parallel`, which construct
+a `~localmotion_client.Parallelism` declaration to pass as ``parallelism=...``
+to `ServiceClient.create_training_client`.
 
 .. autofunction:: localmotion_client.parallelism.data_parallel
 
@@ -17,14 +17,30 @@ resulting declaration as ``parallelism=...`` to
 
 .. autodata:: localmotion_client.parallelism.MIN_SHARD_BYTES
 
+Declaration types
+-----------------
+
+Construct a `~localmotion_client.Parallelism` directly for custom sharding or
+multi-replica layouts.
+
+.. autoclass:: localmotion_client.Parallelism
+
+.. autoclass:: localmotion_client.parallelism.Replicated
+
+.. autoclass:: localmotion_client.parallelism.Sharded
+
+.. autoclass:: localmotion_client.parallelism.ParameterStorage
+
 .. _parallelism-declaration:
 
 Advanced: raw parallelism declaration
 -------------------------------------
 
-`data_parallel` and `expert_parallel` return a parallelism declaration: a dict
-of plain values that a run takes as its ``parallelism`` setting. Any dict of
-this form can be passed instead. The server refuses one that breaks a rule
+`Parallelism.to_dict <localmotion_client.Parallelism.to_dict>` serializes a
+`~localmotion_client.Parallelism` into a dict of plain values (and
+`Parallelism.from_dict <localmotion_client.Parallelism.from_dict>` parses one
+back). Any dict of this form can also be passed directly as a run's
+``parallelism`` setting. The server refuses one that breaks a rule
 below: it checks the form when it resolves the run's settings, and the rules
 that involve the model's parameters when it builds the model. Without a
 ``parallelism`` setting, a run uses the model's, or else one rank.

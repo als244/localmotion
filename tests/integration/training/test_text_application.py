@@ -31,7 +31,7 @@ def test_dp_fields_are_resolved_from_model_and_objective_before_build(family):
             }
         ),
         memory=Memory(4, 1),
-        parallelism=Parallelism.from_dict(data_parallel(8)),
+        parallelism=data_parallel(8),
     )
     placement = setup.context.parallelism.inputs
     assert placement.partition_count == 8
@@ -124,13 +124,14 @@ def test_common_settings_prepare_multiple_models_with_the_same_scheduled_cap(fam
 def test_parallelism_accepts_custom_fields_outputs_and_expert_parameter_names(ranks):
     fields = (("inputs", "features"), ("loss_inputs", "labels"))
     outputs = {"prediction": {"mode": "leader", "axis": None}}
-    wire = data_parallel(ranks, fields=fields, outputs=outputs)
-    parsed = Parallelism.from_dict(wire)
+    parsed = data_parallel(ranks, fields=fields, outputs=outputs)
+    assert isinstance(parsed, Parallelism)
     assert parsed == Parallelism.dp(ranks_per_replica=ranks, inputs=parsed.inputs)
     experts = ("layers.*.bank", "layers.*.projection")
-    wire = expert_parallel(ranks, fields=fields, experts=experts, outputs=outputs)
-    parsed = Parallelism.from_dict(wire)
+    parsed = expert_parallel(ranks, fields=fields, experts=experts, outputs=outputs)
+    assert isinstance(parsed, Parallelism)
     assert set(parsed.parameter_placements) == set(experts)
+    wire = parsed.to_dict()
     assert wire["inputs"]["outputs"] == outputs
     assert [entry["path"] for entry in wire["inputs"]["fields"]] == [
         list(path) for path in fields

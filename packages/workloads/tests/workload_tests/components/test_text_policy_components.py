@@ -49,7 +49,6 @@ def preparation():
 
 
 def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
-    from localmotion.parallelism import Parallelism
     from localmotion_client import Model, Optimizer, Weights
     from localmotion_client.parallelism import data_parallel
     from localmotion_client.text import build_candidates
@@ -65,7 +64,7 @@ def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
             weights={"balance": 0.001},
         ),
         optimizer=Optimizer("adamw"),
-        parallelism=Parallelism.from_dict(data_parallel(8, min_shard_bytes=0)),
+        parallelism=data_parallel(8, min_shard_bytes=0),
         batch=BatchConfig(
             limits={
                 "token_capacity": 2097152,

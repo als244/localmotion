@@ -3,7 +3,6 @@
 import pytest
 
 from engine_tests.training.test_allocation_coverage import compiler_fixture
-from localmotion import Parallelism
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.capture.allocation_coverage import (
     allocation_coverage,
@@ -68,7 +67,7 @@ def test_public_glm_hopper_allocation_coverage(family, implementation):
                 "max_sequences": 64,
             }
         ),
-        parallelism=Parallelism.from_dict(parallelism),
+        parallelism=parallelism,
         prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[32])),
     )
     inventory = capture_inventory(prepare_layouts(setup))

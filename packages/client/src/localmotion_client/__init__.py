@@ -18,6 +18,7 @@ from .config import (
     WorkerSettings,
 )
 from .datum import Datum
+from .parallelism import Parallelism
 
 if TYPE_CHECKING:
     from .service import ServiceClient as ServiceClient
@@ -36,6 +37,7 @@ __all__ = [
     "Objective",
     "Operation",
     "Optimizer",
+    "Parallelism",
     "Preparation",
     "Resources",
     "ServiceClient",

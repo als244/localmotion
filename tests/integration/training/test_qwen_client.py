@@ -71,15 +71,7 @@ def test_setup_keeps_exact_chunk_choices_global_capacity_and_checkpoint_coeffici
 
     def describe(**request):
         requests.append(request)
-        return future(
-            resolve_training(
-                registry,
-                **{
-                    **request,
-                    "parallelism": Parallelism.from_dict(request["parallelism"]),
-                },
-            ).preview()
-        )
+        return future(resolve_training(registry, **request).preview())
 
     preview = resolve(SimpleNamespace(describe_training=describe), settings)
     assert len(requests) == 2
@@ -126,7 +118,8 @@ def test_qwen3_full_defaults_preserve_global_update_and_existing_ownership(kind)
     assert request["model"].initialize.kind == "random"
     assert request["model"].initialize.seed == 0
     assert request["model"].lora is None
-    parallel = Parallelism.from_dict(request["parallelism"])
+    parallel = request["parallelism"]
+    assert isinstance(parallel, Parallelism)
     if kind == "dp":
         expected = Parallelism.dp(ranks_per_replica=8)
     else:

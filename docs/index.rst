@@ -35,8 +35,8 @@ Service client (``localmotion_client``)
      - Connects to a running service (loopback, `~localmotion_client.SSH`, or HTTPS), prepares runs, and manages artifacts.
    * - `~localmotion_client.TrainingClient`
      - Runs updates (``step``, ``forward_backward``, ``optim_step``), evaluation (``forward``), reports, and checkpoints.
-   * - `~localmotion_client.Model`, `~localmotion_client.Objective`, `~localmotion_client.Optimizer`, `~localmotion_client.BatchConfig`, `~localmotion_client.Memory`, `~localmotion_client.WorkerSettings`
-     - Declarative run settings passed once at setup, along with optional :doc:`parallelism <reference/client/parallelism>`.
+   * - `~localmotion_client.Model`, `~localmotion_client.Objective`, `~localmotion_client.Optimizer`, `~localmotion_client.BatchConfig`, `~localmotion_client.Memory`, `~localmotion_client.Parallelism`, `~localmotion_client.WorkerSettings`
+     - Declarative run settings passed once at setup.
    * - `~localmotion_client.Datum`, `~localmotion_client.text.text_batch`
      - Global training batches constructed on the client (NumPy only).
    * - `~localmotion_client.results.TrainingResult`
