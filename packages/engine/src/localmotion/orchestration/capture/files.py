@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import getpass
 import hashlib
 import os
+import re
+import tempfile
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
@@ -99,6 +102,36 @@ class CaptureHandle(Protocol):
     def open(self, reference: ArtifactRef) -> AbstractContextManager[BinaryIO]: ...
 
     def close(self) -> None: ...
+
+
+def capture_worker_environment(
+    base_environment: Mapping[str, str], capture_tmp: Path
+) -> dict[str, str]:
+    """Point ``TMPDIR`` at ``capture_tmp`` without redirecting TorchInductor cache.
+
+    ``TMPDIR`` keeps Nsight's temporary files inside the bounded collector
+    directory. When ``TORCHINDUCTOR_CACHE_DIR`` is unset, PyTorch resolves its
+    compile cache beneath ``tempfile.gettempdir()``; preserving that default
+    first avoids cold-cache recompilation and blowing past ``max_files``.
+    """
+    env = dict(base_environment)
+    if not env.get("TORCHINDUCTOR_CACHE_DIR"):
+        base_tmp = (
+            env.get("TMPDIR")
+            or env.get("TEMP")
+            or env.get("TMP")
+            or tempfile.gettempdir()
+        )
+        try:
+            username = getpass.getuser()
+        except (KeyError, OSError):
+            username = f"uid_{os.getuid()}"
+        sanitized = re.sub(r'[\\/:*?"<>|]', "_", username)
+        env["TORCHINDUCTOR_CACHE_DIR"] = os.path.join(
+            base_tmp, f"torchinductor_{sanitized}"
+        )
+    env["TMPDIR"] = str(capture_tmp)
+    return env
 
 
 def check_capture_directory(

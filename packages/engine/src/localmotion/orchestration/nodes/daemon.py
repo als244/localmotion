@@ -18,7 +18,10 @@ from threading import Event, RLock, Thread
 from typing import Any, BinaryIO
 from uuid import uuid4
 
-from localmotion.orchestration.capture.files import check_capture_directory
+from localmotion.orchestration.capture.files import (
+    capture_worker_environment,
+    check_capture_directory,
+)
 from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.launch.admission import (
     NodeAdmission,
@@ -535,7 +538,7 @@ class DaemonAssignments:
             report_path = capture_dir / "trace.nsys-rep"
             # Verify the local collector executable exists before launching.
             capture_settings.command((), output=report_path.with_suffix(""))
-            child_env["TMPDIR"] = str(capture_dir / "tmp")
+            child_env = capture_worker_environment(child_env, capture_dir / "tmp")
             shutdown_grace_seconds = float(finish_seconds)
             capture_state = _WorkerCapture(
                 directory=capture_dir,

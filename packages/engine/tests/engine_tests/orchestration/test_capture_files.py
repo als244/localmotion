@@ -8,7 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from localmotion.orchestration.capture.files import CaptureFiles, CollectorLimits
+from localmotion.orchestration.capture.files import (
+    CaptureFiles,
+    CollectorLimits,
+    capture_worker_environment,
+)
 from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.capture.progress import write_progress
 from localmotion.orchestration.launch.admission import (
@@ -183,3 +187,17 @@ def test_failed_reservation_releases_capture_metadata_and_disk(tmp_path):
         assert memory.used == before and disk.used == (0, 0)
         assert not tuple(tmp_path.glob("nsys-*"))
     assert memory.used == disk.used == (0, 0)
+
+
+def test_capture_worker_environment_preserves_inductor_cache_dir(tmp_path):
+    capture_tmp = tmp_path / "nsys-tmp"
+    env = capture_worker_environment({"TMPDIR": "/var/tmp/host"}, capture_tmp)
+    assert env["TMPDIR"] == str(capture_tmp)
+    assert env["TORCHINDUCTOR_CACHE_DIR"].startswith("/var/tmp/host/torchinductor_")
+
+    explicit = capture_worker_environment(
+        {"TMPDIR": "/var/tmp/host", "TORCHINDUCTOR_CACHE_DIR": "/cache/inductor"},
+        capture_tmp,
+    )
+    assert explicit["TMPDIR"] == str(capture_tmp)
+    assert explicit["TORCHINDUCTOR_CACHE_DIR"] == "/cache/inductor"

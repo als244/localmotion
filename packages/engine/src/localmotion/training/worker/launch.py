@@ -5,7 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from localmotion.orchestration.capture.files import CaptureFiles
+from localmotion.orchestration.capture.files import (
+    CaptureFiles,
+    capture_worker_environment,
+)
 from localmotion.orchestration.launch.admission import NodeLease
 from localmotion.orchestration.launch.connected import ConnectedProcess
 from localmotion.orchestration.launch.log_files import LogFiles
@@ -102,9 +105,13 @@ def launch_worker(
         )
         return worker if capture is None else capture.command(worker)
 
+    base_environment = (
+        dict(environment)
+        if capture is None
+        else capture_worker_environment(environment, capture.directory / "tmp")
+    )
     child_environment = {
-        **environment,
-        **({} if capture is None else capture.environment),
+        **base_environment,
         "RANK": str(startup.logical_by_worker.index(startup.scope.rank)),
         "WORLD_SIZE": str(world),
         "LOCAL_RANK": "0",
