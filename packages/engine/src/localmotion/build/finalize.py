@@ -30,6 +30,20 @@ from .kernels import capture_kernels, freeze_kernels
 from .output_devices import resolve_output_devices
 
 
+def is_finalized(program: Program) -> bool:
+    """Return whether ``program`` has completed GPU kernel finalization."""
+    return not program.bindings.get("unfinalized", False)
+
+
+def require_finalized(program: Program) -> None:
+    """Reject unfinalized Programs before profiling or execution."""
+    if not is_finalized(program):
+        raise ValueError(
+            "Program has unfinalized tasks and must be finalized before "
+            "profiling or execution"
+        )
+
+
 @timed("Finalize kernels")
 def finalize_tasks(
     program: Program,
@@ -55,6 +69,9 @@ def _finalize_tasks(
     dependencies = program.bindings["operator_dependencies"]
     pending = set(program.executables)
     if not pending:
+        if "unfinalized" in program.bindings:
+            bindings = {k: v for k, v in program.bindings.items() if k != "unfinalized"}
+            return replace(program, bindings=bindings)
         return program
     choices: dict[str, Any] = {}
     kernels: dict[str, Any] = {}
@@ -200,7 +217,7 @@ def _finalize_tasks(
         ),
         executables=executables,
         bindings={
-            **program.bindings,
+            **{k: v for k, v in program.bindings.items() if k != "unfinalized"},
             "triton_choices": choices,
             "inductor_kernels": kernels,
             "finalized_tasks": identities,

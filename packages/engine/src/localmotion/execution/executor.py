@@ -11,6 +11,7 @@ import torch
 from localmotion.artifacts.plan import Plan
 from localmotion.artifacts.state_inventory import program_state
 from localmotion.artifacts.tensors import export_selection
+from localmotion.build.finalize import require_finalized
 from localmotion.communication.binding.ranks import RankAssignment
 from localmotion.memory import SpillPool
 from localmotion.parallelism import GroupRef
@@ -119,6 +120,9 @@ class Executor:
     ) -> None:
         if type(reject_overbudget) is not bool:
             raise TypeError("reject_overbudget must be a bool")
+        require_finalized(plan.program)
+        for extra_plan in (plans or {}).values():
+            require_finalized(extra_plan.program)
         self.parameter_norms = parameter_norms
         world_size = (
             1

@@ -14,6 +14,7 @@ from localmotion.artifacts.device import require_compiled_device
 from localmotion.artifacts.profiles import Profiles, TaskProfile
 from localmotion.artifacts.program import Program
 from localmotion.artifacts.tasks import stage_jobs
+from localmotion.build.finalize import require_finalized
 from localmotion.diagnostics.progress import event, phase
 from localmotion.operator_preparation.lifecycle import LoadedPreparations
 from localmotion.pytorch.accelerator import resolve_device
@@ -105,6 +106,7 @@ def measure_program(
     nonnegative_int(external_headroom_bytes, "external_headroom_bytes")
     if program.bindings.get("provider") != "torch-inductor-aot":
         raise ValueError("Program has no supported finalized task implementation")
+    require_finalized(program)
     target = resolve_device(device)
     assert target.index is not None
     require_compiled_device(program, target.index)

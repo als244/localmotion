@@ -1,5 +1,6 @@
 """Resolved component jobs use the ordinary build/profile/calibrate/plan APIs."""
 
+import io
 import json
 import os
 from dataclasses import replace
@@ -8,9 +9,10 @@ from pathlib import Path
 
 from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.artifacts.program import Program
+from localmotion.build.finalize import is_finalized
 from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import event, logged_phase, phase
-from localmotion.orchestration.launch.workers import workers
+from localmotion.orchestration.launch.workers import Workers, workers
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.measurement_reuse import REUSE_NAME
 from localmotion.training.preparation.capture.allocation_coverage import (
@@ -20,6 +22,7 @@ from localmotion.training.preparation.capture.compiled_reuse import (
     reuse_compiled_tasks,
 )
 from localmotion.training.preparation.capture.groups import capture_groups
+from localmotion.training.preparation.capture.templates import TemplateInventory
 from localmotion.training.preparation.phases.artifacts import (
     admitted_inventory,
     attempt,
@@ -38,6 +41,7 @@ from localmotion.training.preparation.phases.progress import (
     candidate_title,
     describe_candidate,
 )
+from localmotion.training.preparation.planning.sharing import computation_identity
 
 
 @logged_phase("Build")
@@ -67,10 +71,14 @@ def build(directory: str | Path) -> None:
                 program = reused(path, group, partial(program_at, root, inventory, key))
                 if program is None:
                     program = build_template(
-                        registry, inventory, key, rank_map=group.rank_map
+                        registry,
+                        inventory,
+                        key,
+                        rank_map=group.rank_map,
+                        finalize=False,
                     )
                     program.save(path)
-                if group.count > 1:
+                if group.count > 1 and all(group.gather(is_finalized(program))):
                     group.gather(None)  # All rank artifacts must exist before reuse.
                     canonical_path = root / "programs" / f"{canonical_key}.lm"
                     if canonical_path.is_file():
@@ -94,10 +102,56 @@ def build(directory: str | Path) -> None:
     admitted_inventory(root, inventory)
 
 
+def _share_finalized_program(
+    root: Path,
+    inventory: TemplateInventory,
+    key: str,
+    canonical_key: str,
+    program: Program,
+    group: Workers,
+) -> Program:
+    """Adopt rank 0's frozen kernels across equivalent ranks before profiling."""
+    program_path = root / "programs" / f"{key}.lm"
+    canonical_path = root / "programs" / f"{canonical_key}.lm"
+    group.gather(None)  # All rank artifacts must exist before reuse.
+    canonical: Program | None = None
+    if canonical_path.is_file():
+        canonical = Program.load(canonical_path)
+    needs_transfer = any(group.gather(not canonical_path.is_file()))
+    if needs_transfer:
+        identities = group.gather(computation_identity(program))
+        if len(set(identities)) < len(identities):
+            payloads = group.gather(
+                canonical_path.read_bytes() if group.logical_rank == 0 else None
+            )
+            canonical_bytes = next(
+                (item for item in payloads if item is not None), None
+            )
+            if canonical is None and canonical_bytes is not None:
+                canonical = Program.load(io.BytesIO(canonical_bytes))
+    if canonical is None:
+        return program
+    shared = reuse_compiled_tasks(program, canonical)
+    if shared is program:
+        return program
+    updated = replace(
+        shared,
+        bindings={
+            **shared.bindings,
+            "allocation_coverage": allocation_coverage(
+                inventory.templates[key], shared
+            ),
+        },
+    )
+    updated.save(program_path)
+    return updated
+
+
 @logged_phase("Profile")
 def profile(directory: str | Path) -> None:
     from localmotion import TaskProfileCache
     from localmotion.training.preparation.phases.profile import (
+        finalize_template_program,
         profile_template,
     )
 
@@ -110,13 +164,26 @@ def profile(directory: str | Path) -> None:
             key = peers[group.logical_rank]
             path = root / "profiled" / f"{key}.lm"
 
-            def measure(*, key: str = key, path: Path = path) -> None:
+            def measure(
+                *, key: str = key, path: Path = path, canonical_key: str = peers[0]
+            ) -> None:
                 if (
                     reused(path, group, partial(profile_at, root, inventory, key))
                     is None
                 ):
+                    program_path = root / "programs" / f"{key}.lm"
                     with phase("Load captured program"):
                         program = program_at(root, inventory, key)
+                    did_finalize = not is_finalized(program)
+                    if did_finalize:
+                        program = finalize_template_program(
+                            inventory, key, program, rank_map=group.rank_map
+                        )
+                        program.save(program_path)
+                    if group.count > 1 and any(group.gather(did_finalize)):
+                        program = _share_finalized_program(
+                            root, inventory, key, canonical_key, program, group
+                        )
                     profiled = profile_template(
                         inventory, key, program, rank_map=group.rank_map, cache=cache
                     )

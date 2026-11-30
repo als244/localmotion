@@ -30,6 +30,7 @@ def build_template(
     *,
     target: str = "cuda",
     rank_map: Mapping[int, int] | None = None,
+    finalize: bool = True,
 ) -> Program:
     """Capture once per immutable template, with no live training initialization.
 
@@ -72,6 +73,7 @@ def build_template(
                 "parallelism": setup.context.parallelism,
                 "rank_map": rank_map,
                 "target": target,
+                "finalize": finalize,
             },
         )
     program = attach_component_layouts(program, template.model_build.component_layouts)

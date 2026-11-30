@@ -40,6 +40,7 @@ def build_step(
     operator_preparation: Sequence[OperatorPreparation] = (),
     rank_map: Mapping[int, int] | None = None,
     target: str | torch.device = "cuda",
+    finalize: bool = True,
 ) -> Program:
     """Capture a model's complete training update as a Program.
 
@@ -115,6 +116,10 @@ def build_step(
         during build.
     target : str or torch.device, default "cuda"
         The device to finalize code on, as in `build_forward`.
+    finalize : bool, default True
+        When ``True``, run GPU kernel finalization and external operator
+        preparation before returning. Set ``False`` to defer GPU finalization
+        to the profiling phase.
 
     Returns
     -------
@@ -155,4 +160,5 @@ def build_step(
         operator_preparation=operator_preparation,
         rank_map=rank_map,
         target=target,
+        finalize=finalize,
     )

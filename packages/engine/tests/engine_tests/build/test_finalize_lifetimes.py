@@ -139,3 +139,37 @@ def test_forward_only_roots_are_dead_when_backward_preparation_starts(
         )
     assert all(reference() is None for reference in references.values())
     assert cache_reclaims == ([False] if phase == "finalize" else [False, True])
+
+
+@pytest.mark.cuda
+def test_deferred_finalization_marks_program_and_blocks_measurement_until_finalized():
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    from localmotion import build_step, measure_program
+    from localmotion.build.finalize import finalize_tasks, is_finalized
+
+    model = torch.nn.Sequential(torch.nn.Linear(8, 8), torch.nn.ReLU())
+    optimizer = torch.optim.SGD(model.parameters(), lr=1e-2)
+    x = torch.randn(4, 8)
+
+    unfinalized = build_step(
+        model,
+        objective=lambda m, inp: m(inp).sum(),
+        optimizer=optimizer,
+        example_args=(x,),
+        finalize=False,
+    )
+    assert not is_finalized(unfinalized)
+    assert unfinalized.bindings.get("unfinalized") is True
+    assert "finalized_tasks" not in unfinalized.bindings
+
+    with pytest.raises(ValueError, match="must be finalized"):
+        measure_program(unfinalized)
+
+    finalized = finalize_tasks(unfinalized, torch.device("cuda", 0))
+    assert is_finalized(finalized)
+    assert "unfinalized" not in finalized.bindings
+    assert set(finalized.executables).issubset(finalized.bindings["finalized_tasks"])
+
+    profiles = measure_program(finalized, warmup_seconds=0.01, measure_seconds=0.01)
+    assert profiles.tasks

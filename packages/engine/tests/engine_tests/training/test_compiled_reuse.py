@@ -214,8 +214,9 @@ def test_build_shares_frozen_binaries_and_refreshes_local_allocation_evidence(
     monkeypatch.setattr(job_phases, "describe_candidate", lambda *args: None)
     captures = []
 
-    def build(*args, rank_map):
+    def build(*args, rank_map, finalize=True):
         assert args == (None, inventory, "rank1") and rank_map == (1, 0)
+        assert finalize is False
         captures.append(True)
         return local
 
@@ -239,3 +240,78 @@ def test_build_shares_frozen_binaries_and_refreshes_local_allocation_evidence(
     assert (
         saved.bindings["parameter_ownership"] == local.bindings["parameter_ownership"]
     )
+
+
+def test_profile_finalizes_unfinalized_program_and_shares_frozen_binaries(
+    monkeypatch, tmp_path
+):
+    from localmotion.training.preparation.phases import profile as profile_phase
+
+    canonical, local_final = fixture(256), fixture(128, rank=1)
+    unfinalized = replace(
+        local_final,
+        bindings={
+            **{k: v for k, v in local_final.bindings.items() if k != "finalized_tasks"},
+            "unfinalized": True,
+        },
+    )
+    canonical.save(tmp_path / "programs" / "rank0.lm")
+    local_path = tmp_path / "programs" / "rank1.lm"
+    unfinalized.save(local_path)
+
+    group = SimpleNamespace(
+        count=2, logical_rank=1, rank_map=(1, 0), gather=lambda value: [value, value]
+    )
+    group.world_size = 2
+    inventory = SimpleNamespace(
+        layouts=SimpleNamespace(
+            setup=SimpleNamespace(context=SimpleNamespace(parallelism=group))
+        ),
+        templates={"rank1": "local-template"},
+    )
+    monkeypatch.setattr(job_phases, "load_job", lambda _: (tmp_path, None, inventory))
+    monkeypatch.setattr(job_phases, "admitted_inventory", lambda *args: (inventory, ()))
+    monkeypatch.setattr(job_phases, "workers", lambda _: nullcontext(group))
+    monkeypatch.setattr(job_phases, "capture_groups", lambda _: (("rank0", "rank1"),))
+    monkeypatch.setattr(
+        job_phases, "program_at", lambda *args: Program.load(local_path)
+    )
+    monkeypatch.setattr(job_phases, "candidate_title", lambda *args: "Candidate")
+    monkeypatch.setattr(job_phases, "describe_candidate", lambda *args: None)
+
+    finalized_calls = []
+    profiled_programs = []
+
+    def fake_finalize(inv, key, prog, *, rank_map):
+        assert inv is inventory and key == "rank1" and rank_map == (1, 0)
+        assert prog.bindings.get("unfinalized") is True
+        finalized_calls.append(key)
+        return local_final
+
+    class FakeProfiled:
+        def save(self, path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"profiled")
+
+    def fake_profile(inv, key, prog, *, rank_map, cache):
+        profiled_programs.append(prog)
+        return FakeProfiled()
+
+    def coverage(template, program):
+        return {
+            "executables": digest(
+                {key: value.hex() for key, value in program.executables.items()}
+            )
+        }
+
+    monkeypatch.setattr(profile_phase, "finalize_template_program", fake_finalize)
+    monkeypatch.setattr(profile_phase, "profile_template", fake_profile)
+    monkeypatch.setattr(job_phases, "allocation_coverage", coverage)
+    job_phases.profile(tmp_path)
+
+    assert finalized_calls == ["rank1"]
+    assert len(profiled_programs) == 1
+    assert profiled_programs[0].executables == canonical.executables
+    saved = Program.load(local_path)
+    assert saved.executables == canonical.executables
+    assert "unfinalized" not in saved.bindings

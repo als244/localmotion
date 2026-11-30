@@ -68,6 +68,7 @@ def computation_identity(program: Program) -> str:
                 value["executables"][key] = identity["task"]
     for name in (
         "finalized_tasks",
+        "unfinalized",
         "triton_choices",
         "inductor_kernels",
         "operator_preparation",

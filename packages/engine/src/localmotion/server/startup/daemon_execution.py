@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 
 _PHASE_OUTPUT_DIRS: Mapping[str, tuple[str, ...]] = {
     "build": ("programs", "failures"),
-    "profile": ("profiled", "failures"),
+    "profile": ("programs", "profiled", "failures"),
     "communicate": ("calibrated", "communication"),
 }
 
@@ -98,6 +98,8 @@ class OrderedCommander:
 
 def _reuse_compiled_across_nodes(job_root: Path) -> None:
     """Adopt canonical representative compiled tasks across nodes on CPU (D7)."""
+    from localmotion.build.finalize import is_finalized
+
     root, _, inventory = load_job(job_root)
     groups = capture_groups(inventory)
     for peers in groups:
@@ -107,11 +109,15 @@ def _reuse_compiled_across_nodes(job_root: Path) -> None:
         if not canonical_path.is_file():
             continue
         canonical = Program.load(canonical_path)
+        if not is_finalized(canonical):
+            continue
         for key in peers[1:]:
             path = root / "programs" / f"{key}.lm"
             if not path.is_file():
                 continue
             program = Program.load(path)
+            if not is_finalized(program):
+                continue
             shared = reuse_compiled_tasks(program, canonical)
             if shared is not program:
                 replace(
@@ -555,9 +561,7 @@ class DaemonNodeExecution:
         }
         nodes: list[WorkerNodeOwner] = []
         for node_id in distinct_nodes:
-            node_placements = [
-                w for w in self._placement.workers if w.node == node_id
-            ]
+            node_placements = [w for w in self._placement.workers if w.node == node_id]
             node_prepared = {w.rank: workers[w.rank] for w in node_placements}
             node_devices = {w.rank: w.device.id for w in node_placements}
             node_host = dict.fromkeys(node_prepared, limits.worker)

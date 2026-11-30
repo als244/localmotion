@@ -42,6 +42,7 @@ def build_forward(
     operator_preparation: Sequence[OperatorPreparation] = (),
     rank_map: Mapping[int, int] | None = None,
     target: str | torch.device = "cuda",
+    finalize: bool = True,
 ) -> Program:
     """Capture one forward call of a model as a Program.
 
@@ -91,6 +92,10 @@ def build_forward(
     target : str or torch.device, default "cuda"
         The device to finalize code on. Measurement and execution use the
         same process-local device ordinal.
+    finalize : bool, default True
+        When ``True``, run GPU kernel finalization and external operator
+        preparation before returning. Set ``False`` to defer GPU finalization
+        to the profiling phase.
 
     Returns
     -------
@@ -112,35 +117,42 @@ def build_forward(
     validate_resources(resources or {}, spec)
     device = resolve_device(target)
     assert device.index is not None
-    with closing(BuildPreparations(operator_preparation, device)) as preparations:
-        captured = capture_forward_model(
-            model,
-            example_args,
-            dict(example_kwargs or {}),
-            forward_fn=forward_fn,
-            partition=partition,
-            device_index=device.index,
-            preserve_buffers=preserve_buffers,
-        )
-        if chunking is not None:
-            from .chunking import chunk_forward
+    if type(finalize) is not bool:
+        raise TypeError("finalize must be a bool")
+    captured = capture_forward_model(
+        model,
+        example_args,
+        dict(example_kwargs or {}),
+        forward_fn=forward_fn,
+        partition=partition,
+        device_index=device.index,
+        preserve_buffers=preserve_buffers,
+    )
+    if chunking is not None:
+        from .chunking import chunk_forward
 
-            captured = chunk_forward(captured, chunking)
-        compiled = compile_artifacts(captured.artifacts, device)
-        program = lower_forward(
-            captured,
-            tuple(compiled[item.compatibility_digest] for item in captured.artifacts),
-            setup=build_setup(device),
-        )
-        program = replace(
+        captured = chunk_forward(captured, chunking)
+    compiled = compile_artifacts(captured.artifacts, device)
+    program = lower_forward(
+        captured,
+        tuple(compiled[item.compatibility_digest] for item in captured.artifacts),
+        setup=build_setup(device),
+    )
+    program = replace(
+        program,
+        bindings={**program.bindings, "compiled_device_index": device.index},
+    )
+    if spec.world_size > 1:
+        _validate_distributed_mutations(program)
+    program = attach_resources(
+        attach_parallelism(program, spec, parameters), resources or {}
+    )
+    if not finalize:
+        return replace(
             program,
-            bindings={**program.bindings, "compiled_device_index": device.index},
+            bindings={**program.bindings, "unfinalized": True},
         )
-        if spec.world_size > 1:
-            _validate_distributed_mutations(program)
-        program = attach_resources(
-            attach_parallelism(program, spec, parameters), resources or {}
-        )
+    with closing(BuildPreparations(operator_preparation, device)) as preparations:
         return finalize_tasks(
             program, device, rank_map=rank_map, preparations=preparations
         )
