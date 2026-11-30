@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+import zipfile
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import partial
 from types import MappingProxyType
-from typing import Any, ClassVar
+from typing import Any, BinaryIO, ClassVar
 
 from localmotion.artifacts._values import digest, freeze, plain
-from localmotion.artifacts.archive import Artifact
+from localmotion.artifacts.archive import Artifact, _json_object
 from localmotion.artifacts.plan import Plan
 from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.serialization.sharing import share
@@ -190,6 +193,53 @@ class TrainingBundle(Artifact):
             plans,
             value["metadata"],
         )
+
+
+def read_saved_plan_config(
+    source: str | os.PathLike[str] | BinaryIO,
+    *,
+    max_metadata_bytes: int = 8 << 30,
+) -> ResolvedTraining:
+    """Read ``ResolvedTraining`` from a saved Plans archive without loading blobs."""
+    with zipfile.ZipFile(source) as archive:
+        entries = {entry.filename: entry for entry in archive.infolist()}
+        metadata_names = entries.keys() & {"artifact.json", "artifact.bin"}
+        if (
+            len(entries) != len(archive.infolist())
+            or "manifest.json" not in entries
+            or len(metadata_names) != 1
+        ):
+            raise ValueError("invalid Plans archive contents")
+        metadata_name = next(iter(metadata_names))
+        metadata_bytes = sum(
+            entries[name].file_size for name in ("manifest.json", metadata_name)
+        )
+        if metadata_bytes > max_metadata_bytes:
+            raise ValueError("Plans archive exceeds metadata byte limit")
+        manifest_data = _json_object(archive.read("manifest.json"))
+        version = manifest_data.get("version")
+        kind = manifest_data.get("kind")
+        if (
+            manifest_data.get("format") != "localmotion.phase-artifact"
+            or type(version) is not int
+            or version not in (1, 2)
+            or kind not in ("training_bundle", "local_training_plans")
+            or manifest_data.get("payload") != metadata_name
+            or metadata_name != ("artifact.bin" if version == 2 else "artifact.json")
+        ):
+            raise ValueError("artifact is not a saved Plans archive")
+        data = archive.read(metadata_name)
+        if hashlib.sha256(data).hexdigest() != manifest_data.get("sha256"):
+            raise ValueError("Plans archive metadata checksum mismatch")
+    if version == 2:
+        from localmotion.serialization.tables import decode as decode_tables
+
+        value, _ = decode_tables(data, expanded_limit=max_metadata_bytes)
+    else:
+        value = _json_object(data)
+    if not isinstance(value, dict) or not isinstance(value.get("config"), Mapping):
+        raise ValueError("Plans archive has no resolved training configuration")
+    return ResolvedTraining.from_dict(value["config"])
 
 
 def _identity(value: object) -> str:

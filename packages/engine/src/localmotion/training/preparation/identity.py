@@ -12,14 +12,17 @@ from localmotion_client.protocol.training import ResolvedTraining
 
 
 def without_initialization(config: ResolvedTraining) -> ResolvedTraining:
-    """Compare computation settings independently of weight provenance/origins.
+    """Compare computation settings independently of weight provenance and capture.
 
-    Every compute source, control, capability and memory policy remains exact.
+    Every compute source, control, capability, seed and memory policy remains
+    exact. Nsight capture is excluded because it does not alter compiled graphs
+    or schedules and host headroom is rechecked before worker admission.
     Installed hooks and captures must still be rechecked before executable reuse.
     """
     return replace(
         config,
         model=replace(config.model, initialize=None),
+        execution=replace(config.execution, nsys=None),
         reference_component=None,
         component_sources={
             key: value

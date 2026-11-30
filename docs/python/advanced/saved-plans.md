@@ -15,9 +15,7 @@ plans = service.plan_training(config=preview.config, progress=True).result()
 plans.report().result().download("plan.html").result()
 plans.download("plans.lm").result()
 
-training = service.create_training_client(
-    config=preview.config, plans=plans, progress=True,
-).result()
+training = service.create_training_client(plans=plans, progress=True).result()
 ```
 
 `plan_training()` runs build, profiling and planning, then releases its temporary
@@ -36,18 +34,13 @@ the job. For measurement exports used by laptop sweeps, use the separate
 After `create_training_client(...).result()`, even before the first step:
 
 ```python
-import json
-from pathlib import Path
-
 training.plans.download("plans.lm").result()
-Path("training-config.json").write_text(json.dumps(training.get_config().to_dict()))
 training.plans.report().result().download("plan.html").result()
 training.close().result()
 service.close()
 ```
 
-Keep `plans.lm` and its configuration together. `plan.html` is an independent,
-offline inspection page. Plans do not contain your dataset or initialized weights.
+`plans.lm` is self-contained (it embeds the resolved configuration alongside the captured programs and schedules). `plan.html` is an independent, offline inspection page. Plans do not contain your dataset or initialized weights.
 
 ## Start on one GPU
 
@@ -61,15 +54,17 @@ CUDA_VISIBLE_DEVICES=3 python serve.py
 The service uses physical GPU 3 as its one visible device. From the laptop:
 
 ```python
-import json
-from pathlib import Path
-from localmotion_client import SSH, ServiceClient
-from localmotion_client.preparation import ResolvedTraining
+from localmotion_client import SSH, Execution, ServiceClient
 
 service = ServiceClient(ssh=SSH("target-host", 8000))
-config = ResolvedTraining.from_dict(json.loads(Path("training-config.json").read_text()))
 plans = service.artifacts.upload("plans.lm").result()
-training = service.create_training_client(config=config, plans=plans).result()
+training = service.create_training_client(plans=plans).result()
+
+# Or replay the same Plans with Nsight capture enabled (no rebuild required):
+# training = service.create_training_client(
+#     plans=plans,
+#     execution=Execution(nsys={"start_step": 1, "steps": 2, "gpu_metrics": False}),
+# ).result()
 
 result = training.step(batch, optim={"lr": 0.0001}, runtime_trace=True).result()
 result.traces[0].download_report("runtime.html").result()
@@ -78,12 +73,14 @@ service.close()
 ```
 
 `batch` is the caller's next batch, built as in the basic example. The saved
-configuration retains the original initializer: random initialization recreates
+Plans retain the original initializer: random initialization recreates
 its seed; a pretrained initializer loads its pinned checkpoint. The target must
 have that source available, including the same absolute path for a local source.
 To choose a different compatible initializer, supply the ordinary explicit setup
 arguments alongside `plans=plans`; the target resolves those settings and checks
-compatibility with the captured computation.
+compatibility with the captured computation. For heterogeneous multi-node
+Plans, pass `worker_resources=[Resources(node="fast-node"), Resources(node="slow-node")]`
+to bind each logical worker to its target node.
 
 ## Reuse distributed Plans on different physical GPUs
 

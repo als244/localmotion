@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from io import BytesIO
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -12,10 +13,9 @@ from ._progress import ProgressDisplay
 from ._records import record
 from .artifacts import ArtifactHandle
 from .checkpoints import CheckpointHandle
-from .config import Memory, Resources
-from .protocol.codec import MAX_METADATA_BYTES, decode, digest, encode
+from .config import Execution, Memory, Resources
+from .protocol.codec import MAX_METADATA_BYTES, decode, encode
 from .protocol.creation import TrainingCreation
-from .protocol.plans import PlanSummaryPage, summary_id
 from .protocol.preview import TrainingDescription
 from .protocol.requests import ArtifactRef, WriterLease, identifier
 from .protocol.runs import RunInfo
@@ -140,6 +140,10 @@ def _automatic(memory: Memory) -> bool:
     return memory.device_gib == 0 or memory.spill_gib == 0
 
 
+def _plans_config(service: ServiceClient, plans: ArtifactRef) -> ResolvedTraining:
+    return service._request("GET", f"/v1/artifacts/{plans.id}/config", ResolvedTraining)
+
+
 def _resume_config(
     service: ServiceClient, plans: ArtifactRef, checkpoint: ArtifactRef
 ) -> ResolvedTraining:
@@ -152,19 +156,7 @@ def _resume_config(
         return _config(service, reference)
     del manifest
     # Changed ownership uses the target Plans' settings, not the source layout.
-    page = service._request(
-        "GET", "/v1/artifacts/" + summary_id(plans, 0), PlanSummaryPage
-    )
-    if page.plans != plans or page.page != 0:
-        raise ValueError("saved configuration summary belongs to different Plans")
-    resolved = service._request(
-        "GET",
-        "/v1/artifacts/configuration." + page.configuration_sha256,
-        ResolvedTraining,
-    )
-    if digest(resolved) != page.configuration_sha256:
-        raise ValueError("saved configuration differs from its Plans summary")
-    return resolved
+    return _plans_config(service, plans)
 
 
 def create_training_client(
@@ -199,22 +191,28 @@ def create_training_client(
         if value is not None and not isinstance(value, ArtifactRef):
             raise TypeError("saved Plans/checkpoint require server artifact references")
     portable, extracted_workers = service._split_workers(setup, worker_resources)
-    settings = (
-        None
-        if config is None
-        and not portable
-        and plan_ref is not None
-        and checkpoint_ref is not None
-        else service._setup(config, portable)
-    )
+    execution_override: Execution | None = None
+    if config is None and plan_ref is not None and set(portable) <= {"execution"}:
+        if "execution" in portable:
+            execution_override = record(Execution, portable["execution"], "execution")
+            encode(execution_override)
+        settings: TrainingSetup | ResolvedTraining | None = None
+    else:
+        settings = service._setup(config, portable)
     future: RunFuture[TrainingClient] = RunFuture(service.session_id, uuid4().hex)
 
     def create() -> TrainingClient:
         selected = resource_request
         selected_workers: tuple[Resources | None, ...] = extracted_workers
         if settings is None:
-            assert plan_ref is not None and checkpoint_ref is not None
-            resolved = _resume_config(service, plan_ref, checkpoint_ref)
+            assert plan_ref is not None
+            resolved = (
+                _resume_config(service, plan_ref, checkpoint_ref)
+                if checkpoint_ref is not None
+                else _plans_config(service, plan_ref)
+            )
+            if execution_override is not None:
+                resolved = replace(resolved, execution=execution_override)
         elif isinstance(settings, TrainingSetup) or settings.has_automatic_memory():
             # Describing sizes automatic memory budgets on the selected workers.
             preview = service._describe(

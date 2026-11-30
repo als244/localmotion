@@ -502,6 +502,15 @@ class _Handler(BaseHTTPRequestHandler):
         ):
             artifact_routes.download(self, owner, parts[2])
             return
+        if (
+            len(parts) == 4
+            and parts[:2] == ("v1", "artifacts")
+            and parts[3] == "config"
+            and self.command == "GET"
+            and not query
+        ):
+            artifact_routes.plan_config(self, owner, parts[2])
+            return
         if parts[:2] == ("v1", "runs") and len(parts) in (3, 4):
             run_routes.creation(self, owner, parts, query, body)
             return

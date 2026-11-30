@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
+import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -10,15 +12,22 @@ from localmotion.server.startup.checkpoint import (
     read_saved_manifest,
     require_checkpoint_dependencies,
 )
+from localmotion.training.preparation.artifacts.bundle import read_saved_plan_config
 from localmotion_client.protocol.checkpoints import (
     CHECKPOINT_MEDIA_TYPE,
     WEIGHTS_MEDIA_TYPE,
 )
-from localmotion_client.protocol.codec import ProtocolError
+from localmotion_client.protocol.codec import (
+    MAX_METADATA_BYTES,
+    ProtocolError,
+    decode,
+)
+from localmotion_client.protocol.plans import PlanSummaryPage, summary_id
 from localmotion_client.protocol.service import (
     CONTROL_MEDIA_TYPE,
     ServiceError,
 )
+from localmotion_client.protocol.training import ResolvedTraining
 from localmotion_client.protocol.uploads import ArtifactUpload
 
 if TYPE_CHECKING:
@@ -86,6 +95,45 @@ def download(exchange: _Handler, owner: str, name: str) -> None:
                 exchange.wfile.write(block)
                 remaining -= len(block)
     return
+
+
+def plan_config(exchange: _Handler, owner: str, name: str) -> None:
+    """Read ``ResolvedTraining`` saved inside a Plans bundle or its summary."""
+    with exchange.server.artifacts(owner) as store:
+        if store.owner_id != owner:
+            raise PermissionError("artifact lookup crossed owner scope")
+        reference = store.get(name)
+        if reference is None:
+            raise KeyError(name)
+        summary_ref = store.get(summary_id(reference, 0))
+        if (
+            summary_ref is not None
+            and summary_ref.media_type == CONTROL_MEDIA_TYPE
+            and summary_ref.size_bytes <= MAX_METADATA_BYTES
+        ):
+            with store.open(summary_ref) as stream:
+                raw = stream.read(MAX_METADATA_BYTES + 1)
+            page = decode(raw, max_bytes=MAX_METADATA_BYTES)
+            if isinstance(page, PlanSummaryPage) and page.plans == reference:
+                cfg_ref = store.get("configuration." + page.configuration_sha256)
+                if (
+                    cfg_ref is not None
+                    and cfg_ref.media_type == CONTROL_MEDIA_TYPE
+                    and cfg_ref.size_bytes <= MAX_METADATA_BYTES
+                ):
+                    with store.open(cfg_ref) as stream:
+                        cfg_raw = stream.read(MAX_METADATA_BYTES + 1)
+                    if hashlib.sha256(cfg_raw).hexdigest() == cfg_ref.sha256:
+                        resolved = decode(cfg_raw, max_bytes=MAX_METADATA_BYTES)
+                        if isinstance(resolved, ResolvedTraining):
+                            exchange._reply(resolved)
+                            return
+        try:
+            with store.open(reference) as stream:
+                resolved = read_saved_plan_config(stream)
+        except (zipfile.BadZipFile, ValueError) as error:
+            raise ProtocolError(str(error)) from error
+        exchange._reply(resolved)
 
 
 def uploads(

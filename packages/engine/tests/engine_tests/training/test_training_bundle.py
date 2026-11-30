@@ -265,6 +265,26 @@ def test_saved_bundle_initializer_rebinding_rejects_other_changes(saved_family, 
         bundle.with_initialization(change(bundle.config))
 
 
+def test_saved_bundle_allows_nsys_override_and_reads_config_without_blobs(
+    saved_family, tmp_path
+):
+    from localmotion.training.preparation.artifacts.bundle import read_saved_plan_config
+
+    bundle, _ = saved_family
+    with_nsys = replace(
+        bundle.config,
+        execution=replace(
+            bundle.config.execution,
+            nsys={"start_step": 1, "steps": 2, "gpu_metrics": False},
+        ),
+    )
+    rebound = bundle.with_initialization(with_nsys)
+    assert rebound.config.execution.nsys == with_nsys.execution.nsys
+    archive = tmp_path / "plans.lm"
+    rebound.save(archive)
+    assert read_saved_plan_config(archive) == with_nsys
+
+
 @pytest.mark.parametrize(
     "change",
     [

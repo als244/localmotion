@@ -6,15 +6,11 @@ from itertools import repeat
 from examples.training.text_data import ConversationBatches
 from localmotion_client import SSH, ServiceClient
 from localmotion_client.display import CommandTable
-from localmotion_client.preparation import ResolvedTraining
 from localmotion_client.text import text_batch_statistics
 
 from ._options import arguments
 
 options = arguments("saved_plan", "ultrachat-qwen35", saved_plan=True)
-config = ResolvedTraining.from_dict(
-    json.loads((options.prepared / "training-config.json").read_text())
-)
 data = ConversationBatches(
     options.data,
     max_sequence_length=8192,
@@ -26,7 +22,7 @@ service = (
     else ServiceClient(ssh=SSH(options.host, options.port))
 )
 plans = service.artifacts.upload(options.prepared / "plans.lm").result()
-creation = service.create_training_client(config=config, plans=plans, progress=True)
+creation = service.create_training_client(plans=plans, progress=True)
 (options.output / "run.json").write_text(
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)
 )

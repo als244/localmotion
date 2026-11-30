@@ -48,6 +48,7 @@ from localmotion_client import (
     Objective,
     Optimizer,
     Preparation,
+    Resources,
     ServiceClient,
     Weights,
 )
@@ -593,11 +594,21 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
             else:
                 pytest.fail("gpu-node-nsys did not register in time")
 
+            # 1. Plan WITHOUT nsys and export a single self-contained plans.lm.
             settings = _regression_settings()
-            settings["execution"] = Execution(
-                nsys={"start_step": 1, "steps": 2, "gpu_metrics": False}
-            )
-            training = client.create_training_client(**settings).result(240)
+            planned = client.plan_training(**settings).result(240)
+            saved_plans_path = tmp_path / "saved-plans.lm"
+            planned.download(saved_plans_path).result(30)
+
+            # 2. Replay on a brand-new server uploading ONLY plans.lm (no
+            #    training-config.json) while enabling Nsight capture.
+            training = client.create_training_client(
+                plans=planned,
+                worker_resources=[Resources(node="gpu-node-nsys")],
+                execution=Execution(
+                    nsys={"start_step": 1, "steps": 2, "gpu_metrics": False}
+                ),
+            ).result(240)
             run_id = training.run_id
             pending = training.nsys(rank=0).result(10)
             assert pending.record.status == "pending" and pending.report is None
@@ -619,3 +630,58 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
         daemon.close()
         daemon_thread.join(timeout=10)
         server.close()
+
+    # 3. Verify fresh single-file upload on a completely separate Server instance.
+    server2 = Server(
+        allocation=Allocation.controller(),
+        service_root=tmp_path / "service-2",
+        authentication=BearerTokens({CLIENT_TOKEN: "owner"}),
+        node_authentication=NodeTokens(
+            {NODE_TOKEN: NodeAccess("gpu-node-nsys", "lab")}
+        ),
+    )
+    server2.start("127.0.0.1", 0)
+    host2, port2 = server2.address
+    endpoint2 = f"http://{host2}:{port2}"
+    daemon2 = NodeDaemon(
+        endpoint2,
+        node_id="gpu-node-nsys",
+        work_root=tmp_path / "daemon-work-2",
+        token=NODE_TOKEN,
+        pool="lab",
+        worker_address="127.0.0.1",
+        environment=dict(os.environ),
+        nsys_executable=str(fake_nsys),
+    )
+    daemon2_thread = Thread(target=daemon2.serve, daemon=True)
+    daemon2_thread.start()
+    try:
+        deadline = monotonic() + 15
+        with ServiceClient(endpoint2, token=CLIENT_TOKEN) as client2:
+            while monotonic() < deadline:
+                inv = client2.list_hardware().result(5)
+                if any(n.id == "gpu-node-nsys" for n in inv.nodes):
+                    break
+                sleep(0.05)
+            else:
+                pytest.fail("gpu-node-nsys did not register on server2")
+
+            uploaded = client2.artifacts.upload(saved_plans_path).result(30)
+            training2 = client2.create_training_client(
+                plans=uploaded,
+                worker_resources=[Resources(node="gpu-node-nsys")],
+                execution=Execution(
+                    nsys={"start_step": 1, "steps": 1, "gpu_metrics": False}
+                ),
+            ).result(120)
+            r = training2.step(_regression_records()).result(120)
+            assert r.completed_updates == 1
+            run2_id = training2.run_id
+            training2.close().result(60)
+            final2 = client2.get_nsys(run2_id, rank=0).result(10)
+            assert final2.record.status == "ready"
+            assert final2.record.window.completed_updates == 1
+    finally:
+        daemon2.close()
+        daemon2_thread.join(timeout=10)
+        server2.close()

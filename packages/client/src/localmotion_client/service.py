@@ -357,12 +357,18 @@ class ServiceClient:
 
             plans : `ArtifactRef` or `ArtifactHandle`, optional
                 Saved Plans to run, skipping build, profiling and planning.
+                When given without ``config`` or other model/batch settings,
+                the run uses the settings saved inside the Plans (and may still
+                pass ``execution`` to toggle Nsight capture or
+                ``worker_resources`` to assign physical nodes).
             checkpoint : `ArtifactRef` or `ArtifactHandle`, optional
-                Checkpoint to start from. With ``plans`` and no settings, the
-                run uses the settings saved with them.
+                Checkpoint to start from.
             resources : `Resources`, optional
                 Hardware selection, such as the ``resources`` of a
                 `TrainingPreview`. By default, the service chooses.
+            worker_resources : sequence of `Resources` or None, optional
+                Per-worker hardware selectors when replaying saved Plans or
+                passing ``config``.
             wait_for_resources : bool, default False
                 Wait for occupied devices instead of failing.
             name : str, optional
