@@ -331,12 +331,11 @@ class ServiceClient:
                 Device and spill budgets of each worker.
             optimizer : `Optimizer`, optional
                 Update rule and its state.
-            parallelism : `Parallelism` or dict, optional
-                A `Parallelism` declaration (such as
+            parallelism : `Parallelism`, optional
+                A `Parallelism` declaration, such as
                 `~localmotion_client.parallelism.data_parallel` or
-                `~localmotion_client.parallelism.expert_parallel` returns) or
-                its plain dict form. By default, the model's, or a single
-                worker.
+                `~localmotion_client.parallelism.expert_parallel` returns. By
+                default, the model's, or a single worker.
             execution : `Execution`, optional
                 Run-time settings. By default, ``Execution()``.
             operations : mapping of str to sequence, optional

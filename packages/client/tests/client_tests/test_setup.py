@@ -20,12 +20,12 @@ def setup(**options):
 
 def test_setup_owns_nested_choices_without_resolving_or_inventing_defaults():
     operations = {"forward": ["prediction", Operation("prediction", "training")]}
-    parallelism = {"groups": {"custom": [[0]]}}
+    parallelism = Parallelism(groups={"all_ranks": [[0]], "custom": [[0]]})
     value = setup(operations=operations, parallelism=parallelism)
     operations["forward"].clear()
-    parallelism["groups"]["custom"].clear()
     assert len(value.operations["forward"]) == 2
-    assert value.parallelism["groups"]["custom"] == ((0,),)
+    assert value.parallelism == parallelism
+    assert value.parallelism.groups["custom"] == ((0,),)
     assert value.prepare is value.execution is value.optimizer is None
     assert decode(encode(value)) == value
     assert TrainingSetup.from_dict(value.to_dict()) == value
@@ -42,6 +42,7 @@ def test_setup_owns_nested_choices_without_resolving_or_inventing_defaults():
         {"operations": {"forward": "prediction"}},
         {"operations": {"forward": []}},
         {"parallelism": []},
+        {"parallelism": {"groups": {"custom": [[0]]}}},
         {"optimizer": lambda: None},
     ],
 )
@@ -83,10 +84,11 @@ def test_canonical_wire_preserves_operation_and_output_default_order():
         expert_parallel(4, experts=["layers.*.experts.*"]),
     ],
 )
-def test_setup_accepts_parallelism_objects_and_raw_dicts_identically(declaration):
+def test_setup_roundtrips_parallelism_objects_and_rejects_raw_dicts(declaration):
     assert isinstance(declaration, Parallelism)
-    from_object = setup(parallelism=declaration)
-    from_dict = setup(parallelism=declaration.to_dict())
-    assert from_object == from_dict
-    assert decode(encode(from_object)) == from_object
-    assert TrainingSetup.from_dict(from_object.to_dict()) == from_object
+    value = setup(parallelism=declaration)
+    assert value.parallelism == declaration
+    assert decode(encode(value)) == value
+    assert TrainingSetup.from_dict(value.to_dict()) == value
+    with pytest.raises(TypeError, match="Parallelism"):
+        setup(parallelism=declaration.to_dict())

@@ -37,13 +37,13 @@ Advanced: raw parallelism declaration
 -------------------------------------
 
 `Parallelism.to_dict <localmotion_client.Parallelism.to_dict>` serializes a
-`~localmotion_client.Parallelism` into a dict of plain values (and
-`Parallelism.from_dict <localmotion_client.Parallelism.from_dict>` parses one
-back). Any dict of this form can also be passed directly as a run's
-``parallelism`` setting. The server refuses one that breaks a rule
-below: it checks the form when it resolves the run's settings, and the rules
-that involve the model's parameters when it builds the model. Without a
-``parallelism`` setting, a run uses the model's, or else one rank.
+`~localmotion_client.Parallelism` into a dict of plain values, and
+`Parallelism.from_dict <localmotion_client.Parallelism.from_dict>` parses a
+dict of this form back into a `~localmotion_client.Parallelism` to pass as a
+run's ``parallelism`` setting. Parsing refuses a dict that breaks any structural
+rule below, and the server checks the rules that involve the model's parameters
+when it builds the model. Without a ``parallelism`` setting, a run uses the
+model's, or else one rank.
 
 A run has ``ranks_per_replica * num_replicas`` ranks, numbered from 0. A
 replica is ``ranks_per_replica`` consecutive ranks that together hold one copy

@@ -46,7 +46,6 @@ from localmotion_client import (
     Preparation,
     WorkerSettings,
 )
-from localmotion_client._records import plain
 from localmotion_client.inputs.validation import combined_schema
 from localmotion_client.protocol.codec import encode
 from localmotion_client.protocol.components import ComponentSource
@@ -487,7 +486,7 @@ def _describe(
         optimizer=None if resolved_optimizer is None else resolved_optimizer.settings,
         batches=batches,
         memory=memory,
-        parallelism=parallelism.to_dict(),
+        parallelism=parallelism,
         execution=execution,
         operations=keys,
         preparation=preparation,
@@ -560,8 +559,8 @@ def _recheck(registry: Registry, config: ResolvedTraining) -> ResolvedSetup:
         raise ValueError(
             "saved model/objective/optimizer defaults are not fully resolved"
         )
-    parallelism = Parallelism.from_dict(plain(config.parallelism))
-    if parallelism.to_dict() != plain(config.parallelism) or parallelism.inputs is None:
+    parallelism = config.parallelism
+    if parallelism.inputs is None:
         raise ValueError("saved generic parallelism is not fully resolved")
     return _assemble(registry, config, model, objective, optimizer, parallelism)
 
@@ -593,9 +592,7 @@ def resolve_training(
                 "operations": settings.operations,
                 "prepare": settings.prepare,
                 "workers": settings.workers,
-                "parallelism": None
-                if settings.parallelism is None
-                else Parallelism.from_dict(plain(settings.parallelism)),
+                "parallelism": settings.parallelism,
             }
         else:
             raise TypeError("settings requires TrainingSetup or ResolvedTraining")

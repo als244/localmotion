@@ -3,10 +3,11 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Literal
+from typing import Any, Literal, Self
 
-from .._records import Record, Value, mapping, number, record, text
+from .._records import Record, number, record, text
 from ..config import BatchConfig, Execution, Memory, Model, Objective, Optimizer
+from ..parallelism import Parallelism
 from .components import ComponentSource, OutputSet, Participation
 from .controls import ControlSchema
 from .inputs import InputSchema
@@ -77,7 +78,7 @@ class ResolvedTraining(Record):
     memory : Memory
         Device and spill budgets of each worker. Describing the run sizes
         automatic budgets, so a preview's settings hold the sizes.
-    parallelism : mapping
+    parallelism : Parallelism
         The parallelism declaration, with its input placement filled in.
     execution : Execution
         Run-time settings.
@@ -125,7 +126,7 @@ class ResolvedTraining(Record):
     optimizer: Optimizer | None
     batches: Sequence[BatchConfig]
     memory: Memory
-    parallelism: Mapping[str, Value]
+    parallelism: Parallelism
     execution: Execution
     operations: Sequence[OperationKey]
     preparation: ResolvedPreparation
@@ -211,9 +212,8 @@ class ResolvedTraining(Record):
         if any(b in batches[:i] for i, b in enumerate(batches)):
             raise ValueError("resolved batch options must be distinct")
         object.__setattr__(self, "batches", batches)
-        object.__setattr__(
-            self, "parallelism", mapping(self.parallelism, "parallelism")
-        )
+        if not isinstance(self.parallelism, Parallelism):
+            raise TypeError("parallelism must be Parallelism")
         operations = tuple(
             record(OperationKey, op, "operation") for op in self.operations
         )
@@ -327,3 +327,44 @@ class ResolvedTraining(Record):
             tuple(w.memory for w in self.workers) if self.workers else (self.memory,)
         )
         return any(m.device_gib == 0 or m.spill_gib == 0 for m in budgets)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize the resolved setup to JSON-compatible plain values.
+
+        Returns
+        -------
+        dict
+            The serialized setup record.
+        """
+        value = super().to_dict()
+        value["parallelism"] = self.parallelism.to_dict()
+        return value
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> Self:
+        """Parse a resolved setup record from JSON-compatible plain values.
+
+        Parameters
+        ----------
+        value : mapping
+            Serialized setup fields, as returned by `to_dict`.
+
+        Returns
+        -------
+        ResolvedTraining
+            The validated resolved setup.
+
+        Raises
+        ------
+        TypeError
+            If ``value`` is not a mapping or a field has the wrong type.
+        ValueError
+            If a field is missing, unknown, or invalid.
+        """
+        if not isinstance(value, Mapping):
+            raise TypeError("ResolvedTraining requires an object")
+        parsed = dict(value)
+        parallelism = parsed.get("parallelism")
+        if isinstance(parallelism, Mapping):
+            parsed["parallelism"] = Parallelism.from_dict(parallelism)
+        return super().from_dict(parsed)

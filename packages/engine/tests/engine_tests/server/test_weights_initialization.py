@@ -75,7 +75,7 @@ def test_weights_resolution_allows_fresh_optimizer_and_keeps_source_provenance(
         assert resolved.reference == ref and resolved.manifest == manifest
         assert resolved.manifest.info.completed_updates == 17
         assert resolved.manifest.info.world_size == 2
-        assert target.parallelism["num_replicas"] == 1
+        assert target.parallelism.num_replicas == 1
         assert target.optimizer != config.optimizer
 
 

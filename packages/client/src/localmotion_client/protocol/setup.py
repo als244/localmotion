@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Self
 
-from .._records import Record, Value, mapping, record, text
+from .._records import Record, record, text
 from ..config import (
     BatchConfig,
     Execution,
@@ -27,7 +27,7 @@ class TrainingSetup(Record):
     batch: BatchConfig | Sequence[BatchConfig]
     memory: Memory
     optimizer: Optimizer | None = None
-    parallelism: Parallelism | Mapping[str, Value] | None = None
+    parallelism: Parallelism | None = None
     execution: Execution | None = None
     operations: Mapping[str, Sequence[str | Operation]] | None = None
     prepare: Preparation | None = None
@@ -35,6 +35,8 @@ class TrainingSetup(Record):
 
     def to_dict(self) -> dict[str, Any]:
         value = super().to_dict()
+        if self.parallelism is not None:
+            value["parallelism"] = self.parallelism.to_dict()
         if self.operations is not None:
             # Canonical JSON sorts object keys. An ordered entry list preserves
             # the same operation/default sequence as direct CPU resolution.
@@ -49,6 +51,9 @@ class TrainingSetup(Record):
         if not isinstance(value, Mapping):
             raise TypeError("TrainingSetup requires an object")
         value = dict(value)
+        parallelism = value.get("parallelism")
+        if parallelism is not None and isinstance(parallelism, Mapping):
+            value["parallelism"] = Parallelism.from_dict(parallelism)
         entries = value.get("operations")
         if entries is not None:
             if not isinstance(entries, (list, tuple)) or len(entries) > 4096:
@@ -88,13 +93,10 @@ class TrainingSetup(Record):
         else:
             raise ValueError("batch requires one or at most 4096 batch options")
         object.__setattr__(self, "batch", batches)
-        if self.parallelism is not None:
-            raw = (
-                self.parallelism.to_dict()
-                if isinstance(self.parallelism, Parallelism)
-                else self.parallelism
-            )
-            object.__setattr__(self, "parallelism", mapping(raw, "parallelism"))
+        if self.parallelism is not None and not isinstance(
+            self.parallelism, Parallelism
+        ):
+            raise TypeError("parallelism must be Parallelism")
         if self.operations is not None:
             if not isinstance(self.operations, Mapping):
                 raise TypeError("operations requires a mapping")

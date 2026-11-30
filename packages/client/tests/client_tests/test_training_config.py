@@ -4,7 +4,15 @@ from dataclasses import replace
 
 import pytest
 
-from localmotion_client import BatchConfig, Execution, Memory, Model, Objective, Weights
+from localmotion_client import (
+    BatchConfig,
+    Execution,
+    Memory,
+    Model,
+    Objective,
+    Parallelism,
+    Weights,
+)
 from localmotion_client.preparation import (
     BuildCase,
     BuildOptions,
@@ -33,7 +41,7 @@ def resolved():
         optimizer=None,
         batches=[BatchConfig(limits={"records": 2})],
         memory=Memory(2, 1),
-        parallelism={"portable_core_record": True},
+        parallelism=Parallelism.dp(ranks_per_replica=1),
         execution=Execution(),
         operations=[OperationKey("forward", "prediction", "evaluation")],
         preparation=ResolvedPreparation(
@@ -76,7 +84,7 @@ def test_full_setup_roundtrip_owns_nested_config_and_source_records():
     with pytest.raises(TypeError):
         config.component_sources["model"] = config.engine_source
     with pytest.raises(TypeError):
-        config.parallelism["portable_core_record"] = False
+        config.parallelism.groups["all_ranks"] = ((0,),)
 
 
 @pytest.mark.parametrize(

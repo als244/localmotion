@@ -11,7 +11,6 @@ import numpy as np
 import pytest
 import torch
 
-from localmotion import Parallelism
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
@@ -116,7 +115,6 @@ def test_expert_weight_product_is_retained_before_bf16_leaf_rounding():
 
 def test_explicit_oracle_groups_match_every_prepared_count_and_empty_owner(reference):
     requested = training_settings(reference)
-    requested["parallelism"] = Parallelism.from_dict(requested["parallelism"])
     setup = resolve_training(load_registry(["localmotion-workloads"]), **requested)
     layouts = prepare_layouts(setup)
     key = OperationKey("forward_backward", "metrics")

@@ -22,6 +22,7 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
+    Parallelism,
     Preparation,
     ServiceClient,
     Weights,
@@ -263,7 +264,11 @@ def training_settings(options):
             )
         ),
         memory=Memory(options.get("device_gib", 2), 0.125),
-        parallelism=options.get("parallelism"),
+        parallelism=(
+            Parallelism.from_dict(options["parallelism"])
+            if isinstance(options.get("parallelism"), dict)
+            else options.get("parallelism")
+        ),
         operations={
             "step": ["metrics"],
             "forward_backward": ["metrics"],

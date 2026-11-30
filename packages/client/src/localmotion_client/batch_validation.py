@@ -15,7 +15,6 @@ from .inputs.coverage import CoverageCertificate
 from .inputs.selection import PackingCandidate, select_packing, validate_snapshot
 from .inputs.shapes import PackingSchedule
 from .inputs.values import VALIDATION_SCRATCH_BYTES
-from .placement import InputPlacement
 from .protocol.codec import digest, encode
 from .protocol.operations import OperationKey
 from .protocol.payload import BatchSnapshot, snapshot_batch
@@ -94,7 +93,9 @@ class BatchValidator:
         grouping = None
         workspaces: dict[OperationKey, int] = {}
         costs = {}
-        placement = InputPlacement.from_dict(plain(self.config.parallelism["inputs"]))
+        placement = self.config.parallelism.inputs
+        if placement is None:
+            raise ValueError("resolved parallelism requires input placement")
         expected = digest(self.config)
         page, consumed, count = 0, 0, 0
         seen = set()
@@ -256,9 +257,9 @@ class BatchValidator:
                     "Values and limits checked; the installed model groups inputs "
                     "on the server before packing.",
                 )
-            placement = InputPlacement.from_dict(
-                plain(self.config.parallelism["inputs"])
-            )
+            placement = self.config.parallelism.inputs
+            if placement is None:
+                raise ValueError("resolved parallelism requires input placement")
             candidate, assignment = select_packing(
                 validated,
                 self.config.batches,
