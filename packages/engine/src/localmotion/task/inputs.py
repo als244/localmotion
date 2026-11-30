@@ -10,7 +10,7 @@ from enum import StrEnum
 
 #: The policy the representative values were generated under. A profile recorded
 #: under another policy is not comparable with one recorded under this.
-REPRESENTATIVE_VALUE_POLICY = "localmotion.task-values/v6"
+REPRESENTATIVE_VALUE_POLICY = "localmotion.task-values/v7"
 
 
 class TaskInputRole(StrEnum):

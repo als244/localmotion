@@ -73,7 +73,7 @@ def prepare_inputs(
             )
             source = provenance[position] if provenance else {}
             if not existing:
-                _initialize(value, source)
+                _initialize(value, source, seed=position)
             arguments[position] = value
     return tuple(arguments)
 
@@ -95,23 +95,83 @@ def _extent(geometry: Mapping[str, Any]) -> int:
     return int((geometry["storage_offset"] + span) * _dtype(geometry).itemsize)
 
 
-def _initialize(value: torch.Tensor, source: Mapping[str, Any]) -> None:
+_FLOAT_DTYPES = {torch.float32, torch.float64, torch.float16, torch.bfloat16}
+_FP8_DTYPES = {
+    dtype
+    for name in ("float8_e4m3fn", "float8_e5m2")
+    if (dtype := getattr(torch, name, None)) is not None
+}
+
+
+def _leaf_name(source: Mapping[str, Any]) -> str:
+    name = source.get("source")
+    if not isinstance(name, str) or not name:
+        return ""
+    return name.rsplit(".", 1)[-1].lower()
+
+
+def _is_bias(source: Mapping[str, Any]) -> bool:
+    leaf = _leaf_name(source)
+    return leaf == "bias" or leaf.endswith("_bias")
+
+
+def _is_positive_scale(source: Mapping[str, Any]) -> bool:
+    leaf = _leaf_name(source)
+    return leaf in {"amax", "scale", "scales"} or leaf.endswith(
+        ("_amax", "_scale", "_scales", "_denominator")
+    )
+
+
+def _fill_uint8_range(value: torch.Tensor, low: int, high: int, *, seed: int) -> None:
+    generator = torch.Generator(device=value.device).manual_seed(seed)
+    if value.dtype is torch.uint8:
+        value.random_(low, high, generator=generator)
+        return
+    if value.is_contiguous():
+        value.view(torch.uint8).random_(low, high, generator=generator)
+        return
+    raw = torch.empty(value.shape, dtype=torch.uint8, device=value.device)
+    raw.random_(low, high, generator=generator)
+    value.copy_(raw.view(value.dtype))
+
+
+def _initialize(
+    value: torch.Tensor, source: Mapping[str, Any], *, seed: int = 0
+) -> None:
+    role = source.get("role")
     if "value" in source or "value_bytes" in source:
         copy_sample(value, source)
-    elif source.get("role") in {"control", "constant", "optimizer_hyperparameter"}:
+    elif role in {"control", "constant", "optimizer_hyperparameter"}:
         raise CaptureError(
             f"task input {source.get('source')} needs caller-supplied values"
         )
-    elif source.get("role") == "statistic":
+    elif role == "statistic":
         value.fill_(1)
-    elif value.dtype in {torch.float32, torch.float64, torch.float16, torch.bfloat16}:
-        if source.get("role") in {"optimizer_state", "gradient"}:
+    elif value.dtype in _FLOAT_DTYPES:
+        if role in {"optimizer_state", "gradient"}:
             value.zero_()
+        elif role in {"parameter", "buffer"} and _is_bias(source):
+            # Router/layer biases must not overwhelm small synthetic logits and
+            # collapse MoE expert routing onto a handful of active experts.
+            value.zero_()
+        elif role in {"parameter", "buffer"} and _is_positive_scale(source):
+            value.fill_(1.0)
         else:
             value.uniform_(
                 -0.02,
                 0.02,
-                generator=torch.Generator(device=value.device).manual_seed(0),
+                generator=torch.Generator(device=value.device).manual_seed(seed),
             )
+    elif value.dtype in _FP8_DTYPES:
+        if role in {"optimizer_state", "gradient"}:
+            value.zero_()
+        else:
+            # Byte range 0x38..0x3f decodes to finite values in [0.5, 1.875] for
+            # both float8_e4m3fn and float8_e5m2 (no zeros, subnormals, or NaNs).
+            _fill_uint8_range(value, 0x38, 0x40, seed=seed)
+    elif value.dtype is torch.uint8 and role == "parameter":
+        # Byte range 0x79..0x7f is finite in both MXFP8 UE8M0 exponents
+        # (2^-6..1.0) and packed NVFP4 E2M1 nibbles (non-zero weights).
+        _fill_uint8_range(value, 0x79, 0x80, seed=seed)
     else:
         value.zero_()

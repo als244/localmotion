@@ -10,7 +10,7 @@ from localmotion.build.metadata import _input_source
 from localmotion.errors import CaptureError
 from localmotion.pytorch.capture.artifacts import TaskInputProvenance
 from localmotion.pytorch.control_inputs import ControlInputs
-from localmotion.pytorch.task_inputs import _initialize
+from localmotion.pytorch.task_inputs import _initialize, prepare_inputs
 from localmotion.task.inputs import TaskInputRole
 
 
@@ -98,3 +98,88 @@ def test_missing_root_control_cannot_be_derived_from_its_passthrough():
     controls = ControlInputs(program, torch.device("cpu"))
     with pytest.raises(CaptureError, match="positions needs caller-supplied values"):
         controls.prepare(component, lambda *_: pytest.fail("must not replay an alias"))
+
+
+@pytest.mark.parametrize(
+    ("role", "name"),
+    [
+        ("parameter", "model.layers.1.mlp.gate.bias"),
+        ("buffer", "model.layers.1.mlp.e_score_correction_bias"),
+        ("parameter", "bias"),
+    ],
+)
+def test_bias_parameters_and_buffers_initialize_to_zero(role, name):
+    value = torch.full((128,), 7.0, dtype=torch.float32)
+    _initialize(value, {"role": role, "source": name}, seed=3)
+    assert torch.equal(value, torch.zeros_like(value))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "model.layers.1.mlp.w13_amax",
+        "model.layers.1.mlp.w13_outer_scale_denominator",
+        "model.layers.1.scale",
+    ],
+)
+def test_scale_and_denominator_parameters_initialize_to_positive_one(name):
+    value = torch.zeros(16, dtype=torch.float32)
+    _initialize(value, {"role": "parameter", "source": name}, seed=5)
+    assert torch.equal(value, torch.ones_like(value))
+
+
+def test_packed_uint8_and_fp8_parameters_initialize_to_finite_nonzero_values():
+    packed = torch.zeros((4, 8), dtype=torch.uint8)
+    _initialize(
+        packed, {"role": "parameter", "source": "model.layers.0.mlp.w13"}, seed=1
+    )
+    assert int(packed.min()) >= 0x79 and int(packed.max()) < 0x80
+
+    non_param = torch.full((4, 8), 9, dtype=torch.uint8)
+    _initialize(non_param, {"role": "activation", "source": "mask"}, seed=1)
+    assert torch.equal(non_param, torch.zeros_like(non_param))
+
+    for dtype in (torch.float8_e4m3fn, torch.float8_e5m2):
+        # Test both contiguous and non-contiguous FP8 targets.
+        base = torch.zeros((4, 6), dtype=dtype)
+        for target in (base, base.T):
+            _initialize(
+                target,
+                {"role": "parameter", "source": "model.layers.20.mlp.w13"},
+                seed=2,
+            )
+            as_float = target.float()
+            assert torch.isfinite(as_float).all()
+            assert float(as_float.min()) >= 0.5
+            assert float(as_float.max()) <= 2.0
+
+
+def test_prepare_inputs_uses_distinct_deterministic_seeds_per_position():
+    geom = {
+        "shape": [16],
+        "stride": [1],
+        "storage_offset": 0,
+        "dtype": "torch.float32",
+        "device_type": "cpu",
+    }
+    program = SimpleNamespace(
+        bindings={
+            "task_inputs": {
+                "k": {
+                    "count": 2,
+                    "tensor_positions": [0, 1],
+                    "tensor_aliases": [0, 1],
+                    "tensor_geometry": [geom, geom],
+                    "provenance": [
+                        {"role": "activation", "source": "x"},
+                        {"role": "parameter", "source": "w"},
+                    ],
+                    "static_values": [],
+                }
+            }
+        }
+    )
+    a1, b1 = prepare_inputs(program, "k", torch.device("cpu"))
+    a2, b2 = prepare_inputs(program, "k", torch.device("cpu"))
+    assert torch.equal(a1, a2) and torch.equal(b1, b2)
+    assert not torch.equal(a1, b1)
