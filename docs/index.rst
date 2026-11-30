@@ -36,7 +36,7 @@ Service client (``localmotion_client``)
    * - `~localmotion_client.TrainingClient`
      - Runs updates (``step``, ``forward_backward``, ``optim_step``), evaluation (``forward``), reports, and checkpoints.
    * - `~localmotion_client.Model`, `~localmotion_client.Objective`, `~localmotion_client.Optimizer`, `~localmotion_client.BatchConfig`, `~localmotion_client.Memory`
-     - Declarative run settings passed once at setup (including `~localmotion_client.LoRA`, `~localmotion_client.Weights`, and `~localmotion_client.parallelism.data_parallel`).
+     - Declarative run settings passed once at setup.
    * - `~localmotion_client.Datum`, `~localmotion_client.text.text_batch`
      - Global training batches constructed on the client (NumPy only).
    * - `~localmotion_client.results.TrainingResult`
