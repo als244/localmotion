@@ -3,7 +3,7 @@
 import hashlib
 from dataclasses import replace
 
-from localmotion.orchestration.capture.files import CaptureFiles
+from localmotion.orchestration.capture.files import CaptureHandle
 from localmotion.orchestration.launch.publication import OutputSpec, OutputWriter
 from localmotion_client.protocol.captures import (
     WINDOW_BYTES,
@@ -94,7 +94,7 @@ def missing_manifest(value: NsightManifest, error: str) -> NsightManifest:
 
 
 def finalize_manifest(
-    store: ArtifactStore, value: NsightManifest, capture: CaptureFiles | None
+    store: ArtifactStore, value: NsightManifest, capture: CaptureHandle | None
 ) -> None:
     if capture is None:
         result = missing_manifest(value, "Collector did not reach worker launch.")

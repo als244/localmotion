@@ -18,6 +18,8 @@ from threading import Event, RLock, Thread
 from typing import Any, BinaryIO
 from uuid import uuid4
 
+from localmotion.orchestration.capture.files import check_capture_directory
+from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.launch.admission import (
     NodeAdmission,
     NodeLease,
@@ -30,7 +32,8 @@ from localmotion.training.components import load_registry
 from localmotion.training.worker.binary import _BINARY
 from localmotion.training.worker.protocol import CODEC as WORKER_CODEC
 from localmotion.training.worker.protocol import WorkerReply
-from localmotion_client._records import Value, integer, names
+from localmotion_client._records import Value, integer, names, number, text
+from localmotion_client.protocol.captures import WINDOW_BYTES
 from localmotion_client.protocol.requests import identifier
 
 from .exchange import ALLOWED_UPLOAD_PREFIXES, RELAY_SYNC_BIT, file_sha256
@@ -171,6 +174,16 @@ def _write_worker_permit(outputs_dir: Path, item: Mapping[str, object]) -> None:
         raise
 
 
+@dataclass(frozen=True)
+class _WorkerCapture:
+    directory: Path
+    progress_path: Path
+    report_path: Path
+    disk_bytes: int
+    max_files: int
+    scope: NodeScope
+
+
 @dataclass
 class _ManagedWorker:
     assignment: str
@@ -180,6 +193,7 @@ class _ManagedWorker:
     stop_event: Event
     downlink: Thread
     uplink: Thread
+    capture: _WorkerCapture | None = None
 
 
 class DaemonAssignments:
@@ -194,6 +208,7 @@ class DaemonAssignments:
         environment: Mapping[str, str] | None = None,
         model_root: Path | None = None,
         checkpoint_root: Path | None = None,
+        nsys_executable: str = "nsys",
     ) -> None:
         self.admission = admission
         self._work_root = None if work_root is None else work_root.resolve()
@@ -203,6 +218,7 @@ class DaemonAssignments:
         self._checkpoint_root = (
             None if checkpoint_root is None else checkpoint_root.resolve()
         )
+        self._nsys_executable = text(nsys_executable, "installed collector executable")
         self._leases: dict[str, NodeLease] = {}
         self._workers: dict[str, _ManagedWorker] = {}
         self._active: tuple[str, ...] = ()
@@ -483,8 +499,60 @@ class DaemonAssignments:
         if self._model_root is not None:
             child_env["LOCALMOTION_MODEL_ROOT"] = str(self._model_root)
 
+        capture_settings: NsysCapture | None = None
+        capture_state: _WorkerCapture | None = None
+        shutdown_grace_seconds: float = 5.0
+        raw_nsys = payload.get("nsys")
+        if raw_nsys is not None:
+            if not isinstance(raw_nsys, Mapping):
+                raise ValueError("worker nsys configuration must be a mapping")
+            raw_settings = raw_nsys.get("settings")
+            if not isinstance(raw_settings, Mapping):
+                raise ValueError("worker nsys configuration requires settings")
+            parsed_nsys = NsysCapture.from_settings(raw_settings)
+            if parsed_nsys is None:
+                raise ValueError("worker nsys configuration requires active settings")
+            disk_bytes = integer(
+                raw_nsys.get("disk_bytes"), "collector disk_bytes", minimum=1
+            )
+            max_files = integer(
+                raw_nsys.get("max_files"), "collector max_files", minimum=1
+            )
+            finish_seconds = number(
+                raw_nsys.get("finish_seconds"), "collector finalization seconds"
+            )
+            if not 1 <= finish_seconds <= 3600:
+                raise ValueError(
+                    "collector finalization allowance must be 1-3600 seconds"
+                )
+            capture_settings = replace(
+                parsed_nsys, executable=self._nsys_executable, output_dir=None
+            )
+            capture_dir = worker_root / "nsys"
+            capture_dir.mkdir(mode=0o700, exist_ok=True)
+            (capture_dir / "tmp").mkdir(mode=0o700, exist_ok=True)
+            progress_path = capture_dir / "window.json"
+            report_path = capture_dir / "trace.nsys-rep"
+            # Verify the local collector executable exists before launching.
+            capture_settings.command((), output=report_path.with_suffix(""))
+            child_env["TMPDIR"] = str(capture_dir / "tmp")
+            shutdown_grace_seconds = float(finish_seconds)
+            capture_state = _WorkerCapture(
+                directory=capture_dir,
+                progress_path=progress_path,
+                report_path=report_path,
+                disk_bytes=disk_bytes,
+                max_files=max_files,
+                scope=command.scope,
+            )
+
         def build_cmd(descriptor: int) -> list[str]:
-            return worker_command(
+            extra: tuple[object, ...] = (
+                ()
+                if capture_state is None
+                else ("--nsys-progress", capture_state.progress_path)
+            )
+            base = worker_command(
                 "localmotion.training.worker.bootstrap",
                 (
                     "--control-fd",
@@ -497,7 +565,13 @@ class DaemonAssignments:
                     cache_dir,
                     "--checksum-cache",
                     checksum_cache_dir,
+                    *extra,
                 ),
+            )
+            if capture_settings is None or capture_state is None:
+                return base
+            return capture_settings.command(
+                base, output=capture_state.report_path.with_suffix("")
             )
 
         child = lease.launch(
@@ -508,6 +582,7 @@ class DaemonAssignments:
             cwd=worker_root,
             log_limit_bytes=log_limit_bytes,
             startup_timeout=float(startup_timeout),
+            shutdown_grace_seconds=shutdown_grace_seconds,
         )
         # Service-side RelayedStream enforces startup_timeout; the daemon's
         # local AF_UNIX relay must stay open across idle gaps between steps.
@@ -696,9 +771,7 @@ class DaemonAssignments:
         downlink = Thread(
             target=run_downlink, name=f"worker-down-{assignment}", daemon=True
         )
-        uplink = Thread(
-            target=run_uplink, name=f"worker-up-{assignment}", daemon=True
-        )
+        uplink = Thread(target=run_uplink, name=f"worker-up-{assignment}", daemon=True)
         managed = _ManagedWorker(
             assignment=assignment,
             rank=rank,
@@ -707,6 +780,7 @@ class DaemonAssignments:
             stop_event=stop_event,
             downlink=downlink,
             uplink=uplink,
+            capture=capture_state,
         )
         with self._lock:
             if self.closed or assignment in self._stopped:
@@ -755,31 +829,95 @@ class DaemonAssignments:
             return self._start_worker(command)
         if command.operation == "stop":
             cleanup_job = command.payload.get("cleanup_job")
-            self.stop(command.assignment)
+            capture_receipt = self.stop(command.assignment)
             if isinstance(cleanup_job, str) and self._work_root is not None:
                 identifier(cleanup_job, "cleanup job ID")
                 job_dir = (self._work_root / "jobs" / cleanup_job).resolve()
                 if job_dir.is_relative_to(self._work_root) and job_dir.exists():
                     shutil.rmtree(job_dir, ignore_errors=True)
-            return {"stopped": True}
+            response: dict[str, Value] = {"stopped": True}
+            if capture_receipt is not None:
+                response["capture"] = capture_receipt
+            return response
         raise ValueError("node has no installed handler for this assignment operation")
 
-    def stop(self, assignment: str) -> None:
+    def _finalize_worker_capture(self, worker: _ManagedWorker) -> dict[str, Value]:
+        assert worker.capture is not None and self._transport is not None
+        capture = worker.capture
+        returncode = worker.child.process.returncode
+        check_error: str | None = None
+        window_uploaded = False
+        report_uploaded = False
+        try:
+            check_capture_directory(
+                capture.directory,
+                max_files=capture.max_files,
+                disk_bytes=capture.disk_bytes,
+            )
+            if capture.progress_path.is_file():
+                if capture.progress_path.stat().st_size > WINDOW_BYTES:
+                    raise ValueError("capture progress exceeds its metadata envelope")
+                self._transport.upload_file(
+                    worker.assignment,
+                    capture.scope,
+                    "capture_window",
+                    capture.progress_path,
+                    relpath=f"captures/{worker.assignment}/window.json",
+                )
+                window_uploaded = True
+            if capture.report_path.is_file():
+                size = capture.report_path.stat().st_size
+                if not 0 < size <= capture.disk_bytes:
+                    raise ValueError("Nsight report is empty or exceeds its envelope")
+                self._transport.upload_file(
+                    worker.assignment,
+                    capture.scope,
+                    "capture_report",
+                    capture.report_path,
+                    relpath=f"captures/{worker.assignment}/trace.nsys-rep",
+                )
+                report_uploaded = True
+        except Exception as error:
+            check_error = (str(error).strip() or type(error).__name__)[:1024].rstrip()
+        return {
+            "returncode": returncode,
+            "check_error": check_error,
+            "window_uploaded": window_uploaded,
+            "report_uploaded": report_uploaded,
+        }
+
+    def stop(self, assignment: str) -> dict[str, Value] | None:
         worker: _ManagedWorker | None = None
         with self._lock:
+            closing = self.closed
             self._stopped.add(assignment)
             worker = self._workers.pop(assignment, None)
             if worker is not None:
                 worker.stop_event.set()
             lease = self._leases.get(assignment)
-            if lease is not None:
+        if lease is not None:
+            try:
                 lease.close()
-                del self._leases[assignment]
-                self._active = tuple(self._leases)
-        if worker is not None:
+            finally:
+                with self._lock:
+                    if self._leases.get(assignment) is lease:
+                        del self._leases[assignment]
+                        self._active = tuple(self._leases)
+        if worker is None:
+            return None
+        capture_receipt: dict[str, Value] | None = None
+        try:
             worker.uplink.join(timeout=5.0)
             worker.downlink.join(timeout=5.0)
+            if (
+                worker.capture is not None
+                and not closing
+                and self._transport is not None
+            ):
+                capture_receipt = self._finalize_worker_capture(worker)
+        finally:
             shutil.rmtree(worker.worker_root, ignore_errors=True)
+        return capture_receipt
 
     def close(self) -> None:
         with self._lock:
@@ -839,6 +977,9 @@ class NodeDaemon:
     checkpoint_root : str or path, optional
         Optional local directory caching verified checkpoint shards by
         SHA-256 for fast local restore without a shared filesystem.
+    nsys_executable : str, default "nsys"
+        Installed Nsight Systems collector executable on this compute node, as
+        a path or name looked up on ``PATH``.
     """
 
     def __init__(
@@ -856,6 +997,7 @@ class NodeDaemon:
         host_bytes: int = 256 << 20,
         model_root: str | Path | None = None,
         checkpoint_root: str | Path | None = None,
+        nsys_executable: str = "nsys",
     ) -> None:
         self.node_id = identifier(node_id, "node identity")
         self.root = Path(work_root).absolute()
@@ -864,6 +1006,7 @@ class NodeDaemon:
         self.checkpoint_root = (
             None if checkpoint_root is None else Path(checkpoint_root).absolute()
         )
+        self.nsys_executable = text(nsys_executable, "installed collector executable")
         self.packages = names(workload_packages, "component packages")
         self.host_bytes = integer(
             host_bytes, "node daemon host allowance", minimum=16 << 20
@@ -960,6 +1103,7 @@ class NodeDaemon:
                 environment=self.environment,
                 model_root=self.model_root,
                 checkpoint_root=self.checkpoint_root,
+                nsys_executable=self.nsys_executable,
             )
             load_registry(self.packages)
             self._membership.run(

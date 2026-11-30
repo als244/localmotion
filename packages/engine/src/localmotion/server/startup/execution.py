@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, Protocol
 
-from localmotion.orchestration.capture.files import CaptureFiles
+from localmotion.orchestration.capture.files import CaptureHandle
 from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.launch.file_grants import LocalSource
 from localmotion.orchestration.launch.host_arena import HostPartition
@@ -62,7 +62,7 @@ class WorkerNodeOwner(Protocol):
     def logs(self) -> Mapping[int, LogFiles]: ...
 
     @property
-    def captures(self) -> Mapping[int, CaptureFiles]: ...
+    def captures(self) -> Mapping[int, CaptureHandle]: ...
 
     @property
     def closed(self) -> bool: ...

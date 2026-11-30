@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import RLock
-from typing import BinaryIO, Literal
+from typing import BinaryIO, Literal, Protocol
 
 from localmotion.orchestration.launch.admission import NodeLease
 from localmotion.orchestration.launch.publication import (
@@ -91,6 +91,37 @@ class CaptureOutcome:
     error: str | None
 
 
+class CaptureHandle(Protocol):
+    """Completed per-rank Nsight capture ready for manifest publication."""
+
+    def outcome(self) -> CaptureOutcome: ...
+
+    def open(self, reference: ArtifactRef) -> AbstractContextManager[BinaryIO]: ...
+
+    def close(self) -> None: ...
+
+
+def check_capture_directory(
+    directory: Path, *, max_files: int, disk_bytes: int
+) -> None:
+    """Verify a collector working directory stays within its file/byte bounds."""
+    pending, count, size = [directory], 0, 0
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                count += 1
+                if count > max_files:
+                    raise ValueError("collector file count exceeds its envelope")
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(Path(entry.path))
+                elif entry.is_file(follow_symlinks=False):
+                    size += entry.stat(follow_symlinks=False).st_size
+                    if size > disk_bytes:
+                        raise ValueError("collector files exceed their disk envelope")
+                else:
+                    raise ValueError("collector output contains a nonregular entry")
+
+
 class CaptureFiles:
     """Use the existing output owner; the lease alone proves producers stopped."""
 
@@ -169,23 +200,11 @@ class CaptureFiles:
         self._process = process
 
     def _check_files(self) -> None:
-        pending, count, size = [self.directory], 0, 0
-        while pending:
-            with os.scandir(pending.pop()) as entries:
-                for entry in entries:
-                    count += 1
-                    if count > self.limits.max_files:
-                        raise ValueError("collector file count exceeds its envelope")
-                    if entry.is_dir(follow_symlinks=False):
-                        pending.append(Path(entry.path))
-                    elif entry.is_file(follow_symlinks=False):
-                        size += entry.stat(follow_symlinks=False).st_size
-                        if size > self.limits.disk_bytes:
-                            raise ValueError(
-                                "collector files exceed their disk envelope"
-                            )
-                    else:
-                        raise ValueError("collector output contains a nonregular entry")
+        check_capture_directory(
+            self.directory,
+            max_files=self.limits.max_files,
+            disk_bytes=self.limits.disk_bytes,
+        )
 
     def outcome(self) -> CaptureOutcome:
         with self._lock:

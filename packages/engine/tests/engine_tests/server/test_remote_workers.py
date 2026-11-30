@@ -15,9 +15,13 @@ import numpy as np
 import pytest
 import torch
 
+from localmotion.orchestration.capture.files import CollectorLimits
+from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.progress import write_progress
 from localmotion.orchestration.nodes.exchange import (
     RELAY_SYNC_BIT,
     NodeExchange,
+    UploadedFile,
 )
 from localmotion.orchestration.nodes.protocol import Join
 from localmotion.orchestration.nodes.registry import NodeRegistry
@@ -29,7 +33,7 @@ from localmotion.server import (
     NodeTokens,
     Server,
 )
-from localmotion.server.startup.daemon_workers import RelayedStream
+from localmotion.server.startup.daemon_workers import RelayedStream, RemoteCapture
 from localmotion.training.worker.channel import read_message, write_message
 from localmotion.training.worker.protocol import (
     WorkerCall,
@@ -38,6 +42,7 @@ from localmotion.training.worker.protocol import (
 from localmotion_client import (
     BatchConfig,
     Datum,
+    Execution,
     Memory,
     Model,
     Objective,
@@ -46,11 +51,13 @@ from localmotion_client import (
     ServiceClient,
     Weights,
 )
+from localmotion_client.buffers import BufferBudget
 from localmotion_client.preparation import (
     BuildCandidates,
     PlanningOptions,
     ProfilingConfig,
 )
+from localmotion_client.protocol.captures import NsightWindow
 from localmotion_client.protocol.hardware import HardwareDevice, HardwareNode
 from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
 
@@ -280,9 +287,9 @@ def test_remote_daemon_training_checkpoint_trace_and_resume(
             planned = client.plan_training(
                 config=preview.config, resources=preview.resources
             ).result(240)
-            plan_html = planned.report().result(30).download(
-                tmp_path / "plan.html"
-            ).result(30)
+            plan_html = (
+                planned.report().result(30).download(tmp_path / "plan.html").result(30)
+            )
             assert '<script id="data"' in plan_html.read_text()
 
             training = client.create_training_client(
@@ -294,9 +301,9 @@ def test_remote_daemon_training_checkpoint_trace_and_resume(
             step1 = training.step(batch, runtime_trace=True).result(120)
             assert step1.loss is not None and np.isfinite(step1.loss)
             assert len(step1.traces) == 1
-            trace_html = step1.traces[0].download_report(
-                tmp_path / "runtime.html"
-            ).result(60)
+            trace_html = (
+                step1.traces[0].download_report(tmp_path / "runtime.html").result(60)
+            )
             assert trace_html.stat().st_size > 0
 
             # 2. Split forward_backward + optim_step.
@@ -309,9 +316,9 @@ def test_remote_daemon_training_checkpoint_trace_and_resume(
             # 3. Forward-only predictions.
             fwd = training.forward(_regression_records(targets=False)).result(120)
             assert fwd.loss is None and "prediction" in fwd.outputs
-            pred_path = fwd.outputs["prediction"].download(
-                tmp_path / "pred.lm"
-            ).result(60)
+            pred_path = (
+                fwd.outputs["prediction"].download(tmp_path / "pred.lm").result(60)
+            )
             assert pred_path.stat().st_size > 0
 
             # 4. Save checkpoint -> verify D6 local cache on daemon + download.
@@ -420,6 +427,194 @@ def test_remote_daemon_worker_crash_and_recovery(tmp_path: Path) -> None:
             r2 = recovered.step(batch).result(120)
             assert r2.completed_updates == 1
             recovered.close().result(60)
+    finally:
+        daemon.close()
+        daemon_thread.join(timeout=10)
+        server.close()
+
+
+@pytest.mark.parametrize(
+    ("case", "expected_status", "expect_report"),
+    [
+        ("ready", "ready", True),
+        ("missing_report", "missing", False),
+        ("partial_window", "failed", True),
+        ("collector_error", "failed", True),
+        ("check_error", "failed", False),
+        ("no_receipt", "failed", False),
+    ],
+)
+def test_remote_capture_finalize_states(
+    tmp_path: Path, case: str, expected_status: str, expect_report: bool
+) -> None:
+    import hashlib
+
+    settings = NsysCapture(start_step=1, steps=2, gpu_metrics=False)
+    limits = CollectorLimits(
+        host_bytes=1 << 20, disk_bytes=128 << 10, max_files=16, finish_seconds=10
+    )
+    disk = BufferBudget(1 << 20)
+    memory = BufferBudget(4 << 20)
+    capture = RemoteCapture(
+        settings,
+        limits,
+        artifact_id="nsys." + "a" * 64,
+        disk=disk,
+        memory=memory,
+    )
+    with pytest.raises(RuntimeError, match="confirmed termination"):
+        capture.outcome()
+
+    window_path = tmp_path / "window.json"
+    is_partial = case == "partial_window"
+    write_progress(
+        window_path,
+        NsightWindow(
+            1,
+            2,
+            "incomplete" if is_partial else "complete",
+            completed_updates=1 if is_partial else 2,
+            history_id="h1",
+            first_request="req1",
+            last_request="req1" if is_partial else "req2",
+            error="Worker closed early." if is_partial else None,
+        ),
+    )
+    report_path = tmp_path / "trace.nsys-rep"
+    report_bytes = b"remote-nsys-bytes"
+    report_path.write_bytes(report_bytes)
+    report_sha = hashlib.sha256(report_bytes).hexdigest()
+
+    uploads: dict[str, UploadedFile] = {
+        "capture_window": UploadedFile(
+            "capture_window",
+            "captures/a/window.json",
+            window_path,
+            window_path.stat().st_size,
+            hashlib.sha256(window_path.read_bytes()).hexdigest(),
+        )
+    }
+    if case != "missing_report":
+        uploads["capture_report"] = UploadedFile(
+            "capture_report",
+            "captures/a/trace.nsys-rep",
+            report_path,
+            len(report_bytes),
+            report_sha,
+        )
+
+    receipt: dict[str, object] | None
+    if case == "no_receipt":
+        receipt = None
+    else:
+        receipt = {
+            "stopped": True,
+            "capture": {
+                "returncode": 1 if case == "collector_error" else 0,
+                "check_error": (
+                    "collector files exceed their disk envelope"
+                    if case == "check_error"
+                    else None
+                ),
+                "window_uploaded": True,
+                "report_uploaded": case != "missing_report",
+            },
+        }
+
+    capture.finalize(receipt, uploads)  # type: ignore[arg-type]
+    outcome = capture.outcome()
+    assert outcome.status == expected_status
+    assert (outcome.report is not None) == expect_report
+    if outcome.report is not None:
+        with capture.open(outcome.report) as stream:
+            assert stream.read() == report_bytes
+    capture.close()
+    assert disk.used == (0, 0) and memory.used == (0, 0)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA GPU")
+def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
+    import sys
+
+    fake_nsys = tmp_path / "fake-nsys"
+    fake_nsys.write_text(
+        f"#!{sys.executable}\n"
+        "import pathlib, subprocess, sys\n"
+        "args = sys.argv[1:]\n"
+        "output_stem = None\n"
+        "worker_start = None\n"
+        "for i, arg in enumerate(args):\n"
+        "    if arg.startswith('--output='):\n"
+        "        output_stem = arg.split('=', 1)[1]\n"
+        "        worker_start = i + 1\n"
+        "        break\n"
+        "while worker_start < len(args) and args[worker_start].startswith('--'):\n"
+        "    worker_start += 1\n"
+        "worker_cmd = args[worker_start:]\n"
+        "fd = int(worker_cmd[worker_cmd.index('--control-fd') + 1])\n"
+        "proc = subprocess.run(worker_cmd, pass_fds=(fd,))\n"
+        "pathlib.Path(output_stem + '.nsys-rep').write_bytes(b'daemon-nsys-sentinel')\n"
+        "raise SystemExit(proc.returncode)\n"
+    )
+    fake_nsys.chmod(0o755)
+
+    server = Server(
+        allocation=Allocation.controller(),
+        service_root=tmp_path / "service",
+        authentication=BearerTokens({CLIENT_TOKEN: "owner"}),
+        node_authentication=NodeTokens(
+            {NODE_TOKEN: NodeAccess("gpu-node-nsys", "lab")}
+        ),
+    )
+    server.start("127.0.0.1", 0)
+    host, port = server.address
+    endpoint = f"http://{host}:{port}"
+
+    daemon = NodeDaemon(
+        endpoint,
+        node_id="gpu-node-nsys",
+        work_root=tmp_path / "daemon-work",
+        token=NODE_TOKEN,
+        pool="lab",
+        worker_address="127.0.0.1",
+        environment=dict(os.environ),
+        nsys_executable=str(fake_nsys),
+    )
+    daemon_thread = Thread(target=daemon.serve, daemon=True)
+    daemon_thread.start()
+    try:
+        deadline = monotonic() + 15
+        with ServiceClient(endpoint, token=CLIENT_TOKEN) as client:
+            while monotonic() < deadline:
+                inv = client.list_hardware().result(5)
+                if any(n.id == "gpu-node-nsys" for n in inv.nodes):
+                    break
+                sleep(0.05)
+            else:
+                pytest.fail("gpu-node-nsys did not register in time")
+
+            settings = _regression_settings()
+            settings["execution"] = Execution(
+                nsys={"start_step": 1, "steps": 2, "gpu_metrics": False}
+            )
+            training = client.create_training_client(**settings).result(240)
+            run_id = training.run_id
+            pending = training.nsys(rank=0).result(10)
+            assert pending.record.status == "pending" and pending.report is None
+
+            batch = _regression_records()
+            r1 = training.step(batch).result(120)
+            r2 = training.step(batch).result(120)
+            assert r1.completed_updates == 1 and r2.completed_updates == 2
+            training.close().result(60)
+
+            final = client.get_nsys(run_id, rank=0).result(10)
+            assert final.record.status == "ready"
+            assert final.record.window.state == "complete"
+            assert final.record.window.completed_updates == 2
+            assert final.report is not None
+            downloaded = final.report.download(tmp_path / "rank0.nsys-rep").result(10)
+            assert downloaded.read_bytes() == b"daemon-nsys-sentinel"
     finally:
         daemon.close()
         daemon_thread.join(timeout=10)

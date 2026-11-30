@@ -184,11 +184,6 @@ class LocalCreation:
                 if creation.kind == "training"
                 else None
             )
-            if capture is not None:
-                # Resolve the installed executable before phases or device admission.
-                replace(capture, executable=limits.nsys.executable).command(
-                    (), output="unused"
-                )
             with phase("Resolve installed training components"):
                 registry = load_registry(factory.packages)
                 setup = resolve_training(registry, config=creation.config)
@@ -202,6 +197,13 @@ class LocalCreation:
                 worker_resources=creation.worker_resources,
                 wait=creation.wait_for_resources,
             )
+            if capture is not None and self._execution.local_worker_host_arena:
+                # Resolve the installed executable before phases or device admission
+                # when workers run on this service host. Daemon-backed runs verify
+                # the collector on each compute node.
+                replace(capture, executable=limits.nsys.executable).command(
+                    (), output="unused"
+                )
             placement = self._execution.placement
             devices = placement.devices
             for worker in placement.workers:

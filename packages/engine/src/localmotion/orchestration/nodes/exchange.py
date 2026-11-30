@@ -27,6 +27,7 @@ ALLOWED_UPLOAD_PREFIXES = (
     "logs/",
     "outputs/",
     "traces/",
+    "captures/",
     "checkpoints/",
 )
 
