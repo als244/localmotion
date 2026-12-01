@@ -63,12 +63,13 @@ layout needs with every lease at its fixed offset). `at`, `peaks_by` and
 
 ## Summary, tables and pages
 
-`summarize(view, tokens_per_step=None)` gives the summary a page shows:
+`summarize(view, tokens_per_step=None, gpu_count=None)` returns these figures.
 
 | Key | Meaning |
 | --- | --- |
 | `seconds` | The step's span on the view's clock: from the step's origin to its makespan or its last task or transfer end, whichever is later. |
 | `tokens_per_second` | `tokens_per_step` over `seconds`, when the tokens are given. |
+| `tokens_per_second_per_gpu` | Global token rate divided by the participating GPU count, displayed as **Tokens/s/GPU**. |
 | `execution_peak_gib`, `spill_peak_gib` | Each pool's peak by the walk. |
 | `idle_percent` | The share of the step outside scheduled or measured compute task intervals. Each measured interval includes kernel-launch gaps between its two device events. |
 | `recompute_percent` | The plan's regeneration overhead, what its recompute alternatives cost beyond their `save` options by the program's profiles, as a share of the span; `None` when a profile is missing. |

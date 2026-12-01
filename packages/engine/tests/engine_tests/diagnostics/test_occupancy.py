@@ -1074,6 +1074,19 @@ def test_the_summary_reads_the_step_off_the_same_spans() -> None:
     # the step spans 0 to 10 s; t1..t4 compute for 1+1+2+1 = 5 s of it
     assert summary["seconds"] == 10.0
     assert summary["tokens_per_second"] == 100.0
+    assert (
+        summarize(result, tokens_per_step=1000, gpu_count=8)[
+            "tokens_per_second_per_gpu"
+        ]
+        == 12.5
+    )
+    assert (
+        summarize(result, tokens_per_step=1000, gpu_count=1)[
+            "tokens_per_second_per_gpu"
+        ]
+        == 100.0
+    )
+    assert summary["tokens_per_second_per_gpu"] is None
     assert summary["idle_percent"] == 50.0
     assert summary["recompute_percent"] == 0.0
     # 2 s of fetch busy time (0-1 duplicated in this fixture, 5-6) and 1 s evict

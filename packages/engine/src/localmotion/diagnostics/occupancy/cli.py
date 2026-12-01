@@ -56,7 +56,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--tokens-per-step",
         type=int,
-        help="the step's tokens, for the tokens-per-second figure in the summary",
+        help="global tokens in the step",
+    )
+    parser.add_argument(
+        "--gpu-count", type=int, help="participating GPUs for the Tokens/s/GPU tile"
     )
     parser.add_argument(
         "--at",
@@ -144,6 +147,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             title=source.parent.name[:12],
             by=arguments.by,
             tokens_per_step=arguments.tokens_per_step,
+            gpu_count=arguments.gpu_count,
             plan=describe_plan(selection),
             plan_by_view={
                 "unconstrained": describe_plan(

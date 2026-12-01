@@ -93,6 +93,7 @@ def page_data(
     by: str = "category",
     points: int = 1200,
     tokens_per_step: int | None = None,
+    gpu_count: int | None = None,
     plan: str = "",
     task_names: Mapping[str, str] | None = None,
     task_collectives: Mapping[str, Mapping[str, Any]] | None = None,
@@ -113,7 +114,9 @@ def page_data(
         "plan": plan,
         "untimed_transfers": result.untimed_transfers,
         "end_seconds": end_ns / 1e9,
-        "summary": summarize(result, tokens_per_step=tokens_per_step),
+        "summary": summarize(
+            result, tokens_per_step=tokens_per_step, gpu_count=gpu_count
+        ),
     }
     pools = []
     for occupancy in result.pools:
@@ -269,6 +272,7 @@ def write_pages(
     title: str,
     by: str = "category",
     tokens_per_step: int | None = None,
+    gpu_count: int | None = None,
     plan: str = "",
     plan_by_view: Mapping[str, str] | None = None,
     related: Sequence[tuple[str, str]] = (),
@@ -288,7 +292,13 @@ def write_pages(
         name = f"{result.view}.html"
         named = (plan_by_view or {}).get(result.view, plan)
         payload = script_json(
-            page_data(result, by=by, tokens_per_step=tokens_per_step, plan=named)
+            page_data(
+                result,
+                by=by,
+                tokens_per_step=tokens_per_step,
+                gpu_count=gpu_count,
+                plan=named,
+            )
         )
         prefix, suffix = html_parts(f"{title} · {result.view}")
         page = prefix + payload + suffix

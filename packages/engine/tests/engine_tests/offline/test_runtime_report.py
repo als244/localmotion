@@ -179,6 +179,8 @@ def test_each_view_states_its_own_tokens_over_its_own_time():
     # priced for what its candidate schedules, padding included.
     assert measured["tokens_per_second"] == pytest.approx(900 / measured["seconds"])
     assert predicted["tokens_per_second"] == pytest.approx(1024 / predicted["seconds"])
+    assert measured["tokens_per_second_per_gpu"] == measured["tokens_per_second"]
+    assert predicted["tokens_per_second_per_gpu"] == predicted["tokens_per_second"]
 
 
 def test_every_view_carries_its_plans_alternatives_and_the_trace_its_times():

@@ -8,7 +8,10 @@ from .plan import PlanOccupancy
 
 
 def summarize(
-    result: PlanOccupancy, *, tokens_per_step: int | None = None
+    result: PlanOccupancy,
+    *,
+    tokens_per_step: int | None = None,
+    gpu_count: int | None = None,
 ) -> dict[str, float | None]:
     """The step in a few numbers, from the same spans the pages draw.
 
@@ -30,6 +33,9 @@ def summarize(
     )
     # Both clocks start at the step origin, before opening transfers.
     span_ns = max(end_ns, 1)
+    if gpu_count is not None and (type(gpu_count) is not int or gpu_count < 1):
+        raise ValueError("gpu_count must be a positive integer")
+    token_rate = None if tokens_per_step is None else tokens_per_step / (span_ns / 1e9)
     compute_ns = sum(span.end_ns - span.start_ns for span in tasks)
     recompute_ns = result.facts.recompute_overhead_ns
     lane_ns = {
@@ -57,8 +63,11 @@ def summarize(
     pool = result.execution
     return {
         "seconds": span_ns / 1e9,
-        "tokens_per_second": (
-            None if tokens_per_step is None else tokens_per_step / (span_ns / 1e9)
+        "tokens_per_second": token_rate,
+        "tokens_per_second_per_gpu": (
+            token_rate / gpu_count
+            if token_rate is not None and gpu_count is not None
+            else None
         ),
         "spill_peak_gib": result.spill.peak()[0] / GIB,
         "execution_peak_gib": None if pool is None else pool.peak()[0] / GIB,

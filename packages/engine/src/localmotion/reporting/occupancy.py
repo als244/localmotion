@@ -63,10 +63,12 @@ def occupancy_data(
     }
     result = attribute(selection, program, diagnostics=diagnostics)
     collective_tasks = plan.program.bindings.get("collective_tasks", {})
+    allocation = plan.summary
     data = page_data(
         result,
         plan=description or plan.program.name or "Plan",
         tokens_per_step=tokens_per_step,
+        gpu_count=allocation["logical_ranks"],
         task_names=plan.program.bindings.get("task_names", {}),
         task_collectives={
             task.task_id: collective_shape(
@@ -92,7 +94,7 @@ def occupancy_data(
         data["transfer_phases"] = predicted_phases(
             program, selection, transfer_collectives(plan.program.bindings), rank
         )
-    data["allocation"] = plan.summary
+    data["allocation"] = allocation
     data["bandwidth"] = bandwidth_details(communication, rank)
     data["simulation_only_reasons"] = plan.simulation_only_reasons
     return data

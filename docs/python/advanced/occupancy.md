@@ -23,7 +23,7 @@ Some entries under `results/` name a plan without carrying its evidence (no
 
 ```text
 python -m localmotion.diagnostics.occupancy <selection.json>
-    [--program program.json] [--step steps/12gib.json] [--tokens-per-step N]
+    [--program program.json] [--step steps/12gib.json] [--tokens-per-step N --gpu-count G]
     [--unconstrained] [--all-save] [--by category|role] [--at 5.46,11.05]
     [--html DIRECTORY] [--json]
 ```
@@ -37,7 +37,7 @@ python -m localmotion.diagnostics.occupancy <selection.json>
 | `--all-save` | Also the program at its cheapest alternatives, as `all_save.html` (below); with `--program` and no selection, only that view. |
 | `--by` | Group by the tool's categories (the default) or by the program's object roles. |
 | `--at` | Seconds into the step to add as columns beside the peak. |
-| `--tokens-per-step` | The step's tokens, for the tokens-per-second figure in the page's summary. |
+| `--tokens-per-step`, `--gpu-count` | Global tokens and participating GPUs for the **Tokens/s/GPU** tile. Portable plans supply the worker count automatically. |
 | `--html` | A directory to write the pages into: one page per view, `simulated.html` and `traced.html`, and an `index.html` that links them and carries the tables. The simulated and traced pages name their pool capacities under the title. |
 | `--json` | The snapshots as JSON instead of tables. |
 

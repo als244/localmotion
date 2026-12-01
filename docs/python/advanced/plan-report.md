@@ -13,6 +13,9 @@ with estimated call durations, rejected candidates with reasons, and links to
 each worker's detailed memory and lane report. Gradient accumulation paths are
 separate views. Choose a worker Plan, then zoom or pan all its panels together.
 Fixed runtime/reserved GPU memory is listed separately from execution-pool usage.
+**Tokens/s/GPU** divides global tokens by the selected view's step time and the
+number of participating GPUs. The prediction uses scheduled tokens. The runtime
+trace uses the actual submitted tokens.
 
 Open **Timing and memory details** to see fetch and eviction bandwidth, both
 when a direction runs alone and when the two run together. Profiled collectives

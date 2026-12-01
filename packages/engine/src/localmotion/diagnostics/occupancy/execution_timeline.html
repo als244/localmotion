@@ -409,6 +409,10 @@
   // --- the summary cards ---------------------------------------------------------------
   if (DATA.summary) {
     const S = DATA.summary;
+    // Older archived views store the global rate and worker count separately.
+    const ranks = DATA.allocation?.logical_ranks;
+    const perGpu = S.tokens_per_second_per_gpu ?? (S.tokens_per_second != null && Number.isInteger(ranks) && ranks > 0
+      ? S.tokens_per_second / ranks : null);
     const rate = (achieved, assumed) =>
       (achieved == null ? "—" : achieved.toFixed(1)) + " / "
       + (assumed == null ? "—" : assumed.toFixed(1)) + " GB/s";
@@ -416,7 +420,7 @@
     const row = element("div", null, root); row.className = "cards";
     const metrics = [
       ["Overall time", fmtS(S.seconds)],
-      ["Tokens/s", S.tokens_per_second == null ? "—" : Math.round(S.tokens_per_second).toLocaleString()],
+      ["Tokens/s/GPU", perGpu == null ? "—" : Math.round(perGpu).toLocaleString()],
       ["Peak spill memory", fmtGiB(S.spill_peak_gib)],
       ["Peak execution memory", S.execution_peak_gib == null ? "—" : fmtGiB(S.execution_peak_gib)],
       ["Idle", S.idle_percent.toFixed(1) + "%"],
