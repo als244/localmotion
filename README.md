@@ -8,9 +8,9 @@
 
 # LocalMotion
 
-**High-throughput model training under strict, tight memory budgets.**
+**High-throughput large model, long-context training under strict memory budgets.**
 
-LocalMotion compiles PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **microbatch sizing, task ordering, recomputation, parallelism, collective communication, and asynchronous GPU ↔ spill data movement**.
+LocalMotion compiles PyTorch training steps, profiles compute, memory, and communication costs, and solves for a verified execution plan that jointly optimizes **microbatch sizing, parallelism, recomputation, task ordering, collective communication, and asynchronous GPU ↔ spill data movement**.
 
 ## Build, profile, plan, execute
 
@@ -78,21 +78,30 @@ plan_training(
 
 ### 4. Execute
 
-Load `plans.lm` on the training GPUs and submit global FineWeb-Edu batches. Each update returns its loss. This loop traces the first update and saves its measured timeline. [Data, batches and model inputs](docs/python/data.md) · [Execution script](examples/pretrain/qwen30b/execute.py)
+Load `plans.lm` and train for ten updates. The loader groups variable-length FineWeb-Edu documents into global batches that fit the saved plans. LocalMotion packs them into microbatches across the GPUs. Prepare the next batch while the current update runs. The live table shows loss and throughput, and the final update writes a runtime trace. [Data, batches and model inputs](docs/python/data.md) · [Execution script](examples/pretrain/qwen30b/execute.py)
 
 ```python
+from examples.training.text_data import DocumentBatches
 from localmotion_client import ServiceClient
-from examples.training.text_data import TokenBatches
+from localmotion_client.display import CommandTable
+from localmotion_client.schedules import WarmupCosine
+from localmotion_client.text import text_batch_statistics
 
-data = TokenBatches("data/fineweb-qwen3", sequence_length=4096, sequences_per_step=512)
+steps = 10
+lr = WarmupCosine(lr=1e-5, min_lr=1e-6, warmup_steps=2, total_steps=steps)
+table = CommandTable()
 with ServiceClient("http://127.0.0.1:8000") as service:
     plans = service.artifacts.upload("plans.lm").result()
     training = service.create_training_client(plans=plans).result()
-    for step, batch in enumerate(data):
-        result = training.step(batch, optim={"lr": 1e-5}, runtime_trace=(step == 0)).result()
-        print(result.completed_updates, result.loss)
-        if result.traces:
-            result.traces[0].download_report("traces/runtime.html").result()
+    batches = iter(DocumentBatches("data/fineweb-qwen3", training=training))
+    batch = next(batches)
+    for step in range(steps):
+        pending = training.step(batch, optim={"lr": lr(step)}, runtime_trace=(step == steps - 1))
+        table.track("step", pending, batch=text_batch_statistics(batch))
+        if step + 1 < steps:
+            batch = next(batches)
+        result = pending.result()
+    result.traces[0].download_report("traces/runtime.html").result()
     training.close().result()
 ```
 

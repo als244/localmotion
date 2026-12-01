@@ -6,10 +6,13 @@ from pathlib import Path
 
 import numpy as np
 
+from localmotion_client.inputs.packing import PackingError
 from localmotion_client.text import text_batch, text_datum
 
 
 class _TokenCorpus:
+    SCAN_TOKENS = 64 << 10
+
     def __init__(self, directory, split):
         if split not in {"train", "val"}:
             raise ValueError("train/val split required")
@@ -48,6 +51,79 @@ class _TokenCorpus:
             }
         elif metadata.get("mask") is not None:
             raise ValueError("corpus metadata declares a missing loss mask")
+
+    def document_spans(self, separator):
+        """Yield token ranges in file order, including each document's end token."""
+        start = 0
+        for offset in range(0, len(self.tokens), self.SCAN_TOKENS):
+            block = self.tokens[offset : offset + self.SCAN_TOKENS]
+            for relative in np.flatnonzero(block == separator):
+                stop = offset + int(relative) + 1
+                yield start, stop
+                start = stop
+
+
+class DocumentBatches(_TokenCorpus):
+    """Read variable-length documents and form batches that fit the training Plans."""
+
+    def __init__(self, directory, *, training, split="train"):
+        super().__init__(directory, split)
+        self.training = training
+        limits = training.get_config().batches[0].limits
+        self.capacity = limits["token_capacity"]
+        self.max_length = min(limits["max_sequence_length"], self.capacity)
+        self.max_sequences = limits["max_sequences"]
+        self.separator = self.metadata.get("eos_id")
+        if type(self.separator) is not int or not 0 <= self.separator < self.vocab_size:
+            raise ValueError("pretraining corpus requires its end-of-document token ID")
+        if self.tokens[-1] != self.separator:
+            raise ValueError("pretraining corpus has an incomplete final document")
+
+    def _pieces(self):
+        for start, stop in self.document_spans(self.separator):
+            # Adjacent pieces share one boundary token for next-token prediction.
+            for first in range(start, stop - 1, self.max_length):
+                end = min(first + self.max_length + 1, stop)
+                if self.masks is None or np.any(self.masks[first + 1 : end]):
+                    yield first, end
+
+    def _fit(self, pieces):
+        # The aggregate limit can fit even when whole sequences cannot occupy
+        # the remaining slots in individual buffers. Carry a suffix to the next
+        # update and normalize only the targets in the accepted prefix.
+        count = len(pieces)
+        drop = 1
+        while True:
+            spans = pieces[:count]
+            masks = None if self.masks is None else [self.masks[i:j] for i, j in spans]
+            batch = text_batch((self.tokens[i:j] for i, j in spans), loss_masks=masks)
+            try:
+                self.training.validate_batch(batch).result()
+                return count, batch
+            except PackingError:
+                if count == 1:
+                    raise
+            count = max(1, count - drop)
+            drop *= 2
+
+    def __iter__(self):
+        pieces = iter(self._pieces())
+        following = next(pieces, None)
+        buffered = []
+        positions = 0
+        while following is not None or buffered:
+            while following is not None and len(buffered) < self.max_sequences:
+                start, stop = following
+                length = stop - start - 1
+                if positions + length > self.capacity:
+                    break
+                buffered.append(following)
+                positions += length
+                following = next(pieces, None)
+            count, batch = self._fit(buffered)
+            positions -= sum(stop - start - 1 for start, stop in buffered[:count])
+            del buffered[:count]
+            yield batch
 
 
 class TokenBatches(_TokenCorpus):
@@ -116,8 +192,6 @@ class ConversationBatches(_TokenCorpus):
     maximum-length conversations, matching the supplied text preparation preset.
     """
 
-    SCAN_TOKENS = 64 << 10
-
     def __init__(
         self,
         directory,
@@ -169,32 +243,26 @@ class ConversationBatches(_TokenCorpus):
     def __iter__(self):
         sequences, masks = [], []
         positions = 0
-        start = 0
         found = False
-        for offset in range(0, len(self.tokens), self.SCAN_TOKENS):
-            ends = np.flatnonzero(
-                self.tokens[offset : offset + self.SCAN_TOKENS] == self.separator
-            )
-            for relative in ends:
-                end = offset + int(relative)
-                first, start = start, end + 1
-                length = end - first - 1  # one extra original token for shifting
-                if not 0 < length <= self.max_length:
-                    continue
-                tokens = self.tokens[first:end]
-                mask = self.masks[first:end]
-                if not np.any(mask[1:]):
-                    continue
-                if (
-                    positions + length > self.capacity
-                    or len(sequences) == self.max_sequences
-                ):
-                    yield text_batch(sequences, loss_masks=masks)
-                    sequences, masks, positions = [], [], 0
-                sequences.append(tokens)
-                masks.append(mask)
-                positions += length
-                found = True
+        for first, stop in self.document_spans(self.separator):
+            end = stop - 1
+            length = end - first - 1  # one extra original token for shifting
+            if not 0 < length <= self.max_length:
+                continue
+            tokens = self.tokens[first:end]
+            mask = self.masks[first:end]
+            if not np.any(mask[1:]):
+                continue
+            if (
+                positions + length > self.capacity
+                or len(sequences) == self.max_sequences
+            ):
+                yield text_batch(sequences, loss_masks=masks)
+                sequences, masks, positions = [], [], 0
+            sequences.append(tokens)
+            masks.append(mask)
+            positions += length
+            found = True
         if sequences:
             yield text_batch(sequences, loss_masks=masks)
         if not found:

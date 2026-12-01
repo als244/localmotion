@@ -48,7 +48,7 @@ workload = TrainingSetup(
 | --- | --- |
 | Model | `Qwen3-30B-A3B`, random initialization |
 | Parallelism | 8-way DP (parameters ≥ 2 MiB sharded across workers; smaller ones replicated) |
-| Global batch | 512 × 4,096 = 2,097,152 tokens (16 × 16K, 8 × 32K or 4 × 64K tokens per rank) |
+| Global batch limits | Up to 2,097,152 tokens and 4,096 sequences per update, with at most 4,096 target positions per sequence |
 | Precision | BF16 parameters; FP32 gradients, master weights, and Adam state |
 | Memory budgets | 20 GiB device / 96 GiB spill per worker (768 GiB total spill) |
 
@@ -100,22 +100,24 @@ plan_training(
 )
 ```
 
-**4. Execute on eight GPUs.** The execution script starts a fresh service on
-matching hardware and uploads `plans.lm`. It runs one FineWeb-Edu update,
-prints its loss and saves the first rank's timeline as `traces/runtime.html`.
-Run `python -m examples.pretrain.qwen30b.execute`. [Execution script](../../examples/pretrain/qwen30b/execute.py)
+**4. Execute on eight GPUs.** Run `python -m examples.pretrain.qwen30b.execute`.
+The script reads variable-length FineWeb-Edu documents and submits ten global
+batches. LocalMotion packs them across the eight ranks. The loop prepares the
+next batch while the submitted update runs and tracks its loss and throughput
+in the live command table. The learning rate warms up to `1e-5` over two steps
+and decays to `1e-6`. The final update saves `traces/runtime.html`.
+[Execution script](../../examples/pretrain/qwen30b/execute.py) · [Data and batching](../python/data.md)
 
 ```python
+from examples.pretrain.qwen30b.execute import train
 from examples.pretrain.qwen30b.service import local_client
-from examples.training.text_data import TokenBatches
+from examples.training.text_data import DocumentBatches
 
-data = TokenBatches("data/fineweb-qwen3", sequence_length=4096, sequences_per_step=512)
 with local_client() as service:
-    saved = service.artifacts.upload("plans.lm").result()
-    training = service.create_training_client(plans=saved).result()
-    result = training.step(data[0], optim={"lr": 1e-5}, runtime_trace=True).result()
-    print(result.completed_updates, result.loss)
-    result.traces[0].download_report("traces/runtime.html").result()
+    plans = service.artifacts.upload("plans.lm").result()
+    training = service.create_training_client(plans=plans).result()
+    batches = DocumentBatches("data/fineweb-qwen3", training=training)
+    train(training, batches, steps=10)
     training.close().result()
 ```
 

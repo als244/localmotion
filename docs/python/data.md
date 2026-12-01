@@ -49,7 +49,9 @@ batch = text_batch([[10, 20, 30], [40, 50]])
 result = training.step(batch, optim={"lr": 1e-5}).result()
 ```
 
-The repository examples provide two data loaders in `examples.training.text_data`. `TokenBatches` reads contiguous windows of length `sequence_length + 1` to produce exactly `sequence_length` targets apiece. `ConversationBatches` collects whole supervised conversations under token and sequence limits. Both yield ordinary lists of `Datum` objects suitable for `step`. Your own loader can yield the same records. [Example loaders](../../examples/training/text_data.py) · [Text helper reference](../reference/client/data.rst)
+The example data loaders yield lists of `Datum` records. Each `DocumentBatches` batch groups pretokenized FineWeb documents up to the selected workload’s `token_capacity` and `max_sequences`. The loader checks a candidate batch with `training.validate_batch`. If whole sequences do not fit the prepared buffers, it carries the remaining documents into the next update and normalizes the accepted batch. Long documents are split at `max_sequence_length`; consecutive pieces share one token so every within-document prediction is trained once. Each document's end token is a target. The next document starts a new example. The execution script calls `next(batches)` after submitting the current step and before waiting on its future. [Qwen execution loop](../../examples/pretrain/qwen30b/execute.py)
+
+`TokenBatches` reads fixed contiguous windows when an application wants a fixed sequence count per update. `ConversationBatches` groups whole supervised conversations by token and sequence limits. LocalMotion handles physical microbatch packing for all three. [Example loaders](../../examples/training/text_data.py) · [Text helper reference](../reference/client/data.rst)
 
 ## From a global batch to each worker
 
