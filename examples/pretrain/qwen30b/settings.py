@@ -32,7 +32,7 @@ workload = TrainingSetup(
         },
     ),
     parallelism=data_parallel(8),
-    batch=BatchConfig(
+    global_batch=BatchConfig(
         limits={
             "token_capacity": 2097152,
             "max_sequence_length": 4096,

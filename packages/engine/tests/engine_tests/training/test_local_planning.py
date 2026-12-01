@@ -61,7 +61,7 @@ def measured(tmp_path, monkeypatch, request):
     ranks, capacity = (ranks, 4 * ranks) if isinstance(ranks, int) else ranks
     fields = inventory().layouts.setup.context.schema.fields
     inv = inventory(
-        batch=BatchConfig(limits={"max_examples": capacity}),
+        global_batch=BatchConfig(limits={"max_examples": capacity}),
         parallelism=Parallelism(
             ranks_per_replica=ranks,
             inputs=InputPlacement.independent(

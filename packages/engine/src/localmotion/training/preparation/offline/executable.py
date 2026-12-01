@@ -12,11 +12,15 @@ from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.capture.failures import prune_failed_templates
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.configuration.resolution import (
+    planning_search_options,
+)
 from localmotion.training.preparation.offline.inputs import PlanningInputs
 from localmotion.training.preparation.planning.family import plan_family
 from localmotion.training.preparation.setup import resolve_plan_setup
 from localmotion_client._records import mapping
 from localmotion_client.config import Memory
+from localmotion_client.config.preparation import PlanningOptions
 from localmotion_client.protocol.preparation import ResolvedPreparation
 from localmotion_client.protocol.training import ResolvedTraining, map_phase_settings
 
@@ -27,6 +31,8 @@ def plan_training(
     *,
     report: str | Path | None = None,
     memory: Memory | None = None,
+    recompute_fractions: Sequence[float | str] | None = None,
+    tail_save_counts: Sequence[int] | None = None,
     search: SearchOptions | None = None,
     workers: int | None = None,
     packages: Sequence[str] = ("localmotion-workloads",),
@@ -51,6 +57,12 @@ def plan_training(
     memory : Memory, optional
         Execution budgets per worker. Omitted or zero budgets inherit the
         measured allocation. Reuse the same profile to compare different budgets.
+    recompute_fractions : sequence of numbers or str, optional
+        Fractions of flexible stage groups for PressureFit to recompute,
+        such as ``[0, 0.5, 1]``. Other eligible groups save their activations.
+    tail_save_counts : sequence of int, optional
+        Counts of final eligible forward invocations to save per pass before
+        applying each fraction. The defaults come from the profiled workload.
     search : SearchOptions, optional
         Search algorithm and options for this CPU planning run.
     workers : int, optional
@@ -80,27 +92,31 @@ def plan_training(
             workers = search.workers
         elif config.preparation.origins.get("planning.workers") == "engine_default":
             workers = 8
-    if search is not None or workers is not None:
-        search_record = (
-            None if search is None else mapping(search.to_dict(), "planning.search")
-        )
+    choices = PlanningOptions(
+        recompute_fractions=recompute_fractions, tail_save_counts=tail_save_counts
+    )
+    change_search = (
+        search is not None
+        or recompute_fractions is not None
+        or tail_save_counts is not None
+    )
+    if search is not None:
+        search = planning_search_options(search, choices)
+    if change_search:
 
         def options(phase: ResolvedPreparation) -> ResolvedPreparation:
-            origins = dict(phase.origins)
-            if search_record is not None:
-                origins["planning.search"] = "explicit"
-            if workers is not None:
-                origins["planning.workers"] = "explicit"
+            assert phase.planning.search is not None
+            configured = search or planning_search_options(
+                SearchOptions.from_dict(phase.planning.search, "planning.search"),
+                choices,
+            )
             return replace(
                 phase,
                 planning=replace(
                     phase.planning,
-                    search=phase.planning.search
-                    if search_record is None
-                    else search_record,
-                    workers=phase.planning.workers if workers is None else workers,
+                    search=mapping(configured.to_dict(), "planning.search"),
                 ),
-                origins=origins,
+                origins={**phase.origins, "planning.search": "explicit"},
             )
 
         config = map_phase_settings(config, options)

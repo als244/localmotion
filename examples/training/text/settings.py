@@ -153,7 +153,7 @@ class TextSettings:
                     "opt_state_dtype": "float32",
                 },
             ),
-            batch=BatchConfig(
+            global_batch=BatchConfig(
                 limits={
                     "token_capacity": self.sequence_length * self.sequences_per_step,
                     "max_sequence_length": self.sequence_length,
@@ -178,6 +178,8 @@ class TextSettings:
                     }
                 ),
                 workers=self.search_workers,
+                recompute_fractions=self.resolution_options,
+                tail_save_counts=self.tail_save_counts,
             ),
             profiling=ProfilingConfig(
                 conditioning_seconds=self.warmup_seconds,

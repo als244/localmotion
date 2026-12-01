@@ -60,7 +60,7 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
             },
         ),
         "parallelism": data_parallel(8),
-        "batch": BatchConfig(
+        "global_batch": BatchConfig(
             limits={
                 "token_capacity": 2097152,
                 "max_sequence_length": 4096,
@@ -108,7 +108,7 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
             ),
             objective=Objective("cross_entropy"),
             memory=Memory(device_gib=40, spill_gib=96),
-            batch=BatchConfig(
+            global_batch=BatchConfig(
                 limits={
                     "token_capacity": 262144,
                     "max_sequence_length": 32768,
@@ -141,7 +141,7 @@ def preflight(data, output, requested, *, cache_root=None):
     from localmotion.training.preparation.setup import resolve_training
 
     batch = data[0]
-    limits = requested["batch"].limits
+    limits = requested["global_batch"].limits
     assert sum(len(d.inputs["tokens"]) for d in batch) == limits["token_capacity"]
     assert all(np.max(d.inputs["tokens"]) < data.vocab_size for d in batch)
     with checksum_cache(None if cache_root is None else cache_root / "source-digests"):
@@ -330,7 +330,7 @@ def main():
     if args.model == "glm" and args.checkpoint is None:
         parser.error("GLM requires --checkpoint")
     requested = settings(args.model, args.parallelism, args.checkpoint)
-    limits = requested["batch"].limits
+    limits = requested["global_batch"].limits
     data = TokenBatches(
         args.data,
         sequence_length=limits["max_sequence_length"],

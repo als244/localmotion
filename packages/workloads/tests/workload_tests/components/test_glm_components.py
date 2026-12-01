@@ -47,7 +47,7 @@ def test_public_random_setup_prepares_runtime_packing(family):
         ),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={"token_capacity": 64, "max_sequence_length": 32, "max_sequences": 8}
         ),
         memory=Memory(1, 1),

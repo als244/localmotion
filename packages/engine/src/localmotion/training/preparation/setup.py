@@ -630,7 +630,7 @@ def resolve_training(
         registry,
         model=requested.model,
         objective=requested.objective,
-        batch=requested.batch,
+        batch=requested.global_batch,
         memory=requested.memory,
         optimizer=requested.optimizer,
         execution=requested.execution,

@@ -75,7 +75,7 @@ def configured(
             for field in inv.layouts.setup.config.inputs.fields
         ]
         inv = inventory(
-            batch=BatchConfig(limits={"max_examples": max(4, ranks)}),
+            global_batch=BatchConfig(limits={"max_examples": max(4, ranks)}),
             parallelism=Parallelism.dp(
                 ranks_per_replica=ranks,
                 num_replicas=1,

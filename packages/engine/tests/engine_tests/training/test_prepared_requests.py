@@ -438,7 +438,7 @@ def variable_inventory(batches, *, groups=None):
                 registry,
                 model=Model(model.id, initialize=Weights.random(seed=1)),
                 objective=Objective(objective.id),
-                batch=batches,
+                global_batch=batches,
                 memory=Memory(1, 1),
                 operations={"forward": ["metrics"]},
             )

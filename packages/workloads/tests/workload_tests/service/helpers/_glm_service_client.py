@@ -61,7 +61,7 @@ def qualify(client, options):
                 "opt_state_dtype": "float32",
             },
         ),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 32,
                 "max_sequence_length": 16,

@@ -65,7 +65,7 @@ def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
         ),
         optimizer=Optimizer("adamw"),
         parallelism=data_parallel(8, min_shard_bytes=0),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 2097152,
                 "max_sequence_length": 4096,
@@ -113,7 +113,7 @@ def test_explicit_token_candidates_derive_counts_but_explicit_counts_win():
         model=settings("qwen3moe"),
         objective=Objective("cross_entropy"),
         operations={"forward_backward": ["metrics"]},
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={"token_capacity": 64, "max_sequence_length": 4, "max_sequences": 16}
         ),
         memory=Memory(1, 1),
@@ -140,7 +140,7 @@ def test_complete_packed_cases_keep_geometry_policy_sources_and_scheduled_cap():
         model=settings("qwen3moe"),
         objective=Objective("localmotion/cross_entropy@1"),
         operations={"forward_backward": ["metrics"], "forward": ["logprobs"]},
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={"token_capacity": 16, "max_sequence_length": 4, "max_sequences": 4}
         ),
         memory=Memory(1, 1),

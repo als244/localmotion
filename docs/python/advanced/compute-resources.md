@@ -130,7 +130,7 @@ training = service.create_training_client(
     objective=objective,
     optimizer=optimizer,
     parallelism=data_parallel(2),
-    batch=batch_config,
+    global_batch=batch_config,
     workers=[
         WorkerSettings(
             resources=Resources(node="chicago"),

@@ -61,7 +61,7 @@ for kind in ('qwen', 'glm'):
         if kind == 'glm':
             assert requested['model'].initialize.kind == 'pretrained'
             assert requested['model'].lora.rank == 32
-            assert requested['batch'].limits['max_sequence_length'] == 32768
-            assert requested['batch'].limits['token_capacity'] == 8 * 32768
+            assert requested['global_batch'].limits['max_sequence_length'] == 32768
+            assert requested['global_batch'].limits['token_capacity'] == 8 * 32768
 """
     subprocess.run([sys.executable, "-c", script], check=True, timeout=60)

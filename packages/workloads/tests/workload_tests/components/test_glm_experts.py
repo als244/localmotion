@@ -39,7 +39,7 @@ def prepared(model, *, grad_dtype="float32"):
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw", precision={"gradient_dtype": grad_dtype}),
         memory=Memory(1, 1),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 128,
                 "max_sequence_length": 32,

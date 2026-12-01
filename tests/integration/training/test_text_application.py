@@ -23,7 +23,7 @@ def test_dp_fields_are_resolved_from_model_and_objective_before_build(family):
         model=Model(family, config={"preset": "tiny"}),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 32,
                 "max_sequence_length": 4,
@@ -89,12 +89,10 @@ def test_common_settings_prepare_multiple_models_with_the_same_scheduled_cap(fam
         defaults_from_model={"routing.weight": ("architecture", "router_aux_loss_coef")}
         if checkpoint_coefficient
         else None,
-        resolution_options=settings.resolution_options,
-        tail_save_counts=settings.tail_save_counts,
     )
-    assert len(calls) == 2
+    assert len(calls) == (2 if checkpoint_coefficient else 1)
     assert request["model"] is model and request["objective"] is objective
-    assert calls[1]["model"].name == model.name
+    assert calls[-1]["model"].name == model.name
     if family != "llama3":
         assert objective.defaults["routing.weight"] == 0.25
         expected = (

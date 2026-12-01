@@ -69,7 +69,7 @@ def test_resolve_training_with_unequal_input_shares_and_memory() -> None:
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
         parallelism=data_parallel(2),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 4096,
                 "max_sequence_length": 1024,
@@ -118,7 +118,7 @@ def test_resolve_training_rejects_unequal_shares_within_shared_partition() -> No
             objective=Objective("cross_entropy"),
             optimizer=Optimizer("adamw"),
             parallelism=parallelism,
-            batch=BatchConfig(
+            global_batch=BatchConfig(
                 limits={
                     "token_capacity": 2048,
                     "max_sequence_length": 1024,
@@ -226,7 +226,7 @@ def test_resolve_worker_memories_sizes_each_gpu_individually() -> None:
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
         parallelism=data_parallel(2),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 4096,
                 "max_sequence_length": 1024,

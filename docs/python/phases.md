@@ -27,12 +27,37 @@ each distinct binary payload.
 
 Batch limits describe the inputs Build must capture. GPU and spill budgets constrain the CPU search. Pass a different `memory=Memory(...)` to Plan to reuse the same profile for another budget.
 
-The builder defaults to `build.lm`. Profiling reads `build.lm` and saves
-`profile.lm` by default. The CPU planner defaults to `profile.lm`
+The builder defaults to `build.lm`. `service.profile_training().result()`
+uploads the local build, waits for profiling to finish, downloads `profile.lm`
+and returns its local path. The CPU planner defaults to `profile.lm`
 as input and `plans.lm` as output. Pass `report="plans.html"` to write the
-HTML report and `workers=` to set the CPU search parallelism. Client downloads
-take an explicit path. For a complete example, see
+HTML report and `workers=` to set the CPU search parallelism. For a complete example, see
 [Qwen DP8 in separate allocations](../examples/qwen-pretraining.md).
+
+### Save and recompute choices
+
+Set the search space on the CPU planning call. This example tries three
+recompute fractions with two saved-tail lengths.
+
+```python
+from localmotion import plan_training
+from localmotion_client import Memory
+
+plan_training(
+    "profile.lm", "plans.lm",
+    memory=Memory(device_gib=20, spill_gib=96),
+    recompute_fractions=[0, 0.5, 1],
+    tail_save_counts=[0, 2],
+    report="plans.html",
+)
+```
+
+With a tail of two, PressureFit saves the last two eligible forward
+invocations in each pass. The fraction applies to the remaining flexible
+groups. A fraction of zero saves all of them and one recomputes all of them.
+Small search spaces are enumerated exhaustively. The default search tries
+quarters from zero to one with a tail of zero. Build's `graph_pair_policy`
+determines which saved and recomputed implementations are available.
 
 To have LocalMotion coordinate these phases and manage training workers for you,
 use the [training client](client.md). To make a custom model available through

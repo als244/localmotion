@@ -107,6 +107,7 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
     from localmotion import PlanningInputs, build_training, plan_training
     from localmotion.planning.memory_search.algorithm import SearchOptions
     from localmotion.server import BearerTokens, Server
+    from localmotion.training.preparation.artifacts.bundle import TrainingBundle
     from localmotion.training.preparation.phases import job
     from localmotion_client import (
         BatchConfig,
@@ -132,7 +133,7 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
             "adamw",
             precision={"gradient_dtype": "float32", "opt_state_dtype": "float32"},
         ),
-        batch=BatchConfig(limits={"max_examples": 8}),
+        global_batch=BatchConfig(limits={"max_examples": 8}),
     )
     build_training(
         "build.lm", workload, build_candidates=BuildCandidates(microbatch_sizes=[4, 8])
@@ -168,7 +169,17 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
         8,
     }
     memory = Memory(2, 0.0625)
-    plan_training(memory=memory, search=SearchOptions(workers=1), report="plans.html")
+    plan_training(
+        memory=memory,
+        search=SearchOptions(workers=1),
+        recompute_fractions=[0, 0.5, 1],
+        tail_save_counts=[0, 2],
+        report="plans.html",
+    )
+    saved = TrainingBundle.load("plans.lm")
+    algorithm = saved.config.preparation.planning.search["algorithm"]["options"]
+    assert algorithm["resolution_options"] == ("0", "1/2", "1")
+    assert algorithm["tail_save_counts"] == (0, 2)
     assert Path("plans.html").stat().st_size > 0
     with Server(
         service_root=tmp_path / "execute-service", authentication=auth
@@ -182,7 +193,10 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
             try:
                 config = training.get_config()
                 assert config.memory == memory
-                assert config.preparation.planning.workers == 1
+                assert (
+                    config.preparation.planning.workers
+                    == measured.config.preparation.planning.workers
+                )
                 batch = [
                     Datum(
                         {"value": np.arange(16, dtype=np.float32) / 16},

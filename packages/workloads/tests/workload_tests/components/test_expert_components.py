@@ -85,7 +85,7 @@ def prepared(family, *, parallelism=None, grad_dtype="float32"):
             },
             weights={"balance": 0.001},
         ),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={"token_capacity": 32, "max_sequence_length": 4, "max_sequences": 8}
         ),
         memory=Memory(1, 1),
@@ -400,7 +400,7 @@ for family in ('qwen3moe', 'qwen35moe', 'olmoe'):
                 ('loss_inputs', 'loss_mask'), ('loss_inputs', 'weights'))])),
         memory=Memory(1, 1), optimizer=Optimizer('mlops/adamw@1'),
         operations={'step': ['metrics'], 'forward_backward': ['metrics']},
-        batch=BatchConfig(limits={'token_capacity': 32, 'max_sequence_length': 4,
+        global_batch=BatchConfig(limits={'token_capacity': 32, 'max_sequence_length': 4,
                                   'max_sequences': 8}),
         build_candidates=BuildCandidates(microbatch_sizes=[8, 16]),
         planning=PlanningOptions(microbatch_counts=[1]))

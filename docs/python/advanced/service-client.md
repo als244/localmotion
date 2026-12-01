@@ -40,7 +40,7 @@ preview = service.describe_training(
     model=Model("regression", initialize=Weights.random(seed=0)),
     objective=Objective("weighted_squared_error"),
     optimizer=Optimizer("adamw"),
-    batch=BatchConfig(limits={"max_examples": 8}),
+    global_batch=BatchConfig(limits={"max_examples": 8}),
     memory=Memory(4, 1),
 ).result()
 print(preview.summary())
@@ -180,6 +180,10 @@ preview = service.describe_training(
     planning=PlanningOptions(microbatch_counts=[1, 4, 8, 16]),
 ).result()
 ```
+
+Use `PlanningOptions(recompute_fractions=[0, 0.5, 1], tail_save_counts=[0, 2])`
+to vary activation saving during a combined client run. The separate CPU
+`plan_training` call takes the same two keywords. [Phase guide](../phases.md#save-and-recompute-choices)
 
 `BuildOptions` fixes a chunking or retention policy; `BuildCandidates` can compare
 several. Shape-dependent policies use complete `BuildCase` records so each policy

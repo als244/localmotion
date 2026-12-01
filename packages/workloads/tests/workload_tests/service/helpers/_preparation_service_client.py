@@ -153,7 +153,7 @@ def main():
                     "opt_state_dtype": "float32",
                 },
             ),
-            batch=BatchConfig(limits={"max_examples": 8}),
+            global_batch=BatchConfig(limits={"max_examples": 8}),
             memory=Memory(device_gib=2, spill_gib=0.0625),
             operations={
                 "step": ["metrics"],

@@ -75,7 +75,7 @@ class Settings:
                 precision={"gradient_dtype": "float32", "opt_state_dtype": "float32"},
             ),
             parallelism=parallelism(self.ranks),
-            batch=BatchConfig(
+            global_batch=BatchConfig(
                 limits={"max_examples": self.ranks * self.samples_per_rank}
             ),
             memory=Memory(self.execution_gib, self.spill_gib),

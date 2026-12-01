@@ -77,7 +77,7 @@ def prepared(family, *, lora=False, dtype="float32", include_padding=False):
             },
             weights={"balance": 0.001},
         ),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={"token_capacity": 8, "max_sequence_length": 4, "max_sequences": 4}
         ),
         memory=Memory(1, 1),
@@ -264,7 +264,7 @@ for family in ('qwen3moe', 'qwen35moe', 'olmoe'):
         model=Model('localmotion/'+family+'@1', initialize=Weights.random(seed=0)),
         objective=objective,
         operations={'forward_backward': ['metrics'], 'forward': ['logprobs']},
-        batch=BatchConfig(limits={
+        global_batch=BatchConfig(limits={
             'token_capacity': 8, 'max_sequence_length': 4, 'max_sequences': 4,
         }), memory=Memory(1, 1),
         build_candidates=BuildCandidates(microbatch_sizes=[8]),

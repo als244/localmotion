@@ -40,7 +40,7 @@ def prepare_run(service):
             "adamw",
             precision={"gradient_dtype": "float32", "opt_state_dtype": "float32"},
         ),
-        batch=BatchConfig(limits={"max_examples": 8}),
+        global_batch=BatchConfig(limits={"max_examples": 8}),
         memory=Memory(4, 1),  # Device and spill budgets in GiB per worker.
         operations={
             "step": ["metrics"],

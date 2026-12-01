@@ -23,7 +23,7 @@ training = service.create_training_client(
     model=model,
     objective=objective,
     optimizer=optimizer,
-    batch=batch_config,
+    global_batch=batch_config,
     memory=memory,
 ).result()
 ```

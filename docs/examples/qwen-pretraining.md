@@ -38,7 +38,7 @@ workload = TrainingSetup(
         "parameter_rounding": "stochastic",
     }),
     parallelism=data_parallel(8),
-    batch=BatchConfig(limits={
+    global_batch=BatchConfig(limits={
         "token_capacity": 2097152, "max_sequence_length": 4096, "max_sequences": 4096,
     }),
 )
@@ -73,14 +73,15 @@ build_training(
 ```
 
 **2. Profile on eight GPUs.** The client uploads `build.lm` to the service.
-The service measures its tasks and transfers and the client saves `profile.lm`.
+The service measures its tasks and transfers. The client automatically downloads
+`profile.lm` and returns its local path when profiling finishes.
 Run `python -m examples.pretrain.qwen30b.profile`. [Profiling script](../../examples/pretrain/qwen30b/profile.py)
 
 ```python
 from examples.pretrain.qwen30b.service import local_client
 
 with local_client() as service:
-    service.profile_training("build.lm", "profile.lm", progress=True).result()
+    profile = service.profile_training("build.lm", "profile.lm", progress=True).result()
 ```
 
 **3. Plan on CPU.** The planner uses the saved measurements to select the

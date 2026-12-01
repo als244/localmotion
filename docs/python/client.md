@@ -46,7 +46,7 @@ training = service.create_training_client(
             "master_dtype": "float32",
         },
     ),
-    batch=BatchConfig(limits={
+    global_batch=BatchConfig(limits={
         "token_capacity": 512,
         "max_sequence_length": 128,
         "max_sequences": 4,
@@ -61,7 +61,7 @@ training = service.create_training_client(
 | `model` | Built-in or extension model, config/preset, and initial weights (`Weights.random(...)` or `Model.from_pretrained(...)`). |
 | `objective` | Loss to minimize (e.g., `cross_entropy`, `moe_balance`, or `Objective.sum(...)`). |
 | `optimizer` | Update rule and precision for gradients, moments, and master weights. Supply `lr` per update. |
-| `batch` | Limits for each submitted global batch (`token_capacity`, `max_sequence_length`, `max_sequences`), including scheduled padding. |
+| `global_batch` | Limits for each submitted global batch, including scheduled padding. Packed text uses `token_capacity`, `max_sequence_length` and `max_sequences`. |
 | `memory` | Execution and spill budgets in GiB **per worker** (`Memory(4, 1)` = 4 GiB device, 1 GiB spill). |
 | `progress` | Stream preparation and worker-startup logs while waiting (silent by default). |
 

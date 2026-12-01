@@ -66,7 +66,7 @@ def prepared(family, *, lora=False, dtype="float32", tied=False):
         registry,
         model=settings(family, lora=lora, dtype=dtype, tied=tied),
         objective=Objective("cross_entropy"),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={"token_capacity": 8, "max_sequence_length": 4, "max_sequences": 4}
         ),
         memory=Memory(1, 1),

@@ -27,7 +27,7 @@ prepared = service.prepare_training(
         "master_dtype": "bfloat16", "parameter_rounding": "stochastic",
         "opt_state_rounding": "stochastic",
     }),
-    batch=BatchConfig(limits={
+    global_batch=BatchConfig(limits={
         "token_capacity": 32768, "max_sequence_length": 32768, "max_sequences": 8,
     }),
     memory=Memory(device_gib=12, spill_gib=128),

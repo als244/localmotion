@@ -110,8 +110,8 @@ def test_setup_keeps_exact_chunk_choices_global_capacity_and_checkpoint_coeffici
 def test_qwen3_full_defaults_preserve_global_update_and_existing_ownership(kind):
     settings = qwen3_settings(data="/client/data", parallelism=kind)
     request = settings.request()
-    assert request["batch"].limits["token_capacity"] == 2097152
-    assert request["batch"].limits["max_sequences"] == 512
+    assert request["global_batch"].limits["token_capacity"] == 2097152
+    assert request["global_batch"].limits["max_sequences"] == 512
     assert settings.microbatch_sizes == (1, 2, 4, 8, 16, 32)
     assert request["external_headroom_bytes"] == 768 << 20
     assert request["execution"].reject_overbudget is False
@@ -161,8 +161,8 @@ s = qwen3_settings(data=args.data, preset=args.preset, ranks=args.ranks,
                   external_headroom_mib=args.external_headroom_mib,
                   reject_overbudget=args.reject_overbudget)
 request = s.request()
-assert request['batch'].limits['max_sequences'] == 4
-assert request['batch'].limits['token_capacity'] == 4 * 4096
+assert request['global_batch'].limits['max_sequences'] == 4
+assert request['global_batch'].limits['token_capacity'] == 4 * 4096
 assert request["external_headroom_bytes"] == 0
 assert request['execution'].reject_overbudget is True
 assert request['model'].initialize.kind == 'random'

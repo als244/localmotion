@@ -42,7 +42,7 @@ creation = service.create_training_client(
             "opt_state_rounding": "stochastic",
         },
     ),
-    batch=BatchConfig(
+    global_batch=BatchConfig(
         limits={
             "token_capacity": 32768,
             "max_sequence_length": 32768,

@@ -47,7 +47,7 @@ def arguments():
         model=Model("external/image_classifier@1", initialize=Weights.random(seed=17)),
         objective=Objective("external/classification_outputs@1"),
         optimizer=Optimizer("external/operation_sgd@1"),
-        batch=BatchConfig(limits={"max_examples": 4}),
+        global_batch=BatchConfig(limits={"max_examples": 4}),
         memory=Memory(device_gib=2, spill_gib=1),
     )
 
@@ -218,7 +218,10 @@ def test_changed_sources_missing_defaults_and_contracts_fail_recheck():
 
 def test_every_requested_batch_is_retained_and_multiworker_placement_is_explicit():
     args = arguments()
-    args["batch"] = [BatchConfig(limits={"max_examples": 3}), args["batch"]]
+    args["global_batch"] = [
+        BatchConfig(limits={"max_examples": 3}),
+        args["global_batch"],
+    ]
     prepared = resolve_training(installed(), **args)
     assert [b.limits["max_examples"] for b in prepared.config.batches] == [3, 4]
     assert [
@@ -251,7 +254,9 @@ def test_every_requested_batch_is_retained_and_multiworker_placement_is_explicit
             installed(),
             **{
                 **arguments(),
-                "batch": BatchConfig(limits={"max_examples": 4}, typical={"typo": 1}),
+                "global_batch": BatchConfig(
+                    limits={"max_examples": 4}, typical={"typo": 1}
+                ),
             },
         )
 

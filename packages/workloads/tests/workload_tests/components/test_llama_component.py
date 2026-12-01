@@ -101,7 +101,7 @@ def prepared(
         registry,
         model=settings(capacity=length, lora=lora),
         objective=Objective("localmotion/cross_entropy@1"),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": cap,
                 "max_sequence_length": length,

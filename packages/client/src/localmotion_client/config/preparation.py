@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any, Self
 
 from .._records import Record, Value, integer, mapping, number, plain, record, text
@@ -314,11 +315,19 @@ class PlanningOptions(Record):
         Threads the search uses, at least zero. Zero uses every available
         logical CPU and one searches serially. It changes how long planning
         takes, not its result. The engine default is zero.
+    recompute_fractions : sequence of numbers or str, optional
+        Fractions of flexible groups that PressureFit may recompute. Supply
+        numbers between zero and one or exact fractions such as ``"1/3"``.
+    tail_save_counts : sequence of int, optional
+        Numbers of final eligible forward invocations to save in each pass.
+        Each count is tried with each recompute fraction on the remaining groups.
     """
 
     microbatch_counts: Sequence[int] | None = None
     search: Mapping[str, Value] | None = None
     workers: int | None = None
+    recompute_fractions: Sequence[float | str] | None = None
+    tail_save_counts: Sequence[int] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -332,6 +341,37 @@ class PlanningOptions(Record):
             object.__setattr__(self, "search", mapping(self.search, "search"))
         if self.workers is not None:
             integer(self.workers, "workers")
+        if self.recompute_fractions is not None:
+            values = self.recompute_fractions
+            if not isinstance(values, (list, tuple)) or not values:
+                raise ValueError("recompute_fractions must be a nonempty sequence")
+            try:
+                fractions = sorted({Fraction(str(value)) for value in values})
+            except (ValueError, ZeroDivisionError) as error:
+                raise ValueError("invalid recompute fraction") from error
+            if fractions[0] < 0 or fractions[-1] > 1:
+                raise ValueError("recompute fractions must be between zero and one")
+            object.__setattr__(
+                self, "recompute_fractions", tuple(str(value) for value in fractions)
+            )
+        if self.tail_save_counts is not None:
+            counts = self.tail_save_counts
+            if not isinstance(counts, (list, tuple)) or not counts:
+                raise ValueError("tail_save_counts must be a nonempty sequence")
+            object.__setattr__(
+                self,
+                "tail_save_counts",
+                tuple(sorted({integer(value, "tail_save_counts") for value in counts})),
+            )
+
+    def to_dict(self) -> dict[str, Any]:
+        # Resolved settings store the options in the algorithm's plan key.
+        # Keep existing workload and artifact identities when no override was given.
+        values = super().to_dict()
+        for name in ("recompute_fractions", "tail_save_counts"):
+            if values[name] is None:
+                del values[name]
+        return values
 
 
 @dataclass(frozen=True)

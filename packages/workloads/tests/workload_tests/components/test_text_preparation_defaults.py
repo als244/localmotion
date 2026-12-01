@@ -58,7 +58,7 @@ def test_resolved_default_compares_full_steps_and_every_depth_breadth_ordering()
         model=settings(capacity=8192),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 131072,
                 "max_sequence_length": 8192,
@@ -103,7 +103,7 @@ def test_sequence_capacity_is_per_microbatch_and_kernel_bound_is_per_sequence(
         model=settings(capacity=131072),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 2097152,
                 "max_sequence_length": 4096,
@@ -140,7 +140,7 @@ def test_distinct_sequence_bounds_do_not_reuse_the_same_capture():
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
         memory=Memory(1, 1),
-        batch=[
+        global_batch=[
             batch,
             replace(batch, limits={**batch.limits, "max_sequence_length": 8}),
         ],

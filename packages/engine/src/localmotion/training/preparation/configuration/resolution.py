@@ -41,6 +41,28 @@ def _search(values: Mapping[str, Any] | None) -> dict[str, Any]:
     return result
 
 
+def planning_search_options(
+    search: SearchOptions, options: PlanningOptions
+) -> SearchOptions:
+    """Apply the requested save/recompute choices to the existing search."""
+    if options.recompute_fractions is None and options.tail_save_counts is None:
+        return search
+    from localmotion.planning.memory_search.algorithms.pressurefit import (
+        PressureFit,
+        PressureFitOptions,
+    )
+
+    algorithm = search.resolved_algorithm
+    if not isinstance(algorithm, PressureFit):
+        raise ValueError("recompute_fractions and tail_save_counts require PressureFit")
+    record = algorithm.options.to_dict()
+    if options.recompute_fractions is not None:
+        record["resolution_options"] = options.recompute_fractions
+    if options.tail_save_counts is not None:
+        record["tail_save_counts"] = options.tail_save_counts
+    return replace(search, algorithm=PressureFit(PressureFitOptions.from_dict(record)))
+
+
 def resolve_preparation(
     installed: ResolvedPreparationComponent,
     context: PreparationContext,
@@ -182,6 +204,25 @@ def resolve_preparation(
         )
         planning[name] = _search(value) if name == "search" else value
         origins[f"planning.{name}"] = origin
+    # A complete explicit search supersedes the preset's search controls.
+    overrides = {}
+    for name in ("recompute_fractions", "tail_save_counts"):
+        value = getattr(supplied.planning, name)
+        if value is not None:
+            overrides[name] = value
+            origins["planning.search"] = "explicit"
+        elif (
+            supplied.planning.search is None
+            and getattr(preset.planning, name) is not None
+        ):
+            overrides[name] = getattr(preset.planning, name)
+            if origins["planning.search"] == "engine_default":
+                origins["planning.search"] = "preset"
+    if overrides:
+        planning["search"] = planning_search_options(
+            SearchOptions.from_dict(planning["search"], "planning.search"),
+            PlanningOptions(**overrides),
+        ).to_dict()
     profiling, origin = (
         (supplied.profiling, "explicit")
         if supplied.profiling is not None

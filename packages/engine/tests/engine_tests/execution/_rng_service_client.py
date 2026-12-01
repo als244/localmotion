@@ -309,7 +309,7 @@ def qualify(client, config, initial, memory):
                 model=replace(config.model, initialize=None),
                 objective=config.objective,
                 optimizer=config.optimizer,
-                batch=config.batches,
+                global_batch=config.batches,
                 memory=config.memory,
                 parallelism=config.parallelism,
                 execution=replace(config.execution, seed=999),

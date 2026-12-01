@@ -36,7 +36,7 @@ class TrainingSetup(Record):
         Model, configuration and optional initialization.
     objective : Objective
         Loss to optimize.
-    batch : BatchConfig or sequence of BatchConfig
+    global_batch : BatchConfig or sequence of BatchConfig
         Global batch limits. Supply a sequence to prepare multiple shapes.
     memory : Memory, optional
         Default device and spill budgets for a combined service run. With
@@ -56,7 +56,7 @@ class TrainingSetup(Record):
 
     model: Model
     objective: Objective
-    batch: BatchConfig | Sequence[BatchConfig]
+    global_batch: BatchConfig | Sequence[BatchConfig]
     memory: Memory = _AUTOMATIC_MEMORY
     optimizer: Optimizer | None = None
     parallelism: Parallelism | None = None
@@ -82,6 +82,10 @@ class TrainingSetup(Record):
         if not isinstance(value, Mapping):
             raise TypeError("TrainingSetup requires an object")
         value = dict(value)
+        if "batch" in value:
+            if "global_batch" in value:
+                raise ValueError("duplicate global batch fields")
+            value["global_batch"] = value.pop("batch")
         if "prepare" in value:
             # The original wire format nested phase options with workload fields.
             saved = value.pop("prepare")
@@ -125,15 +129,15 @@ class TrainingSetup(Record):
             value = getattr(self, name)
             if value is not None or name in ("model", "objective", "memory"):
                 object.__setattr__(self, name, record(cls, value, name))
-        batch = self.batch
+        batch = self.global_batch
         batches: tuple[BatchConfig, ...]
         if isinstance(batch, (BatchConfig, Mapping)):
-            batches = (record(BatchConfig, batch, "batch"),)
+            batches = (record(BatchConfig, batch, "global_batch"),)
         elif isinstance(batch, (tuple, list)) and 1 <= len(batch) <= 4096:
-            batches = tuple(record(BatchConfig, item, "batch") for item in batch)
+            batches = tuple(record(BatchConfig, item, "global_batch") for item in batch)
         else:
-            raise ValueError("batch requires one or at most 4096 batch options")
-        object.__setattr__(self, "batch", batches)
+            raise ValueError("global_batch requires one or at most 4096 batch options")
+        object.__setattr__(self, "global_batch", batches)
         if self.parallelism is not None and not isinstance(
             self.parallelism, Parallelism
         ):
@@ -197,6 +201,7 @@ class TrainingRequest(TrainingSetup):
 
     def to_dict(self) -> dict[str, Any]:
         value = super().to_dict()
+        value["batch"] = value.pop("global_batch")
         value["prepare"] = value.pop("phase_options")
         return value
 

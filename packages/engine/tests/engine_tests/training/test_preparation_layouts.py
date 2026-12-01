@@ -44,7 +44,7 @@ def test_complete_layout_family_uses_no_models_or_arrays_and_keeps_all_capabilit
         registry,
         **{
             **arguments(),
-            "batch": [
+            "global_batch": [
                 BatchConfig(limits={"max_examples": 3}),
                 BatchConfig(limits={"max_examples": 4}),
             ],
@@ -143,7 +143,7 @@ def test_uncovered_batch_keeps_actual_candidates_and_empty_family_still_fails():
         registry,
         **{
             **arguments(),
-            "batch": [BatchConfig(limits={"max_examples": n}) for n in (1, 4)],
+            "global_batch": [BatchConfig(limits={"max_examples": n}) for n in (1, 4)],
             "execution": Execution(max_staging_bytes=2 << 20),
         },
     )
@@ -163,7 +163,7 @@ def test_uncovered_batch_keeps_actual_candidates_and_empty_family_still_fails():
                 registry,
                 **{
                     **arguments(),
-                    "batch": list(setup.config.batches),
+                    "global_batch": list(setup.config.batches),
                     "execution": setup.config.execution,
                 },
             )

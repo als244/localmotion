@@ -91,7 +91,7 @@ class Settings:
                     "master_dtype": "float32",
                 },
             ),
-            batch=BatchConfig(
+            global_batch=BatchConfig(
                 limits={
                     "token_capacity": capacity,
                     "max_sequence_length": self.sequence_length,

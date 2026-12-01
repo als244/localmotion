@@ -22,7 +22,7 @@ def test_optimizer_gradient_precision_reaches_model_build_and_provider(family, d
         optimizer=Optimizer(
             "adamw", precision={} if dtype is None else {"gradient_dtype": dtype}
         ),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={"token_capacity": 16, "max_sequence_length": 8, "max_sequences": 8}
         ),
         memory=Memory(1, 1),

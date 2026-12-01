@@ -231,7 +231,7 @@ def test_missing_patterns_and_patterns_exceeding_logical_limits_fail_before_buil
         registry,
         **{
             **arguments(),
-            "batch": BatchConfig(limits={"max_examples": 1}),
+            "global_batch": BatchConfig(limits={"max_examples": 1}),
             "build_candidates": BuildCandidates(microbatch_sizes=[4]),
             "planning": PlanningOptions(microbatch_counts=[1]),
         },

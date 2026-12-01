@@ -29,15 +29,15 @@ def test_setup_owns_nested_choices_without_resolving_or_inventing_defaults():
     assert value.execution is value.optimizer is None
     assert decode(encode(value)) == value
     assert TrainingSetup.from_dict(value.to_dict()) == value
-    one = replace(value, batch=value.batch[0])
+    one = replace(value, global_batch=value.global_batch[0])
     assert one == value
 
 
 @pytest.mark.parametrize(
     "changes",
     [
-        {"batch": []},
-        {"batch": "file.json"},
+        {"global_batch": []},
+        {"global_batch": "file.json"},
         {"model": None},
         {"operations": {"forward": "prediction"}},
         {"operations": {"forward": []}},
@@ -103,7 +103,9 @@ def test_phase_keywords_preserve_saved_requests_and_stay_outside_the_workload():
     assert request.phase_options.candidates == choices
     assert decode(encode(request)) == request
     legacy = {**workload.to_dict(), "prepare": {"candidates": choices.to_dict()}}
+    legacy["batch"] = legacy.pop("global_batch")
     assert TrainingSetup.from_dict(legacy) == request
+    assert TrainingSetup.from_dict(workload.to_dict()) == workload
     with pytest.raises(TypeError, match="prepare"):
         ServiceClient._setup(
             None,
@@ -111,7 +113,7 @@ def test_phase_keywords_preserve_saved_requests_and_stay_outside_the_workload():
                 **dict(
                     model=workload.model,
                     objective=workload.objective,
-                    batch=workload.batch,
+                    global_batch=workload.global_batch,
                 ),
                 "prepare": {"candidates": {}},
             },

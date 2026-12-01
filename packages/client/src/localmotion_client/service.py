@@ -334,7 +334,7 @@ class ServiceClient:
                 The installed model, its configuration and initial weights.
             objective : `Objective`
                 What training minimizes.
-            batch : `BatchConfig` or sequence of `BatchConfig`
+            global_batch : `BatchConfig` or sequence of `BatchConfig`
                 Limits of one submitted batch; a sequence prepares each.
             memory : `Memory`
                 Device and spill budgets of each worker.

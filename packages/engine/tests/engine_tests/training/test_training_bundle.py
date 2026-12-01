@@ -162,7 +162,7 @@ def test_bundle_reconstructs_shared_names_and_rejects_rank_local_renaming(monkey
 def test_bundle_keeps_every_explicit_batch_option(monkeypatch):
     bundle, _ = make_bundle(
         monkeypatch,
-        batch=[BatchConfig(limits={"max_examples": n}) for n in (3, 4)],
+        global_batch=[BatchConfig(limits={"max_examples": n}) for n in (3, 4)],
         build_candidates=BuildCandidates(microbatch_sizes=[2, 3, 4]),
         planning=PlanningOptions(microbatch_counts=[1]),
     )

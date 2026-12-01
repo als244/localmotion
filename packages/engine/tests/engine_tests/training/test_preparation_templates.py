@@ -155,7 +155,7 @@ def test_same_geometry_with_distinct_timing_scenarios_keeps_distinct_templates()
                 registry,
                 **{
                     **arguments(),
-                    "batch": [
+                    "global_batch": [
                         BatchConfig(limits={"max_examples": 4}, typical={"pattern": n})
                         for n in (1, 2)
                     ],

@@ -62,7 +62,7 @@ def test_training_setup_rejects_physical_resources_inside_workers() -> None:
         TrainingSetup(
             model=Model("regression"),
             objective=Objective("weighted_squared_error"),
-            batch=BatchConfig(limits={"records": 8}),
+            global_batch=BatchConfig(limits={"records": 8}),
             memory=Memory(4, 8),
             workers=[WorkerSettings(resources=Resources(node="chicago"))],
         )
@@ -100,7 +100,7 @@ def test_description_and_creation_carry_worker_resources_roundtrip() -> None:
     setup = TrainingSetup(
         model=Model("regression"),
         objective=Objective("weighted_squared_error"),
-        batch=BatchConfig(limits={"records": 8}),
+        global_batch=BatchConfig(limits={"records": 8}),
         memory=Memory(4, 8),
         workers=[WorkerSettings(input_share=3), WorkerSettings(input_share=1)],
     )

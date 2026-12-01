@@ -46,7 +46,7 @@ training = service.create_training_client(
     model=model,
     objective=Objective("cross_entropy"),
     optimizer=optimizer,
-    batch=BatchConfig(limits={
+    global_batch=BatchConfig(limits={
         "token_capacity": 65536, "max_sequence_length": 8192, "max_sequences": 64,
     }),
     memory=Memory(device_gib=24, spill_gib=128),

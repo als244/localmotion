@@ -256,7 +256,7 @@ def training_settings(options):
                 "master_dtype": "float32",
             },
         ),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits=options.get(
                 "batch_limits",
                 {"token_capacity": 8, "max_sequence_length": 4, "max_sequences": 4},

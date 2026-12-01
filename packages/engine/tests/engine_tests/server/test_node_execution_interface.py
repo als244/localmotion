@@ -129,7 +129,7 @@ def _dp2_setup() -> TrainingSetup:
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
         parallelism=data_parallel(2),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 4096,
                 "max_sequence_length": 1024,

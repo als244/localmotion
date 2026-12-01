@@ -218,7 +218,7 @@ def qualify(client, initial, dtype, memory, master_dtype=None, *, plan_first=Fal
                 "master_dtype": master_dtype,
             },
         ),
-        batch=BatchConfig(limits={"max_examples": 8}),
+        global_batch=BatchConfig(limits={"max_examples": 8}),
         memory=Memory(device_gib=2, spill_gib=0.0625),
         operations={
             "step": ["metrics"],

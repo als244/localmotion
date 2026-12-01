@@ -11,6 +11,4 @@ def resolve(service, settings):
         defaults_from_model={"balance.weight": ("architecture", "router_aux_loss_coef")}
         if settings.balance_weight is None
         else None,
-        resolution_options=settings.resolution_options,
-        tail_save_counts=settings.tail_save_counts,
     )

@@ -59,7 +59,7 @@ def test_public_glm_hopper_allocation_coverage(family, implementation):
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
         memory=Memory(1, 1),
-        batch=BatchConfig(
+        global_batch=BatchConfig(
             limits={
                 "token_capacity": 256,
                 "max_sequence_length": 32,

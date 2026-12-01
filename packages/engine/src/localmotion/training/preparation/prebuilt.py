@@ -67,7 +67,7 @@ def build_training(
         Installed workload distributions, as on the profiling service.
     **setup
         Supply the fields of `TrainingSetup` directly to describe a workload
-        by keyword. The required fields are ``model``, ``objective`` and ``batch``.
+        by keyword. Supply ``model``, ``objective`` and ``global_batch``.
 
     Returns
     -------

@@ -76,7 +76,7 @@ def qualify_conversion(client, config, memory, oracle, checkpoint, saved):
             model=replace(config.model, initialize=None),
             objective=config.objective,
             optimizer=config.optimizer,
-            batch=config.batches,
+            global_batch=config.batches,
             memory=config.memory,
             parallelism=config.parallelism,
             execution=config.execution,

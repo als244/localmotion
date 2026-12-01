@@ -94,7 +94,7 @@ with TemporaryDirectory() as path:
         model=Model('external/image_classifier@1', initialize=Weights.random(seed=17)),
         objective=Objective('external/classification_outputs@1'),
         optimizer=Optimizer('external/operation_sgd@1'),
-        batch=BatchConfig(limits={'max_examples': 4}),
+        global_batch=BatchConfig(limits={'max_examples': 4}),
         memory=Memory(device_gib=2, spill_gib=1))
     prepared = prepare_initialization(setup)[0]
     assert prepared.signature()['weights'] == setup.config.model.initialize.to_dict()

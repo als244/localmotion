@@ -113,7 +113,7 @@ def dp_settings():
         parallelism=Parallelism.dp(
             num_replicas=8, inputs=InputPlacement.independent(8)
         ),
-        batch=BatchConfig(limits={"max_examples": 16}),
+        global_batch=BatchConfig(limits={"max_examples": 16}),
         operations={"step": ["metrics"]},
         build_candidates=BuildCandidates(microbatch_sizes=[1]),
     )

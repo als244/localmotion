@@ -40,7 +40,7 @@ workload = TrainingSetup(
         "parameter_rounding": "stochastic",
     }),
     parallelism=data_parallel(8),
-    batch=BatchConfig(limits={
+    global_batch=BatchConfig(limits={
         "token_capacity": 2097152, "max_sequence_length": 4096, "max_sequences": 4096,
     }),
 )
@@ -53,13 +53,13 @@ build_training(
 
 ### 2. Profile
 
-Measure the candidates in `build.lm` on the target GPUs. The service reads the workload from the build and measures task runtimes, memory and communication. The client saves the results and finalized programs in `profile.lm`. [Profiling script](examples/pretrain/qwen30b/profile.py)
+The client uploads `build.lm` to the service, which measures task runtimes, memory and communication on the target GPUs. The client downloads `profile.lm` automatically. The returned path is on the machine running this script. [Profiling script](examples/pretrain/qwen30b/profile.py)
 
 ```python
 from localmotion_client import ServiceClient
 
 with ServiceClient("http://127.0.0.1:8000") as service:
-    service.profile_training("build.lm", "profile.lm").result()
+    profile = service.profile_training("build.lm", "profile.lm").result()
 ```
 
 ### 3. Plan

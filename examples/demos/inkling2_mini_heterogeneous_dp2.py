@@ -87,7 +87,7 @@ def main():
                 optimizer="replicated",
                 inputs=InputPlacement.independent(2),
             ),
-            batch=BatchConfig(
+            global_batch=BatchConfig(
                 limits={
                     "token_capacity": 131072,
                     "max_sequence_length": 8192,

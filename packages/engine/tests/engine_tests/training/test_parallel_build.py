@@ -46,7 +46,7 @@ def test_serial_and_parallel_ranks_use_the_same_build_collectives(
         parallelism=Parallelism.dp(
             num_replicas=2, inputs=InputPlacement.independent(2)
         ),
-        batch=BatchConfig(limits={"max_examples": 16}),
+        global_batch=BatchConfig(limits={"max_examples": 16}),
         operations={"step": ["metrics"]},
         build_candidates=BuildCandidates(microbatch_sizes=[1, 2, 4]),
     )
@@ -163,7 +163,7 @@ def test_persistent_template_program_cache_skips_capture_and_recovers_corruption
         model=Model("regression"),
         objective=Objective("weighted_squared_error"),
         optimizer=Optimizer("adamw"),
-        batch=BatchConfig(limits={"max_examples": 8}),
+        global_batch=BatchConfig(limits={"max_examples": 8}),
         memory=Memory(device_gib=1, spill_gib=1),
     )
     inventory = capture_inventory(prepare_layouts(resolved))
