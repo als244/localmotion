@@ -7,14 +7,65 @@ import torch
 from torch._subclasses.fake_tensor import FakeTensorMode
 
 from localmotion import Parallelism
-from localmotion.build.gradient_ops import GradientOperations, _padding
+from localmotion.build.gradient_ops import (
+    GradientOperations,
+    _padding,
+    capture_gradient_operations,
+)
 from localmotion.build.lowering.objects import ObjectCatalog
 from localmotion.build.lowering.training.gradients import gradient_templates
 from localmotion.build.lowering.training.records import GradientBinding, TrainingObjects
 from localmotion.build.parallelism import model_parallelism
+from localmotion.build.training_capture import capture_training_model
 from localmotion.ir import ObjectRole, Persistence
 from localmotion.parallelism.reductions import gradient_reduction
 from localmotion.pytorch.operators.materialize import PAD_STORAGE
+from localmotion.pytorch.representations import is_wrapper
+
+
+def test_reduced_gradient_uses_plain_fp32_storage_for_a_bf16_compute_weight():
+    from mlops.expert_parallel.parameters import BF16ComputeWeight
+
+    model = torch.nn.Module()
+    model.weight = torch.nn.Parameter(
+        BF16ComputeWeight(torch.empty(2, 4, dtype=torch.bfloat16, device="meta"))
+    )
+    _, ownership = model_parallelism(
+        model,
+        Parallelism.dp(
+            ranks_per_replica=2,
+            weights="replicated",
+            gradients="replicated",
+            optimizer="replicated",
+        ),
+    )
+    training = capture_training_model(
+        model,
+        lambda mod, x: (mod.weight.to(x.dtype) * x).float().sum(),
+        (torch.empty(2, 4, dtype=torch.bfloat16),),
+        {},
+        num_examples=1,
+        example_calls=None,
+        fuse_narrow_gradient_accumulation=False,
+        partition="whole",
+        graph_pair_policy=None,
+        gradient_dtype=torch.float32,
+        device_index=0,
+    )
+    padding = capture_gradient_operations(
+        model,
+        training,
+        ownership,
+        torch.float32,
+        destination="optimizer",
+    )["weight"].padding
+    assert padding is not None
+    (sample,) = padding.example_arguments
+    assert sample.dtype == torch.float32 and not is_wrapper(sample)
+    gradient = torch.linspace(0.001, 0.008, 8).reshape(2, 4)
+    (result,) = padding.graph_module(gradient)
+    torch.testing.assert_close(result, gradient.flatten(), atol=0, rtol=0)
+    assert result.data_ptr() != gradient.data_ptr()
 
 
 @pytest.mark.parametrize(

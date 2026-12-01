@@ -72,7 +72,9 @@ def capture_gradient_operations(
                     f"no gradient transfer performs the reduction {operations}"
                 )
             dtype = gradient_dtype or value.dtype
-            gradient = torch.empty_like(value, dtype=dtype)
+            # Reductions operate on ordinary gradients. A parameter subclass's
+            # empty_like can recreate its lower-precision weight storage.
+            gradient = torch.empty(value.shape, dtype=dtype, device=value.device)
             padding = (
                 _padding(
                     gradient,
