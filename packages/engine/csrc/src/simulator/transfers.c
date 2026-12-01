@@ -687,6 +687,18 @@ int localmotion_complete_transfer(
         : &work->active_evict[device];
     uint32_t index = (uint32_t)*active;
     LocalMotionTransferState *transfer = &work->transfers[index];
+    if (work->phase_trace != NULL && transfer->phase_index < transfer->phase_end) {
+        LocalMotionPhaseTrace *trace = work->phase_trace;
+        if (trace->count >= trace->capacity) {
+            result->status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
+            return 0;
+        }
+        uint32_t begin = program->alias_transfer_offsets[transfer->alias * 2U + direction];
+        trace->intervals[trace->count++] = (LocalMotionPhaseInterval){
+            .action = index, .phase = transfer->phase_index - begin,
+            .start_ns = transfer->payload_start_ns, .end_ns = work->now_ns,
+        };
+    }
     if (localmotion_advance_transfer_phase(program, work, transfer)) {
         return 1;
     }

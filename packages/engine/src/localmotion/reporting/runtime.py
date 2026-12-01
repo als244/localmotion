@@ -32,7 +32,7 @@ def runtime_html(
         ):
             append(part.replace("<", "\\u003c"))
 
-    prefix, suffix = html_parts("Runtime trace and saved Plan")
+    prefix, suffix = html_parts("Runtime trace")
     append(prefix)
     append('{"kind":"runtime_trace","rows":')
     write_json([{"kind": "invocation", "values": invocation}])
@@ -60,6 +60,7 @@ def runtime_html(
                     ),
                     diagnostics=evidence,
                     tokens_per_step=tokens,
+                    rank=invocation["rank"],
                 ),
             }
         )

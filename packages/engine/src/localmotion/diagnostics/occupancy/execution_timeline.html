@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · LocalMotion</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f5f7f8; --ink: #18292e; --muted: #52646a; --line: #d6dfe2; --panel: #fff; --accent: #12635e; --wash: #edf4f3;  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #131c20; --ink: #e8f0f1; --muted: #aabbbf; --line: #39494e; --panel: #1d292d; --accent: #95d5ca; --wash: #263c3d;  }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 Inter, system-ui, sans-serif; }
+  main { max-width: 1560px; margin: auto; padding: clamp(12px, 2vw, 32px); }
+  h1 { font-size: clamp(23px, 3vw, 32px); letter-spacing: -.035em; line-height: 1.15; margin: 0 0 16px; }
+  h2, h3 { margin: 0; font-size: 16px; letter-spacing: -.015em; }
+  .sub { color: var(--muted); margin: 4px 0 10px; overflow-wrap: anywhere; }
+  .sub:empty, .pickers:empty { display: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin-bottom: 12px; min-width: 0; }
+  .head, .pickers, .controls { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+  .head { margin-bottom: 8px; }
+  .head .meta, .meta { color: var(--muted); font-size: 12px; }
+  .controls { margin-left: auto; gap: 6px; font-variant-numeric: tabular-nums; }
+  .controls output { min-width: 4ch; text-align: center; font-size: 12px; }
+  .pickers label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; max-width: 100%; }
+  .pickers select { min-width: 0; }
+  .pickers label > span { font-size: 12px; color: var(--muted); }
+  .case-name { margin-top: 5px; overflow-wrap: anywhere; }
+  button, select { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; font: inherit; max-width: 100%; }
+  button, select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); } .scroll { overflow-x: auto; } details { margin: 8px 0; }
+  details > summary { color: var(--accent); font-weight: 550; }
+  .build-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 8px 0 16px; gap: 10px 20px; }
+  .build-facts dt { font-size: 12px; color: var(--muted); }
+  .build-facts dd { margin: 3px 0; font-weight: 600; }
+  .rate-tables { display: flex; flex-wrap: wrap; gap: 12px 32px; }
+  .rate-tables table { width: auto; }
+  .rate-tables caption, .accounting h3 { text-align: left; font: 600 14px system-ui, sans-serif; margin: 6px 0; }
+  .rate-tables th:first-child, .rate-tables td:first-child { padding-left: 0; }
+  .accounting .chart { margin-top: 12px; }
+  summary { cursor: pointer; } pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  canvas { display: block; width: 100%; touch-action: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 6px 4px 4px; }
+  .legend-line { flex-basis: 100%; display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 14px; }
+  .legend-line strong { width: 100px; color: var(--muted); font: 550 12px system-ui, sans-serif; }
+  .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+  .legend .rule::before { width: 14px; height: 0; border-top: 2px dashed var(--c); border-radius: 0; vertical-align: 3px; background: none; }
+  .legend .head { color: var(--muted); }
+  .legend .head::before { display: none; }
+  .legend .gap { flex-basis: 100%; height: 0; }
+  .legend .gap::before { display: none; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 8px; margin: 0; }
+  @media (min-width: 1150px) { .cards { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+  .card { border: 1px solid var(--line); border-radius: 5px; padding: 7px 10px; }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+  table { width: 100%; border-collapse: collapse; font: 12px ui-monospace, Menlo, monospace; }
+  th, td { padding: 5px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  .tabs { display: flex; gap: 6px; margin: 0 0 12px; }
+  .tabs button { padding: 5px 16px; font-weight: 600; }
+  .tabs button[aria-pressed="true"] { background: var(--wash); border-color: var(--accent); color: var(--accent); }
+  .note { color: var(--muted); margin: 4px 0 10px; }
+  .stage h3 { font-size: 15px; margin: 0 0 2px; }
+  .stage .where { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; margin-bottom: 8px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 10px; margin-bottom: 8px; }
+  .option { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 4px; background: var(--bg); opacity: 0.72; }
+  .option.chosen { border: 2px solid var(--c); opacity: 1; }
+  .option h4 { font-size: 14px; margin: 0 0 4px; display: flex; gap: 8px; align-items: baseline; }
+  .option h4::before { content: ""; width: 11px; height: 11px; border-radius: 2px; background: var(--c); align-self: center; }
+  .tag { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); font-weight: 400; }
+  .option.chosen .tag { color: var(--ink); font-weight: 600; }
+  .option td, .option th { white-space: nowrap; }
+  .option tr.sum td { border-bottom: none; font-weight: 600; }
+  .option .kept { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; padding: 2px 10px 6px; }
+  .map table { width: auto; }
+  .map td, .map th { text-align: center; padding: 3px 8px; }
+  .map td:first-child, .map th:first-child, .map td:nth-child(2), .map th:nth-child(2), .map td:last-child, .map th:last-child { text-align: left; }
+  .map a { display: inline-block; width: 26px; height: 14px; border-radius: 3px; background: var(--c); vertical-align: middle; }
+  .map .none { display: inline-block; width: 26px; color: var(--muted); }
+  #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 6px 8px; border-radius: 6px; font: 12px/1.35 ui-monospace, Menlo, monospace; white-space: pre-line; overflow-wrap: anywhere; display: none; z-index: 5; max-width: min(300px, 90vw); box-shadow: 0 4px 16px #0002; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>__TITLE__</h1></header>
+<div id="cases"></div>
+<div id="prepared"></div>
+<div class="sub" id="plan"></div>
+<div class="sub" id="sub"></div>
+<div id="tabs"></div>
+<div id="panels"></div>
+<div id="tasks" hidden></div>
+</main>
+<div id="tip" role="tooltip"></div>
+<script id="data" type="application/json">__TIMELINE_DATA__</script>
+<script>
+(function () {
+  __TIMELINE_NAVIGATION__
+  // Two families told apart by tone: objects (pools, and transfer bars) in
+  // light and mid blues, purples, pinks, teals and greens; task phases
+  // (compute bars) dark -- navy, maroon and grey for the step's own work,
+  // green, blue and purple for a distributed step's gradient padding,
+  // gradient communication and weight communication -- with the
+  // regenerating part in yellow.
+  const PALETTE = {
+    "weights": "#5c6bc0", "optimizer state": "#b39ddb", "model gradients": "#ec407a", "tangents": "#f8bbd0",
+    "saved activations": "#26a69a", "recomputed activations": "#80cbc4", "inputs": "#9ccc65", "buffers": "#dce775",
+    "control": "#90a4ae", "outputs": "#ffa726", "other": "#8a989f", "task workspace": "#fff59d", "unattributed": "#bdbdbd",
+    "forward": "#0a3165", "backward": "#69001e", "optimizer": "#616161", "recompute": "#ffd600",
+    "gradient_local": "#005f00", "gradient_communication": "#0000d2", "weight_communication": "#780096",
+    "parameter": "#5c6bc0", "optimizer_state": "#b39ddb", "gradient": "#ec407a", "activation": "#26a69a",
+    "input": "#9ccc65", "buffer": "#dce775", "output": "#ffa726",
+    "host to device copy": "#228be6", "device to host copy": "#00a2a8",
+    "all-gather": "#7950f2", "reduce-scatter": "#e8590c", "all-reduce": "#d6336c",
+    "copy / dispatch / wait (unsplit)": "#adb5bd", "dispatch / wait / other work": "#74808b",
+  };
+  const FALLBACK = ["#f06292", "#ba68c8", "#4dd0e1", "#aed581", "#ffb74d", "#a1887f"];
+  let fallbackIndex = 0;
+  const color = (name) => PALETTE[name] || (PALETTE[name] = FALLBACK[fallbackIndex++ % FALLBACK.length]);
+  const fmtGiB = (v) => v >= 100 ? v.toFixed(0) + " GiB" : v >= 10 ? v.toFixed(1) + " GiB" : v.toFixed(2) + " GiB";
+  const fmtBytes = (b) => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(2) + " GiB" : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + " MiB" : b >= 1024 ? (b / 1024).toFixed(0) + " KiB" : b + " B";
+  const human = value => {
+    const text = String(value).replaceAll("_", " ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+  const fmtS = (s) => s >= 10 ? s.toFixed(2) + " s" : s.toFixed(3) + " s";
+
+  function fmtRate(low, high = low) {
+    if (!Number.isFinite(low) || !Number.isFinite(high)) return "—";
+    const [scale, unit] = high >= 1e9 ? [1e9, "GB/s"] : high >= 1e6 ? [1e6, "MB/s"]
+      : high >= 1e3 ? [1e3, "kB/s"] : [1, "B/s"];
+    const format = value => (value / scale).toLocaleString(undefined, {maximumFractionDigits: 2});
+    const first = format(low), last = format(high);
+    return (first === last ? first : first + "–" + last) + " " + unit;
+  }
+  function bandwidth(bytes, seconds, aggregate = false) {
+    if (!Number.isFinite(bytes) || bytes < 0 || !(seconds > 0)) return null;
+    const label = DATA.view === "traced" ? (aggregate ? "Effective" : "Achieved") : "Estimated";
+    return label + " " + fmtRate(bytes / seconds);
+  }
+  function collectivePayload(event) {
+    if (Number.isFinite(event.payload_bytes)) return event.payload_bytes;
+    const sizes = [event.input_bytes, event.output_bytes].filter(Number.isFinite);
+    return sizes.length ? Math.max(...sizes) : null;
+  }
+  const fmtDuration = (s) => s < 0.001 ? (s * 1e6).toFixed(2) + " µs" : (s * 1e3).toFixed(3) + " ms";
+  function collectiveInfo(event, seconds) {
+    const name = human((event.label || event.operation || "collective").replaceAll("_", "-"));
+    const ranks = entry => {
+      const count = entry.group_size ?? entry.group_ranks?.length;
+      return count == null ? null : count.toLocaleString() + (count === 1 ? " rank" : " ranks");
+    };
+    const sizes = entry => "Input " + (entry.input_bytes == null ? "—" : fmtBytes(entry.input_bytes))
+      + " → Output " + (entry.output_bytes == null ? "—" : fmtBytes(entry.output_bytes));
+    const timing = [fmtDuration(seconds), bandwidth(collectivePayload(event), seconds, true)].filter(Boolean).join(" · ");
+    if (event.components?.length) {
+      return [name, ...event.components.map(c =>
+        [human(c.label), ranks(c), sizes(c)].filter(Boolean).join(" · ")), timing];
+    }
+    return [[name, ranks(event)].filter(Boolean).join(" · "), sizes(event), timing];
+  }
+  const preciseBytes = b => b == null ? "Unavailable" : fmtBytes(b);
+
+  if (DOCUMENT.views) {
+    const root = document.getElementById("prepared");
+    root.className = "panel";
+    function element(tag, text, parent = root) {
+      const node = document.createElement(tag); node.textContent = text; parent.appendChild(node); return node;
+    }
+    function table(title, headers, rows, parent = root) {
+      if (title) element("h2", title, parent);
+      const scroll = element("div", "", parent); scroll.className = "scroll";
+      const table = element("table", "", scroll), head = element("tr", "", table);
+      headers.forEach(name => element("th", name, head));
+      rows.forEach(cells => {
+        const row = element("tr", "", table);
+        cells.forEach(value => {
+          const cell = element("td", "", row);
+          if (typeof value === "function") value(cell); else cell.textContent = value;
+        });
+      });
+    }
+    const selectors = element("div", ""); selectors.className = "pickers";
+    viewPickers(selectors);
+    if (!selectors.children.length) selectors.remove();
+    const byIndex = (kind, index) => rows.find(r => r.kind === kind && r.values.index === index)?.values;
+    const buildCase = candidate && byIndex("build_case", candidate.case);
+    const limits = candidate && byIndex("batch", candidate.batch)?.limits;
+    const invocation = rows.find(r => r.kind === "invocation")?.values;
+    const batch = invocation?.batch_configuration;
+    const config = DATA.configuration || {};
+    const number = value => value == null ? "—" : value.toLocaleString();
+    const ordering = config.ordering || candidate?.ordering;
+    const orderText = o => o ? o.depth + " × " + o.breadth
+      + (o.reverse_breadth && o.breadth > 1 ? ", reverse backward" : "")
+      + (o.pair_loss ? ", paired loss" : "") : "—";
+    const policyName = p => p?.config?.name || p?.name?.replace(/^.*\//, "").split("@")[0];
+    const partitionName = p => p?.name === "localmotion/partition@1" ? (p.config?.mode || "auto") : (p?.name || "—");
+    const chunk = config.chunking || buildCase?.build?.chunking;
+    const chunks = Object.entries({...chunk?.config, ...config.model_chunks})
+      .filter(([k, v]) => k.includes("chunk") && typeof v === "number" && v > 0)
+      .map(([k, v]) => k.replaceAll("_", " ") + " " + number(v));
+    const selections = new Map();
+    (DATA.alternatives?.forms || []).forEach(f => f.options.forEach(o => {
+      if (o.chosen) selections.set(o.option, (selections.get(o.option) || 0) + o.chosen);
+    }));
+    const counts = [...selections].map(([name, count]) => number(count) + " " + name).join(", ");
+    const parallel = config.replicas != null
+      ? config.replicas + (config.replicas === 1 ? " replica × " : " replicas × ") + config.ranks_per_replica + (config.ranks_per_replica === 1 ? " rank" : " ranks")
+      : number(DATA.allocation?.logical_ranks) + " ranks";
+    const entries = [
+      ["Max sequence length", number(batch?.max_sequence_length ?? limits?.max_sequence_length)],
+      ["Microbatch size", number(batch?.microbatch_size ?? buildCase?.microbatch_size)],
+      ["Microbatches", number(batch?.count ?? candidate?.count ?? (ordering ? ordering.depth * ordering.breadth : null))],
+      ["Scheduled tokens", number(invocation?.scheduled_tokens ?? candidate?.scheduled_capacities?.token_capacity)],
+      ["Passes × breadth", orderText(ordering)],
+      ["Parallelism", parallel],
+      ["Stage Partitioning", partitionName(config.partition || buildCase?.build?.partition)],
+      ["Chunking", chunks.length ? chunks.join(", ") : policyName(chunk) || (DATA.configuration || buildCase ? "Off" : "—")],
+      ["Graph-pair policy", policyName(config.retention || buildCase?.build?.graph_pair_policy) || "—"],
+      ["Stage choices", counts || "—"],
+    ];
+    if (invocation?.batch_tokens != null) entries.splice(4, 0, ["Actual tokens", number(invocation.batch_tokens)]);
+    const configuration = element("details", "");
+    element("summary", "Build configuration", configuration);
+    const facts = element("dl", "", configuration); facts.className = "build-facts";
+    entries.filter(([, value]) => value !== "—").forEach(([label, value]) => {
+      const fact = element("div", "", facts); element("dt", label, fact); element("dd", value, fact);
+    });
+    if (!runtime && candidates.length) {
+      const choices = element("details", "");
+      element("summary", "Prepared candidates (" + candidates.length + ")", choices);
+      table("", ["Operation", "Build", "Stage Partitioning", "Microbatch size", "Microbatches", "Scheduled tokens", "Data ordering", "Estimated time", "Reports"],
+        candidates.map(v => [v.operation.operation, v.case, partitionName(byIndex("build_case", v.case)?.build?.partition), number(byIndex("build_case", v.case)?.microbatch_size), v.count,
+          number(v.scheduled_capacities?.token_capacity), orderText(v.ordering), fmtDuration(v.simulated_seconds), cell => {
+          DOCUMENT.views.forEach((other, index) => {
+            if (!owns(v, other)) return;
+            const link = element("a", "Rank " + other.rank + " " + other.mode, cell);
+            link.href = "#" + new URLSearchParams({view: index, ...(variant ? {plan: variant.name} : {}), candidate: v.id});
+            link.addEventListener("click", event => { event.preventDefault(); openView(index, v.id); });
+            cell.appendChild(document.createElement("br"));
+          });
+        }]), choices);
+      const rejected = rows.filter(row => row.kind === "rejected_candidate");
+      if (rejected.length) {
+        const failures = element("details", "");
+        element("summary", "Rejected candidates (" + rejected.length + ")", failures);
+        table("", ["Operation", "Build", "Ordering", "Stage", "Reason"], rejected.map(({values: v}) =>
+          [v.operation.operation, v.case, v.ordering || "—", v.stage, v.reason]), failures);
+      }
+    }
+    if (!runtime) {
+      const details = element("details", "");
+      element("summary", "Full build settings and metadata", details);
+      details.addEventListener("toggle", () => {
+        if (details.open && !details.querySelector("pre")) element("pre", JSON.stringify(rows, null, 2), details);
+      });
+    }
+  }
+
+  if (DATA.simulation_only_reasons?.length) {
+    document.getElementById("plan").textContent = "Simulation only · " + DATA.simulation_only_reasons.join(", ");
+  } else if (!chosenView && DATA.plan) {
+    document.getElementById("plan").textContent = DATA.plan;
+  }
+  const context = [];
+  if (chosenView) context.push(runtime ? chosenView.mode : "Predicted timing", "Rank " + chosenView.rank);
+  else context.push(human(DATA.clock));
+  if (DATA.untimed_transfers) context.push(DATA.untimed_transfers + " untimed transfers");
+  document.getElementById("sub").textContent = context.join(" · ");
+
+  // One viewport, shared by every panel.
+  const view = { t0: 0, t1: DATA.end_seconds };
+  const panels = [];
+  const tip = document.getElementById("tip");
+  const RIGHT = 12, TOP = 8, BOTTOM = 22;
+  const axisFont = "11px ui-monospace, Menlo, monospace";
+  const laneFont = "11px system-ui, sans-serif", groupFont = "600 12px system-ui, sans-serif";
+  const labelMeasure = document.createElement("canvas").getContext("2d");
+  let plotLeft = 0;
+  function reserveLabels(labels, font, indent = 0) {
+    labelMeasure.font = font;
+    for (const label of labels) {
+      if (label) plotLeft = Math.max(plotLeft, Math.ceil(labelMeasure.measureText(label).width) + indent + 6);
+    }
+  }
+
+  function makePanel(title, meta, height, parent = document.getElementById("panels")) {
+    const nested = parent.tagName === "DETAILS";
+    const root = element("section", null, parent); root.className = nested ? "chart" : "panel";
+    const head = document.createElement("div"); head.className = "head";
+    element(nested ? "h3" : "h2", title, head);
+    const m = document.createElement("span"); m.className = "meta"; m.textContent = meta;
+    head.append(m); root.append(head);
+    const canvas = document.createElement("canvas"); canvas.style.height = height + "px";
+    canvas.setAttribute("aria-label", title); canvas.setAttribute("role", "img"); root.append(canvas);
+    const legend = document.createElement("div"); legend.className = "legend"; root.append(legend);
+    const panel = { root, canvas, legend, height };
+    if (!panels.length) {
+      const controls = element("div", null, head); controls.className = "controls";
+      const change = (label, symbol, action) => {
+        const button = element("button", symbol, controls);
+        button.setAttribute("aria-label", label); button.title = label; button.onclick = action;
+      };
+      change("Zoom out", "−", () => zoomBy(0.5, (view.t0 + view.t1) / 2));
+      panel.zoomLabel = element("output", "1×", controls);
+      change("Zoom in", "+", () => zoomBy(2, (view.t0 + view.t1) / 2));
+      change("Show the full step", "Fit", () => { view.t0 = 0; view.t1 = DATA.end_seconds; redraw(); });
+    }
+    attachInteraction(panel);
+    panels.push(panel);
+    return panel;
+  }
+
+  function zoomBy(factor, center) {
+    const span = (view.t1 - view.t0) / factor;
+    const minSpan = DATA.end_seconds / 4000, maxSpan = DATA.end_seconds;
+    const clamped = Math.min(maxSpan, Math.max(minSpan, span));
+    const frac = (center - view.t0) / (view.t1 - view.t0);
+    view.t0 = Math.max(0, center - frac * clamped);
+    view.t1 = Math.min(DATA.end_seconds, view.t0 + clamped);
+    view.t0 = Math.max(0, view.t1 - clamped);
+    redraw();
+  }
+
+  function attachInteraction(panel) {
+    const c = panel.canvas;
+    let dragging = null;
+    c.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = c.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const t = xToT(panel, x);
+      zoomBy(e.deltaY < 0 ? 1.25 : 0.8, t);
+    }, { passive: false });
+    c.addEventListener("pointerdown", (e) => {
+      const rect = c.getBoundingClientRect();
+      dragging = { x: e.clientX, startX: e.clientX - rect.left, t0: view.t0, t1: view.t1, pan: e.shiftKey || e.button === 1 };
+      c.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener("pointerup", (e) => {
+      if (!dragging) return;
+      const rect = c.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const a = Math.min(dragging.startX, x), b = Math.max(dragging.startX, x);
+      const chose = !dragging.pan && b - a > 4;
+      if (!dragging.pan && b - a <= 4 && panel.inspect) panel.inspect(x, e.clientY - rect.top);
+      dragging = null; panel.selection = null;
+      if (chose) {
+        const t0 = Math.max(0, xToT(panel, a)), t1 = Math.min(DATA.end_seconds, xToT(panel, b));
+        if (t1 - t0 >= DATA.end_seconds / 4000) { view.t0 = t0; view.t1 = t1; }
+      }
+      redraw();
+    });
+    c.addEventListener("pointermove", (e) => {
+      const rect = c.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      if (dragging && dragging.pan) {
+        const dt = (dragging.x - e.clientX) / plotWidth(panel) * (dragging.t1 - dragging.t0);
+        const span = dragging.t1 - dragging.t0;
+        view.t0 = Math.min(Math.max(0, dragging.t0 + dt), DATA.end_seconds - span);
+        view.t1 = view.t0 + span;
+        redraw();
+      } else if (dragging) {
+        panel.selection = [Math.max(plotLeft, Math.min(dragging.startX, x)), Math.min(c.clientWidth - RIGHT, Math.max(dragging.startX, x))];
+        panel.draw(prepare(panel));
+        drawSelection(panel);
+      }
+      const text = panel.hover ? panel.hover(x, y) : null;
+      if (text) { tip.style.display = "block"; tip.textContent = text; tip.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 6)) + "px"; tip.style.top = Math.max(4, Math.min(e.clientY + 12, innerHeight - tip.offsetHeight - 6)) + "px"; }
+      else tip.style.display = "none";
+    });
+    c.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+  }
+
+  const plotWidth = (panel) => panel.canvas.clientWidth - plotLeft - RIGHT;
+  const tToX = (panel, t) => plotLeft + (t - view.t0) / (view.t1 - view.t0) * plotWidth(panel);
+  const xToT = (panel, x) => view.t0 + (x - plotLeft) / plotWidth(panel) * (view.t1 - view.t0);
+
+  function prepare(panel) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = panel.canvas.clientWidth;
+    panel.canvas.width = Math.round(w * dpr); panel.canvas.height = Math.round(panel.height * dpr);
+    const ctx = panel.canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, panel.height);
+    ctx.font = axisFont;
+    if (panel.zoomLabel) panel.zoomLabel.textContent = (DATA.end_seconds / (view.t1 - view.t0) || 1).toFixed(1) + "×";
+    return ctx;
+  }
+
+  function timeAxis(ctx, panel) {
+    const y = panel.height - BOTTOM;
+    ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--line");
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted");
+    ctx.beginPath(); ctx.moveTo(plotLeft, y + 0.5); ctx.lineTo(panel.canvas.clientWidth - RIGHT, y + 0.5); ctx.stroke();
+    const span = view.t1 - view.t0;
+    const maxTicks = Math.max(2, Math.min(12, Math.floor(plotWidth(panel) / 50)));
+    const step = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20].find((s) => span / s <= maxTicks) || 50;
+    for (let t = Math.ceil(view.t0 / step) * step; t <= view.t1 + 1e-9; t += step) {
+      const x = tToX(panel, t);
+      ctx.beginPath(); ctx.moveTo(x + 0.5, y); ctx.lineTo(x + 0.5, y + 4); ctx.stroke();
+      ctx.textAlign = "center"; ctx.fillText((step < 1 ? t.toFixed(step < 0.01 ? 3 : 2) : t.toFixed(0)) + "s", x, y + 15);
+    }
+  }
+
+  // --- the summary cards ---------------------------------------------------------------
+  if (DATA.summary) {
+    const S = DATA.summary;
+    const rate = (achieved, assumed) =>
+      (achieved == null ? "—" : achieved.toFixed(1)) + " / "
+      + (assumed == null ? "—" : assumed.toFixed(1)) + " GB/s";
+    const root = element("section", null, document.getElementById("panels")); root.className = "panel";
+    const row = element("div", null, root); row.className = "cards";
+    const metrics = [
+      ["Overall time", fmtS(S.seconds)],
+      ["Tokens/s", S.tokens_per_second == null ? "—" : Math.round(S.tokens_per_second).toLocaleString()],
+      ["Peak spill memory", fmtGiB(S.spill_peak_gib)],
+      ["Peak execution memory", S.execution_peak_gib == null ? "—" : fmtGiB(S.execution_peak_gib)],
+      ["Idle", S.idle_percent.toFixed(1) + "%"],
+      ["Recompute", S.recompute_percent == null ? "—" : S.recompute_percent.toFixed(1) + "%"],
+      ["Fetch lane utilization", S.fetch_utilization_percent.toFixed(1) + "%"],
+      ["Evict lane utilization", S.evict_utilization_percent.toFixed(1) + "%"],
+      ["Full objects fetched", fmtGiB(S.fetch_gib)],
+      ["Full objects evicted", fmtGiB(S.evict_gib)],
+      ["Host bytes fetched", fmtGiB(S.fetch_host_gib ?? S.fetch_gib)],
+      ["Host bytes evicted", fmtGiB(S.evict_host_gib ?? S.evict_gib)],
+      ["Effective fetch / planned blend", rate(S.fetch_gbps, S.assumed_fetch_gbps)],
+      ["Effective evict / planned blend", rate(S.evict_gbps, S.assumed_evict_gbps)],
+    ];
+    metrics.forEach(([key, value]) => {
+      const card = element("div", null, row); card.className = "card";
+      element("div", key, card).className = "k"; element("div", value, card).className = "v";
+    });
+    const details = element("details", null, root); element("summary", "Timing and memory details", details);
+    const facts = element("dl", null, details); facts.className = "build-facts";
+    const fact = (key, value) => { const cell = element("div", null, facts); element("dt", key, cell); element("dd", value, cell); };
+    if (DATA.allocation) {
+      fact("GPU execution allowance", preciseBytes(DATA.allocation.effective_execution_bytes));
+      fact("Fixed and reserved GPU memory", preciseBytes(DATA.allocation.fixed_device_bytes));
+    }
+    const rates = DATA.bandwidth;
+    const grids = element("div", null, details); grids.className = "rate-tables";
+    function rateTable(title, columns, rows) {
+      if (!rows.length) return;
+      const wrap = element("div", null, grids); wrap.className = "scroll";
+      const table = element("table", null, wrap);
+      element("caption", title, table);
+      const head = element("tr", null, element("thead", null, table));
+      columns.forEach(name => { element("th", name, head).scope = "col"; });
+      const body = element("tbody", null, table);
+      for (const values of rows) {
+        const row = element("tr", null, body);
+        values.forEach(value => element("td", value, row));
+      }
+    }
+    const copies = [];
+    for (const direction of ["fetch", "evict"]) {
+      const saved = rates?.copies?.[direction];
+      const fromSummary = key => S[key] == null ? null : S[key] * 1e9;
+      const solo = saved ? saved.solo : fromSummary("assumed_" + direction + "_solo_gbps");
+      const both = saved ? saved.bidirectional : fromSummary("assumed_" + direction + "_concurrent_gbps");
+      if (solo != null || both != null) copies.push([human(direction), fmtRate(solo), fmtRate(both)]);
+    }
+    rateTable((rates?.copy_source === "profiled" ? "Profiled" : "Planned") + " spill bandwidth",
+      ["Transfer", "Solo", "Fetch and evict together"], copies);
+    const scopes = {scale_up: "Scale-up", scale_out: "Scale-out", mixed: "Scale-up + scale-out"};
+    rateTable("Profiled collective bandwidth", ["Scope", "Collective", "Ranks", "Payload", "Effective bandwidth"],
+      (rates?.collectives || []).map(c => [scopes[c.scope], human(c.operation.replaceAll("_", "-")),
+        c.ranks, fmtBytes(c.payload_bytes), fmtRate(c.min_bytes_per_second, c.max_bytes_per_second)]));
+    rateTable("Planner link rates", ["Scope", "Bandwidth"],
+      Object.entries(rates?.links || {}).map(([scope, value]) => [scopes[scope], fmtRate(value)]));
+    if (rates?.collectives?.length) element("p",
+      "Collective rates use the largest profiled payload for each operation and group size. Each rate is the per-rank payload divided by the measured time.",
+      details).className = "meta";
+    element("p", "Idle is the share of step time outside compute tasks. Recompute estimates extra compute time from paired executable profiles. Effective transfer rates use full object sizes and include collective and waiting time.", details).className = "meta";
+  }
+
+  // --- the lanes: fetch, compute, evict -------------------------------------------
+  // A step without collectives has nothing to split inside a transfer: its
+  // lanes are drawn by object, like the plan's, and the accounting is omitted.
+  // Transfers whose copy could not be separated always keep that breakdown.
+  const collectiveRecords = (DATA.collectives && DATA.collectives.enabled && DATA.collectives.records) || [];
+  const phases = DATA.transfer_phases;
+  const showPhases = Boolean(phases?.summary?.length || phases?.unmatched_records || phases?.unresolved_copy_transfers?.fetch || phases?.unresolved_copy_transfers?.evict);
+  if (DATA.compute) {
+    const lanes = [], groups = [], unsplit = [];
+    let height = TOP;
+    function track(kind, label, items, size) {
+      lanes.push({kind, label, items, top: height, height: size});
+      height += size;
+    }
+    const distributed = DATA.allocation?.logical_ranks > 1 || ["fetch", "evict"].some(
+      d => phases?.[d]?.some(p => p.kind === "collective"));
+    function transfers(direction) {
+      const start = height, parts = phases?.[direction] || [];
+      const items = parts.filter(p => p.end_ns > p.start_ns).map(p => [
+        p.start_ns / 1e9, p.end_ns / 1e9, p.execution_bytes, p.label, p.alias_group_id, p.host_bytes, p]);
+      if (items.length) {
+        const copies = items.filter(it => it[6].kind === "copy");
+        const collectives = items.filter(it => it[6].kind === "collective");
+        const operations = [...new Set(collectives.map(it => human(it[3])))];
+        const fetching = direction === "fetch";
+        const name = operations.length > 1 ? "Collectives"
+          : operations[0] || (fetching ? "All-gather" : "Reduce-scatter");
+        const split = distributed || collectives.length;
+        if (split && !fetching) track("part", name, collectives, 26);
+        track("part", fetching ? "H2D" : "D2H", copies, split ? (fetching ? 26 : 21) : 32);
+        if (split && fetching) track("part", name, collectives, 21);
+        const missing = items.filter(it => it[6].kind === "unresolved" && it[6].operation !== "overhead");
+        if (missing.length) unsplit.push({kind: "unsplit", items: missing,
+          y: split ? start + 26 : height - 2, label: human(direction)});
+      } else {
+        track("object", "", DATA[direction] || [], 38);
+      }
+      groups.push({label: human(direction), start, end: height, hasParts: items.length > 0});
+      height += 7;
+    }
+    transfers("fetch");
+    const start = height;
+    track("compute", "", DATA.compute, 48);
+    groups.push({label: "Compute", start, end: height});
+    height += 7;
+    transfers("evict");
+    height -= 7;
+    reserveLabels(groups.map(g => g.label), groupFont);
+    reserveLabels(lanes.map(l => l.label), laneFont, 4);
+    const changes = [];
+    let previous = null;
+    for (const it of DATA.compute) {
+      if (it[1] <= it[0]) continue;
+      const place = it[5];
+      if (place && previous) {
+        if (place[1] !== previous[1]) changes.push([it[0], "stage"]);
+        if (place[0] !== previous[0]) changes.push([it[0], "microbatch"]);
+      }
+      if (place) previous = place;
+    }
+    const panel = makePanel("Execution timeline", DATA.compute.length.toLocaleString() + " tasks", height + BOTTOM + 4);
+    const operation = name => name.replaceAll("_", "-");
+    const collectiveEvents = collectiveRecords.filter(r => r.source === "task" && r.started_at_ns != null
+      && r.finished_at_ns > r.started_at_ns).map(r => [
+      r.started_at_ns / 1e9, r.finished_at_ns / 1e9, null, operation(r.operation),
+      r.alias_group_id, null, {...r, kind: "collective", label: operation(r.operation), timing: "Device events"}]);
+    const computeOrder = ["forward", "recompute", "backward", "optimizer"];
+    function taskColor(task) {
+      if (task[6] && DATA.view !== "traced") return operation(task[6].operation);
+      return computeOrder.includes(task[2]) ? task[2] : "control";
+    }
+    const group = (label, names, display = human) => {
+      if (!names.length) return;
+      const line = element("div", null, panel.legend); line.className = "legend-line";
+      element("strong", label, line);
+      for (const name of names) {
+        const mark = element("span", display(name), line); mark.style.setProperty("--c", color(name));
+      }
+    };
+    const taskTypes = new Set(DATA.compute.filter(t => t[1] > t[0]).map(t => t[2]));
+    if (DATA.compute.some(t => t[4] > 0)) taskTypes.add("recompute");
+    group("Compute", computeOrder.filter(k => taskTypes.has(k)));
+    const operations = new Set(collectiveEvents.map(it => it[3]));
+    for (const d of ["fetch", "evict"]) {
+      for (const p of phases?.[d] || []) {
+        if (p.kind === "collective") operations.add(p.label);
+      }
+    }
+    for (const it of DATA.compute) if (it[6]) operations.add(operation(it[6].operation));
+    const collectiveOrder = ["all-gather", "reduce-scatter", "all-reduce", "all-to-all"];
+    group("Collectives", [...collectiveOrder.filter(k => operations.has(k)),
+      ...[...operations].filter(k => !collectiveOrder.includes(k)).sort()]);
+    const copyLabels = {"host to device copy": "H2D", "device to host copy": "D2H"};
+    const copies = lanes.flatMap(l => l.items.filter(it => it[6]?.kind === "copy").map(it => it[3]));
+    group("Local Transfers", Object.keys(copyLabels).filter(k => copies.includes(k)), k => copyLabels[k]);
+    const aggregate = new Set(lanes.filter(l => l.kind === "object").flatMap(l => l.items.map(it => it[3])));
+    if (aggregate.size) {
+      const other = element("details", null, panel.legend); element("summary", "Transfer objects", other);
+      for (const name of aggregate) {
+        const mark = element("span", human(name), other); mark.style.setProperty("--c", color(name));
+      }
+    }
+    const guide = element("details", null, panel.root); element("summary", "Reading the timeline", guide);
+    element("p", "Drag to zoom, shift-drag to pan, or use the zoom buttons. All plots share the same time axis. Select a bar for its timing details.", guide);
+    if (DATA.view === "traced") element("p", "Memory occupancy is reconstructed from the saved object lifetimes on the device clock. Collective bandwidth uses the larger per-rank input or output payload divided by elapsed time, including waits for peers.", guide);
+    if (changes.length) element("p", "Triangles above Compute mark stage changes. Ticks below it mark microbatch changes. Hover over a task to see both numbers.", guide);
+    if (phases) element("p", "H2D moves data from host to GPU. D2H moves it back. Copy and collective bars use their individual timestamps. Each empty span has no timed event of that type.", guide);
+    if (unsplit.length) element("p", "A gray line marks a transfer whose individual phases have no recorded timing.", guide);
+    const inspector = element("details", null, panel.root); inspector.hidden = true;
+    element("summary", "Selected event", inspector);
+    const detail = element("dl", null, inspector); detail.className = "build-facts";
+    panel.draw = (ctx) => {
+      const W = panel.canvas.clientWidth;
+      const width = Math.max(1, Math.floor(plotWidth(panel)));
+      const span = view.t1 - view.t0;
+      const style = getComputedStyle(document.body);
+      for (const group of groups) {
+        ctx.save();
+        ctx.font = groupFont; ctx.fillStyle = style.getPropertyValue("--ink");
+        ctx.textAlign = "left"; ctx.fillText(group.label, 0, group.hasParts ? group.start + 9 : (group.start + group.end) / 2 + 4);
+        ctx.restore();
+      }
+      lanes.forEach(({kind, label, items, top, height: rowHeight}) => {
+        const inset = kind === "compute" ? 6 : 2;
+        const BAR = rowHeight - 2 * inset, y = top + inset;
+        if (label) {
+          const first = groups.some(g => g.start === top);
+          ctx.font = laneFont; ctx.textAlign = "left"; ctx.fillStyle = style.getPropertyValue("--muted");
+          ctx.fillText(label, 4, first ? top + rowHeight - 3 : y + BAR / 2 + 4);
+          ctx.font = axisFont;
+        }
+        ctx.fillStyle = style.getPropertyValue("--bg"); ctx.fillRect(plotLeft, y, width, BAR);
+        // Rasterise the lane by pixel column: a column is filled when any bar
+        // covers part of it and takes the colour of the category covering
+        // most of it, so a burst of transfers far narrower than a pixel is a
+        // visible block rather than a single hairline.
+        const tally = new Array(width);
+        const paint = (s, e, c) => {
+          if (e < view.t0 || s > view.t1 || e <= s) return;
+          const x0 = (Math.max(s, view.t0) - view.t0) / span * width;
+          const x1 = Math.max((Math.min(e, view.t1) - view.t0) / span * width, x0 + 1e-6);
+          const c0 = Math.max(0, Math.floor(x0)), c1 = Math.min(width - 1, Math.floor(x1));
+          for (let col = c0; col <= c1; col++) {
+            const part = Math.min(x1, col + 1) - Math.max(x0, col);
+            if (part <= 0) continue;
+            let m = tally[col]; if (!m) m = tally[col] = new Map();
+            m.set(c, (m.get(c) || 0) + part);
+          }
+        };
+        for (const it of items) {
+          if (kind === "compute" && it[4] > 0) {
+            // Visualize the profile-derived estimate; its position is not measured.
+            const split = Math.min(it[1], it[0] + it[4]);
+            paint(it[0], split, "recompute");
+            paint(split, it[1], it[2]);
+          } else {
+            paint(it[0], it[1], kind === "compute" ? taskColor(it) : it[3]);
+          }
+        }
+        let runStart = -1, runCat = null;
+        for (let col = 0; col <= width; col++) {
+          let cat = null;
+          const m = col < width ? tally[col] : null;
+          if (m) { let best = 0; m.forEach((v, k) => { if (v > best) { best = v; cat = k; } }); }
+          if (cat !== runCat) {
+            if (runCat !== null) { ctx.fillStyle = color(runCat); ctx.fillRect(plotLeft + runStart, y, col - runStart, BAR); }
+            runStart = col; runCat = cat;
+          }
+        }
+        if (kind === "compute") {
+          for (const event of collectiveEvents) {
+            if (event[1] < view.t0 || event[0] > view.t1) continue;
+            const a = Math.max(plotLeft, tToX(panel, event[0])), b = Math.min(W - RIGHT, tToX(panel, event[1]));
+            ctx.fillStyle = color(event[3]); ctx.fillRect(a, y, Math.max(0.5, b - a), BAR);
+          }
+          let lastStage = -Infinity, lastTick = -Infinity;
+          for (const [time, type] of changes) {
+            if (time < view.t0 || time >= view.t1) continue;
+            const x = Math.round(tToX(panel, time));
+            ctx.fillStyle = style.getPropertyValue("--accent");
+            if (type === "stage" && x - lastStage >= 7) {
+              // A point, rather than a gap in the activity fill. The tip
+              // meets the start time on the upper edge of the compute bar.
+              ctx.beginPath(); ctx.moveTo(x - 2.5, y - 5); ctx.lineTo(x + 2.5, y - 5);
+              ctx.lineTo(x, y); ctx.closePath(); ctx.fill(); lastStage = x;
+            } else if (type === "microbatch" && x - lastTick >= 4) {
+              ctx.fillRect(x, y + BAR, 1, 4); lastTick = x;
+            }
+          }
+        }
+      });
+      for (const line of unsplit) {
+        ctx.fillStyle = color("copy / dispatch / wait (unsplit)");
+        for (const [start, end] of line.items) {
+          if (end <= view.t0 || start >= view.t1) continue;
+          const a = Math.max(plotLeft, tToX(panel, start)), b = Math.min(W - RIGHT, tToX(panel, end));
+          ctx.fillRect(a, line.y - 1, Math.max(.6, b - a), 2);
+        }
+      }
+      timeAxis(ctx, panel);
+    };
+    function hit(x, y) {
+      if (x < plotLeft || x > panel.canvas.clientWidth - RIGHT) return null;
+      const row = lanes.find(l => l.top <= y && y < l.top + l.height);
+      if (!row) return null;
+      const time = xToT(panel, x), tolerance = (view.t1 - view.t0) / plotWidth(panel) / 2;
+      for (const line of unsplit) {
+        if (Math.abs(y - line.y) > 2) continue;
+        const item = line.items.find(it => it[0] <= time && time < it[1]);
+        if (item) return {row: line, item};
+      }
+      if (row.kind === "compute") {
+        const event = collectiveEvents.find(it => it[0] <= time && time < it[1]);
+        if (event) return {row: {kind: "part", label: human(event[3])}, item: event};
+      }
+      const item = row.items.find(it => it[0] <= time && time < it[1]) ||
+        row.items.find(it => it[0] < it[1] && it[0] - tolerance <= time && time < it[1] + tolerance);
+      return item && {row, item};
+    }
+    function eventInfo({row, item}) {
+      const duration = fmtDuration(item[1] - item[0]), p = item[6];
+      if (row.kind === "compute") {
+        const place = item[5] && "Stage " + item[5][1] + " · Microbatch " + item[5][0];
+        if (item[6] && DATA.view !== "traced") return collectiveInfo(item[6], item[1] - item[0]);
+        const auxiliary = {gradient_local: "Gradient padding", gradient_communication: "Gradient reduction", weight_communication: "Weight publication"};
+        return [(auxiliary[item[2]] || human(item[2])) + " · " + duration, place].filter(Boolean);
+      }
+      const elapsed = item[1] - item[0];
+      if (p?.kind === "collective") return collectiveInfo(p, elapsed);
+      if (p?.kind === "copy") return [row.label + " · " + duration,
+        [fmtBytes(p.bytes), bandwidth(p.bytes, elapsed)].filter(Boolean).join(" · ")];
+      if (row.kind === "unsplit") {
+        const whole = p.parent_start_ns == null || (p.start_ns === p.parent_start_ns && p.end_ns === p.parent_end_ns);
+        return [row.label + " · " + duration, whole && bandwidth(p.execution_bytes, elapsed, true),
+          "No separate phase timing"].filter(Boolean);
+      }
+      return [human(item[3]) + " · " + duration,
+        [fmtBytes(item[2]), bandwidth(item[2], elapsed, true)].filter(Boolean).join(" · ")];
+    }
+    panel.hover = (x, y) => {
+      const event = hit(x, y); return event ? eventInfo(event).join("\n") : null;
+    };
+    panel.inspect = (x, y) => {
+      const event = hit(x, y); if (!event) return;
+      const {item, row} = event, p = item[6];
+      detail.replaceChildren();
+      const add = (k, v) => {
+        if (v == null) return;
+        const div = element("div", null, detail); element("dt", k, div); element("dd", v, div);
+      };
+      add("Event", eventInfo(event).join(" · ")); add("Start", item[0].toFixed(9) + " s"); add("End", item[1].toFixed(9) + " s");
+      if (row.kind === "compute") add("Task", item[3]);
+      if (p) { add("Timing", p.timing); add("Group", p.group); add("Sequence", p.group_sequence); }
+      if (row.kind !== "compute") add("Storage", item[4]);
+      inspector.hidden = false; inspector.open = true;
+    };
+  }
+
+  // --- the pools: stacked areas ------------------------------------------------
+  (DATA.pools || []).forEach((pool) => {
+    const rows = {...pool.rows};
+    if (DATA.pool_grouping !== "role") {
+      const smaller = ["buffers", "inputs", "control", "other"].filter(name => rows[name]);
+      if (smaller.length) {
+        const combined = pool.times.map((_, i) => smaller.reduce((sum, name) => sum + rows[name][i], 0));
+        smaller.forEach(name => delete rows[name]);
+        if (combined.some(value => value > 0)) rows.other = combined;
+      }
+    }
+    const names = Object.keys(rows);
+    const meta = "peak " + fmtGiB(pool.peak_gib) + " at " + fmtS(pool.peak_seconds)
+      + (pool.reported_peak_gib != null ? " · planner " + fmtGiB(pool.reported_peak_gib) : "")
+      + (pool.capacity_gib != null ? " · capacity " + fmtGiB(pool.capacity_gib) : "")
+      + (pool.note ? " · " + pool.note : "");
+    const panel = makePanel(human(pool.name) + " memory", meta, 260);
+    names.forEach((n) => { const s = document.createElement("span"); s.style.setProperty("--c", color(n)); s.textContent = human(n); panel.legend.append(s); });
+    if (pool.capacity_gib != null) { const s = document.createElement("span"); s.className = "rule"; s.style.setProperty("--c", "#d33"); s.textContent = "Capacity"; panel.legend.append(s); }
+    const top = Math.max(pool.capacity_gib || 0, pool.peak_gib) * 1.06 || 1;
+    const gstep = [1, 2, 5, 10, 20, 25, 50, 100].find(s => top / s <= 6) || 200;
+    const ticks = [];
+    for (let v = 0; v <= top; v += gstep) ticks.push([v, v.toLocaleString() + " GiB"]);
+    reserveLabels(ticks.map(([, label]) => label), axisFont);
+    panel.draw = (ctx) => {
+      const H = panel.height - BOTTOM, W = panel.canvas.clientWidth;
+      const yOf = (v) => TOP + (H - TOP) * (1 - v / top);
+      // grid
+      ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--line");
+      ctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted");
+      ctx.textAlign = "left";
+      for (const [value, label] of ticks) {
+        const y = yOf(value);
+        ctx.fillText(label, 0, y + 4);
+        ctx.beginPath(); ctx.moveTo(plotLeft, y + .5); ctx.lineTo(W - RIGHT, y + .5); ctx.stroke();
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.rect(plotLeft, TOP, plotWidth(panel), H - TOP); ctx.clip();
+      // visible sample range
+      const times = pool.times;
+      let i0 = 0; while (i0 < times.length - 1 && times[i0 + 1] < view.t0) i0++;
+      let i1 = times.length - 1; while (i1 > 0 && times[i1 - 1] > view.t1) i1--;
+      const base = new Float64Array(i1 - i0 + 1);
+      names.forEach((n, k) => {
+        const row = rows[n];
+        ctx.beginPath();
+        for (let i = i0; i <= i1; i++) ctx.lineTo(tToX(panel, times[i]), yOf(base[i - i0]));
+        for (let i = i1; i >= i0; i--) { base[i - i0] += row[i]; ctx.lineTo(tToX(panel, times[i]), yOf(base[i - i0])); }
+        ctx.closePath(); ctx.fillStyle = color(n); ctx.fill();
+      });
+      if (pool.capacity_gib != null) { ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = "#d33"; ctx.beginPath(); ctx.moveTo(plotLeft, yOf(pool.capacity_gib) + 0.5); ctx.lineTo(W - RIGHT, yOf(pool.capacity_gib) + 0.5); ctx.stroke(); ctx.restore(); }
+      // peak marker
+      if (pool.peak_seconds >= view.t0 && pool.peak_seconds <= view.t1) { const x = tToX(panel, pool.peak_seconds); ctx.save(); ctx.setLineDash([2, 3]); ctx.strokeStyle = "#e6a100"; ctx.beginPath(); ctx.moveTo(x + 0.5, TOP); ctx.lineTo(x + 0.5, H); ctx.stroke(); ctx.restore(); }
+      ctx.restore();
+      timeAxis(ctx, panel);
+    };
+    panel.hover = (x, y) => {
+      if (x < plotLeft || x > panel.canvas.clientWidth - RIGHT) return null;
+      const t = xToT(panel, x);
+      let i = 0; while (i < pool.times.length - 1 && pool.times[i + 1] <= t) i++;
+      const height = panel.height - BOTTOM - TOP;
+      const level = (1 - (y - TOP) / height) * top;
+      if (y < TOP || y > TOP + height) return null;
+      let total = 0, category = null;
+      for (const name of names) {
+        const size = rows[name][i];
+        if (level >= total && level < total + size) category = human(name) + " · " + fmtGiB(size);
+        total += size;
+      }
+      return [category, "Total " + fmtGiB(total) + " at " + fmtS(pool.times[i])].filter(Boolean).join("\n");
+    };
+  });
+
+  // Collective events share the parent timeline's clock and are a breakdown,
+  // never additional step time. Keep missing timing and capture loss visible.
+  let accounting;
+  if (collectiveRecords.length || showPhases) {
+    const root = element("section", null, document.getElementById("panels")); root.className = "panel accounting";
+    accounting = element("details", null, root);
+    element("summary", "Transfer accounting", accounting);
+    accounting.addEventListener("toggle", () => { if (accounting.open) requestAnimationFrame(redraw); });
+  }
+  if (collectiveRecords.length) {
+    const ledger = DATA.collectives;
+    const records = collectiveRecords;
+    const timed = records.filter((r) => r.started_at_ns != null && r.finished_at_ns != null);
+    const operations = Array.from(new Set(timed.map((r) => r.operation)));
+    const labels = {all_gather: "All-gather", reduce_scatter: "Reduce-scatter", all_reduce: "All-reduce", all_to_all: "All-to-all"};
+
+    reserveLabels(operations.map(op => labels[op] || op), laneFont);
+    const rowHeight = 42, barHeight = 26;
+    const status = ledger.complete ? "capture complete" : "capture incomplete";
+    const panel = makePanel("Collectives inside transfers and tasks", timed.length + "/" + records.length + " timed · " + status + " · dropped " + (ledger.dropped || 0) + ", errors " + (ledger.errors || 0) + ", missing timing " + (ledger.missing_timings || 0), Math.max(1, operations.length) * rowHeight + TOP + BOTTOM, accounting);
+    const rows = operations.map((op) => timed.filter((r) => r.operation === op));
+    panel.draw = (ctx) => {
+      rows.forEach((items, row) => {
+        const y = TOP + row * rowHeight + (rowHeight - barHeight) / 2;
+        ctx.font = laneFont; ctx.textAlign = "left"; ctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--muted");
+        ctx.fillText(labels[operations[row]] || operations[row], 0, y + barHeight / 2 + 4);
+        ctx.font = axisFont;
+        for (const item of items) {
+          const a = item.started_at_ns / 1e9, b = item.finished_at_ns / 1e9;
+          if (b < view.t0 || a > view.t1) continue;
+          const x0 = Math.max(plotLeft, tToX(panel, a)), x1 = Math.min(panel.canvas.clientWidth - RIGHT, tToX(panel, b));
+          ctx.fillStyle = color(item.operation.replaceAll("_", "-")); ctx.fillRect(x0, y, Math.max(0.6, x1 - x0), barHeight);
+        }
+      });
+      timeAxis(ctx, panel);
+    };
+    panel.hover = (x, y) => {
+      const row = Math.floor((y - TOP) / rowHeight);
+      if (row < 0 || row >= rows.length || x < plotLeft) return null;
+      const t = xToT(panel, x), tol = (view.t1 - view.t0) / plotWidth(panel);
+      const item = rows[row].find((r) => r.started_at_ns / 1e9 <= t && t <= r.finished_at_ns / 1e9)
+        || rows[row].find((r) => r.started_at_ns / 1e9 - tol <= t && t <= r.finished_at_ns / 1e9 + tol);
+      if (!item) return null;
+      return collectiveInfo(item, (item.finished_at_ns - item.started_at_ns) / 1e9).join("\n");
+    };
+  }
+
+  if (showPhases) {
+    const phases = DATA.transfer_phases;
+    const scroll = element("div", null, accounting); scroll.className = "scroll";
+    const table = element("table", null, scroll);
+    const header = document.createElement("tr");
+    ["Operation / parent", "Count", "Host bytes", "Collective input", "Collective output", "Summed time", "Busy time", "Throughput GB/s"].forEach((label) => {
+      const cell = document.createElement("th"); cell.textContent = label; header.append(cell);
+    });
+    table.append(header);
+    for (const row of phases.summary) {
+      const tr = document.createElement("tr");
+      [row.label + " / " + row.source, row.count.toLocaleString(), row.copy_bytes == null ? "—" : fmtBytes(row.copy_bytes),
+        row.input_bytes == null ? "—" : fmtBytes(row.input_bytes), row.output_bytes == null ? "—" : fmtBytes(row.output_bytes),
+        fmtDuration(row.duration_sum_ns / 1e9), fmtDuration(row.busy_ns / 1e9),
+        row.throughput_gbps == null ? "—" : row.throughput_gbps.toFixed(2)].forEach((value) => {
+          const cell = document.createElement("td"); cell.textContent = value; tr.append(cell);
+        });
+      table.append(tr);
+    }
+    const note = document.createElement("p"); note.className = "meta";
+    note.textContent = "Busy time is the union of intervals within each row; summed time adds their durations. Rows may overlap each other and computation. Collective input/output sizes are per-rank tensor payloads, not link traffic. Throughput is payload bytes / busy time: physical host bytes for copies, assembled output bytes for all-gather, full input bytes for reduce-scatter, and one tensor's bytes for all-reduce. Collective throughput is algorithmic, not physical link bandwidth. CUDA-event intervals include dispatch gaps between their markers. "
+      + (phases.unresolved_copy_transfers.fetch + phases.unresolved_copy_transfers.evict
+        ? "Host-copy timing unavailable for " + phases.unresolved_copy_transfers.fetch + " fetches (" + fmtBytes(phases.unresolved_host_bytes.fetch)
+          + ") and " + phases.unresolved_copy_transfers.evict + " evictions (" + fmtBytes(phases.unresolved_host_bytes.evict) + "). Gray regions remain unsplit; they are not reported as memcpy time."
+        : "Every host copy has its own interval.")
+      + (phases.copies_recorded ? " The copy inside a transfer that also converts or runs a collective is the interval its own lane marked around it."
+        : " This capture has no record of the copies inside transformed transfers.")
+      + (phases.unmatched_records ? " " + phases.unmatched_records + " timed records could not be joined to a parent transfer." : "");
+    accounting.append(note);
+  }
+
+  function drawSelection(panel) {
+    if (!panel.selection) return;
+    const ctx = panel.canvas.getContext("2d");
+    const [a, b] = panel.selection;
+    ctx.fillStyle = "rgba(79, 111, 216, 0.18)"; ctx.fillRect(a, TOP, b - a, panel.height - BOTTOM - TOP);
+    ctx.strokeStyle = "rgba(79, 111, 216, 0.9)"; ctx.strokeRect(a + 0.5, TOP + 0.5, b - a - 1, panel.height - BOTTOM - TOP - 1);
+  }
+  function redraw() {
+    panels.forEach(p => {
+      if (!p.canvas.clientWidth || p.canvas.closest("details:not([open])")) return;
+      p.draw(prepare(p)); drawSelection(p);
+    });
+  }
+
+  // --- the task view: every stage's alternatives, on a page of their own ----------
+  // A step repeats its stages, so each distinct pair is drawn once, with how many
+  // occurrences chose each alternative; the map above the cards says which.
+  const ALTERNATIVES = DATA.alternatives;
+  if (ALTERNATIVES && (ALTERNATIVES.forms.length || ALTERNATIVES.single.length)) {
+    const root = document.getElementById("tasks"), timeline = document.getElementById("panels");
+    const bar = document.getElementById("tabs"); bar.className = "tabs";
+    const make = (tag, text, parent, className) => {
+      const node = document.createElement(tag);
+      if (text != null) node.textContent = text;
+      if (className) node.className = className;
+      if (parent) parent.append(node);
+      return node;
+    };
+    const buttons = {};
+    const show = (name) => {
+      tab = name;
+      timeline.hidden = name !== "timeline"; root.hidden = name !== "tasks";
+      Object.entries(buttons).forEach(([key, button]) => button.setAttribute("aria-pressed", String(key === name)));
+      const current = new URLSearchParams();
+      if (variant) current.set("plan", variant.name);
+      if (chosenView) current.set("view", selected);
+      if (candidate) current.set("candidate", candidate.id);
+      if (name === "tasks") current.set("tab", name);
+      history.replaceState(null, "", "#" + current);
+      if (name === "timeline") redraw();
+    };
+    [["timeline", "Timeline"], ["tasks", "Tasks"]].forEach(([key, label]) => {
+      buttons[key] = make("button", label, bar);
+      buttons[key].addEventListener("click", () => show(key));
+    });
+    const OPTION_COLORS = {save: PALETTE["saved activations"], recompute: PALETTE["recompute"]};
+    const optionColor = (name) => OPTION_COLORS[name] || color("alternative " + name);
+    const ms = (ns) => ns == null ? "—" : (ns / 1e6).toFixed(ns < 1e5 ? 3 : 2) + " ms";
+    const size = (bytes) => bytes == null ? "—" : bytes === 0 ? "0" : fmtBytes(bytes);
+    const traced = DATA.view === "traced";
+    // Numbers as runs, "3, 7–9"; past `limit` runs a list keeps its start and its end.
+    const span = (values, one, many, limit) => {
+      const sorted = Array.from(new Set(values)).sort((a, b) => a - b);
+      if (!sorted.length) return "";
+      const runs = [];
+      sorted.forEach((value) => {
+        const last = runs[runs.length - 1];
+        if (last && value === last[1] + 1) last[1] = value; else runs.push([value, value]);
+      });
+      const text = runs.map(([a, b]) => a === b ? a : a + "–" + b);
+      const shown = limit && text.length > limit ? text.slice(0, limit - 1).join(", ") + ", … " + text[text.length - 1] : text.join(", ");
+      return ((sorted.length === 1 ? one : many) + " " + shown).trim();
+    };
+    // Parts of the model in a few words: a module by its path, the numbered
+    // members of a repeated one as runs, "embed_tokens, layers 1–2".
+    const parts = (components, limit) => {
+      const order = [], numbers = {};
+      (components || []).forEach(([name, number]) => {
+        if (!(name in numbers)) { numbers[name] = []; order.push(name); }
+        if (number != null) numbers[name].push(number);
+      });
+      return order.map((name) => numbers[name].length ? span(numbers[name], name.replace(/s$/, ""), name, limit) : name).join(", ");
+    };
+    // A module referenced by several different numbered blocks is shared.
+    // Keep those dependencies in the tooltip when a stage has its own location.
+    const firstBlock = new Map(), sharedModules = new Set();
+    for (const row of ALTERNATIVES.map?.rows || []) {
+      const components = row.covers || [];
+      const blocks = components.filter(([, index]) => index != null);
+      if (blocks.length !== 1) continue;
+      const block = JSON.stringify(blocks[0]);
+      for (const [name, index] of components) {
+        if (index != null) continue;
+        if (!firstBlock.has(name)) firstBlock.set(name, block);
+        else if (firstBlock.get(name) !== block) sharedModules.add(name);
+      }
+    }
+    const stageLocation = (components) => {
+      const all = components || [];
+      const local = all.some(([, index]) => index != null)
+        ? all.filter(([name, index]) => index != null || !sharedModules.has(name)) : all;
+      return parts(local, 4);
+    };
+    // Where each kind occurs on the map: its stages and its microbatches.
+    const where = ALTERNATIVES.forms.map(() => ({rows: [], columns: []}));
+    if (ALTERNATIVES.map) ALTERNATIVES.map.rows.forEach((row) => row.cells.forEach((cell, index) => {
+      if (!cell) return;
+      where[cell[1]].rows.push(row.row); where[cell[1]].columns.push(ALTERNATIVES.map.columns[index]);
+    }));
+    const title = form => "Kind " + form.kind;
+    // A kind with how many stages are of it, and which when they are more than `rows`.
+    const kind = (form, rows) => {
+      const all = Array.from(new Set(where[form.index].rows));
+      return form.kind + " · " + all.length + (all.length === 1 ? " stage" : " stages")
+        + (all.some((row) => !rows.includes(row)) ? " (" + span(all, "", "", 4) + ")" : "");
+    };
+
+    const detail = make("details", null, null);
+    if (ALTERNATIVES.forms.length) {
+      make("summary", "Executable profiles (" + ALTERNATIVES.forms.length + " forms)", detail);
+      detail.open = true;
+    }
+    if (ALTERNATIVES.map) {
+      const panel = make("div", null, root, "panel map");
+      const head = make("div", null, panel, "head"); make("h2", "Stage choices", head);
+      make("span", ALTERNATIVES.map.rows.length + " stages · " + ALTERNATIVES.map.columns.length + " microbatches", head, "meta");
+      const legend = make("div", null, panel, "legend");
+      ALTERNATIVES.options.forEach((name) => { const item = make("span", human(name), legend); item.style.setProperty("--c", optionColor(name)); });
+      const table = make("table", null, make("div", null, panel, "scroll"));
+      const header = make("tr", null, table); make("th", "Stage", header); make("th", "Model location", header);
+      ALTERNATIVES.map.columns.forEach((column) => make("th", "MB " + column, header));
+      make("th", "Form", header);
+      // Consecutive stages that chose alike, of the same kinds, share a line.
+      const lines = [];
+      ALTERNATIVES.map.rows.forEach((row) => {
+        const key = JSON.stringify(row.cells), last = lines[lines.length - 1];
+        if (last && last.key === key && row.row === last.rows[last.rows.length - 1] + 1) { last.rows.push(row.row); last.covers.push(...(row.covers || [])); }
+        else lines.push({key, rows: [row.row], cells: row.cells, covers: (row.covers || []).slice()});
+      });
+      lines.forEach((line) => {
+        const tr = make("tr", null, table);
+        make("td", span(line.rows, "stage", "stages"), tr);
+        make("td", stageLocation(line.covers) || "—", tr).title = parts(line.covers);
+        line.cells.forEach((cell) => {
+          const td = make("td", null, tr);
+          if (!cell) { make("span", "·", td, "none"); return; }
+          const link = make("a", null, td);
+          link.href = "#form-" + cell[1]; link.title = (cell[0] || "no selection") + " · " + title(ALTERNATIVES.forms[cell[1]]);
+          link.style.setProperty("--c", cell[0] ? optionColor(cell[0]) : "#bdbdbd");
+          link.addEventListener("click", (event) => { event.preventDefault(); detail.open = true; document.getElementById("form-" + cell[1]).scrollIntoView({behavior: "smooth", block: "start"}); });
+        });
+        const forms = Array.from(new Set(line.cells.filter(Boolean).map((cell) => cell[1])));
+        make("td", forms.map((index) => kind(ALTERNATIVES.forms[index], line.rows)).join(" / "), tr);
+      });
+    }
+
+    if (ALTERNATIVES.forms.length) root.append(detail);
+
+    const columns = ["task", "profiled"].concat(traced ? ["measured"] : [], ["input", "output", "mutated", "workspace", "total"]);
+    // A task is named by what it does; hovering gives the profile key that
+    // progress lines and errors print beside the same name.
+    const key = (row) => row.profile ? "profile " + row.profile.slice(0, 12) : "";
+    const cells = (row) => [row.label || row.phase, ms(row.runtime_ns)].concat(
+      traced ? [row.measured ? ms(row.measured.median_ns) : "—"] : [],
+      [size(row.input_bytes), size(row.output_bytes), size(row.mutated_bytes), size(row.workspace_bytes), size(row.total_bytes)]);
+    const measuredTitle = (row) => row.measured
+      ? row.measured.count + " occurrences · " + ms(row.measured.min_ns) + " to " + ms(row.measured.max_ns) : "";
+    // Cards follow the step: by first stage, then first microbatch.
+    const first = (values) => values.length ? Math.min(...values) : Infinity;
+    ALTERNATIVES.forms.slice().sort((a, b) => first(where[a.index].rows) - first(where[b.index].rows)
+      || first(where[a.index].columns) - first(where[b.index].columns) || a.index - b.index).forEach((form) => {
+      const panel = make("div", null, detail, "panel stage"); panel.id = "form-" + form.index;
+      const covered = stageLocation(form.covers);
+      make("h3", "Kind " + form.kind + (covered ? " · " + covered : ""), panel).title = parts(form.covers);
+      const place = [span(where[form.index].rows, "stage", "stages", 6), span(where[form.index].columns, "microbatch", "microbatches", 6)].filter(Boolean).join(" × ");
+      make("div", form.instances + (form.instances === 1 ? " occurrence" : " occurrences") + (place ? " · " + place : "")
+        + " · chosen: " + form.options.map((option) => option.option + " " + option.chosen).join(" · ")
+        + (form.sizes_vary ? " · sizes differ between occurrences; the first is shown" : ""), panel, "where");
+      const pair = make("div", null, panel, "pair");
+      form.options.forEach((option) => {
+        const box = make("div", null, pair, "option" + (option.chosen ? " chosen" : ""));
+        box.style.setProperty("--c", optionColor(option.option));
+        const heading = make("h4", human(option.option), box);
+        make("span", option.chosen === form.instances ? "selected" : option.chosen ? "selected by " + option.chosen + " of " + form.instances : "not selected", heading, "tag");
+        const table = make("table", null, make("div", null, box, "scroll"));
+        const header = make("tr", null, table); columns.forEach((name) => make("th", human(name), header));
+        option.tasks.forEach((row) => {
+          const tr = make("tr", null, table);
+          cells(row).forEach((value, index) => { const td = make("td", value, tr); if (traced && index === 2) td.title = measuredTitle(row); });
+
+        });
+        const sum = make("tr", null, table, "sum");
+        const measured = option.tasks.every((row) => row.measured) ? option.tasks.reduce((total, row) => total + row.measured.median_ns, 0) : null;
+        ["Pair", ms(option.runtime_ns)].concat(traced ? [ms(measured)] : [], ["", "", "", "", ""]).forEach((value) => make("td", value, sum));
+        make("div", option.retained_groups
+          ? "holds " + fmtBytes(option.retained_bytes) + " in " + option.retained_groups + (option.retained_groups === 1 ? " object" : " objects") + " between its forward and its backward"
+          : "holds nothing between its forward and its backward", box, "kept");
+      });
+    });
+
+    if (ALTERNATIVES.single.length) {
+      const panel = make("div", null, root, "panel");
+      const details = make("details", null, panel);
+      const count = ALTERNATIVES.single.reduce((total, row) => total + row.count, 0);
+      make("summary", "Tasks without an alternative · " + count + " tasks of " + ALTERNATIVES.single.length + " kinds", details);
+      const table = make("table", null, make("div", null, details, "scroll"));
+      const header = make("tr", null, table);
+      ["task", "covers", "phase", "count"].concat(columns.slice(1)).forEach((name) => make("th", human(name), header));
+      ALTERNATIVES.single.slice().sort((a, b) => (b.runtime_ns || 0) * b.count - (a.runtime_ns || 0) * a.count).forEach((row) => {
+        const tr = make("tr", null, table);
+        [row.label || row.phase, parts(row.covers, 4) || "—", row.phase, row.count.toLocaleString()].concat(cells(row).slice(1)).forEach((value, index) => {
+          const td = make("td", value, tr); if (traced && index === 5) td.title = measuredTitle(row);
+        });
+      });
+    }
+    show(tab);
+  }
+
+  window.addEventListener("resize", () => { tip.style.display = "none"; redraw(); });
+  redraw();
+})();
+</script>
+</body>
+</html>

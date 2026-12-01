@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from localmotion.planning.training.order import coordinates
+
 from .html import _page
 from .intervals import GIB, Occupancy
 from .plan import PlanOccupancy
@@ -17,11 +19,12 @@ from .summary import summarize
 
 def html_parts(title: str) -> tuple[str, str]:
     """Self-contained page around a JSON payload, also usable by bounded writers."""
-    template = Path(__file__).with_name("occupancy_page.html").read_text()
-    prefix, suffix = template.replace("__TITLE__", escape(title)).split(
-        "__OCCUPANCY_DATA__"
+    directory = Path(__file__).parent
+    template = (directory / "execution_timeline.html").read_text()
+    prefix, suffix = template.split("__TIMELINE_DATA__")
+    return prefix.replace("__TITLE__", escape(title)), suffix.replace(
+        "__TIMELINE_NAVIGATION__", (directory / "timeline_navigation.js").read_text()
     )
-    return prefix, suffix
 
 
 def script_json(value: Any) -> str:
@@ -91,6 +94,8 @@ def page_data(
     points: int = 1200,
     tokens_per_step: int | None = None,
     plan: str = "",
+    task_names: Mapping[str, str] | None = None,
+    task_collectives: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """What a page draws: the step's summary, the pools sampled over the
     step, execution then spill, and the lanes, all on this view's clock;
@@ -104,6 +109,7 @@ def page_data(
     data: dict[str, Any] = {
         "view": result.view,
         "clock": result.clock_label,
+        "pool_grouping": by,
         "plan": plan,
         "untimed_transfers": result.untimed_transfers,
         "end_seconds": end_ns / 1e9,
@@ -148,16 +154,23 @@ def page_data(
     data["pools"] = pools
     # In start order on this clock, which on a traced step is not the
     # schedule's order.
-    data["compute"] = [
-        [
-            span.start_ns / 1e9,
-            span.end_ns / 1e9,
-            span.phase,
-            span.name,
-            None if span.overhead_ns is None else span.overhead_ns / 1e9,
-        ]
-        for span in sorted(result.tasks, key=lambda span: span.start_ns)
-    ]
+    compute = []
+    names = task_names or {}
+    collectives = task_collectives or {}
+    for span in sorted(result.tasks, key=lambda span: span.start_ns):
+        name = names.get(span.task_id) or span.name
+        compute.append(
+            [
+                span.start_ns / 1e9,
+                span.end_ns / 1e9,
+                span.phase,
+                name,
+                None if span.overhead_ns is None else span.overhead_ns / 1e9,
+                coordinates(name),
+                collectives.get(span.task_id),
+            ]
+        )
+    data["compute"] = compute
     for direction in ("fetch", "evict"):
         data[direction] = [
             [
@@ -297,8 +310,8 @@ def write_pages(
     )
     index.write_text(
         _page(
-            f"Occupancy {title}",
-            f"<h1>Occupancy over the step: {escape(title)}</h1>"
+            f"Execution timeline · {title}",
+            f"<h1>Execution timeline · {escape(title)}</h1>"
             f"<p>{escape(plan)}</p><ul>{''.join(links)}</ul>"
             + (f"<p>Around this plan:</p><ul>{around}</ul>" if around else "")
             + "".join(tables),

@@ -143,7 +143,7 @@ def configured(
     monkeypatch.setattr(
         training_plans,
         "occupancy_data",
-        lambda plan, *, description, tokens_per_step=None: {
+        lambda plan, *, description, tokens_per_step=None, rank=None: {
             "plan": description,
             "view": "simulated",
             "clock": "CPU service fixture",

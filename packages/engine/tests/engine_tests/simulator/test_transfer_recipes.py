@@ -148,6 +148,13 @@ def test_collective_resource_waits_are_included_in_readiness():
     assert transfers["gradient"].end_ns == 1100
     assert "transfer-resource" in transfers["weight"].stall_reasons
     assert result.task_intervals[-1].start_ns == 1200
+    # Waiting from 20 to 1000 is part of the fetch, outside its collective.
+    assert sorted(result.transfer_phases) == [
+        (0, 0, 0, 20),
+        (0, 1, 1000, 1200),
+        (1, 0, 0, 1000),
+        (1, 1, 1000, 1100),
+    ]
 
 
 def test_ordered_collective_does_not_overtake_a_reduction_behind_a_copy():

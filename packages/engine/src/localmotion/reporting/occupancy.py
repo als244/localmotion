@@ -6,11 +6,18 @@ from typing import Any
 from localmotion.artifacts._values import plain
 from localmotion.artifacts.plan import Plan
 from localmotion.artifacts.task_names import profile_names, task_parts
+from localmotion.communication.transfers import transfer_collectives
 from localmotion.diagnostics.occupancy import attribute
 from localmotion.diagnostics.occupancy.alternatives import alternatives_data
 from localmotion.diagnostics.occupancy.page import page_data
+from localmotion.diagnostics.transfer_phases.predicted import (
+    collective_shape,
+    predicted_phases,
+)
 from localmotion.planning.serialization.simulation_result import simulation_result_value
 from localmotion.planning.training.order import coordinates
+
+from .bandwidth import bandwidth_details
 
 
 def occupancy_data(
@@ -19,6 +26,7 @@ def occupancy_data(
     description: str = "",
     diagnostics: Mapping[str, Any] | None = None,
     tokens_per_step: int | None = None,
+    rank: int | None = None,
 ) -> dict[str, Any]:
     """Attribute recorded schedules and physical leases; never simulate again.
 
@@ -39,28 +47,34 @@ def occupancy_data(
             getattr(communication, f"{direction}_latency_seconds") * 1e9
         )
     program = plan._costed_program.to_dict()
-    result = attribute(
-        {
-            "schedule": plan.schedule.to_dict(),
-            "selections": [choice.to_dict() for choice in plan.selections],
-            "simulation_result": simulation_result_value(plan.timeline),
-            "simulation": {
-                "spill_capacity_bytes": plan.memory_budgets.spill_bytes,
-                "devices": [rates],
-            },
-            "admission_certificate": {
-                "layout": None
-                if plan.memory_layout is None
-                else plan.memory_layout.to_dict()
-            },
+    selection = {
+        "schedule": plan.schedule.to_dict(),
+        "selections": [choice.to_dict() for choice in plan.selections],
+        "simulation_result": simulation_result_value(plan.timeline),
+        "simulation": {
+            "spill_capacity_bytes": plan.memory_budgets.spill_bytes,
+            "devices": [rates],
         },
-        program,
-        diagnostics=diagnostics,
-    )
+        "admission_certificate": {
+            "layout": None
+            if plan.memory_layout is None
+            else plan.memory_layout.to_dict()
+        },
+    }
+    result = attribute(selection, program, diagnostics=diagnostics)
+    collective_tasks = plan.program.bindings.get("collective_tasks", {})
     data = page_data(
         result,
         plan=description or plan.program.name or "Plan",
         tokens_per_step=tokens_per_step,
+        task_names=plan.program.bindings.get("task_names", {}),
+        task_collectives={
+            task.task_id: collective_shape(
+                record["operation"], record["tensor_bytes"], len(record["groups"][0])
+            )
+            for task in plan.program.tasks
+            if (record := collective_tasks.get(task.profile_id)) is not None
+        },
     )
     data["alternatives"] = alternatives_data(
         program,
@@ -74,7 +88,12 @@ def occupancy_data(
         measured_ns=_measured(diagnostics),
     )
     data["configuration"] = execution_configuration(plan)
+    if diagnostics is None:
+        data["transfer_phases"] = predicted_phases(
+            program, selection, transfer_collectives(plan.program.bindings), rank
+        )
     data["allocation"] = plan.summary
+    data["bandwidth"] = bandwidth_details(communication, rank)
     data["simulation_only_reasons"] = plan.simulation_only_reasons
     return data
 

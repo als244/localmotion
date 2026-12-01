@@ -297,6 +297,28 @@ LOCALMOTION_API LocalMotionStatus localmotion_simulate(
     LocalMotionSimulationResult *result
 );
 
+/* Optional output for detailed timelines. The phase is the zero-based
+   index into the action's directional transfer recipe. Resource waits
+   precede start_ns. Ordinary single-copy actions have no explicit recipe. */
+typedef struct LocalMotionPhaseInterval {
+    uint32_t action;
+    uint32_t phase;
+    uint64_t start_ns;
+    uint64_t end_ns;
+} LocalMotionPhaseInterval;
+
+typedef struct LocalMotionPhaseTrace {
+    LocalMotionPhaseInterval *intervals;
+    uint32_t capacity;
+    uint32_t count;
+} LocalMotionPhaseTrace;
+
+LOCALMOTION_API LocalMotionStatus localmotion_simulate_with_phases(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationResult *result,
+    LocalMotionPhaseTrace *trace
+);
+
 /* What one alias group is, as a schedule check reads it: facts of the program
  * the compiled arrays do not carry. */
 enum LocalMotionAliasCheckFlags {

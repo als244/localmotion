@@ -78,6 +78,10 @@ category, from its role and the phases of the tasks that make and read it:
 | buffers, outputs | The program's roles of those names: registered buffers such as rotary tables, and the step's outputs. |
 | other | The program's `other` role: an object its program gives no more specific role. |
 
+The default memory charts combine model buffers, inputs and control tensors into
+**Other**. All three count toward pool totals at every timestamp. The tables and
+the explicit `--by role` view show their individual contributions.
+
 Every role a program can declare has its category, and the tool refuses an
 object whose role is none of them rather than invent a category for it.
 `--by role` groups by the program's roles instead: `input`, `parameter`,
@@ -151,54 +155,26 @@ lanes, the execution pool and the spill pool, and every panel shares one
 zoom, so a burst on the evict lane and the step in the spill pool it causes
 are read against one time axis.
 
-- **summary**: the step's span on this clock, tokens per second when the
-  tokens are known, the two peaks, the share of the span with nothing
-  computing, the plan's regeneration overhead as a share of the span (what
-  its recompute alternatives cost beyond their save alternatives, by the
-  program's profiles, the number the planner reports), each lane's
-  utilisation, the share of the span the lane is busy, the bytes each lane
-  moved over the step, and the rate that comes to, beside the bandwidth the
-  plan was priced at; the page's subtitle names the planned solo and
-  concurrent fetch and evict bandwidths. Latency is metadata and is excluded
-  from simulated transfer timing. A simulated page achieves what it assumed by
-  construction; a traced page shows what the device did against it. The
-  line under the title names the step: what a caller passes to
-  `describe_plan` -- the model, the geometry (candidate, microbatches,
-  ordering), the tokens a step, the execution budget and the pool it resolved
-  to, and the spill capacity -- or, for one selection given by hand, the two
-  capacities.
-- **pools**: one stacked area per pool, the categories in a fixed order with
-  state at the bottom, the pool's capacity as a dashed red line and its peak
-  as a dotted amber one. Hovering gives the values at that instant. On the
-  traced page the execution pool's leases sit at their events' device times
-  (the rules above), and its header says so.
-- **lanes**: three rows, `fetch`, `compute` and `evict`, every interval a
-  bar. Transfer bars are coloured by the category of the object moved and
-  compute bars by the task's phase, and the legend keeps the two apart. It
-  names the forward, backward and optimizer phases, and a distributed step's
-  `gradient_local`, `gradient_communication` and `weight_communication`
-  when the step has them. The backward task of a group chosen as
-  `recompute` opens in a recompute colour for the length of its
-  regeneration, the group's profiled cost beyond its `save` option, then
-  continues in the backward colour. On the traced page of a step with
-  collectives a transfer bar is split by operation instead -- the host
-  copies and collectives the trace timed, and the lane time outside those
-  events -- and coloured by it, and a collective timeline and a host-copy
-  and collective accounting table follow the lanes. A transfer whose recipe
-  is one copy of its whole payload, with or without the device's priced host
-  latency ahead of it, is that copy over its lane interval; a transformed
-  transfer the trace gives no copy event for stays one gray region with no
-  bytes or rate. A step without collectives has nothing to split, so its
-  bars keep the by-object colours and both collective sections are omitted,
-  unless a transfer is left unsplit. A
-  transfer bar runs from the transfer's start on its lane to its finish,
-  never from its issue, which can come long before, while the spill copy an
-  evict or write-back makes counts from its issue: the spill pool can rise
-  before the bar begins. Hovering names the task or the
-  object, its bytes, its times and the rate the copy achieved. A transfer
-  the trace could not time -- a record whose lane reported no start or
-  finish, or none at all -- is left off the lanes, its trigger task's end
-  stands in where a walk needs its time, and the subtitle counts them.
+- **Step summary.** The measured or predicted step time, token throughput, peak GPU
+  and spill memory, idle time, lane utilization, transfer volumes and effective versus
+  planned rates are all visible. **Recompute** is estimated extra compute time
+  from selected recompute profiles, as a percentage of the step.
+- **Execution timeline.** Fetch, compute and evict share one time axis. Triangles above the Compute bar
+  mark stage changes. Ticks below it mark microbatch changes
+  in execution order. Bar gaps show time outside compute tasks. Hover for the stage and microbatch.
+- **Transfers.** A fetch or evict spans its whole operation. When phase timings are
+  available, Fetch shows H2D above all-gather. Evict shows reduce-scatter above D2H.
+  Other collectives appear by their recorded operation. Hover for
+  duration, payload size and bandwidth. Host-copy rates use physical bytes copied.
+  Collective rates use the larger per-rank input or output payload divided by
+  elapsed time, including peer waits. The whole-transfer rate uses the full
+  execution object's size. Measured rates come from the device clock and planning
+  rates come from simulation. Select a bar for exact timestamps and identifiers.
+  Older plans can have only a combined transfer interval.
+- **Execution and spill memory.** Each stacked area shows occupancy over time. A
+  dashed line marks capacity and a dotted line marks the peak. Hover over a band
+  to see its contribution and the total. The collective timeline and transfer
+  accounting follow the two memory plots.
 
 A saved Plan's report and a runtime trace's report add a second view, **Tasks**,
 beside this timeline. It lists every stage's alternatives, chosen or not. A
@@ -225,12 +201,10 @@ and what the alternative holds between its forward and its backward. On a
 runtime trace a measured column gives the traced step's median over the
 occurrences that ran, with the range on hover; an alternative that was not
 chosen never ran. Tasks outside every alternative follow in one table, each
-named by its operation, with the parts of the model it touches. Hovering a
-task's row gives the first characters of its profile key, which is what
-preparation prints beside the same name when it measures that task.
+named by its operation, with the parts of the model it touches.
 
 Dragging across a span zooms to it, shift-dragging pans, scrolling zooms
-around the cursor, `fit` resets, and the buttons zoom in steps. A lane is rasterised by pixel column: a column is
+around the cursor, **Fit** resets, and the buttons zoom in steps. A lane is rasterised by pixel column: a column is
 filled when any bar covers part of it and takes the colour of the category
 covering most of it, so a burst of transfers far narrower than a pixel is a
 visible block rather than a hairline at any zoom.

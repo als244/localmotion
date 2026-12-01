@@ -13,7 +13,7 @@ implementation has these responsibilities:
 | `clock.py` | Simulated/device timestamps and interval unions |
 | `spill.py`, `execution.py` | Spill residency and physical execution leases |
 | `plan.py`, `summary.py` | Assemble a plan view or a floor and compute its summary |
-| `page.py`, `html.py`, `occupancy_page.html` | Numeric page data, HTML tables and the interactive timeline |
+| `page.py`, `html.py`, `execution_timeline.html` | Numeric page data, HTML tables and the interactive timeline |
 | `alternatives.py` | Every task alternative beside what the selection chose: forms, counts, sizes and observed time |
 | `stored.py` | Locate the program a stored selection was made for |
 | `cli.py` | Argument parsing and command orchestration |
@@ -174,4 +174,7 @@ from the same source, beside the profile key a row carries as `profile`.
 - A slot with no executing occupant counts as `unattributed`, and a task's
   workspace lease as `task workspace`.
 
-The Plan and runtime HTML show the selected build’s sequence limit, microbatch size and count, scheduled tokens, ordering, parallelism, partition, chunking and retention. The runtime also reports the tokens submitted on that invocation. The Tasks tab groups the selected stages by their retention choices and shows the range of profiled costs. Expand the individual stages for exact executable identities, memory and measured timings. Candidate tables and full records are expandable.
+The shared execution timeline powers training plan reports and runtime traces.
+The [report guide](../../../../../../docs/python/advanced/occupancy.md) describes
+the stage and microbatch dividers, transfer bandwidths, memory plots and executable
+profiles.

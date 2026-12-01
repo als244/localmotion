@@ -780,6 +780,9 @@ class SimulationResult:
     #: `capacity_violation_count` exceeding the length of this tuple.
     capacity_violations: tuple[CapacityViolation, ...] = ()
     capacity_violation_count: int = 0
+    #: Action index, directional recipe phase, actual simulated start and end ns.
+    #: Empty for recordings made before individual transfer phases were retained.
+    transfer_phases: tuple[tuple[int, int, int, int], ...] = ()
 
     @property
     def interval_arrays(self) -> object | None:

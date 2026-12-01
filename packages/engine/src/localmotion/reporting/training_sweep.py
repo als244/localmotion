@@ -66,7 +66,7 @@ def write_report(result: PlanningSweep, path: str | Path) -> Path:
                         Path(comparison[:12]) / label / f"rank-{rank}-{member[:12]}"
                     )
                     plan_report(plan, assets / relative, plots=False)
-                    href = (Path(assets.name) / relative / "occupancy.html").as_posix()
+                    href = (Path(assets.name) / relative / "timeline.html").as_posix()
                     links.append(
                         f'<li><a href="{escape(href, quote=True)}">'
                         f"{escape(label)} · Rank {rank} · "

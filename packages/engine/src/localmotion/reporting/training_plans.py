@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import BinaryIO
 
 from localmotion.diagnostics.occupancy.page import html_parts, script_json
 from localmotion.reporting.occupancy import occupancy_data
@@ -44,31 +45,37 @@ def plan_views(
                 path,
                 description=f"Rank {rank} · {identity} · {mode}",
                 tokens_per_step=tokens.get((rank, identity)),
+                rank=rank,
             )
             yield mode, script_json(data).encode()
 
 
 def write_training_report(prepared: PreparedPlans, destination: Path) -> None:
-    prefix, suffix = html_parts("Prepared training Plans")
-    tokens = scheduled_tokens(prepared)
+    prefix, suffix = html_parts("Training plans")
     with destination.open("wb") as output:
         output.write(prefix.encode())
-        output.write(b'{"rows":[')
-        for index, row in enumerate(summary_rows(prepared)):
-            if index:
-                output.write(b",")
-            output.write(script_json(row.to_dict()).encode())
-        output.write(b'],"views":[')
-        first = True
-        for rank, plans in sorted(prepared.plans.items()):
-            for identity in sorted(plans):
-                for mode, data in plan_views(prepared, rank, identity, tokens):
-                    if not first:
-                        output.write(b",")
-                    first = False
-                    view = {"rank": rank, "id": identity, "mode": mode}
-                    output.write(script_json(view)[:-1].encode() + b',"data":')
-                    output.write(data)
-                    output.write(b"}")
-        output.write(b"]}")
+        write_training_data(prepared, output)
         output.write(suffix.encode())
+
+
+def write_training_data(prepared: PreparedPlans, output: BinaryIO) -> None:
+    """Stream worker views so the report writer only holds one timeline at a time."""
+    tokens = scheduled_tokens(prepared)
+    output.write(b'{"rows":[')
+    for index, row in enumerate(summary_rows(prepared)):
+        if index:
+            output.write(b",")
+        output.write(script_json(row.to_dict()).encode())
+    output.write(b'],"views":[')
+    first = True
+    for rank, plans in sorted(prepared.plans.items()):
+        for identity in sorted(plans):
+            for mode, data in plan_views(prepared, rank, identity, tokens):
+                if not first:
+                    output.write(b",")
+                first = False
+                view = {"rank": rank, "id": identity, "mode": mode}
+                output.write(script_json(view)[:-1].encode() + b',"data":')
+                output.write(data)
+                output.write(b"}")
+    output.write(b"]}")

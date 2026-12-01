@@ -87,8 +87,7 @@ def transfer_rows(plan: Plan) -> list[dict[str, Any]]:
                 "collective_bytes": collective_bytes,
                 "start_seconds": item.start_ns / 1e9,
                 "duration_seconds": duration,
-                # The simulator retains the composite interval, not
-                # individual leg timestamps. Do not report it as memcpy speed.
+                # This row covers the complete transfer, including its collective.
                 "throughput_gb_per_second": None
                 if collective
                 else (item.bytes / duration / 1e9 if duration else 0.0),

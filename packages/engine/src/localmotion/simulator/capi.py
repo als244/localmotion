@@ -120,6 +120,23 @@ class CTaskInterval(ctypes.Structure):
     ]
 
 
+class CPhaseInterval(ctypes.Structure):
+    _fields_ = [
+        ("action", ctypes.c_uint32),
+        ("phase", ctypes.c_uint32),
+        ("start_ns", ctypes.c_uint64),
+        ("end_ns", ctypes.c_uint64),
+    ]
+
+
+class CPhaseTrace(ctypes.Structure):
+    _fields_ = [
+        ("intervals", ctypes.POINTER(CPhaseInterval)),
+        ("capacity", ctypes.c_uint32),
+        ("count", ctypes.c_uint32),
+    ]
+
+
 class CTransferInterval(ctypes.Structure):
     _fields_ = [
         ("alias", ctypes.c_uint32),
@@ -205,6 +222,12 @@ def simulator_api() -> ctypes.CDLL:
         ctypes.POINTER(CResult),
     ]
     library.localmotion_simulate.restype = ctypes.c_uint32
+    library.localmotion_simulate_with_phases.argtypes = [
+        ctypes.POINTER(CProgram),
+        ctypes.POINTER(CResult),
+        ctypes.POINTER(CPhaseTrace),
+    ]
+    library.localmotion_simulate_with_phases.restype = ctypes.c_uint32
     library.localmotion_check_schedule.argtypes = [
         ctypes.POINTER(CProgram),
         ctypes.POINTER(ctypes.c_uint8),

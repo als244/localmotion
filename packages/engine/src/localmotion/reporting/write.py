@@ -63,7 +63,7 @@ def write_report(
     For a `Plan`, the directory receives ``index.html``, ``tasks.csv``,
     ``transfers.csv``, ``summary.json``, ``timeline.json`` (the tasks, the
     transfers, and why the Plan is simulation only, if it is),
-    ``occupancy.html`` (an interactive page of pool occupancy over the step)
+    ``timeline.html`` (an interactive page of pool occupancy over the step)
     and, with ``plots``, ``timeline.svg`` and ``timeline.png``. For a
     `SweepResult`, it receives ``cases.csv``, one row per case with its
     budgets, duration and status; an ``index.html`` linking every case that
@@ -142,7 +142,7 @@ def write_report(
         if plots:
             plot_plan(result, destination)
         prefix, suffix = html_parts(result.program.name or "Plan report")
-        (destination / "occupancy.html").write_text(
+        (destination / "timeline.html").write_text(
             prefix + script_json(occupancy_data(result)) + suffix
         )
         note = (
@@ -161,7 +161,7 @@ def write_report(
         )
         html = _page(
             result.program.name or "Plan report",
-            note + '<p><a href="occupancy.html">Interactive report: summary, lanes, '
+            note + '<p><a href="timeline.html">Interactive report: summary, lanes, '
             "execution and spill memory breakdowns</a></p>"
             + _table([result.summary])
             + figure
@@ -171,8 +171,8 @@ def write_report(
             + "<details><summary>Transfers — host copies and collective "
             "traffic</summary>"
             + "<p>Copy throughput includes latency. Composite transfers have no "
-            "isolated copy-rate value; their individual phase timestamps are "
-            "not retained by the simulator. Collective bytes are per-rank "
+            "isolated copy rate in this table. The timeline shows recorded "
+            "phases individually. Collective bytes are per-rank "
             "ring-equivalent traffic.</p>" + _table(transfers) + "</details>",
         )
     else:

@@ -1,11 +1,14 @@
 """Measured HTML and the matching simulation share the existing occupancy renderer."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
 from engine_tests.offline._example import communication, options, profiled
 from localmotion import MemoryBudgets, plan_program
+from localmotion.communication.info import CommunicationInfo
+from localmotion.reporting.bandwidth import bandwidth_details
 from localmotion.reporting.runtime import runtime_html
 
 
@@ -70,10 +73,85 @@ def test_runtime_html_uses_measured_clocks_and_preserves_saved_plan_identity():
     assert measured["summary"]["tokens_per_second"] is None
     assert predicted["summary"]["tokens_per_second"] is None
     assert measured["allocation"] == predicted["allocation"] == plan.summary
+    assert (
+        measured["bandwidth"]
+        == predicted["bandwidth"]
+        == bandwidth_details(plan.communication_info, 0)
+    )
+    assert "Invocation metadata" not in html
     assert "</script><script>unsafe" not in html
     assert "Memory occupancy is reconstructed" in html
     with pytest.raises(ValueError, match="admitted report bytes"):
         runtime_html(plan, evidence(plan), invocation=invocation, max_bytes=100)
+
+
+def test_bandwidth_uses_profiled_payloads_and_distinguishes_link_scopes():
+    topology = {"a": (0, 1), "b": (2, 3)}
+
+    def sample(ranks, size, duration):
+        return {
+            "operation": "all_gather",
+            "ranks": ranks,
+            "tensor_bytes": size,
+            "dtype": "float32",
+            "duration_seconds": duration,
+            "setup": {"device": "gpu"},
+            "topology": topology,
+        }
+
+    local = sample([0, 1], 256, 2e-6)
+    info = CommunicationInfo(
+        10e9,
+        12e9,
+        evict_concurrent_bytes_per_second=9e9,
+        scale_out_bytes_per_second=25e9,
+        metadata={"observations": [{"bytes": 256}]},
+        topology=topology,
+        measurements=(
+            local,
+            sample([0, 1], 256, 4e-6),
+            sample([0, 1], 32, 8e-6),
+            sample([0, 2], 128, 1e-6),
+            sample([0, 1, 2, 3], 256, 5e-6),
+            sample([1, 3], 512, 1e-6),
+            sample([0, 2], 512, 0),
+        ),
+    )
+    details = bandwidth_details(info, 0)
+    assert details["copy_source"] == "profiled"
+    assert details["copies"] == {
+        "fetch": {"solo": 10e9, "bidirectional": None},
+        "evict": {"solo": 12e9, "bidirectional": 9e9},
+    }
+    assert details["links"] == {"scale_out": 25e9}
+    rows = {r["scope"]: r for r in details["collectives"]}
+    assert rows.keys() == {"scale_up", "scale_out", "mixed"}
+    assert rows["scale_up"]["payload_bytes"] == 256
+    assert rows["scale_up"]["min_bytes_per_second"] == 256 / 4e-6
+    assert rows["scale_up"]["max_bytes_per_second"] == 256 / 2e-6
+    assert rows["scale_out"]["payload_bytes"] == 128
+    assert rows["mixed"]["ranks"] == 4
+
+    # A user can reprice timings without changing the recorded observations.
+    edited = replace(
+        info,
+        metadata={"timing_kind": "estimated"},
+        measurements=(
+            {
+                **local,
+                "duration_seconds": 1e-12,
+                "per_rank": [
+                    {"logical_rank": 0, "duration_seconds": 3e-6},
+                    {"logical_rank": 1, "duration_seconds": 5e-6},
+                ],
+            },
+            sample([0, 2], 4096, 1e-12),
+        ),
+    )
+    changed = bandwidth_details(edited, 0)
+    assert changed["copy_source"] == "planned"
+    assert len(changed["collectives"]) == 1
+    assert changed["collectives"][0]["max_bytes_per_second"] == 256 / 5e-6
 
 
 def test_each_view_states_its_own_tokens_over_its_own_time():

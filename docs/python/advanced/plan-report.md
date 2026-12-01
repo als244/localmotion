@@ -14,6 +14,18 @@ each worker's detailed memory and lane report. Gradient accumulation paths are
 separate views. Choose a worker Plan, then zoom or pan all its panels together.
 Fixed runtime/reserved GPU memory is listed separately from execution-pool usage.
 
+Open **Timing and memory details** to see fetch and eviction bandwidth, both
+when a direction runs alone and when the two run together. Profiled collectives
+show the largest timed payload for each operation and group size. **Scale-up**
+means ranks share a node. **Scale-out** means each participant is on a different
+node. Groups spanning nodes with local peers are labeled **Scale-up + scale-out**.
+The effective rate is the larger per-rank input or output divided by collective
+time. A range covers multiple observations at the same size. Supplied link rates
+appear separately under **Planner link rates**.
+
+In a runtime trace, expand **Transfer accounting** below the memory pools for
+individual collective events, copy and collective byte counts, and busy times.
+
 `training.plans.summary(page=0).result()` returns a small metadata page; follow
 `next_page` until it is `None` to inspect the entire family programmatically.
 Neither call loads executable Plans on the laptop or runs training. After saving
@@ -28,7 +40,7 @@ partial report. Downloads create new files; use a new filename for each report.
 
 `plan_program` returns a `Plan`. Load it with `Plan.load(path)` to inspect it on
 CPU; use `write_report(plan, directory)` for simulated timelines and tables. Open
-its `occupancy.html` for the interactive lane and memory breakdowns.
+its `timeline.html` for the interactive lane and memory breakdowns.
 The archive includes its Program and applied profiles. It requires no source
 artifact folders or live model for inspection.
 

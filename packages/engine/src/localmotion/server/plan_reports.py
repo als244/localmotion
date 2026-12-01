@@ -40,7 +40,7 @@ def _rows(store: ArtifactStore, plans: ArtifactRef) -> Iterator[PlanSummaryRow]:
 
 
 def _render(store: ArtifactStore, plans: ArtifactRef) -> Iterator[bytes]:
-    prefix, suffix = html_parts("Prepared training Plans")
+    prefix, suffix = html_parts("Training plans")
     yield prefix.encode()
     yield b'{"rows":['
     for index, row in enumerate(_rows(store, plans)):

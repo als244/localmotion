@@ -29,6 +29,7 @@ from localmotion.diagnostics.occupancy import (
     unconstrained,
     write_pages,
 )
+from localmotion.diagnostics.transfer_phases.predicted import predicted_phases
 from localmotion.diagnostics.transfer_phases.records import LABELS
 from localmotion.ir import (
     AliasGroupSpec,
@@ -58,6 +59,33 @@ from localmotion.step.ordering import StepDataOrdering
 
 MIB = 1 << 20
 S = 1_000_000_000  # nanoseconds in a second
+
+
+def test_archived_compound_transfer_keeps_its_unsplit_parent_interval():
+    recipe = [{"kind": "copy"}, {"kind": "resource"}]
+    program = {
+        "alias_groups": [
+            {"alias_group_id": "p", "size_bytes": 16, "transfer": {"fetch": recipe}}
+        ]
+    }
+    interval = {
+        "alias_group_id": "p",
+        "direction": "fetch",
+        "bytes": 8,
+        "start_ns": 10,
+        "end_ns": 80,
+    }
+    selection = {
+        "schedule": {"actions": []},
+        "simulation_result": {"transfer_intervals": [interval]},
+    }
+    (phase,) = predicted_phases(program, selection, {})["fetch"]
+    assert (phase["kind"], phase["start_ns"], phase["end_ns"]) == ("unresolved", 10, 80)
+    assert (phase["host_bytes"], phase["execution_bytes"], phase["bytes"]) == (
+        8,
+        16,
+        None,
+    )
 
 
 def _program() -> dict:
@@ -1004,7 +1032,7 @@ def test_the_page_palette_names_what_the_page_colours() -> None:
     the transfer-phase labels. Its palette names exactly those."""
 
     page = (
-        files("localmotion.diagnostics.occupancy") / "occupancy_page.html"
+        files("localmotion.diagnostics.occupancy") / "execution_timeline.html"
     ).read_text()
     palette = re.search(r"const PALETTE = \{(.*?)\};", page, re.DOTALL)
     assert palette is not None

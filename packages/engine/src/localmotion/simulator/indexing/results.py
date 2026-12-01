@@ -10,6 +10,7 @@ from typing import cast
 import numpy as np
 
 from localmotion.ir import (
+    MemoryActionKind,
     MemorySchedule,
 )
 from localmotion.ir.indexing import (
@@ -22,6 +23,8 @@ from ..capi import (
     NO_INDEX,
     CCapacityViolation,
     CDevicePeak,
+    CPhaseInterval,
+    CPhaseTrace,
     CResult,
     CTaskInterval,
     CTransferInterval,
@@ -422,6 +425,7 @@ def _raise_error(
 def _run_projection(
     projection: _Projection,
     schedule: MemorySchedule,
+    phases: CPhaseTrace | None,
 ) -> tuple[
     ctypes.Array[CTaskInterval],
     ctypes.Array[CTransferInterval],
@@ -448,9 +452,10 @@ def _run_projection(
     )
     library = simulator_api()
     status = int(
-        library.localmotion_simulate(
+        library.localmotion_simulate_with_phases(
             ctypes.byref(projection.program),
             ctypes.byref(result),
+            None if phases is None else ctypes.byref(phases),
         )
     )
     if status != 0:
@@ -462,8 +467,22 @@ def _simulate_projection(
     projection: _Projection,
     schedule: MemorySchedule,
 ) -> SimulationResult:
+    program = projection.program
+    trace = None
+    if program.transfer_phase_count:
+        offsets = program.alias_transfer_offsets
+        capacity = 0
+        for index, action in enumerate(schedule.actions):
+            if action.kind != MemoryActionKind.RELEASE:
+                row = 2 * program.action_aliases[index] + (
+                    action.kind != MemoryActionKind.FETCH
+                )
+                capacity += offsets[row + 1] - offsets[row]
+        if capacity > 2**32 - 1:
+            raise ValueError("transfer phase trace exceeds the simulator index range")
+        trace = CPhaseTrace((CPhaseInterval * capacity)(), capacity, 0)
     task_buffer, transfer_buffer, peak_buffer, violation_buffer, result = (
-        _run_projection(projection, schedule)
+        _run_projection(projection, schedule, trace)
     )
     columns = _interval_columns(
         task_buffer,
@@ -517,6 +536,12 @@ def _simulate_projection(
         spill_transient_end_bytes=int(result.spill_transient_end_bytes),
         capacity_violations=violations,
         capacity_violation_count=reported,
+        transfer_phases=()
+        if trace is None
+        else tuple(
+            (p.action, p.phase, p.start_ns, p.end_ns)
+            for p in trace.intervals[: trace.count]
+        ),
     )
     simulated.attach_interval_arrays(
         IntervalArrays(

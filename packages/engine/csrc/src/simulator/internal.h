@@ -68,6 +68,7 @@ typedef struct LocalMotionTransferState {
 } LocalMotionTransferState;
 
 typedef struct LocalMotionSimulationWork {
+    LocalMotionPhaseTrace *phase_trace;
     LocalMotionAliasState *aliases;
     LocalMotionTaskState *tasks;
     uint32_t *lane_successors;

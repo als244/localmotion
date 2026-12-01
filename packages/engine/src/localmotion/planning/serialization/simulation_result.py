@@ -60,7 +60,21 @@ def _simulation_result_from_value(value: object, path: str) -> SimulationResult:
     violations = _list(
         data.get("capacity_violations", ()), f"{path}.capacity_violations"
     )
+    phases = []
+    for raw in _list(data.get("transfer_phases", []), f"{path}.transfer_phases"):
+        row = _list(raw, f"{path}.transfer_phases[]")
+        if len(row) != 4:
+            raise ValueError(
+                f"{path}.transfer_phases: expected action, phase, start and end"
+            )
+        action, phase, start, end = (
+            _integer(v, f"{path}.transfer_phases[]") for v in row
+        )
+        if min(action, phase, start) < 0 or end < start:
+            raise ValueError(f"{path}.transfer_phases: invalid phase interval")
+        phases.append((action, phase, start, end))
     return SimulationResult(
+        transfer_phases=tuple(phases),
         makespan_ns=_integer(data.get("makespan_ns"), f"{path}.makespan_ns"),
         task_intervals=tuple(
             TaskInterval(
@@ -285,4 +299,6 @@ def simulation_result_value(result: SimulationResult) -> dict[str, Any]:
     }
     value["task_intervals"] = flat_records(result.task_intervals)
     value["transfer_intervals"] = flat_records(result.transfer_intervals)
+    if not result.transfer_phases:
+        value.pop("transfer_phases")
     return value

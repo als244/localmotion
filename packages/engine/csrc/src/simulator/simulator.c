@@ -28,11 +28,20 @@ LocalMotionStatus localmotion_simulate(
     const LocalMotionSimulationProgram *program,
     LocalMotionSimulationResult *result
 ) {
+    return localmotion_simulate_with_phases(program, result, NULL);
+}
+
+LocalMotionStatus localmotion_simulate_with_phases(
+    const LocalMotionSimulationProgram *program,
+    LocalMotionSimulationResult *result,
+    LocalMotionPhaseTrace *trace
+) {
     if (result == NULL) {
         return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     localmotion_initialize_result(result);
-    if (!localmotion_validate_program(program) ||
+    if ((trace != NULL && trace->capacity != 0U && trace->intervals == NULL) ||
+        !localmotion_validate_program(program) ||
         !validate_result_buffers(program, result)) {
         result->status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
         return LOCALMOTION_STATUS_INVALID_ARGUMENT;
@@ -42,6 +51,10 @@ LocalMotionStatus localmotion_simulate(
         localmotion_free_work(&work);
         result->status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
         return LOCALMOTION_STATUS_INTERNAL_FAILURE;
+    }
+    work.phase_trace = trace;
+    if (trace != NULL) {
+        trace->count = 0U;
     }
     if (!localmotion_initialize_memory(program, &work, result)) {
         return finish_failure(&work, result);
