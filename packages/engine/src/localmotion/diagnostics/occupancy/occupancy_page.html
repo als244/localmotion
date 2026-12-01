@@ -754,7 +754,7 @@
     const detail = make("details", null, null);
     if (ALTERNATIVES.forms.length) {
       make("summary", "Executable profiles (" + ALTERNATIVES.forms.length + " forms)", detail);
-      detail.open = !ALTERNATIVES.map;
+      detail.open = true;
     }
     if (ALTERNATIVES.map) {
       const panel = make("div", null, root, "panel map");
