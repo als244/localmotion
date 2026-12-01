@@ -53,6 +53,7 @@ def plan_family(
     communication: Mapping[str, CommunicationInfo],
     *,
     search_workers: int | None = None,
+    search_options: SearchOptions | None = None,
     pool_memory: Mapping[int, PoolMemoryProfile] | None = None,
     max_plan_attempts: int = 16384,
     max_family_attempts: int = 4096,
@@ -105,10 +106,12 @@ def plan_family(
             raise ValueError("CPU search results must cover exactly the Plan requests")
     configuration = setup.config.preparation.planning
     assert configuration.search is not None and configuration.workers is not None
-    search = replace(
+    search = search_options or replace(
         SearchOptions.from_dict(configuration.search, "planning.search"),
-        workers=configuration.workers if search_workers is None else search_workers,
+        workers=configuration.workers,
     )
+    if search_workers is not None:
+        search = replace(search, workers=search_workers)
     rank_budgets = {
         rank: MemoryBudgets(
             int(setup.config.worker_memory(rank).device_gib * (1 << 30)),

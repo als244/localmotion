@@ -10,12 +10,11 @@ from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_training_bundle import make_bundle
 from localmotion.training.preparation.phases import profile
 from localmotion.training.preparation.planning.identity import validate_profile
-from localmotion_client import Preparation
 
 
 @pytest.mark.parametrize("headroom", [0, 512 << 20, 768 << 20])
 def test_exact_worker_reserve_reaches_the_existing_profiler(monkeypatch, headroom):
-    inv = inventory(prepare=Preparation(external_headroom_bytes=headroom))
+    inv = inventory(external_headroom_bytes=headroom)
     key, template = next(iter(inv.templates.items()))
     program = certify(template, compiler_fixture(template))
     calls = []
@@ -40,7 +39,7 @@ def test_exact_worker_reserve_reaches_the_existing_profiler(monkeypatch, headroo
 @pytest.mark.parametrize("headroom", [None, 512 << 20, 768 << 20])
 def test_saved_profile_cannot_omit_or_change_its_worker_reserve(monkeypatch, headroom):
     bundle, _ = make_bundle(monkeypatch)
-    inv = inventory(prepare=Preparation(external_headroom_bytes=0))
+    inv = inventory(external_headroom_bytes=0)
     key, source = next(iter(bundle.sources.items()))
     validate_profile(inv, key, source)
     metadata = dict(source.metadata)

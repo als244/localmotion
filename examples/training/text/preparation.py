@@ -35,10 +35,7 @@ def resolve(
         ):
             if values is not None:
                 search["algorithm"]["options"][name] = list(values)
-        request["prepare"] = replace(
-            request["prepare"],
-            planning=replace(request["prepare"].planning, search=search),
-        )
+        request["planning"] = replace(request["planning"], search=search)
         changed = True
     if changed:
         # Retain the content pin rather than rereading checkpoint payloads.

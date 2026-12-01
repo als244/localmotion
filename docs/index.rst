@@ -8,83 +8,59 @@ memory costs on hardware, and solves for a verified execution plan that jointly
 optimizes **microbatch sizing, task ordering, recomputation, parallelism,
 collective communication, and asynchronous GPU ↔ spill data movement**.
 
-Core objects at a glance
-------------------------
+Build, profile, plan, execute
+-----------------------------
 
-Most users train through the lightweight **Client** (``localmotion_client``),
-which connects to a coordinating **Service** (`~localmotion.server.Server`)
-locally, over SSH, or over HTTPS. On a single machine the service drives local
-GPUs directly; across multiple (including heterogeneous) machines, a
-`~localmotion.server.NodeDaemon` on each compute node registers outbound with
-the service while workers run direct GPU collectives. Advanced users and
-researchers can also call the **Engine** phase APIs directly with
-``import localmotion``.
+The same four phases apply to your own PyTorch model and to models in the
+catalog. The :doc:`phase guide <python/phases>` shows how to work with a
+single Program or save the artifacts for a distributed training run.
 
-Service client (``localmotion_client``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- **Build.** Capture the PyTorch model, loss and optimizer for the specified input shapes and parallelism. Save the compiled candidates for all ranks in ``build.lm``.
+- **Profile.** Measure the candidates from ``build.lm`` on the target GPUs. Save the finalized programs, task timings, memory measurements and communication costs in ``profile.lm``.
+- **Plan.** Use ``profile.lm`` and each worker’s GPU and spill budgets to solve for a verified schedule on CPU. Write the executable ``plans.lm`` and, on request, the predicted timeline in ``plans.html``.
+- **Execute.** Load ``plans.lm``, initialize or restore the weights, and run updates on training batches. Each update returns its loss. A traced update also produces a measured timeline you can save as ``traces/runtime.html``.
 
-``ServiceClient`` → ``create_training_client(...)`` → ``TrainingClient`` → ``.step(...)`` → ``TrainingResult``
+The :doc:`Qwen3-30B-A3B example <examples/qwen-pretraining>`
+walks through a single-GPU build, eight-GPU profiling, CPU planning and eight-GPU execution.
 
-.. list-table::
-   :header-rows: 1
-   :widths: 24 76
-
-   * - Object
-     - Role
-   * - `~localmotion_client.ServiceClient`
-     - Connects to a running service (loopback, `~localmotion_client.SSH`, or HTTPS), prepares runs, and manages artifacts.
-   * - `~localmotion_client.TrainingClient`
-     - Runs updates (``step``, ``forward_backward``, ``optim_step``), evaluation (``forward``), reports, and checkpoints.
-   * - `~localmotion_client.Model`, `~localmotion_client.Objective`, `~localmotion_client.Optimizer`, `~localmotion_client.BatchConfig`, `~localmotion_client.Memory`, `~localmotion_client.Parallelism`, `~localmotion_client.WorkerSettings`
-     - Declarative run settings passed once at setup.
-   * - `~localmotion_client.Datum`, `~localmotion_client.text.text_batch`
-     - Global training batches constructed on the client (NumPy only).
-   * - `~localmotion_client.results.TrainingResult`
-     - Returned loss, metrics, timings, and optional traced runtime reports (``traces/runtime.html``).
-
-Direct engine (``localmotion``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-``build_step`` → ``Program`` → ``measure_program`` → ``ProfiledProgram`` → ``plan_program`` → ``Plan`` → ``Executor`` → ``ExecutionResult``
-
-.. list-table::
-   :header-rows: 1
-   :widths: 24 76
-
-   * - Object
-     - Role
-   * - `~localmotion.Program`
-     - Captured computation graph, tasks, and save/recompute alternatives (from `~localmotion.build_step`, `~localmotion.build_forward_backward`, or `~localmotion.build_forward`; split-update programs are derived on CPU with `~localmotion.backward_program` and `~localmotion.optimizer_program`).
-   * - `~localmotion.Profiles`, `~localmotion.ProfiledProgram`
-     - Measured per-task timings and memory evidence attached to a Program (`~localmotion.measure_program` → `~localmotion.apply_profiles`).
-   * - `~localmotion.CommunicationInfo`
-     - Measured or estimated host-copy and collective transfer costs (`~localmotion.measure_communication`).
-   * - `~localmotion.Plan`
-     - Verified schedule, residency choices, and physical memory layout within `~localmotion.MemoryBudgets` (`~localmotion.plan_program` / `~localmotion.sweep_programs`).
-   * - `~localmotion.Executor`, `~localmotion.ExecutionResult`
-     - Executes a saved ``.lm`` Plan in a fresh GPU worker process with bounded execution and spill pools, returning losses, outputs, and optional diagnostics.
+To have LocalMotion coordinate these phases and manage training workers for you,
+use the :doc:`training client <python/client-quickstart>`.
 
 .. toctree::
    :maxdepth: 2
    :caption: Getting started
 
    install
-   examples/client-training
+   python/phases
+   python/data
+   examples/qwen-pretraining
 
 .. toctree::
-   :maxdepth: 2
-   :caption: User guides
+   :maxdepth: 1
+   :caption: The four phases
 
+   Build <reference/engine/build>
+   Profile <reference/engine/profiling>
+   Plan <reference/engine/planning>
+   Execute <reference/engine/execution>
+
+.. toctree::
+   :maxdepth: 1
+   :caption: Training with the client
+
+   python/client-quickstart
    python/client
+   python/advanced/deployment
+   python/advanced/writing-extensions
    python/catalog
-   python/phases
+   examples/client-training
 
 .. toctree::
    :maxdepth: 2
    :caption: API reference
 
-   reference/client/index
    reference/engine/index
+   reference/client/index
 
 .. toctree::
    :maxdepth: 2

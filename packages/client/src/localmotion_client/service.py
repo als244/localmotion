@@ -6,6 +6,7 @@ import os
 import ssl
 from collections.abc import Sequence
 from dataclasses import replace
+from pathlib import Path
 from threading import Lock
 from typing import Any, Self, TypeVar
 from uuid import uuid4
@@ -18,6 +19,7 @@ from .buffers import BufferBudget
 from .captures import NsightCapture, get_nsys
 from .checkpoints import CheckpointHandle
 from .config import Resources, WorkerSettings
+from .config.preparation import ProfilingConfig
 from .creation import create_training_client, get_training_client
 from .downloads import CHECKPOINT_SCRATCH_BYTES, FILE_SCRATCH_BYTES
 from .metrics import MetricQueries
@@ -28,6 +30,7 @@ from .preparation import (
     get_preparation,
     plan_training,
     prepare_training,
+    profile_training,
 )
 from .protocol.checkpoints import CHECKPOINT_MEDIA_TYPE, WEIGHTS_MEDIA_TYPE
 from .protocol.codec import ProtocolError, encode
@@ -36,7 +39,7 @@ from .protocol.metrics import MetricPage
 from .protocol.preview import TrainingDescription, TrainingPreview
 from .protocol.requests import ArtifactRef, identifier
 from .protocol.service import ServiceInfo
-from .protocol.setup import TrainingSetup
+from .protocol.setup import TrainingSetup, training_request
 from .protocol.training import ResolvedTraining
 from .training import TrainingClient
 from .transport.http import HTTP_SCRATCH_BYTES, HTTPTransport
@@ -200,16 +203,18 @@ class ServiceClient:
 
     @staticmethod
     def _setup(
-        config: ResolvedTraining | None, setup: dict[str, Any]
+        config: TrainingSetup | ResolvedTraining | None, setup: dict[str, Any]
     ) -> TrainingSetup | ResolvedTraining:
-        if config is not None:
-            if setup or not isinstance(config, ResolvedTraining):
+        if isinstance(config, ResolvedTraining):
+            if setup:
                 raise ValueError(
-                    "config requires resolved settings without overlapping keywords"
+                    "resolved config cannot be combined with overlapping setup keywords"
                 )
             settings: TrainingSetup | ResolvedTraining = config
+        elif config is None or isinstance(config, TrainingSetup):
+            settings = training_request(config, setup)
         else:
-            settings = TrainingSetup(**setup)
+            raise ValueError("config requires TrainingSetup or ResolvedTraining")
         # Bound the control tree before retaining it in the connection queue.
         encode(settings)
         return settings
@@ -233,7 +238,7 @@ class ServiceClient:
     def describe_training(
         self,
         *,
-        config: ResolvedTraining | None = None,
+        config: TrainingSetup | ResolvedTraining | None = None,
         resources: Resources | None = None,
         worker_resources: Sequence[Resources | None] | None = None,
         **setup: Any,
@@ -246,18 +251,17 @@ class ServiceClient:
 
         Parameters
         ----------
-        config : ResolvedTraining, optional
-            Settings resolved earlier, such as the ``config`` of a
-            `TrainingPreview`, to check again. Cannot be combined with
-            ``setup``.
+        config : TrainingSetup or ResolvedTraining, optional
+            A workload to resolve, or the ``config`` of an earlier
+            `TrainingPreview` to check again. Supply individual workload
+            keywords only when omitting this argument.
         resources : Resources, optional
             Hardware selection. By default, the service chooses.
         worker_resources : sequence of Resources or None, optional
             Per-worker hardware selectors (when using ``config``; with keyword
             setup, prefer ``workers=[WorkerSettings(resources=...)]``).
         **setup
-            The run's settings: the keywords ``model`` through ``prepare`` (and
-            optional ``workers``) of `create_training_client`.
+            Workload fields and phase options accepted by `create_training_client`.
 
         Returns
         -------
@@ -271,7 +275,7 @@ class ServiceClient:
             If a required setting is missing, a keyword is unknown, or a value
             has the wrong type.
         ValueError
-            If ``config`` is combined with ``setup``, or a value is invalid.
+            If ``config`` is combined with workload keywords, or a value is invalid.
         """
         portable, extracted = self._split_workers(setup, worker_resources)
         request = TrainingDescription.request(
@@ -309,7 +313,9 @@ class ServiceClient:
             return WeightsHandle(reference, self)
         return ArtifactHandle(reference, self)
 
-    def create_training_client(self, **setup: Any) -> RunFuture[TrainingClient]:
+    def create_training_client(
+        self, *, config: TrainingSetup | ResolvedTraining | None = None, **setup: Any
+    ) -> RunFuture[TrainingClient]:
         """Create a training run and attach to it once it is ready.
 
         The service builds, measures and plans the run unless ``plans`` is
@@ -318,6 +324,9 @@ class ServiceClient:
 
         Parameters
         ----------
+        config : TrainingSetup or ResolvedTraining, optional
+            The workload to resolve or the ``config`` of a `TrainingPreview`.
+            Omit this argument when supplying individual workload settings.
         **setup
             The run's settings:
 
@@ -343,15 +352,20 @@ class ServiceClient:
                 ``"forward_backward"``, ``"forward"``), each mapped to output
                 set names or `Operation` records. By default, ``"step"`` with
                 the objective's default outputs.
-            prepare : `Preparation`, optional
-                Build, profiling and planning choices. By default, the
-                preparation preset's.
-
-            Or, in place of those settings:
-
-            config : `ResolvedTraining`, optional
-                Settings resolved earlier, such as the ``config`` of a
-                `TrainingPreview`.
+            build_candidates : `BuildCandidates`, optional
+                Microbatch sizes and alternative build policies.
+            build_options : `BuildOptions`, optional
+                Policies fixed across candidates.
+            profiling : `ProfilingConfig`, optional
+                Task timing settings on the target GPUs.
+            planning : `PlanningOptions`, optional
+                Microbatch counts and CPU search options.
+            preparation_preset : str, optional
+                Installed component that defines input geometry and defaults.
+            external_headroom_bytes : int, optional
+                Device memory reserved outside the execution pool.
+            reuse : mapping, optional
+                Measurements from a completed run.
 
             And options of this creation:
 
@@ -395,9 +409,69 @@ class ServiceClient:
             If ``config`` is combined with other settings, or a value is
             invalid.
         """
-        return create_training_client(self, **setup)
+        return create_training_client(self, config=config, **setup)
 
-    def prepare_training(self, **setup: Any) -> RunFuture[PreparationHandle]:
+    def profile_training(
+        self,
+        build: str | Path = "build.lm",
+        destination: str | Path = "profile.lm",
+        *,
+        profiling: ProfilingConfig | None = None,
+        progress: bool = False,
+        resources: Resources | None = None,
+        worker_resources: Sequence[Resources | None] | None = None,
+        wait_for_resources: bool = False,
+    ) -> RunFuture[Path]:
+        """Measure a saved build on the target GPUs and download its profiles.
+
+        The client uploads the build to this service. The service reads its
+        workload, finalizes the saved rank Programs and measures task execution,
+        memory and communication. The resulting file is the CPU planner's input.
+
+        Parameters
+        ----------
+        build : str or pathlib.Path, default "build.lm"
+            Local file produced by `~localmotion.build_training`.
+        destination : str or pathlib.Path, default "profile.lm"
+            New local file for the completed profile.
+        profiling : ProfilingConfig, optional
+            Timing and sampling settings for measuring the saved Programs.
+        progress : bool, default False
+            Print the profiling job's progress.
+        resources : Resources, optional
+            Select the target hardware for the workload.
+        worker_resources : sequence of Resources or None, optional
+            Physical node and device selectors for individual ranks.
+        wait_for_resources : bool, default False
+            Wait for occupied devices.
+
+        Returns
+        -------
+        RunFuture of pathlib.Path
+            The local measurement file after download. The future exposes the
+            job's session and run ID for `get_preparation`.
+
+        Raises
+        ------
+        ValueError
+            If the build path does not name a file.
+        FileExistsError
+            If the output already exists.
+        """
+        return profile_training(
+            self,
+            Path(build),
+            Path(destination),
+            profiling=profiling,
+            progress=progress,
+            resources=resources,
+            worker_resources=worker_resources,
+            wait_for_resources=wait_for_resources,
+        )
+
+    def prepare_training(
+        self, *, config: TrainingSetup | ResolvedTraining | None = None, **setup: Any
+    ) -> RunFuture[PreparationHandle]:
         """Build and measure a run's cases, without planning or training.
 
         The service builds and profiles every case and measures communication,
@@ -405,6 +479,8 @@ class ServiceClient:
 
         Parameters
         ----------
+        config : TrainingSetup or ResolvedTraining, optional
+            The workload used for the build, or settings from a `TrainingPreview`.
         **setup
             The keywords of `create_training_client` other than ``plans`` and
             ``checkpoint``. The model needs no initial weights.
@@ -425,9 +501,11 @@ class ServiceClient:
             If ``config`` is combined with other settings, or a value is
             invalid.
         """
-        return prepare_training(self, **setup)
+        return prepare_training(self, config=config, **setup)
 
-    def plan_training(self, **setup: Any) -> RunFuture[PlansHandle]:
+    def plan_training(
+        self, *, config: TrainingSetup | ResolvedTraining | None = None, **setup: Any
+    ) -> RunFuture[PlansHandle]:
         """Build, measure and plan a run, without starting training workers.
 
         The service releases the devices it used once planning finishes. Pass
@@ -436,6 +514,8 @@ class ServiceClient:
 
         Parameters
         ----------
+        config : TrainingSetup or ResolvedTraining, optional
+            A workload to prepare, or settings from a `TrainingPreview`.
         **setup
             The keywords of `create_training_client` other than ``plans`` and
             ``checkpoint``.
@@ -456,7 +536,7 @@ class ServiceClient:
             If ``config`` is combined with other settings, or a value is
             invalid.
         """
-        return plan_training(self, **setup)
+        return plan_training(self, config=config, **setup)
 
     def get_planning(
         self, run_id: str, *, progress: bool = False

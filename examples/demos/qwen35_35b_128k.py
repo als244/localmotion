@@ -15,11 +15,10 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     ServiceClient,
 )
 from localmotion_client.display import CommandTable
-from localmotion_client.text import build_candidates, text_batch_statistics
+from localmotion_client.text import text_batch_statistics, text_build_candidates
 
 from ._options import arguments
 
@@ -51,13 +50,11 @@ creation = service.create_training_client(
         }
     ),
     memory=Memory(device_gib=31, spill_gib=128),
-    prepare=Preparation(
-        candidates=build_candidates(
-            microbatch_tokens=[131072],
-            projection_chunks=[8192],
-            moe_chunks=[8192],
-            retention=["cost-attention"],
-        )
+    build_candidates=text_build_candidates(
+        microbatch_tokens=[131072],
+        projection_chunks=[8192],
+        moe_chunks=[8192],
+        retention=["cost-attention"],
     ),
     progress=True,
 )

@@ -13,7 +13,7 @@ from localmotion.training.preparation.configuration.policies import (
     materialize_build_options,
 )
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BatchConfig, Memory, Objective, Preparation
+from localmotion_client import BatchConfig, Memory, Objective
 from localmotion_client.preparation import (
     BuildCandidates,
     BuildCase,
@@ -25,8 +25,8 @@ from localmotion_workloads.components import source
 
 
 def preparation():
-    return Preparation(
-        candidates=BuildCandidates(
+    return dict(
+        build_candidates=BuildCandidates(
             cases=[
                 BuildCase(
                     size,
@@ -51,7 +51,7 @@ def preparation():
 def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
     from localmotion_client import Model, Optimizer, Weights
     from localmotion_client.parallelism import data_parallel
-    from localmotion_client.text import build_candidates
+    from localmotion_client.text import text_build_candidates
 
     registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
@@ -73,11 +73,9 @@ def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
             }
         ),
         memory=Memory(20, 96),
-        prepare=Preparation(
-            candidates=build_candidates(
-                microbatch_tokens=[8192, 16384, 32768],
-                projection_chunks=[0, 8192],
-            )
+        build_candidates=text_build_candidates(
+            microbatch_tokens=[8192, 16384, 32768],
+            projection_chunks=[0, 8192],
         ),
     )
     prepared = setup.config.preparation
@@ -122,15 +120,12 @@ def test_explicit_token_candidates_derive_counts_but_explicit_counts_win():
     )
     registry = load_registry(["localmotion-workloads"])
     candidates = BuildCandidates(microbatch_sizes=[8, 32])
-    inferred = resolve_training(
-        registry, **options, prepare=Preparation(candidates=candidates)
-    )
+    inferred = resolve_training(registry, **options, build_candidates=candidates)
     explicit = resolve_training(
         registry,
         **options,
-        prepare=Preparation(
-            candidates=candidates, planning=PlanningOptions(microbatch_counts=[1, 2])
-        ),
+        build_candidates=candidates,
+        planning=PlanningOptions(microbatch_counts=[1, 2]),
     )
     assert inferred.config.preparation.planning.microbatch_counts == (1, 2, 8)
     assert explicit.config.preparation.planning.microbatch_counts == (1, 2)
@@ -149,7 +144,7 @@ def test_complete_packed_cases_keep_geometry_policy_sources_and_scheduled_cap():
             limits={"token_capacity": 16, "max_sequence_length": 4, "max_sequences": 4}
         ),
         memory=Memory(1, 1),
-        prepare=preparation(),
+        **preparation(),
     )
     assert resolve_training(registry, setup.config).config == setup.config
     inventory = capture_inventory(prepare_layouts(setup))
@@ -246,7 +241,7 @@ import sys
 from localmotion.training.components import load_registry
 from workload_tests.components.test_text_policy_components import preparation
 registry = load_registry(['localmotion-workloads'])
-for case in preparation().candidates.cases:
+for case in preparation()["build_candidates"].cases:
     for name, value in case.build.to_dict().items():
         resolved = registry.resolve_policy(
             value['name'], kind=name, config=value['config'])
@@ -260,3 +255,24 @@ assert not any(name.split('.')[0] in {'benchmarks', 'reference', 'qualification'
         [sys.executable, "-c", script], text=True, capture_output=True, timeout=60
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_four_phase_qwen_example_compares_three_shapes_for_the_same_dp8_update():
+    from examples.pretrain.qwen30b.build import candidates, workload
+    from localmotion.training.preparation.configuration.layouts import prepare_layouts
+
+    setup = resolve_training(
+        load_registry(["localmotion-workloads"]), workload, build_candidates=candidates
+    )
+    layouts = prepare_layouts(setup)
+    full_updates = {
+        (
+            setup.config.preparation.cases[row.candidate.case].microbatch_size,
+            row.candidate.count,
+        )
+        for rows in layouts.families.values()
+        for row in rows
+        if row.candidate.schedule.capacities(setup.config.inputs)["token_capacity"]
+        == 2097152
+    }
+    assert full_updates == {(16384, 16), (32768, 8), (65536, 4)}

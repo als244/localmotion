@@ -94,3 +94,113 @@ def test_public_measurement_exports_all_cases_to_cpu_planning(tmp_path, reuse):
     (tmp_path / "planning.stderr").write_text(planned.stderr)
     assert planned.returncode == 0, planned.stdout + planned.stderr
     assert json.loads(planned.stdout)["planned_captures"] == receipt["captures"]
+
+
+@pytest.mark.cuda
+@pytest.mark.slow
+def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypatch):
+    import math
+
+    import numpy as np
+    import torch
+
+    from localmotion import PlanningInputs, build_training, plan_training
+    from localmotion.planning.memory_search.algorithm import SearchOptions
+    from localmotion.server import BearerTokens, Server
+    from localmotion.training.preparation.phases import job
+    from localmotion_client import (
+        BatchConfig,
+        BuildCandidates,
+        Datum,
+        Memory,
+        Model,
+        Objective,
+        Optimizer,
+        ServiceClient,
+        TrainingSetup,
+        Weights,
+    )
+    from localmotion_client.preparation import ProfilingConfig
+
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    monkeypatch.chdir(tmp_path)
+    workload = TrainingSetup(
+        model=Model("regression", initialize=Weights.random(seed=0)),
+        objective=Objective("weighted_squared_error"),
+        optimizer=Optimizer(
+            "adamw",
+            precision={"gradient_dtype": "float32", "opt_state_dtype": "float32"},
+        ),
+        batch=BatchConfig(limits={"max_examples": 8}),
+    )
+    build_training(
+        "build.lm", workload, build_candidates=BuildCandidates(microbatch_sizes=[4, 8])
+    )
+    launches = []
+    run_phases = job.run_phases
+
+    def observe(*args, **kwargs):
+        launches.append(tuple(kwargs["phases"]))
+        return run_phases(*args, **kwargs)
+
+    monkeypatch.setattr(job, "run_phases", observe)
+    auth = BearerTokens({"t" * 32: "trainer"})
+    timing = ProfilingConfig(conditioning_seconds=0.001, measurement_seconds=0.002)
+    with Server(
+        service_root=tmp_path / "profile-service", authentication=auth
+    ) as server:
+        server.start(port=0)
+        with ServiceClient(
+            f"http://127.0.0.1:{server.address[1]}",
+            token="t" * 32,
+            max_connections=1,
+            max_pending_requests=1,
+        ) as service:
+            assert service.profile_training(profiling=timing).result(300) == Path(
+                "profile.lm"
+            )
+    assert launches == [("profile", "communicate")]
+    measured = PlanningInputs.load()
+    assert measured.config.preparation.profiling == timing
+    assert {case.microbatch_size for case in measured.config.preparation.cases} == {
+        4,
+        8,
+    }
+    memory = Memory(2, 0.0625)
+    plan_training(memory=memory, search=SearchOptions(workers=1), report="plans.html")
+    assert Path("plans.html").stat().st_size > 0
+    with Server(
+        service_root=tmp_path / "execute-service", authentication=auth
+    ) as server:
+        server.start(port=0)
+        with ServiceClient(
+            f"http://127.0.0.1:{server.address[1]}", token="t" * 32
+        ) as service:
+            plans = service.artifacts.upload("plans.lm").result(60)
+            training = service.create_training_client(plans=plans).result(120)
+            try:
+                config = training.get_config()
+                assert config.memory == memory
+                assert config.preparation.planning.workers == 1
+                batch = [
+                    Datum(
+                        {"value": np.arange(16, dtype=np.float32) / 16},
+                        {
+                            "targets": np.arange(8, dtype=np.float32) / 8,
+                            "weights": 1 / 8,
+                        },
+                    )
+                ]
+                result = training.step(
+                    batch, optim={"lr": 1e-5}, runtime_trace=True
+                ).result(120)
+                assert result.completed_updates == 1 and math.isfinite(result.loss)
+                report = (
+                    result.traces[0].download_report("traces/runtime.html").result(60)
+                )
+                assert report.stat().st_size > 0
+                with pytest.raises(FileExistsError):
+                    result.traces[0].download_report(report).result(60)
+            finally:
+                training.close().result(60)

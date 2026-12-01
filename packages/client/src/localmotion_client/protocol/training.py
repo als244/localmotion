@@ -1,7 +1,7 @@
 """One portable, immutable setup snapshot for inspection and creation."""
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Literal, Self
 
@@ -368,3 +368,25 @@ class ResolvedTraining(Record):
         if isinstance(parallelism, Mapping):
             parsed["parallelism"] = Parallelism.from_dict(parallelism)
         return super().from_dict(parsed)
+
+
+def map_phase_settings(
+    config: ResolvedTraining,
+    transform: Callable[[ResolvedPreparation], ResolvedPreparation],
+) -> ResolvedTraining:
+    """Apply a phase override to the shared and explicit worker records."""
+    shared = transform(config.preparation)
+    return replace(
+        config,
+        preparation=shared,
+        workers=tuple(
+            replace(worker, preparation=transform(worker.preparation))
+            if worker.preparation is not None
+            else worker
+            for worker in config.workers
+        ),
+        origins={
+            **config.origins,
+            **{f"preparation.{key}": origin for key, origin in shared.origins.items()},
+        },
+    )

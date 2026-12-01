@@ -577,24 +577,21 @@ For packed inputs, `token_capacity` in the chunk policy is the physical buffer
 width. Keep it paired with the corresponding microbatch size using complete cases:
 
 ```python
-from localmotion_client import Preparation
 from localmotion_client.preparation import BuildCandidates, BuildCase, BuildOptions, Policy
 
-prepare = Preparation(
-    candidates=BuildCandidates(cases=[
-        BuildCase(size, BuildOptions(
-            chunking=Policy("localmotion/text_chunks@1", {
-                "token_capacity": size,
-                "chunk_size": 4096,
-                "expert_chunk_size": 8192,
-            }),
-            graph_pair_policy=Policy("localmotion/text_retention@1", {
-                "name": "cost-input", "chunked": True,
-            }),
-        ))
-        for size in (8192, 32768)
-    ]),
-)
+candidates = BuildCandidates(cases=[
+    BuildCase(size, BuildOptions(
+        chunking=Policy("localmotion/text_chunks@1", {
+            "token_capacity": size,
+            "chunk_size": 4096,
+            "expert_chunk_size": 8192,
+        }),
+        graph_pair_policy=Policy("localmotion/text_retention@1", {
+            "name": "cost-input", "chunked": True,
+        }),
+    ))
+    for size in (8192, 32768)
+])
 ```
 
 The expert chunk size defaults to the ordinary chunk size. Retention supports

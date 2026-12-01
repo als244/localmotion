@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 import numpy as np
 
-from localmotion_client import SSH, Datum, Preparation, ServiceClient
+from localmotion_client import SSH, Datum, ServiceClient
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.checkpoints import CheckpointHandle
 from localmotion_client.preparation import (
@@ -318,12 +318,10 @@ def qualify(client, config, initial, memory):
                     "forward_backward": ["metrics"],
                     "forward": ["predictions"],
                 },
-                prepare=Preparation(
-                    candidates=BuildCandidates(microbatch_sizes=[4]),
-                    planning=PlanningOptions(microbatch_counts=[1]),
-                    profiling=ProfilingConfig(
-                        conditioning_seconds=0.001, measurement_seconds=0.002
-                    ),
+                build_candidates=BuildCandidates(microbatch_sizes=[4]),
+                planning=PlanningOptions(microbatch_counts=[1]),
+                profiling=ProfilingConfig(
+                    conditioning_seconds=0.001, measurement_seconds=0.002
                 ),
                 checkpoint=checkpoint,
                 name="converted-stochastic",

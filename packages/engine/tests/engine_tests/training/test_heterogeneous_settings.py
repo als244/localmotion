@@ -35,7 +35,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     Resources,
     Weights,
     WorkerSettings,
@@ -78,10 +77,8 @@ def test_resolve_training_with_unequal_input_shares_and_memory() -> None:
             }
         ),
         memory=Memory(24, 64),
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[2048]),
-            planning=PlanningOptions(microbatch_counts=[1]),
-        ),
+        build_candidates=BuildCandidates(microbatch_sizes=[2048]),
+        planning=PlanningOptions(microbatch_counts=[1]),
         workers=[
             WorkerSettings(memory=Memory(24, 64), input_share=3),
             WorkerSettings(memory=Memory(16, 48), input_share=1),

@@ -70,6 +70,8 @@ python -m pip install ./packages/client ./packages/engine \
 
 ## Next steps
 
-- Start the service and run the [Quickstart](../README.md#start-the-service).
+- Run [Build, profile, plan and execute](python/phases.md) with your own workload
+  or follow the [four-phase Qwen pretraining example](examples/qwen-pretraining.md).
+- Start the service and run the [Quickstart](python/client-quickstart.md#start-the-service).
 - Prepare datasets and try the [training examples](examples/client-training.md) or [standalone demos](../examples/demos/README.md).
 - For contributor CMake builds, CTest canaries, `pytest`, `ruff`, `mypy`, and Sphinx checks, see [Repository structure and validation](development/repository.md#validation).

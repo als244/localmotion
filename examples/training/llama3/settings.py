@@ -10,7 +10,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     Weights,
 )
 from localmotion_client.preparation import (
@@ -101,14 +100,10 @@ class Settings:
             ),
             memory=Memory(self.execution_gib, self.spill_gib),
             operations={update: ["metrics"], "forward": ["metrics"]},
-            prepare=Preparation(
-                candidates=BuildCandidates(microbatch_sizes=sorted({size, capacity})),
-                planning=PlanningOptions(
-                    microbatch_counts=sorted({1, capacity // size})
-                ),
-                profiling=ProfilingConfig(
-                    conditioning_seconds=self.warmup_seconds,
-                    measurement_seconds=self.measure_seconds,
-                ),
+            build_candidates=BuildCandidates(microbatch_sizes=sorted({size, capacity})),
+            planning=PlanningOptions(microbatch_counts=sorted({1, capacity // size})),
+            profiling=ProfilingConfig(
+                conditioning_seconds=self.warmup_seconds,
+                measurement_seconds=self.measure_seconds,
             ),
         )

@@ -25,7 +25,6 @@ from localmotion_client import (
     Objective,
     Operation,
     Optimizer,
-    Preparation,
     Weights,
 )
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
@@ -230,10 +229,8 @@ def test_every_requested_batch_is_retained_and_multiworker_placement_is_explicit
         resolve_training(
             installed(),
             **args,
-            prepare=Preparation(
-                candidates=BuildCandidates(microbatch_sizes=[4]),
-                planning=PlanningOptions(microbatch_counts=[1]),
-            ),
+            build_candidates=BuildCandidates(microbatch_sizes=[4]),
+            planning=PlanningOptions(microbatch_counts=[1]),
         )
     with pytest.raises(ValueError, match="explicit generic input placement"):
         resolve_training(

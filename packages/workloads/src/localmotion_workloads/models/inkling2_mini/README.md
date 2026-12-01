@@ -47,16 +47,15 @@ In checkpoint mode, NVFP4 activations use a per-token outer scale and `fourovers
 The default partition follows decoder visits. The optional split places a boundary before the expert MLP at each of the six global-attention visits in the repeated core. Offer both as ordinary build cases so the planner can compare them under the same budget.
 
 ```python
-from localmotion_client import Preparation
 from localmotion_client.preparation import BuildCandidates, BuildCase, BuildOptions, Policy
 
 split = Policy("localmotion/inkling2_mini_split_global_experts@1", {})
-prepare = Preparation(candidates=BuildCandidates(cases=[
+candidates = BuildCandidates(cases=[
     BuildCase(32768, max_datums=1),
     BuildCase(32768, BuildOptions(partition=split), max_datums=1),
-]))
+])
 ```
 
 - **Attention backend.** `attention_backend="auto"` selects tiled relative attention from 128 tokens at supported head widths. Its CUDA path streams score tiles. A positive `attention_kv_heads_per_chunk` also bounds the relative-bias profiles materialized together. The unit is K/V heads, and each head still covers its full sequence. Zero uses all heads.
 - **Reference paths.** Set `attention_backend="eager"` for dense attention, or use a positive `attention_query_chunk_size` with the eager or automatic backend for the query-blocked reference. K/V-head chunking requires the fused operator and a zero query chunk size. [Attention settings](config.py)
-- **Retention.** Pass `retention=["cost-input", "cost-attention"]` to `build_candidates` to compare the default policy with saving relative-attention outputs inside recomputed stages. The latter covers local and global self-attention. A custom policy can scope it to the global layers 5, 11, 17 and 23. [Client build options](../../../../../../docs/python/advanced/service-client.md) · [Retention rules](../../../../../../docs/architecture/graph-pair-construction.md)
+- **Retention.** Pass `retention=["cost-input", "cost-attention"]` to `text_build_candidates` to compare the default policy with saving relative-attention outputs inside recomputed stages. The latter covers local and global self-attention. A custom policy can scope it to the global layers 5, 11, 17 and 23. [Client build options](../../../../../../docs/python/advanced/service-client.md) · [Retention rules](../../../../../../docs/architecture/graph-pair-construction.md)

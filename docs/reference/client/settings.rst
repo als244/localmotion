@@ -1,13 +1,17 @@
 Training settings
 =================
 
-Declarative configuration passed once to `ServiceClient.create_training_client`.
+Declare a workload once to use it across the build and profiling allocations.
+The same settings can create a training run through the client.
 
 Core run settings
 -----------------
 
 Every training run specifies its model, objective, optimizer, global batch
 limits, and per-worker memory budgets.
+
+.. autoclass:: localmotion_client.TrainingSetup
+   :exclude-members: to_dict, from_dict
 
 .. autoclass:: localmotion_client.Model
 

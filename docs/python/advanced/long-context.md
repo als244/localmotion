@@ -7,7 +7,7 @@ computation chunks, and a 12 GiB GPU execution budget. Chunking bounds temporary
 computation storage; it does not turn one long sequence into independent 8K
 sequences. Attention retains the full sequence's boundaries.
 
-Start the service as in the [homepage](../../../README.md#start-the-service).
+Start the service as in the [client quickstart](../client-quickstart.md#start-the-service).
 Prepare FineWeb-Edu with the model's tokenizer in the server's training environment:
 
 ```bash
@@ -24,14 +24,12 @@ Run from the repository root on the client, replacing `training-host` with the
 server's SSH alias:
 
 ```python
-from pathlib import Path
-
 from examples.training.text_data import TokenBatches
 from localmotion_client import (
     SSH, BatchConfig, LoRA, Memory, Model, Objective, Optimizer,
-    Preparation, ServiceClient,
+    ServiceClient,
 )
-from localmotion_client.text import build_candidates
+from localmotion_client.text import text_build_candidates
 
 data = TokenBatches(
     "data/fineweb-qwen35", sequence_length=32768, sequences_per_step=1,
@@ -49,9 +47,9 @@ training = service.create_training_client(
         "token_capacity": 32768, "max_sequence_length": 32768, "max_sequences": 8,
     }),
     memory=Memory(device_gib=12, spill_gib=128),
-    prepare=Preparation(candidates=build_candidates(
+    build_candidates=text_build_candidates(
         microbatch_tokens=[32768], projection_chunks=[8192], moe_chunks=[8192],
-    )),
+    ),
     progress=True,
 ).result()
 
@@ -71,7 +69,6 @@ if pending is not None:
     result = pending.result()
     print(result.completed_updates, result.loss)
     if result.traces:
-        Path("traces").mkdir(exist_ok=True)
         result.traces[0].download_report("traces/runtime.html").result()
 
 training.save_checkpoint(name="latest").result()
@@ -86,7 +83,7 @@ their normal defaults. The batch limits also allow shorter independent sequences
 to pack into the same 32K capacity; this corpus reader chooses fixed long windows.
 With this sequence bound, the default allows eight sequences per microbatch;
 `max_sequences` remains a separate global batch limit. Use
-`max_sequences_per_microbatch` in `build_candidates` for more packing headroom,
+`max_sequences_per_microbatch` in `text_build_candidates` for more packing headroom,
 and `validate_batch()` to check a batch against the prepared layouts.
 
 Open `plans.html` before training to inspect predicted time and GPU/spill memory.

@@ -39,7 +39,8 @@ class ArtifactHandle:
     def download(self, path: str | Path, *, resume: bool = False) -> CallFuture[Path]:
         """Download the artifact into a new local file.
 
-        The bytes are checked against the reference's size and SHA-256.
+        Missing parent directories are created. The bytes are checked against
+        the reference's size and SHA-256.
 
         Parameters
         ----------
@@ -66,27 +67,30 @@ class ArtifactHandle:
             raise TypeError("download resume must be boolean")
         destination = Path(path)
 
-        def transfer() -> Path:
-            if resume:
-                from .downloads import resume_download
+        return self._service._work.submit(
+            lambda: self._download_file(destination, resume)
+        )
 
-                return resume_download(
-                    self._service._transport,
-                    self.reference,
-                    destination,
-                    memory=self._service._memory,
+    def _download_file(self, destination: Path, resume: bool = False) -> Path:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if resume:
+            from .downloads import resume_download
+
+            return resume_download(
+                self._service._transport,
+                self.reference,
+                destination,
+                memory=self._service._memory,
+            )
+        with destination.open("xb") as stream:
+            try:
+                self._service._transport.download(
+                    "/v1/artifacts/" + self.id, self.reference, stream
                 )
-            with destination.open("xb") as stream:
-                try:
-                    self._service._transport.download(
-                        "/v1/artifacts/" + self.id, self.reference, stream
-                    )
-                except BaseException:
-                    destination.unlink()
-                    raise
-            return destination
-
-        return self._service._work.submit(transfer)
+            except BaseException:
+                destination.unlink()
+                raise
+        return destination
 
 
 class ArtifactTransfers:

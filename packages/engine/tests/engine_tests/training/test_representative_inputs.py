@@ -28,7 +28,7 @@ from localmotion.training.preparation.capture.representative import (
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BatchConfig, Preparation
+from localmotion_client import BatchConfig
 from localmotion_client.inputs.shapes import BufferShape
 from localmotion_client.inputs.validation import combined_schema
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
@@ -232,10 +232,8 @@ def test_missing_patterns_and_patterns_exceeding_logical_limits_fail_before_buil
         **{
             **arguments(),
             "batch": BatchConfig(limits={"max_examples": 1}),
-            "prepare": Preparation(
-                candidates=BuildCandidates(microbatch_sizes=[4]),
-                planning=PlanningOptions(microbatch_counts=[1]),
-            ),
+            "build_candidates": BuildCandidates(microbatch_sizes=[4]),
+            "planning": PlanningOptions(microbatch_counts=[1]),
         },
     )
     layouts = prepare_layouts(setup)

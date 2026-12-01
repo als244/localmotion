@@ -20,14 +20,13 @@ from localmotion_client import (
     Objective,
     Optimizer,
     Parallelism,
-    Preparation,
     Resources,
     ServiceClient,
     WorkerSettings,
 )
 from localmotion_client.display import CommandTable
 from localmotion_client.parallelism import InputPlacement
-from localmotion_client.text import build_candidates, text_batch_statistics
+from localmotion_client.text import text_batch_statistics, text_build_candidates
 
 from ._options import arguments
 
@@ -107,7 +106,7 @@ def main():
                     input_share=1.0,
                 ),
             ],
-            prepare=Preparation(candidates=build_candidates(microbatch_tokens=[16384])),
+            build_candidates=text_build_candidates(microbatch_tokens=[16384]),
             operations={"step": ["metrics"]},
             progress=True,
         )

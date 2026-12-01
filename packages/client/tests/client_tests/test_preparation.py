@@ -1,10 +1,10 @@
-"""Preparation records preserve requested choices before server resolution."""
+"""PresetDefaults records preserve requested choices before server resolution."""
 
 from dataclasses import replace
 
 import pytest
 
-from localmotion_client import Preparation
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.preparation import (
     BuildCandidates,
     BuildCase,
@@ -19,7 +19,7 @@ from localmotion_client.protocol.preparation import ResolvedPreparation
 
 
 def test_preparation_roundtrip_keeps_explicit_unchunked_choices_and_counts():
-    value = Preparation(
+    value = PresetDefaults(
         build=BuildOptions(partition=Policy("external/checkpoint_blocks@1")),
         candidates=BuildCandidates(
             microbatch_sizes=[1, 2, 4],
@@ -41,14 +41,14 @@ def test_fixed_unchunked_and_unspecified_options_remain_distinct():
     assert BuildOptions(chunking=None).to_dict() == {"chunking": None}
     assert BuildOptions.from_dict({"chunking": None}) == BuildOptions(chunking=None)
     with pytest.raises(ValueError, match="both a fixed value"):
-        Preparation(
+        PresetDefaults(
             build=BuildOptions(chunking=None),
             candidates=BuildCandidates(chunking=[None]),
         )
 
 
 def test_complete_cases_express_coupled_choices_without_cross_expansion():
-    value = Preparation(
+    value = PresetDefaults(
         candidates=BuildCandidates(
             cases=[
                 BuildCase(1, BuildOptions(chunking=None)),
@@ -75,10 +75,10 @@ def test_complete_cases_express_coupled_choices_without_cross_expansion():
         lambda: PlanningOptions(microbatch_counts=[0]),
         lambda: ProfilingConfig(minimum_samples=4, maximum_samples=3),
         lambda: ProfilingConfig(measurement_seconds=float("nan")),
-        lambda: Preparation(external_headroom_bytes=-1),
-        lambda: Preparation(external_headroom_bytes=True),
-        lambda: Preparation(external_headroom_bytes=0.5),
-        lambda: Preparation(
+        lambda: PresetDefaults(external_headroom_bytes=-1),
+        lambda: PresetDefaults(external_headroom_bytes=True),
+        lambda: PresetDefaults(external_headroom_bytes=0.5),
+        lambda: PresetDefaults(
             build=BuildOptions(chunking=None),
             candidates=BuildCandidates(
                 cases=[BuildCase(1, BuildOptions(chunking=None))]
@@ -131,5 +131,5 @@ def test_resolved_preparation_is_portable_immutable_and_complete():
 def test_omitted_workers_is_distinct_from_explicit_all_cpus():
     assert PlanningOptions().workers is None
     assert PlanningOptions(workers=0).workers == 0
-    assert Preparation().external_headroom_bytes is None
-    assert Preparation(external_headroom_bytes=0).external_headroom_bytes == 0
+    assert PresetDefaults().external_headroom_bytes is None
+    assert PresetDefaults(external_headroom_bytes=0).external_headroom_bytes == 0

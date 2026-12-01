@@ -41,7 +41,7 @@ class ResolvedPreparation(Record):
         Empty when none.
     external_headroom_bytes : int, default 512 << 20
         Device memory reserved on each worker outside its execution pool, in
-        bytes (512 MiB by default), as in `Preparation`.
+        bytes (512 MiB by default).
     """
 
     preset: str

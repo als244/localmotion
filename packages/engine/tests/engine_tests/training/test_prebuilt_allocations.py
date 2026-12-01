@@ -24,7 +24,12 @@ from localmotion.training.preparation.capture.allocation_coverage import (
 from localmotion.training.preparation.capture.target import check_target
 from localmotion.training.preparation.capture.templates import validate_template
 from localmotion.training.preparation.phases import artifacts, job
-from localmotion_client import BatchConfig, Memory, Parallelism, Preparation
+from localmotion_client import (
+    BatchConfig,
+    Memory,
+    Parallelism,
+    TrainingSetup,
+)
 from localmotion_client.parallelism import InputPlacement
 from localmotion_client.preparation import BuildCandidates
 from localmotion_client.protocol.inputs import TensorField
@@ -110,7 +115,7 @@ def dp_settings():
         ),
         batch=BatchConfig(limits={"max_examples": 16}),
         operations={"step": ["metrics"]},
-        prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[1])),
+        build_candidates=BuildCandidates(microbatch_sizes=[1]),
     )
 
 
@@ -195,7 +200,13 @@ def test_portable_build_file_stages_every_rank_for_profiling(tmp_path, monkeypat
     settings = dp_settings()
     templates, ranks = fake_compiler(monkeypatch, installed(), settings)
     monkeypatch.chdir(tmp_path)
-    source = prebuild_training(packages=(), **settings)
+    build_candidates = settings.pop("build_candidates")
+    source = prebuild_training(
+        settings=TrainingSetup(**settings),
+        build_candidates=build_candidates,
+        packages=(),
+    )
+    settings["build_candidates"] = build_candidates
     assert source == tmp_path / "build.lm"
     assert source.is_file() and ranks == [0]
     with pytest.raises(FileExistsError):

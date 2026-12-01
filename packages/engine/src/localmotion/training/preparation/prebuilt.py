@@ -27,14 +27,18 @@ from localmotion.training.preparation.phases.job import (
     PreparationJob,
 )
 from localmotion.training.preparation.setup import resolve_training
+from localmotion_client.config import BuildCandidates, BuildOptions, Memory
+from localmotion_client.protocol.preparation import ResolvedPreparation
 from localmotion_client.protocol.setup import TrainingSetup
 from localmotion_client.protocol.training import ResolvedTraining
 
 
-def prebuild_training(
+def build_training(
     directory: str | Path = "build.lm",
     settings: TrainingSetup | ResolvedTraining | None = None,
     *,
+    build_candidates: BuildCandidates | None = None,
+    build_options: BuildOptions | None = None,
     packages: Sequence[str] = ("localmotion-workloads",),
     **setup: Any,
 ) -> Path:
@@ -43,9 +47,9 @@ def prebuild_training(
     The settings describe the eventual training world. Each logical rank gets
     its own exact templates and ownership. Ranks with equivalent capture inputs
     share one compilation on cuda:0. The destination appears only when every
-    Program has been saved. Pass the result to ``Server(prebuilt=...)``
+    Program has been saved. Pass the result to `ServiceClient.profile_training`
     on the target allocation with the same installed sources, CUDA capability
-    and toolchain. It finalizes kernels and measures them on the profiling GPUs.
+    and toolchain. Profiling finalizes kernels and measures them on those GPUs.
 
     Parameters
     ----------
@@ -55,11 +59,15 @@ def prebuild_training(
         publish the same contents as a directory.
     settings : TrainingSetup or ResolvedTraining, optional
         Portable or resolved training configuration.
+    build_candidates : BuildCandidates, optional
+        Input shapes and policies to compile for comparison during planning.
+    build_options : BuildOptions, optional
+        Capture policies shared by all build candidates.
     packages : sequence of str, optional
         Installed workload distributions, as on the profiling service.
-    **setup : dict
-        Training settings such as ``model``, ``parallelism``, and ``batch``
-        when supplying the configuration by keyword.
+    **setup
+        Supply the fields of `TrainingSetup` directly to describe a workload
+        by keyword. The required fields are ``model``, ``objective`` and ``batch``.
 
     Returns
     -------
@@ -71,6 +79,10 @@ def prebuild_training(
     destination = Path(directory).absolute()
     if destination.exists():
         raise FileExistsError(destination)
+    if build_candidates is not None:
+        setup["build_candidates"] = build_candidates
+    if build_options is not None:
+        setup["build_options"] = build_options
     registry = load_registry(packages)
     resolved = resolve_training(registry, settings, **setup)
     inventory = capture_inventory(prepare_layouts(resolved))
@@ -111,6 +123,9 @@ def prebuild_training(
         else:
             stage.rename(destination)
     return destination
+
+
+prebuild_training = build_training
 
 
 @contextmanager
@@ -162,6 +177,83 @@ def _member(
         yield cast(BinaryIO, reader), size
 
 
+def _built_job(
+    contents: Path | zipfile.Path | PhaseCollection, max_bytes: int
+) -> PreparationJob:
+    with _member(contents, PREBUILT_NAME) as (stream, size):
+        if size > max_bytes:
+            raise ValueError("prebuilt manifest exceeds the preparation disk envelope")
+        if isinstance(contents, PhaseCollection):
+            contents.verify(PREBUILT_NAME, stream)
+            stream.seek(0)
+        return PreparationJob.load(stream, max_payload_bytes=0)
+
+
+def read_build_config(source: Path) -> ResolvedTraining:
+    """Read the bounded workload record without loading any rank Program."""
+    size = source.stat().st_size
+    # An exported job contains only its bounded metadata and ZIP framing.
+    from localmotion_client.protocol.codec import MAX_METADATA_BYTES
+
+    with _contents(source, max_disk_bytes=size, max_files=1 << 16) as contents:
+        return _built_job(contents, 2 * MAX_METADATA_BYTES).config
+
+
+def _check_build_settings(built: ResolvedTraining, requested: ResolvedTraining) -> bool:
+    """Allow timing changes and target-sized automatic budgets after compilation."""
+
+    def memory(original: Memory, target: Memory) -> Memory:
+        return Memory(
+            original.device_gib or target.device_gib,
+            original.spill_gib or target.spill_gib,
+        )
+
+    def phase(
+        original: ResolvedPreparation, target: ResolvedPreparation
+    ) -> ResolvedPreparation:
+        if target.origins.get("profiling") != "explicit":
+            return original
+        return replace(
+            original,
+            profiling=target.profiling,
+            origins={**original.origins, "profiling": "explicit"},
+        )
+
+    if len(built.workers) != len(requested.workers):
+        return False
+    workers = []
+    for original, target in zip(built.workers, requested.workers, strict=True):
+        if (original.preparation is None) != (target.preparation is None):
+            return False
+        worker_phase = original.preparation
+        if worker_phase is not None and target.preparation is not None:
+            worker_phase = phase(worker_phase, target.preparation)
+        workers.append(
+            replace(
+                original,
+                memory=memory(original.memory, target.memory),
+                preparation=worker_phase,
+            )
+        )
+    shared = phase(built.preparation, requested.preparation)
+    origins = dict(built.origins)
+    if shared != built.preparation:
+        origins["preparation.profiling"] = "explicit"
+    for name in ("device_gib", "spill_gib"):
+        if getattr(built.memory, name) == 0 and getattr(requested.memory, name) > 0:
+            origins[f"memory.{name}"] = "engine_default"
+    return (
+        replace(
+            built,
+            memory=memory(built.memory, requested.memory),
+            preparation=shared,
+            workers=workers,
+            origins=origins,
+        )
+        == requested
+    )
+
+
 def stage_prebuilt(
     source: Path,
     root: Path,
@@ -177,16 +269,10 @@ def stage_prebuilt(
         _contents(source, max_disk_bytes, max_files) as contents,
         TemporaryDirectory(dir=root.parent) as temporary,
     ):
-        with _member(contents, PREBUILT_NAME) as (stream, size):
-            if size > max_disk_bytes:
-                raise ValueError(
-                    "prebuilt manifest exceeds the preparation disk envelope"
-                )
-            if isinstance(contents, PhaseCollection):
-                contents.verify(PREBUILT_NAME, stream)
-                stream.seek(0)
-            built = PreparationJob.load(stream)
-        if built != replace(requested, host_limit_bytes=None):
+        built = _built_job(contents, max_disk_bytes)
+        if built.packages != requested.packages or not _check_build_settings(
+            built.config, requested.config
+        ):
             raise ValueError(
                 "prebuilt Programs belong to different packages or settings"
             )
@@ -215,7 +301,10 @@ def stage_prebuilt(
                     "prebuilt archive members differ from the requested Programs"
                 )
         stage = Path(temporary) / "job"
-        for name, manifest in ((PREBUILT_NAME, built), (JOB_NAME, requested)):
+        for name, manifest in (
+            (PREBUILT_NAME, replace(requested, host_limit_bytes=None)),
+            (JOB_NAME, requested),
+        ):
             manifest_path = stage / name
             manifest.save(manifest_path, max_bytes=remaining)
             remaining -= manifest_path.stat().st_size

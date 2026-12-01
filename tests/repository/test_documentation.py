@@ -175,9 +175,11 @@ def test_documentation_index_exposes_reading_paths() -> None:
     for target in (
         "architecture/README.md",
         "python/README.md",
+        "python/phases.md",
         "python/client.md",
         "python/advanced/README.md",
         "examples/README.md",
+        "examples/qwen-pretraining.md",
         "examples/client-training.md",
         "c/README.md",
         "development/README.md",
@@ -188,11 +190,11 @@ def test_documentation_index_exposes_reading_paths() -> None:
 
 def test_root_readme_remains_a_minimal_entrypoint() -> None:
     readme = (ROOT / "README.md").read_text()
-    # Concise overview, installation, quickstart, and pointers to detailed guides.
+    # The front page teaches the phase calls. The client quickstart owns setup.
     assert len(readme.splitlines()) <= 200
     assert "](docs/README.md)" in readme
     assert "](docs/install.md)" in readme
-    assert "](docs/examples/client-training.md#prepare-ultrachat)" in readme
+    assert "](docs/python/client-quickstart.md)" in readme
     assert "](docs/python/client.md)" in readme
     assert "](docs/python/advanced/README.md)" in readme
 
@@ -571,6 +573,7 @@ def test_current_contract_docs_are_backend_and_topology_neutral() -> None:
         not in {
             ROOT / "README.md",  # Concrete server installation prerequisites.
             DOCS / "install.md",  # Concrete server installation prerequisites.
+            DOCS / "examples/qwen-pretraining.md",  # Worked DP8 allocation sizes.
             DOCS / "python/advanced/saved-plans.md",  # Concrete GPU remapping.
             ROOT / "qualification/reference/training/README.md",
             ROOT / "tools/stage_traces/README.md",

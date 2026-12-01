@@ -16,7 +16,6 @@ from localmotion_client import (
     Memory,
     Model,
     Objective,
-    Preparation,
     Weights,
 )
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
@@ -75,10 +74,8 @@ def prepared(family, *, lora=False, dtype="float32", tied=False):
             "forward_backward": ["metrics", "logprobs"],
             "forward": ["logprobs"],
         },
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[8]),
-            planning=PlanningOptions(microbatch_counts=[1]),
-        ),
+        build_candidates=BuildCandidates(microbatch_sizes=[8]),
+        planning=PlanningOptions(microbatch_counts=[1]),
     )
     return registry, setup, prepare_layouts(setup)
 

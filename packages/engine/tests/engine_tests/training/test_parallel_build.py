@@ -15,7 +15,7 @@ from localmotion.build.optimizer import reuse_optimizer_captures
 from localmotion.orchestration.launch.workers import Workers
 from localmotion.training.preparation.capture import build as capture
 from localmotion.training.preparation.phases import operations as ops
-from localmotion_client import BatchConfig, Parallelism, Preparation
+from localmotion_client import BatchConfig, Parallelism
 from localmotion_client.parallelism import InputPlacement
 from localmotion_client.preparation import BuildCandidates
 
@@ -48,7 +48,7 @@ def test_serial_and_parallel_ranks_use_the_same_build_collectives(
         ),
         batch=BatchConfig(limits={"max_examples": 16}),
         operations={"step": ["metrics"]},
-        prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[1, 2, 4])),
+        build_candidates=BuildCandidates(microbatch_sizes=[1, 2, 4]),
     )
     groups = ops.capture_groups(inv)
     assert len(groups) == 3

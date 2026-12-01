@@ -1,6 +1,6 @@
 # Prepare data and run training examples
 
-The [Quickstart](../../README.md) and [demo collection](../../examples/demos/README.md) train on real text corpora using each model's own tokenizer. Prepare the tokenized files once on a machine with Hugging Face access, then keep them on the client—training itself needs only NumPy and `localmotion-client`.
+The [training client quickstart](../python/client-quickstart.md) and [demo collection](../../examples/demos/README.md) train on real text corpora using each model's own tokenizer. Prepare the tokenized files once on a machine with Hugging Face access, then keep them on the client—training itself needs only NumPy and `localmotion-client`.
 
 ## Prepare UltraChat
 
@@ -65,100 +65,10 @@ The first 5M tokens go to `val.bin` (`--val-tokens` overrides this).
 
 ## Eight-GPU data-parallel pretraining
 
-Prepare FineWeb-Edu with the **Qwen3** tokenizer (not interchangeable with Qwen3.5):
-
-```bash
-python -m tools.datasets.prepare_text \
-    --tokenizer Qwen/Qwen3-30B-A3B \
-    --dataset HuggingFaceFW/fineweb-edu \
-    --files 'sample/10BT/{:03d}_00000.parquet' \
-    --max-train-tokens 100000000 \
-    --out data/fineweb-qwen3
-```
-
-Start `serve.py` once inside an **eight-GPU allocation on a host**. The service discovers all eight assigned devices and launches workers automatically; the client submits one global batch:
-
-```python
-from examples.training.text_data import TokenBatches
-from localmotion_client import (
-    BatchConfig, Memory, Model, Objective, Optimizer, Preparation, ServiceClient, Weights,
-)
-from localmotion_client.parallelism import data_parallel
-from localmotion_client.text import build_candidates
-
-data = TokenBatches("data/fineweb-qwen3", sequence_length=4096, sequences_per_step=512)
-model = Model("qwen3moe", config={"preset": "30b-a3b"}, initialize=Weights.random(seed=0))
-optimizer = Optimizer("adamw", precision={
-    "gradient_dtype": "float32", "opt_state_dtype": "float32", "master_dtype": "float32",
-    "parameter_rounding": "stochastic",
-})
-
-service = ServiceClient("http://127.0.0.1:8000")
-training = service.create_training_client(
-    model=model,
-    objective=Objective.sum(
-        {"tokens": Objective("cross_entropy"), "balance": Objective("moe_balance")},
-        weights={"balance": 0.001},
-    ),
-    optimizer=optimizer,
-    parallelism=data_parallel(8),
-    batch=BatchConfig(limits={
-        "token_capacity": 2097152, "max_sequence_length": 4096, "max_sequences": 4096,
-    }),
-    memory=Memory(device_gib=20, spill_gib=96),
-    prepare=Preparation(candidates=build_candidates(
-        microbatch_tokens=[65536], projection_chunks=[0],
-    )),
-    progress=True,
-).result()
-```
-
-| Setting | Value |
-| --- | --- |
-| Model | `Qwen3-30B-A3B`, random initialization |
-| Parallelism | 8-way DP (parameters ≥ 2 MiB sharded across workers; smaller ones replicated) |
-| Global batch | 512 × 4,096 = 2,097,152 tokens (4 × 64K microbatches per rank) |
-| Precision | BF16 parameters; FP32 gradients, master weights, and Adam state |
-| Memory budgets | 20 GiB device / 96 GiB spill per worker (768 GiB total spill) |
-
-See [qwen3_30b_dp8.py](../../examples/demos/qwen3_30b_dp8.py) for the complete runnable script and [objective settings](../python/catalog.md#objectives) for MoE load-balancing behavior.
-
 ### Run Qwen DP8 in separate allocations
 
-The phase files are `build.lm`, `profile.lm`, `plans.lm` and the optional `plans.html` report.
-
-Use one accelerator for the build and eight matching accelerators for each of
-profiling and execution. The build GPU may be a different model with the same
-compute capability. Use the same toolchain, numerical settings, LocalMotion
-and workload installations across jobs. Profiling finalizes the captured kernels
-on the target GPU model. Each worker addresses its assigned device as process-local
-device 0.
-
-1. On the build GPU, run `python -m examples.demos.qwen3_30b_dp8 --build-only build.lm`.
-   This writes a portable file containing the manifest and all eight logical ranks' Programs.
-   The builder captures equivalent DP or EP ranks once and binds the result
-   to each rank. Differences in model construction, local inputs, loss
-   ownership or build policies get separate captures.
-   A Python caller can use `localmotion.prebuild_training("build.lm", **settings)`
-   with the same settings it passes to the training client.
-2. In the first eight-GPU allocation, start a service with
-   `Server(service_root="profile-service", prebuilt="build.lm")`.
-   Call `prepared = client.prepare_training(**settings).result()` and
-   `prepared.export().result().download("profile.lm").result()`.
-   This finalizes and profiles the Programs and measures communication on the
-   actual eight GPUs. The service keeps private copies so the build is reusable.
-3. On a CPU host, run
-   `localmotion.plan_training("profile.lm", "plans.lm", report="plans.html", workers=8)`.
-   The bundle contains the selected Plans and their measured executables.
-   A compatible LocalMotion or workload revision can replan the same archive.
-   The planner checks the installed components' settings and capture layouts
-   against the recorded Programs and keeps the profiling revision in the bundle.
-   Pass `workers=` to set the CPU search worker count for this allocation.
-4. In the next matching eight-GPU allocation, start a fresh service. Upload
-   the Plans with `saved = client.artifacts.upload("plans.lm").result()` and
-   use `client.create_training_client(plans=saved).result()` to start training.
-   The saved bundle supplies its own configuration. A step with
-   `runtime_trace=True` returns a trace for each participating rank.
+Follow [Qwen3-30B-A3B pretraining on eight GPUs](qwen-pretraining.md) for the
+FineWeb-Edu dataset, workload settings and all four phase scripts.
 
 ## Use your own token sequences
 

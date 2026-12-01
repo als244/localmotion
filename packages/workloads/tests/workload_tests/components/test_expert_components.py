@@ -25,7 +25,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     Weights,
 )
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
@@ -97,10 +96,8 @@ def prepared(family, *, parallelism=None, grad_dtype="float32"):
             "forward_backward": ["metrics"],
             "forward": ["metrics", "logprobs"],
         },
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[8, 16]),
-            planning=PlanningOptions(microbatch_counts=[1]),
-        ),
+        build_candidates=BuildCandidates(microbatch_sizes=[8, 16]),
+        planning=PlanningOptions(microbatch_counts=[1]),
     )
     return setup, capture_inventory(prepare_layouts(setup))
 
@@ -405,8 +402,8 @@ for family in ('qwen3moe', 'qwen35moe', 'olmoe'):
         operations={'step': ['metrics'], 'forward_backward': ['metrics']},
         batch=BatchConfig(limits={'token_capacity': 32, 'max_sequence_length': 4,
                                   'max_sequences': 8}),
-        prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[8, 16]),
-                            planning=PlanningOptions(microbatch_counts=[1])))
+        build_candidates=BuildCandidates(microbatch_sizes=[8, 16]),
+        planning=PlanningOptions(microbatch_counts=[1]))
     assert capture_inventory(prepare_layouts(setup)).templates
 assert not any(n in sys.modules for n in
     ('torch', 'mlops', 'triton', 'moonep', 'quack', 'sonicmoe', 'fla', 'pynvml'))

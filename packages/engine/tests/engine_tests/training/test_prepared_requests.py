@@ -50,10 +50,10 @@ from localmotion_client import (
     Model,
     Objective,
     Operation,
-    Preparation,
     Weights,
 )
 from localmotion_client.buffers import BufferBudget
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.inputs import selection as selection_module
 from localmotion_client.inputs.packing import PackingError
 from localmotion_client.inputs.shapes import BufferShape
@@ -414,7 +414,7 @@ def variable_inventory(batches, *, groups=None):
 
     preset = PreparationComponent(
         model.preparation,
-        lambda _: Preparation(
+        lambda _: PresetDefaults(
             candidates=BuildCandidates(microbatch_sizes=[1, 2]),
             planning=PlanningOptions(microbatch_counts=[1, 2, 3]),
         ),

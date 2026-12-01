@@ -1,13 +1,9 @@
 # Build, profile, plan and execute
 
-For a supported model's complete training workflow, use the
-[training client](client.md). This guide is
-for callers who need separate phases or their own model/data integration.
-
-LocalMotion separates preparing a workload from running it. The phase functions
-are available from `localmotion`; `Executor` runs the selected Plan. The
-[extension guide](advanced/writing-extensions.md) shows how to define
-models, objectives and optimizers.
+LocalMotion builds candidate implementations of a PyTorch training step,
+profiles them on the target hardware, plans on CPU and executes the selected
+schedule on the training GPUs. You can call the phase functions in
+`localmotion` with your own model and example inputs.
 
 ## Training across allocations
 
@@ -16,9 +12,9 @@ and candidates for a phase travel together.
 
 | Phase | Input | Output | Where it runs |
 | --- | --- | --- | --- |
-| Build with `prebuild_training("build.lm", **settings)` | Training settings | `build.lm` with unfinalized rank Programs | A build device with the target compute capability and toolchain |
-| Profile with `Server(service_root="service", prebuilt="build.lm")` and `client.prepare_training(**settings)` | `build.lm` and matching settings | Download the preparation export as `profile.lm` | The full training GPU topology |
-| Plan with `plan_training("profile.lm", "plans.lm", report="plans.html")` | `profile.lm` | `plans.lm` and the optional `plans.html` schedule report | CPU |
+| Build with `build_training` | Model, objective, optimizer, batch limits, rank layout and candidate microbatch sizes | `build.lm` with unfinalized rank Programs | A build device with the target compute capability and toolchain |
+| Profile with `ServiceClient.profile_training` | `build.lm`, including its workload settings | `profile.lm` with finalized Programs and measurements | The full training GPU topology |
+| Plan with `plan_training("profile.lm", "plans.lm", report="plans.html")` | `profile.lm` and per-worker execution budgets | `plans.lm` and the optional `plans.html` schedule report | CPU |
 | Execute with `client.create_training_client(plans=uploaded)` | Upload `plans.lm` and supply training batches | Step records and any requested traces | Matching training GPUs |
 
 `build.lm` and `profile.lm` are ZIP containers. Each stores identical parts once
@@ -29,11 +25,18 @@ evaluate the measured candidates on another machine. `plans.lm` retains the
 selected Plans and their executables, with shared metadata and one copy of
 each distinct binary payload.
 
-The builder defaults to `build.lm`. The CPU planner defaults to `profile.lm`
+Batch limits describe the inputs Build must capture. GPU and spill budgets constrain the CPU search. Pass a different `memory=Memory(...)` to Plan to reuse the same profile for another budget.
+
+The builder defaults to `build.lm`. Profiling reads `build.lm` and saves
+`profile.lm` by default. The CPU planner defaults to `profile.lm`
 as input and `plans.lm` as output. Pass `report="plans.html"` to write the
 HTML report and `workers=` to set the CPU search parallelism. Client downloads
 take an explicit path. For a complete example, see
-[Qwen DP8 in separate allocations](../examples/client-training.md#run-qwen-dp8-in-separate-allocations).
+[Qwen DP8 in separate allocations](../examples/qwen-pretraining.md).
+
+To have LocalMotion coordinate these phases and manage training workers for you,
+use the [training client](client.md). To make a custom model available through
+the client, see [Writing extensions](advanced/writing-extensions.md).
 
 ## Working with individual Programs
 

@@ -15,6 +15,7 @@ from engine_tests.server.test_local_creation import configured
 from engine_tests.server.test_service_client import address
 from engine_tests.server.test_storage import storage
 from engine_tests.training.test_setup_resolution import installed
+from localmotion.artifacts.collection import MEASUREMENT_FORMAT, PhaseCollection
 from localmotion.orchestration.launch.phases import PhaseInvocation
 from localmotion.server.records.requests import RunIdentity
 from localmotion.server.startup import creation as module
@@ -205,7 +206,9 @@ def test_public_reuse_authenticates_the_original_measurement_job(tmp_path, monke
         reused = client.prepare_training(config=config).result(10)
         archive = reused.export().result(5).download(tmp_path / "reused.zip").result(5)
         with zipfile.ZipFile(archive) as exported:
-            receipt = json.loads(exported.read("reused.json"))
+            files = PhaseCollection(exported, kind=MEASUREMENT_FORMAT, max_files=300)
+            with files.open("reused.json") as stream:
+                receipt = json.load(stream)
             assert receipt["source"] == original.info.preparation_export.to_dict()
             assert receipt["calibration_reused"]
         assert phases == ["build", "profile", "communicate"] * 2

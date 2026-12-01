@@ -9,10 +9,10 @@ import pytest
 from client_tests.test_training_config import resolved as sample_resolved
 from localmotion_client import (
     BatchConfig,
+    BuildCandidates,
     Memory,
     Model,
     Objective,
-    Preparation,
     Resources,
     ServiceClient,
     WorkerSettings,
@@ -36,7 +36,7 @@ def test_worker_settings_validation_and_codec_roundtrip() -> None:
     ws = WorkerSettings(
         resources=Resources(pool="lab", node="chicago", devices=("gpu-0",)),
         memory=Memory(24, 64),
-        prepare=Preparation(),
+        build_candidates=BuildCandidates(),
         input_share=3,
     )
     assert ws.input_share == 3.0

@@ -13,11 +13,10 @@ from engine_tests.server.test_http import TOKEN
 from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_local_creation import configured
 from engine_tests.training.test_setup_resolution import arguments
-from localmotion_client import ServiceClient
+from localmotion_client import ServiceClient, TrainingSetup
 from localmotion_client._async import ConnectionClosed
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.requests import ArtifactRef
-from localmotion_client.protocol.setup import TrainingSetup
 from localmotion_client.transport.http import RemoteError
 
 
@@ -34,6 +33,8 @@ def test_public_preview_retains_exact_configuration_and_reports_no_fake_measurem
             args = arguments()
             args["model"] = replace(args["model"], initialize=None)
             preview = client.describe_training(**args).result(10)
+            workload = TrainingSetup(**args)
+            assert client.describe_training(config=workload).result(10) == preview
             assert preview.config.model.initialize is None
             assert preview.config.optimizer.defaults == {"lr": 0.01}
             assert client.describe_training(config=preview.config).result(10) == preview
@@ -46,6 +47,8 @@ def test_public_preview_retains_exact_configuration_and_reports_no_fake_measurem
             assert "no measured timings or resource reservation" in preview.summary()
             with pytest.raises(ValueError, match="overlapping"):
                 client.describe_training(config=preview.config, **args)
+            with pytest.raises(ValueError, match="overlapping"):
+                client.prepare_training(config=workload, model=workload.model)
             assert ctx.jobs.used == ctx.job_memory.used == (0, 0)
             assert not ctx.phases and not ctx.owners
         assert client._memory.used == client._work.pending.used == (0, 0)

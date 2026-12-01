@@ -1,5 +1,8 @@
 # Training client
 
+For service startup and a complete Python training loop, follow the
+[Qwen3.5-9B client quickstart](client-quickstart.md).
+
 `ServiceClient` connects to a running LocalMotion `Server` and prepares a training run; `TrainingClient` submits global batches, runs updates, and manages checkpoints. The service owns model construction, planning, and durable records—driving local GPUs directly on one machine or coordinating one or more compute nodes through registered `NodeDaemon` processes—using the same client API in both cases. The client needs only Python 3.12+ and NumPy.
 
 See [Text training examples](../examples/client-training.md) for dataset preparation and complete scripts.
@@ -62,6 +65,10 @@ training = service.create_training_client(
 | `memory` | Execution and spill budgets in GiB **per worker** (`Memory(4, 1)` = 4 GiB device, 1 GiB spill). |
 | `progress` | Stream preparation and worker-startup logs while waiting (silent by default). |
 
+To share one workload definition with a separate build job, put the same named
+fields in a `TrainingSetup` and pass it as `config=workload`. See the
+[Qwen pretraining walkthrough](../examples/qwen-pretraining.md).
+
 Do this once before the training loop. The server builds, profiles, plans, initializes weights, and starts workers; `.result()` returns the ready `TrainingClient`. See the [catalog](catalog.md) for built-in models, LoRA, freezing, and objectives.
 
 ## Inspect the plan
@@ -78,10 +85,7 @@ Open `plans.html` in a browser to inspect all prepared variants, estimated step 
 To compare a real step against its predicted Plan, pass `runtime_trace=True` on a single step (adds tracing overhead only to that step):
 
 ```python
-from pathlib import Path
-
 result = training.step(batch, optim={"lr": 0.0003}, runtime_trace=True).result()
-Path("traces").mkdir(exist_ok=True)
 result.traces[0].download_report("traces/runtime.html").result()
 ```
 

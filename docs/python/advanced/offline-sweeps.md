@@ -6,7 +6,7 @@ GPU, model weights or running service.
 
 ## Measure once on the server
 
-Start the service as in the [homepage](../../../README.md#start-the-service).
+Start the service as in the [client quickstart](../client-quickstart.md#start-the-service).
 This prepares the same 32K LoRA workload as the [long-context example](long-context.md),
 without loading training state or submitting updates. No dataset is needed for
 preparation. Run on the client with the server's SSH alias and port:
@@ -14,9 +14,9 @@ preparation. Run on the client with the server's SSH alias and port:
 ```python
 from localmotion_client import (
     SSH, BatchConfig, LoRA, Memory, Model, Objective, Optimizer,
-    Preparation, ServiceClient,
+    ServiceClient,
 )
-from localmotion_client.text import build_candidates
+from localmotion_client.text import text_build_candidates
 
 service = ServiceClient(ssh=SSH("training-host", 8000))
 prepared = service.prepare_training(
@@ -31,9 +31,9 @@ prepared = service.prepare_training(
         "token_capacity": 32768, "max_sequence_length": 32768, "max_sequences": 8,
     }),
     memory=Memory(device_gib=12, spill_gib=128),
-    prepare=Preparation(candidates=build_candidates(
+    build_candidates=text_build_candidates(
         microbatch_tokens=[32768], projection_chunks=[8192], moe_chunks=[8192],
-    )),
+    ),
     progress=True,
 ).result()
 prepared.export().result().download("profile.lm").result()

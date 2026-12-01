@@ -14,7 +14,6 @@ import secrets
 import socket
 import sys
 import traceback
-from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
@@ -30,15 +29,14 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     ServiceClient,
     Weights,
 )
 from localmotion_client.display import CommandTable
 from localmotion_client.parallelism import data_parallel, expert_parallel
-from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.protocol.setup import training_request
 from localmotion_client.protocol.training import ResolvedTraining
-from localmotion_client.text import build_candidates, text_batch_statistics
+from localmotion_client.text import text_batch_statistics, text_build_candidates
 
 
 def settings(kind="qwen", parallelism="dp", checkpoint=None):
@@ -70,11 +68,9 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
             }
         ),
         "memory": Memory(device_gib=20, spill_gib=96),
-        "prepare": Preparation(
-            candidates=build_candidates(
-                microbatch_tokens=[65536],
-                projection_chunks=[0],
-            )
+        "build_candidates": text_build_candidates(
+            microbatch_tokens=[65536],
+            projection_chunks=[0],
         ),
     }
     if parallelism == "ep":
@@ -119,7 +115,7 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
                     "max_sequences": 64,
                 }
             ),
-            prepare=Preparation(candidates=build_candidates(microbatch_tokens=[32768])),
+            build_candidates=text_build_candidates(microbatch_tokens=[32768]),
         )
         if parallelism == "ep":
             result["parallelism"] = expert_parallel(
@@ -151,7 +147,7 @@ def preflight(data, output, requested, *, cache_root=None):
     with checksum_cache(None if cache_root is None else cache_root / "source-digests"):
         setup = resolve_training(
             load_registry(["localmotion-workloads"]),
-            TrainingSetup(**requested),
+            **requested,
         )
     layouts = prepare_layouts(setup)
     inventory = capture_inventory(layouts)
@@ -176,7 +172,7 @@ def preflight(data, output, requested, *, cache_root=None):
             },
         },
     )
-    write_json(output / "requested.json", TrainingSetup(**requested).to_dict())
+    write_json(output / "requested.json", training_request(None, requested).to_dict())
     print(setup.preview().summary(), flush=True)
     return batch
 
@@ -226,7 +222,7 @@ def train(service, batch, data, output, steps, requested, lr, *, prepared=None):
         training = service.create_training_client(
             **{
                 **requested,
-                "prepare": replace(requested["prepare"], reuse=measured.reuse),
+                "reuse": measured.reuse,
             },
             progress=True,
         ).result(14400)

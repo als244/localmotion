@@ -10,7 +10,7 @@ from localmotion.training.components import (
     UniformIntegers,
 )
 from localmotion.training.components.preparation import scale_microbatch_sizes
-from localmotion_client import Preparation
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.inputs.shapes import BufferShape
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
@@ -137,7 +137,7 @@ def defaults(context, *, preset):
             if size <= full
         ),
     }
-    return Preparation(
+    return PresetDefaults(
         preset=preset,
         candidates=BuildCandidates(microbatch_sizes=sorted(sizes)),
         planning=PlanningOptions(microbatch_counts=sorted(counts)),

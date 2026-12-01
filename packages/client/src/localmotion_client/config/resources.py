@@ -1,11 +1,20 @@
 """Optional deployment selection, separate from portable training settings."""
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Self
 
-from .._records import Record, integer, number, record, text
+from .._records import Record, Value, integer, number, record, text
 from .batch import Memory
-from .preparation import Preparation
+from .preparation import (
+    PHASE_ARGUMENTS,
+    BuildCandidates,
+    BuildOptions,
+    PlanningOptions,
+    PresetDefaults,
+    ProfilingConfig,
+    phase_options,
+)
 
 
 @dataclass(frozen=True)
@@ -84,14 +93,26 @@ class WorkerSettings(Record):
     memory : Memory, optional
         Device and spill memory budgets for this worker, overriding the shared
         ``memory`` budget.
-    prepare : Preparation, optional
-        Expert per-worker preparation override (build policies or candidates).
     input_share : float, optional
         Relative input-partition share for this worker (strictly positive;
         defaults to equal share ``1.0``). For example, ``3`` against ``1``
         scales each worker's microbatch buffers 3:1 at a common microbatch
         count while preserving global batch limits and loss normalization.
         Workers sharing one input partition must declare equal shares.
+    build_candidates : BuildCandidates, optional
+        Microbatch shapes and policies for this rank.
+    build_options : BuildOptions, optional
+        Fixed build policies for this rank.
+    profiling : ProfilingConfig, optional
+        Task timing settings.
+    planning : PlanningOptions, optional
+        CPU planning settings.
+    preparation_preset : str, optional
+        Installed input geometry preset for this rank.
+    external_headroom_bytes : int, optional
+        Device memory reserved outside this rank's execution pool.
+    reuse : mapping, optional
+        Measurements to reuse.
 
     Raises
     ------
@@ -102,8 +123,49 @@ class WorkerSettings(Record):
 
     resources: Resources | None = None
     memory: Memory | None = None
-    prepare: Preparation | None = None
     input_share: float | None = None
+    build_candidates: BuildCandidates | None = field(default=None, kw_only=True)
+    build_options: BuildOptions | None = field(default=None, kw_only=True)
+    profiling: ProfilingConfig | None = field(default=None, kw_only=True)
+    planning: PlanningOptions | None = field(default=None, kw_only=True)
+    preparation_preset: str | None = field(default=None, kw_only=True)
+    external_headroom_bytes: int | None = field(default=None, kw_only=True)
+    reuse: Mapping[str, Value] | None = field(default=None, kw_only=True)
+
+    def _phase_options(self) -> PresetDefaults | None:
+        supplied = {
+            key: getattr(self, key)
+            for key in PHASE_ARGUMENTS
+            if getattr(self, key) is not None
+        }
+        return phase_options(supplied) if supplied else None
+
+    def to_dict(self) -> dict[str, Any]:
+        value = super().to_dict()
+        options = {old: value.pop(key) for key, old in PHASE_ARGUMENTS.items()}
+        value["prepare"] = {
+            key: val for key, val in options.items() if val is not None
+        } or None
+        return value
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> Self:
+        value = dict(value)
+        saved = value.pop("prepare", None)
+        if saved is not None:
+            options = record(PresetDefaults, saved, "phase options")
+            if not saved:
+                saved = {"candidates": options.candidates}
+            if value.keys() & PHASE_ARGUMENTS.keys():
+                raise ValueError("duplicate worker phase options")
+            value.update(
+                {
+                    key: getattr(options, old)
+                    for key, old in PHASE_ARGUMENTS.items()
+                    if old in saved
+                }
+            )
+        return super().from_dict(value)
 
     def __post_init__(self) -> None:
         if self.resources is not None:
@@ -115,10 +177,11 @@ class WorkerSettings(Record):
             object.__setattr__(self, "resources", resolved)
         if self.memory is not None:
             object.__setattr__(self, "memory", record(Memory, self.memory, "memory"))
-        if self.prepare is not None:
-            object.__setattr__(
-                self, "prepare", record(Preparation, self.prepare, "prepare")
-            )
+        options = self._phase_options()
+        if options is not None:
+            for key, old in PHASE_ARGUMENTS.items():
+                if getattr(self, key) is not None:
+                    object.__setattr__(self, key, getattr(options, old))
         if self.input_share is not None:
             share = number(self.input_share, "input_share", minimum=0)
             if share <= 0:

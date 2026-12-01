@@ -154,7 +154,7 @@ Each `WorkerSettings` entry may override:
 - `input_share` — positive relative weight controlling this worker's share of
   each global batch (default `1.0`; normalized across data-parallel partitions
   while preserving exact global-batch loss and gradient weighting);
-- `prepare` — optional per-worker preparation overrides.
+- `build_candidates` and `build_options` set optional per-worker build overrides.
 
 When you preview first with `describe_training(..., workers=...)`, pass both
 `config=preview.config` and `worker_resources=preview.worker_resources` to

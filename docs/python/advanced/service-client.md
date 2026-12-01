@@ -68,8 +68,9 @@ upload, queueing and result delivery.
 The setup keywords are documented in the [client guide](../client.md#create-a-training-run).
 They describe the model, objective, optimizer, global batch limits and memory budget. Components must already
 be installed on the server. Omitted initialization remains omitted; a preview
-does not choose fresh weights. `config=` rechecks an exact earlier configuration
-and cannot be mixed with setup keywords. The preview reports physical geometry
+does not choose fresh weights. You can pass the same values as a
+`TrainingSetup` object with `config=`, or pass `preview.config` to reuse the
+resolved settings. The preview reports physical geometry
 cases and eligible/rejected schedules; capture expansion and reuse can change
 the actual build work. It contains no fabricated benchmark or task count.
 
@@ -171,14 +172,13 @@ unless requested. Inspect all resolved choices before building with
 Override the candidate sizes and counts explicitly when needed:
 
 ```python
-from localmotion_client import Preparation
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
-prepare = Preparation(
-    candidates=BuildCandidates(microbatch_sizes=[8192, 16384, 32768]),
+preview = service.describe_training(
+    config=workload,
+    build_candidates=BuildCandidates(microbatch_sizes=[8192, 16384, 32768]),
     planning=PlanningOptions(microbatch_counts=[1, 4, 8, 16]),
-)
-# Include prepare=prepare in describe_training or create_training_client.
+).result()
 ```
 
 `BuildOptions` fixes a chunking or retention policy; `BuildCandidates` can compare
@@ -190,12 +190,12 @@ For text models, the helper keeps chunk sizes paired with their input shapes and
 uses chunk-aware retention automatically:
 
 ```python
-from localmotion_client.text import build_candidates
+from localmotion_client.text import text_build_candidates
 
-prepare = Preparation(candidates=build_candidates(
+candidates = text_build_candidates(
     microbatch_tokens=[8192, 16384, 32768],
     projection_chunks=[0, 8192],
-))
+)
 ```
 
 Zero leaves a computation unchunked. `moe_chunks` independently controls expert
@@ -207,21 +207,19 @@ chunking never changes sequence attention boundaries. See the complete
 `max_sequences` limits the global batch, not each physical microbatch. The text
 preset defaults to 8× `ceil(microbatch_tokens / max_sequence_length)` sequences
 per microbatch, capped by the global limit. An explicit
-`max_sequences_per_microbatch=128` overrides that choice in `build_candidates`.
+`max_sequences_per_microbatch=128` overrides that choice in `text_build_candidates`.
 For other models the corresponding field is `BuildCase.max_datums`.
 Padding gets separate entries. The supplied text adapters use
 `BatchConfig.limits["max_sequence_length"]` as the kernel length bound and keep
 actual sequence lengths as input tensors. Call `validate_batch()` to check actual
 packing against the prepared layouts before submission.
 
-For measured inputs without starting a training run, use the same setup with
-`service.prepare_training(**setup).result()`. Initialization can be omitted.
-This runs the existing build, profiling and communication phases, and releases
-their resources before the future completes:
+To collect measurements, pass the configuration from the preview above.
+The service builds the candidates, profiles them, measures communication and
+releases the devices before the call completes. Initialization is optional.
 
 ```python
-pending = service.prepare_training(**setup)
-prepared = pending.result()
+prepared = service.prepare_training(config=preview.config).result()
 prepared.export().result().download("profile.lm").result()
 ```
 
@@ -234,13 +232,13 @@ The ordinary client can inspect the manifest with Python's `zipfile` module.
 The CPU planner reads both version 1 exports and these packed exports through
 `PlanningInputs.load("profile.lm")`.
 
-`Preparation(external_headroom_bytes=768 << 20)` reserves additional GPU memory
+Passing `external_headroom_bytes=768 << 20` on the service call reserves additional GPU memory
 for each worker, using the existing profiler's headroom control. This reserve is
 included in fixed device overhead and the total device budget. Omission inherits
 the installed preset, then the engine default of 512 MiB; explicit zero is kept.
 The resolved setup records the value and its origin.
 
-Pass `Preparation(reuse=prepared.reuse, ...)` with the desired preparation settings
+Pass `reuse=prepared.reuse` with the desired phase options
 to reuse compatible measured cases in a new preparation or training run. For
 example, change device/spill budgets or schedule counts and initialize training
 from the original captures. Exact capture identities select reusable builds;
@@ -257,7 +255,7 @@ For memory and bandwidth comparisons without starting training, use
 ```python
 from localmotion import PlanningInputs
 
-inputs = PlanningInputs.load("measured-inputs.zip")
+inputs = PlanningInputs.load("profile.lm")
 inputs.sweep(device_gib=[12, 16, 24]).write_report("memory.html")
 ```
 
@@ -268,10 +266,11 @@ schedules through the ordinary artifact and creation methods:
 from dataclasses import replace
 from localmotion import PlanningInputs
 
-# Keep the measured shapes/counts; choose initialization and budgets in setup.
-setup["prepare"] = replace(setup["prepare"], reuse=prepared.reuse)
-config = service.describe_training(**setup).result().config
-inputs = PlanningInputs.load("measured-inputs.zip")
+inputs = PlanningInputs.load("profile.lm")
+config = replace(
+    preview.config,
+    preparation=replace(preview.config.preparation, reuse=prepared.reuse),
+)
 proposal = inputs.plan(config=config)
 reference = proposal.write("local-plans.lm")
 uploaded = service.artifacts.upload("local-plans.lm", reference=reference).result()
@@ -646,7 +645,6 @@ with the exact saved Plan used by that invocation:
 ```python
 from pathlib import Path
 
-Path("traces").mkdir(exist_ok=True)
 result = training.step(batch, optim={"lr": 0.0003}, runtime_trace=True).result()
 for worker, trace in enumerate(result.traces):
     name = "runtime.html" if worker == 0 else f"runtime-rank{worker}.html"

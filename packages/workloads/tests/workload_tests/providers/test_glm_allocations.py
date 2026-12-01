@@ -17,7 +17,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     Weights,
 )
 from localmotion_client.parallelism import data_parallel, expert_parallel
@@ -68,7 +67,7 @@ def test_public_glm_hopper_allocation_coverage(family, implementation):
             }
         ),
         parallelism=parallelism,
-        prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[32])),
+        build_candidates=BuildCandidates(microbatch_sizes=[32]),
     )
     inventory = capture_inventory(prepare_layouts(setup))
     assert inventory.templates

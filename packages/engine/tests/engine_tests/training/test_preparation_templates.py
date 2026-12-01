@@ -27,7 +27,8 @@ from localmotion.training.preparation.capture.templates import (
 )
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BatchConfig, Preparation
+from localmotion_client import BatchConfig
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.inputs.shapes import BufferShape
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.operations import OperationKey
@@ -124,7 +125,7 @@ def test_same_geometry_with_distinct_timing_scenarios_keeps_distinct_templates()
     source = next(iter(inventory().layouts.setup.config.component_sources.values()))
     preset = PreparationComponent(
         "external/scenarios@1",
-        lambda context: Preparation(
+        lambda context: PresetDefaults(
             candidates=BuildCandidates(microbatch_sizes=[4]),
             planning=PlanningOptions(microbatch_counts=[1]),
         ),
@@ -158,7 +159,7 @@ def test_same_geometry_with_distinct_timing_scenarios_keeps_distinct_templates()
                         BatchConfig(limits={"max_examples": 4}, typical={"pattern": n})
                         for n in (1, 2)
                     ],
-                    "prepare": Preparation(preset=preset.id),
+                    "preparation_preset": preset.id,
                 },
             )
         )

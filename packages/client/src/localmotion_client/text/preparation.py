@@ -7,7 +7,7 @@ from .._records import integer
 from ..config.preparation import BuildCandidates, BuildCase, BuildOptions, Policy
 
 
-def build_candidates(
+def text_build_candidates(
     *,
     microbatch_tokens: Sequence[int],
     max_sequences_per_microbatch: int | None = None,
@@ -19,8 +19,9 @@ def build_candidates(
 
     Every combination of ``microbatch_tokens``, ``projection_chunks``,
     ``moe_chunks`` and ``retention`` becomes one `BuildCase`, for
-    ``Preparation(candidates=...)``. Chunking never splits attention across
-    sequence boundaries. Attention kernels are bounded by the batch's
+    the ``build_candidates`` argument of `~localmotion.build_training`.
+    Each chunked case preserves attention boundaries within the batch.
+    Attention kernels are bounded by the batch's
     ``max_sequence_length`` limit, not by these sizes.
 
     Parameters

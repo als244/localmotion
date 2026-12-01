@@ -15,11 +15,14 @@ Builders
 
 .. autofunction:: localmotion.build_forward
 
-.. autofunction:: localmotion.prebuild_training
+.. autofunction:: localmotion.build_training
 
-Pass the resulting ``build.lm`` to ``Server(prebuilt="build.lm")`` on the
-profiling allocation. The build file contains the manifest and every logical
-rank's Program.
+.. py:function:: localmotion.prebuild_training
+
+   Alias for `~localmotion.build_training`.
+
+Pass the resulting ``build.lm`` to `ServiceClient.profile_training` on the
+profiling allocation. It contains the workload and every logical rank's Program.
 
 Program and artifact base
 -------------------------

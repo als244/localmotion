@@ -4,7 +4,7 @@ Use the [standalone demos](../demos/README.md) for short, editable training
 examples. These applications add learning-rate schedules, evaluation and
 checkpoint continuation around the same public client API.
 
-Install the client and [start a service](../../README.md#start-the-service).
+Install the client and [start a service](../../docs/python/client-quickstart.md#start-the-service).
 Run each command once on the client, with the service's `LOCALMOTION_TOKEN`.
 Datasets stay on the client; model weights and training checkpoints stay on the
 server. The client needs NumPy and `localmotion-client`.

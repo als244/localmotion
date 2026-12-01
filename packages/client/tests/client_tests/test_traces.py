@@ -22,7 +22,7 @@ def archive(*, report=b"<html>measured</html>", issue=None):
 
 
 def test_runtime_report_is_explicit_and_never_overwrites(tmp_path):
-    path = tmp_path / "runtime.html"
+    path = tmp_path / "nested" / "traces" / "runtime.html"
     assert _copy_report(archive(), path, 1024) == path
     assert path.read_bytes() == b"<html>measured</html>"
     with pytest.raises(FileExistsError):

@@ -12,11 +12,10 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     ServiceClient,
 )
 from localmotion_client.display import CommandTable
-from localmotion_client.text import build_candidates, text_batch_statistics
+from localmotion_client.text import text_batch_statistics, text_build_candidates
 
 from ._options import arguments
 
@@ -56,8 +55,8 @@ def main():
                 }
             ),
             memory=Memory(device_gib=30, spill_gib=160),
-            prepare=Preparation(
-                candidates=build_candidates(microbatch_tokens=[8192, 16384, 32768])
+            build_candidates=text_build_candidates(
+                microbatch_tokens=[8192, 16384, 32768]
             ),
             operations={"step": ["metrics"]},
             progress=True,

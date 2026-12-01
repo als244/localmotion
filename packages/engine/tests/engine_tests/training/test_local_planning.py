@@ -51,7 +51,7 @@ from localmotion.training.preparation.offline.reconciliation import (
 )
 from localmotion.training.preparation.phases import job
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BatchConfig, Memory, Preparation, Weights
+from localmotion_client import BatchConfig, Memory, Weights
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
 
@@ -69,11 +69,9 @@ def measured(tmp_path, monkeypatch, request):
             ),
         ),
         operations={"forward": ["predictions"]},
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[4]),
-            planning=PlanningOptions(microbatch_counts=[1, 2]),
-            external_headroom_bytes=0,  # Static CPU allocation fixture.
-        ),
+        build_candidates=BuildCandidates(microbatch_sizes=[4]),
+        planning=PlanningOptions(microbatch_counts=[1, 2]),
+        external_headroom_bytes=0,
     )
     root = tmp_path / "measured"
     root.mkdir()

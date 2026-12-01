@@ -27,7 +27,8 @@ from localmotion.training.preparation.configuration.expansion import expand_sche
 from localmotion.training.preparation.configuration.resolution import (
     resolve_preparation,
 )
-from localmotion_client import BatchConfig, Preparation
+from localmotion_client import BatchConfig
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.inputs.coverage_bounds import CoverageError
 from localmotion_client.inputs.shapes import BufferShape
 from localmotion_client.inputs.validation import combined_schema
@@ -127,7 +128,7 @@ def test_explicit_lists_replace_presets_and_fixed_none_keeps_unchunked():
     chunk = Policy("external/chunk@1", {"size": 32})
     graph = Policy("external/graph@1")
     installed = preset(
-        Preparation(
+        PresetDefaults(
             candidates=BuildCandidates(
                 microbatch_sizes=[1, 2],
                 chunking=[None, chunk],
@@ -140,7 +141,7 @@ def test_explicit_lists_replace_presets_and_fixed_none_keeps_unchunked():
     changed = resolve_preparation(
         installed,
         context,
-        Preparation(
+        PresetDefaults(
             build=BuildOptions(chunking=None),
             candidates=BuildCandidates(
                 microbatch_sizes=[2], graph_pair_policies=[None]
@@ -156,7 +157,7 @@ def test_explicit_lists_replace_presets_and_fixed_none_keeps_unchunked():
     assert changed.origins["planning.workers"] == "preset"
     assert (
         resolve_preparation(
-            installed, context, Preparation(planning=PlanningOptions(workers=0))
+            installed, context, PresetDefaults(planning=PlanningOptions(workers=0))
         ).planning.workers
         == 0
     )
@@ -175,13 +176,13 @@ def test_worker_headroom_resolves_without_changing_task_timing_policy(
     inherited, explicit, expected, origin
 ):
     installed = preset(
-        Preparation(
+        PresetDefaults(
             candidates=BuildCandidates(microbatch_sizes=[1]),
             external_headroom_bytes=inherited,
         )
     )
     resolved = resolve_preparation(
-        installed, token_context(), Preparation(external_headroom_bytes=explicit)
+        installed, token_context(), PresetDefaults(external_headroom_bytes=explicit)
     )
     assert decode(encode(resolved)) == resolved
     assert resolved.external_headroom_bytes == expected
@@ -206,12 +207,12 @@ def test_complete_cases_keep_coupling_and_track_case_overrides():
     context = token_context()
     chunk = Policy("external/chunk@1")
     installed = preset(
-        Preparation(
+        PresetDefaults(
             build=BuildOptions(chunking=chunk),
             candidates=BuildCandidates(microbatch_sizes=[1, 2]),
         )
     )
-    requested = Preparation(
+    requested = PresetDefaults(
         candidates=BuildCandidates(
             cases=[
                 BuildCase(1, BuildOptions(chunking=None)),
@@ -230,14 +231,14 @@ def test_complete_cases_keep_coupling_and_track_case_overrides():
         resolve_preparation(
             coupled,
             context,
-            Preparation(candidates=BuildCandidates(microbatch_sizes=[2])),
+            PresetDefaults(candidates=BuildCandidates(microbatch_sizes=[2])),
         )
 
 
 def test_q25_filters_before_build_and_proves_only_requested_larger_shape():
     context = token_context()
     installed = preset(
-        Preparation(
+        PresetDefaults(
             candidates=BuildCandidates(microbatch_sizes=[1, 2]),
             planning=PlanningOptions(microbatch_counts=[1, 2, 3]),
         )
@@ -255,7 +256,7 @@ def test_q25_filters_before_build_and_proves_only_requested_larger_shape():
     smaller = resolve_preparation(
         installed,
         context,
-        Preparation(candidates=BuildCandidates(microbatch_sizes=[1])),
+        PresetDefaults(candidates=BuildCandidates(microbatch_sizes=[1])),
     )
     with pytest.raises(CoverageError):
         expand_schedules(smaller, installed, context, paths).coverage(context)
@@ -270,7 +271,7 @@ def test_global_capacity_counts_partitions_once_not_cooperating_workers(cooperat
     )
     context = token_context(placement)
     installed = preset(
-        Preparation(
+        PresetDefaults(
             candidates=BuildCandidates(microbatch_sizes=[1]),
             planning=PlanningOptions(microbatch_counts=[1, 2]),
         )
@@ -283,13 +284,15 @@ def test_global_capacity_counts_partitions_once_not_cooperating_workers(cooperat
 
 def test_expansion_bounds_precede_callbacks_and_huge_counts_precede_allocation():
     context = token_context()
-    installed = preset(Preparation(candidates=BuildCandidates(microbatch_sizes=[1, 2])))
+    installed = preset(
+        PresetDefaults(candidates=BuildCandidates(microbatch_sizes=[1, 2]))
+    )
     with pytest.raises(ValueError, match="build-case expansion"):
         resolve_preparation(installed, context, max_build_cases=1)
     resolved = resolve_preparation(
         installed,
         context,
-        Preparation(planning=PlanningOptions(microbatch_counts=[10**20])),
+        PresetDefaults(planning=PlanningOptions(microbatch_counts=[10**20])),
     )
     expanded = expand_schedules(
         resolved, installed, context, [("inputs", "x")], max_buffers=1
@@ -310,12 +313,12 @@ def test_expansion_bounds_precede_callbacks_and_huge_counts_precede_allocation()
 
 def test_unknown_search_keys_and_unexpected_geometry_errors_are_not_silently_dropped():
     context = token_context()
-    installed = preset(Preparation(candidates=BuildCandidates(microbatch_sizes=[1])))
+    installed = preset(PresetDefaults(candidates=BuildCandidates(microbatch_sizes=[1])))
     search = SearchOptions().to_dict()
     search["misspelled"] = 1
     with pytest.raises(ValueError, match="complete core SearchOptions"):
         resolve_preparation(
-            installed, context, Preparation(planning=PlanningOptions(search=search))
+            installed, context, PresetDefaults(planning=PlanningOptions(search=search))
         )
 
     def broken(*args):
@@ -331,7 +334,7 @@ def test_unknown_search_keys_and_unexpected_geometry_errors_are_not_silently_dro
 
 def test_preset_registry_rechecks_source_and_description_has_no_framework_import():
     registry = Registry()
-    installed = preset(Preparation(candidates=BuildCandidates(microbatch_sizes=[1])))
+    installed = preset(PresetDefaults(candidates=BuildCandidates(microbatch_sizes=[1])))
     registry.add_preparation(installed.component, source=SOURCE)
     assert registry.resolve_preparation(installed.component.id) == installed
     with pytest.raises(ValueError, match="already registered"):

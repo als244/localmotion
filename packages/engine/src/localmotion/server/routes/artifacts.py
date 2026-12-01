@@ -97,6 +97,24 @@ def download(exchange: _Handler, owner: str, name: str) -> None:
     return
 
 
+def build_config(exchange: _Handler, owner: str, name: str) -> None:
+    """Return the workload embedded in this owner's uploaded build."""
+    from localmotion.training.preparation.prebuilt import read_build_config
+
+    with exchange.server.artifacts(owner) as store:
+        if store.owner_id != owner:
+            raise PermissionError("artifact lookup crossed owner scope")
+        reference = store.get(name)
+        if reference is None:
+            raise KeyError(name)
+        with store.local_path(reference) as path:
+            try:
+                config = read_build_config(path)
+            except (zipfile.BadZipFile, ValueError, KeyError) as error:
+                raise ProtocolError(str(error)) from error
+        exchange._reply(config)
+
+
 def plan_config(exchange: _Handler, owner: str, name: str) -> None:
     """Read ``ResolvedTraining`` saved inside a Plans bundle or its summary."""
     with exchange.server.artifacts(owner) as store:

@@ -18,7 +18,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     ServiceClient,
 )
 from localmotion_client.preparation import (
@@ -75,12 +74,10 @@ def qualify(client, options):
             "forward_backward": ["metrics"],
             "forward": ["metrics"],
         },
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[32]),
-            planning=PlanningOptions(microbatch_counts=[1], workers=2),
-            profiling=ProfilingConfig(
-                conditioning_seconds=0.001, measurement_seconds=0.002
-            ),
+        build_candidates=BuildCandidates(microbatch_sizes=[32]),
+        planning=PlanningOptions(microbatch_counts=[1], workers=2),
+        profiling=ProfilingConfig(
+            conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     ).result(600)
     output = Path(options["state_directory"])

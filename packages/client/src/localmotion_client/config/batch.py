@@ -14,15 +14,13 @@ class BatchConfig(Record):
     ----------
     limits : mapping of str to int or float
         Hard limit for each capacity the model's input schema declares,
-        naming exactly those capacities, such as ``{"token_capacity": 512,
-        "max_sequence_length": 128, "max_sequences": 4}``. Each is at least
-        zero and bounds the whole batch of one call, across all workers;
-        scheduled padding counts toward it.
+        naming exactly those capacities. For instance, a model that counts
+        images can declare ``{"max_examples": 64}``. Each limit applies to
+        the whole batch across all workers and includes scheduled padding
+        for capacities marked as scheduled.
     typical : mapping, default {}
-        Representative input sizes, such as ``{"sequence_length": 2048}``,
-        for the inputs the preparation preset builds to time tasks. The
-        preset defines the accepted keys; the generic stacked preset accepts
-        none.
+        Workload-specific hints for the representative data used in profiling.
+        Fixed-shape stacked inputs need no hints.
     """
 
     limits: Mapping[str, Value]
@@ -54,7 +52,7 @@ class Memory(Record):
     device_gib : float
         Device memory budget per worker, in GiB. At least zero; zero is
         automatic. It covers the Plan's execution pool and fixed overhead,
-        including the headroom `Preparation` reserves.
+        including memory reserved with ``external_headroom_bytes``.
     spill_gib : float
         Spill budget per worker, in GiB. At least zero; zero is automatic.
         The spill pool is pinned host memory for values the Plan moves off

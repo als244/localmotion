@@ -1,6 +1,8 @@
 """Authenticate measured-run provenance before staging preparation artifacts."""
 
+import hashlib
 from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,7 @@ from localmotion.training.preparation.phases.job import (
     JOB_NAME,
     PreparationJob,
 )
+from localmotion_client.protocol.requests import ArtifactRef
 from localmotion_client.protocol.training import ResolvedTraining
 
 
@@ -29,15 +32,38 @@ def stage_preparation_reuse(
     max_files: int,
     host_limit_bytes: int | None = None,
     prebuilt_directory: Path | None = None,
+    build: ArtifactRef | None = None,
 ) -> Mapping[str, Any] | None:
     """Stage an operator's prebuild or this authenticated owner's measurements."""
     reuse = config.preparation.reuse
+    if build is not None and reuse:
+        raise ValueError(
+            "profiling a build and reusing a measurement are separate inputs"
+        )
     if not reuse:
-        if prebuilt_directory is not None:
+        source_path = (
+            nullcontext(prebuilt_directory)
+            if build is None
+            else artifacts.local_path(build)
+        )
+        with source_path as path:
+            if path is None:
+                return None
             from localmotion.training.preparation.prebuilt import stage_prebuilt
 
+            if build is not None:
+                if build.size_bytes > max_disk_bytes:
+                    raise ValueError(
+                        "build artifact exceeds the preparation disk envelope"
+                    )
+                with path.open("rb") as reader:
+                    if (
+                        hashlib.file_digest(reader, "sha256").hexdigest()
+                        != build.sha256
+                    ):
+                        raise ValueError("build artifact failed its content checksum")
             stage_prebuilt(
-                prebuilt_directory,
+                path,
                 root,
                 PreparationJob(tuple(packages), config, host_limit_bytes),
                 max_disk_bytes=max_disk_bytes,

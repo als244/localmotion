@@ -21,7 +21,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     ServiceClient,
     Weights,
 )
@@ -42,11 +41,8 @@ def check_reused_training(client, settings, prepared, initial, *, local=None):
         **settings,
         "model": replace(settings["model"], initialize=Weights.random(seed=0)),
         "memory": Memory(device_gib=3, spill_gib=0.125),
-        "prepare": replace(
-            settings["prepare"],
-            planning=PlanningOptions(microbatch_counts=[1, 2] if local else [1]),
-            reuse=prepared.reuse,
-        ),
+        "planning": PlanningOptions(microbatch_counts=[1, 2] if local else [1]),
+        "reuse": prepared.reuse,
     }
     if local:
         root, options = local
@@ -164,12 +160,10 @@ def main():
                 "forward_backward": ["metrics"],
                 "forward": ["predictions"],
             },
-            prepare=Preparation(
-                candidates=BuildCandidates(microbatch_sizes=[4, 8]),
-                planning=PlanningOptions(microbatch_counts=[1, 2]),
-                profiling=ProfilingConfig(
-                    conditioning_seconds=0.001, measurement_seconds=0.002
-                ),
+            build_candidates=BuildCandidates(microbatch_sizes=[4, 8]),
+            planning=PlanningOptions(microbatch_counts=[1, 2]),
+            profiling=ProfilingConfig(
+                conditioning_seconds=0.001, measurement_seconds=0.002
             ),
         )
         prepared = client.prepare_training(**settings).result(300)

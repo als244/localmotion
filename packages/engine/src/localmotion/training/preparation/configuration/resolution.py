@@ -13,8 +13,8 @@ from localmotion.training.components.preparation import (
     PreparationContext,
     ResolvedPreparationComponent,
 )
-from localmotion_client import Preparation
 from localmotion_client._records import integer, plain
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.preparation import (
     BuildCase,
     BuildOptions,
@@ -44,15 +44,15 @@ def _search(values: Mapping[str, Any] | None) -> dict[str, Any]:
 def resolve_preparation(
     installed: ResolvedPreparationComponent,
     context: PreparationContext,
-    requested: Preparation | None = None,
+    requested: PresetDefaults | None = None,
     *,
     max_build_cases: int = 256,
 ) -> ResolvedPreparation:
     integer(max_build_cases, "max_build_cases", minimum=1)
-    supplied = requested or Preparation()
+    supplied = requested or PresetDefaults()
     preset = installed.component.defaults(replace(context, requested=supplied))
-    if not isinstance(preset, Preparation):
-        raise TypeError("installed preparation defaults must return Preparation")
+    if not isinstance(preset, PresetDefaults):
+        raise TypeError("installed preparation defaults must return PresetDefaults")
     if supplied.preset is not None and supplied.preset != installed.component.id:
         raise ValueError("requested preset differs from its resolved component")
     if preset.preset is not None and preset.preset != installed.component.id:

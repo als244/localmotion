@@ -9,7 +9,6 @@ from localmotion.training.components import load_registry
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client.protocol.setup import TrainingSetup
 from qualification.public_training import settings
 
 
@@ -17,7 +16,7 @@ from qualification.public_training import settings
 def test_qwen_public_campaign_preserves_readme_batch_and_build_choices(parallelism):
     setup = resolve_training(
         load_registry(["localmotion-workloads"]),
-        TrainingSetup(**settings(parallelism=parallelism)),
+        **settings(parallelism=parallelism),
     )
     assert setup.context.parallelism.world_size == 8
     assert setup.config.batches[0].limits["token_capacity"] == 2097152

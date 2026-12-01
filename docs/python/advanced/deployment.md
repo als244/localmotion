@@ -145,8 +145,8 @@ server = Server(
     allocation=Allocation.controller(),
     authentication=BearerTokens({os.environ["LOCALMOTION_TOKEN"]: "owner"}),
     node_authentication=NodeTokens({
-        os.environ["NODE_A_TOKEN"]: NodeAccess("node-a", "lab"),
-        os.environ["NODE_B_TOKEN"]: NodeAccess("node-b", "lab"),
+        os.environ["NODE_0_TOKEN"]: NodeAccess("node-0", "lab"),
+        os.environ["NODE_1_TOKEN"]: NodeAccess("node-1", "lab"),
     }),
 )
 server.serve(host="0.0.0.0", port=8443, tls=tls)
@@ -168,13 +168,13 @@ from localmotion.server import NodeDaemon
 
 tls = ssl.create_default_context(cafile="/etc/localmotion/ca.crt")
 daemon = NodeDaemon(
-    "https://service-host:8443",
-    node_id="node-a",
+    os.environ["LOCALMOTION_URL"],
+    node_id=os.environ["NODE_ID"],
     work_root="/local-ssd/localmotion/daemon",
     checkpoint_root="/local-ssd/localmotion/checkpoints",
-    token=os.environ["NODE_A_TOKEN"],
+    token=os.environ["NODE_TOKEN"],
     pool="lab",
-    worker_address="192.168.50.23",  # Address peers use for direct NCCL/Gloo collectives
+    worker_address=os.environ["WORKER_ADDR"],
     ssl_context=tls,
 )
 daemon.serve()
@@ -186,9 +186,15 @@ worker collectives bind to that interface.
 
 ### Multi-node Slurm recipe
 
-Inside an existing multi-node Slurm allocation (`salloc` / `sbatch`), start the
-service once on the head node and launch one `NodeDaemon` per allocated node
-with `srun --ntasks-per-node=1` (no SSH host lists required):
+Save the Python examples above as `serve_multinode.py` and `run_node_daemon.py` on a shared filesystem. Start the controller in the background on the login node. Set `LOCALMOTION_URL` to its HTTPS endpoint using the name on its certificate. Supply the client credential and the two node credentials from the controller example in the submitting environment.
+
+```bash
+export LOCALMOTION_URL=https://login.example.org:8443
+python serve_multinode.py > controller.log 2>&1 &
+sbatch workers.slurm
+```
+
+Save the allocation script below as `workers.slurm`. Each Slurm task starts one daemon for its node’s GPUs. The example uses routable hostnames for the worker network. Set `WORKER_ADDR` to the appropriate interface address on clusters with a dedicated interconnect.
 
 ```bash
 #!/bin/bash
@@ -196,19 +202,19 @@ with `srun --ntasks-per-node=1` (no SSH host lists required):
 #SBATCH --ntasks-per-node=1
 #SBATCH --gpus-per-node=4
 
-# 1. Start the service on the first allocated node with TLS and per-node tokens.
-python serve_multinode.py &
-SERVICE_PID=$!
-
-# 2. Launch one NodeDaemon per allocated node; each discovers its own Slurm GPUs.
 srun --ntasks-per-node=1 bash -c '
   export NODE_ID="node-${SLURM_NODEID}"
-  export WORKER_ADDR="$(hostname -I | awk "{print \$1}")"
-  python run_node_daemon.py
+  token_variable="NODE_${SLURM_NODEID}_TOKEN"
+  export NODE_TOKEN="${!token_variable}"
+  export WORKER_ADDR="$(hostname -f)"
+  exec python run_node_daemon.py
 '
-
-wait "$SERVICE_PID"
 ```
+
+Use `ServiceClient(os.environ["LOCALMOTION_URL"], ssl_context=tls)` from the application,
+where `tls = ssl.create_default_context(cafile="/etc/localmotion/ca.crt")`.
+The controller can stay running between profiling and execution allocations.
+The single-node Qwen example starts a local service inside each GPU job. [Qwen pretraining](../../examples/qwen-pretraining.md)
 
 See [Service and node daemons](../../architecture/service/README.md) for the
 registration protocol, relay channels, and fault/reconciliation guarantees.

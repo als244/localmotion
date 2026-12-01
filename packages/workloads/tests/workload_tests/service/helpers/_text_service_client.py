@@ -23,7 +23,6 @@ from localmotion_client import (
     Objective,
     Optimizer,
     Parallelism,
-    Preparation,
     ServiceClient,
     Weights,
 )
@@ -274,17 +273,15 @@ def training_settings(options):
             "forward_backward": ["metrics"],
             "forward": ["logprobs"],
         },
-        prepare=Preparation(
-            build=BuildOptions.from_dict(options.get("build", {})),
-            candidates=BuildCandidates(
-                microbatch_sizes=options.get("microbatch_sizes", [4, 8])
-            ),
-            planning=PlanningOptions(
-                microbatch_counts=options.get("microbatch_counts", [1, 2])
-            ),
-            profiling=ProfilingConfig(
-                conditioning_seconds=0.001, measurement_seconds=0.002
-            ),
+        build_options=BuildOptions.from_dict(options.get("build", {})),
+        build_candidates=BuildCandidates(
+            microbatch_sizes=options.get("microbatch_sizes", [4, 8])
+        ),
+        planning=PlanningOptions(
+            microbatch_counts=options.get("microbatch_counts", [1, 2])
+        ),
+        profiling=ProfilingConfig(
+            conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     )
 

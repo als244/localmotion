@@ -2,7 +2,7 @@
 
 Short, self-contained client scripts showing explicit model, optimizer, batch, and memory settings. Run from the repository root with the service running and `LOCALMOTION_TOKEN` set.
 
-1. [Start the service](../../README.md#start-the-service) on your GPU host.
+1. [Start the service](../../docs/python/client-quickstart.md#start-the-service) on your GPU host.
 2. Prepare the [tokenized dataset](../../docs/examples/client-training.md) for the demo you want to run.
 3. Run locally (`--url http://127.0.0.1:8000`) or from a separate client over SSH (`--host training-host`):
 

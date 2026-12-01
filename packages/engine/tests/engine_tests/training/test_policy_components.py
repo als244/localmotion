@@ -16,7 +16,7 @@ from localmotion.training.preparation.configuration.policies import (
 from localmotion.training.preparation.configuration.resolution import (
     resolve_preparation,
 )
-from localmotion_client import Preparation
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.preparation import BuildCandidates, BuildOptions, Policy
 
 
@@ -51,7 +51,7 @@ def component(create=create_policy):
 
 
 def settings():
-    return Preparation(
+    return PresetDefaults(
         build=BuildOptions(
             partition=Policy("localmotion/partition@1", {"mode": "whole"})
         ),

@@ -8,7 +8,7 @@ models. For a first training run, start with the [text example](../../examples/c
 
 ## Start the server
 
-[Start the service](../../../README.md#start-the-service) on the training host.
+[Start the service](../client-quickstart.md#start-the-service) on the training host.
 Use the same `LOCALMOTION_TOKEN` on the server and client. The
 [connection reference](service-client.md#connection-and-setup) covers allocation
 and extension-package settings.
@@ -28,7 +28,7 @@ import numpy as np
 
 from localmotion_client import (
     SSH, BatchConfig, Datum, Memory, Model, Objective,
-    Optimizer, Preparation, ServiceClient, Weights,
+    Optimizer, ServiceClient, Weights,
 )
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
@@ -47,10 +47,8 @@ def prepare_run(service):
             "forward_backward": ["metrics"],
             "forward": ["predictions"],
         },
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[4, 8]),
-            planning=PlanningOptions(microbatch_counts=[1, 2]),
-        ),
+        build_candidates=BuildCandidates(microbatch_sizes=[4, 8]),
+        planning=PlanningOptions(microbatch_counts=[1, 2]),
     ).result()
     print(preview.summary())
     return service.create_training_client(config=preview.config).result()
@@ -72,7 +70,7 @@ token normalization happens implicitly.
 The batch limit includes scheduled padding. A candidate scheduling two physical
 microbatches of 8 exceeds `max_examples=8` and is excluded; specifying counts does
 not relax the cap. Preparation measures supported candidates and selects fitting
-Plans. Omit `prepare` to use installed defaults instead.
+Plans. Omit the phase options to use the installed defaults.
 
 For text packing, chunking and parallel planning choices, see the
 [preparation reference](service-client.md#preparation-and-local-planning).

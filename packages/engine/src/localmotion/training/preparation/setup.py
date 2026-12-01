@@ -43,9 +43,9 @@ from localmotion_client import (
     Objective,
     Operation,
     Optimizer,
-    Preparation,
     WorkerSettings,
 )
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.inputs.validation import combined_schema
 from localmotion_client.protocol.codec import encode
 from localmotion_client.protocol.components import ComponentSource
@@ -53,7 +53,7 @@ from localmotion_client.protocol.controls import Scalar
 from localmotion_client.protocol.operations import OperationKey
 from localmotion_client.protocol.preparation import ResolvedPreparation
 from localmotion_client.protocol.preview import PreparationEstimate, TrainingPreview
-from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.protocol.setup import TrainingSetup, training_request
 from localmotion_client.protocol.training import (
     Origin,
     ResolvedTraining,
@@ -288,7 +288,7 @@ def _describe(
     parallelism: Parallelism | None = None,
     execution: Execution | None = None,
     operations: Mapping[str, Sequence[str | Operation]] | None = None,
-    prepare: Preparation | None = None,
+    phase_options: PresetDefaults | None = None,
     workers: Sequence[WorkerSettings] | None = None,
 ) -> ResolvedSetup:
     for name, value, cls in (
@@ -302,7 +302,6 @@ def _describe(
         ("optimizer", optimizer, Optimizer),
         ("execution", execution, Execution),
         ("parallelism", parallelism, Parallelism),
-        ("prepare", prepare, Preparation),
     ):
         if optional is not None and not isinstance(optional, optional_type):
             raise TypeError(f"{name} requires {optional_type.__name__}")
@@ -430,20 +429,20 @@ def _describe(
         partition_shares=partition_shares,
     )
     preset_name = (
-        prepare.preset
-        if prepare is not None and prepare.preset is not None
+        phase_options.preset
+        if phase_options is not None and phase_options.preset is not None
         else resolved_model.component.preparation or STACKED_PRESET
     )
     preset = registry.resolve_preparation(preset_name)
     origins["preparation.preset"] = (
         "explicit"
-        if prepare is not None and prepare.preset is not None
+        if phase_options is not None and phase_options.preset is not None
         else "component"
         if resolved_model.component.preparation is not None
         else "engine_default"
     )
     preparation, policies = resolve_build_policies(
-        registry, resolve_preparation(preset, context, prepare)
+        registry, resolve_preparation(preset, context, phase_options)
     )
     policies = dict(policies)
     resolved_workers: tuple[ResolvedWorker, ...] = ()
@@ -452,10 +451,11 @@ def _describe(
         unscaled_context = replace(context, partition_shares=None)
         for rank, item in enumerate(worker_specs):
             w_prep: ResolvedPreparation | None = None
-            if item.prepare is not None:
+            worker_options = item._phase_options()
+            if worker_options is not None:
                 if (
-                    item.prepare.preset is not None
-                    and item.prepare.preset != preset_name
+                    worker_options.preset is not None
+                    and worker_options.preset != preset_name
                 ):
                     raise ValueError(
                         f"worker {rank}: per-worker prepare preset must match "
@@ -463,7 +463,7 @@ def _describe(
                     )
                 w_prep, w_policies = resolve_build_policies(
                     registry,
-                    resolve_preparation(preset, unscaled_context, item.prepare),
+                    resolve_preparation(preset, unscaled_context, worker_options),
                 )
                 if (
                     w_prep.planning.microbatch_counts
@@ -609,33 +609,33 @@ def resolve_training(
     runtime allocation, capture, compilation, profiling or search run here.
     A preview is neither a resource reservation nor a readiness certificate.
     """
-    if settings is not None:
+    if isinstance(settings, ResolvedTraining):
         if setup:
             raise ValueError("portable settings cannot overlap setup keywords")
-        if isinstance(settings, ResolvedTraining):
-            setup = {"config": settings}
-        elif isinstance(settings, TrainingSetup):
-            setup = {
-                "model": settings.model,
-                "objective": settings.objective,
-                "batch": settings.batch,
-                "memory": settings.memory,
-                "optimizer": settings.optimizer,
-                "execution": settings.execution,
-                "operations": settings.operations,
-                "prepare": settings.prepare,
-                "workers": settings.workers,
-                "parallelism": settings.parallelism,
-            }
-        else:
-            raise TypeError("settings requires TrainingSetup or ResolvedTraining")
+        setup = {"config": settings}
+    elif settings is not None and not isinstance(settings, TrainingSetup):
+        raise TypeError("settings requires TrainingSetup or ResolvedTraining")
     if "config" in setup:
         config = setup.pop("config")
-        if setup:
+        if setup or isinstance(settings, TrainingSetup):
             raise ValueError("config cannot overlap setup keywords")
         if not isinstance(config, ResolvedTraining):
             raise TypeError("config requires a ResolvedTraining snapshot")
         if (config.engine_source, config.client_source) != setup_sources():
             raise ValueError("saved setup engine/client source identity changed")
         return resolve_plan_setup(registry, config, check_sources=True)
-    return _describe(registry, **setup)
+    assert settings is None or isinstance(settings, TrainingSetup)
+    requested = training_request(settings, setup)
+    return _describe(
+        registry,
+        model=requested.model,
+        objective=requested.objective,
+        batch=requested.batch,
+        memory=requested.memory,
+        optimizer=requested.optimizer,
+        execution=requested.execution,
+        operations=requested.operations,
+        parallelism=requested.parallelism,
+        workers=requested.workers,
+        phase_options=requested.phase_options,
+    )

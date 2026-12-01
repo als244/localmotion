@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -17,7 +18,6 @@ from .config import (
     BuildOptions,
     PlanningOptions,
     Policy,
-    Preparation,
     ProfilingConfig,
     Resources,
 )
@@ -28,7 +28,8 @@ from .protocol.preview import TrainingDescription
 from .protocol.requests import identifier
 from .protocol.runs import RunInfo, RunKind, organization
 from .protocol.setup import TrainingSetup
-from .protocol.training import ResolvedTraining
+from .protocol.training import ResolvedTraining, map_phase_settings
+from .uploads import upload
 
 if TYPE_CHECKING:
     from .service import ServiceClient
@@ -39,7 +40,6 @@ __all__ = [
     "BuildOptions",
     "PlanningOptions",
     "Policy",
-    "Preparation",
     "PreparationHandle",
     "ProfilingConfig",
     "ResolvedTraining",
@@ -65,7 +65,7 @@ class PreparationHandle:
 
     @property
     def reuse(self) -> Mapping[str, Value]:
-        """Reference to these measurements, for ``Preparation(reuse=...)``.
+        """Reference to these measurements for the ``reuse`` argument.
 
         A later preparation or training run given it reuses the compatible
         measured cases instead of measuring them again.
@@ -134,7 +134,7 @@ def _submit[T](
     future: RunFuture[T],
     result: Callable[[RunInfo], T],
     kind: RunKind,
-    config: ResolvedTraining | None,
+    config: TrainingSetup | ResolvedTraining | None,
     wait_for_resources: bool,
     name: str | None,
     labels: Mapping[str, str] | None,
@@ -142,10 +142,12 @@ def _submit[T](
     resources: Resources | None,
     worker_resources: Sequence[Resources | None] | None,
     setup: dict[str, Any],
+    build: Path | None = None,
+    profiling: ProfilingConfig | None = None,
 ) -> RunFuture[T]:
     display = ProgressDisplay(progress)
     portable, extracted_workers = service._split_workers(setup, worker_resources)
-    settings = service._setup(config, portable)
+    settings = service._setup(config, portable) if build is None else None
     frozen_labels = organization(name, {} if labels is None else labels)
     resource_request = (
         None if resources is None else record(Resources, resources, "resources")
@@ -156,16 +158,34 @@ def _submit[T](
     def create() -> T:
         selected = resource_request
         selected_workers: tuple[Resources | None, ...] = extracted_workers
-        if isinstance(settings, TrainingSetup) or settings.has_automatic_memory():
+        build_ref = None
+        if build is None:
+            assert settings is not None
+            workload = settings
+        else:
+            build_ref = upload(service, build, None).reference
+            workload = service._request(
+                "GET", f"/v1/artifacts/{build_ref.id}/build-config", ResolvedTraining
+            )
+            if profiling is not None:
+                workload = map_phase_settings(
+                    workload,
+                    lambda phase: replace(
+                        phase,
+                        profiling=profiling,
+                        origins={**phase.origins, "profiling": "explicit"},
+                    ),
+                )
+        if isinstance(workload, TrainingSetup) or workload.has_automatic_memory():
             # Describing sizes automatic memory budgets on the selected workers.
             preview = service._describe(
-                TrainingDescription.request(settings, selected, selected_workers)
+                TrainingDescription.request(workload, selected, selected_workers)
             )
             resolved, selected = preview.config, preview.resources
             if preview.worker_resources:
                 selected_workers = tuple(preview.worker_resources)
         else:
-            resolved = settings
+            resolved = workload
         creation = TrainingCreation(
             resolved,
             wait_for_resources=wait_for_resources,
@@ -174,6 +194,7 @@ def _submit[T](
             kind=kind,
             resources=selected,
             worker_resources=selected_workers,
+            build=build_ref,
         )
         _info(
             service,
@@ -188,10 +209,53 @@ def _submit[T](
     return future
 
 
+def profile_training(
+    service: ServiceClient,
+    build: Path,
+    destination: Path,
+    *,
+    profiling: ProfilingConfig | None,
+    progress: bool,
+    resources: Resources | None,
+    worker_resources: Sequence[Resources | None] | None,
+    wait_for_resources: bool,
+) -> RunFuture[Path]:
+    if not build.is_file():
+        raise ValueError("profiling requires a saved build file")
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(destination)
+
+    def download(info: RunInfo) -> Path:
+        if info.preparation_export is None:
+            raise ValueError("profiling completed without a measurement export")
+        return ArtifactHandle(info.preparation_export, service)._download_file(
+            destination
+        )
+
+    return _submit(
+        service,
+        future=RunFuture[Path](service.session_id, uuid4().hex),
+        result=download,
+        kind="preparation",
+        config=None,
+        wait_for_resources=wait_for_resources,
+        name=None,
+        labels=None,
+        progress=progress,
+        resources=resources,
+        worker_resources=worker_resources,
+        setup={},
+        build=build,
+        profiling=None
+        if profiling is None
+        else record(ProfilingConfig, profiling, "profiling"),
+    )
+
+
 def prepare_training(
     service: ServiceClient,
     *,
-    config: ResolvedTraining | None = None,
+    config: TrainingSetup | ResolvedTraining | None = None,
     wait_for_resources: bool = False,
     name: str | None = None,
     labels: Mapping[str, str] | None = None,
@@ -226,7 +290,7 @@ def _plans(service: ServiceClient, info: RunInfo) -> PlansHandle:
 def plan_training(
     service: ServiceClient,
     *,
-    config: ResolvedTraining | None = None,
+    config: TrainingSetup | ResolvedTraining | None = None,
     wait_for_resources: bool = False,
     name: str | None = None,
     labels: Mapping[str, str] | None = None,

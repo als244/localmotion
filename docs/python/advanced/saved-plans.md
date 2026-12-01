@@ -49,7 +49,7 @@ and the initial weights from the selected initializer or checkpoint.
 ## Start on one GPU
 
 On the target server, select a visible GPU and start the same `serve.py` used in
-the [basic example](../../../README.md#start-the-service):
+the [basic example](../client-quickstart.md#start-the-service):
 
 ```bash
 CUDA_VISIBLE_DEVICES=3 python serve.py
@@ -58,8 +58,6 @@ CUDA_VISIBLE_DEVICES=3 python serve.py
 The service uses physical GPU 3 as its one visible device. From the laptop:
 
 ```python
-from pathlib import Path
-
 from localmotion_client import SSH, Execution, ServiceClient
 
 service = ServiceClient(ssh=SSH("target-host", 8000))
@@ -73,7 +71,6 @@ training = service.create_training_client(plans=plans).result()
 # ).result()
 
 result = training.step(batch, optim={"lr": 0.0001}, runtime_trace=True).result()
-Path("traces").mkdir(exist_ok=True)
 result.traces[0].download_report("traces/runtime.html").result()
 training.close().result()
 service.close()
@@ -92,7 +89,7 @@ to bind each logical worker to its target node.
 ## Reuse distributed Plans on different physical GPUs
 
 Prepare the first run with `parallelism=data_parallel(8)` as in the
-[eight-GPU example](../../examples/client-training.md#eight-gpu-data-parallel-pretraining), then
+[eight-GPU example](../../examples/qwen-pretraining.md), then
 download its Plans and configuration using the same save code above.
 
 On a compatible target host with an assigned eight-GPU allocation, this example

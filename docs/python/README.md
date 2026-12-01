@@ -2,15 +2,17 @@
 
 ## Guides
 
-Start with the [training client](client.md) and the
-[model, optimizer and objective catalog](catalog.md).
+Start with [Build, profile, plan and execute](phases.md). The
+[Qwen pretraining example](../examples/qwen-pretraining.md) runs each phase in
+a separate job and passes the saved output to the next one.
 
 | Goal | Guide |
 | --- | --- |
+| Work with a custom PyTorch training step | [Phase APIs](phases.md#working-with-individual-programs) |
+| Describe custom inputs or prepare a training batch | [Data, batches and model inputs](data.md) |
 | Train through the public service | [Complete client example](../examples/client-training.md) |
 | Run an editable training example | [Standalone demos](../../examples/demos/README.md) |
 | Use a command-line training loop | [Training applications](../../examples/training/README.md) |
-| Bring a custom model or control each phase | [Writing extensions](advanced/writing-extensions.md), [phase guide](phases.md) |
 | Tune, inspect or extend the system | [Advanced guides](advanced/README.md) |
 | Register a custom model, objective or optimizer | [Component hooks](advanced/components.md) |
 
@@ -27,6 +29,6 @@ and a complete example.
 
 | Package | Reference |
 | --- | --- |
+| `localmotion`, the engine and service | [Engine reference](../reference/engine/index.rst) |
 | `localmotion_client`, the training client | [Client reference](../reference/client/index.rst) |
 | `localmotion_client.extensions`, the records an extension declares | [Writing extensions](../reference/client/extensions.rst) |
-| `localmotion`, the engine and service | [Engine reference](../reference/engine/index.rst) |

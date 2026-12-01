@@ -23,7 +23,6 @@ from localmotion_client import (
     Memory,
     Model,
     Objective,
-    Preparation,
     Weights,
 )
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
@@ -86,10 +85,8 @@ def prepared(family, *, lora=False, dtype="float32", include_padding=False):
             "forward_backward": ["metrics", "logprobs"],
             "forward": ["logprobs"],
         },
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[8]),
-            planning=PlanningOptions(microbatch_counts=[1]),
-        ),
+        build_candidates=BuildCandidates(microbatch_sizes=[8]),
+        planning=PlanningOptions(microbatch_counts=[1]),
     )
     return registry, setup, prepare_layouts(setup)
 
@@ -250,7 +247,7 @@ from localmotion.training.preparation.setup import resolve_training
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion_client import (
-    Model, Objective, Weights, BatchConfig, Memory, Preparation,
+    Model, Objective, Weights, BatchConfig, Memory,
 )
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 registry = load_registry(['localmotion-workloads'])
@@ -270,8 +267,8 @@ for family in ('qwen3moe', 'qwen35moe', 'olmoe'):
         batch=BatchConfig(limits={
             'token_capacity': 8, 'max_sequence_length': 4, 'max_sequences': 4,
         }), memory=Memory(1, 1),
-        prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[8]),
-                            planning=PlanningOptions(microbatch_counts=[1])))
+        build_candidates=BuildCandidates(microbatch_sizes=[8]),
+        planning=PlanningOptions(microbatch_counts=[1]))
     inventory = capture_inventory(prepare_layouts(setup))
     for template in inventory.templates.values():
         assert len(template.model_build.operator_preparation) == 1

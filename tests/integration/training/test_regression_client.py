@@ -18,7 +18,6 @@ from localmotion.training.components import load_registry
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client.protocol.requests import ArtifactRef
-from localmotion_client.protocol.setup import TrainingSetup
 
 
 def test_global_inputs_are_repeatable_distinct_and_mean_normalized():
@@ -45,7 +44,7 @@ def test_settings_use_generic_dp_and_cover_the_global_scheduled_cap(ranks):
     assert generic == Parallelism.dp(ranks_per_replica=ranks, inputs=generic.inputs)
     setup = resolve_training(
         load_registry(["localmotion-workloads"]),
-        TrainingSetup(**settings.request()),
+        **settings.request(),
     )
     layouts = prepare_layouts(setup)
     # Whole updates (the default) prepare step, plus forward for predictions.

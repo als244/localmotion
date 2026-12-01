@@ -37,7 +37,7 @@ from localmotion.training.preparation.planning.selection import (
     certificate,
     joint_memory,
 )
-from localmotion_client import BatchConfig, Preparation, Weights
+from localmotion_client import BatchConfig, Weights
 from localmotion_client.inputs.coverage_bounds import CoverageError
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
@@ -49,8 +49,7 @@ def saved_family(monkeypatch):
 
 def make_bundle(monkeypatch, **settings):
     # This static CPU fixture admits a 100-byte device and has no CUDA overhead.
-    prepare = replace(settings.get("prepare", Preparation()), external_headroom_bytes=0)
-    settings = {**settings, "prepare": prepare}
+    settings = {**settings, "external_headroom_bytes": 0}
     prepared = inventory(**settings)
     base = profiled()
     profiling = prepared.layouts.setup.config.preparation.profiling.to_dict()
@@ -164,10 +163,8 @@ def test_bundle_keeps_every_explicit_batch_option(monkeypatch):
     bundle, _ = make_bundle(
         monkeypatch,
         batch=[BatchConfig(limits={"max_examples": n}) for n in (3, 4)],
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[2, 3, 4]),
-            planning=PlanningOptions(microbatch_counts=[1]),
-        ),
+        build_candidates=BuildCandidates(microbatch_sizes=[2, 3, 4]),
+        planning=PlanningOptions(microbatch_counts=[1]),
     )
     restored = bundle.recheck(installed())
     assert len(restored.coverage) == 6

@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from localmotion.parallelism import Parallelism
-from localmotion_client import BatchConfig, Preparation
+from localmotion_client import BatchConfig
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.preparation import BuildCase
 from localmotion_client.protocol.components import ComponentSource
 from localmotion_client.protocol.inputs import InputSchema
@@ -28,7 +29,7 @@ class PreparationContext:
     schema: InputSchema
     batches: tuple[BatchConfig, ...]
     parallelism: Parallelism
-    requested: Preparation = field(default_factory=Preparation)
+    requested: PresetDefaults = field(default_factory=PresetDefaults)
     partition_shares: tuple[float, ...] | None = None
 
     def __post_init__(self) -> None:
@@ -96,7 +97,7 @@ class PreparationComponent:
     """
 
     id: str
-    defaults: Callable[[PreparationContext], Preparation]
+    defaults: Callable[[PreparationContext], PresetDefaults]
     buffers: Callable[
         [PreparationContext, int, Sequence[Path], BuildCase], Sequence[BufferShape]
     ]

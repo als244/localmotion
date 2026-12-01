@@ -26,7 +26,7 @@ def test_setup_owns_nested_choices_without_resolving_or_inventing_defaults():
     assert len(value.operations["forward"]) == 2
     assert value.parallelism == parallelism
     assert value.parallelism.groups["custom"] == ((0,),)
-    assert value.prepare is value.execution is value.optimizer is None
+    assert value.execution is value.optimizer is None
     assert decode(encode(value)) == value
     assert TrainingSetup.from_dict(value.to_dict()) == value
     one = replace(value, batch=value.batch[0])
@@ -92,3 +92,27 @@ def test_setup_roundtrips_parallelism_objects_and_rejects_raw_dicts(declaration)
     assert TrainingSetup.from_dict(value.to_dict()) == value
     with pytest.raises(TypeError, match="Parallelism"):
         setup(parallelism=declaration.to_dict())
+
+
+def test_phase_keywords_preserve_saved_requests_and_stay_outside_the_workload():
+    from localmotion_client import BuildCandidates, ServiceClient
+
+    workload = setup()
+    choices = BuildCandidates(microbatch_sizes=[1, 2])
+    request = ServiceClient._setup(workload, {"build_candidates": choices})
+    assert request.phase_options.candidates == choices
+    assert decode(encode(request)) == request
+    legacy = {**workload.to_dict(), "prepare": {"candidates": choices.to_dict()}}
+    assert TrainingSetup.from_dict(legacy) == request
+    with pytest.raises(TypeError, match="prepare"):
+        ServiceClient._setup(
+            None,
+            {
+                **dict(
+                    model=workload.model,
+                    objective=workload.objective,
+                    batch=workload.batch,
+                ),
+                "prepare": {"candidates": {}},
+            },
+        )

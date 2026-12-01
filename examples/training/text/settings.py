@@ -5,13 +5,13 @@ from fractions import Fraction
 from math import isfinite
 from pathlib import Path
 
-from localmotion_client import BatchConfig, Execution, Memory, Optimizer, Preparation
+from localmotion_client import BatchConfig, Execution, Memory, Optimizer
 from localmotion_client.preparation import (
     BuildCandidates,
     PlanningOptions,
     ProfilingConfig,
 )
-from localmotion_client.text import build_candidates
+from localmotion_client.text import text_build_candidates
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -131,7 +131,7 @@ class TextSettings:
                     if chunk
                     else (0,)
                 )
-                choices = build_candidates(
+                choices = text_build_candidates(
                     microbatch_tokens=[capacity],
                     projection_chunks=[chunk],
                     moe_chunks=experts,
@@ -166,23 +166,21 @@ class TextSettings:
                 seed=self.seed, reject_overbudget=self.reject_overbudget
             ),
             operations={update: ["metrics"], "forward": ["metrics"]},
-            prepare=Preparation(
-                external_headroom_bytes=None
-                if self.external_headroom_mib is None
-                else self.external_headroom_mib << 20,
-                candidates=BuildCandidates(cases=cases),
-                planning=PlanningOptions(
-                    microbatch_counts=sorted(
-                        {
-                            self.sequences_per_step // (self.ranks * n)
-                            for n in self.microbatch_sizes
-                        }
-                    ),
-                    workers=self.search_workers,
+            external_headroom_bytes=None
+            if self.external_headroom_mib is None
+            else self.external_headroom_mib << 20,
+            build_candidates=BuildCandidates(cases=cases),
+            planning=PlanningOptions(
+                microbatch_counts=sorted(
+                    {
+                        self.sequences_per_step // (self.ranks * n)
+                        for n in self.microbatch_sizes
+                    }
                 ),
-                profiling=ProfilingConfig(
-                    conditioning_seconds=self.warmup_seconds,
-                    measurement_seconds=self.measure_seconds,
-                ),
+                workers=self.search_workers,
+            ),
+            profiling=ProfilingConfig(
+                conditioning_seconds=self.warmup_seconds,
+                measurement_seconds=self.measure_seconds,
             ),
         )

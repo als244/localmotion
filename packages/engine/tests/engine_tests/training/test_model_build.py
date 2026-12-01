@@ -19,7 +19,6 @@ from localmotion.training.preparation.capture.templates import (
 )
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import Preparation
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 
 
@@ -49,10 +48,8 @@ def prepare(component):
         registry,
         **arguments(),
         operations={"step": ["metrics"], "forward": ["predictions"]},
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[2, 4]),
-            planning=PlanningOptions(microbatch_counts=[1, 2]),
-        ),
+        build_candidates=BuildCandidates(microbatch_sizes=[2, 4]),
+        planning=PlanningOptions(microbatch_counts=[1, 2]),
     )
     return setup, capture_inventory(prepare_layouts(setup))
 

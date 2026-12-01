@@ -60,6 +60,7 @@ def _copy_report(stream: BinaryIO, destination: Path, max_bytes: int) -> Path:
         member = archive.getinfo("report.html")
         if member.file_size > max_bytes or member.compress_type != ZIP_STORED:
             raise ValueError("runtime report exceeds its download bounds")
+        destination.parent.mkdir(parents=True, exist_ok=True)
         with archive.open(member) as source, destination.open("xb") as target:
             try:
                 copied = 0
@@ -100,7 +101,7 @@ class TraceHandle(ArtifactHandle):
         Parameters
         ----------
         path : str or pathlib.Path
-            The local file to create.
+            The local file to create. Missing parent directories are created.
         max_bytes : int, default 64 << 20
             Largest report to copy, in bytes (64 MiB by default).
 

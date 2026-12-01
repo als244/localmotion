@@ -47,7 +47,11 @@ exclude_patterns = [
     "integrations",
     "README.md",
     "python/README.md",
-    "python/advanced",
+    *(
+        f"python/advanced/{page.name}"
+        for page in (ROOT / "docs/python/advanced").glob("*.md")
+        if page.stem not in {"deployment", "writing-extensions"}
+    ),
     "examples/README.md",
     "examples/custom-partitioning.md",
     "examples/diagnostics.md",
@@ -221,11 +225,7 @@ def _rewrite_repo_markdown_links(app, docname, source):
 
     def replace(match):
         label, raw = match.group(1), match.group(2).strip()
-        if (
-            not raw
-            or "://" in raw
-            or raw.startswith(("#", "mailto:", "plugin:"))
-        ):
+        if not raw or "://" in raw or raw.startswith(("#", "mailto:", "plugin:")):
             return match.group(0)
         path_part, sep, fragment = raw.partition("#")
         target = (doc_path.parent / path_part).resolve()
@@ -273,9 +273,12 @@ def _readable_signature(app, what, name, obj, options, signature, annotation):
         return signature, annotation
     written = _written_defaults(obj) if what in ("class", "exception") else {}
     parsed = signature_from_str(re.sub(r"=<[^<>]*>", "=...", signature))
+    public_parameters = parsed.parameters.values()
+    if "**setup" in signature:
+        public_parameters = _training_parameters(obj, parsed)
     parameters = [
         p.replace(default=DefaultValue(written[p.name])) if p.name in written else p
-        for p in parsed.parameters.values()
+        for p in public_parameters
         if not p.name.startswith("_")
     ]
     signature = stringify_signature(
@@ -284,6 +287,46 @@ def _readable_signature(app, what, name, obj, options, signature, annotation):
         show_return_annotation=False,
     )
     return re.sub(r"=_[A-Za-z0-9_]+\b", "=...", signature), annotation
+
+
+def _training_parameters(obj, parsed):
+    """Show the workload fields and job controls accepted by a training call."""
+    from localmotion_client import ServiceClient, TrainingSetup, creation, preparation
+    from localmotion_client.config.preparation import PHASE_ARGUMENTS
+
+    implementations = {
+        ServiceClient.create_training_client: creation.create_training_client,
+        ServiceClient.prepare_training: preparation.prepare_training,
+        ServiceClient.plan_training: preparation.plan_training,
+    }
+    if obj in implementations:
+        parsed = inspect.signature(implementations[obj])
+    for p in parsed.parameters.values():
+        if p.name == "service":
+            continue
+        if p.kind != p.VAR_KEYWORD or p.name != "setup":
+            yield p
+            continue
+        for field in inspect.signature(TrainingSetup).parameters.values():
+            # Required only when passing the workload as individual keywords.
+            default = (
+                DefaultValue("...") if field.default is field.empty else field.default
+            )
+            if field.name not in parsed.parameters:
+                yield field.replace(kind=field.KEYWORD_ONLY, default=default)
+        if obj in implementations or obj is ServiceClient.describe_training:
+            for name in PHASE_ARGUMENTS:
+                yield inspect.Parameter(
+                    name, inspect.Parameter.KEYWORD_ONLY, default=None
+                )
+
+
+def _training_keyword_label(app, what, name, obj, options, lines):
+    """Label the forwarded keyword group after numpydoc validates the wrapper."""
+    label = r"**\*\*setup**"
+    for index, line in enumerate(lines):
+        if line.strip() == label:
+            lines[index] = line.replace(label, "**Keyword arguments**")
 
 
 def _written_defaults(cls):
@@ -486,3 +529,4 @@ def setup(app):
     app.connect("autodoc-process-signature", _readable_signature)
     # After numpydoc renders the docstring.
     app.connect("autodoc-process-docstring", _enum_values, priority=600)
+    app.connect("autodoc-process-docstring", _training_keyword_label, priority=600)

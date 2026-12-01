@@ -1,9 +1,9 @@
 """Portable setup keywords, resolved by installed server components."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from types import MappingProxyType
-from typing import Any, Self
+from typing import Any, Self, cast
 
 from .._records import Record, record, text
 from ..config import (
@@ -14,23 +14,54 @@ from ..config import (
     Objective,
     Operation,
     Optimizer,
-    Preparation,
     WorkerSettings,
 )
+from ..config.preparation import PHASE_ARGUMENTS, PresetDefaults, phase_options
 from ..parallelism import Parallelism
+
+_AUTOMATIC_MEMORY = Memory(0, 0)
 
 
 @dataclass(frozen=True)
 class TrainingSetup(Record):
+    """Workload settings shared by build, profiling and training.
+
+    Pass it to `~localmotion.build_training` or as ``config`` to
+    `ServiceClient.create_training_client`. The installed workload supplies
+    defaults for omitted settings.
+
+    Parameters
+    ----------
+    model : Model
+        Model, configuration and optional initialization.
+    objective : Objective
+        Loss to optimize.
+    batch : BatchConfig or sequence of BatchConfig
+        Global batch limits. Supply a sequence to prepare multiple shapes.
+    memory : Memory, optional
+        Default device and spill budgets for a combined service run. With
+        separate phases, supply the execution budgets to CPU planning.
+    optimizer : Optimizer, optional
+        Update rule and precision of the training state.
+    parallelism : Parallelism, optional
+        Logical rank groups and tensor placement.
+    execution : Execution, optional
+        Runtime settings for training workers.
+    operations : mapping of str to sequence, optional
+        Operations to prepare and their output sets.
+    workers : sequence of WorkerSettings, optional
+        Per-rank settings such as memory and input share. Pass physical device
+        selectors as ``worker_resources`` when connecting to the service.
+    """
+
     model: Model
     objective: Objective
     batch: BatchConfig | Sequence[BatchConfig]
-    memory: Memory
+    memory: Memory = _AUTOMATIC_MEMORY
     optimizer: Optimizer | None = None
     parallelism: Parallelism | None = None
     execution: Execution | None = None
     operations: Mapping[str, Sequence[str | Operation]] | None = None
-    prepare: Preparation | None = None
     workers: Sequence[WorkerSettings] | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -51,6 +82,17 @@ class TrainingSetup(Record):
         if not isinstance(value, Mapping):
             raise TypeError("TrainingSetup requires an object")
         value = dict(value)
+        if "prepare" in value:
+            # The original wire format nested phase options with workload fields.
+            saved = value.pop("prepare")
+            workload = TrainingSetup.from_dict(value)
+            return cast(
+                Self,
+                TrainingRequest.from_workload(
+                    workload,
+                    None if saved is None else record(PresetDefaults, saved, "prepare"),
+                ),
+            )
         parallelism = value.get("parallelism")
         if parallelism is not None and isinstance(parallelism, Mapping):
             value["parallelism"] = Parallelism.from_dict(parallelism)
@@ -79,7 +121,6 @@ class TrainingSetup(Record):
             ("memory", Memory),
             ("optimizer", Optimizer),
             ("execution", Execution),
-            ("prepare", Preparation),
         ):
             value = getattr(self, name)
             if value is not None or name in ("model", "objective", "memory"):
@@ -134,3 +175,55 @@ class TrainingSetup(Record):
                     "pass worker_resources on TrainingDescription or TrainingCreation"
                 )
             object.__setattr__(self, "workers", resolved_workers)
+
+
+@dataclass(frozen=True)
+class TrainingRequest(TrainingSetup):
+    """Internal request carrying a workload and the options supplied to a call."""
+
+    phase_options: PresetDefaults | None = None
+
+    @classmethod
+    def from_workload(
+        cls, workload: TrainingSetup, options: PresetDefaults | None
+    ) -> Self:
+        return cls(
+            **{
+                field.name: getattr(workload, field.name)
+                for field in fields(TrainingSetup)
+            },
+            phase_options=options,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        value = super().to_dict()
+        value["prepare"] = value.pop("phase_options")
+        return value
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.phase_options is not None:
+            object.__setattr__(
+                self,
+                "phase_options",
+                record(PresetDefaults, self.phase_options, "phase options"),
+            )
+
+
+def training_request(
+    workload: TrainingSetup | None, keywords: Mapping[str, Any]
+) -> TrainingRequest:
+    """Bind phase options on the call while keeping the reusable workload separate."""
+    options = {key: value for key, value in keywords.items() if key in PHASE_ARGUMENTS}
+    fields = {
+        key: value for key, value in keywords.items() if key not in PHASE_ARGUMENTS
+    }
+    if workload is not None and fields:
+        raise ValueError("config cannot be combined with overlapping workload keywords")
+    if isinstance(workload, TrainingRequest) and workload.phase_options is not None:
+        if options:
+            raise ValueError("phase options were already supplied")
+        return workload
+    return TrainingRequest.from_workload(
+        workload or TrainingSetup(**fields), phase_options(options) if options else None
+    )

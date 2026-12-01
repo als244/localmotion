@@ -150,7 +150,7 @@ class BuildCase(Record):
         for packed text, examples for stacked inputs.
     build : BuildOptions, default BuildOptions()
         Policy choices for this case. Options left out inherit the fixed
-        choices; none may repeat a choice `Preparation` ``build`` fixes.
+        choices; none may repeat a choice ``build_options`` fixes.
     max_datums : int, optional
         Maximum number of examples in one physical buffer, at least one. None
         uses the preset's choice; the stacked preset accepts only
@@ -174,7 +174,7 @@ class BuildCandidates(Record):
 
     Give candidate axes, whose cross product forms the cases, or complete
     `BuildCase` records, not both. An axis left out inherits the preparation
-    preset, unless `Preparation` ``build`` fixes that choice. A preset that
+    preset, unless ``build_options`` fixes that choice. A preset that
     supplies complete cases is overridden only by ``cases``. Each sequence
     given is nonempty and without duplicates; at most 256 cases result.
 
@@ -335,8 +335,8 @@ class PlanningOptions(Record):
 
 
 @dataclass(frozen=True)
-class Preparation(Record):
-    """How the service builds, measures and plans a run before training.
+class PresetDefaults(Record):
+    """Phase defaults supplied by an installed workload component.
 
     A setting left out inherits the installed preparation preset, then the
     engine default. A preview's ``config.preparation`` reports every resolved
@@ -410,3 +410,25 @@ class Preparation(Record):
         for case in self.candidates.cases or ():
             if overlap := fixed & case.build.values.keys():
                 raise ValueError(f"build case repeats fixed choices: {sorted(overlap)}")
+
+
+# Saved setup records use the original nested keys. Calls accept phase keywords.
+PHASE_ARGUMENTS = {
+    "build_candidates": "candidates",
+    "build_options": "build",
+    "profiling": "profiling",
+    "planning": "planning",
+    "preparation_preset": "preset",
+    "reuse": "reuse",
+    "external_headroom_bytes": "external_headroom_bytes",
+}
+
+
+def phase_options(keywords: Mapping[str, Any]) -> PresetDefaults:
+    return PresetDefaults(
+        **{
+            PHASE_ARGUMENTS[key]: value
+            for key, value in keywords.items()
+            if value is not None
+        }
+    )

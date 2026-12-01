@@ -197,7 +197,7 @@ def _resume_config(
 def create_training_client(
     service: ServiceClient,
     *,
-    config: ResolvedTraining | None = None,
+    config: TrainingSetup | ResolvedTraining | None = None,
     plans: ArtifactRef | ArtifactHandle | None = None,
     checkpoint: ArtifactRef | ArtifactHandle | None = None,
     wait_for_resources: bool = False,

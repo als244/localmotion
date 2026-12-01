@@ -8,7 +8,7 @@ from importlib.resources import files
 from math import ceil, floor
 from pathlib import Path
 
-from localmotion_client import Preparation
+from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.inputs.coverage_bounds import input_bounds
 from localmotion_client.inputs.shapes import BufferShape
 from localmotion_client.inputs.validation import Path as FieldPath
@@ -41,7 +41,7 @@ def _check(context: PreparationContext) -> int:
     return context.parallelism.inputs.partition_count
 
 
-def defaults(context: PreparationContext) -> Preparation:
+def defaults(context: PreparationContext) -> PresetDefaults:
     partitions = _check(context)
     fields = {tuple(field.path): field for field in context.schema.fields}
     sizes = {1}
@@ -51,7 +51,7 @@ def defaults(context: PreparationContext) -> Preparation:
         sizes.update((max(1, size // 2), size))
     # A small, inspectable family. Coverage is separately proved for every batch
     # option; this preset never lowers limits or adds unrequested larger shapes.
-    return Preparation(
+    return PresetDefaults(
         candidates=BuildCandidates(microbatch_sizes=sorted(sizes)),
         planning=PlanningOptions(microbatch_counts=[1, 2]),
         preset=STACKED_PRESET,

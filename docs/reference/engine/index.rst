@@ -5,8 +5,9 @@ Engine API
 within bounded device and spill memory budgets, and runs the training service
 that clients connect to.
 
-Each phase returns a self-contained ``.lm`` artifact (`Artifact.save`,
-`Artifact.load`) passed to the next phase:
+The phase functions below operate on individual Programs. The
+:doc:`phase guide </python/phases>` also shows the distributed training
+artifacts that carry all ranks between allocations.
 
 .. list-table::
    :header-rows: 1
@@ -35,15 +36,6 @@ Each phase returns a self-contained ``.lm`` artifact (`Artifact.save`,
 
 PyTorch capture policies (:doc:`frontend`) and framework-neutral core
 subsystems (:doc:`../internals/index`) live under **Advanced & internals**.
-
-.. toctree::
-   :maxdepth: 1
-   :caption: Core phases
-
-   build
-   profiling
-   planning
-   execution
 
 .. toctree::
    :maxdepth: 1

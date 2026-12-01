@@ -10,8 +10,9 @@ from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.planning.validation import _orderings
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BatchConfig, Memory, Objective, Optimizer, Preparation
-from localmotion_client.text import build_candidates
+from localmotion_client import BatchConfig, Memory, Objective, Optimizer
+from localmotion_client.config.preparation import PresetDefaults
+from localmotion_client.text import text_build_candidates
 from localmotion_workloads.inputs.text.preparation import defaults
 from workload_tests.components.test_llama_component import settings
 
@@ -30,7 +31,7 @@ def test_default_shapes_follow_sequence_bound_and_logical_input_partitions(
     cap, length, partitions, sizes, counts
 ):
     context = SimpleNamespace(
-        requested=Preparation(),
+        requested=PresetDefaults(),
         model=SimpleNamespace(config={"architecture": {"max_seq_len": length}}),
         batches=[
             BatchConfig(
@@ -110,11 +111,9 @@ def test_sequence_capacity_is_per_microbatch_and_kernel_bound_is_per_sequence(
             }
         ),
         memory=Memory(24, 128),
-        prepare=Preparation(
-            candidates=build_candidates(
-                microbatch_tokens=[65536],
-                max_sequences_per_microbatch=maximum,
-            )
+        build_candidates=text_build_candidates(
+            microbatch_tokens=[65536],
+            max_sequences_per_microbatch=maximum,
         ),
     )
     inventory = capture_inventory(prepare_layouts(setup))
@@ -145,7 +144,7 @@ def test_distinct_sequence_bounds_do_not_reuse_the_same_capture():
             batch,
             replace(batch, limits={**batch.limits, "max_sequence_length": 8}),
         ],
-        prepare=Preparation(candidates=build_candidates(microbatch_tokens=[16])),
+        build_candidates=text_build_candidates(microbatch_tokens=[16]),
     )
     inventory = capture_inventory(prepare_layouts(setup))
     assert {

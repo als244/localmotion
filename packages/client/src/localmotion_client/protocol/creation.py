@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from .._records import Record, record
 from ..config import Resources
@@ -21,6 +22,14 @@ class TrainingCreation(Record):
     kind: RunKind = "training"
     resources: Resources | None = None
     worker_resources: Sequence[Resources | None] = ()
+    build: ArtifactRef | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        value = super().to_dict()
+        if self.build is None:
+            # Previously stored requests use their exact bytes as the run identity.
+            del value["build"]
+        return value
 
     def __post_init__(self) -> None:
         if self.kind not in ("training", "preparation", "planning"):
@@ -53,7 +62,9 @@ class TrainingCreation(Record):
                 "per-worker resources.devices must select exactly one device"
             )
         object.__setattr__(self, "worker_resources", resolved_wr)
-        for name in ("plans", "checkpoint"):
+        if self.build is not None and self.kind != "preparation":
+            raise ValueError("a build artifact belongs to a profiling request")
+        for name in ("plans", "checkpoint", "build"):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, record(ArtifactRef, value, name))

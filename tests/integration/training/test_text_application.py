@@ -158,7 +158,7 @@ def test_application_keeps_expert_chunk_fallback_with_public_candidates(
         objective=Objective("cross_entropy"),
         parallelism=None,
     )
-    cases = request["prepare"].candidates.cases
+    cases = request["build_candidates"].cases
     for capacity in (4, 8):
         choices = [c.build.to_dict() for c in cases if c.microbatch_size == capacity]
         if expected is None:

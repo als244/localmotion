@@ -19,7 +19,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     Resources,
     ServiceClient,
     Weights,
@@ -226,12 +225,10 @@ def qualify(client, initial, dtype, memory, master_dtype=None, *, plan_first=Fal
             "forward_backward": ["metrics"],
             "forward": ["predictions"],
         },
-        prepare=Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[4]),
-            planning=PlanningOptions(microbatch_counts=[1, 2]),
-            profiling=ProfilingConfig(
-                conditioning_seconds=0.001, measurement_seconds=0.002
-            ),
+        build_candidates=BuildCandidates(microbatch_sizes=[4]),
+        planning=PlanningOptions(microbatch_counts=[1, 2]),
+        profiling=ProfilingConfig(
+            conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     ).result(30)
     assert preview.hardware[0].device.id == selected_node.devices[0].id

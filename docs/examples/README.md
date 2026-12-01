@@ -1,5 +1,9 @@
 # Examples
 
+Start with [Qwen3-30B-A3B pretraining on eight GPUs](qwen-pretraining.md).
+Its four scripts build the workload, profile it on the training GPUs, plan on
+CPU and execute a traced update from the saved plans.
+
 ## Training through the service
 
 Start with the [README training examples](../../README.md) or the standalone

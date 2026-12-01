@@ -505,11 +505,14 @@ class _Handler(BaseHTTPRequestHandler):
         if (
             len(parts) == 4
             and parts[:2] == ("v1", "artifacts")
-            and parts[3] == "config"
+            and parts[3] in ("config", "build-config")
             and self.command == "GET"
             and not query
         ):
-            artifact_routes.plan_config(self, owner, parts[2])
+            if parts[3] == "build-config":
+                artifact_routes.build_config(self, owner, parts[2])
+            else:
+                artifact_routes.plan_config(self, owner, parts[2])
             return
         if parts[:2] == ("v1", "runs") and len(parts) in (3, 4):
             run_routes.creation(self, owner, parts, query, body)

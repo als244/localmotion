@@ -28,7 +28,6 @@ from localmotion_client import (
     Memory,
     Model,
     Objective,
-    Preparation,
     Weights,
 )
 from localmotion_client.buffers import BufferBudget
@@ -114,12 +113,10 @@ def prepared(
             "forward_backward": ["metrics", "logprobs"],
             "forward": ["logprobs"],
         },
-        prepare=Preparation(
-            candidates=BuildCandidates(
-                cases=[BuildCase(size, max_datums=max_per_microbatch) for size in sizes]
-            ),
-            planning=PlanningOptions(microbatch_counts=counts),
+        build_candidates=BuildCandidates(
+            cases=[BuildCase(size, max_datums=max_per_microbatch) for size in sizes]
         ),
+        planning=PlanningOptions(microbatch_counts=counts),
     )
     return registry, setup, prepare_layouts(setup)
 

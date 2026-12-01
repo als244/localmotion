@@ -47,7 +47,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     Resources,
     ServiceClient,
     Weights,
@@ -106,12 +105,10 @@ def _regression_settings() -> dict[str, object]:
             "forward_backward": ["metrics"],
             "forward": ["predictions"],
         },
-        "prepare": Preparation(
-            candidates=BuildCandidates(microbatch_sizes=[4]),
-            planning=PlanningOptions(microbatch_counts=[1, 2]),
-            profiling=ProfilingConfig(
-                conditioning_seconds=0.001, measurement_seconds=0.002
-            ),
+        "build_candidates": BuildCandidates(microbatch_sizes=[4]),
+        "planning": PlanningOptions(microbatch_counts=[1, 2]),
+        "profiling": ProfilingConfig(
+            conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     }
 

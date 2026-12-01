@@ -4,68 +4,24 @@ Run with python -m examples.demos.qwen3_30b_dp8.
 """
 
 import json
+from dataclasses import replace
 from itertools import repeat
 
+from examples.pretrain.qwen30b.settings import workload
 from examples.training.text_data import TokenBatches
-from localmotion_client import (
-    SSH,
-    BatchConfig,
-    Memory,
-    Model,
-    Objective,
-    Optimizer,
-    Preparation,
-    ServiceClient,
-    Weights,
-)
+from localmotion_client import SSH, BuildCandidates, Memory, ServiceClient
 from localmotion_client.display import CommandTable
-from localmotion_client.parallelism import data_parallel
-from localmotion_client.text import build_candidates, text_batch_statistics
+from localmotion_client.text import text_batch_statistics
 
 from ._options import arguments
 
+workload = replace(workload, memory=Memory(20, 96))
+candidates = BuildCandidates(microbatch_sizes=[65536])
 options = arguments("qwen3_30b_dp8", "fineweb-qwen3", prebuild=True)
-settings = dict(
-    model=Model(
-        "qwen3moe", config={"preset": "30b-a3b"}, initialize=Weights.random(seed=0)
-    ),
-    objective=Objective.sum(
-        {
-            "tokens": Objective("cross_entropy"),
-            "balance": Objective("moe_balance"),
-        },
-        weights={"balance": 0.001},
-    ),
-    optimizer=Optimizer(
-        "adamw",
-        precision={
-            "gradient_dtype": "float32",
-            "opt_state_dtype": "float32",
-            "master_dtype": "float32",
-            "parameter_rounding": "stochastic",
-            "opt_state_rounding": "stochastic",
-        },
-    ),
-    parallelism=data_parallel(8),
-    batch=BatchConfig(
-        limits={
-            "token_capacity": 2097152,
-            "max_sequence_length": 4096,
-            "max_sequences": 4096,
-        }
-    ),
-    memory=Memory(device_gib=20, spill_gib=96),
-    prepare=Preparation(
-        candidates=build_candidates(
-            microbatch_tokens=[65536],
-            projection_chunks=[0],
-        )
-    ),
-)
 if options.build_only is not None:
-    from localmotion import prebuild_training
+    from localmotion import build_training
 
-    build = prebuild_training(options.build_only, **settings)
+    build = build_training(options.build_only, workload, build_candidates=candidates)
     print(f"Prebuilt DP8 Programs: {build}")
     raise SystemExit(0)
 
@@ -75,7 +31,9 @@ service = (
     if options.url
     else ServiceClient(ssh=SSH(options.host, options.port))
 )
-creation = service.create_training_client(**settings, progress=True)
+creation = service.create_training_client(
+    config=workload, build_candidates=candidates, progress=True
+)
 (options.output / "run.json").write_text(
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)
 )

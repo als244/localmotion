@@ -21,7 +21,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     Weights,
 )
 from localmotion_client.parallelism import expert_parallel
@@ -48,7 +47,7 @@ def prepared(model, *, grad_dtype="float32"):
             }
         ),
         parallelism=expert_parallel(2, experts=["layers.*.mlp.experts.*"]),
-        prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[32, 64])),
+        build_candidates=BuildCandidates(microbatch_sizes=[32, 64]),
     )
     return setup, capture_inventory(prepare_layouts(setup))
 

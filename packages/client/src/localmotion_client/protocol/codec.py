@@ -16,10 +16,10 @@ from ..config import (
     Model,
     Objective,
     Optimizer,
-    Preparation,
     Resources,
     WorkerSettings,
 )
+from ..config.preparation import PresetDefaults
 from .captures import NsightManifest
 from .checkpoints import CheckpointManifest, WeightsManifest
 from .components import ComponentSource, OutputSet
@@ -44,7 +44,7 @@ from .results import (
 )
 from .runs import RunInfo, RunPage
 from .service import ServiceError, ServiceInfo
-from .setup import TrainingSetup
+from .setup import TrainingRequest, TrainingSetup
 from .training import ResolvedTraining, ResolvedWorker
 from .uploads import ArtifactUpload, UploadStatus
 
@@ -58,7 +58,7 @@ _KINDS: Mapping[str, type[Record]] = {
     "config.batch": BatchConfig,
     "config.memory": Memory,
     "config.execution": Execution,
-    "config.preparation": Preparation,
+    "config.preparation": PresetDefaults,
     "config.resources": Resources,
     "config.worker_settings": WorkerSettings,
     "config.resolved_preparation": ResolvedPreparation,
@@ -83,7 +83,8 @@ _KINDS: Mapping[str, type[Record]] = {
     "run.progress_request": ProgressRequest,
     "run.progress": ProgressPage,
     "training.creation": TrainingCreation,
-    "training.setup": TrainingSetup,
+    "training.setup": TrainingRequest,
+    "training.workload": TrainingSetup,
     "training.preview": TrainingPreview,
     "training.description": TrainingDescription,
     "plans.summary": PlanSummaryPage,

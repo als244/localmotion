@@ -5,7 +5,7 @@ import json
 import pytest
 import torch
 
-from localmotion_client.text import build_candidates
+from localmotion_client.text import text_build_candidates
 from localmotion_workloads.components.moe_provider import DESTINATION_CONTRACTS
 from workload_tests.service.test_moe_bf16_service import bf16_options, qualify
 
@@ -13,7 +13,7 @@ from workload_tests.service.test_moe_bf16_service import bf16_options, qualify
 @pytest.mark.cuda
 def test_public_aligned_lora_chunks_accumulate_into_prepared_destinations(tmp_path):
     options = bf16_options(True, lora_rank=16)
-    cases = build_candidates(
+    cases = text_build_candidates(
         microbatch_tokens=[8], projection_chunks=[4], moe_chunks=[4]
     ).cases
     options["build"] = cases[0].build.to_dict()

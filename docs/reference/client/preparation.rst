@@ -1,18 +1,18 @@
-Preparation
-===========
+Build, profile and plan settings
+================================
 
 Optional controls for how the service builds, profiles, and plans candidate
 layouts before training begins.
 
-Preparation settings
---------------------
+Phase options
+-------------
 
-Import `Preparation` from ``localmotion_client`` and the advanced tuning
-records below from ``localmotion_client.preparation``.
+`~localmotion.build_training` accepts candidate microbatch sizes and policies.
+`ServiceClient.profile_training` accepts GPU timing settings.
+`~localmotion.plan_training` takes the execution budgets and CPU search options.
+The combined training client accepts the corresponding phase keywords.
 
-.. autoclass:: localmotion_client.Preparation
-
-.. autoclass:: localmotion_client.preparation.BuildCandidates
+.. autoclass:: localmotion_client.BuildCandidates
 
 .. autoclass:: localmotion_client.preparation.Policy
 
