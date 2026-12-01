@@ -16,8 +16,8 @@ from localmotion.training.preparation.setup import resolve_plan_setup
 
 
 def plan_training(
-    measurements: str | Path,
-    destination: str | Path,
+    measurements: str | Path = "profile.lm",
+    destination: str | Path = "plans.lm",
     *,
     report: str | Path | None = None,
     workers: int | None = None,
@@ -32,13 +32,14 @@ def plan_training(
 
     Parameters
     ----------
-    measurements : str or pathlib.Path
+    measurements : str or pathlib.Path, default "profile.lm"
         Original measurement export from `PreparationHandle.export`, such
         as ``profile.lm``. The file uses the standard ZIP container format.
-    destination : str or pathlib.Path
+    destination : str or pathlib.Path, default "plans.lm"
         Output file for the executable Plans, usually ``plans.lm``.
     report : str or pathlib.Path, optional
-        Output HTML file with the simulated schedules of all ranks.
+        Output HTML file with the simulated schedules of all ranks,
+        conventionally ``plans.html``. Pass a path to generate the report.
     workers : int, optional
         CPU search workers for this allocation. Defaults to the measured
         setup's setting. Zero selects automatic parallelism.
@@ -75,7 +76,7 @@ def plan_training(
         if report_path is not None:
             report_path.parent.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(dir=report_path.parent) as report_temporary:
-                page = Path(report_temporary) / "plan.html"
+                page = Path(report_temporary) / "plans.html"
                 write_training_report(family, page)
                 page.replace(report_path)
         path.replace(destination)

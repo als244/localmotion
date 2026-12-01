@@ -13,7 +13,7 @@
 LocalMotion compiles PyTorch training steps, profiles their actual compute and memory costs on hardware, and solves for a verified execution plan that jointly optimizes **microbatch sizing, task ordering, recomputation, parallelism, collective communication, and asynchronous GPU ↔ spill data movement**.
 
 - **Certified memory budgets:** The planner verifies that scheduled allocations fit the configured device and spill pools before training starts.
-- **Inspect before you train:** Download an offline interactive `plan.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `runtime.html` traces.
+- **Inspect before you train:** Download an offline interactive `plans.html` showing predicted step time, compute/transfer lanes, and GPU/spill occupancy, then compare against measured `traces/runtime.html` traces.
 - **Decoupled service architecture:** A lightweight NumPy-only client (`ServiceClient`) submits global batches to a coordinating `Server` endpoint—locally, over SSH, or over HTTPS. On one machine the service drives local GPUs directly; across multiple (even heterogeneous) machines, a `NodeDaemon` on each compute node registers outbound with the service while workers run direct GPU collectives. Datasets always stay on the client.
 
 ## Models
@@ -76,6 +76,8 @@ The service listens on `127.0.0.1:8000` and uses its local GPUs directly (`servi
 First [prepare UltraChat](docs/examples/client-training.md#prepare-ultrachat) (shared by both Qwen3.5 fine-tuning examples). Then run from the repository root with the same `LOCALMOTION_TOKEN`:
 
 ```python
+from pathlib import Path
+
 from examples.training.text_data import ConversationBatches
 from localmotion_client import (
     BatchConfig, Memory, Model, Objective, Optimizer, ServiceClient,
@@ -103,7 +105,7 @@ training = service.create_training_client(
 ).result()
 
 # Inspect the predicted schedule and memory breakdown offline before training.
-training.plans.report().result().download("plan.html").result()
+training.plans.report().result().download("plans.html").result()
 
 for step, batch in enumerate(data):
     result = training.step(
@@ -111,7 +113,8 @@ for step, batch in enumerate(data):
     ).result()
     print(result.completed_updates, result.loss)
     if step == 9:
-        result.traces[0].download_report("runtime.html").result()
+        Path("traces").mkdir(exist_ok=True)
+        result.traces[0].download_report("traces/runtime.html").result()
         break
 
 training.save_checkpoint(name="latest").result()
@@ -121,7 +124,7 @@ service.close()
 
 - **Remote client over SSH:** On another Linux or macOS machine, install `./packages/client`, set the same `LOCALMOTION_TOKEN`, import `SSH` from `localmotion_client`, and replace `ServiceClient("http://127.0.0.1:8000")` with `ServiceClient(ssh=SSH("training-host", 8000))`.
 - **Memory budgets:** `Memory(device_gib=24, spill_gib=128)` sets per-worker execution and spill budgets; leave headroom on the host for runtime overhead and batch staging.
-- **Reports:** Open `plan.html` and `runtime.html` locally in any browser (both work offline). To overlap client batch submission with GPU execution, queue the next `training.step(...)` before calling `.result()` on the previous one (see [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py)).
+- **Reports:** Open `plans.html` and `traces/runtime.html` locally in any browser (both work offline). To overlap client batch submission with GPU execution, queue the next `training.step(...)` before calling `.result()` on the previous one (see [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py)).
 
 ## More workflows
 

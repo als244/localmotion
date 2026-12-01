@@ -12,6 +12,11 @@ from tempfile import TemporaryDirectory
 from typing import Any, BinaryIO, cast
 
 from localmotion.artifacts._bounded_io import _BoundedWriter
+from localmotion.artifacts.collection import (
+    BUILD_FORMAT,
+    PhaseCollection,
+    write_collection,
+)
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.capture.rank_reuse import RankCaptures
 from localmotion.training.preparation.capture.templates import capture_inventory
@@ -27,7 +32,7 @@ from localmotion_client.protocol.training import ResolvedTraining
 
 
 def prebuild_training(
-    directory: str | Path,
+    directory: str | Path = "build.lm",
     settings: TrainingSetup | ResolvedTraining | None = None,
     *,
     packages: Sequence[str] = ("localmotion-workloads",),
@@ -44,7 +49,7 @@ def prebuild_training(
 
     Parameters
     ----------
-    directory : str or pathlib.Path
+    directory : str or pathlib.Path, default "build.lm"
         New destination. A path ending in ``.lm`` writes one portable file
         containing the build manifest and all rank Programs. Other paths
         publish the same contents as a directory.
@@ -94,10 +99,13 @@ def prebuild_training(
         if destination.suffix == ".lm":
             bundle = Path(temporary) / "build.lm"
             with zipfile.ZipFile(bundle, "x") as archive:
-                archive.write(stage / PREBUILT_NAME, PREBUILT_NAME)
-                for key in sorted(inventory.templates):
-                    member = f"programs/{key}.lm"
-                    archive.write(stage / member, member)
+                names = [
+                    PREBUILT_NAME,
+                    *(f"programs/{k}.lm" for k in inventory.templates),
+                ]
+                write_collection(
+                    archive, stage, names, {"format": BUILD_FORMAT, "version": 2}
+                )
             # Publish only a complete archive, including when two builds race.
             destination.hardlink_to(bundle)
         else:
@@ -108,7 +116,7 @@ def prebuild_training(
 @contextmanager
 def _contents(
     source: Path, max_disk_bytes: int, max_files: int
-) -> Iterator[Path | zipfile.Path]:
+) -> Iterator[Path | zipfile.Path | PhaseCollection]:
     if source.is_dir():
         yield source
         return
@@ -117,6 +125,9 @@ def _contents(
     if source.stat().st_size > max_disk_bytes:
         raise ValueError("prebuilt Programs exceed the preparation disk envelope")
     with zipfile.ZipFile(source) as archive:
+        if "manifest.json" in archive.namelist():
+            yield PhaseCollection(archive, kind=BUILD_FORMAT, max_files=max_files)
+            return
         entries = archive.infolist()
         if len(entries) > max_files:
             raise ValueError(
@@ -129,6 +140,26 @@ def _contents(
         ):
             raise ValueError("invalid prebuilt archive members")
         yield zipfile.Path(archive)
+
+
+@contextmanager
+def _member(
+    root: Path | zipfile.Path | PhaseCollection, name: str
+) -> Iterator[tuple[BinaryIO, int]]:
+    if isinstance(root, PhaseCollection):
+        with root.open(name) as stream:
+            yield stream, root.files[name]["size_bytes"]
+        return
+    path = root / name
+    if not path.is_file() or path.is_symlink():
+        raise ValueError(f"prebuilt Programs are missing a regular file for {name}")
+    size = (
+        path.stat().st_size
+        if isinstance(path, Path)
+        else path.root.getinfo(path.at).file_size
+    )
+    with path.open("rb") as reader:
+        yield cast(BinaryIO, reader), size
 
 
 def stage_prebuilt(
@@ -146,8 +177,15 @@ def stage_prebuilt(
         _contents(source, max_disk_bytes, max_files) as contents,
         TemporaryDirectory(dir=root.parent) as temporary,
     ):
-        with (contents / PREBUILT_NAME).open("rb") as stream:
-            built = PreparationJob.load(cast(BinaryIO, stream))
+        with _member(contents, PREBUILT_NAME) as (stream, size):
+            if size > max_disk_bytes:
+                raise ValueError(
+                    "prebuilt manifest exceeds the preparation disk envelope"
+                )
+            if isinstance(contents, PhaseCollection):
+                contents.verify(PREBUILT_NAME, stream)
+                stream.seek(0)
+            built = PreparationJob.load(stream)
         if built != replace(requested, host_limit_bytes=None):
             raise ValueError(
                 "prebuilt Programs belong to different packages or settings"
@@ -162,12 +200,17 @@ def stage_prebuilt(
         remaining = max_disk_bytes - 4096 * count
         if remaining <= 0:
             raise ValueError("prebuilt Programs exceed the preparation disk envelope")
-        if isinstance(contents, zipfile.Path):
+        if not isinstance(contents, Path):
             expected = {
                 PREBUILT_NAME,
                 *(f"programs/{k}.lm" for k in inventory.templates),
             }
-            if {entry.filename for entry in contents.root.infolist()} != expected:
+            names = (
+                set(contents.files)
+                if isinstance(contents, PhaseCollection)
+                else {entry.filename for entry in contents.root.infolist()}
+            )
+            if names != expected:
                 raise ValueError(
                     "prebuilt archive members differ from the requested Programs"
                 )
@@ -179,25 +222,21 @@ def stage_prebuilt(
         programs = stage / "programs"
         programs.mkdir()
         for key in inventory.templates:
-            path = contents / "programs" / f"{key}.lm"
-            if not path.is_file() or path.is_symlink():
-                raise ValueError(
-                    f"prebuilt Programs are missing a regular file for {key}"
-                )
-            size = (
-                path.stat().st_size
-                if isinstance(path, Path)
-                else path.root.getinfo(path.at).file_size
-            )
-            if size > remaining:
-                raise ValueError(
-                    "prebuilt Programs exceed the preparation disk envelope"
-                )
-            with path.open("rb") as reader, (programs / path.name).open("xb") as writer:
-                shutil.copyfileobj(
-                    reader, _BoundedWriter(writer, size), length=64 << 10
-                )
-                if writer.tell() != size:
-                    raise ValueError(f"prebuilt Program changed during staging: {key}")
+            member = f"programs/{key}.lm"
+            with _member(contents, member) as (reader, size):
+                if size > remaining:
+                    raise ValueError(
+                        "prebuilt Programs exceed the preparation disk envelope"
+                    )
+                with (stage / member).open("xb") as writer:
+                    bounded = _BoundedWriter(writer, size)
+                    if isinstance(contents, PhaseCollection):
+                        contents.verify(member, reader, cast(BinaryIO, bounded))
+                    else:
+                        shutil.copyfileobj(reader, bounded, length=64 << 10)
+                    if writer.tell() != size:
+                        raise ValueError(
+                            f"prebuilt Program changed during staging: {key}"
+                        )
             remaining -= size
         stage.rename(root)

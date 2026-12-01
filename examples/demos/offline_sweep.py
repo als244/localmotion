@@ -5,7 +5,9 @@ import argparse
 from localmotion import PlanningInputs
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("measurements", help="exported preparation measurements.zip")
+parser.add_argument(
+    "measurements", nargs="?", default="profile.lm", help="profiling artifact"
+)
 parser.add_argument("--output", default="runs/demos/sweep.html")
 options = parser.parse_args()
 

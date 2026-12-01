@@ -222,18 +222,17 @@ their resources before the future completes:
 ```python
 pending = service.prepare_training(**setup)
 prepared = pending.result()
-prepared.export().result().download("measured-inputs.zip").result()
+prepared.export().result().download("profile.lm").result()
 ```
 
-The standard ZIP contains `manifest.json` plus the original phase archives for
-every requested capture, including recorded rejections. The manifest identifies
-each file, checksum, resolved configuration and required measured case. Programs,
-profiles, target memory calibration and communication measurements retain their
-existing formats for inspection and the CPU planning APIs. It contains no
-initialized training state or selected Plan bundle. The ordinary client needs
-only NumPy to download and inspect the manifest; native planning requires the
-optional engine installation. The export also describes the operation/count
-variants for CPU planning without installing the model package.
+The ZIP manifest records the resolved configuration, requested captures, rejected
+cases and operation/count variants. Its `files` table lists the size and SHA-256
+of each original phase file. Version 2 maps each filename to an ordered list
+of hashes in `parts`. The archive stores the bytes for each distinct hash once
+under `parts/<sha256>`. Concatenating a file's parts recovers its original bytes.
+The ordinary client can inspect the manifest with Python's `zipfile` module.
+The CPU planner reads both version 1 exports and these packed exports through
+`PlanningInputs.load("profile.lm")`.
 
 `Preparation(external_headroom_bytes=768 << 20)` reserves additional GPU memory
 for each worker, using the existing profiler's headroom control. This reserve is
@@ -645,9 +644,13 @@ Each trace also includes a standalone `report.html` comparing measured execution
 with the exact saved Plan used by that invocation:
 
 ```python
+from pathlib import Path
+
+Path("traces").mkdir(exist_ok=True)
 result = training.step(batch, optim={"lr": 0.0003}, runtime_trace=True).result()
 for worker, trace in enumerate(result.traces):
-    trace.download_report(f"runtime-{worker}.html").result()
+    name = "runtime.html" if worker == 0 else f"runtime-rank{worker}.html"
+    trace.download_report(Path("traces") / name).result()
 ```
 
 The HTML labels the measured and predicted clocks. Memory curves reconstruct
@@ -686,8 +689,8 @@ records selected/completed updates, history and first/last request IDs. Native
 reports finalize after worker exit, so a completed selected update can still have
 pending report status. After `training.close().result()`, query until finalization
 finishes. A ready report requires both complete worker evidence and successful
-collector exit. If `capture.report` is present,
-`capture.report.download("rank-0.nsys-rep").result()` explicitly downloads verified
+collector exit. If `capture.report` is present, create `traces/nsys/` and call
+`capture.report.download("traces/nsys/rank-0.nsys-rep").result()` to download verified
 native bytes. Failed captures may retain a partial report, identified by their
 status and error. Capture publication failure does not repeat completed training.
 

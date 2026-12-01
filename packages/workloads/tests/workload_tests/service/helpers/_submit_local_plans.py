@@ -26,7 +26,7 @@ from localmotion.training.preparation.offline.inputs import PlanningInputs  # no
 from localmotion_client.protocol.training import ResolvedTraining  # noqa: E402
 
 root = Path(sys.argv[1])
-inputs = PlanningInputs.load(root / "measurements.zip")
+inputs = PlanningInputs.load(root / "profile.lm")
 config = ResolvedTraining.from_dict(json.loads((root / "config.json").read_text()))
 profiles = {key: source.profiles for key, source in inputs.sources.items()}
 for costs in profiles.values():

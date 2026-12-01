@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from localmotion.artifacts._values import digest, encoded
+from localmotion.artifacts.collection import MEASUREMENT_FORMAT, PhaseCollection
 from localmotion.training.preparation.capture.templates import TemplateInventory
 from localmotion_client._records import integer
 from localmotion_client.protocol.requests import ArtifactRef
@@ -69,7 +70,8 @@ def stage_measurements(
         raise ValueError("measurement export failed its content checksum")
     source.seek(0)
     with zipfile.ZipFile(source) as archive:
-        selected, calibration = _select(archive, inventory, context, max_files)
+        files = PhaseCollection(archive, kind=MEASUREMENT_FORMAT, max_files=max_files)
+        selected, calibration = _select(files, inventory, context)
         requested = inventory.layouts.setup.config
         receipt = {
             "version": 1,
@@ -97,16 +99,11 @@ def stage_measurements(
             raise ValueError(
                 "measurement reuse exceeds the preparation storage envelope"
             )
-        for name, description in selected.items():
+        for name in selected:
             target = root / name
             target.parent.mkdir(exist_ok=True)
-            checksum = hashlib.sha256()
-            with archive.open(name) as stream, target.open("xb") as destination:
-                while block := stream.read(64 << 10):
-                    destination.write(block)
-                    checksum.update(block)
-            if checksum.hexdigest() != description["sha256"]:
-                raise ValueError("measurement file failed its content checksum")
+            with files.open(name) as stream, target.open("xb") as destination:
+                files.verify(name, stream, destination)
         # This completion marker is written only after every selected file agrees.
         with (root / REUSE_NAME).open("xb") as destination:
             destination.write(body)
@@ -114,34 +111,15 @@ def stage_measurements(
 
 
 def _select(
-    archive: zipfile.ZipFile,
+    files: PhaseCollection,
     inventory: TemplateInventory,
     context: Mapping[str, Any],
-    max_files: int,
 ) -> tuple[dict[str, Any], bool]:
-    entries = archive.infolist()
-    by_name = {row.filename: row for row in entries}
-    if len(entries) != len(by_name) or len(entries) > max_files:
-        raise ValueError("measurement export has duplicate or excessive files")
-    if (
-        "manifest.json" not in by_name
-        or by_name["manifest.json"].file_size > METADATA_BYTES
-        or any(row.compress_type != zipfile.ZIP_STORED for row in entries)
-    ):
-        raise ValueError("measurement export has invalid framing or metadata")
-    manifest = json.loads(archive.read("manifest.json"))
-    if (
-        manifest.get("format") != "localmotion.operator_preparation-export"
-        or type(manifest.get("version")) is not int
-        or manifest["version"] != 1
-    ):
-        raise ValueError("unsupported measurement export")
+    manifest = files.manifest
     original = ResolvedTraining.from_dict(manifest["configuration"])
     descriptions, captures = manifest["files"], manifest["captures"]
     if not isinstance(descriptions, dict) or not isinstance(captures, dict):
         raise ValueError("measurement export requires file/capture inventories")
-    if set(by_name) != {"manifest.json", *descriptions}:
-        raise ValueError("measurement export files differ from its manifest")
     for key in captures:
         if not isinstance(key, str) or re.fullmatch(r"[0-9a-f]{64}", key) is None:
             raise ValueError("measurement export has an invalid capture identity")
@@ -170,15 +148,7 @@ def _select(
                 continue
             if path != f"{stage}/{key}.lm" or path not in descriptions:
                 raise ValueError("measurement file is outside its declared capture")
-            description, entry = descriptions[path], by_name[path]
-            if (
-                entry.is_dir()
-                or type(description.get("size_bytes")) is not int
-                or description["size_bytes"] != entry.file_size
-                or re.fullmatch(r"[0-9a-f]{64}", description.get("sha256", "")) is None
-            ):
-                raise ValueError("measurement file differs from its manifest")
-            selected[path] = description
+            selected[path] = descriptions[path]
     if not selected:
         raise ValueError("measurement export has no completed compatible files")
     return selected, calibration

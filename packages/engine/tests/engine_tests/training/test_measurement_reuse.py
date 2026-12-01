@@ -10,6 +10,7 @@ import pytest
 
 from engine_tests.training.test_measurement_export import measured as measured
 from engine_tests.training.test_setup_resolution import installed
+from localmotion.artifacts.collection import MEASUREMENT_FORMAT, PhaseCollection
 from localmotion.training.preparation.artifacts.measurement_export import (
     export_measurements,
 )
@@ -40,7 +41,7 @@ def reference(body):
 
 
 @pytest.fixture
-def exported(measured, tmp_path):
+def exported(measured, tmp_path):  # noqa: F811 - shared pytest fixture
     root, inv = measured
     path = export_measurements(
         root,
@@ -91,8 +92,10 @@ def test_budget_changes_reuse_all_measured_cases_with_original_bytes(
     assert receipt["calibration_reused"] and receipt["source"] == ref.to_dict()
     assert len(receipt["files"]) == 4 * len(inv.templates)
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        logical = PhaseCollection(archive, kind=MEASUREMENT_FORMAT, max_files=128)
         for name in receipt["files"]:
-            assert (root / name).read_bytes() == archive.read(name)
+            with logical.open(name) as member:
+                assert (root / name).read_bytes() == member.read()
     require_staged_reuse(root, inv.layouts.setup.config)
     _, _, restored = job.load_job(root)
     assert restored.templates.keys() == inv.templates.keys()
@@ -101,7 +104,9 @@ def test_budget_changes_reuse_all_measured_cases_with_original_bytes(
         root, tmp_path / "reexport.zip", max_disk_bytes=8 << 20, max_files=128
     )
     with zipfile.ZipFile(tmp_path / "reexport.zip") as archive:
-        assert json.loads(archive.read(REUSE_NAME)) == receipt
+        logical = PhaseCollection(archive, kind=MEASUREMENT_FORMAT, max_files=128)
+        with logical.open(REUSE_NAME) as member:
+            assert json.load(member) == receipt
 
 
 @pytest.mark.parametrize("change", ["profiling", "headroom", "placement", "subset"])

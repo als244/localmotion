@@ -84,7 +84,8 @@ class PreparationHandle:
         """Get the stored ZIP archive of the measured cases, for offline planning.
 
         The archive holds each case's phase archives and a ``manifest.json``
-        naming every file, its checksum and the resolved settings.
+        naming every file, its checksum and the resolved settings. Save
+        the returned handle with ``.download("profile.lm").result()``.
 
         Returns
         -------

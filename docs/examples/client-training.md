@@ -46,7 +46,7 @@ With the service running and `LOCALMOTION_TOKEN` set, run the demo locally (`--u
 python -m examples.demos.inkling2_mini_lora --url http://127.0.0.1:8000
 ```
 
-Pass `--checkpoint /absolute/server/path/to/Inkling-2-Mini` to load weights already on the server. The demo trains rank-32 LoRA within 30 GiB device / 160 GiB spill across 8K, 16K, and 32K microbatch candidates and downloads `plan.html` and `runtime.html`. See [inkling2_mini_lora.py](../../examples/demos/inkling2_mini_lora.py).
+Pass `--checkpoint /absolute/server/path/to/Inkling-2-Mini` to load weights already on the server. The demo trains rank-32 LoRA within 30 GiB device / 160 GiB spill across 8K, 16K, and 32K microbatch candidates and downloads `plans.html` and `traces/runtime.html`. See [inkling2_mini_lora.py](../../examples/demos/inkling2_mini_lora.py).
 
 ## Prepare FineWeb-Edu for Qwen3.5
 
@@ -124,6 +124,8 @@ training = service.create_training_client(
 See [qwen3_30b_dp8.py](../../examples/demos/qwen3_30b_dp8.py) for the complete runnable script and [objective settings](../python/catalog.md#objectives) for MoE load-balancing behavior.
 
 ### Run Qwen DP8 in separate allocations
+
+The phase files are `build.lm`, `profile.lm`, `plans.lm` and the optional `plans.html` report.
 
 Use one accelerator for the build and eight matching accelerators for each of
 profiling and execution. The build GPU may be a different model with the same

@@ -34,11 +34,11 @@ from localmotion import (  # noqa: E402
 from localmotion.planning.memory_search import SearchOptions  # noqa: E402
 
 root = Path(sys.argv[1])
-with zipfile.ZipFile(root / "measurements.zip") as archive:
+with zipfile.ZipFile(root / "profile.lm") as archive:
     manifest = json.loads(archive.read("manifest.json"))
     for name, expected in manifest["files"].items():
         assert not Path(name).is_absolute() and ".." not in Path(name).parts
-        body = archive.read(name)
+        body = b"".join(archive.read(f"parts/{key}") for key in manifest["parts"][name])
         assert hashlib.sha256(body).hexdigest() == expected["sha256"]
         assert len(body) == expected["size_bytes"]
         target = root / "original" / name

@@ -25,6 +25,8 @@ def arguments(
         parser.add_argument(
             "--build-only",
             type=Path,
+            nargs="?",
+            const=Path("build.lm"),
             metavar="PATH",
             help="build all ranks on one GPU and save to a new .lm file or directory",
         )
@@ -54,11 +56,11 @@ def arguments(
             "--prepared",
             type=Path,
             required=True,
-            help="directory with plans.lm and training-config.json",
+            help="directory containing the saved plans.lm",
         )
     options = parser.parse_args()
     if options.steps < 1:
         parser.error("--steps must be positive")
     if not prebuild or options.build_only is None:
-        options.output.mkdir(parents=True, exist_ok=True)
+        (options.output / "traces").mkdir(parents=True, exist_ok=True)
     return options

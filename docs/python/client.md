@@ -70,19 +70,22 @@ Download the offline HTML report before submitting your first batch:
 
 ```python
 report = training.plans.report().result()
-report.download("plan.html").result()
+report.download("plans.html").result()
 ```
 
-Open `plan.html` in a browser to inspect all prepared variants, estimated step times, compute/transfer lanes, chosen recomputation alternatives (**Tasks** view), and GPU/spill memory over time.
+Open `plans.html` in a browser to inspect all prepared variants, estimated step times, compute/transfer lanes, chosen recomputation alternatives (**Tasks** view), and GPU/spill memory over time.
 
 To compare a real step against its predicted Plan, pass `runtime_trace=True` on a single step (adds tracing overhead only to that step):
 
 ```python
+from pathlib import Path
+
 result = training.step(batch, optim={"lr": 0.0003}, runtime_trace=True).result()
-result.traces[0].download_report("runtime.html").result()
+Path("traces").mkdir(exist_ok=True)
+result.traces[0].download_report("traces/runtime.html").result()
 ```
 
-`runtime.html` works offline, shows measured compute and transfer timings alongside the prediction, and reconstructs memory occupancy on the traced clock (with interpolated timestamps labeled). Distributed runs return one trace per worker. See the [Plan report guide](advanced/plan-report.md) for details.
+`traces/runtime.html` works offline, shows measured compute and transfer timings alongside the prediction, and reconstructs memory occupancy on the traced clock (with interpolated timestamps labeled). Distributed runs return one trace per worker. See the [Plan report guide](advanced/plan-report.md) for details.
 
 ## Runtime operations
 

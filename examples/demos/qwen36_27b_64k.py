@@ -66,7 +66,7 @@ creation = service.create_training_client(
 training = creation.result()
 
 # These artifacts are available before the first update.
-training.plans.report().result().download(options.output / "plan.html").result()
+training.plans.report().result().download(options.output / "plans.html").result()
 training.plans.download(options.output / "plans.lm").result()
 (options.output / "training-config.json").write_text(
     json.dumps(training.get_config().to_dict(), indent=2) + "\n"
@@ -96,7 +96,7 @@ for step in range(options.steps):
         results.append(pending.result())
     pending = following
 results.append(pending.result())
-results[-1].traces[0].download_report(options.output / "runtime.html").result()
+results[-1].traces[0].download_report(options.output / "traces/runtime.html").result()
 (options.output / "results.json").write_text(
     json.dumps([result.record.to_dict() for result in results], indent=2) + "\n"
 )

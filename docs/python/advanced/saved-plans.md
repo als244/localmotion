@@ -12,7 +12,7 @@ an existing preview's resolved configuration:
 
 ```python
 plans = service.plan_training(config=preview.config, progress=True).result()
-plans.report().result().download("plan.html").result()
+plans.report().result().download("plans.html").result()
 plans.download("plans.lm").result()
 
 training = service.create_training_client(plans=plans, progress=True).result()
@@ -35,12 +35,16 @@ After `create_training_client(...).result()`, even before the first step:
 
 ```python
 training.plans.download("plans.lm").result()
-training.plans.report().result().download("plan.html").result()
+training.plans.report().result().download("plans.html").result()
 training.close().result()
 service.close()
 ```
 
-`plans.lm` is self-contained (it embeds the resolved configuration alongside the captured programs and schedules). `plan.html` is an independent, offline inspection page. Plans do not contain your dataset or initialized weights.
+`plans.lm` embeds the resolved configuration, selected schedules and captured
+Programs. Identical executable payloads share one entry by SHA-256 and
+identical metadata values share a table entry. `plans.html` is the independent
+offline inspection page. Execution obtains the dataset from the training client
+and the initial weights from the selected initializer or checkpoint.
 
 ## Start on one GPU
 
@@ -54,6 +58,8 @@ CUDA_VISIBLE_DEVICES=3 python serve.py
 The service uses physical GPU 3 as its one visible device. From the laptop:
 
 ```python
+from pathlib import Path
+
 from localmotion_client import SSH, Execution, ServiceClient
 
 service = ServiceClient(ssh=SSH("target-host", 8000))
@@ -67,7 +73,8 @@ training = service.create_training_client(plans=plans).result()
 # ).result()
 
 result = training.step(batch, optim={"lr": 0.0001}, runtime_trace=True).result()
-result.traces[0].download_report("runtime.html").result()
+Path("traces").mkdir(exist_ok=True)
+result.traces[0].download_report("traces/runtime.html").result()
 training.close().result()
 service.close()
 ```

@@ -36,9 +36,14 @@ prepared = service.prepare_training(
     )),
     progress=True,
 ).result()
-prepared.export().result().download("measurements.zip").result()
+prepared.export().result().download("profile.lm").result()
 service.close()
 ```
+
+`profile.lm` includes every measured candidate's Programs, task profiles,
+memory calibration and communication costs. Executable data shared by ranks
+or phases is stored once. The same loader accepts earlier measurement ZIP
+exports under their existing filenames.
 
 ## Explore on your laptop
 
@@ -55,7 +60,7 @@ Then run:
 ```python
 from localmotion import PlanningInputs
 
-inputs = PlanningInputs.load("measurements.zip")
+inputs = PlanningInputs.load("profile.lm")
 sweep = inputs.sweep(device_gib=[12, 16, 24], transfer_scale=[0.5, 1, 2])
 sweep.write_report("sweep.html")
 ```

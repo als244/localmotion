@@ -17,6 +17,10 @@ Builders
 
 .. autofunction:: localmotion.prebuild_training
 
+Pass the resulting ``build.lm`` to ``Server(prebuilt="build.lm")`` on the
+profiling allocation. The build file contains the manifest and every logical
+rank's Program.
+
 Program and artifact base
 -------------------------
 

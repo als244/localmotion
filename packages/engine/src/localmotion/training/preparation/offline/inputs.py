@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, BinaryIO, TypeVar, cast
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from localmotion.artifacts.archive import Artifact
+from localmotion.artifacts.collection import MEASUREMENT_FORMAT, PhaseCollection
 from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.artifacts.profiles import Profiles
 from localmotion.communication.info import CommunicationInfo
@@ -64,7 +63,7 @@ class PlanningInputs:
     failures: Mapping[str, PreparationFailure] = field(default_factory=dict)
 
     @classmethod
-    def load(cls, path: str | Path) -> PlanningInputs:
+    def load(cls, path: str | Path = "profile.lm") -> PlanningInputs:
         """Read an exported measurement archive.
 
         Each file in it is checked against the manifest's size and SHA-256
@@ -72,7 +71,7 @@ class PlanningInputs:
 
         Parameters
         ----------
-        path : str or pathlib.Path
+        path : str or pathlib.Path, default "profile.lm"
             The archive `PreparationHandle.export` gives.
 
         Returns
@@ -87,44 +86,18 @@ class PlanningInputs:
             differs from the manifest.
         """
         with zipfile.ZipFile(path) as archive:
-            entries = archive.infolist()
-            files = {row.filename: row for row in entries}
-            if (
-                len(files) != len(entries)
-                or len(files) > 16384
-                or "manifest.json" not in files
-                or files["manifest.json"].file_size > 16 << 20
-                or any(row.compress_type != zipfile.ZIP_STORED for row in entries)
-            ):
-                raise ValueError("invalid measurement export framing")
-            manifest = json.loads(archive.read("manifest.json"))
-            if (
-                manifest.get("format") != "localmotion.operator_preparation-export"
-                or type(manifest.get("version")) is not int
-                or manifest["version"] != 1
-                or set(files) != {"manifest.json", *manifest["files"]}
-            ):
-                raise ValueError("unsupported measurement export")
+            files = PhaseCollection(archive, kind=MEASUREMENT_FORMAT, max_files=16384)
+            manifest = files.manifest
 
             def load(key: str, stage: str, kind: type[T]) -> T:
                 name = manifest["captures"][key]["files"][stage]
-                expected = manifest["files"][name]
-                if (
-                    name != f"{stage}/{key}.lm"
-                    or expected["size_bytes"] != files[name].file_size
-                ):
+                if name != f"{stage}/{key}.lm":
                     raise ValueError("measurement file differs from its capture")
-                with archive.open(name) as stream:
-                    checksum = hashlib.sha256()
-                    while chunk := stream.read(64 << 10):
-                        checksum.update(chunk)
-                    if checksum.hexdigest() != expected["sha256"]:
-                        raise ValueError("measurement file failed its content checksum")
+                with files.open(name) as stream:
+                    files.verify(name, stream)
                     stream.seek(0)
                     return kind.load(
-                        cast(BinaryIO, stream),
-                        max_metadata_bytes=256 << 20,
-                        max_payload_bytes=8 << 30,
+                        stream, max_metadata_bytes=256 << 20, max_payload_bytes=8 << 30
                     )
 
             requests = {

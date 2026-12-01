@@ -91,7 +91,7 @@ plans = service.plan_training(
     resources=preview.resources,
     progress=True,
 ).result()
-plans.report().result().download("plan.html").result()
+plans.report().result().download("plans.html").result()
 
 training = service.create_training_client(
     config=preview.config,

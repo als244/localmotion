@@ -27,7 +27,7 @@ creation = service.create_training_client(plans=plans, progress=True)
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)
 )
 training = creation.result()
-training.plans.report().result().download(options.output / "plan.html").result()
+training.plans.report().result().download(options.output / "plans.html").result()
 
 table = CommandTable()
 batches = iter(data)
@@ -53,7 +53,7 @@ for step in range(options.steps):
         results.append(pending.result())
     pending = following
 results.append(pending.result())
-results[-1].traces[0].download_report(options.output / "runtime.html").result()
+results[-1].traces[0].download_report(options.output / "traces/runtime.html").result()
 (options.output / "results.json").write_text(
     json.dumps([result.record.to_dict() for result in results], indent=2) + "\n"
 )

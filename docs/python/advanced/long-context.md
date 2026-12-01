@@ -24,6 +24,8 @@ Run from the repository root on the client, replacing `training-host` with the
 server's SSH alias:
 
 ```python
+from pathlib import Path
+
 from examples.training.text_data import TokenBatches
 from localmotion_client import (
     SSH, BatchConfig, LoRA, Memory, Model, Objective, Optimizer,
@@ -53,7 +55,7 @@ training = service.create_training_client(
     progress=True,
 ).result()
 
-training.plans.report().result().download("plan.html").result()
+training.plans.report().result().download("plans.html").result()
 
 pending = None
 for step, batch in enumerate(data):
@@ -69,7 +71,8 @@ if pending is not None:
     result = pending.result()
     print(result.completed_updates, result.loss)
     if result.traces:
-        result.traces[0].download_report("runtime.html").result()
+        Path("traces").mkdir(exist_ok=True)
+        result.traces[0].download_report("traces/runtime.html").result()
 
 training.save_checkpoint(name="latest").result()
 training.close().result()
@@ -86,8 +89,8 @@ With this sequence bound, the default allows eight sequences per microbatch;
 `max_sequences_per_microbatch` in `build_candidates` for more packing headroom,
 and `validate_batch()` to check a batch against the prepared layouts.
 
-Open `plan.html` before training to inspect predicted time and GPU/spill memory.
-The last step's `runtime.html` shows measured execution alongside its prediction.
+Open `plans.html` before training to inspect predicted time and GPU/spill memory.
+The last step's `traces/runtime.html` shows measured execution alongside its prediction.
 The loop queues the next batch before waiting for the previous result. Memory
 settings are per-worker budgets; the machine also needs room for worker overhead
 and input staging. Gradients and Adam state use BF16 with stochastic rounding;

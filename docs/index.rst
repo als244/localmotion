@@ -40,7 +40,7 @@ Service client (``localmotion_client``)
    * - `~localmotion_client.Datum`, `~localmotion_client.text.text_batch`
      - Global training batches constructed on the client (NumPy only).
    * - `~localmotion_client.results.TrainingResult`
-     - Returned loss, metrics, timings, and optional traced runtime reports (``runtime.html``).
+     - Returned loss, metrics, timings, and optional traced runtime reports (``traces/runtime.html``).
 
 Direct engine (``localmotion``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

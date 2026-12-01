@@ -5,7 +5,7 @@
 ```python
 # No step has run yet.
 report = training.plans.report().result()
-report.download("plan.html").result()
+report.download("plans.html").result()
 ```
 
 The standalone HTML includes prepared build configurations, retained candidates

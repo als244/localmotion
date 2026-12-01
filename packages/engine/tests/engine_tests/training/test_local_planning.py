@@ -205,9 +205,12 @@ def test_executable_replan_preserves_measured_sources_across_revisions(
         model_source=replace(config.component_sources["model"], digest="c" * 64)
     )
     monkeypatch.setattr(executable, "load_registry", lambda _: registry)
-    bundle = TrainingBundle.load(
-        plan_training(archive, tmp_path / "plans.lm", workers=1)
-    )
+    monkeypatch.chdir(tmp_path)
+    archive.rename("profile.lm")
+    destination = plan_training(report="plans.html", workers=1)
+    assert destination == tmp_path / "plans.lm"
+    assert (tmp_path / "plans.html").is_file()
+    bundle = TrainingBundle.load(destination)
     assert bundle.config == config
     assert {key: source.digest for key, source in bundle.sources.items()} == {
         key: source.digest for key, source in inputs.sources.items()

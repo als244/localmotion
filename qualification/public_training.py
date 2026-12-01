@@ -213,7 +213,7 @@ def train(service, batch, data, output, steps, requested, lr, *, prepared=None):
         measured = service.prepare_training(
             config=preview.config, progress=True
         ).result(14400)
-        measured.export().result().download(output / "measurements.zip").result(600)
+        measured.export().result().download(output / "profile.lm").result(600)
         write_json(
             output / "measurement-reuse.json",
             {
@@ -236,8 +236,8 @@ def train(service, batch, data, output, steps, requested, lr, *, prepared=None):
         write_json(output / "training-config.json", training.get_config().to_dict())
         training.plans.download(output / "plans.lm").result(600)
         write_json(output / "plans.json", training.plans.reference.to_dict())
-        training.plans.report().result(300).download(output / "plan.html").result(300)
-        assert report_document(output / "plan.html")["views"]
+        training.plans.report().result(300).download(output / "plans.html").result(300)
+        assert report_document(output / "plans.html")["views"]
         receipt["plan_report_before_training"] = True
         validation = training.validate_batch(batch).result(300)
         assert validation.packing_checked and validation.estimated_seconds is not None

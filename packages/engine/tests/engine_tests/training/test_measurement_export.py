@@ -10,6 +10,7 @@ import pytest
 
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
+from localmotion.artifacts.collection import MEASUREMENT_FORMAT, PhaseCollection
 from localmotion.training.preparation.artifacts.measurement_export import (
     export_measurements,
 )
@@ -51,9 +52,19 @@ def test_export_retains_every_case_and_original_phase_file(measured, tmp_path):
         assert manifest["captures"].keys() == prepared.templates.keys()
         assert all(row["required"] for row in manifest["captures"].values())
         assert not manifest["rejected"]
-        assert set(archive.namelist()) == {"manifest.json", *manifest["files"]}
+        logical = PhaseCollection(archive, kind=MEASUREMENT_FORMAT, max_files=128)
+        assert manifest["version"] == 2
+        assert set(archive.namelist()) == {
+            "manifest.json",
+            *(
+                "parts/" + digest
+                for keys in manifest["parts"].values()
+                for digest in keys
+            ),
+        }
         for name, info in manifest["files"].items():
-            body = archive.read(name)
+            with logical.open(name) as member:
+                body = member.read()
             assert body == before[root / name]
             assert info == {
                 "size_bytes": len(body),

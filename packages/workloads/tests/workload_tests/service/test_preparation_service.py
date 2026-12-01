@@ -63,7 +63,7 @@ def test_public_measurement_exports_all_cases_to_cpu_planning(tmp_path, reuse):
     if reuse == "local":
         assert receipt["local_planning"]["framework_free"]
         assert receipt["native_saved_plan_resume"]
-    destination = tmp_path / "measurements.zip"
+    destination = tmp_path / "profile.lm"
     if host := os.environ.get("LOCALMOTION_DEMO_CLIENT_HOST"):
         copied = subprocess.run(
             ["scp", f"{host}:{receipt['archive']}", str(destination)],

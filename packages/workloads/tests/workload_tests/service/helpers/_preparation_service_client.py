@@ -176,14 +176,16 @@ def main():
         assert prepared.info.state == "prepared"
         assert prepared.info.plans is prepared.info.initial_history_id is None
         export = prepared.export().result(30)
-        path = export.download(root / "measurements.zip").result(60)
+        path = export.download(root / "profile.lm").result(60)
         with zipfile.ZipFile(path) as archive:
             manifest = json.loads(archive.read("manifest.json"))
             assert manifest["configuration"]["model"]["initialize"] is None
             assert manifest["captures"] and not manifest["rejected"]
             assert all(case["required"] for case in manifest["captures"].values())
             for name, expected in manifest["files"].items():
-                body = archive.read(name)
+                body = b"".join(
+                    archive.read(f"parts/{key}") for key in manifest["parts"][name]
+                )
                 assert expected == {
                     "size_bytes": len(body),
                     "sha256": hashlib.sha256(body).hexdigest(),

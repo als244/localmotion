@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from localmotion.artifacts._bounded_io import _BoundedWriter
-from localmotion.artifacts._values import encoded
+from localmotion.artifacts.collection import MEASUREMENT_FORMAT, write_collection
 from localmotion.training.preparation.artifacts.measurement_reuse import REUSE_NAME
 from localmotion.training.preparation.phases.artifacts import (
     admitted_inventory,
@@ -106,26 +106,22 @@ def export_measurements(
     for key in inventory.templates:
         if set(captures.get(key, {})) != set(_STAGES[:-1]):
             raise ValueError("preparation export is missing a required measured case")
-    manifest = encoded(
-        {
-            "format": "localmotion.operator_preparation-export",
-            "version": 1,
-            "context": {} if context is None else dict(context),
-            "configuration": original.layouts.setup.config.to_dict(),
-            "planning": planning_requests(inventory),
-            "files": descriptions,
-            "captures": {
-                key: {
-                    "required": key in inventory.templates,
-                    "files": captures.get(key, {}),
-                }
-                for key in original.templates
-            },
-            "rejected": [asdict(row) for row in rejected],
-        }
-    )
-    if len(manifest) > 16 << 20:
-        raise ValueError("preparation export manifest exceeds its metadata bound")
+    manifest = {
+        "format": MEASUREMENT_FORMAT,
+        "version": 2,
+        "context": {} if context is None else dict(context),
+        "configuration": original.layouts.setup.config.to_dict(),
+        "planning": planning_requests(inventory),
+        "files": descriptions,
+        "captures": {
+            key: {
+                "required": key in inventory.templates,
+                "files": captures.get(key, {}),
+            }
+            for key in original.templates
+        },
+        "rejected": [asdict(row) for row in rejected],
+    }
     # Exclusive creation preserves unrelated paths. Publication occurs only after
     # ZIP finalization; a failed export removes only its own incomplete file.
     with destination.open("xb") as stream:
@@ -134,25 +130,7 @@ def export_measurements(
                 _BoundedWriter(stream, max_disk_bytes - used) as output,
                 zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive,
             ):
-                archive.writestr(zipfile.ZipInfo("manifest.json"), manifest)
-                for path in files:
-                    name = path.relative_to(root).as_posix()
-                    digest, count = hashlib.sha256(), 0
-                    with (
-                        path.open("rb") as source,
-                        archive.open(
-                            zipfile.ZipInfo(name), "w", force_zip64=True
-                        ) as target,
-                    ):
-                        while chunk := source.read(_COPY_BYTES):
-                            target.write(chunk)
-                            digest.update(chunk)
-                            count += len(chunk)
-                    if descriptions[name] != {
-                        "size_bytes": count,
-                        "sha256": digest.hexdigest(),
-                    }:
-                        raise ValueError("preparation files changed during export")
+                write_collection(archive, root, descriptions.keys(), manifest)
             stream.flush()
             os.fsync(stream.fileno())
         except BaseException:

@@ -394,7 +394,7 @@ class LocalCreation:
             self._active()
             exported = export_measurements(
                 job_root,
-                root / "measurements.zip",
+                root / "profile.lm",
                 max_disk_bytes=limits.preparation_disk_bytes,
                 max_files=limits.max_preparation_files,
                 context=context,

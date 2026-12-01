@@ -26,14 +26,14 @@ python -m examples.demos.qwen35_35b_lora --host training-host
 Common flags: `--steps` (default 4), `--data`, `--output`, `--port`, and `--repeat-first-batch` (for a quick learning sanity check). Long-context chunking is covered in the [long-context guide](../../docs/python/advanced/long-context.md).
 
 Each demo writes to its output directory:
-- `plan.html` — predicted timeline and memory breakdown (offline).
-- `runtime.html` — traced final step vs. prediction (offline).
+- `plans.html` — predicted timeline and memory breakdown (offline).
+- `traces/runtime.html` — traced final step vs. prediction (offline).
 - `plans.lm` and `training-config.json` — reusable prepared Plans and setup.
 - `results.json` and `run.json` — command records and session/run IDs for reattaching.
 
 ## Multi-node & heterogeneous training
 
-[inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) trains Inkling-2-Mini LoRA across two machines with different GPUs (for example, an RTX 5090 + RTX 3090), using replicated data parallelism (`Parallelism.dp(num_replicas=2, weights="replicated", ...)` so frozen base weights stream locally over PCIe and each worker chooses its own activation schedule), per-worker `Memory` budgets, and a 3:1 `input_share` split (`96K` + `32K` = `128K` tokens/step), downloading per-worker `runtime-rank0.html` and `runtime-rank1.html` traces alongside `plan.html`:
+[inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) trains Inkling-2-Mini LoRA across two machines with different GPUs (for example, an RTX 5090 + RTX 3090), using replicated data parallelism (`Parallelism.dp(num_replicas=2, weights="replicated", ...)` so frozen base weights stream locally over PCIe and each worker chooses its own activation schedule), per-worker `Memory` budgets, and a 3:1 `input_share` split (`96K` + `32K` = `128K` tokens/step), downloading per-worker `traces/runtime.html` and `traces/runtime-rank1.html` plus the `plans.html` report:
 
 1. Start the coordinating service with `Server(..., allocation=Allocation.controller(), ...)` and TLS + per-node tokens.
 2. Start one `NodeDaemon(...)` on each compute node with its `worker_address` (and `NCCL_SOCKET_IFNAME` / `GLOO_SOCKET_IFNAME` if using a dedicated link). See [multi-node deployment](../../docs/python/advanced/deployment.md#multi-node-deployment-with-node-daemons).
@@ -60,7 +60,7 @@ python -m examples.demos.saved_plan \
 With exported server measurements (see [offline planning](../../docs/python/advanced/offline-sweeps.md)) and the [CPU-only planner](../../docs/install.md#cpu-only-offline-planner-no-gpu), compare budgets and transfer speeds on a laptop:
 
 ```bash
-python -m examples.demos.offline_sweep measurements.zip
+python -m examples.demos.offline_sweep profile.lm
 ```
 
 [offline_sweep.py](offline_sweep.py) evaluates three execution budgets × three transfer-rate assumptions and writes an offline HTML index linking every feasible timeline and memory report.

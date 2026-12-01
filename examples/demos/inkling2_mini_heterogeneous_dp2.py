@@ -120,7 +120,7 @@ def main():
         training = creation.result()
         try:
             training.plans.report().result().download(
-                options.output / "plan.html"
+                options.output / "plans.html"
             ).result()
             training.plans.download(options.output / "plans.lm").result()
             (options.output / "training-config.json").write_text(
@@ -145,9 +145,8 @@ def main():
                 pending = following
             results.append(pending.result())
             for rank, trace in enumerate(results[-1].traces):
-                trace.download_report(
-                    options.output / f"runtime-rank{rank}.html"
-                ).result()
+                name = "runtime.html" if rank == 0 else f"runtime-rank{rank}.html"
+                trace.download_report(options.output / "traces" / name).result()
             (options.output / "results.json").write_text(
                 json.dumps([r.record.to_dict() for r in results], indent=2) + "\n"
             )

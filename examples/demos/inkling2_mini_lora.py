@@ -71,7 +71,7 @@ def main():
         training = creation.result()
         try:
             training.plans.report().result().download(
-                options.output / "plan.html"
+                options.output / "plans.html"
             ).result()
             training.plans.download(options.output / "plans.lm").result()
             (options.output / "training-config.json").write_text(
@@ -96,7 +96,7 @@ def main():
                 pending = following
             results.append(pending.result())
             results[-1].traces[0].download_report(
-                options.output / "runtime.html"
+                options.output / "traces/runtime.html"
             ).result()
             (options.output / "results.json").write_text(
                 json.dumps([r.record.to_dict() for r in results], indent=2) + "\n"

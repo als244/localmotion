@@ -9,6 +9,34 @@ are available from `localmotion`; `Executor` runs the selected Plan. The
 [extension guide](advanced/writing-extensions.md) shows how to define
 models, objectives and optimizers.
 
+## Training across allocations
+
+The training APIs pass three self-contained files between machines. All ranks
+and candidates for a phase travel together.
+
+| Phase | Input | Output | Where it runs |
+| --- | --- | --- | --- |
+| Build with `prebuild_training("build.lm", **settings)` | Training settings | `build.lm` with unfinalized rank Programs | A build device with the target compute capability and toolchain |
+| Profile with `Server(service_root="service", prebuilt="build.lm")` and `client.prepare_training(**settings)` | `build.lm` and matching settings | Download the preparation export as `profile.lm` | The full training GPU topology |
+| Plan with `plan_training("profile.lm", "plans.lm", report="plans.html")` | `profile.lm` | `plans.lm` and the optional `plans.html` schedule report | CPU |
+| Execute with `client.create_training_client(plans=uploaded)` | Upload `plans.lm` and supply training batches | Step records and any requested traces | Matching training GPUs |
+
+`build.lm` and `profile.lm` are ZIP containers. Each stores identical parts once
+and records how to recover each original rank file and verify its SHA-256.
+`profile.lm` carries the finalized Programs, task profiles, memory calibration,
+collective measurements and candidate descriptions. This lets a CPU planner
+evaluate the measured candidates on another machine. `plans.lm` retains the
+selected Plans and their executables, with shared metadata and one copy of
+each distinct binary payload.
+
+The builder defaults to `build.lm`. The CPU planner defaults to `profile.lm`
+as input and `plans.lm` as output. Pass `report="plans.html"` to write the
+HTML report and `workers=` to set the CPU search parallelism. Client downloads
+take an explicit path. For a complete example, see
+[Qwen DP8 in separate allocations](../examples/client-training.md#run-qwen-dp8-in-separate-allocations).
+
+## Working with individual Programs
+
 | Phase | Public API | Result | Needs GPU? |
 | --- | --- | --- | --- |
 | Build | `build_step` (or `build_forward` / `build_forward_backward`) | `Program`: captured calls and finalized task code | Yes |
