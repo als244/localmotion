@@ -12,9 +12,8 @@ import torch
 from localmotion.artifacts._values import nonnegative_int, plain
 from localmotion.artifacts.device import require_compiled_device
 from localmotion.artifacts.profiles import Profiles, TaskProfile
-from localmotion.artifacts.program import Program
+from localmotion.artifacts.program import Program, require_finalized
 from localmotion.artifacts.tasks import stage_jobs
-from localmotion.build.finalize import require_finalized
 from localmotion.diagnostics.progress import event, phase
 from localmotion.operator_preparation.lifecycle import LoadedPreparations
 from localmotion.pytorch.accelerator import resolve_device

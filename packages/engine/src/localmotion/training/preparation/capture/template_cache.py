@@ -22,10 +22,9 @@ from torch._inductor import config as inductor_config
 
 from localmotion.artifacts._values import plain
 from localmotion.artifacts.device import require_compiled_device
-from localmotion.artifacts.program import Program
+from localmotion.artifacts.program import Program, is_finalized
 from localmotion.build.compilation.api import _BUILD_VERSION
 from localmotion.build.compilation.cache import build_cache_dir
-from localmotion.build.finalize import is_finalized
 from localmotion.pytorch.accelerator import resolve_device
 from localmotion.pytorch.numerics import (
     capture_numerical_settings,

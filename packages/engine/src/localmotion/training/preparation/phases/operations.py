@@ -13,7 +13,7 @@ from pathlib import Path
 from threading import Event, Lock
 
 from localmotion.artifacts.profiled_program import ProfiledProgram
-from localmotion.artifacts.program import Program
+from localmotion.artifacts.program import Program, is_finalized
 from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import event, logged_phase, phase
 from localmotion.orchestration.launch.workers import Workers, workers
@@ -170,7 +170,6 @@ def build(directory: str | Path) -> None:
     import torch
     from torch._inductor import config as inductor
 
-    from localmotion.build.finalize import is_finalized
     from localmotion.build.optimizer import reuse_optimizer_captures
     from localmotion.training.preparation.capture.build import build_template
 
@@ -324,7 +323,6 @@ def _share_finalized_program(
 @logged_phase("Profile")
 def profile(directory: str | Path) -> None:
     from localmotion import TaskProfileCache
-    from localmotion.build.finalize import is_finalized
     from localmotion.training.preparation.phases.profile import (
         finalize_template_program,
         profile_template,

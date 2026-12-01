@@ -18,7 +18,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from localmotion.artifacts.program import Program
+from localmotion.artifacts.program import Program, is_finalized
 from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.launch.host_arena import HostPartition
 from localmotion.orchestration.launch.log_files import LogFiles
@@ -98,8 +98,6 @@ class OrderedCommander:
 
 def _reuse_compiled_across_nodes(job_root: Path) -> None:
     """Adopt canonical representative compiled tasks across nodes on CPU (D7)."""
-    from localmotion.build.finalize import is_finalized
-
     root, _, inventory = load_job(job_root)
     groups = capture_groups(inventory)
     for peers in groups:

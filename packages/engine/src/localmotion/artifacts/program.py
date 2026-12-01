@@ -321,3 +321,17 @@ class Program(Artifact):
         except KeyError as error:
             raise ValueError("program operator binary payload is missing") from error
         return cls(**data)
+
+
+def is_finalized(program: Program) -> bool:
+    """Return whether ``program`` has completed GPU kernel finalization."""
+    return not program.bindings.get("unfinalized", False)
+
+
+def require_finalized(program: Program) -> None:
+    """Reject unfinalized Programs before profiling or execution."""
+    if not is_finalized(program):
+        raise ValueError(
+            "Program has unfinalized tasks and must be finalized before "
+            "profiling or execution"
+        )

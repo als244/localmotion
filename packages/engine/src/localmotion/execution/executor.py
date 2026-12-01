@@ -9,9 +9,9 @@ from typing import Any, Self
 import torch
 
 from localmotion.artifacts.plan import Plan
+from localmotion.artifacts.program import require_finalized
 from localmotion.artifacts.state_inventory import program_state
 from localmotion.artifacts.tensors import export_selection
-from localmotion.build.finalize import require_finalized
 from localmotion.communication.binding.ranks import RankAssignment
 from localmotion.memory import SpillPool
 from localmotion.parallelism import GroupRef
