@@ -120,6 +120,7 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
             assert lora.rank == 16 and lora.gradient_dtype == getattr(torch, grad_dtype)
             current.append(experts._handle)
         handles[size] = set(current)
+        assert len(handles[size]) == 1
         assert all(
             "lora_" in name for name, p in model.named_parameters() if p.requires_grad
         )

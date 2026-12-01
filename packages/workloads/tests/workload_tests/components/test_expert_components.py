@@ -127,9 +127,7 @@ def test_exact_shapes_have_distinct_resources_and_operations_reuse_them(family):
         uses[size] = uses.get(size, 0) + 1
         assert name == f"experts.tokens-{size}"
     assert set(resources) == {8, 16} and all(count > 1 for count in uses.values())
-    assert set(resources[8].options["layers"]).isdisjoint(
-        resources[16].options["layers"]
-    )
+    assert resources[8].options["runtime"] != resources[16].options["runtime"]
     assert not any("fp8" in name for name in build.allocation_invariants)
 
 
@@ -182,7 +180,12 @@ def test_model_construction_keeps_state_names_and_uses_matching_resource(
             options = build.config["expert_options"]
             size = options["config"]["tokens_per_rank"]
             handles[size] = tuple(block.moe.experts._handle for block in model.blocks)
-            assert handles[size] == tuple(resource_handle(n) for n in options["layers"])
+            assert handles[size] == (resource_handle(options["runtime"]),) * len(
+                model.blocks
+            )
+            assert len({id(b.moe.experts.gate_up_weight) for b in model.blocks}) == len(
+                model.blocks
+            )
             for block in model.blocks:
                 assert block.moe.experts.config.tokens_per_rank == size
                 assert block.moe.experts.gate_up_weight.shape == (2, 256, 128)

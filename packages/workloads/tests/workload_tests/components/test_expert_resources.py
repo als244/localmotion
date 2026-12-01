@@ -82,13 +82,17 @@ def test_description_and_runtime_factory_preserve_provider_defaults_and_groups(
     actual = calls[0]
     assert actual["name"] == "experts" and actual["device"] == "cuda:1"
     assert actual["groups"] == {"exchange": group}
-    assert [r["name"] for r in actual["options"]["layers"]] == [
-        "blocks.0.moe.experts",
-        "blocks.1.moe.experts",
-    ]
+    assert [r["name"] for r in actual["options"]["layers"]] == ["experts.tokens-64"]
     assert all(
         _configuration(row["config"]) == expected for row in actual["options"]["layers"]
     )
+
+    legacy = {"config": resource.options["config"], "layers": ["layer.1", "layer.2"]}
+    resources.initialize(
+        name="experts", device="cuda:1", groups={"exchange": group}, options=legacy
+    )
+    assert list(resources.layer_names(legacy)) == legacy["layers"]
+    assert [row["name"] for row in calls[-1]["options"]["layers"]] == legacy["layers"]
 
 
 def test_description_needs_no_framework_provider_or_recipe_imports():

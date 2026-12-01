@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from copy import deepcopy
@@ -36,6 +37,27 @@ from workload_tests.service.oracles._expert_oracle import (
 @pytest.fixture(scope="module", params=["bfloat16", "float32"])
 def reference(request):
     return options(grad_dtype=request.param)
+
+
+@pytest.mark.cuda
+def test_two_layers_share_one_expert_runtime_with_independent_gradients():
+    if torch.cuda.device_count() < 2 or any(
+        torch.cuda.get_device_capability(rank) != (9, 0) for rank in range(2)
+    ):
+        pytest.skip("requires two H100s")
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "torch.distributed.run",
+            "--standalone",
+            "--nproc-per-node=2",
+            str(Path(__file__).parent / "helpers/_shared_expert_runtime.py"),
+        ],
+        env={**os.environ, "OMP_NUM_THREADS": "1"},
+        check=True,
+        timeout=450,
+    )
 
 
 def test_oracle_has_distinct_shards_fp32_masters_and_geometry_specific_updates(

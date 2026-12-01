@@ -63,9 +63,7 @@ def describe(config, family, parallelism, tokens, *, grad_dtype):
         "localmotion_workloads.models.shared.expert_parallel.resources:initialize",
         {
             "config": settings,
-            "layers": [
-                f"blocks.{index}.moe.experts" for index in range(config.n_layers)
-            ],
+            "runtime": f"experts.tokens-{tokens}",
         },
         {"exchange": parallelism.group("all_ranks")},
     )
@@ -151,13 +149,10 @@ def build(config, architecture, family, context):
     resource = describe(
         architecture, family, context.parallelism, tokens, grad_dtype=config.grad_dtype
     )
-    name = f"experts.tokens-{tokens}"
     options = plain(resource.options)
-    options["layers"] = [f"{name}.{layer}" for layer in options["layers"]]
-    resource = replace(resource, options=options)
     return ModelBuild(
         {**asdict(config), "expert_options": options},
-        resources={name: resource},
+        resources={options["runtime"]: resource},
         grad_dtype=config.grad_dtype,
         # No Sonic preparation is attached to Quack EP. Its resource owns fixed
         # GEMM choices; the exact BF16 calls have separate allocation contracts.

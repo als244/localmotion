@@ -72,10 +72,7 @@ def describe(config, parallelism, tokens):
                 "alpha": config.lora["alpha"],
                 "gradient_dtype": config.grad_dtype,
             },
-            "layers": [
-                f"{name}.layers.{layer}.mlp.experts"
-                for layer in layers(config.architecture)
-            ],
+            "runtime": name,
         },
         {"exchange": parallelism.group("all_ranks")},
     )

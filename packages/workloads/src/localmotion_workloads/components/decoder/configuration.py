@@ -114,7 +114,7 @@ def create(config):
             model_class,
             config.catalog.Config(**config.architecture),
             resources.configuration(config.expert_options["config"]),
-            config.expert_options["layers"],
+            resources.layer_names(config.expert_options),
         )
     previous = torch.get_default_dtype()
     try:

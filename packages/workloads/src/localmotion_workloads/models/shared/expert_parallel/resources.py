@@ -1,4 +1,6 @@
-"""Declare Quack layers and their shared buffer without opening a communicator."""
+"""Bind independent expert modules to the runtime for their exchange geometry."""
+
+from itertools import repeat
 
 import torch
 
@@ -29,10 +31,21 @@ def initialize(*, name, device, groups, options):
         from mlops.expert_parallel.lora import signature as lora_signature
 
         signature = lora_signature(signature, lora_configuration(options["lora"]))
-    layers = [{"name": layer, "config": signature} for layer in options["layers"]]
+    names = (options["runtime"],) if "runtime" in options else options["layers"]
+    layers = [{"name": layer, "config": signature} for layer in names]
     return initialize_provider(
         name=name, device=device, groups=groups, options={"layers": layers}
     )
+
+
+def layer_names(options):
+    """Each call supplies its weights and saved activations to this runtime.
+
+    Older Programs address separately registered per-layer runtimes.
+    """
+    if "runtime" in options:
+        return repeat(options["runtime"])
+    return iter(options["layers"])
 
 
 def lora_configuration(values):
@@ -49,7 +62,7 @@ def lora_factory(options):
     """Deferred expert-only provider; routing and shared experts stay in the model."""
     from mlops.expert_parallel import QuackMoELoRA
 
-    names = iter(options["layers"])
+    names = layer_names(options)
     config = configuration(options["config"])
     lora = lora_configuration(options["lora"])
 
@@ -72,8 +85,8 @@ def model(entry, config, options, precision):
     return construct(
         entry.model_class("mlops"),
         config,
-        options,
-        [f"blocks.{index}.moe.experts" for index in range(config.n_layers)],
+        configuration(options["config"]),
+        layer_names(options),
     )
 
 
