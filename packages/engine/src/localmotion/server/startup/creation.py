@@ -58,7 +58,11 @@ from localmotion.training.preparation.phases.job import (
 )
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion.training.preparation.planning.selection import require_host_memory
-from localmotion.training.preparation.setup import ResolvedSetup, resolve_training
+from localmotion.training.preparation.setup import (
+    ResolvedSetup,
+    resolve_plan_setup,
+    resolve_training,
+)
 from localmotion.training.session.checkpoint import ResolvedCheckpoint
 from localmotion.training.worker.resources import startup_metadata_bytes
 from localmotion_client.buffers import BufferLease
@@ -186,7 +190,12 @@ class LocalCreation:
             )
             with phase("Resolve installed training components"):
                 registry = load_registry(factory.packages)
-                setup = resolve_training(registry, config=creation.config)
+                setup = (
+                    resolve_plan_setup(registry, creation.config)
+                    if creation.plans is not None
+                    and creation.plans.media_type != LOCAL_PLANS_MEDIA_TYPE
+                    else resolve_training(registry, config=creation.config)
+                )
             checkpoint, weights_source, weights = resolve_initialization(
                 self._artifacts, self.identity.session_id, creation, setup
             )

@@ -122,7 +122,11 @@ def configured(
             ]
         ),
     )
-    payload = b"CPU sentinel bundle; GPU fixture uses actual compiled Plans"
+    # Clients can read the saved configuration before the sentinel workers
+    # start. The worker and schedule fixtures below supply the execution side.
+    archive = tmp_path / "fixture-plans.lm"
+    module.TrainingBundle(config, {}, {}, {}).save(archive)
+    payload = archive.read_bytes()
     reference = ArtifactRef(
         "saved-plans", hashlib.sha256(payload).hexdigest(), len(payload)
     )

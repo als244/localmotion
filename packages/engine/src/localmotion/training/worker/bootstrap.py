@@ -15,7 +15,7 @@ from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.validation import bind_bundle
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
-from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.setup import resolve_plan_setup
 from localmotion_client.protocol.codec import ProtocolError
 
 from .channel import read_message
@@ -46,7 +46,7 @@ def serve(
     # identities and bindings, without re-deriving IR or simulating every schedule.
     with phase("Bind installed sources and worker configuration"):
         inventory = capture_inventory(
-            prepare_layouts(resolve_training(registry, config=bundle.config))
+            prepare_layouts(resolve_plan_setup(registry, bundle.config))
         )
         prepared = PreparedWorker.resolve(
             bind_bundle(bundle, inventory),

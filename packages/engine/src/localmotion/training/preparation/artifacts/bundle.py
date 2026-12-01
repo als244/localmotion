@@ -23,7 +23,7 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.identity import without_initialization
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion.training.preparation.planning.sharing import plan_sources
-from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.setup import resolve_plan_setup
 from localmotion_client._records import integer
 from localmotion_client.protocol.training import ResolvedTraining
 
@@ -33,7 +33,7 @@ class TrainingBundle(Artifact):
     """An inspectable archive; ``recheck`` is required before worker creation.
 
     Raw loading verifies the archive and decodes CPU artifacts. Rechecking also
-    requires the installed components and exact setup sources. Neither path
+    requires the declared component sources and their runtime contracts. Neither path
     constructs a model, initializes weights, profiles, or searches for a Plan.
     """
 
@@ -115,7 +115,7 @@ class TrainingBundle(Artifact):
         """Fail closed on missing/changed capabilities; never repair or replan."""
         from localmotion.training.preparation.artifacts.validation import recheck_bundle
 
-        setup = resolve_training(registry, config=self.config)
+        setup = resolve_plan_setup(registry, self.config)
         return recheck_bundle(self, capture_inventory(prepare_layouts(setup)))
 
     def to_dict(self) -> dict[str, Any]:

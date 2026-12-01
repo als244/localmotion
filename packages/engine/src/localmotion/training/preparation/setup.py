@@ -519,9 +519,12 @@ def _describe(
     )
 
 
-def _recheck(registry: Registry, config: ResolvedTraining) -> ResolvedSetup:
-    if (config.engine_source, config.client_source) != setup_sources():
-        raise ValueError("saved setup engine/client source identity changed")
+def resolve_plan_setup(registry: Registry, config: ResolvedTraining) -> ResolvedSetup:
+    """Bind the recorded computation to installed components for execution.
+
+    The engine and client fingerprints describe the build. Keep them in the
+    snapshot so template IDs still identify the Programs embedded in the Plan.
+    """
     sources = config.component_sources
     if config.reference_component is not None:
         component, _ = registry.model_reference(
@@ -602,5 +605,7 @@ def resolve_training(
             raise ValueError("config cannot overlap setup keywords")
         if not isinstance(config, ResolvedTraining):
             raise TypeError("config requires a ResolvedTraining snapshot")
-        return _recheck(registry, config)
+        if (config.engine_source, config.client_source) != setup_sources():
+            raise ValueError("saved setup engine/client source identity changed")
+        return resolve_plan_setup(registry, config)
     return _describe(registry, **setup)

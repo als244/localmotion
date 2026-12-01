@@ -67,7 +67,7 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
 
     bundle = SimpleNamespace(config="configuration")
 
-    def resolve(registry, *, config):
+    def resolve(registry, config):
         assert registry == "registry" and config == "configuration"
         return "setup"
 
@@ -118,7 +118,7 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
     monkeypatch.setattr(bootstrap, "load_registry", load)
     monkeypatch.setattr(bootstrap, "verify_file", verify)
     monkeypatch.setattr(bootstrap.TrainingBundle, "load", lambda _: bundle)
-    monkeypatch.setattr(bootstrap, "resolve_training", resolve)
+    monkeypatch.setattr(bootstrap, "resolve_plan_setup", resolve)
     monkeypatch.setattr(bootstrap, "prepare_layouts", lambda setup: "layouts")
     monkeypatch.setattr(bootstrap, "capture_inventory", lambda layouts: "inventory")
     monkeypatch.setattr(bootstrap, "bind_bundle", bind)

@@ -223,6 +223,15 @@ def create_training_client(
                 selected_workers = tuple(preview.worker_resources)
         else:
             resolved = settings
+        if plan_ref is not None and settings is not None:
+            # Explicit settings can be described on a newer installation.
+            # The Programs being registered were built by the saved revision.
+            captured = _plans_config(service, plan_ref)
+            resolved = replace(
+                resolved,
+                engine_source=captured.engine_source,
+                client_source=captured.client_source,
+            )
         creation = TrainingCreation(
             resolved,
             plans=plan_ref,

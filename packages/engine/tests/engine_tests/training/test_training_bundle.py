@@ -19,6 +19,7 @@ from localmotion.parallelism import InputFieldPlacement, InputPlacement, Paralle
 from localmotion.planning.shared import SharedMemory
 from localmotion.step.ordering import StepDataOrdering
 from localmotion.training.components import ModelReferenceComponent
+from localmotion.training.preparation import setup
 from localmotion.training.preparation.artifacts import validation as bundle_validation
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.manifest import manifest
@@ -265,6 +266,26 @@ def test_saved_bundle_initializer_rebinding_rejects_other_changes(saved_family, 
         bundle.with_initialization(change(bundle.config))
 
 
+def test_saved_plan_replays_across_engine_and_client_revisions(
+    saved_family, monkeypatch, tmp_path
+):
+    bundle, _ = saved_family
+    path = tmp_path / "plans.lm"
+    bundle.save(path)
+    current = (
+        replace(bundle.config.engine_source, digest="a" * 64),
+        replace(bundle.config.client_source, digest="b" * 64),
+    )
+    monkeypatch.setattr(setup, "setup_sources", lambda: current)
+    restored = TrainingBundle.load(path)
+    registry = installed()
+    family = restored.recheck(registry)
+    assert manifest(family) == plain(bundle.metadata)
+    assert family.inventory.layouts.setup.config == bundle.config
+    with pytest.raises(ValueError, match="source identity changed"):
+        setup.resolve_training(registry, config=restored.config)
+
+
 def test_saved_bundle_allows_nsys_override_and_reads_config_without_blobs(
     saved_family, tmp_path
 ):
@@ -372,7 +393,7 @@ def test_bundle_rechecks_source_scenarios_and_rejects_unreferenced_artifacts(
         bundle.config,
         engine_source=replace(bundle.config.engine_source, digest="c" * 64),
     )
-    with pytest.raises(ValueError, match="source"):
+    with pytest.raises(ValueError, match="missing a required worker Plan"):
         replace(bundle, config=config).recheck(installed())
 
 

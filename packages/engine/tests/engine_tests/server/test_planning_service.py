@@ -106,9 +106,18 @@ def test_training_from_planned_artifact_skips_all_preparation(tmp_path, monkeypa
             raise AssertionError("saved Plans rebuilt")
 
         monkeypatch.setattr(module, "prepare_job", forbidden)
-        training = service.create_training_client(
-            config=ctx.config, plans=plans
-        ).result(10)
+        # The caller described the same computation on a newer installation.
+        # The registered run, immutable summary and client must all agree on
+        # the provenance of the executable it actually runs.
+        described = replace(
+            ctx.config,
+            engine_source=replace(ctx.config.engine_source, digest="a" * 64),
+            client_source=replace(ctx.config.client_source, digest="b" * 64),
+        )
+        training = service.create_training_client(config=described, plans=plans).result(
+            10
+        )
+        assert training.get_config() == ctx.config
         assert training.plans.reference == plans.reference
         training.close().result(5)
         until(lambda: ctx.jobs.used == (0, 0))
