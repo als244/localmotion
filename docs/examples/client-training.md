@@ -125,10 +125,12 @@ See [qwen3_30b_dp8.py](../../examples/demos/qwen3_30b_dp8.py) for the complete r
 
 ### Run Qwen DP8 in separate allocations
 
-Request one accelerator for the build and eight matching accelerators for each
-of profiling and execution. Use the same device model, toolchain, LocalMotion
-and workload installations across those jobs. Each worker addresses its assigned
-device as process-local device 0.
+Use one accelerator for the build and eight matching accelerators for each of
+profiling and execution. The build GPU may be a different model with the same
+compute capability. Use the same toolchain, numerical settings, LocalMotion
+and workload installations across jobs. Profiling finalizes the captured kernels
+on the target GPU model. Each worker addresses its assigned device as process-local
+device 0.
 
 1. In the build allocation, run `python -m examples.demos.qwen3_30b_dp8 --build-only build`.
    This writes the eight logical ranks' Programs into a portable directory.

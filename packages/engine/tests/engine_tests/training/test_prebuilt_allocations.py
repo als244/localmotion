@@ -9,10 +9,50 @@ from engine_tests.training.test_setup_resolution import arguments, installed
 from localmotion import prebuild_training
 from localmotion.training.preparation import prebuilt
 from localmotion.training.preparation.capture import build as capture
+from localmotion.training.preparation.capture.target import check_target
 from localmotion.training.preparation.phases import job
 from localmotion_client import BatchConfig, Memory, Parallelism, Preparation
 from localmotion_client.parallelism import InputPlacement
 from localmotion_client.preparation import BuildCandidates
+
+
+def test_only_an_unfinalized_capture_can_move_between_compatible_gpu_models(
+    monkeypatch,
+):
+    from localmotion.pytorch import toolchain
+
+    target = {
+        "gpu": "H100 SXM",
+        "capability": [9, 0],
+        "torch_build": "compiler",
+        "cuda": "13.2",
+        "blas_workspace_bytes": 32,
+    }
+    monkeypatch.setattr(toolchain, "build_setup", lambda _: target)
+    captured = replace(
+        program(),
+        setup={**target, "gpu": "H100 PCIe"},
+        bindings={"unfinalized": True, "compiled_device_index": 0},
+    )
+    rebound = check_target(captured, for_finalization=True)
+    assert rebound.setup["gpu"] == "H100 SXM" and captured.setup["gpu"] == "H100 PCIe"
+    assert check_target(rebound) is rebound
+    with pytest.raises(ValueError, match="measurement device/toolchain"):
+        check_target(captured)
+    finalized = replace(captured, bindings={"compiled_device_index": 0})
+    with pytest.raises(ValueError, match="measurement device/toolchain"):
+        check_target(finalized, for_finalization=True)
+    for difference in (
+        {"capability": [8, 0]},
+        {"torch_build": "other"},
+        {"cuda": "12.9"},
+        {"blas_workspace_bytes": 64},
+    ):
+        with pytest.raises(ValueError, match="measurement device/toolchain"):
+            check_target(
+                replace(captured, setup={**captured.setup, **difference}),
+                for_finalization=True,
+            )
 
 
 def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeypatch):

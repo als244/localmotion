@@ -70,8 +70,7 @@ def program_at(root: Path, inventory: TemplateInventory, key: str) -> Program:
     program = Program.load(root / "programs" / f"{key}.lm")
     validate_template(inventory.templates[key], program)
     validate_allocation_coverage(inventory.templates[key], program)
-    check_target(program)
-    return program
+    return check_target(program, for_finalization=True)
 
 
 def profile_at(root: Path, inventory: TemplateInventory, key: str) -> ProfiledProgram:

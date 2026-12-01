@@ -36,7 +36,8 @@ def prebuild_training(
     its own exact templates and ownership. Their capture uses cuda:0 and never
     starts a distributed process group. The destination appears only when every
     Program has been saved. Pass this directory to ``Server(prebuilt_directory=...)``
-    on the target allocation with the same installed sources and GPU setup.
+    on the target allocation with the same installed sources, CUDA capability
+    and toolchain. It finalizes kernels and measures them on the profiling GPUs.
 
     Parameters
     ----------
