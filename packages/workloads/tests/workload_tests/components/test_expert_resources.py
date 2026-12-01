@@ -130,6 +130,8 @@ assert not any(name in sys.modules for name in ('torch','mlops','triton'))
 def test_existing_recipe_constructs_meta_model_with_portable_resources(
     family, monkeypatch
 ):
+    from mlops.expert_parallel.quack.registry import resource_handle
+
     from workload_tests.cases.expert_parallel import experiment
 
     def forbidden(*args, **kwargs):
@@ -159,6 +161,9 @@ def test_existing_recipe_constructs_meta_model_with_portable_resources(
     assert resource.options["config"]["tokens_per_rank"] == 8
     model = setup["model_factory"]()
     try:
+        assert model.blocks[0].moe.experts._handle == resource_handle(
+            resource.options["runtime"]
+        )
         assert all(parameter.is_meta for parameter in model.parameters())
         experts = list(model.expert_parameters())
         assert len(experts) == 2 and all(value.shape[0] == 2 for value in experts)

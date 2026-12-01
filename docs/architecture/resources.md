@@ -21,6 +21,13 @@ program = build_step(
 )
 ```
 
+Repeated layers can use one named runtime when their calls use the same group,
+operator configuration and scratch geometry. Each call must supply its own
+weights and carry its saved activations through to backward. The supplied
+expert-parallel workloads bind their layers this way, which lets equivalent
+stages reuse a compiled executable. Give a layer its own handle when the
+provider retains layer-specific state between calls.
+
 `groups` is optional. Its keys are provider argument names, and its values are
 typed references from the central parallelism specification. `options` contains
 finite JSON values. The factory is an importable function, not a closure or a

@@ -81,12 +81,14 @@ def lora_factory(options):
 
 
 def model(entry, config, options, precision):
+    from localmotion_workloads.components.expert_parallel import runtime_name
+
     precision.apply()
     return construct(
         entry.model_class("mlops"),
         config,
-        configuration(options["config"]),
-        layer_names(options),
+        options,
+        repeat(runtime_name(options.tokens_per_rank)),
     )
 
 

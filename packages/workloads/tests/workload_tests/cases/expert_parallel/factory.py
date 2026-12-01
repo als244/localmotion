@@ -90,9 +90,7 @@ def experiment(
         grad_dtype=precision.grad_dtype,
     )
     options = resources.configuration(resource.options["config"])
-    setup["model_factory"] = partial(
-        resources.model, entry, config, resource.options, precision
-    )
+    setup["model_factory"] = partial(resources.model, entry, config, options, precision)
     setup["fill_tensor"] = Initialize(
         setup["fill_tensor"],
         expert_rank=logical_rank % ranks,

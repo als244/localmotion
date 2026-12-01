@@ -4,7 +4,10 @@ from dataclasses import asdict
 
 from localmotion import Resource
 from localmotion.training.components import ModelBuild
-from localmotion_workloads.components.expert_parallel import validate_parameters
+from localmotion_workloads.components.expert_parallel import (
+    runtime_name,
+    validate_parameters,
+)
 
 from .components import layers, layouts
 
@@ -47,7 +50,7 @@ def describe(config, parallelism, tokens):
         raise ValueError("expert count must divide evenly over 2..128 ranks")
     if c.hidden_size % 128 or c.moe_intermediate_size % 128:
         raise ValueError("expert feature/hidden widths must be multiples of 128")
-    name = f"experts.tokens-{tokens}"
+    name = runtime_name(tokens)
     return name, Resource(
         "localmotion_workloads.models.shared.expert_parallel.resources:initialize",
         {

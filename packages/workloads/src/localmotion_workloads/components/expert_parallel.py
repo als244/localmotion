@@ -13,6 +13,10 @@ from .expert_allocations import CONTRACTS as EXPERT_CONTRACTS
 from .moe_allocations import CONTRACTS
 
 
+def runtime_name(tokens):
+    return f"experts.tokens-{tokens}"
+
+
 def describe(config, family, parallelism, tokens, *, grad_dtype):
     """Declare the existing shared Quack buffer without Torch or a live group.
 
@@ -63,7 +67,7 @@ def describe(config, family, parallelism, tokens, *, grad_dtype):
         "localmotion_workloads.models.shared.expert_parallel.resources:initialize",
         {
             "config": settings,
-            "runtime": f"experts.tokens-{tokens}",
+            "runtime": runtime_name(tokens),
         },
         {"exchange": parallelism.group("all_ranks")},
     )
