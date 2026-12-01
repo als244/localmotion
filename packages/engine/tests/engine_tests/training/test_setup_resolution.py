@@ -173,7 +173,7 @@ def test_portable_keywords_use_the_existing_resolver_and_generic_parallelism():
     requested["parallelism"] = layout
     requested["operations"] = {"forward": ["predictions"]}
     direct = resolve_training(installed(), **requested)
-    portable = TrainingSetup(**{**requested, "parallelism": layout.to_dict()})
+    portable = TrainingSetup(**requested)
     described = resolve_training(installed(), decode(encode(portable)))
     assert described.config == direct.config
     assert described.context.parallelism == direct.context.parallelism
@@ -212,8 +212,7 @@ def test_changed_sources_missing_defaults_and_contracts_fail_recheck():
         resolve_training(
             installed(model=replace(m.component, inputs=schema)), config=config
         )
-    parallelism = dict(config.parallelism)
-    parallelism.pop("inputs")
+    parallelism = replace(config.parallelism, inputs=None)
     with pytest.raises(ValueError, match="parallelism is not fully resolved"):
         resolve_training(registry, config=replace(config, parallelism=parallelism))
 
