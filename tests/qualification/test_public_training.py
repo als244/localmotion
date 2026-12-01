@@ -58,7 +58,7 @@ from qualification.public_training import settings
 for kind in ('qwen', 'glm'):
     for mode in ('dp', 'ep'):
         requested = settings(kind, mode, '/server/models/GLM-5.3-Flash')
-        assert requested['parallelism']['ranks_per_replica'] == 8
+        assert requested['parallelism'].ranks_per_replica == 8
         if kind == 'glm':
             assert requested['model'].initialize.kind == 'pretrained'
             assert requested['model'].lora.rank == 32
