@@ -15,6 +15,8 @@ Builders
 
 .. autofunction:: localmotion.build_forward
 
+.. autofunction:: localmotion.prebuild_training
+
 Program and artifact base
 -------------------------
 

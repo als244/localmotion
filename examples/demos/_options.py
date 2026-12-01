@@ -4,7 +4,9 @@ import argparse
 from pathlib import Path
 
 
-def arguments(name, dataset, *, saved_plan=False, checkpoint=None, nodes=0):
+def arguments(
+    name, dataset, *, saved_plan=False, checkpoint=None, nodes=0, prebuild=False
+):
     parser = argparse.ArgumentParser(description=name.replace("_", " "))
     connection = parser.add_mutually_exclusive_group()
     connection.add_argument(
@@ -19,6 +21,13 @@ def arguments(name, dataset, *, saved_plan=False, checkpoint=None, nodes=0):
     parser.add_argument("--data", type=Path, default=Path("data") / dataset)
     parser.add_argument("--output", type=Path, default=Path("runs/demos") / name)
     parser.add_argument("--steps", type=int, default=4)
+    if prebuild:
+        parser.add_argument(
+            "--build-only",
+            type=Path,
+            metavar="DIRECTORY",
+            help="build all logical ranks on one GPU and publish to a new directory",
+        )
     if checkpoint is not None:
         parser.add_argument(
             "--checkpoint",
@@ -50,5 +59,6 @@ def arguments(name, dataset, *, saved_plan=False, checkpoint=None, nodes=0):
     options = parser.parse_args()
     if options.steps < 1:
         parser.error("--steps must be positive")
-    options.output.mkdir(parents=True, exist_ok=True)
+    if not prebuild or options.build_only is None:
+        options.output.mkdir(parents=True, exist_ok=True)
     return options

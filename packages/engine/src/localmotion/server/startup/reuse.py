@@ -28,10 +28,21 @@ def stage_preparation_reuse(
     max_disk_bytes: int,
     max_files: int,
     host_limit_bytes: int | None = None,
+    prebuilt_directory: Path | None = None,
 ) -> Mapping[str, Any] | None:
-    """The source must be this authenticated owner's completed service job."""
+    """Stage an operator's prebuild or this authenticated owner's measurements."""
     reuse = config.preparation.reuse
     if not reuse:
+        if prebuilt_directory is not None:
+            from localmotion.training.preparation.prebuilt import stage_prebuilt
+
+            stage_prebuilt(
+                prebuilt_directory,
+                root,
+                PreparationJob(tuple(packages), config, host_limit_bytes),
+                max_disk_bytes=max_disk_bytes,
+                max_files=max_files,
+            )
         return None
     source = reuse.get("measurements")
     if (

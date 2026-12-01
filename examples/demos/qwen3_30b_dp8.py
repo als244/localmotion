@@ -24,14 +24,8 @@ from localmotion_client.text import build_candidates, text_batch_statistics
 
 from ._options import arguments
 
-options = arguments("qwen3_30b_dp8", "fineweb-qwen3")
-data = TokenBatches(options.data, sequence_length=4096, sequences_per_step=512)
-service = (
-    ServiceClient(options.url)
-    if options.url
-    else ServiceClient(ssh=SSH(options.host, options.port))
-)
-creation = service.create_training_client(
+options = arguments("qwen3_30b_dp8", "fineweb-qwen3", prebuild=True)
+settings = dict(
     model=Model(
         "qwen3moe", config={"preset": "30b-a3b"}, initialize=Weights.random(seed=0)
     ),
@@ -67,8 +61,21 @@ creation = service.create_training_client(
             projection_chunks=[0],
         )
     ),
-    progress=True,
 )
+if options.build_only is not None:
+    from localmotion import prebuild_training
+
+    directory = prebuild_training(options.build_only, **settings)
+    print(f"Prebuilt DP8 Programs: {directory}")
+    raise SystemExit(0)
+
+data = TokenBatches(options.data, sequence_length=4096, sequences_per_step=512)
+service = (
+    ServiceClient(options.url)
+    if options.url
+    else ServiceClient(ssh=SSH(options.host, options.port))
+)
+creation = service.create_training_client(**settings, progress=True)
 (options.output / "run.json").write_text(
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)
 )

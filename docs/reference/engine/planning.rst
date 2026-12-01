@@ -41,6 +41,8 @@ Replan and compare exported service measurements on a CPU machine.
 
 .. autoclass:: localmotion.PlanningInputs
 
+.. autofunction:: localmotion.plan_training
+
 .. autoclass:: localmotion.offline.PlanningSweep
 
 .. autoclass:: localmotion.offline.SweepRow

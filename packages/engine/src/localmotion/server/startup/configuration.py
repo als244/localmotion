@@ -146,6 +146,7 @@ class LocalCreationFactory:
         disk: BufferBudget,
         base_host_bytes: int,
         model_root: Path | None = None,
+        prebuilt_directory: Path | None = None,
         pool: str = "default",
         nodes: NodeRegistry | None = None,
         daemon_execution: (
@@ -159,6 +160,7 @@ class LocalCreationFactory:
         self.packages = names(packages, "component packages")
         self.root, self.cache = root, cache
         self.model_root = model_root
+        self.prebuilt_directory = prebuilt_directory
         self.environment = MappingProxyType(dict(environment))
         self.limits, self.disk = limits, disk
         # Permanent service arenas (including all registry job slots) cannot be

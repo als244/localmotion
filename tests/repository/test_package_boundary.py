@@ -20,6 +20,8 @@ def test_top_level_public_surface_is_explicit() -> None:
         "build_forward",
         "build_forward_backward",
         "build_step",
+        "prebuild_training",
+        "plan_training",
         "backward_program",
         "optimizer_program",
         "instantiate_examples",

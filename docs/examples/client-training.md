@@ -123,6 +123,32 @@ training = service.create_training_client(
 
 See [qwen3_30b_dp8.py](../../examples/demos/qwen3_30b_dp8.py) for the complete runnable script and [objective settings](../python/catalog.md#objectives) for MoE load-balancing behavior.
 
+### Run Qwen DP8 in separate allocations
+
+Request one accelerator for the build and eight matching accelerators for each
+of profiling and execution. Use the same device model, toolchain, LocalMotion
+and workload installations across those jobs. Each worker addresses its assigned
+device as process-local device 0.
+
+1. In the build allocation, run `python -m examples.demos.qwen3_30b_dp8 --build-only build`.
+   This writes the eight logical ranks' Programs into a portable directory.
+   A Python caller can use `localmotion.prebuild_training("build", **settings)`
+   with the same settings it passes to the training client.
+2. In the first eight-GPU allocation, start a service with
+   `Server(service_root="profile-service", prebuilt_directory="build")`.
+   Call `prepared = client.prepare_training(**settings).result()` and
+   `prepared.export().result().download("measurements.zip").result()`.
+   This finalizes and profiles the Programs and measures communication on the
+   actual eight GPUs. The service keeps private copies so the build is reusable.
+3. In a CPU-only allocation, run
+   `localmotion.plan_training("measurements.zip", "plans.lm", report="plan.html")`.
+   The bundle contains the selected Plans and their measured executables.
+4. In the next matching eight-GPU allocation, start a fresh service. Upload
+   the Plans with `saved = client.artifacts.upload("plans.lm").result()` and
+   use `client.create_training_client(plans=saved).result()` to start training.
+   The saved bundle supplies its own configuration. A step with
+   `runtime_trace=True` returns a trace for each participating rank.
+
 ## Use your own token sequences
 
 To submit token IDs directly without the corpus readers:

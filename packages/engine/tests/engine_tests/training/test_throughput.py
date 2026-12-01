@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.training.test_worker_loop import call
-from localmotion.server.plan_summaries import _scheduled_tokens
+from localmotion.reporting.training_plans import scheduled_tokens
 from localmotion.training.session.prepared import PreparedCall
 from localmotion.training.throughput import token_capacity
 from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorField
@@ -115,10 +115,10 @@ def test_each_compute_plan_is_priced_for_its_candidates_scheduled_tokens():
         candidate(8192, {0: "eight", 1: "shared"}),
     )
     # A Plan two candidates schedule differently, and the optimizer Plan, have none.
-    assert _scheduled_tokens(plans) == {
+    assert scheduled_tokens(plans) == {
         (0, "one"): 1024,
         (1, "one"): 1024,
         (0, "four"): 4096,
         (0, "eight"): 8192,
     }
-    assert _scheduled_tokens(prepared(schema(COUNT), candidate(1024, {0: "one"}))) == {}
+    assert scheduled_tokens(prepared(schema(COUNT), candidate(1024, {0: "one"}))) == {}

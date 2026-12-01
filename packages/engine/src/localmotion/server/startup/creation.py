@@ -372,6 +372,7 @@ class LocalCreation:
             max_disk_bytes=limits.preparation_disk_bytes,
             max_files=limits.max_preparation_files,
             host_limit_bytes=host_limit,
+            prebuilt_directory=factory.prebuilt_directory,
         )
         if creation.kind == "preparation":
             measure_job(

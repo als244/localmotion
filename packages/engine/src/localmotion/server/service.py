@@ -64,6 +64,11 @@ class Server:
         ``"organization/model"``, is looked for at
         ``model_root/organization/model`` and ``model_root/model``. None by
         default.
+    prebuilt_directory : str or path, optional
+        Operator-supplied output of `prebuild_training` for this allocation.
+        Fresh jobs with matching settings start at profiling. The service
+        rejects incompatible prebuilds. A saved Plan or measured run uses its
+        own artifacts.
     cache_root : str or path, optional
         Directory for preparation and worker scratch, best on local SSD. By
         default ``.cache`` under ``service_root``.
@@ -110,6 +115,7 @@ class Server:
         service_root: str | Path,
         workload_packages: Sequence[str] | None = None,
         model_root: str | Path | None = None,
+        prebuilt_directory: str | Path | None = None,
         cache_root: str | Path | None = None,
         authentication: BearerTokens | None = None,
         node_authentication: NodeTokens | None = None,
@@ -122,6 +128,9 @@ class Server:
         self.allocation = allocation
         self.root = Path(service_root)
         self.model_root = None if model_root is None else Path(model_root).absolute()
+        self.prebuilt_directory = (
+            None if prebuilt_directory is None else Path(prebuilt_directory).absolute()
+        )
         self.cache = self.root / ".cache" if cache_root is None else Path(cache_root)
         if workload_packages is None:
             # The supplied catalog, models and optimizer, when installed.
@@ -302,6 +311,7 @@ class Server:
             disk=self._disk,
             base_host_bytes=limits.fixed_host_bytes + connection_bytes,
             model_root=self.model_root,
+            prebuilt_directory=self.prebuilt_directory,
             pool=self.allocation.pool,
             nodes=self._nodes,
             daemon_execution=(

@@ -16,7 +16,5 @@ def check_target(program: Program) -> None:
 
     require_compiled_device(program, 0)
     if plain(program.setup) != build_setup(torch.device("cuda", 0)):
-        raise ValueError(
-            "measurement device/toolchain differs from the finalized Program"
-        )
+        raise ValueError("measurement device/toolchain differs from the saved Program")
     validate_numerical_settings(program_numerical_contracts(program))

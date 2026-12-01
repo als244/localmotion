@@ -5,7 +5,7 @@ from __future__ import annotations
 import fcntl
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -25,6 +25,7 @@ from localmotion_client.protocol.training import ResolvedTraining
 
 JOB_NAME = "preparation.lm"
 BUNDLE_NAME = "training.lm"
+PREBUILT_NAME = "prebuilt.lm"
 
 
 @contextmanager
@@ -191,6 +192,14 @@ def _run_job(
             raise ValueError("existing preparation job has different packages or setup")
         if not (root / BUNDLE_NAME).exists():
             ranks = inventory.layouts.setup.context.parallelism.world_size
+            prebuilt = root / PREBUILT_NAME
+            if prebuilt.is_file():
+                if PreparationJob.load(prebuilt) != replace(
+                    requested, host_limit_bytes=None
+                ):
+                    raise ValueError("staged prebuild differs from the requested job")
+                print("Using prebuilt Programs for all logical ranks", flush=True)
+                phases = tuple(phase for phase in phases if phase != "build")
             run_phases(
                 "localmotion.training.preparation.phases",
                 root,

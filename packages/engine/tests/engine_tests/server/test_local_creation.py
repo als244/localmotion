@@ -27,7 +27,7 @@ from localmotion.orchestration.launch.admission import (
 from localmotion.orchestration.launch.host_arena import HostArena
 from localmotion.orchestration.launch.phases import PhaseInvocation
 from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
-from localmotion.server import plan_summaries
+from localmotion.reporting import training_plans
 from localmotion.server.deployment import ServerLimits
 from localmotion.server.jobs import RunJobs
 from localmotion.server.startup import configuration as configuration_module
@@ -137,7 +137,7 @@ def configured(
     # These are CPU sentinel worker Plans, without real simulation/layout evidence.
     # Report attribution is tested separately against actual saved Plan artifacts.
     monkeypatch.setattr(
-        plan_summaries,
+        training_plans,
         "occupancy_data",
         lambda plan, *, description, tokens_per_step=None: {
             "plan": description,

@@ -13,6 +13,8 @@ _PUBLIC = {
     "build_forward": "build.forward",
     "build_forward_backward": "build.training",
     "build_step": "build.step",
+    "prebuild_training": "training.preparation.prebuilt",
+    "plan_training": "training.preparation.offline.executable",
     "Program": "artifacts",
     "Profiles": "artifacts",
     "ProfiledProgram": "artifacts",

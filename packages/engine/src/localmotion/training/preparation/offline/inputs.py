@@ -14,6 +14,7 @@ from localmotion.artifacts.archive import Artifact
 from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.artifacts.profiles import Profiles
 from localmotion.communication.info import CommunicationInfo
+from localmotion.training.preparation.capture.failures import PreparationFailure
 from localmotion.training.preparation.offline.plans import LocalPlans
 from localmotion.training.preparation.planning.requests import PlanningRequest
 from localmotion_client.protocol.training import ResolvedTraining
@@ -50,6 +51,8 @@ class PlanningInputs:
     descriptions : mapping of str to mapping
         Each candidate's operation, batch, scheduled capacities, build case,
         microbatch count and ordering, by candidate ID.
+    failures : mapping of str to PreparationFailure
+        Recoverable failures recorded during build or profiling, by template ID.
     """
 
     config: ResolvedTraining
@@ -58,6 +61,7 @@ class PlanningInputs:
     requests: Mapping[str, PlanningRequest]
     candidates: Mapping[str, tuple[str, ...]]
     descriptions: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    failures: Mapping[str, PreparationFailure] = field(default_factory=dict)
 
     @classmethod
     def load(cls, path: str | Path) -> PlanningInputs:
@@ -143,6 +147,11 @@ class PlanningInputs:
                     for key, value in manifest["planning"]["candidates"].items()
                 },
                 manifest["planning"].get("descriptions", {}),
+                {
+                    key: load(key, "failures", PreparationFailure)
+                    for key, capture in manifest["captures"].items()
+                    if "failures" in capture["files"]
+                },
             )
 
     def sweep(
