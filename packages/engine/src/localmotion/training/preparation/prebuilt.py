@@ -11,6 +11,7 @@ from typing import Any
 
 from localmotion.artifacts._bounded_io import _BoundedWriter
 from localmotion.training.components import load_registry
+from localmotion.training.preparation.capture.rank_reuse import RankCaptures
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.phases.job import (
@@ -33,8 +34,8 @@ def prebuild_training(
     """Publish a portable directory of unfinalized Programs on one physical GPU.
 
     The settings describe the eventual training world. Each logical rank gets
-    its own exact templates and ownership. Their capture uses cuda:0 and never
-    starts a distributed process group. The destination appears only when every
+    its own exact templates and ownership. Ranks with equivalent capture inputs
+    share one compilation on cuda:0. The destination appears only when every
     Program has been saved. Pass this directory to ``Server(prebuilt_directory=...)``
     on the target allocation with the same installed sources, CUDA capability
     and toolchain. It finalizes kernels and measures them on the profiling GPUs.
@@ -68,6 +69,8 @@ def prebuild_training(
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as temporary:
         stage = Path(temporary) / "build"
+        programs = stage / "programs"
+        rank_captures = RankCaptures(programs) if len(rank_map) > 1 else None
         for index, (key, template) in enumerate(inventory.templates.items(), 1):
             print(
                 f"Build {index}/{len(inventory.templates)} on cuda:0 "
@@ -81,7 +84,8 @@ def prebuild_training(
                 target="cuda:0",
                 rank_map=rank_map,
                 finalize=False,
-            ).save(stage / "programs" / f"{key}.lm")
+                rank_captures=rank_captures,
+            ).save(programs / f"{key}.lm")
         PreparationJob(tuple(packages), resolved.config).save(stage / PREBUILT_NAME)
         stage.rename(destination)
     return destination

@@ -134,6 +134,9 @@ device 0.
 
 1. In the build allocation, run `python -m examples.demos.qwen3_30b_dp8 --build-only build`.
    This writes the eight logical ranks' Programs into a portable directory.
+   The builder captures equivalent DP or EP ranks once and binds the result
+   to each rank. Differences in model construction, local inputs, loss
+   ownership or build policies get separate captures.
    A Python caller can use `localmotion.prebuild_training("build", **settings)`
    with the same settings it passes to the training client.
 2. In the first eight-GPU allocation, start a service with

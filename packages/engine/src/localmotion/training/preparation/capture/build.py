@@ -14,6 +14,7 @@ from localmotion.training.preparation.capture.allocation_coverage import (
 from localmotion.training.preparation.capture.operation_build import (
     build_operation,
 )
+from localmotion.training.preparation.capture.rank_reuse import RankCaptures
 from localmotion.training.preparation.capture.representative import (
     representative_inputs,
 )
@@ -36,6 +37,7 @@ def build_template(
     target: str = "cuda",
     rank_map: Mapping[int, int] | None = None,
     finalize: bool = True,
+    rank_captures: RankCaptures | None = None,
 ) -> Program:
     """Capture once per immutable template, with no live training initialization.
 
@@ -47,7 +49,10 @@ def build_template(
 
     setup = inventory.layouts.setup
     template = inventory.templates[template_id]
+    cached = None
     cache_key: str | None = None
+    if finalize and rank_captures is not None:
+        raise ValueError("rank capture sharing requires unfinalized Programs")
     if not finalize:
         cache_key = template_cache_key(
             inventory, template_id, target=target, rank_map=rank_map
@@ -55,7 +60,7 @@ def build_template(
         cached = load_cached_template_program(
             cache_key, inventory, template_id, target=target
         )
-        if cached is not None:
+        if cached is not None and rank_captures is None:
             return cached
     options = materialize_build_options(
         registry, template.build, setup.config.policy_sources
@@ -70,6 +75,12 @@ def build_template(
             max_bytes=setup.config.execution.max_staging_bytes,
         ) as example,
     ):
+        if rank_captures is not None:
+            peer = rank_captures.reuse(template, example)
+            if peer is not None:
+                return peer
+            if cached is not None:
+                return cached
         if template.kind != "forward":
             options["gradient_destination_rules"] = (
                 setup.model.gradient_destination_rules(template.model_build)

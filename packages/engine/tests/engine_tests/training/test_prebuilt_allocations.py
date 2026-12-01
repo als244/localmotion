@@ -4,16 +4,27 @@ from dataclasses import replace
 
 import pytest
 
+from engine_tests.fixtures.component_operations import components
 from engine_tests.offline._example import program
+from engine_tests.training.test_allocation_coverage import certify, compiler_fixture
+from engine_tests.training.test_preparation_templates import (
+    inventory as fixture_inventory,
+)
 from engine_tests.training.test_setup_resolution import arguments, installed
-from localmotion import prebuild_training
+from localmotion import Program, prebuild_training
+from localmotion.training.inputs.adapters import InputAdapter
 from localmotion.training.preparation import prebuilt
 from localmotion.training.preparation.capture import build as capture
+from localmotion.training.preparation.capture.allocation_coverage import (
+    validate_allocation_coverage,
+)
 from localmotion.training.preparation.capture.target import check_target
-from localmotion.training.preparation.phases import job
+from localmotion.training.preparation.capture.templates import validate_template
+from localmotion.training.preparation.phases import artifacts, job
 from localmotion_client import BatchConfig, Memory, Parallelism, Preparation
 from localmotion_client.parallelism import InputPlacement
 from localmotion_client.preparation import BuildCandidates
+from localmotion_client.protocol.inputs import TensorField
 
 
 def test_only_an_unfinalized_capture_can_move_between_compatible_gpu_models(
@@ -55,8 +66,42 @@ def test_only_an_unfinalized_capture_can_move_between_compatible_gpu_models(
             )
 
 
-def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeypatch):
-    settings = arguments() | dict(
+def test_private_target_copy_preserves_allocation_coverage(tmp_path, monkeypatch):
+    from localmotion.pytorch import toolchain
+
+    inventory = fixture_inventory()
+    template = next(iter(inventory.templates.values()))
+    setup = {"gpu": "H100 PCIe", "capability": [9, 0]}
+    raw = compiler_fixture(template)
+    captured = certify(
+        template,
+        replace(
+            raw,
+            setup=setup,
+            bindings={
+                **raw.bindings,
+                "unfinalized": True,
+                "compiled_device_index": 0,
+            },
+        ),
+    )
+    path = tmp_path / "programs" / f"{template.id}.lm"
+    captured.save(path)
+    monkeypatch.setattr(
+        toolchain, "build_setup", lambda _: {**setup, "gpu": "H100 SXM"}
+    )
+    target = artifacts.program_at(tmp_path, inventory, template.id)
+    validate_allocation_coverage(template, target)
+    assert target.setup["gpu"] == "H100 SXM"
+    assert Program.load(path).digest == captured.digest
+    # Rebinding must still reject an invalid proof from the producer.
+    replace(captured, setup={**setup, "gpu": "changed after capture"}).save(path)
+    with pytest.raises(ValueError, match="allocation coverage"):
+        artifacts.program_at(tmp_path, inventory, template.id)
+
+
+def dp_settings():
+    return arguments() | dict(
         parallelism=Parallelism.dp(
             num_replicas=8, inputs=InputPlacement.independent(8)
         ),
@@ -64,20 +109,54 @@ def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeyp
         operations={"step": ["metrics"]},
         prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[1])),
     )
-    monkeypatch.setattr(prebuilt, "load_registry", lambda _: installed())
-    monkeypatch.setattr(job, "load_registry", lambda _: installed())
+
+
+def fake_compiler(monkeypatch, registry, settings):
+    monkeypatch.setattr(prebuilt, "load_registry", lambda _: registry)
+    monkeypatch.setattr(job, "load_registry", lambda _: registry)
+    inventory = prebuilt.capture_inventory(
+        prebuilt.prepare_layouts(prebuilt.resolve_training(registry, **settings))
+    )
+    templates = {t.binding.logical_rank: t for t in inventory.templates.values()}
     ranks = []
     mapping = {rank: rank for rank in range(8)}
 
-    def capture_rank(registry, inventory, key, *, target, rank_map, finalize):
-        rank = inventory.templates[key].binding.logical_rank
-        assert (target, rank_map, finalize) == ("cuda:0", mapping, False)
+    def capture_rank(model, binding, example, *, options, optimizer):
+        rank = binding.logical_rank
+        assert (options["target"], options["rank_map"], options["finalize"]) == (
+            "cuda:0",
+            mapping,
+            False,
+        )
         ranks.append(rank)
-        return replace(program(), bindings={"unfinalized": True, "rank": rank})
+        raw = compiler_fixture(templates[rank])
+        return replace(
+            raw,
+            bindings={
+                **raw.bindings,
+                "unfinalized": True,
+                "training_operation": {**binding.signature(), "optimizer": "fixture"},
+            },
+        )
 
-    monkeypatch.setattr(capture, "build_template", capture_rank)
+    monkeypatch.setattr(capture, "build_operation", capture_rank)
+    monkeypatch.setattr(capture, "template_cache_key", lambda *a, **kw: None)
+    monkeypatch.setattr(capture, "load_cached_template_program", lambda *a, **kw: None)
+    return templates, ranks
+
+
+def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeypatch):
+    settings = dp_settings()
+    templates, ranks = fake_compiler(monkeypatch, installed(), settings)
     source = prebuild_training(tmp_path / "build", packages=(), **settings)
-    assert sorted(ranks) == list(range(8))
+    assert ranks == [0]
+    for rank, template in templates.items():
+        built = Program.load(source / "programs" / f"{template.id}.lm")
+        validate_template(template, built)
+        validate_allocation_coverage(template, built)
+        assert built.bindings["training_operation"]["logical_rank"] == rank
+        assert built.bindings["training_operation"]["buffer"] == rank
+        assert built.bindings["training_operation"]["optimizer"] == "fixture"
     saved = job.PreparationJob.load(source / job.PREBUILT_NAME)
     target = tmp_path / "profile"
     limits = {"max_disk_bytes": 16 << 20, "max_files": 64}
@@ -107,3 +186,26 @@ def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeyp
     assert staged.read_bytes() == source_bytes
     staged.write_bytes(b"finalized on target")
     assert files[0].read_bytes() == source_bytes
+
+
+def test_equal_shapes_with_rank_dependent_adapter_values_get_separate_captures(
+    tmp_path,
+    monkeypatch,
+):
+    path = ("inputs", "group")
+
+    def adapter(config, layout):
+        def fill(context, arrays):
+            arrays[path].fill(context.layout.logical_rank % 2)
+
+        return InputAdapter(
+            metadata=[TensorField(path, "int32", (1,))], fill=fill, padding_safe=True
+        )
+
+    registry = installed(
+        model=replace(components()[0].component, input_adapter=adapter)
+    )
+    settings = dp_settings()
+    _, ranks = fake_compiler(monkeypatch, registry, settings)
+    prebuild_training(tmp_path / "build", packages=(), **settings)
+    assert ranks == [0, 1]

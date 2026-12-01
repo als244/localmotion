@@ -1,6 +1,7 @@
 """Resume exact phase artifacts and classify only existing recoverable failures."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -9,6 +10,7 @@ from localmotion.artifacts.program import Program
 from localmotion.communication.info import CommunicationInfo
 from localmotion.orchestration.launch.workers import Workers
 from localmotion.training.preparation.capture.allocation_coverage import (
+    allocation_coverage,
     validate_allocation_coverage,
 )
 from localmotion.training.preparation.capture.failures import (
@@ -68,9 +70,21 @@ def reused[T](path: Path, group: Workers, load: Callable[[], T]) -> T | None:
 
 def program_at(root: Path, inventory: TemplateInventory, key: str) -> Program:
     program = Program.load(root / "programs" / f"{key}.lm")
-    validate_template(inventory.templates[key], program)
-    validate_allocation_coverage(inventory.templates[key], program)
-    return check_target(program, for_finalization=True)
+    template = inventory.templates[key]
+    validate_template(template, program)
+    validate_allocation_coverage(template, program)
+    target = check_target(program, for_finalization=True)
+    if target is program:
+        return program
+    # Coverage binds the complete Program, including its GPU model. Verify the
+    # producer's original proof above before deriving one for the private copy.
+    return replace(
+        target,
+        bindings={
+            **target.bindings,
+            "allocation_coverage": allocation_coverage(template, target),
+        },
+    )
 
 
 def profile_at(root: Path, inventory: TemplateInventory, key: str) -> ProfiledProgram:
