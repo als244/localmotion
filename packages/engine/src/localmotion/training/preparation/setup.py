@@ -545,7 +545,7 @@ def resolve_plan_setup(
     """Bind recorded contracts to installed hooks, keeping capture provenance.
 
     Fresh preparation also verifies that its inputs refer to the exact sources
-    that described them. An executable Plan already contains the compiled work.
+    that described them. Saved measurements and Plans contain the compiled work.
     """
     sources = config.component_sources if check_sources else {}
     if config.reference_component is not None:

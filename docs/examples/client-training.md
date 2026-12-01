@@ -148,6 +148,9 @@ device 0.
 3. In a CPU-only allocation, run
    `localmotion.plan_training("measurements.zip", "plans.lm", report="plan.html")`.
    The bundle contains the selected Plans and their measured executables.
+   A compatible LocalMotion or workload revision can replan the same archive.
+   The planner checks the installed components' settings and capture layouts
+   against the recorded Programs and keeps the profiling revision in the bundle.
    Pass `workers=` to set the CPU search worker count for this allocation.
 4. In the next matching eight-GPU allocation, start a fresh service. Upload
    the Plans with `saved = client.artifacts.upload("plans.lm").result()` and

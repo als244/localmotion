@@ -5,11 +5,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from localmotion.reporting.training_plans import write_training_report
+from localmotion.training.components import load_registry
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.capture.failures import prune_failed_templates
+from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.offline.inputs import PlanningInputs
-from localmotion.training.preparation.phases.job import PreparationJob
 from localmotion.training.preparation.planning.family import plan_family
+from localmotion.training.preparation.setup import resolve_plan_setup
 
 
 def plan_training(
@@ -22,9 +25,10 @@ def plan_training(
 ) -> Path:
     """Plan on CPU and save a self-contained executable training bundle.
 
-    Uses the original measured Programs and communication costs. Install the
-    same component packages as the profiling allocation. A subsequent training
-    service checks the bundle again before starting its workers.
+    Uses the original measured Programs and communication costs. The installed
+    component packages must reproduce the recorded settings and capture layouts.
+    Compatible source revisions can plan from the same measurements. A subsequent
+    training service checks the bundle again before starting its workers.
 
     Parameters
     ----------
@@ -53,7 +57,8 @@ def plan_training(
     if len(set(paths)) != len(paths):
         raise ValueError("measurements, Plans and report must have distinct paths")
     inputs = PlanningInputs.load(measurements)
-    _, original = PreparationJob(tuple(packages), inputs.config).resolve()
+    setup = resolve_plan_setup(load_registry(packages), inputs.config)
+    original = capture_inventory(prepare_layouts(setup))
     inventory, rejected = prune_failed_templates(original, inputs.failures)
     family = plan_family(
         inventory,

@@ -8,13 +8,14 @@ from dataclasses import replace
 
 import pytest
 
+from engine_tests.fixtures.component_operations import components
 from engine_tests.offline._example import communication
 from engine_tests.offline.test_forward_instances import captured_forward
 from engine_tests.training.test_allocation_coverage import certify, compiler_fixture
 from engine_tests.training.test_measurement_reuse import REUSE
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
-from localmotion import Profiles, TaskProfile, apply_profiles
+from localmotion import Profiles, TaskProfile, apply_profiles, plan_training
 from localmotion.artifacts._values import plain
 from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
 from localmotion.task.allocations.contract import TaskAllocationContract
@@ -30,7 +31,9 @@ from localmotion.task.storage import (
     StorageRootKind,
     TaskStorageContract,
 )
-from localmotion.training.components import ModelReferenceComponent
+from localmotion.training.components import ModelBuild, ModelReferenceComponent
+from localmotion.training.preparation import setup
+from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.cost_evidence import (
     communication_edits,
     profile_edits,
@@ -40,6 +43,7 @@ from localmotion.training.preparation.artifacts.measurement_export import (
 )
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.offline import executable
 from localmotion.training.preparation.offline.inputs import PlanningInputs
 from localmotion.training.preparation.offline.plans import LocalPlans
 from localmotion.training.preparation.offline.reconciliation import (
@@ -184,6 +188,46 @@ def measured(tmp_path, monkeypatch, request):
         prepare_layouts(resolve_training(installed(), config=config))
     )
     return root, path, inputs, target
+
+
+@pytest.mark.parametrize("measured", [2], indirect=True)
+def test_executable_replan_preserves_measured_sources_across_revisions(
+    measured, monkeypatch, tmp_path
+):
+    _, archive, inputs, _ = measured
+    config = inputs.config
+    current = (
+        replace(config.engine_source, digest="a" * 64),
+        replace(config.client_source, digest="b" * 64),
+    )
+    monkeypatch.setattr(setup, "setup_sources", lambda: current)
+    registry = installed(
+        model_source=replace(config.component_sources["model"], digest="c" * 64)
+    )
+    monkeypatch.setattr(executable, "load_registry", lambda _: registry)
+    bundle = TrainingBundle.load(
+        plan_training(archive, tmp_path / "plans.lm", workers=1)
+    )
+    assert bundle.config == config
+    assert {key: source.digest for key, source in bundle.sources.items()} == {
+        key: source.digest for key, source in inputs.sources.items()
+    }
+    assert set(bundle.recheck(registry).plans) == {0, 1}
+
+
+def test_executable_replan_rejects_incompatible_installed_capture(
+    measured, monkeypatch, tmp_path
+):
+    _, archive, _, _ = measured
+    model = replace(
+        components()[0].component,
+        build=lambda config, _: ModelBuild({"num_classes": config.num_classes + 1}),
+    )
+    monkeypatch.setattr(executable, "load_registry", lambda _: installed(model=model))
+    destination = tmp_path / "plans.lm"
+    with pytest.raises(ValueError, match="exactly the capture inventory"):
+        plan_training(archive, destination, workers=1)
+    assert not destination.exists()
 
 
 def changed_profiles(inputs):
