@@ -47,6 +47,36 @@ def startup(child):
     )
 
 
+def test_long_worker_tmpdir_supports_peer_sockets_on_the_assigned_filesystem(tmp_path):
+    target = tmp_path / ("collector-" * 12) / "tmp"
+    target.mkdir(parents=True)
+    script = """
+import os, socket, sys, tempfile
+from pathlib import Path
+with socket.socket(fileno=int(sys.argv[1])) as control:
+    with tempfile.TemporaryDirectory(prefix='moonep_ipc_') as shared:
+        path = Path(shared) / 'rank_0'
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as peer:
+            peer.settimeout(5)
+            peer.bind(str(path))
+            control.sendall(os.fsencode(path) + b'\\n')
+            control.sendall(peer.recv(4))
+"""
+    with ConnectedProcess(
+        lambda fd: [sys.executable, "-c", script, str(fd)],
+        environment={**os.environ, "TMPDIR": str(target)},
+        directory=tmp_path / "logs",
+        cwd=tmp_path,
+    ) as child:
+        path = Path(os.fsdecode(child.stream.readline().rstrip()))
+        alias = path.parents[1]
+        assert alias.resolve() == target and path.resolve().is_socket()
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as peer:
+            peer.sendto(b"ping", str(path))
+        assert child.stream.read(4) == b"ping"
+    assert target.is_dir() and not alias.parent.exists()
+
+
 @pytest.mark.parametrize("guard", [False, True])
 def test_private_control_survives_large_logs_and_closes_orderly_on_eof(tmp_path, guard):
     with launch(tmp_path, guard=guard) as child:

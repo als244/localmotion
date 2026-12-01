@@ -276,7 +276,7 @@ from pathlib import Path
 from localmotion.orchestration.capture.progress import write_progress
 from localmotion_client.protocol.captures import NsightWindow
 path = Path(sys.argv[2])
-assert path.parent == Path(os.environ['TMPDIR']).parent
+assert path.parent.resolve() == Path(os.environ['TMPDIR']).resolve().parent
 state = 'running' if fault == 'partial' else 'complete'
 write_progress(path, NsightWindow(2, 2, state, 1 if fault == 'partial' else 2,
                                  'history', 'first', 'last'))

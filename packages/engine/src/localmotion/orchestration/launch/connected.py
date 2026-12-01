@@ -1,15 +1,20 @@
 """Node-daemon-owned child control sockets, separate from bounded process logs."""
 
+import os
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from socket import SHUT_RDWR, socketpair
+from tempfile import TemporaryDirectory
 from threading import RLock
 from typing import BinaryIO, Self, cast
 
 from localmotion_client._records import number
 
 from .supervision import OwnedProcess
+
+# Leave space in a Unix socket address for a provider's subdirectory and socket.
+_SOCKET_TMPDIR_BYTES = 64
 
 
 class ConnectedProcess:
@@ -41,10 +46,23 @@ class ConnectedProcess:
         self.closed = False
         self._lock = RLock()
         self._ready = False
+        self._short_tmp: TemporaryDirectory[str] | None = None
         try:
             self._socket.settimeout(startup_timeout)
             self.stream = cast(BinaryIO, self._socket.makefile("rwb", buffering=0))
             try:
+                if tmpdir := environment.get("TMPDIR"):
+                    target = (cwd / tmpdir).absolute()
+                    if (
+                        len(os.fsencode(target)) > _SOCKET_TMPDIR_BYTES
+                        and target.is_dir()
+                    ):
+                        # Keep all files on the assigned filesystem. Peer workers
+                        # can use this short name for the life of the child.
+                        self._short_tmp = TemporaryDirectory(prefix="lm-", dir="/tmp")
+                        alias = Path(self._short_tmp.name) / "tmp"
+                        alias.symlink_to(target, target_is_directory=True)
+                        environment = {**environment, "TMPDIR": str(alias)}
                 self.process = OwnedProcess(
                     command(child.fileno()),
                     environment=environment,
@@ -59,6 +77,8 @@ class ConnectedProcess:
                 raise
         except BaseException:
             self._socket.close()
+            if self._short_tmp is not None:
+                self._short_tmp.cleanup()
             raise
         finally:
             # Only the child may retain its socket end after spawn; otherwise
@@ -99,6 +119,8 @@ class ConnectedProcess:
                         else grace_seconds,
                         terminate_seconds=terminate_seconds,
                     )
+                if self._short_tmp is not None:
+                    self._short_tmp.cleanup()
                 self.closed = True
 
     def __enter__(self) -> Self:
