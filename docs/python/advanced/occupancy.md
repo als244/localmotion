@@ -206,12 +206,15 @@ stage is one place in the model, and a step repeats its stages: stages that
 compile to the same tasks are one *kind*, lettered in the order the step
 reaches them, and every microbatch runs each stage again. A letter belongs to
 the Plan it is shown for. Each kind is one
-card, titled with its letter and the parts of the model its stages cover, with
-how many occurrences chose each alternative. A map above the cards has a line
-per stage: the modules that stage covers, read from the parameters and buffers
-its own tasks touch, the choice in each microbatch, and its kind with the
+card under **Executable profiles**, titled with its letter and model location,
+with how many occurrences chose each alternative. The map above the cards
+shows each stage's model location, the choice in each microbatch, and its kind with the
 number of stages of that kind and, when they are elsewhere too, which.
-Consecutive stages that chose alike, of the same kinds, share a line. A model
+Consecutive stages that chose alike, of the same kinds, share a line. For
+numbered blocks the location label omits modules shared across blocks. Hover
+over the location or card title for all modules referenced by the tasks'
+registered parameters and buffers. Select a choice in the map to open its
+executable profiles. A model
 whose layers each compile differently has one kind per stage. A card sets a
 kind's alternatives side by side, the selected one
 outlined: each task by what it does, where `(accumulating)` marks a backward
