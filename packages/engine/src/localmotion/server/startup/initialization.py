@@ -32,7 +32,7 @@ def resolve_initialization(
             artifacts,
             session_id=session_id,
             world_size=None,
-            configuration=setup.config,
+            configuration=setup.initialization_config,
         ).resolve(creation.checkpoint)
     )
     weights = []
@@ -49,7 +49,9 @@ def resolve_initialization(
         if ref is None:
             raise ValueError("initial weights are not in this owner's artifact storage")
         if ref.media_type == WEIGHTS_MEDIA_TYPE:
-            weights_source = resolve_weights(artifacts, ref, setup.config)
+            weights_source = resolve_weights(
+                artifacts, ref, setup.initialization_config
+            )
         else:
             weights.append(ref)
     saved = checkpoint if checkpoint is not None else weights_source

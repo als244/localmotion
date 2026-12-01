@@ -267,7 +267,7 @@ class LocalCreation:
                 checkpoint = self._convert_state(
                     checkpoint,
                     plans,
-                    setup.config,
+                    setup.initialization_config,
                     ranks,
                     root,
                     wait=creation.wait_for_resources,
@@ -277,7 +277,7 @@ class LocalCreation:
                 initial_weights = self._convert_state(
                     weights_source,
                     plans,
-                    setup.config,
+                    setup.initialization_config,
                     ranks,
                     root,
                     wait=creation.wait_for_resources,

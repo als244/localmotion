@@ -76,6 +76,17 @@ class ResolvedSetup:
     def model(self) -> ResolvedModel:
         return self.context.model
 
+    @property
+    def initialization_config(self) -> ResolvedTraining:
+        """Identify the installed hook that can reconstruct omitted frozen weights."""
+        return replace(
+            self.config,
+            component_sources={
+                **self.config.component_sources,
+                "model": self.model.source,
+            },
+        )
+
     def preview(self) -> TrainingPreview:
         return TrainingPreview(
             self.config,
@@ -139,6 +150,8 @@ def _assemble(
     objective: ResolvedObjective,
     optimizer: ResolvedOptimizer | None,
     parallelism: Parallelism,
+    *,
+    check_sources: bool = True,
 ) -> ResolvedSetup:
     schema = combined_schema(model.inputs, objective.inputs)
     partition_shares: tuple[float, ...] | None = None
@@ -181,11 +194,15 @@ def _assemble(
     ):
         raise ValueError("saved operation defaults/order or dependencies differ")
     preset = registry.resolve_preparation(
-        config.preparation.preset, source=config.preparation.source
+        config.preparation.preset,
+        source=config.preparation.source if check_sources else None,
     )
     _search(config.preparation.planning.search)
     prepared, _ = resolve_build_policies(
-        registry, config.preparation, sources=config.policy_sources
+        registry,
+        config.preparation,
+        sources=config.policy_sources,
+        check_sources=check_sources,
     )
     if prepared != config.preparation:
         raise ValueError("saved preparation settings are not fully resolved")
@@ -208,7 +225,10 @@ def _assemble(
                 )
             _search(w.preparation.planning.search)
             checked, _ = resolve_build_policies(
-                registry, w.preparation, sources=config.policy_sources
+                registry,
+                w.preparation,
+                sources=config.policy_sources,
+                check_sources=check_sources,
             )
             if checked != w.preparation:
                 raise ValueError(
@@ -236,7 +256,7 @@ def _assemble(
         for batch in config.batches:
             input_envelope(schema, batch, contract.required_paths)
         expanded = expand_schedules(
-            config.preparation,
+            replace(config.preparation, source=preset.source),
             preset,
             context,
             contract.required_paths,
@@ -519,29 +539,31 @@ def _describe(
     )
 
 
-def resolve_plan_setup(registry: Registry, config: ResolvedTraining) -> ResolvedSetup:
-    """Bind the recorded computation to installed components for execution.
+def resolve_plan_setup(
+    registry: Registry, config: ResolvedTraining, *, check_sources: bool = False
+) -> ResolvedSetup:
+    """Bind recorded contracts to installed hooks, keeping capture provenance.
 
-    The engine and client fingerprints describe the build. Keep them in the
-    snapshot so template IDs still identify the Programs embedded in the Plan.
+    Fresh preparation also verifies that its inputs refer to the exact sources
+    that described them. An executable Plan already contains the compiled work.
     """
-    sources = config.component_sources
+    sources = config.component_sources if check_sources else {}
     if config.reference_component is not None:
         component, _ = registry.model_reference(
-            config.reference_component, source=sources["reference"]
+            config.reference_component, source=sources.get("reference")
         )
         if component.pin(config.model) != config.model:
             raise ValueError("saved pretrained metadata/revision changed")
     assert config.model.name is not None
     model = registry.resolve_model(
-        config.model.name, settings=config.model, source=sources["model"]
+        config.model.name, settings=config.model, source=sources.get("model")
     )
     objective = registry.resolve_objective(
         config.objective.name,
         model=model,
         config=config.objective.config,
         defaults=cast(Mapping[str, Scalar], config.objective.defaults),
-        source=sources["objective"],
+        source=sources.get("objective"),
     )
     optimizer = (
         None
@@ -549,7 +571,7 @@ def resolve_plan_setup(registry: Registry, config: ResolvedTraining) -> Resolved
         else registry.resolve_optimizer(
             config.optimizer.name,
             settings=config.optimizer,
-            source=sources["optimizer"],
+            source=sources.get("optimizer"),
         )
     )
     if (
@@ -565,7 +587,15 @@ def resolve_plan_setup(registry: Registry, config: ResolvedTraining) -> Resolved
     parallelism = config.parallelism
     if parallelism.inputs is None:
         raise ValueError("saved generic parallelism is not fully resolved")
-    return _assemble(registry, config, model, objective, optimizer, parallelism)
+    return _assemble(
+        registry,
+        config,
+        model,
+        objective,
+        optimizer,
+        parallelism,
+        check_sources=check_sources,
+    )
 
 
 def resolve_training(
@@ -607,5 +637,5 @@ def resolve_training(
             raise TypeError("config requires a ResolvedTraining snapshot")
         if (config.engine_source, config.client_source) != setup_sources():
             raise ValueError("saved setup engine/client source identity changed")
-        return resolve_plan_setup(registry, config)
+        return resolve_plan_setup(registry, config, check_sources=True)
     return _describe(registry, **setup)

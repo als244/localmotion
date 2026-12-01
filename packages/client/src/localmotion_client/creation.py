@@ -16,6 +16,7 @@ from .checkpoints import CheckpointHandle
 from .config import Execution, Memory, Resources
 from .protocol.codec import MAX_METADATA_BYTES, decode, encode
 from .protocol.creation import TrainingCreation
+from .protocol.preparation import ResolvedPreparation
 from .protocol.preview import TrainingDescription
 from .protocol.requests import ArtifactRef, WriterLease, identifier
 from .protocol.runs import RunInfo
@@ -144,6 +145,40 @@ def _plans_config(service: ServiceClient, plans: ArtifactRef) -> ResolvedTrainin
     return service._request("GET", f"/v1/artifacts/{plans.id}/config", ResolvedTraining)
 
 
+def _with_capture_sources(
+    requested: ResolvedTraining, captured: ResolvedTraining
+) -> ResolvedTraining:
+    """Register the supplied settings with the provenance of the embedded Programs."""
+
+    def preparation(value: ResolvedPreparation) -> ResolvedPreparation:
+        if value.preset == captured.preparation.preset:
+            return replace(value, source=captured.preparation.source)
+        return value
+
+    return replace(
+        requested,
+        engine_source=captured.engine_source,
+        client_source=captured.client_source,
+        component_sources={
+            name: captured.component_sources.get(name, source)
+            if name != "reference"
+            else source
+            for name, source in requested.component_sources.items()
+        },
+        policy_sources={
+            name: captured.policy_sources.get(name, source)
+            for name, source in requested.policy_sources.items()
+        },
+        preparation=preparation(requested.preparation),
+        workers=[
+            worker
+            if worker.preparation is None
+            else replace(worker, preparation=preparation(worker.preparation))
+            for worker in requested.workers
+        ],
+    )
+
+
 def _resume_config(
     service: ServiceClient, plans: ArtifactRef, checkpoint: ArtifactRef
 ) -> ResolvedTraining:
@@ -226,12 +261,7 @@ def create_training_client(
         if plan_ref is not None and settings is not None:
             # Explicit settings can be described on a newer installation.
             # The Programs being registered were built by the saved revision.
-            captured = _plans_config(service, plan_ref)
-            resolved = replace(
-                resolved,
-                engine_source=captured.engine_source,
-                client_source=captured.client_source,
-            )
+            resolved = _with_capture_sources(resolved, _plans_config(service, plan_ref))
         creation = TrainingCreation(
             resolved,
             plans=plan_ref,

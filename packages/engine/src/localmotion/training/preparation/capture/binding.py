@@ -11,6 +11,7 @@ from localmotion.training.outputs import OutputLayout
 from localmotion.training.preparation.configuration.operations import OperationContract
 from localmotion.training.preparation.configuration.scalars import control_values
 from localmotion_client.inputs.validation import combined_schema
+from localmotion_client.protocol.components import ComponentSource
 from localmotion_client.protocol.controls import ControlSchema, Scalar
 
 
@@ -171,14 +172,18 @@ class OperationBinding:
     ) -> Any:
         return self._result(model, inputs, loss_inputs, loss_params, forward=True)
 
-    def signature(self) -> dict[str, Any]:
+    def signature(
+        self, *, sources: Mapping[str, ComponentSource] | None = None
+    ) -> dict[str, Any]:
         objective = self.contract.objective
+        if sources is None:
+            sources = {"model": self.model.source, "objective": objective.source}
         return {
             "version": 1,
             "operation": self.contract.key.to_dict(),
             "model": {
                 "id": self.model.component.id,
-                "source": self.model.source.to_dict(),
+                "source": sources["model"].to_dict(),
                 "config": dict(self.model.config),
                 "trainable": None
                 if self.model.settings is None or self.model.settings.trainable is None
@@ -187,7 +192,7 @@ class OperationBinding:
             },
             "objective": {
                 "id": objective.component.id,
-                "source": objective.source.to_dict(),
+                "source": sources["objective"].to_dict(),
                 "config": dict(objective.config),
                 "padding_safe": objective.component.padding_safe,
                 "physical_batch_loss": objective.component.physical_batch_loss,

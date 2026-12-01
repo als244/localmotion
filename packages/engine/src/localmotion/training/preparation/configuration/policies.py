@@ -17,6 +17,7 @@ def resolve_build_policies(
     preparation: ResolvedPreparation,
     *,
     sources: Mapping[str, ComponentSource] | None = None,
+    check_sources: bool = True,
 ) -> tuple[ResolvedPreparation, Mapping[str, ComponentSource]]:
     """Pin every installed policy, preserving explicit None and case ordering."""
     used: dict[str, ComponentSource] = {}
@@ -36,7 +37,9 @@ def resolve_build_policies(
                 policy.name,
                 kind=cast(PolicyKind, name),
                 config=policy.config,
-                source=None if sources is None else sources[policy.name],
+                source=sources[policy.name]
+                if sources is not None and check_sources
+                else None,
             )
             if sources is not None and resolved.config != policy.config:
                 raise ValueError("policy defaults changed from the saved configuration")

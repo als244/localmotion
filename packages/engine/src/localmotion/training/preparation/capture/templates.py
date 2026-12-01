@@ -165,7 +165,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
         model_build = constructions[construction_key]
         provenance = {
             "version": 1,
-            "binding": binding.signature(),
+            "binding": binding.signature(sources=setup.config.component_sources),
             "build": build.to_dict(),
             "model_build": model_build.to_dict(),
             "allocation_invariants": {
@@ -188,7 +188,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
             else setup.config.optimizer.to_dict(),
             "optimizer_source": None
             if setup.optimizer is None
-            else setup.optimizer.source.to_dict(),
+            else setup.config.component_sources["optimizer"].to_dict(),
             "optimizer_master_dtype": None
             if setup.optimizer is None or binding.contract.key.operation == "forward"
             else setup.optimizer.master_dtype,

@@ -266,7 +266,7 @@ def test_saved_bundle_initializer_rebinding_rejects_other_changes(saved_family, 
         bundle.with_initialization(change(bundle.config))
 
 
-def test_saved_plan_replays_across_engine_and_client_revisions(
+def test_saved_plan_replays_across_compatible_source_revisions(
     saved_family, monkeypatch, tmp_path
 ):
     bundle, _ = saved_family
@@ -278,11 +278,32 @@ def test_saved_plan_replays_across_engine_and_client_revisions(
     )
     monkeypatch.setattr(setup, "setup_sources", lambda: current)
     restored = TrainingBundle.load(path)
-    registry = installed()
+    model_source = replace(bundle.config.component_sources["model"], digest="c" * 64)
+    registry = installed(model_source=model_source)
     family = restored.recheck(registry)
     assert manifest(family) == plain(bundle.metadata)
-    assert family.inventory.layouts.setup.config == bundle.config
+    live = family.inventory.layouts.setup
+    assert live.config == bundle.config
+    assert live.initialization_config.component_sources["model"] == model_source
+    from localmotion.training.worker.frozen import validate_base
+    from localmotion_client.protocol.checkpoints import FrozenBase
+
+    validate_base(
+        FrozenBase(live.config.model, model_source), live.initialization_config
+    )
+    with pytest.raises(ValueError, match="frozen base"):
+        validate_base(
+            FrozenBase(live.config.model, bundle.config.component_sources["model"]),
+            live.initialization_config,
+        )
     with pytest.raises(ValueError, match="source identity changed"):
+        setup.resolve_training(registry, config=restored.config)
+    monkeypatch.setattr(
+        setup,
+        "setup_sources",
+        lambda: (bundle.config.engine_source, bundle.config.client_source),
+    )
+    with pytest.raises(ValueError, match="model component source changed"):
         setup.resolve_training(registry, config=restored.config)
 
 

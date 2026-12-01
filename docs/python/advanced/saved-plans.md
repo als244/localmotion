@@ -101,10 +101,12 @@ and input placement. The service maps those workers onto its assigned physical
 devices; the client still submits one global batch. No client process per rank,
 `torchrun`, or manual tensor redistribution is needed.
 
-An executable Plan can run on a different LocalMotion engine or client revision.
-Use the ordinary installation on the target host. The archive records the
-engine and client that built its Programs. On replay the service verifies the
-registered component sources and the Plan's input and output contracts. The
+An executable Plan can run on another compatible revision of LocalMotion or
+its registered components. Use the ordinary installation on the target host.
+The archive records the sources used to build its Programs. On replay the service
+resolves the recorded component IDs and checks their settings, input and output
+contracts, resource descriptions and Plan admission. A checkpoint that omits
+frozen weights requires the initializer that originally supplied those weights. The
 target must support the captured GPU architecture and toolchain, memory budgets
 and logical parallelism. Predictions retain their original measurements, so
 compare a traced step on the new host

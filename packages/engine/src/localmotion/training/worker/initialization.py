@@ -74,7 +74,7 @@ def prepare_frozen_initialization(
     setup: ResolvedSetup, base: FrozenBase, rank: int
 ) -> PreparedInitialization:
     """A partial checkpoint, not historical fresh settings, selects its base."""
-    validate_base(base, setup.config)
+    validate_base(base, setup.initialization_config)
     assert base.model.initialize is not None
     context = InitializationContext(
         base.model, base.model.initialize, setup.context.parallelism, rank
