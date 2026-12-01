@@ -554,7 +554,8 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
         "worker_cmd = args[worker_start:]\n"
         "fd = int(worker_cmd[worker_cmd.index('--control-fd') + 1])\n"
         "proc = subprocess.run(worker_cmd, pass_fds=(fd,))\n"
-        "pathlib.Path(output_stem + '.nsys-rep').write_bytes(b'daemon-nsys-sentinel')\n"
+        "report_path = pathlib.Path(output_stem + '.1.nsys-rep')\n"
+        "report_path.write_bytes(b'daemon-nsys-sentinel')\n"
         "raise SystemExit(proc.returncode)\n"
     )
     fake_nsys.chmod(0o755)

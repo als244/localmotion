@@ -33,7 +33,7 @@ from localmotion_client.protocol.captures import (
 )
 from localmotion_client.protocol.requests import ArtifactRef
 
-from .nsys import NsysCapture
+from .nsys import NsysCapture, normalize_report_name
 from .progress import read_progress
 
 
@@ -271,6 +271,7 @@ class CaptureFiles:
                     raise ValueError(
                         "capture progress differs from the selected window"
                     )
+            normalize_report_name(self._report)
             if self._report.exists():
                 with _open_regular(self._report) as stream:
                     size = os.fstat(stream.fileno()).st_size

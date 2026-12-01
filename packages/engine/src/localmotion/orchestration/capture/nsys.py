@@ -9,6 +9,19 @@ from shutil import which
 from typing import Self, cast
 
 
+def normalize_report_name(report: Path) -> None:
+    """Give a single captured range its stable public filename after Nsight exits."""
+    reports = list(report.parent.glob(f"{report.stem}*.nsys-rep"))
+    if not reports or reports == [report]:
+        return
+    # Nsight 2025.6 and later number the files produced in repeat mode,
+    # including the first and only range. One report must cover our whole window.
+    numbered = report.with_suffix(".1.nsys-rep")
+    if reports != [numbered] or not numbered.is_file() or numbered.is_symlink():
+        raise ValueError("expected a single Nsight report for the capture window")
+    numbered.rename(report)
+
+
 @dataclass(frozen=True)
 class NsysCapture:
     """Collect a contiguous interval of one-based, complete training updates.

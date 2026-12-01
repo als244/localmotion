@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from ..launch.rank_device import isolate_device
-from .nsys import NsysCapture
+from .nsys import NsysCapture, normalize_report_name
 
 
 def collect(
@@ -72,6 +72,7 @@ def collect(
                 f"rank {rank} Nsight/worker failed ({result.returncode}); "
                 f"see {directory / 'collector.log'}"
             )
+        normalize_report_name(report)
         if not report.is_file() or not report.stat().st_size:
             raise RuntimeError(f"Nsight exited without a nonempty report: {report}")
         metadata.update(status="complete", report_bytes=report.stat().st_size)

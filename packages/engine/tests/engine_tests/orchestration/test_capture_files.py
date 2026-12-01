@@ -76,9 +76,13 @@ def ready(files):
     (files.directory / "trace.nsys-rep").write_bytes(b"sentinel native report")
 
 
-def test_reports_require_confirmed_exit_and_retain_output_until_transfer_ends(tmp_path):
+@pytest.mark.parametrize("filename", ["trace.nsys-rep", "trace.1.nsys-rep"])
+def test_reports_require_confirmed_exit_and_retain_output_until_transfer_ends(
+    tmp_path, filename
+):
     with capture(tmp_path) as ctx:
         ready(ctx.files)
+        (ctx.files.directory / "trace.nsys-rep").rename(ctx.files.directory / filename)
         held = ctx.disk.used
         command = ctx.files.command([sys.executable, "worker.py"])
         assert "--capture-range-end=repeat" in command

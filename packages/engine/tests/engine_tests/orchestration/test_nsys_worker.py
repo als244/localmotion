@@ -51,7 +51,8 @@ def test_collector_preserves_global_and_local_rank_and_scopes_metrics(
             arg.split("=", 1)[1] for arg in command if arg.startswith("--output=")
         )
         assert Path(output).parent.name == "rank-00010"
-        Path(output).with_suffix(".nsys-rep").write_bytes(b"captured")
+        suffix = ".1.nsys-rep" if mask is None else ".nsys-rep"
+        Path(output).with_suffix(suffix).write_bytes(b"captured")
         return SimpleNamespace(returncode=0)
 
     monkeypatch.setattr(nsys_worker.subprocess, "run", launch)

@@ -53,3 +53,12 @@ def test_service_flush_interval_reaches_collector(interval, tmp_path, monkeypatc
 def test_invalid_capture_is_rejected_before_launch(options):
     with pytest.raises(ValueError):
         NsysCapture(**options)
+
+
+def test_multiple_numbered_native_reports_cannot_represent_one_window(tmp_path):
+    from localmotion.orchestration.capture.nsys import normalize_report_name
+
+    for number in (1, 2):
+        (tmp_path / f"trace.{number}.nsys-rep").write_bytes(b"report")
+    with pytest.raises(ValueError, match="single Nsight report"):
+        normalize_report_name(tmp_path / "trace.nsys-rep")

@@ -22,7 +22,7 @@ from localmotion.orchestration.capture.files import (
     capture_worker_environment,
     check_capture_directory,
 )
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.nsys import NsysCapture, normalize_report_name
 from localmotion.orchestration.launch.admission import (
     NodeAdmission,
     NodeLease,
@@ -868,6 +868,7 @@ class DaemonAssignments:
                     relpath=f"captures/{worker.assignment}/window.json",
                 )
                 window_uploaded = True
+            normalize_report_name(capture.report_path)
             if capture.report_path.is_file():
                 size = capture.report_path.stat().st_size
                 if not 0 < size <= capture.disk_bytes:
