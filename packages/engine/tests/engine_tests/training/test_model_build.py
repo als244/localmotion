@@ -7,12 +7,16 @@ from dataclasses import asdict, dataclass, replace
 import pytest
 
 from engine_tests.fixtures.component_operations import components
+from engine_tests.offline._example import program
 from engine_tests.training.test_setup_resolution import arguments, installed
 from localmotion.operator_preparation import OperatorPreparation
 from localmotion.parallelism import GroupRef
 from localmotion.resources import Resource
 from localmotion.training.components import ComponentLayout, ModelBuild
-from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.capture.templates import (
+    capture_inventory,
+    validate_template,
+)
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import Preparation
@@ -118,6 +122,48 @@ def test_changed_provider_descriptions_change_capture_identity():
 
     _, second = prepare(replace(model, build=different))
     assert first.templates.keys().isdisjoint(second.templates)
+
+
+def test_template_validates_declared_providers_before_and_after_finalization():
+    model = replace(components()[0].component, config=Config, build=describe)
+    _, inventory = prepare(model)
+    template = next(iter(inventory.templates.values()))
+    signature = template.signature()
+    provider = template.model_build.operator_preparation[0].to_dict()
+    bindings = {
+        "kind": template.kind,
+        "preparation_template": signature,
+        "profiling_scenario": signature["scenario"],
+    }
+    finalized = replace(
+        program(), bindings=bindings, resources=template.model_build.resources
+    )
+    pending = replace(finalized, bindings={**bindings, "unfinalized": True})
+    validate_template(template, pending)
+
+    changed = template.signature()
+    changed["model_build"]["operator_preparation"] = []
+    with pytest.raises(ValueError, match="saved capture differs"):
+        validate_template(
+            template,
+            replace(
+                pending, bindings={**pending.bindings, "preparation_template": changed}
+            ),
+        )
+
+    def finalized_with(provider):
+        return replace(
+            finalized,
+            bindings={**bindings, "operator_preparation": {"providers": [provider]}},
+        )
+
+    with pytest.raises(ValueError, match="saved capture differs"):
+        validate_template(template, finalized)
+    with pytest.raises(ValueError, match="saved capture differs"):
+        validate_template(
+            template, finalized_with({**provider, "options": {"other": True}})
+        )
+    validate_template(template, finalized_with(provider))
 
 
 def test_component_coordinates_are_source_bound_before_any_model_construction():

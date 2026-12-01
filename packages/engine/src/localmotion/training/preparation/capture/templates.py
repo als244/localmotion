@@ -9,7 +9,7 @@ from hashlib import sha256
 from types import MappingProxyType
 from typing import Any, Literal
 
-from localmotion.artifacts.program import Program
+from localmotion.artifacts.program import Program, is_finalized
 from localmotion.training.components.build import ModelBuild, ModelBuildContext
 from localmotion.training.components.samples import RepresentativePattern
 from localmotion.training.inputs.adapters import InputLayout
@@ -329,12 +329,17 @@ def instantiate_program(use: TemplateUse, program: Program) -> Program:
 
 
 def validate_template(template: CaptureTemplate, program: Program) -> None:
+    # The signature pins the provider declarations at capture. Their manifests
+    # are produced later, when the tasks run on the target during finalization.
+    signature = template.signature()
+    expected_providers = (
+        template.model_build.operator_preparation if is_finalized(program) else ()
+    )
     preparations = program.bindings.get("operator_preparation", {}).get("providers", ())
     if (
         program.bindings.get("kind") != template.kind
-        or plain(program.bindings.get("preparation_template")) != template.signature()
-        or plain(program.bindings.get("profiling_scenario"))
-        != template.signature()["scenario"]
+        or plain(program.bindings.get("preparation_template")) != signature
+        or plain(program.bindings.get("profiling_scenario")) != signature["scenario"]
         or program.resources != template.model_build.resources
         or plain(program.bindings.get("component_layouts", ()))
         != [value.to_dict() for value in template.model_build.component_layouts]
@@ -342,6 +347,6 @@ def validate_template(template: CaptureTemplate, program: Program) -> None:
             {name: plain(value[name]) for name in ("factory", "options")}
             for value in preparations
         ]
-        != [value.to_dict() for value in template.model_build.operator_preparation]
+        != [value.to_dict() for value in expected_providers]
     ):
         raise ValueError("saved capture differs from the requested template")
