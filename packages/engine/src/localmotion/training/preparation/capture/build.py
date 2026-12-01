@@ -17,6 +17,11 @@ from localmotion.training.preparation.capture.operation_build import (
 from localmotion.training.preparation.capture.representative import (
     representative_inputs,
 )
+from localmotion.training.preparation.capture.template_cache import (
+    load_cached_template_program,
+    save_cached_template_program,
+    template_cache_key,
+)
 from localmotion.training.preparation.capture.templates import TemplateInventory
 from localmotion.training.preparation.configuration.policies import (
     materialize_build_options,
@@ -42,6 +47,16 @@ def build_template(
 
     setup = inventory.layouts.setup
     template = inventory.templates[template_id]
+    cache_key: str | None = None
+    if not finalize:
+        cache_key = template_cache_key(
+            inventory, template_id, target=target, rank_map=rank_map
+        )
+        cached = load_cached_template_program(
+            cache_key, inventory, template_id, target=target
+        )
+        if cached is not None:
+            return cached
     options = materialize_build_options(
         registry, template.build, setup.config.policy_sources
     )
@@ -85,10 +100,13 @@ def build_template(
             "profiling_scenario": template.signature()["scenario"],
         },
     )
-    return replace(
+    program = replace(
         program,
         bindings={
             **program.bindings,
             "allocation_coverage": allocation_coverage(template, program),
         },
     )
+    if cache_key is not None:
+        save_cached_template_program(cache_key, program)
+    return program

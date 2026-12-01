@@ -80,3 +80,59 @@ def test_reuse_optimizer_captures_deduplicates_across_microbatch_sizes(monkeypat
     assert len(calls) == 2
     assert p1.bindings["optimizer_bindings"] == p2.bindings["optimizer_bindings"]
     assert p3.bindings["optimizer_bindings"]
+
+
+@pytest.mark.cuda
+def test_persistent_template_program_cache_skips_capture_and_recovers_corruption(
+    monkeypatch, tmp_path
+):
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    from localmotion.training.components import load_registry
+    from localmotion.training.preparation.capture import build as capture_build
+    from localmotion.training.preparation.capture.templates import capture_inventory
+    from localmotion.training.preparation.configuration.layouts import prepare_layouts
+    from localmotion.training.preparation.setup import resolve_training
+    from localmotion_client import BatchConfig, Memory, Model, Objective, Optimizer
+
+    monkeypatch.setenv("LOCALMOTION_BUILD_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("TORCHINDUCTOR_CACHE_DIR", str(tmp_path / "inductor"))
+
+    registry = load_registry(("localmotion-workloads",))
+    resolved = resolve_training(
+        registry,
+        model=Model("regression"),
+        objective=Objective("weighted_squared_error"),
+        optimizer=Optimizer("adamw"),
+        batch=BatchConfig(limits={"max_examples": 8}),
+        memory=Memory(device_gib=1, spill_gib=1),
+    )
+    inventory = capture_inventory(prepare_layouts(resolved))
+    template_id = next(iter(inventory.templates))
+
+    first = capture_build.build_template(
+        registry, inventory, template_id, finalize=False
+    )
+    cached_files = list((tmp_path / "cache" / "templates").rglob("*.lm"))
+    assert len(cached_files) == 1
+
+    # Warm hit must skip build_operation (export, partitioning, Inductor) completely.
+    def unexpected(*args, **kwargs):
+        raise AssertionError("warm template cache hit invoked build_operation")
+
+    monkeypatch.setattr(capture_build, "build_operation", unexpected)
+    second = capture_build.build_template(
+        registry, inventory, template_id, finalize=False
+    )
+    assert second.digest == first.digest
+    assert second.bindings.get("unfinalized") is True
+
+    # Corrupted template cache entry is ignored and overwritten on rebuild.
+    monkeypatch.undo()
+    monkeypatch.setenv("LOCALMOTION_BUILD_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("TORCHINDUCTOR_CACHE_DIR", str(tmp_path / "inductor"))
+    cached_files[0].write_bytes(b"corrupt")
+    recovered = capture_build.build_template(
+        registry, inventory, template_id, finalize=False
+    )
+    assert recovered.digest == first.digest
