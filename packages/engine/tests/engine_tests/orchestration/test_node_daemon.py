@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -59,10 +60,15 @@ def test_partial_claim_failure_has_no_leak():
     owners.close()
 
 
-def test_failed_child_cleanup_retains_node_daemon_owner_for_retry(monkeypatch):
+def test_failed_child_cleanup_retains_node_daemon_owner_for_retry(
+    monkeypatch, tmp_path
+):
     node, owners = claims()
     owners.handle(command())
     lease = owners._leases["run"]
+    worker = Mock(worker_root=tmp_path / "worker", stop_event=Event(), capture=None)
+    worker.worker_root.mkdir()
+    owners._workers["run"] = worker
     close = lease.close
     monkeypatch.setattr(
         lease, "close", lambda: (_ for _ in ()).throw(RuntimeError("still live"))
@@ -70,9 +76,14 @@ def test_failed_child_cleanup_retains_node_daemon_owner_for_retry(monkeypatch):
     with pytest.raises(BaseExceptionGroup):
         owners.close()
     assert node.used.claims == 1 and owners.active() == ("run",)
+    assert worker.stop_event.is_set() and worker.worker_root.is_dir()
+    assert owners._workers["run"] is worker
     monkeypatch.setattr(lease, "close", close)
     owners.close()
-    assert node.used.claims == 0
+    assert node.used.claims == 0 and not owners.active()
+    worker.uplink.join.assert_called_once()
+    worker.downlink.join.assert_called_once()
+    assert not worker.worker_root.exists()
 
 
 def test_locks_cover_different_work_roots_and_retain_partial_acquisition():

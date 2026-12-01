@@ -890,22 +890,24 @@ class DaemonAssignments:
         }
 
     def stop(self, assignment: str) -> dict[str, Value] | None:
-        worker: _ManagedWorker | None = None
         with self._lock:
             closing = self.closed
             self._stopped.add(assignment)
-            worker = self._workers.pop(assignment, None)
+            lease = self._leases.get(assignment)
+            if lease is None:
+                return None
+            worker = self._workers.get(assignment)
             if worker is not None:
                 worker.stop_event.set()
-            lease = self._leases.get(assignment)
-        if lease is not None:
-            try:
-                lease.close()
-            finally:
-                with self._lock:
-                    if self._leases.get(assignment) is lease:
-                        del self._leases[assignment]
-                        self._active = tuple(self._leases)
+        # A failed close can leave a live child. Keep the heartbeat claim and
+        # worker handles available until a retry confirms the child has exited.
+        lease.close()
+        with self._lock:
+            if self._leases.get(assignment) is not lease:
+                return None
+            del self._leases[assignment]
+            self._active = tuple(self._leases)
+            worker = self._workers.pop(assignment, None)
         if worker is None:
             return None
         capture_receipt: dict[str, Value] | None = None
