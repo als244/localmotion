@@ -10,7 +10,7 @@
 
 **High-throughput large model, long-context training under strict memory budgets.**
 
-LocalMotion compiles PyTorch training steps, profiles compute, memory, and communication costs, and solves for a verified execution plan that jointly optimizes **microbatch sizing, parallelism, recomputation, task ordering, collective communication, and asynchronous GPU ↔ spill data movement**.
+LocalMotion compiles PyTorch training steps, profiles compute, memory, and communication costs, and solves for a verified execution plan that jointly optimizes **microbatch sizing, parallelism, recomputation, task ordering, and asynchronous collective communication and hierarchical data movement**.
 
 ## Build, profile, plan, execute
 
