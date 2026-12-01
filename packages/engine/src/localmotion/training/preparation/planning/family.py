@@ -52,6 +52,7 @@ def plan_family(
     profiled: Mapping[str, ProfiledProgram],
     communication: Mapping[str, CommunicationInfo],
     *,
+    search_workers: int | None = None,
     pool_memory: Mapping[int, PoolMemoryProfile] | None = None,
     max_plan_attempts: int = 16384,
     max_family_attempts: int = 4096,
@@ -106,7 +107,7 @@ def plan_family(
     assert configuration.search is not None and configuration.workers is not None
     search = replace(
         SearchOptions.from_dict(configuration.search, "planning.search"),
-        workers=configuration.workers,
+        workers=configuration.workers if search_workers is None else search_workers,
     )
     rank_budgets = {
         rank: MemoryBudgets(

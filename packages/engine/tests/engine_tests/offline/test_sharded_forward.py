@@ -12,6 +12,7 @@ from localmotion import (
     apply_profiles,
     plan_program,
 )
+from localmotion.planning.shared import _spill_bytes
 from localmotion.reporting.rows import transfer_rows
 from localmotion.simulator import TransferDirection
 
@@ -105,6 +106,11 @@ def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path)
     loaded = Plan.load(tmp_path / "sharded.lm")
     assert loaded.program.parallelism == result.program.parallelism
     assert loaded.timeline == result.timeline
+    # Two schedules sharing the same weight use one host shard, including
+    # after reloading the saved Plan with its full-width capture aliases.
+    assert loaded.program.alias_groups[0].spill_size_bytes == 64
+    shared = {"": {}, "second": {"weight_storage": ("", "weight_storage")}}
+    assert _spill_bytes([("", result), ("second", loaded)], shared) == 16
 
     # A calibrated collective replaces only that phase, never its host copy.
     measured = replace(

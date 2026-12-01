@@ -106,6 +106,7 @@ def test_joint_spill_counts_persistent_state_once_beside_the_largest_transient_p
             program=SimpleNamespace(
                 alias_groups=aliases, final_residency=entries, bindings={}, objects=()
             ),
+            _costed_program=SimpleNamespace(alias_groups=aliases),
             schedule=SimpleNamespace(initial_residency=entries),
             timeline=SimpleNamespace(
                 spill_transient_peak_bytes=peak, spill_transient_end_bytes=end
@@ -133,6 +134,11 @@ def test_joint_spill_counts_persistent_state_once_beside_the_largest_transient_p
     # Transient spill a Plan leaves at its end stays held from then on.
     leaving = plan("weights", "inputs", 32, 32, end=16)
     assert _spill_bytes([("", leaving), ("evaluation", evaluation)], maps) == 272
+    incompatible = plan("eval-weights", "inputs", 128, 16)
+    weight, inputs = incompatible._costed_program.alias_groups
+    incompatible._costed_program.alias_groups = (replace(weight, size_bytes=32), inputs)
+    with pytest.raises(ValueError, match="shared state spill size differs"):
+        _spill_bytes([("", training), ("evaluation", incompatible)], maps)
 
 
 def test_gradients_coexist_with_every_transient_peak_but_a_complete_steps():
@@ -156,6 +162,7 @@ def test_gradients_coexist_with_every_transient_peak_but_a_complete_steps():
                 bindings=bindings,
                 objects=objects,
             ),
+            _costed_program=SimpleNamespace(alias_groups=aliases),
             schedule=SimpleNamespace(initial_residency=entries),
             timeline=SimpleNamespace(
                 spill_transient_peak_bytes=peak, spill_transient_end_bytes=0

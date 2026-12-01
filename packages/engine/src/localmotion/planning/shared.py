@@ -134,14 +134,18 @@ def _spill_bytes(
     left = 0
     open_peak = closed_peak = 0
     for name, plan in paths:
-        groups = {a.alias_group_id: a for a in plan.program.alias_groups}
+        # The execution layout carries shard-local host widths. Capture aliases
+        # still describe the full device tensors materialized for compute.
+        groups = {a.alias_group_id: a for a in plan._costed_program.alias_groups}
         mapping = mappings[name]
         keys = {alias: mapping.get(alias, (name, alias)) for alias in groups}
         entries = (*plan.schedule.initial_residency, *plan.program.final_residency)
         held = {e.alias_group_id for e in entries if e.location is MemoryLocation.SPILL}
         held |= {alias for alias, group in groups.items() if group.retain_spill_copy}
         for alias in held:
-            persistent[keys[alias]] = groups[alias].spill_size_bytes
+            size = groups[alias].spill_size_bytes
+            if persistent.setdefault(keys[alias], size) != size:
+                raise ValueError(f"shared state spill size differs for {alias}")
         gradients = gradient_aliases(plan.program)
         gradient_keys.update(keys[alias] for alias in gradients)
         left += plan.timeline.spill_transient_end_bytes

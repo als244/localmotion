@@ -17,6 +17,7 @@ def plan_training(
     destination: str | Path,
     *,
     report: str | Path | None = None,
+    workers: int | None = None,
     packages: Sequence[str] = ("localmotion-workloads",),
 ) -> Path:
     """Plan on CPU and save a self-contained executable training bundle.
@@ -33,6 +34,9 @@ def plan_training(
         Output file for the executable Plans, usually ``plans.lm``.
     report : str or pathlib.Path, optional
         Output HTML file with the simulated schedules of all ranks.
+    workers : int, optional
+        CPU search workers for this allocation. Defaults to the measured
+        setup's setting. Zero selects automatic parallelism.
     packages : sequence of str, optional
         Installed workload distributions that supplied the measured setup.
 
@@ -52,7 +56,11 @@ def plan_training(
     _, original = PreparationJob(tuple(packages), inputs.config).resolve()
     inventory, rejected = prune_failed_templates(original, inputs.failures)
     family = plan_family(
-        inventory, inputs.sources, inputs.communication, prior_rejections=rejected
+        inventory,
+        inputs.sources,
+        inputs.communication,
+        prior_rejections=rejected,
+        search_workers=workers,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as temporary:

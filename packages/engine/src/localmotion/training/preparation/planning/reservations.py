@@ -36,8 +36,15 @@ def _persistent(program: Program, rank: int) -> _Persistent:
     shared: dict[StateId, int] = {}
     gradients = set()
     private = 0
+    # Before a Plan has transfer recipes, the captured shard bindings supply
+    # the same padded local widths that communication_transfers will use.
+    shards = {
+        **program.bindings.get("gradient_shards", {}),
+        **program.bindings.get("weight_shards", {}),
+    }
     for alias in held:
-        size = groups[alias].spill_size_bytes
+        shard = shards.get(alias)
+        size = groups[alias].spill_size_bytes if shard is None else shard["shard_bytes"]
         names = identities.get(alias)
         if not names:
             private += size

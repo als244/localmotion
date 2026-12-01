@@ -1,8 +1,11 @@
 """The spill each Plan leaves for persistent state its run's other operations keep."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
+from engine_tests.offline.test_shared_plans import registered
 from localmotion.artifacts.state import StateId
+from localmotion.ir import MemoryLocation, ResidencySpec
 from localmotion.training.preparation.planning import reservations as module
 from localmotion.training.preparation.planning.reservations import spill_reservations
 
@@ -10,6 +13,25 @@ WEIGHT = StateId("parameter", "weight")
 MASTER = StateId("master", "weight")
 MOMENT = StateId("optimizer", "weight.exp_avg")
 GRADIENT = StateId("gradient", "weight")
+
+
+def test_reservations_use_local_widths_for_sharded_and_replicated_state():
+    source = registered(tied=False)
+    source = replace(
+        source,
+        final_residency=tuple(
+            ResidencySpec(a.alias_group_id, MemoryLocation.SPILL)
+            for a in source.alias_groups
+        ),
+        bindings={
+            **source.bindings,
+            "weight_shards": {"0": {"shard_bytes": 16}},
+        },
+    )
+    assert module._persistent(source, 0).shared == {
+        StateId("parameter", "linear.weight"): 16,
+        StateId("parameter", "head.weight"): 64,
+    }
 
 
 def test_each_plan_leaves_room_for_what_the_others_keep(monkeypatch):

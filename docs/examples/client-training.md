@@ -143,6 +143,7 @@ device as process-local device 0.
 3. In a CPU-only allocation, run
    `localmotion.plan_training("measurements.zip", "plans.lm", report="plan.html")`.
    The bundle contains the selected Plans and their measured executables.
+   Pass `workers=` to set the CPU search worker count for this allocation.
 4. In the next matching eight-GPU allocation, start a fresh service. Upload
    the Plans with `saved = client.artifacts.upload("plans.lm").result()` and
    use `client.create_training_client(plans=saved).result()` to start training.
