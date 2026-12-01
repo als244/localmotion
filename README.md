@@ -25,28 +25,50 @@ Capture the model, loss and optimizer for the input shapes and parallelism in th
 ```python
 from localmotion import build_training
 from localmotion_client import (
-    BatchConfig, BuildCandidates, Model, Objective, Optimizer, TrainingSetup, Weights,
+    BatchConfig,
+    BuildCandidates,
+    Model,
+    Objective,
+    Optimizer,
+    TrainingSetup,
+    Weights,
 )
 from localmotion_client.parallelism import data_parallel
 
 workload = TrainingSetup(
-    model=Model("qwen3moe", config={"preset": "30b-a3b"}, initialize=Weights.random(seed=0)),
+    model=Model(
+        "qwen3moe",
+        config={"preset": "30b-a3b"},
+        initialize=Weights.random(seed=0),
+    ),
     objective=Objective.sum(
         {"tokens": Objective("cross_entropy"), "balance": Objective("moe_balance")},
         weights={"balance": 0.001},
     ),
-    optimizer=Optimizer("adamw", precision={
-        "gradient_dtype": "float32", "opt_state_dtype": "float32", "master_dtype": "float32",
-        "parameter_rounding": "stochastic",
-    }),
+    optimizer=Optimizer(
+        "adamw",
+        precision={
+            "gradient_dtype": "float32",
+            "opt_state_dtype": "float32",
+            "master_dtype": "float32",
+            "parameter_rounding": "stochastic",
+            "opt_state_rounding": "stochastic",
+        },
+    ),
     parallelism=data_parallel(8),
-    global_batch=BatchConfig(limits={
-        "token_capacity": 2097152, "max_sequence_length": 4096, "max_sequences": 4096,
-    }),
+    global_batch=BatchConfig(
+        limits={
+            "token_capacity": 2097152,
+            "max_sequence_length": 4096,
+            "max_sequences": 4096,
+        },
+    ),
 )
 
+# Each candidate processes part of the same global batch on each rank.
 build_training(
-    "build.lm", workload,
+    "build.lm",
+    workload,
     build_candidates=BuildCandidates(microbatch_sizes=[16384, 32768, 65536]),
 )
 ```
@@ -71,14 +93,19 @@ from localmotion import plan_training
 from localmotion_client import Memory
 
 plan_training(
-    "profile.lm", "plans.lm", memory=Memory(device_gib=20, spill_gib=96),
-    report="plans.html", workers=8,
+    "profile.lm",
+    "plans.lm",
+    memory=Memory(device_gib=20, spill_gib=96),
+    report="plans.html",
+    workers=8,
 )
 ```
 
 ### 4. Execute
 
-Load `plans.lm` and train for ten updates. The loader groups variable-length FineWeb-Edu documents into global batches that fit the saved plans. LocalMotion packs them into microbatches across the GPUs. Prepare the next batch while the current update runs. The live table shows loss and throughput, and the final update writes a runtime trace. [Data, batches and model inputs](docs/python/data.md) · [Execution script](examples/pretrain/qwen30b/execute.py)
+LocalMotion supports variable-length sequences and packs each global batch into microbatches across the GPUs. This example reads FineWeb-Edu in contiguous 4096-token windows to match the layout of a pretraining dataset prepared with uniform sequence lengths.
+
+Load `plans.lm` and train for ten updates. The live table shows loss and throughput, and the final update writes a runtime trace. [Data, batches and model inputs](docs/python/data.md) · [Execution script](examples/pretrain/qwen30b/execute.py)
 
 ```python
 from examples.training.text_data import DocumentBatches
@@ -88,19 +115,34 @@ from localmotion_client.schedules import WarmupCosine
 from localmotion_client.text import text_batch_statistics
 
 steps = 10
-lr = WarmupCosine(lr=1e-5, min_lr=1e-6, warmup_steps=2, total_steps=steps)
+lr_sched = WarmupCosine(lr=1e-5, min_lr=1e-6, warmup_steps=2, total_steps=steps)
 table = CommandTable()
+
 with ServiceClient("http://127.0.0.1:8000") as service:
     plans = service.artifacts.upload("plans.lm").result()
     training = service.create_training_client(plans=plans).result()
-    batches = iter(DocumentBatches("data/fineweb-qwen3", training=training))
+
+    data = DocumentBatches(
+        "data/fineweb-qwen3",
+        training=training,
+        force_sequence_length=4096,
+    )
+    batches = iter(data)
     batch = next(batches)
+
     for step in range(steps):
-        pending = training.step(batch, optim={"lr": lr(step)}, runtime_trace=(step == steps - 1))
-        table.track("step", pending, batch=text_batch_statistics(batch))
+        pending_step = training.step(
+            batch,
+            optim={"lr": lr_sched(step)},
+            runtime_trace=(step == steps - 1),
+        )
+        table.track("step", pending_step, batch=text_batch_statistics(batch))
+
+        # Prepare the next batch while this update runs on the GPUs.
         if step + 1 < steps:
             batch = next(batches)
-        result = pending.result()
+        result = pending_step.result()
+
     result.traces[0].download_report("traces/runtime.html").result()
     training.close().result()
 ```

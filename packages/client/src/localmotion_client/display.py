@@ -182,6 +182,8 @@ class CommandTable:
         Text stream the table writes to. Standard output by default.
     max_rows : int, default 20
         Number of recent rows kept and repainted on a terminal.
+    show_supervised : bool, default False
+        Show the per-sequence supervised target counts beside the total lengths.
 
     Attributes
     ----------
@@ -194,9 +196,20 @@ class CommandTable:
     ------
     ValueError
         If ``max_rows`` is below one.
+    TypeError
+        If ``show_supervised`` is not a boolean.
     """
 
-    def __init__(self, *, stream: TextIO | None = None, max_rows: int = 20) -> None:
+    def __init__(
+        self,
+        *,
+        stream: TextIO | None = None,
+        max_rows: int = 20,
+        show_supervised: bool = False,
+    ) -> None:
+        if type(show_supervised) is not bool:
+            raise TypeError("show_supervised must be a boolean")
+        self._show_supervised = show_supervised
         self._stream = sys.stdout if stream is None else stream
         self._interactive = self._stream.isatty()
         self._rows: deque[_Row] = deque(maxlen=integer(max_rows, "max_rows", minimum=1))
@@ -304,10 +317,10 @@ class CommandTable:
         return future
 
     def _line(self, fields: Sequence[object]) -> str:
-        return "  ".join(
-            str(value).rjust(width)
-            for value, width in zip(fields, self._widths, strict=True)
-        )
+        columns = tuple(zip(fields, self._widths, strict=True))
+        if not self._show_supervised:
+            columns = columns[:-1]
+        return "  ".join(str(value).rjust(width) for value, width in columns)
 
     def _row(self, row: _Row) -> str:
         batch, seconds = row.batch, row.seconds

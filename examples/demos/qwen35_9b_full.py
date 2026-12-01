@@ -65,7 +65,7 @@ training.plans.download(options.output / "plans.lm").result()
     json.dumps(training.get_config().to_dict(), indent=2) + "\n"
 )
 
-table = CommandTable()
+table = CommandTable(show_supervised=True)
 batches = iter(data)
 if options.repeat_first_batch:
     batches = repeat(next(batches))

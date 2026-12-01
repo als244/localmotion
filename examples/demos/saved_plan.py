@@ -29,7 +29,7 @@ creation = service.create_training_client(plans=plans, progress=True)
 training = creation.result()
 training.plans.report().result().download(options.output / "plans.html").result()
 
-table = CommandTable()
+table = CommandTable(show_supervised=True)
 batches = iter(data)
 if options.repeat_first_batch:
     batches = repeat(next(batches))

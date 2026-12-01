@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from examples.pretrain.qwen30b.execute import train
-from examples.training.text_data import DocumentBatches
+from examples.training.text_data import DocumentBatches, TokenBatches
 from localmotion_client import BatchConfig
 from localmotion_client.inputs.packing import PackingError
 from localmotion_client.text import text_batch
@@ -94,3 +94,77 @@ def test_example_prepares_one_batch_ahead_and_traces_the_last_update(capsys):
     assert calls[-1].kwargs["optim"]["lr"] == pytest.approx(1e-6)
     trace.download_report.assert_called_once_with("traces/runtime.html")
     assert capsys.readouterr().out.count("done") == steps
+
+
+def test_forced_stream_windows_match_prepacked_updates_without_document_boundaries(
+    tmp_path,
+):
+    tokens = np.arange(18, dtype=np.uint32)
+    tokens.tofile(tmp_path / "train.bin")
+    (tokens % 3 != 0).astype(np.uint8).tofile(tmp_path / "train.mask.bin")
+    (tmp_path / "meta.json").write_text(json.dumps({"vocab_size": 32}))
+    training = Mock()
+    training.get_config.return_value.batches = (
+        BatchConfig(
+            limits={"token_capacity": 8, "max_sequence_length": 4, "max_sequences": 4}
+        ),
+    )
+    source = DocumentBatches(tmp_path, training=training, force_sequence_length=4)
+    expected = TokenBatches(tmp_path, sequence_length=4, sequences_per_step=2)
+    for batch, reference in zip(source, expected, strict=True):
+        for actual, old in zip(batch, reference, strict=True):
+            np.testing.assert_array_equal(actual.inputs["tokens"], old.inputs["tokens"])
+            for key in old.loss_inputs:
+                np.testing.assert_array_equal(
+                    actual.loss_inputs[key], old.loss_inputs[key]
+                )
+    assert training.validate_batch.call_count == 2
+    with pytest.raises(ValueError, match="document boundaries"):
+        DocumentBatches(
+            tmp_path,
+            training=training,
+            force_sequence_length=4,
+            long_document_policy="drop",
+        )
+    with pytest.raises(ValueError, match="force_sequence_length"):
+        DocumentBatches(tmp_path, training=training, force_sequence_length=5)
+
+
+@pytest.mark.parametrize("policy", ["truncate", "drop"])
+def test_long_document_policy_filters_before_forming_examples(tmp_path, policy):
+    tokens = np.array(
+        [1, 2, 99, 3, 4, 5, 6, 7, 99, 8, 9, 99, 10, 11, 12, 99], dtype=np.uint32
+    )
+    tokens.tofile(tmp_path / "train.bin")
+    (tmp_path / "meta.json").write_text(json.dumps({"vocab_size": 100, "eos_id": 99}))
+    training = Mock()
+    training.get_config.return_value.batches = (
+        BatchConfig(
+            limits={"token_capacity": 12, "max_sequence_length": 3, "max_sequences": 8}
+        ),
+    )
+    data = DocumentBatches(tmp_path, training=training, long_document_policy=policy)
+    lengths = [len(d.inputs["tokens"]) for batch in data for d in batch]
+    assert lengths == ([2, 3, 2, 3] if policy == "truncate" else [2, 2, 3])
+
+    fixed = DocumentBatches(
+        tmp_path,
+        training=training,
+        force_sequence_length=3,
+        long_document_policy=policy,
+    )
+    windows = [d for batch in fixed for d in batch]
+    kept = [*range(7 if policy == "truncate" else 3), *range(9, 16)]
+    used = (len(kept) - 1) // 3 * 3
+    assert all(len(d.inputs["tokens"]) == 3 for d in windows)
+    np.testing.assert_array_equal(
+        np.concatenate([d.inputs["tokens"] for d in windows]), tokens[kept[:used]]
+    )
+    np.testing.assert_array_equal(
+        np.concatenate([d.loss_inputs["target_tokens"] for d in windows]),
+        tokens[kept[1 : used + 1]],
+    )
+    np.testing.assert_array_equal(
+        np.concatenate([d.loss_inputs["loss_mask"] for d in windows]),
+        np.diff(kept)[:used] == 1,
+    )

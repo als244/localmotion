@@ -64,28 +64,97 @@ class _TokenCorpus:
 
 
 class DocumentBatches(_TokenCorpus):
-    """Read variable-length documents and form batches that fit the training Plans."""
+    """Form plan-sized batches from whole documents or fixed next-token windows."""
 
-    def __init__(self, directory, *, training, split="train"):
+    def __init__(
+        self,
+        directory,
+        *,
+        training,
+        split="train",
+        force_sequence_length=None,
+        long_document_policy="splice",
+    ):
         super().__init__(directory, split)
         self.training = training
         limits = training.get_config().batches[0].limits
         self.capacity = limits["token_capacity"]
         self.max_length = min(limits["max_sequence_length"], self.capacity)
         self.max_sequences = limits["max_sequences"]
+        if long_document_policy not in ("splice", "truncate", "drop"):
+            raise ValueError("long_document_policy must be splice, truncate or drop")
+        if force_sequence_length is not None and (
+            type(force_sequence_length) is not int
+            or not 1 <= force_sequence_length <= self.max_length
+        ):
+            raise ValueError(
+                "force_sequence_length must be positive and fit the batch limits"
+            )
+        self.force_sequence_length = force_sequence_length
+        self.long_document_policy = long_document_policy
         self.separator = self.metadata.get("eos_id")
-        if type(self.separator) is not int or not 0 <= self.separator < self.vocab_size:
-            raise ValueError("pretraining corpus requires its end-of-document token ID")
-        if self.tokens[-1] != self.separator:
-            raise ValueError("pretraining corpus has an incomplete final document")
+        if force_sequence_length is None or long_document_policy != "splice":
+            if (
+                type(self.separator) is not int
+                or not 0 <= self.separator < self.vocab_size
+            ):
+                raise ValueError(
+                    "document boundaries require an end-of-document token ID"
+                )
+            if self.tokens[-1] != self.separator:
+                raise ValueError("pretraining corpus has an incomplete final document")
+
+    def _documents(self):
+        for start, stop in self.document_spans(self.separator):
+            if stop - start - 1 > self.max_length:
+                if self.long_document_policy == "drop":
+                    continue
+                if self.long_document_policy == "truncate":
+                    stop = start + self.max_length + 1
+            yield start, stop
+
+    def _slice(self, start, stop):
+        mask = None if self.masks is None else self.masks[start:stop]
+        return self.tokens[start:stop], mask
+
+    def _fixed_windows(self, length):
+        if self.long_document_policy == "splice":
+            for start in range(0, len(self.tokens) - length, length):
+                yield self._slice(start, start + length + 1)
+            return
+
+        # Join retained spans one window at a time. Mask a prediction across a
+        # discarded span because those two tokens were never neighbors.
+        size = length + 1
+        tokens = np.empty(size, dtype=self.tokens.dtype)
+        mask = np.empty(size, dtype=bool)
+        used, previous_stop = 0, 0
+        for start, stop in self._documents():
+            while start < stop:
+                take = min(size - used, stop - start)
+                part, part_mask = self._slice(start, start + take)
+                tokens[used : used + take] = part
+                mask[used : used + take] = True if part_mask is None else part_mask
+                if start != previous_stop:
+                    mask[used] = False
+                used += take
+                start += take
+                previous_stop = start
+                if used == size:
+                    yield tokens, mask
+                    last = tokens[-1]
+                    tokens = np.empty_like(tokens)
+                    mask = np.empty_like(mask)
+                    tokens[0], mask[0], used = last, False, 1
 
     def _pieces(self):
-        for start, stop in self.document_spans(self.separator):
+        if self.force_sequence_length is not None:
+            yield from self._fixed_windows(self.force_sequence_length)
+            return
+        for start, stop in self._documents():
             # Adjacent pieces share one boundary token for next-token prediction.
             for first in range(start, stop - 1, self.max_length):
-                end = min(first + self.max_length + 1, stop)
-                if self.masks is None or np.any(self.masks[first + 1 : end]):
-                    yield first, end
+                yield self._slice(first, min(first + self.max_length + 1, stop))
 
     def _fit(self, pieces):
         # The aggregate limit can fit even when whole sequences cannot occupy
@@ -94,9 +163,8 @@ class DocumentBatches(_TokenCorpus):
         count = len(pieces)
         drop = 1
         while True:
-            spans = pieces[:count]
-            masks = None if self.masks is None else [self.masks[i:j] for i, j in spans]
-            batch = text_batch((self.tokens[i:j] for i, j in spans), loss_masks=masks)
+            sequences, masks = zip(*pieces[:count], strict=True)
+            batch = text_batch(sequences, loss_masks=masks)
             try:
                 self.training.validate_batch(batch).result()
                 return count, batch
@@ -107,21 +175,24 @@ class DocumentBatches(_TokenCorpus):
             drop *= 2
 
     def __iter__(self):
-        pieces = iter(self._pieces())
+        pieces = (
+            (tokens, mask)
+            for tokens, mask in self._pieces()
+            if mask is None or np.any(mask[1:])
+        )
         following = next(pieces, None)
         buffered = []
         positions = 0
         while following is not None or buffered:
             while following is not None and len(buffered) < self.max_sequences:
-                start, stop = following
-                length = stop - start - 1
+                length = len(following[0]) - 1
                 if positions + length > self.capacity:
                     break
                 buffered.append(following)
                 positions += length
                 following = next(pieces, None)
             count, batch = self._fit(buffered)
-            positions -= sum(stop - start - 1 for start, stop in buffered[:count])
+            positions -= sum(len(tokens) - 1 for tokens, _ in buffered[:count])
             del buffered[:count]
             yield batch
 

@@ -101,8 +101,10 @@ plan_training(
 ```
 
 **4. Execute on eight GPUs.** Run `python -m examples.pretrain.qwen30b.execute`.
-The script reads variable-length FineWeb-Edu documents and submits ten global
-batches. LocalMotion packs them across the eight ranks. The loop prepares the
+The script reads contiguous 4096-token windows from FineWeb-Edu and submits ten
+global batches. With the given budget, each full update holds 512 windows across
+eight GPUs. Omit `force_sequence_length` to pack variable-length documents
+into those same microbatches. The loop prepares the
 next batch while the submitted update runs and tracks its loss and throughput
 in the live command table. The learning rate warms up to `1e-5` over two steps
 and decays to `1e-6`. The final update saves `traces/runtime.html`.
@@ -116,7 +118,9 @@ from examples.training.text_data import DocumentBatches
 with local_client() as service:
     plans = service.artifacts.upload("plans.lm").result()
     training = service.create_training_client(plans=plans).result()
-    batches = DocumentBatches("data/fineweb-qwen3", training=training)
+    batches = DocumentBatches(
+        "data/fineweb-qwen3", training=training, force_sequence_length=4096
+    )
     train(training, batches, steps=10)
     training.close().result()
 ```

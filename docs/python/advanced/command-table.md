@@ -19,7 +19,9 @@ result = pending.result()
 
 The table shows command number, operation, submission and completion times, status,
 loss, server execution time, estimated time when supplied, real tokens per second,
-token/sequence counts and total/supervised sequence lengths. Lengths use
+token/sequence counts and total sequence lengths. For SFT and RL batches with
+masked targets, use `CommandTable(show_supervised=True)` to add the
+**Supervised** column. It shows the number of trained targets per sequence. Lengths use
 `min/max avg/med`, for example `345/3,507 1,126/1,013`.
 
 Times in **Submitted** and **Completed** use your laptop's local clock; the timezone

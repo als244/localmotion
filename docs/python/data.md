@@ -49,7 +49,19 @@ batch = text_batch([[10, 20, 30], [40, 50]])
 result = training.step(batch, optim={"lr": 1e-5}).result()
 ```
 
-The example data loaders yield lists of `Datum` records. Each `DocumentBatches` batch groups pretokenized FineWeb documents up to the selected workload’s `token_capacity` and `max_sequences`. The loader checks a candidate batch with `training.validate_batch`. If whole sequences do not fit the prepared buffers, it carries the remaining documents into the next update and normalizes the accepted batch. Long documents are split at `max_sequence_length`; consecutive pieces share one token so every within-document prediction is trained once. Each document's end token is a target. The next document starts a new example. The execution script calls `next(batches)` after submitting the current step and before waiting on its future. [Qwen execution loop](../../examples/pretrain/qwen30b/execute.py)
+The example loaders yield lists of `Datum` records. `DocumentBatches(directory, training=training)` uses the corpus’s end-of-document token to preserve natural sequence lengths. Each document’s end token is a target. Batches respect the workload’s `token_capacity` and `max_sequences`. The loader checks each batch with `training.validate_batch`. When whole sequences cannot fit the prepared buffers, it carries the remaining sequences into the next update and normalizes the accepted batch.
+
+Set `force_sequence_length=4096` for 4096 next-token positions per example. The loader reads 4097 tokens and advances by 4096, so adjacent windows share one boundary token. A window can include several documents with attention across their boundaries. The final incomplete window is discarded. The default `splice` policy can read a prepacked token stream without document metadata in this mode. [Qwen execution loop](../../examples/pretrain/qwen30b/execute.py)
+
+Use `long_document_policy` for documents exceeding the workload’s `max_sequence_length`. The policy is applied before examples are formed.
+
+| Policy | Result |
+| --- | --- |
+| `"splice"` (default) | Keep every document. With natural lengths, split long documents into adjacent pieces that share a boundary token. With fixed lengths, consume the full token stream in order. |
+| `"truncate"` | Keep the first `max_sequence_length` next-token positions of an overlong document. |
+| `"drop"` | Skip the entire overlong document. |
+
+Truncating or dropping documents requires end-of-document tokens. When a fixed window bridges a discarded span, its loss mask excludes the artificial next-token transition at that join.
 
 `TokenBatches` reads fixed contiguous windows when an application wants a fixed sequence count per update. `ConversationBatches` groups whole supervised conversations by token and sequence limits. LocalMotion handles physical microbatch packing for all three. [Example loaders](../../examples/training/text_data.py) · [Text helper reference](../reference/client/data.rst)
 

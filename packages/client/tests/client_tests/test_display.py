@@ -44,7 +44,7 @@ def test_all_compute_commands_show_pending_facts_and_server_only_times(monkeypat
     )
     monkeypatch.setattr(module, "datetime", SimpleNamespace(now=lambda: next(times)))
     stream = io.StringIO()
-    table = CommandTable(stream=stream)
+    table = CommandTable(stream=stream, show_supervised=True)
     batch = BatchStatistics.from_lengths([2, 8], supervised=[1, 3])
     futures = []
     for operation in ("step", "forward_backward", "optim_step", "forward"):
@@ -60,6 +60,7 @@ def test_all_compute_commands_show_pending_facts_and_server_only_times(monkeypat
         )
         futures.append((operation, pending))
     initial = stream.getvalue()
+    assert "Supervised" in initial
     assert initial.count("pending") == 4 and "2/8 5/5" in initial
     assert "1/3 2/2" in initial and "min/max avg/med" in initial
     assert all(not pending.done() for _, pending in futures)
@@ -82,6 +83,7 @@ def test_completed_future_forward_loss_failure_and_broken_stream():
     value = result(pending, "forward", loss=0.75)
     pending._set_result(value)
     assert table.track("forward", pending).result() is value
+    assert "Supervised" not in stream.getvalue()
     assert "0.7500" in stream.getvalue()
     failed = future("failed")
     table.track("optim_step", failed)
@@ -112,6 +114,7 @@ def test_interactive_rows_are_bounded_and_do_not_keep_results(monkeypatch):
         del pending, value
     gc.collect()
     assert reference() is None and len(table._rows) == 3
+    assert "Supervised" not in stream.getvalue()
     assert [row.call for row in table._rows] == [8, 9, 10]
     assert "\x1b[" in stream.getvalue()
     # Resize before completing the next command; repaint uses the new width.
