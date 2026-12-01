@@ -99,6 +99,9 @@ source and selected manifests. A changed implementation requires corresponding
 measurement; saved profiles cannot silently describe different binaries.
 Program and Plan loading remains CPU-only and does not invoke factories. Device
 preparation occurs explicitly during measurement or executor startup.
+When an executor replays a Plan, the installed loader must accept the captured
+manifest and binaries. An edit elsewhere in its Python module can leave this
+contract compatible.
 
 Profiling loads all the Program's prepared tasks, because control-input
 reconstruction can use tasks outside a requested stage subset. Retained PyTorch

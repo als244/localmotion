@@ -11,8 +11,12 @@ from localmotion.resources.lifecycle import ResourceBindings
 
 class WorkerProviders:
     def __init__(self, device: int):
-        self.resources = ResourceBindings()
-        self.preparations = LoadedPreparations(torch.device("cuda", device))
+        # The Plan supplies the measured descriptions, binaries and memory limits.
+        # The installed factories bind those contracts on the executing worker.
+        self.resources = ResourceBindings(check_sources=False)
+        self.preparations = LoadedPreparations(
+            torch.device("cuda", device), check_sources=False
+        )
 
     def prepare(self, plans: tuple[Plan, ...]) -> None:
         for plan in plans:

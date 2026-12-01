@@ -53,6 +53,8 @@ def test_resources_close_after_partial_initialization_failure(tmp_path):
 
 
 def test_factory_changes_reject_before_initialization(tmp_path):
+    from localmotion.execution.providers import WorkerProviders
+
     descriptions = {
         "lookup": Resource(
             "engine_tests.resources._provider:initialize",
@@ -64,6 +66,17 @@ def test_factory_changes_reject_before_initialization(tmp_path):
             descriptions, {"lookup": "another-build"}, device=torch.device("cpu")
         )
     assert not (tmp_path / "events").exists()
+    worker = WorkerProviders(0)
+    try:
+        worker.resources.open(
+            descriptions, {"lookup": "another-build"}, device=torch.device("cpu")
+        )
+    finally:
+        worker.close()
+    assert [
+        json.loads(line)["event"]
+        for line in (tmp_path / "events").read_text().splitlines()
+    ] == ["open", "close"]
 
 
 def test_shared_resources_require_identical_descriptions_and_sources():

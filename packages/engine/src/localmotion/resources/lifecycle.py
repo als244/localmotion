@@ -14,8 +14,9 @@ from .factories import factory
 
 
 class ResourceBindings:
-    def __init__(self) -> None:
+    def __init__(self, *, check_sources: bool = True) -> None:
         self._stack = ExitStack()
+        self._check_sources = check_sources
 
     def open(
         self,
@@ -29,7 +30,9 @@ class ResourceBindings:
             for name, description in sorted(resources.items()):
                 if description.groups and groups is None:
                     raise ValueError(f"resource {name!r} requires bound logical groups")
-                initialize = factory(description, sources[name])
+                initialize = factory(
+                    description, sources[name] if self._check_sources else None
+                )
                 arguments: dict[str, Any] = {
                     key: groups.resolve(reference)
                     for key, reference in description.groups.items()

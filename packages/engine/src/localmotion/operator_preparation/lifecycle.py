@@ -131,8 +131,9 @@ class LoadedPreparations:
     by this session and never move into a process's unscoped eager kernel cache.
     """
 
-    def __init__(self, device: torch.device):
+    def __init__(self, device: torch.device, *, check_sources: bool = True):
         self.device = device
+        self._check_sources = check_sources
         self.stack = ExitStack()
         self.loaders: dict[str, Any] = {}
         self.bindings: dict[tuple[str, str], tuple[Any, ...]] = {}
@@ -193,7 +194,9 @@ class LoadedPreparations:
                 )
                 identity = digest(row)
                 if identity not in self.loaders:
-                    factory, _ = _factory(description, row["source"])
+                    factory, _ = _factory(
+                        description, row["source"] if self._check_sources else None
+                    )
                     loader = factory(
                         phase="load",
                         device=self.device,

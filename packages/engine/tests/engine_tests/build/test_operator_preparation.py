@@ -115,6 +115,18 @@ def test_archive_deduplicates_binary_and_loads_only_requested_tasks(tmp_path):
     assert _events.count("close-load") == 1
 
 
+def test_plan_replay_binds_captured_binary_with_updated_provider():
+    program = prepared_program()
+    metadata = plain(program.bindings["operator_preparation"])
+    metadata["providers"][0]["source"] = "a" * 64
+    program = replace(program, bindings={"operator_preparation": metadata})
+    with closing(
+        LoadedPreparations(torch.device("cpu"), check_sources=False)
+    ) as loaded:
+        loaded.add(program, ("first",))
+        assert loaded.wrap(program, "first", lambda: _bound.get())() == _binary
+
+
 def test_without_preparation_archive_shape_and_function_are_unchanged():
     program = Program(
         devices=(DeviceSpec("cuda_0"),),

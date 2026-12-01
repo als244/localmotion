@@ -48,8 +48,10 @@ work and buffer use. LocalMotion does not schedule those private streams. Backen
 setup must reproduce the saved task implementation without choosing new kernels.
 
 Build, profiling and execution each recreate resources for their own lifetime.
-Build records the factory source digest alongside its descriptions; profiling
-and execution check it before calling the factory. Setup uses ordinary allocations
+Build records the factory source digest alongside its descriptions. Profiling
+checks this digest before measurement. An executing Plan calls the installed
+factory with the saved options and groups and admits the resulting allocations
+against the measured budget. Setup uses ordinary allocations
 during build/profiling and precedes memory admission in Executor. Profiling counts
 retained PyTorch-visible resource allocations as fixed device memory. Allocations
 outside PyTorch require the same external-headroom allowance as other libraries.
