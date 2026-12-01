@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
+from dataclasses import replace
+
 import pytest
 import torch
 
+from engine_tests.offline._example import program
+from engine_tests.training.test_preparation_templates import inventory
 from localmotion.build import optimizer as optimizer_mod
 from localmotion.build.optimizer import reuse_optimizer_captures
+from localmotion.orchestration.launch.workers import Workers
+from localmotion.training.preparation.capture import build as capture
 from localmotion.training.preparation.phases import operations as ops
+from localmotion_client import BatchConfig, Parallelism, Preparation
+from localmotion_client.parallelism import InputPlacement
+from localmotion_client.preparation import BuildCandidates
 
 
 def test_build_parallelism_scales_with_cpus_and_respects_env(monkeypatch):
@@ -27,6 +37,55 @@ def test_build_parallelism_scales_with_cpus_and_respects_env(monkeypatch):
 
     monkeypatch.setenv("LOCALMOTION_BUILD_WORKERS", "2")
     assert ops._build_parallelism(3) == (2, 12)
+
+
+def test_serial_and_parallel_ranks_use_the_same_build_collectives(
+    monkeypatch, tmp_path
+):
+    inv = inventory(
+        parallelism=Parallelism.dp(
+            num_replicas=2, inputs=InputPlacement.independent(2)
+        ),
+        batch=BatchConfig(limits={"max_examples": 16}),
+        operations={"step": ["metrics"]},
+        prepare=Preparation(candidates=BuildCandidates(microbatch_sizes=[1, 2, 4])),
+    )
+    groups = ops.capture_groups(inv)
+    assert len(groups) == 3
+    captured = replace(program(), bindings={"unfinalized": True})
+    monkeypatch.setattr(ops, "load_job", lambda root: (root, None, inv))
+    monkeypatch.setattr(capture, "template_cache_key", lambda *args, **kwargs: "hit")
+    monkeypatch.setattr(
+        capture, "load_cached_template_program", lambda *args, **kwargs: captured
+    )
+    collectives = [[], []]
+
+    def gather(worker, value):
+        collectives[worker.rank].append(value)
+        return [value, value]
+
+    parallel_ranks = []
+
+    def parallel(root, inventory, pending, group, *, max_workers, threads_per_worker):
+        parallel_ranks.append((group.rank, max_workers))
+        for _, _, key in pending:
+            captured.save(root / "programs" / f"{key}.lm")
+
+    monkeypatch.setattr(Workers, "gather", gather)
+    monkeypatch.setattr(ops, "_run_parallel_candidates", parallel)
+    for rank in range(2):
+        root = tmp_path / str(rank)
+        root.mkdir()
+        (root / ops.JOB_NAME).touch()
+        group = Workers(rank, {0: 0, 1: 1})
+        monkeypatch.setattr(ops, "workers", lambda _, g=group: nullcontext(g))
+        monkeypatch.setenv("LOCALMOTION_BUILD_WORKERS", str(rank + 1))
+        ops.build(root)
+        assert {path.stem for path in (root / "programs").glob("*.lm")} == {
+            peers[rank] for peers in groups
+        }
+    assert parallel_ranks == [(1, 2)]
+    assert collectives[0] == collectives[1]
 
 
 @pytest.mark.cuda

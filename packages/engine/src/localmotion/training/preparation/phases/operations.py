@@ -177,14 +177,14 @@ def build(directory: str | Path) -> None:
     root, registry, inventory = load_job(directory)
     with workers(inventory.layouts.setup.context.parallelism.world_size) as group:
         groups = capture_groups(inventory)
-        reused_programs: dict[str, Program] = {}
+        reused_groups: list[tuple[int, tuple[str, ...], Program]] = []
         pending: list[tuple[int, tuple[str, ...]]] = []
         for index, peers in enumerate(groups, 1):
             key = peers[group.logical_rank]
             path = root / "programs" / f"{key}.lm"
             existing = reused(path, group, partial(program_at, root, inventory, key))
             if existing is not None:
-                reused_programs[key] = existing
+                reused_groups.append((index, peers, existing))
             else:
                 pending.append((index, peers))
 
@@ -212,12 +212,9 @@ def build(directory: str | Path) -> None:
         )
 
         # Preserve reuse sharing for any already-finalized reused candidates.
-        for index, peers in enumerate(groups, 1):
+        for index, peers, program in reused_groups:
             key = peers[group.logical_rank]
-            if key not in reused_programs:
-                continue
             path = root / "programs" / f"{key}.lm"
-            program = reused_programs[key]
             template = inventory.templates[key]
             with phase(candidate_title(template, index, len(groups))):
                 describe_candidate(inventory, template)
@@ -250,20 +247,13 @@ def build(directory: str | Path) -> None:
                 max_workers=max_workers,
                 threads_per_worker=threads_per_worker,
             )
-            if group.count > 1:
-                group.gather(None)
         else:
             with reuse_optimizer_captures():
                 for index, peers in pending:
                     key = peers[group.logical_rank]
                     path = root / "programs" / f"{key}.lm"
 
-                    def capture(
-                        *,
-                        key: str = key,
-                        path: Path = path,
-                        canonical_key: str = peers[0],
-                    ) -> None:
+                    def capture(*, key: str = key, path: Path = path) -> None:
                         program = build_template(
                             registry,
                             inventory,
@@ -272,22 +262,6 @@ def build(directory: str | Path) -> None:
                             finalize=False,
                         )
                         program.save(path)
-                        if group.count > 1 and all(group.gather(is_finalized(program))):
-                            group.gather(None)
-                            canonical_path = root / "programs" / f"{canonical_key}.lm"
-                            if canonical_path.is_file():
-                                canonical = Program.load(canonical_path)
-                                shared = reuse_compiled_tasks(program, canonical)
-                                if shared is not program:
-                                    replace(
-                                        shared,
-                                        bindings={
-                                            **shared.bindings,
-                                            "allocation_coverage": allocation_coverage(
-                                                inventory.templates[key], shared
-                                            ),
-                                        },
-                                    ).save(path)
 
                     template = inventory.templates[key]
                     with phase(candidate_title(template, index, len(groups))) as result:
@@ -295,6 +269,10 @@ def build(directory: str | Path) -> None:
                         result.rejected = not attempt(
                             root, key, "build", capture, group
                         )
+        # Candidate scheduling is rank-local. Rendezvous once all new Programs
+        # are saved, regardless of how many candidate workers each rank used.
+        if pending and group.count > 1:
+            group.gather(None)
     admitted_inventory(root, inventory)
 
 

@@ -185,7 +185,7 @@ def test_modified_identity_is_rejected_before_a_binary_is_reused(field):
 
 
 @pytest.mark.parametrize("resume", [False, True])
-def test_build_shares_frozen_binaries_and_refreshes_local_allocation_evidence(
+def test_build_shares_frozen_binaries_only_when_resuming_finalized_programs(
     monkeypatch, tmp_path, resume
 ):
     canonical, local = fixture(256), fixture(128, rank=1)
@@ -218,7 +218,7 @@ def test_build_shares_frozen_binaries_and_refreshes_local_allocation_evidence(
         assert args == (None, inventory, "rank1") and rank_map == (1, 0)
         assert finalize is False
         captures.append(True)
-        return local
+        return replace(local, bindings={**local.bindings, "unfinalized": True})
 
     def coverage(template, program):
         assert template == "local-template"
@@ -235,8 +235,14 @@ def test_build_shares_frozen_binaries_and_refreshes_local_allocation_evidence(
     job_phases.build(tmp_path)
     saved = Program.load(local_path)
     assert len(captures) == (0 if resume else 1)
-    assert saved.executables == canonical.executables
-    assert saved.bindings["allocation_coverage"] == coverage("local-template", saved)
+    if resume:
+        assert saved.executables == canonical.executables
+        assert saved.bindings["allocation_coverage"] == coverage(
+            "local-template", saved
+        )
+    else:
+        assert saved.executables == local.executables
+        assert saved.bindings["unfinalized"] is True
     assert (
         saved.bindings["parameter_ownership"] == local.bindings["parameter_ownership"]
     )
