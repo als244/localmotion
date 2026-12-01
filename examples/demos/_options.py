@@ -25,8 +25,8 @@ def arguments(
         parser.add_argument(
             "--build-only",
             type=Path,
-            metavar="DIRECTORY",
-            help="build all logical ranks on one GPU and publish to a new directory",
+            metavar="PATH",
+            help="build all ranks on one GPU and save to a new .lm file or directory",
         )
     if checkpoint is not None:
         parser.add_argument(

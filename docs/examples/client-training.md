@@ -132,21 +132,21 @@ and workload installations across jobs. Profiling finalizes the captured kernels
 on the target GPU model. Each worker addresses its assigned device as process-local
 device 0.
 
-1. In the build allocation, run `python -m examples.demos.qwen3_30b_dp8 --build-only build`.
-   This writes the eight logical ranks' Programs into a portable directory.
+1. On the build GPU, run `python -m examples.demos.qwen3_30b_dp8 --build-only build.lm`.
+   This writes a portable file containing the manifest and all eight logical ranks' Programs.
    The builder captures equivalent DP or EP ranks once and binds the result
    to each rank. Differences in model construction, local inputs, loss
    ownership or build policies get separate captures.
-   A Python caller can use `localmotion.prebuild_training("build", **settings)`
+   A Python caller can use `localmotion.prebuild_training("build.lm", **settings)`
    with the same settings it passes to the training client.
 2. In the first eight-GPU allocation, start a service with
-   `Server(service_root="profile-service", prebuilt_directory="build")`.
+   `Server(service_root="profile-service", prebuilt="build.lm")`.
    Call `prepared = client.prepare_training(**settings).result()` and
-   `prepared.export().result().download("measurements.zip").result()`.
+   `prepared.export().result().download("profile.lm").result()`.
    This finalizes and profiles the Programs and measures communication on the
    actual eight GPUs. The service keeps private copies so the build is reusable.
-3. In a CPU-only allocation, run
-   `localmotion.plan_training("measurements.zip", "plans.lm", report="plan.html")`.
+3. On a CPU host, run
+   `localmotion.plan_training("profile.lm", "plans.lm", report="plans.html", workers=8)`.
    The bundle contains the selected Plans and their measured executables.
    A compatible LocalMotion or workload revision can replan the same archive.
    The planner checks the installed components' settings and capture layouts

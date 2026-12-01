@@ -64,11 +64,13 @@ class Server:
         ``"organization/model"``, is looked for at
         ``model_root/organization/model`` and ``model_root/model``. None by
         default.
-    prebuilt_directory : str or path, optional
-        Operator-supplied output of `prebuild_training` for this allocation.
+    prebuilt : str or path, optional
+        Build file or directory from `prebuild_training` for this allocation.
         Fresh jobs with matching settings start at profiling. The service
         rejects incompatible prebuilds. A saved Plan or measured run uses its
         own artifacts.
+    prebuilt_directory : str or path, optional
+        Earlier spelling of ``prebuilt``.
     cache_root : str or path, optional
         Directory for preparation and worker scratch, best on local SSD. By
         default ``.cache`` under ``service_root``.
@@ -115,6 +117,7 @@ class Server:
         service_root: str | Path,
         workload_packages: Sequence[str] | None = None,
         model_root: str | Path | None = None,
+        prebuilt: str | Path | None = None,
         prebuilt_directory: str | Path | None = None,
         cache_root: str | Path | None = None,
         authentication: BearerTokens | None = None,
@@ -128,6 +131,10 @@ class Server:
         self.allocation = allocation
         self.root = Path(service_root)
         self.model_root = None if model_root is None else Path(model_root).absolute()
+        if prebuilt is not None:
+            if prebuilt_directory is not None:
+                raise ValueError("supply only one of prebuilt and prebuilt_directory")
+            prebuilt_directory = prebuilt
         self.prebuilt_directory = (
             None if prebuilt_directory is None else Path(prebuilt_directory).absolute()
         )

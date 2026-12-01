@@ -1,6 +1,7 @@
 """A one-device producer and a separate full-world profiling job."""
 
 from dataclasses import replace
+from zipfile import ZipFile
 
 import pytest
 
@@ -12,6 +13,7 @@ from engine_tests.training.test_preparation_templates import (
 )
 from engine_tests.training.test_setup_resolution import arguments, installed
 from localmotion import Program, prebuild_training
+from localmotion.server import BearerTokens, Server
 from localmotion.training.inputs.adapters import InputAdapter
 from localmotion.training.preparation import prebuilt
 from localmotion.training.preparation.capture import build as capture
@@ -186,6 +188,52 @@ def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeyp
     assert staged.read_bytes() == source_bytes
     staged.write_bytes(b"finalized on target")
     assert files[0].read_bytes() == source_bytes
+
+
+def test_portable_build_file_stages_every_rank_for_profiling(tmp_path, monkeypatch):
+    settings = dp_settings()
+    templates, ranks = fake_compiler(monkeypatch, installed(), settings)
+    source = prebuild_training(tmp_path / "build.lm", packages=(), **settings)
+    assert source.is_file() and ranks == [0]
+    with pytest.raises(FileExistsError):
+        prebuild_training(source, packages=(), **settings)
+    service = Server(
+        service_root=tmp_path / "service",
+        prebuilt=source,
+        authentication=BearerTokens({"t" * 32: "trainer"}),
+    )
+    assert service.prebuilt_directory == source
+    limits = {"max_disk_bytes": 16 << 20, "max_files": 64}
+    target = tmp_path / "profile"
+    with ZipFile(source) as archive:
+        members = {f"programs/{t.id}.lm" for t in templates.values()}
+        assert set(archive.namelist()) == members | {job.PREBUILT_NAME}
+        with archive.open(job.PREBUILT_NAME) as stream:
+            saved = job.PreparationJob.load(stream)
+        with pytest.raises(ValueError, match="disk envelope"):
+            prebuilt.stage_prebuilt(
+                source, target, saved, **(limits | {"max_disk_bytes": 1})
+            )
+        with pytest.raises(ValueError, match="file-count envelope"):
+            prebuilt.stage_prebuilt(
+                source, target, saved, **(limits | {"max_files": 5})
+            )
+        assert not target.exists()
+        prebuilt.stage_prebuilt(source, target, saved, **limits)
+        for member in members:
+            assert (target / member).read_bytes() == archive.read(member)
+    launches = []
+    monkeypatch.setattr(job, "run_phases", lambda *a, **kw: launches.append(kw))
+    job.measure_job(target, packages=(), config=saved.config)
+    assert launches[0]["phases"] == ("profile", "communicate")
+    assert launches[0]["preparation_ranks"] == 8
+
+    with ZipFile(source, "a") as archive:
+        archive.writestr("unrelated", b"")
+    fresh = tmp_path / "retry"
+    with pytest.raises(ValueError, match="archive members"):
+        prebuilt.stage_prebuilt(source, fresh, saved, **limits)
+    assert not fresh.exists()
 
 
 def test_equal_shapes_with_rank_dependent_adapter_values_get_separate_captures(

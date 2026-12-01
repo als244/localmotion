@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import shutil
-from collections.abc import Sequence
+import zipfile
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, BinaryIO, cast
 
 from localmotion.artifacts._bounded_io import _BoundedWriter
 from localmotion.training.components import load_registry
@@ -31,19 +33,21 @@ def prebuild_training(
     packages: Sequence[str] = ("localmotion-workloads",),
     **setup: Any,
 ) -> Path:
-    """Publish a portable directory of unfinalized Programs on one physical GPU.
+    """Build all logical ranks on one physical GPU and publish their Programs.
 
     The settings describe the eventual training world. Each logical rank gets
     its own exact templates and ownership. Ranks with equivalent capture inputs
     share one compilation on cuda:0. The destination appears only when every
-    Program has been saved. Pass this directory to ``Server(prebuilt_directory=...)``
+    Program has been saved. Pass the result to ``Server(prebuilt=...)``
     on the target allocation with the same installed sources, CUDA capability
     and toolchain. It finalizes kernels and measures them on the profiling GPUs.
 
     Parameters
     ----------
     directory : str or pathlib.Path
-        New destination directory on a filesystem of your choice.
+        New destination. A path ending in ``.lm`` writes one portable file
+        containing the build manifest and all rank Programs. Other paths
+        publish the same contents as a directory.
     settings : TrainingSetup or ResolvedTraining, optional
         Portable or resolved training configuration.
     packages : sequence of str, optional
@@ -55,7 +59,7 @@ def prebuild_training(
     Returns
     -------
     pathlib.Path
-        The published directory, including every logical rank's Programs.
+        The published build file or directory.
     """
     from localmotion.training.preparation.capture.build import build_template
 
@@ -87,8 +91,44 @@ def prebuild_training(
                 rank_captures=rank_captures,
             ).save(programs / f"{key}.lm")
         PreparationJob(tuple(packages), resolved.config).save(stage / PREBUILT_NAME)
-        stage.rename(destination)
+        if destination.suffix == ".lm":
+            bundle = Path(temporary) / "build.lm"
+            with zipfile.ZipFile(bundle, "x") as archive:
+                archive.write(stage / PREBUILT_NAME, PREBUILT_NAME)
+                for key in sorted(inventory.templates):
+                    member = f"programs/{key}.lm"
+                    archive.write(stage / member, member)
+            # Publish only a complete archive, including when two builds race.
+            destination.hardlink_to(bundle)
+        else:
+            stage.rename(destination)
     return destination
+
+
+@contextmanager
+def _contents(
+    source: Path, max_disk_bytes: int, max_files: int
+) -> Iterator[Path | zipfile.Path]:
+    if source.is_dir():
+        yield source
+        return
+    if not source.is_file():
+        raise ValueError("prebuilt source must be a regular file or directory")
+    if source.stat().st_size > max_disk_bytes:
+        raise ValueError("prebuilt Programs exceed the preparation disk envelope")
+    with zipfile.ZipFile(source) as archive:
+        entries = archive.infolist()
+        if len(entries) > max_files:
+            raise ValueError(
+                "prebuilt Programs exceed the preparation file-count envelope"
+            )
+        if (
+            PREBUILT_NAME not in archive.namelist()
+            or len({entry.filename for entry in entries}) != len(entries)
+            or any(entry.compress_type != zipfile.ZIP_STORED for entry in entries)
+        ):
+            raise ValueError("invalid prebuilt archive members")
+        yield zipfile.Path(archive)
 
 
 def stage_prebuilt(
@@ -102,32 +142,53 @@ def stage_prebuilt(
     """Give a fresh job private copies. Profiling finalizes these files in place."""
     if root.exists():
         raise FileExistsError(root)
-    built = PreparationJob.load(source / PREBUILT_NAME)
-    if built != replace(requested, host_limit_bytes=None):
-        raise ValueError("prebuilt Programs belong to different packages or settings")
-    _, inventory = requested.resolve()
-    # Job directory, programs directory, both manifests and the job lock.
-    count = len(inventory.templates) + 5
-    if count > max_files:
-        raise ValueError("prebuilt Programs exceed the preparation file-count envelope")
-    remaining = max_disk_bytes - 4096 * count
-    if remaining <= 0:
-        raise ValueError("prebuilt Programs exceed the preparation disk envelope")
-    with TemporaryDirectory(dir=root.parent) as temporary:
+    with (
+        _contents(source, max_disk_bytes, max_files) as contents,
+        TemporaryDirectory(dir=root.parent) as temporary,
+    ):
+        with (contents / PREBUILT_NAME).open("rb") as stream:
+            built = PreparationJob.load(cast(BinaryIO, stream))
+        if built != replace(requested, host_limit_bytes=None):
+            raise ValueError(
+                "prebuilt Programs belong to different packages or settings"
+            )
+        _, inventory = requested.resolve()
+        # Job directory, programs directory, both manifests and the job lock.
+        count = len(inventory.templates) + 5
+        if count > max_files:
+            raise ValueError(
+                "prebuilt Programs exceed the preparation file-count envelope"
+            )
+        remaining = max_disk_bytes - 4096 * count
+        if remaining <= 0:
+            raise ValueError("prebuilt Programs exceed the preparation disk envelope")
+        if isinstance(contents, zipfile.Path):
+            expected = {
+                PREBUILT_NAME,
+                *(f"programs/{k}.lm" for k in inventory.templates),
+            }
+            if {entry.filename for entry in contents.root.infolist()} != expected:
+                raise ValueError(
+                    "prebuilt archive members differ from the requested Programs"
+                )
         stage = Path(temporary) / "job"
         for name, manifest in ((PREBUILT_NAME, built), (JOB_NAME, requested)):
-            path = stage / name
-            manifest.save(path, max_bytes=remaining)
-            remaining -= path.stat().st_size
+            manifest_path = stage / name
+            manifest.save(manifest_path, max_bytes=remaining)
+            remaining -= manifest_path.stat().st_size
         programs = stage / "programs"
         programs.mkdir()
         for key in inventory.templates:
-            path = source / "programs" / f"{key}.lm"
+            path = contents / "programs" / f"{key}.lm"
             if not path.is_file() or path.is_symlink():
                 raise ValueError(
                     f"prebuilt Programs are missing a regular file for {key}"
                 )
-            size = path.stat().st_size
+            size = (
+                path.stat().st_size
+                if isinstance(path, Path)
+                else path.root.getinfo(path.at).file_size
+            )
             if size > remaining:
                 raise ValueError(
                     "prebuilt Programs exceed the preparation disk envelope"

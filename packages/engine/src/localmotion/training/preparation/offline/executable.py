@@ -33,7 +33,8 @@ def plan_training(
     Parameters
     ----------
     measurements : str or pathlib.Path
-        Original ZIP export from `PreparationHandle.export`.
+        Original measurement export from `PreparationHandle.export`, such
+        as ``profile.lm``. The file uses the standard ZIP container format.
     destination : str or pathlib.Path
         Output file for the executable Plans, usually ``plans.lm``.
     report : str or pathlib.Path, optional

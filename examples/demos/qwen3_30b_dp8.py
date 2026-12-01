@@ -65,8 +65,8 @@ settings = dict(
 if options.build_only is not None:
     from localmotion import prebuild_training
 
-    directory = prebuild_training(options.build_only, **settings)
-    print(f"Prebuilt DP8 Programs: {directory}")
+    build = prebuild_training(options.build_only, **settings)
+    print(f"Prebuilt DP8 Programs: {build}")
     raise SystemExit(0)
 
 data = TokenBatches(options.data, sequence_length=4096, sequences_per_step=512)
