@@ -104,6 +104,9 @@ training.close().result()
 service.close()
 ```
 
+Capture settings apply to this run. Changing or disabling the Nsight window
+preserves the saved plan's bytes and checksum.
+
 `batch` is the caller's next batch, built as in the basic example. The saved
 Plans retain the original initializer: random initialization recreates
 its seed; a pretrained initializer loads its pinned checkpoint. The target must

@@ -45,6 +45,8 @@ def serve(
     # It has already rechecked this exact immutable artifact. Resolve local source
     # identities and bindings, without re-deriving IR or simulating every schedule.
     with phase("Bind installed sources and worker configuration"):
+        if launch.nsys != bundle.config.execution.nsys:
+            bundle = bundle.with_initialization(bundle.config.with_nsys(launch.nsys))
         inventory = capture_inventory(
             prepare_layouts(resolve_plan_setup(registry, bundle.config))
         )

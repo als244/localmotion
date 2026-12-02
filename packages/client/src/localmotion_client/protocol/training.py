@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Literal, Self
 
-from .._records import Record, number, record, text
+from .._records import Record, Value, number, record, text
 from ..config import BatchConfig, Execution, Memory, Model, Objective, Optimizer
 from ..parallelism import Parallelism
 from .components import ComponentSource, OutputSet, Participation
@@ -263,6 +263,23 @@ class ResolvedTraining(Record):
             "workers",
             tuple(record(ResolvedWorker, w, "worker") for w in self.workers),
         )
+
+    def with_nsys(self, settings: Mapping[str, Value] | None) -> Self:
+        """Use a run's Nsight capture window with this saved computation.
+
+        Parameters
+        ----------
+        settings : mapping or None
+            Capture options accepted by `Execution.nsys`, or None to disable capture.
+
+        Returns
+        -------
+        ResolvedTraining
+            The same computation and initialization with the requested capture settings.
+        """
+        if self.execution.nsys == settings:
+            return self
+        return replace(self, execution=replace(self.execution, nsys=settings))
 
     def worker_memory(self, rank: int) -> Memory:
         """Return the resolved memory budget for one logical worker.

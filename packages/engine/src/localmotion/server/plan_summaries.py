@@ -10,7 +10,7 @@ from localmotion.reporting.training_plans import scheduled_tokens, shared_plan_v
 from localmotion.training.preparation.artifacts.inspection import summary_rows
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion_client._records import Value, mapping
-from localmotion_client.protocol.codec import ProtocolError, digest, encode
+from localmotion_client.protocol.codec import ProtocolError, encode
 from localmotion_client.protocol.plans import (
     MAX_SUMMARY_ROWS,
     PlanSummaryPage,
@@ -19,18 +19,26 @@ from localmotion_client.protocol.plans import (
 )
 from localmotion_client.protocol.requests import ArtifactRef
 from localmotion_client.protocol.service import CONTROL_MEDIA_TYPE
+from localmotion_client.protocol.training import ResolvedTraining
 
 from .artifacts import ArtifactStore
+from .startup.records import configuration_reference
 
 
 def publish_summary(
-    artifacts: ArtifactStore, plans: ArtifactRef, prepared: PreparedPlans
+    artifacts: ArtifactStore,
+    plans: ArtifactRef,
+    prepared: PreparedPlans,
+    saved_config: ResolvedTraining,
 ) -> None:
+    payload = encode(saved_config)
+    configuration = configuration_reference(payload)
+    artifacts.put(configuration, lambda _: io.BytesIO(payload))
     _publish_pages(
         artifacts,
         plans,
         _inspection_rows(artifacts, prepared),
-        configuration_sha256=digest(prepared.inventory.layouts.setup.config),
+        configuration_sha256=configuration.sha256,
         candidate_count=sum(len(rows) for rows in prepared.families.values()),
         plan_count=sum(len(plans) for plans in prepared.plans.values()),
     )

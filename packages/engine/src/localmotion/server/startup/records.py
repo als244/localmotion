@@ -24,6 +24,10 @@ def _reference(kind: str, body: bytes) -> ArtifactRef:
     return ArtifactRef(f"{kind}.{digest}", digest, len(body), CONTROL_MEDIA_TYPE)
 
 
+def configuration_reference(body: bytes) -> ArtifactRef:
+    return _reference("configuration", body)
+
+
 @dataclass(frozen=True)
 class CreationRecord:
     """Bounded metadata, charged to the caller's existing control/creation budget.
@@ -56,7 +60,7 @@ class CreationRecord:
 
     @property
     def configuration(self) -> ArtifactRef:
-        return _reference("configuration", self.config)
+        return configuration_reference(self.config)
 
     def publish(self, artifacts: ArtifactStore) -> None:
         for ref, body in (

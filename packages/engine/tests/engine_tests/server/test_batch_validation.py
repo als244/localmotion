@@ -16,11 +16,12 @@ from localmotion_client.batch_validation import BatchValidator
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.inputs.selection import validate_snapshot
 from localmotion_client.protocol.codec import digest
-from localmotion_client.protocol.plans import PlanSummaryPage
+from localmotion_client.protocol.plans import PlanSummaryPage, summary_id
 from localmotion_client.protocol.requests import ArtifactRef
+from localmotion_client.protocol.training import ResolvedTraining
 
 
-def validator(prepared, change=lambda row: row):
+def validator(prepared, change=lambda row: row, *, run_config=None):
     config = prepared.inventory.layouts.setup.config
     ref = ArtifactRef("plans", "a" * 64, 0)
     rows = [change(row) for row in summary_rows(prepared)]
@@ -40,9 +41,32 @@ def validator(prepared, change=lambda row: row):
 
     def fetch(method, path, result_type):
         requests.append(path)
-        return pages[len(requests) - 1]
+        if result_type is ResolvedTraining:
+            assert path == "/v1/artifacts/plans/config"
+            return config
+        return next(page for page in pages if path.endswith(summary_id(ref, page.page)))
 
-    return BatchValidator(SimpleNamespace(_request=fetch), config, ref), requests
+    return BatchValidator(
+        SimpleNamespace(_request=fetch), run_config or config, ref
+    ), requests
+
+
+@pytest.mark.parametrize("changed_seed", [False, True])
+def test_saved_validation_metadata_allows_only_capture_to_differ(changed_seed):
+    prepared = family()
+    config = prepared.inventory.layouts.setup.config.with_nsys({"steps": 2})
+    if changed_seed:
+        config = replace(
+            config, execution=replace(config.execution, seed=config.execution.seed + 1)
+        )
+    preview, requests = validator(prepared, run_config=config)
+    if changed_seed:
+        with pytest.raises(ValueError, match="metadata differs"):
+            preview._load()
+    else:
+        preview._load()
+        preview._load()
+    assert requests.count("/v1/artifacts/plans/config") == 1
 
 
 @pytest.mark.parametrize("operation", ["step", "forward_backward", "forward"])

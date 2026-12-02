@@ -48,7 +48,8 @@ def test_launch_record_is_bounded_frozen_and_exclusive_to_the_private_codec():
 def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
     tmp_path, monkeypatch, issue
 ):
-    expected = prepared_worker().startup
+    worker = prepared_worker()
+    expected = worker.startup
     launch = WorkerLaunch(expected, ("fixture",))
     incoming = io.BytesIO()
     write_message(incoming, call() if issue == "initial" else launch)
@@ -65,10 +66,10 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
         events.append("integrity")
         return tmp_path / "bundle"
 
-    bundle = SimpleNamespace(config="configuration")
+    bundle = SimpleNamespace(config=worker.bindings.setup.config)
 
     def resolve(registry, config):
-        assert registry == "registry" and config == "configuration"
+        assert registry == "registry" and config is bundle.config
         return "setup"
 
     def bind(value, inventory):

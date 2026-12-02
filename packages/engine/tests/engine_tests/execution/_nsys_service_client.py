@@ -15,6 +15,7 @@ import numpy as np
 
 from localmotion_client import SSH, ServiceClient
 from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.codec import digest
 from localmotion_client.protocol.runs import RunInfo
 from localmotion_client.protocol.training import ResolvedTraining
 
@@ -52,17 +53,23 @@ def main():
     with ServiceClient(
         **connection, token=options["token"], session_id="nsys-session", timeout=30
     ) as client:
+        saved = config.with_nsys({"start_step": 1, "steps": 1, "gpu_metrics": False})
+        plans = client.plan_training(config=saved).result(180)
         for enabled in (False, True):
-            settings = replace(
-                config,
-                execution=replace(
-                    config.execution,
-                    nsys={"start_step": 2, "steps": 2, "gpu_metrics": False}
-                    if enabled
-                    else None,
-                ),
+            execution = replace(
+                config.execution,
+                nsys={"start_step": 2, "steps": 2, "gpu_metrics": False}
+                if enabled
+                else None,
             )
-            training = client.create_training_client(config=settings).result(180)
+            training = client.create_training_client(
+                plans=plans, execution=execution
+            ).result(180)
+            assert training.get_config().execution == execution
+            assert training.plans.reference == plans.reference
+            assert training.plans.summary().result(30).configuration_sha256 == digest(
+                saved
+            )
             oracle, observed, labels, latencies = Oracle(options["initial"]), [], [], []
             if enabled:
                 assert training.nsys().result(30).record.status == "pending"

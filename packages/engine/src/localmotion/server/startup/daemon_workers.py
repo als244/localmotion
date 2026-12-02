@@ -366,6 +366,7 @@ class DaemonWorkerNode:
                 weights,
                 worker.restore,
                 worker.initial_weights,
+                nsys=worker.bindings.setup.config.execution.nsys,
             )
             for rank, worker in sorted(prepared.items())
         }

@@ -246,7 +246,6 @@ class LocalCreation:
             )
             self._directory = TemporaryDirectory(prefix="creation-", dir=factory.root)
             root = Path(self._directory.name)
-            rebound = False
             if creation.plans is None:
                 prepared = self._prepare(creation, devices, root, capture)
                 if prepared is None:
@@ -254,9 +253,9 @@ class LocalCreation:
                 bundle, plans = prepared
             else:
                 bundle, plans = self._load_plans(creation, setup, devices, root)
-                if bundle.config != creation.config:
-                    bundle = bundle.with_initialization(creation.config)
-                    rebound = True
+            saved_config = bundle.config
+            if creation.plans is not None and saved_config != creation.config:
+                bundle = bundle.with_initialization(creation.config)
             self._active()
             with phase("Validate Plan sources, layouts and memory"):
                 plan_setup = (
@@ -272,15 +271,16 @@ class LocalCreation:
                         family.memory,
                         self._execution.plan_host_limit(creation, capture),
                     )
-            if rebound:
-                # Replace only this run's downloaded copy. Publish a new immutable
-                # bundle so worker preflight and later resume see the new source.
+            if saved_config.with_nsys(bundle.config.execution.nsys) != bundle.config:
+                # Changed initialization must travel with the executable archive.
+                # The worker launch carries the run's Nsight settings separately.
                 path = root / BUNDLE_NAME
                 path.unlink()
                 bundle.save(path, max_bytes=limits.preparation_disk_bytes - 8192)
                 plans = self._publish_file(path, "bundle")
+                saved_config = bundle.config
             with phase("Publish Plan summaries"):
-                publish_summary(self._artifacts, plans, family)
+                publish_summary(self._artifacts, plans, family, saved_config)
             if creation.kind == "planning":
                 factory.storage.catalog.planned(self.identity, plans)
                 return

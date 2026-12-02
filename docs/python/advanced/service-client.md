@@ -601,18 +601,21 @@ semantics. Tracing is opt-in and its overhead belongs to that call.
 
 Configure Nsight at creation with
 `Execution(nsys={"start_step": 2, "steps": 2, "gpu_metrics": False})`.
-The one-based window counts complete optimizer updates. For split training it
-starts at the first contributing `forward_backward` and ends after the selected
-terminal `optim_step`; evaluation between contributions stays inside the window.
-Capture does not restart after a restore or interrupted window. Device metrics default to enabled and require support and
-permission on the assigned GPU; `gpu_metrics_frequency` selects their rate.
+This collects updates 2 and 3 in one continuous trace per rank. For split
+training, capture starts before the first contributing `forward_backward` and
+ends after the final selected `optim_step`. It includes all executor calls and
+any evaluation between those boundaries. An interrupted window ends capture for
+that run. Device metrics default to enabled and require support and permission
+on the assigned GPU. `gpu_metrics_frequency` selects their rate.
 The activity-buffer flush interval defaults to 60 seconds. Short captures can
 keep activity records until collection ends, reducing pauses in kernel
 submission. Longer intervals can use more profiler memory. Pass
 `Execution(nsys={"start_step": 3, "steps": 1, "cuda_flush_interval_ms": 10000})`
 at run creation for a 10-second interval. On supported workers, `0` flushes
 buffers as they fill.
-Omitting `nsys` launches ordinary workers without a collector.
+A new workload defaults to capture off. When replaying saved plans, omitting
+`execution` inherits their settings. An explicit `execution` with `nsys=None`
+disables capture for that run. Keep the other execution settings from the plan.
 
 `capture = training.nsys(rank=0).result()` reads bounded per-rank metadata.
 `capture.record.status` is `pending`, `ready`, `failed` or `missing`; its `window`

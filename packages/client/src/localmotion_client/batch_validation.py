@@ -103,6 +103,12 @@ class BatchValidator:
             summary = self.service._request(
                 "GET", "/v1/artifacts/" + summary_id(self.plans, page), PlanSummaryPage
             )
+            if page == 0 and summary.configuration_sha256 != expected:
+                saved = self.service._request(
+                    "GET", f"/v1/artifacts/{self.plans.id}/config", ResolvedTraining
+                )
+                if saved.with_nsys(self.config.execution.nsys) == self.config:
+                    expected = digest(saved)
             if (summary.plans, summary.page, summary.configuration_sha256) != (
                 self.plans,
                 page,
