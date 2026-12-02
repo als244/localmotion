@@ -7,7 +7,7 @@ from localmotion_client.parallelism import data_parallel
 from .settings import workload
 
 candidates = BuildCandidates(
-    microbatch_sizes=[16384, 32768, 65536],
+    microbatch_sizes=[8192, 16384, 32768, 65536],
     parallelism=[data_parallel(8)],
 )
 

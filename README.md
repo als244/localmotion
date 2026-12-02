@@ -20,7 +20,7 @@ For profiling and execution, `ServiceClient` sends work to a background `Server`
 
 ### 1. Build
 
-Define the Qwen workload, then choose the layouts and microbatch shapes to compile. This build saves programs for eight data-parallel ranks at 16K, 32K and 64K tokens per rank in `build.lm`. [Build script](examples/pretrain/qwen30b/build.py)
+Define the Qwen workload, then choose the layouts and microbatch shapes to compile. This build saves programs for eight data-parallel ranks at 8K, 16K, 32K and 64K tokens per rank in `build.lm`. [Build script](examples/pretrain/qwen30b/build.py)
 
 ```python
 from localmotion import build_training
@@ -68,7 +68,7 @@ build_training(
     workload,
     build_candidates=BuildCandidates(
         parallelism=[data_parallel(8)],
-        microbatch_sizes=[16384, 32768, 65536],
+        microbatch_sizes=[8192, 16384, 32768, 65536],
     ),
 )
 ```
@@ -86,7 +86,7 @@ with ServiceClient("http://127.0.0.1:8000") as service:
 
 ### 3. Plan
 
-On CPU, use `profile.lm` and the GPU and spill budgets to solve for a verified schedule. For a full update, compare 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](examples/pretrain/qwen30b/plan.py)
+On CPU, use `profile.lm` and the GPU and spill budgets to solve for a verified schedule. For a full update, compare 32 × 8K, 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](examples/pretrain/qwen30b/plan.py)
 
 ```python
 from localmotion import plan_training
