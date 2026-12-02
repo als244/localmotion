@@ -21,7 +21,10 @@ LOG_STREAMS = tuple(
 def log_stream(name: str) -> bool:
     return isinstance(name, str) and (
         name in LOG_STREAMS
-        or re.fullmatch(r"worker-(0|[1-9][0-9]{0,5})\.(stdout|stderr)", name)
+        or re.fullmatch(
+            r"(worker|profile-layout|communicate-layout)-(0|[1-9][0-9]{0,5})\.(stdout|stderr)",
+            name,
+        )
         is not None
     )
 

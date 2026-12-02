@@ -12,6 +12,7 @@ from localmotion.pytorch.graph_pairs import (
     DifferentiatedStage,
     PartitionedTrainingCapture,
 )
+from localmotion.pytorch.graph_pairs.artifacts import ForwardStage
 from localmotion.pytorch.representations import RootInputKey, tensor_components
 
 from ..catalog import CompiledTasks
@@ -60,15 +61,16 @@ def bind_training_boundaries(
                 public_outputs[position] = tuple(
                     ids[index] for index in stage.example.stage.user_output_indices
                 )
-            _register_stage_cotangents(
-                position,
-                stage,
-                ids,
-                objects.catalog,
-                cotangents,
-                fixed_tensors,
-                terminal=terminal,
-            )
+            if isinstance(stage, DifferentiatedStage):
+                _register_stage_cotangents(
+                    position,
+                    stage,
+                    ids,
+                    objects.catalog,
+                    cotangents,
+                    fixed_tensors,
+                    terminal=terminal,
+                )
         boundary_ids.append(tuple(position_boundaries))
     return TrainingBoundaries(
         tuple(boundary_ids),
@@ -83,7 +85,7 @@ def _bind_canonical_stage_boundary(
     position: int,
     stage_index: int,
     capture: PartitionedTrainingCapture,
-    stage: DifferentiatedStage,
+    stage: DifferentiatedStage | ForwardStage,
     prior_boundaries: list[tuple[str, ...]],
     root_objects: dict[RootInputKey, str],
     catalog: ObjectCatalog,
@@ -99,25 +101,30 @@ def _bind_canonical_stage_boundary(
     )
     if len(public_leaves) != expected_public_count:
         raise CaptureError("stage user outputs differ from objective schema")
-    pair = stage.graph_pairs.reference
-    if pair.forward.output_count - pair.saved_value_count != len(leaves):
+    forward = stage.forward
+    saved = (
+        stage.graph_pairs.reference.saved_value_count
+        if isinstance(stage, DifferentiatedStage)
+        else 0
+    )
+    if forward.output_count - saved != len(leaves):
         raise CaptureError("stage boundary output count changed during AOT")
     # The earlier stages' boundaries as they are: each a tuple of object
     # IDs in leaf order. Rebuilt as mappings here, every stage paid for all
     # the stages before it.
     inputs = resolve_stage_input_slots(
         stage.example,
-        pair.forward,
+        forward,
         root_objects=root_objects,
         stage_outputs=prior_boundaries,
-        compact_leaf_indices=True,
+        compact_leaf_indices=isinstance(stage, DifferentiatedStage),
     )
     resolver = TaskBindingResolver(
         catalog,
-        pair.forward,
+        forward,
         inputs,
-        compiled.geometry(pair.forward),
-        storage_contract=compiled.contract(pair.forward),
+        compiled.geometry(forward),
+        storage_contract=compiled.contract(forward),
     )
     ids: list[str] = []
     for index, value in enumerate(leaves):

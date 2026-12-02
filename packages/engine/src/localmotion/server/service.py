@@ -355,6 +355,7 @@ class Server:
             jobs=self._jobs,
             describe=describe,
             hardware=factory.inventory,
+            check_plan_placement=factory.check_plan_placement,
             memory=http_memory,
             nodes=self._nodes,
             node_authentication=self.node_authentication,

@@ -11,14 +11,98 @@ import torch
 
 from engine_tests.build.test_training import Network, objective
 from engine_tests.execution._oracle import optimizer_values
+from engine_tests.execution.test_chunked_saved_plan import _verify_saved
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     apply_profiles,
+    build_forward_backward,
     build_step,
     measure_program,
     plan_program,
 )
+from localmotion.pytorch.trainable import select_trainable
+
+
+class _LoopLayer(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.weight = torch.nn.Parameter(torch.randn(8, 8) / 4)
+
+    def forward(self, x):
+        return (x @ self.weight).tanh()
+
+
+class _LoopedModel(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.frozen = _LoopLayer()
+        self.cell = _LoopLayer()
+        self.cell.tied = self.cell.weight
+        select_trainable(self, ["cell.tied"])
+
+    def forward(self, x):
+        for _ in range(3):
+            x = self.cell(self.frozen(x))
+        return x
+
+
+@pytest.mark.cuda
+@pytest.mark.parametrize("kind", ["forward_backward", "step"])
+def test_looped_shared_weight_with_interleaved_frozen_stages_matches_eager(
+    tmp_path, kind
+):
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    torch.manual_seed(812)
+    model = _LoopedModel()
+    with torch.device("meta"):
+        template = _LoopedModel()
+    examples = [((torch.randn(4, 8),), {"labels": torch.randn(4, 8)}) for _ in range(2)]
+    if kind == "step":
+        program = build_step(
+            template,
+            optimizer=torch.optim.AdamW(template.parameters(), foreach=False),
+            objective=objective,
+            example_calls=examples,
+        )
+        assert {
+            row["name"]
+            for row in program.bindings["optimizer_bindings"]
+            if row["role"] == "state"
+        } == {
+            f"optimizer.cell.weight.{name}"
+            for name in ("exp_avg", "exp_avg_sq", "step")
+        }
+    else:
+        program = build_forward_backward(
+            template, objective=objective, example_calls=examples
+        )
+    registrations = {row["name"]: row for row in program.bindings["registrations"]}
+    tied_id = registrations["cell.weight"]["object_id"]
+    assert registrations["cell.tied"]["object_id"] == tied_id
+    assert not registrations["frozen.weight"]["trainable"]
+    (gradient,) = program.bindings["gradients"]
+    assert gradient["parameter_object_id"] == tied_id
+    for stages in program.bindings["training_templates"]:
+        assert len(stages) == 6
+        (prefix,) = stages[0]
+        assert prefix["variant"] == "forward" and not prefix["saved_aliases"]
+        assert "backward" not in prefix
+        for index in (2, 4):
+            assert {form["variant"] for form in stages[index]} == {"save", "recompute"}
+        for index, forms in enumerate(stages[1:], 1):
+            for form in forms:
+                destinations = {
+                    slot["object_id"] for slot in form["backward"]["contributions"]
+                }
+                assert (gradient["gradient_object_id"] in destinations) == (
+                    index in (1, 3, 5)
+                )
+
+    # The cold worker compares the traced tasks with the Plan and each result
+    # with eager PyTorch, including accumulated gradients or three AdamW updates.
+    _verify_saved(program, model, examples, kind, tmp_path)
 
 
 @pytest.mark.cuda

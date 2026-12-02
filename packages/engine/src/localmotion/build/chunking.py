@@ -20,6 +20,7 @@ from localmotion.pytorch.chunking.geometry import Layout
 from localmotion.pytorch.chunking.inputs import resolve_input_axes
 from localmotion.pytorch.chunking.transform import chunk_artifact
 from localmotion.pytorch.chunking.transform_cache import execution_analysis_scope
+from localmotion.pytorch.graph_pairs.artifacts import ForwardStage
 from localmotion.pytorch.partition.artifacts import StageExample
 from localmotion.task.inputs import TaskInputRole
 
@@ -85,6 +86,16 @@ def chunk_training(
             )
             if config is None:
                 stages.append(stage)
+                continue
+            if isinstance(stage, ForwardStage):
+                stages.append(
+                    replace(
+                        stage,
+                        forward=_chunk_forward_stage(
+                            stage.example, stage.forward, config
+                        ),
+                    )
+                )
                 continue
             variants = []
             stage_id = stage.example.stage.stage_id
@@ -227,12 +238,18 @@ def chunk_forward(
             continue
         config = stage_config(example, policy, terminal=False)
         if config is not None:
-            inputs, rows = resolve_input_axes(artifact, config)
-            artifact = chunk_artifact(
-                artifact, inputs, rows, config, stage_id=example.stage.stage_id
-            )
+            artifact = _chunk_forward_stage(example, artifact, config)
         artifacts.append(artifact)
     return replace(captured, artifacts=tuple(artifacts))
+
+
+def _chunk_forward_stage(
+    example: StageExample, artifact: GraphArtifact, config: AxisChunks
+) -> GraphArtifact:
+    inputs, rows = resolve_input_axes(artifact, config)
+    return chunk_artifact(
+        artifact, inputs, rows, config, stage_id=example.stage.stage_id
+    )
 
 
 def _region_training(
@@ -250,6 +267,15 @@ def _region_training(
         for index, stage in enumerate(capture.stages):
             if index == len(capture.stages) - 1:
                 stages.append(stage)
+                continue
+            if isinstance(stage, ForwardStage):
+                forward = region_artifact(
+                    stage.forward,
+                    policy,
+                    stage_id=stage.example.stage.stage_id,
+                    variant=None,
+                )
+                stages.append(replace(stage, forward=forward))
                 continue
             variants = []
             for option in stage.graph_pairs.variants:

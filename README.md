@@ -20,7 +20,7 @@ For profiling and execution, `ServiceClient` sends work to a background `Server`
 
 ### 1. Build
 
-Capture the model, loss and optimizer for the input shapes and parallelism in the Qwen `TrainingSetup`. Build compiles 16K, 32K and 64K tokens per rank into `build.lm`. [Build script](examples/pretrain/qwen30b/build.py)
+Define the Qwen workload, then choose the layouts and microbatch shapes to compile. This build saves programs for eight data-parallel ranks at 16K, 32K and 64K tokens per rank in `build.lm`. [Build script](examples/pretrain/qwen30b/build.py)
 
 ```python
 from localmotion import build_training
@@ -51,11 +51,8 @@ workload = TrainingSetup(
             "gradient_dtype": "float32",
             "opt_state_dtype": "float32",
             "master_dtype": "float32",
-            "parameter_rounding": "stochastic",
-            "opt_state_rounding": "stochastic",
         },
     ),
-    parallelism=data_parallel(8),
     global_batch=BatchConfig(
         limits={
             "token_capacity": 2097152,
@@ -69,7 +66,10 @@ workload = TrainingSetup(
 build_training(
     "build.lm",
     workload,
-    build_candidates=BuildCandidates(microbatch_sizes=[16384, 32768, 65536]),
+    build_candidates=BuildCandidates(
+        parallelism=[data_parallel(8)],
+        microbatch_sizes=[16384, 32768, 65536],
+    ),
 )
 ```
 
@@ -90,12 +90,12 @@ On CPU, use `profile.lm` and the GPU and spill budgets to solve for a verified s
 
 ```python
 from localmotion import plan_training
-from localmotion_client import Memory
+from localmotion_client import Memory, PlanCandidates
 
 plan_training(
     "profile.lm",
     "plans.lm",
-    memory=Memory(device_gib=20, spill_gib=96),
+    plan_candidates=PlanCandidates(memory=[Memory(device_gib=20, spill_gib=96)]),
     report="plans.html",
     workers=8,
 )
@@ -119,8 +119,7 @@ lr_sched = WarmupCosine(lr=1e-5, min_lr=1e-6, warmup_steps=2, total_steps=steps)
 table = CommandTable()
 
 with ServiceClient("http://127.0.0.1:8000") as service:
-    plans = service.artifacts.upload("plans.lm").result()
-    training = service.create_training_client(plans=plans).result()
+    training = service.create_training_client(plans="plans.lm").result()
 
     data = DocumentBatches(
         "data/fineweb-qwen3",
@@ -197,5 +196,5 @@ The compute-node install includes the engine (`Server` and `NodeDaemon`), client
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
 | [Runnable demos](examples/demos/README.md) | Ready-to-run fine-tuning, long-context, saved-plan, and offline-sweep scripts |
 | [Model catalog](docs/python/catalog.md) | Built-in models (Llama, Qwen3/3.5, OLMoE, GLM, Inkling), LoRA, and objectives |
-| [Advanced usage](docs/python/advanced/README.md) | Preparation tuning, split updates, custom extensions, and diagnostics |
+| [Advanced usage](docs/python/advanced/README.md) | Build policies, planning candidates, split updates, custom extensions and diagnostics |
 | [Full documentation index](docs/README.md) | Architecture, engine APIs, C interface, and contributor reference |

@@ -132,6 +132,7 @@ class TextSettings:
                     else (0,)
                 )
                 choices = text_build_candidates(
+                    parallelism=None if parallelism is None else [parallelism],
                     microbatch_tokens=[capacity],
                     projection_chunks=[chunk],
                     moe_chunks=experts,
@@ -160,7 +161,6 @@ class TextSettings:
                     "max_sequences": self.sequences_per_step,
                 }
             ),
-            parallelism=parallelism,
             memory=Memory(self.execution_gib, self.spill_gib),
             execution=Execution(
                 seed=self.seed, reject_overbudget=self.reject_overbudget

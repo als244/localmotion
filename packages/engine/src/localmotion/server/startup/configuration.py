@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from localmotion.checkpoint.file_digest import checksum_cache
 from localmotion.orchestration.capture.files import CollectorLimits
@@ -15,7 +15,12 @@ from localmotion.orchestration.launch.admission import (
 )
 from localmotion.orchestration.nodes.hardware import node_hardware
 from localmotion.orchestration.nodes.registry import NodeRegistry
-from localmotion.orchestration.nodes.selection import Selection, select_hardware
+from localmotion.orchestration.nodes.selection import (
+    HardwareSelectionError,
+    Selection,
+    select_hardware,
+)
+from localmotion.server.artifacts import ArtifactStore
 from localmotion.server.startup.execution import (
     DirectNodeExecution,
     NodeExecution,
@@ -30,9 +35,10 @@ from localmotion.server.storage import ServiceStorage
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.setup import ResolvedSetup, resolve_training
 from localmotion.training.worker.resources import WorkerHost
-from localmotion_client import Resources
+from localmotion_client import Execution, Model, Parallelism, Resources
 from localmotion_client._records import integer, names, number, text
 from localmotion_client.buffers import BufferBudget
+from localmotion_client.protocol.creation import PlanSelection
 from localmotion_client.protocol.hardware import HardwareInventory, WorkerPlacement
 from localmotion_client.protocol.preview import TrainingDescription, TrainingPreview
 from localmotion_client.protocol.runs import RunInfo
@@ -224,17 +230,31 @@ class LocalCreationFactory:
         worker_resources: Sequence[Resources | None] = (),
         wait: bool = False,
     ) -> tuple[HardwareInventory, Selection, PlacementSelection]:
-        inventory = self.startable()
         ranks = setup.context.parallelism.world_size
+        return self._place(
+            setup.config.parallelism,
+            worker_device_request_bytes(setup.config, ranks),
+            resources,
+            worker_resources,
+            wait,
+        )
+
+    def _place(
+        self,
+        layout: Parallelism,
+        device_bytes: Sequence[int],
+        resources: Resources | None,
+        worker_resources: Sequence[Resources | None],
+        wait: bool,
+    ) -> tuple[HardwareInventory, Selection, PlacementSelection]:
+        inventory = self.startable()
         cooperating_groups = (
-            None
-            if setup.context.parallelism.inputs is None
-            else setup.context.parallelism.inputs.partitions.groups
+            None if layout.inputs is None else layout.inputs.partitions.groups
         )
         selection = select_hardware(
             inventory,
-            ranks=ranks,
-            device_bytes=worker_device_request_bytes(setup.config, ranks),
+            ranks=layout.world_size,
+            device_bytes=device_bytes,
             resources=resources,
             worker_resources=worker_resources or None,
             cooperating_groups=cooperating_groups,
@@ -251,11 +271,109 @@ class LocalCreationFactory:
         # run must be driven through a registered node daemon.
         uses_daemons = bool(selected_nodes & remote_ids)
         if uses_daemons and not selected_nodes <= remote_ids:
-            raise ValueError(
+            raise HardwareSelectionError(
                 "multi-node runs cannot mix direct local GPUs with registered "
                 "node daemons; register a node daemon on every participating node"
             )
         return inventory, selection, PlacementSelection(selection.workers, uses_daemons)
+
+    def check_plan_placement(
+        self,
+        row: Mapping[str, Any],
+        request: PlanSelection,
+        artifacts: ArtifactStore,
+        model_from_bundle: Callable[[], Model],
+    ) -> None:
+        """Check GPU placement and each selected node's worker memory."""
+        from localmotion.training.inputs.staging import StagingLimitError
+
+        from .creation import reserved_host_bytes
+        from .initialization import plan_initialization_staging
+
+        layout = Parallelism.from_dict(row["settings"]["parallelism"])
+        workers = sorted(row["worker_memory"], key=lambda r: r["rank"])
+        if [r["rank"] for r in workers] != list(range(layout.world_size)):
+            raise ValueError("saved plan memory must describe each logical rank")
+        inventory, _, placement = self._place(
+            layout,
+            tuple(
+                integer(r["device_budget_bytes"], "device bytes", minimum=1)
+                for r in workers
+            ),
+            request.resources,
+            request.worker_resources,
+            request.wait_for_resources,
+        )
+        execution = request.execution or Execution.from_dict(row["execution"])
+        nodes = {node.id: node for node in inventory.nodes}
+        headroom = {}
+        for node_id in set(placement.nodes):
+            node = nodes[node_id]
+            ranks = tuple(w.rank for w in placement.workers if w.node == node_id)
+            count = len(ranks)
+            fixed = (
+                count * self.limits.worker.fixed_bytes()
+                if placement.uses_daemons
+                else (
+                    reserved_host_bytes(
+                        self.limits, 0, execution.max_staging_bytes, count
+                    )
+                )
+            )
+            if execution.nsys:
+                fixed += count * self.limits.nsys.host_bytes
+            capacity = node.host_capacity_bytes
+            if not placement.uses_daemons:
+                capacity -= self.base_host_bytes
+            if not request.wait_for_resources:
+                capacity = min(capacity, node.host_available_bytes)
+            remaining = (
+                capacity
+                - fixed
+                - sum(
+                    integer(workers[rank]["host_bytes"], "worker host bytes")
+                    for rank in ranks
+                )
+            )
+            if remaining < 0:
+                raise HardwareSelectionError(
+                    f"plan exceeds the host allocation on {node_id}"
+                )
+            headroom[ranks] = remaining
+        copies = [integer(w["io_staging_bytes"], "worker I/O staging") for w in workers]
+        cap = execution.max_staging_bytes
+        if max(copies) > cap:
+            raise HardwareSelectionError(
+                "worker I/O exceeds the configured staging capacity"
+            )
+        # A wide allocation can hold the worker's entire staging allowance. For
+        # a tighter fit, use the same per-rank initializer and copy sizes as startup.
+        if cap >= Execution.from_dict(row["execution"]).max_staging_bytes and all(
+            room >= len(ranks) * cap for ranks, room in headroom.items()
+        ):
+            return
+        try:
+            initial = plan_initialization_staging(
+                self.packages,
+                artifacts,
+                model_from_bundle,
+                layout,
+                row["initialization"],
+                request,
+                cap,
+            )
+        except StagingLimitError as error:
+            raise HardwareSelectionError(str(error)) from error
+        staging = tuple(max(io, init) for io, init in zip(copies, initial, strict=True))
+        if max(staging) > cap:
+            raise HardwareSelectionError(
+                "initialization exceeds the configured staging capacity"
+            )
+        for ranks, room in headroom.items():
+            if sum(staging[r] for r in ranks) > room:
+                raise HardwareSelectionError(
+                    f"worker staging exceeds the allocation for ranks {ranks}"
+                )
 
     def execution_for(
         self,

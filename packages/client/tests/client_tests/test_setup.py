@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from client_tests.test_training_config import resolved
-from localmotion_client import Operation, Parallelism
+from localmotion_client import BuildCandidates, Operation, Parallelism, ServiceClient
 from localmotion_client.parallelism import data_parallel, expert_parallel
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.setup import TrainingSetup
@@ -20,12 +20,9 @@ def setup(**options):
 
 def test_setup_owns_nested_choices_without_resolving_or_inventing_defaults():
     operations = {"forward": ["prediction", Operation("prediction", "training")]}
-    parallelism = Parallelism(groups={"all_ranks": [[0]], "custom": [[0]]})
-    value = setup(operations=operations, parallelism=parallelism)
+    value = setup(operations=operations)
     operations["forward"].clear()
     assert len(value.operations["forward"]) == 2
-    assert value.parallelism == parallelism
-    assert value.parallelism.groups["custom"] == ((0,),)
     assert value.execution is value.optimizer is None
     assert decode(encode(value)) == value
     assert TrainingSetup.from_dict(value.to_dict()) == value
@@ -84,14 +81,17 @@ def test_canonical_wire_preserves_operation_and_output_default_order():
         expert_parallel(4, experts=["layers.*.experts.*"]),
     ],
 )
-def test_setup_roundtrips_parallelism_objects_and_rejects_raw_dicts(declaration):
+def test_build_candidates_roundtrip_parallelism_objects_and_reject_raw_dicts(
+    declaration,
+):
     assert isinstance(declaration, Parallelism)
-    value = setup(parallelism=declaration)
-    assert value.parallelism == declaration
+    choices = BuildCandidates(parallelism=[declaration])
+    assert choices.parallelism == (declaration,)
+    value = ServiceClient._setup(setup(), {"build_candidates": choices})
     assert decode(encode(value)) == value
     assert TrainingSetup.from_dict(value.to_dict()) == value
     with pytest.raises(TypeError, match="Parallelism"):
-        setup(parallelism=declaration.to_dict())
+        BuildCandidates(parallelism=[declaration.to_dict()])
 
 
 def test_phase_keywords_preserve_saved_requests_and_stay_outside_the_workload():

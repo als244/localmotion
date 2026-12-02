@@ -29,6 +29,7 @@ from localmotion_client import (
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.preparation import (
     BuildCandidates,
+    BuildCase,
     BuildOptions,
     PlanningOptions,
     ProfilingConfig,
@@ -244,6 +245,10 @@ def close(client, training):
 
 
 def training_settings(options):
+    layout = options.get("parallelism")
+    if isinstance(layout, dict):
+        layout = Parallelism.from_dict(layout)
+    policies = BuildOptions.from_dict(options.get("build", {}))
     return dict(
         model=Model.from_dict(options["model"]),
         objective=Objective.from_dict(options["objective"]),
@@ -263,19 +268,16 @@ def training_settings(options):
             )
         ),
         memory=Memory(options.get("device_gib", 2), 0.125),
-        parallelism=(
-            Parallelism.from_dict(options["parallelism"])
-            if isinstance(options.get("parallelism"), dict)
-            else options.get("parallelism")
-        ),
         operations={
             "step": ["metrics"],
             "forward_backward": ["metrics"],
             "forward": ["logprobs"],
         },
-        build_options=BuildOptions.from_dict(options.get("build", {})),
         build_candidates=BuildCandidates(
-            microbatch_sizes=options.get("microbatch_sizes", [4, 8])
+            cases=[
+                BuildCase(size, policies, parallelism=layout)
+                for size in options.get("microbatch_sizes", [4, 8])
+            ]
         ),
         planning=PlanningOptions(
             microbatch_counts=options.get("microbatch_counts", [1, 2])
@@ -332,6 +334,7 @@ def qualify(client, options, budget):
     initial = training.save_checkpoint(name="initial").result(120)
     records = [Datum(**row) for row in options["records"]]
     observations, whole = [], None
+    trace = None
     base_options = options
     for split in (False, True):
         options = base_options
@@ -362,8 +365,13 @@ def qualify(client, options, budget):
             result = training.optim_step(grad_scale=0.25).result(120)
         else:
             result = training.step(
-                records, loss_params=options["controls"], grad_scale=0.25
+                records,
+                loss_params=options["controls"],
+                grad_scale=0.25,
+                runtime_trace=options.get("trace_first_step", False),
             ).result(120)
+            if result.traces:
+                trace = result.traces[0].reference.to_dict()
             check_loss_terms(result, options)
             np.testing.assert_allclose(
                 result.loss,
@@ -480,6 +488,7 @@ def qualify(client, options, budget):
         runs.extend((fresh.run_id, continued.run_id))
     return {
         "runs": runs,
+        "trace": trace,
         "plans": plans.reference.to_dict(),
         "observations": observations,
         "whole_split_equivalence": options.get("whole_split_equivalence", True),

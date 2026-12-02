@@ -334,7 +334,9 @@ def _describe(
             registry.resolve_model_reference(model)
         )
     assert model.name is not None
-    resolved_model = registry.resolve_model(model.name, settings=model)
+    resolved_model = registry.resolve_model(
+        model.name, settings=model, parallelism=parallelism
+    )
     assert resolved_model.settings is not None
     sources["model"] = resolved_model.source
     for name in model.precision:
@@ -625,7 +627,10 @@ def resolve_training(
             raise ValueError("saved setup engine/client source identity changed")
         return resolve_plan_setup(registry, config, check_sources=True)
     assert settings is None or isinstance(settings, TrainingSetup)
-    requested = training_request(settings, setup)
+    requests = training_request(settings, setup).by_layout()
+    if len(requests) != 1:
+        raise ValueError("a resolved training setup describes exactly one build layout")
+    requested = requests[0]
     return _describe(
         registry,
         model=requested.model,
@@ -635,7 +640,7 @@ def resolve_training(
         optimizer=requested.optimizer,
         execution=requested.execution,
         operations=requested.operations,
-        parallelism=requested.parallelism,
+        parallelism=requested.layout,
         workers=requested.workers,
         phase_options=requested.phase_options,
     )

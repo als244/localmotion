@@ -1,9 +1,12 @@
 """Public MoE training compares each operation geometry with its own oracle."""
 
+import hashlib
 import json
 import subprocess
 import sys
+import zipfile
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,6 +14,7 @@ import torch
 
 from localmotion.artifacts.tensors import TensorChunk
 from localmotion.training.components import load_registry
+from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion_client import Objective
 from localmotion_workloads.initialization.decoder import Initialize
 from workload_tests.components.test_moe_components import (
@@ -21,8 +25,8 @@ from workload_tests.components.test_moe_components import (
 from workload_tests.objectives.test_moe_objective import independent
 
 
-def options(family="qwen3moe", *, lora=False):
-    requested = settings(family, lora=lora)
+def options(family="qwen3moe", *, lora=False, requested=None):
+    requested = requested or settings(family, lora=lora)
     registry = load_registry(["localmotion-workloads"])
     description = registry.resolve_model(requested.name, settings=requested)
     initial = description.create()
@@ -220,7 +224,11 @@ def test_public_moe_step_split_and_checkpoint_resume_match_independent_oracles(
     # This scopes arithmetic for qualification; production provider defaults and
     # the separate BF16 capture checks remain unchanged.
     monkeypatch.setenv("TRITON_F32_DEFAULT", "ieee")
-    (tmp_path / "setup.json").write_text(json.dumps(options(family, lora=lora)))
+    run_oracle(tmp_path, options(family, lora=lora))
+
+
+def run_oracle(tmp_path, setup):
+    (tmp_path / "setup.json").write_text(json.dumps(setup))
     server = subprocess.run(
         [
             sys.executable,
@@ -241,3 +249,72 @@ def test_public_moe_step_split_and_checkpoint_resume_match_independent_oracles(
     assert receipt["independent_geometry_oracles"] and receipt["evaluation_isolation"]
     assert receipt["adamw_resume"] and receipt["same_dtype_master_reuse"]
     assert receipt["exact_resume"]
+    return receipt
+
+
+@pytest.mark.cuda
+def test_interleaved_qwen_parameter_selection_matches_eager_and_measured_tasks(
+    tmp_path, monkeypatch
+):
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    monkeypatch.setenv("TRITON_F32_DEFAULT", "ieee")
+    requested = settings("qwen3moe")
+    requested = replace(
+        requested,
+        config={"architecture": {**requested.config["architecture"], "n_layers": 5}},
+        trainable=["blocks.1.mixer.wq.weight", "blocks.4.*"],
+    )
+    setup = options(requested=requested)
+    receipt = run_oracle(tmp_path, {**setup, "trace_first_step": True})
+    storage = (
+        tmp_path / "service/artifacts" / hashlib.sha256(b"owner").hexdigest() / "data"
+    )
+
+    def artifact(ref):
+        return storage / hashlib.sha256(ref["id"].encode()).hexdigest()
+
+    with zipfile.ZipFile(artifact(receipt["trace"])) as archive:
+        call = json.loads(archive.read("manifest.json"))
+        measured = json.loads(archive.read("step.json"))["tasks"].values()
+    bundle = TrainingBundle.load(artifact(receipt["plans"]))
+    plan = bundle.plans[call["rank"]][call["plan"]]
+    bindings = plan.program.bindings
+    trained = set(setup["trainable"])
+    assert len(trained) == 12
+    assert {r["parameter_name"] for r in bindings["gradients"]} == trained
+    assert {
+        r["parameter_name"]
+        for r in bindings["optimizer_bindings"]
+        if r["role"] == "state"
+    } == trained
+    registered = {
+        r["object_id"]: r["name"] for r in bindings["registrations"] if r["parameter"]
+    }
+    entries = {entry["task_id"]: entry["options"] for entry in bindings["entrypoints"]}
+    executed = {
+        (r["phase"], entries[r["task_id"]]["stage_index"])
+        for r in measured
+        if r["phase"] in ("forward", "backward")
+        and r["compute"]["compute_finished_at_seconds"]
+        > r["compute"]["compute_started_at_seconds"]
+    }
+    seen = set()
+    for i, forms in enumerate(bindings["training_templates"][0]):
+        form = forms[0]
+        names = [
+            registered.get(slot["object_id"], "") for slot in form["forward"]["inputs"]
+        ]
+        blocks = {int(n.split(".")[1]) for n in names if n.startswith("blocks.")}
+        if not blocks:
+            continue
+        seen.update(blocks)
+        assert len(blocks) == 1
+        assert ("forward", i) in executed
+        assert (("backward", i) in executed) == (blocks != {0})
+        if blocks == {0}:
+            assert "backward" not in form and not form["saved_aliases"]
+        if blocks in ({2}, {3}):
+            assert {f["variant"] for f in forms} == {"save", "recompute"}
+            assert all("backward" in f for f in forms)
+    assert seen == set(range(5))

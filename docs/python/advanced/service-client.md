@@ -149,92 +149,26 @@ disconnect or creation failure. Reads use bounded byte cursors, including across
 UTF-8 boundaries; the display reports when a stream reaches its configured log
 limit. A display failure does not cancel or recreate accepted server work.
 
-Defaults come from the installed workload's preparation preset. For built-in
-packed text, the microbatch token capacities are 1, 2 and 4 times the maximum
-sequence length, capped by the per-worker share of the global token limit.
-Duplicate sizes are removed. An 8K sequence limit and 128K global limit on one
-GPU therefore prepare 8K, 16K and 32K shapes. Each shape can pack multiple shorter
-sequences; a microbatch size is a token capacity, not a sequence count.
+The workload preset supplies candidate shapes and packing rules. Use
+`build_candidates` to override the shapes, parallelism or stage policies.
+For text, a microbatch size is a token capacity and can hold several
+sequences. The preview exposes the resolved choices in
+`preview.config.preparation`. [Advanced Build](build/index.md) ·
+[Data, batches and model inputs](../data.md)
 
-The preset tries counts that fill each worker's token allowance, rounded down,
-plus one microbatch for smaller calls. Over-cap combinations are rejected before
-building; scheduled padding counts toward the limit. For each eligible count,
-planning compares every depth/breadth factorization, from microbatch-major to
-layer-major execution. Counts and orderings reuse the same shape captures.
-Actual batch packing must fit an available prepared layout.
-
-Chunking is disabled by default. The standard `cost-input` retention policy
-provides saved-state and recomputation alternatives; planning selects among them
-using measured costs. It does not search other chunking or retention policies
-unless requested. Inspect all resolved choices before building with
-`service.describe_training(...).result().config.preparation`.
-
-Override the candidate sizes and counts explicitly when needed:
-
-```python
-from localmotion_client.preparation import BuildCandidates, PlanningOptions
-
-preview = service.describe_training(
-    config=workload,
-    build_candidates=BuildCandidates(microbatch_sizes=[8192, 16384, 32768]),
-    planning=PlanningOptions(microbatch_counts=[1, 4, 8, 16]),
-).result()
-```
-
-Use `PlanningOptions(recompute_fractions=[0, 0.5, 1], tail_save_counts=[0, 2])`
-to vary activation saving during a combined client run. The separate CPU
-`plan_training` call takes the same two keywords. [Phase guide](../phases.md#save-and-recompute-choices)
-
-`BuildOptions` fixes a chunking or retention policy; `BuildCandidates` can compare
-several. Shape-dependent policies use complete `BuildCase` records so each policy
-names its matching microbatch geometry. These are advanced controls, independent
-of the batch's sequence boundaries and input placement.
-
-For text models, the helper keeps chunk sizes paired with their input shapes and
-uses chunk-aware retention automatically:
-
-```python
-from localmotion_client.text import text_build_candidates
-
-candidates = text_build_candidates(
-    microbatch_tokens=[8192, 16384, 32768],
-    projection_chunks=[0, 8192],
-)
-```
-
-Zero leaves a computation unchunked. `moe_chunks` independently controls expert
-chunks; it defaults to the full microbatch. Advanced searches can add
-`retention=["cost-input", "cost-attention"]`. Retention defaults to cost-input;
-chunking never changes sequence attention boundaries. See the complete
-[long-context example](long-context.md).
-
-`max_sequences` limits the global batch, not each physical microbatch. The text
-preset defaults to 8× `ceil(microbatch_tokens / max_sequence_length)` sequences
-per microbatch, capped by the global limit. An explicit
-`max_sequences_per_microbatch=128` overrides that choice in `text_build_candidates`.
-For other models the corresponding field is `BuildCase.max_datums`.
-Padding gets separate entries. The supplied text adapters use
-`BatchConfig.limits["max_sequence_length"]` as the kernel length bound and keep
-actual sequence lengths as input tensors. Call `validate_batch()` to check actual
-packing against the prepared layouts before submission.
-
-To collect measurements, pass the configuration from the preview above.
-The service builds the candidates, profiles them, measures communication and
-releases the devices before the call completes. Initialization is optional.
+To run Build and Profile together through the service, pass the resolved
+configuration from the preview. The service releases the GPUs when profiling
+finishes. This path can omit initial weights.
 
 ```python
 prepared = service.prepare_training(config=preview.config).result()
 prepared.export().result().download("profile.lm").result()
 ```
 
-The ZIP manifest records the resolved configuration, requested captures, rejected
-cases and operation/count variants. Its `files` table lists the size and SHA-256
-of each original phase file. Version 2 maps each filename to an ordered list
-of hashes in `parts`. The archive stores the bytes for each distinct hash once
-under `parts/<sha256>`. Concatenating a file's parts recovers its original bytes.
-The ordinary client can inspect the manifest with Python's `zipfile` module.
-The CPU planner reads both version 1 exports and these packed exports through
-`PlanningInputs.load("profile.lm")`.
+For separate allocations, build on the login machine and call
+`service.profile_training("build.lm", "profile.lm")` on the target GPUs.
+The CPU planner accepts the resulting file from either workflow.
+[Four phases](../phases.md) · [Advanced Plan](planning.md)
 
 Passing `external_headroom_bytes=768 << 20` on the service call reserves additional GPU memory
 for each worker, using the existing profiler's headroom control. This reserve is
@@ -253,15 +187,10 @@ the ordinary phases. The new run records its source and copied file checksums;
 phase workers recheck target/toolchain compatibility before planning. Reuse requires
 a completed preparation owned by the authenticated caller.
 
-For memory and bandwidth comparisons without starting training, use
-[offline sweeps](offline-sweeps.md):
+Use the CPU planner to produce executable plans from measured profiles and
+compare budgets or named transfer rates. [Offline planning example](offline-sweeps.md)
 
-```python
-from localmotion import PlanningInputs
-
-inputs = PlanningInputs.load("profile.lm")
-inputs.sweep(device_gib=[12, 16, 24]).write_report("memory.html")
-```
+### Submitting a numeric proposal to the original service
 
 With the optional CPU planner installed, load the export and submit selected
 schedules through the ordinary artifact and creation methods:

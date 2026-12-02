@@ -106,7 +106,9 @@ def test_optimizer_free_backward_and_rank_ownership_are_not_conflated():
         fields=[InputFieldPlacement(tuple(f.path)) for f in base.config.inputs.fields],
     )
     distributed = inventory(
-        parallelism=Parallelism(ranks_per_replica=4, inputs=placement)
+        build_candidates=BuildCandidates(
+            parallelism=[Parallelism(ranks_per_replica=4, inputs=placement)]
+        )
     )
     for rows in distributed.families.values():
         for row in rows:

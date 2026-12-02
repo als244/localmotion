@@ -1,10 +1,7 @@
 """Which of a stage's outputs a backward can be taken through.
 
-One rule, in one place, because two of them decide the same question: the
-automatic partition folds away a stage that has no differentiable output,
-and stage capture refuses one that reaches it anyway. A second copy of the
-rule would let the two disagree, and the disagreement would read as a model
-that cannot be trained.
+The captured objective seeds differentiation at its loss. Stage capture
+uses these positions to check each cotangent as it follows the backward graph.
 """
 
 from __future__ import annotations

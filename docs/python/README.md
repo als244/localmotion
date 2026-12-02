@@ -3,8 +3,7 @@
 ## Guides
 
 Start with [Build, profile, plan and execute](phases.md). The
-[Qwen pretraining example](../examples/qwen-pretraining.md) runs each phase in
-a separate job and passes the saved output to the next one.
+[Qwen pretraining example](../examples/qwen-pretraining.md) runs the four phases independently and passes the saved output to the next one.
 
 | Goal | Guide |
 | --- | --- |
@@ -13,12 +12,12 @@ a separate job and passes the saved output to the next one.
 | Train through the public service | [Complete client example](../examples/client-training.md) |
 | Run an editable training example | [Standalone demos](../../examples/demos/README.md) |
 | Use a command-line training loop | [Training applications](../../examples/training/README.md) |
+| Specify layouts, stage policies or trainable parameters | [Advanced Build](advanced/build/index.md) |
+| Compare budgets, recomputation and schedule variants | [Advanced Plan](advanced/planning.md) |
 | Tune, inspect or extend the system | [Advanced guides](advanced/README.md) |
 | Register a custom model, objective or optimizer | [Component hooks](advanced/components.md) |
 
-Setup and runtime are separate: `ServiceClient` describes and creates a run;
-`TrainingClient` submits batches to ready workers. The service owns preparation,
-initialization and execution. Direct phase entry points are available from
+`ServiceClient` describes and creates a run. `TrainingClient` submits batches to ready workers. The service can coordinate all four phases for client applications. Direct phase entry points are available from
 `localmotion`, with PyTorch policies in `localmotion.pytorch`.
 
 ## API reference

@@ -151,13 +151,19 @@ def profile_names(program: Program) -> dict[str, ProfileName]:
             stage: dict[Part, None] = {}
             for form in forms:
                 for side in ("forward", "backward"):
-                    for item in form[side]["inputs"]:
+                    for item in form.get(side, {}).get("inputs", ()):
                         stage.update(dict.fromkeys(stored.get(item["object_id"], ())))
             for form in forms:
-                variant = form["variant"]
+                variant = form["variant"] if "backward" in form else ""
                 adds = " (accumulating)" if form["accumulates"] else ""
                 use(form["forward"]["profile_key"], "forward", variant, stage)
-                use(form["backward"]["profile_key"], f"backward{adds}", variant, stage)
+                if "backward" in form:
+                    use(
+                        form["backward"]["profile_key"],
+                        f"backward{adds}",
+                        variant,
+                        stage,
+                    )
     grouped: set[str] = set()
     for group in program.task_alternative_groups:
         active = [

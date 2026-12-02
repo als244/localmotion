@@ -137,12 +137,16 @@ def test_bundle_reconstructs_shared_names_and_rejects_rank_local_renaming(monkey
     fields = inventory().layouts.setup.context.schema.fields
     bundle, checked = make_bundle(
         monkeypatch,
-        parallelism=Parallelism.dp(
-            num_replicas=2,
-            inputs=InputPlacement.independent(
-                2, fields=[InputFieldPlacement(tuple(f.path)) for f in fields]
-            ),
-            min_shard_bytes=0,
+        build_candidates=BuildCandidates(
+            parallelism=[
+                Parallelism.dp(
+                    num_replicas=2,
+                    inputs=InputPlacement.independent(
+                        2, fields=[InputFieldPlacement(tuple(f.path)) for f in fields]
+                    ),
+                    min_shard_bytes=0,
+                )
+            ]
         ),
     )
     restored = bundle.recheck(installed())

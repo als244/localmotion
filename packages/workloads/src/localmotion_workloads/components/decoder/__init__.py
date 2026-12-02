@@ -6,7 +6,7 @@ from localmotion.training.components import ModelComponent, PreparationComponent
 from localmotion_workloads.inputs.text import preparation as inputs
 from localmotion_workloads.models.families import family as family_definition
 
-from .. import training_options
+from .. import expert_parallel, training_options
 from ..moe_provider import PROVIDERS, gradient_destination_rules
 from ..source import component_source
 from . import configuration
@@ -107,6 +107,9 @@ def register(
             input_adapter=inputs.adapter,
             preparation=preset,
             configure=partial(training_options.configure, label=family),
+            layout_implementation=expert_parallel.layout_implementation
+            if settings.moe
+            else None,
             build=build,
             capture_context=capture_context,
             gradient_destination_rules=gradient_destinations

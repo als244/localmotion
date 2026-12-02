@@ -62,14 +62,19 @@ def measured(tmp_path, monkeypatch, request):
     fields = inventory().layouts.setup.context.schema.fields
     inv = inventory(
         global_batch=BatchConfig(limits={"max_examples": capacity}),
-        parallelism=Parallelism(
-            ranks_per_replica=ranks,
-            inputs=InputPlacement.independent(
-                ranks, fields=[InputFieldPlacement(tuple(f.path)) for f in fields]
-            ),
-        ),
         operations={"forward": ["predictions"]},
-        build_candidates=BuildCandidates(microbatch_sizes=[4]),
+        build_candidates=BuildCandidates(
+            parallelism=[
+                Parallelism(
+                    ranks_per_replica=ranks,
+                    inputs=InputPlacement.independent(
+                        ranks,
+                        fields=[InputFieldPlacement(tuple(f.path)) for f in fields],
+                    ),
+                )
+            ],
+            microbatch_sizes=[4],
+        ),
         planning=PlanningOptions(microbatch_counts=[1, 2]),
         external_headroom_bytes=0,
     )

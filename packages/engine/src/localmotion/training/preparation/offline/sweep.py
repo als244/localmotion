@@ -15,6 +15,7 @@ from localmotion.artifacts.plan import Plan
 from localmotion.communication import CommunicationInfo
 from localmotion.errors import PlanInfeasibleError
 from localmotion.planning.shared import shared_memory
+from localmotion.training.preparation.artifacts.cost_evidence import transfer_scenario
 from localmotion.training.preparation.offline.search import search
 from localmotion_client import Memory
 
@@ -185,18 +186,17 @@ def _values(
 def _communication(value: CommunicationInfo, scale: float) -> CommunicationInfo:
     if scale == 1:
         return value
-    return replace(
-        value,
-        fetch_bytes_per_second=value.fetch_bytes_per_second * scale,
-        evict_bytes_per_second=value.evict_bytes_per_second * scale,
-        fetch_concurrent_bytes_per_second=None
-        if value.fetch_concurrent_bytes_per_second is None
-        else value.fetch_concurrent_bytes_per_second * scale,
-        evict_concurrent_bytes_per_second=None
-        if value.evict_concurrent_bytes_per_second is None
-        else value.evict_concurrent_bytes_per_second * scale,
-        metadata={**value.metadata, "timing_kind": "estimated"},
-    )
+    rates = {
+        name: rate * scale
+        for name in (
+            "fetch_bytes_per_second",
+            "evict_bytes_per_second",
+            "fetch_concurrent_bytes_per_second",
+            "evict_concurrent_bytes_per_second",
+        )
+        if (rate := getattr(value, name)) is not None
+    }
+    return transfer_scenario(value, rates)
 
 
 def _description(inputs: PlanningInputs, candidate: str) -> dict[str, Any]:

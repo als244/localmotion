@@ -52,19 +52,27 @@ if (variant) {
   const filters = element("div", null, root); filters.className = "pickers";
   const budget = c => c.settings.memory.device_gib + " GiB GPU · " + c.settings.memory.spill_gib + " GiB spill";
   const choose = c => navigate(c.name, null, null);
-  let subset = variants;
-  for (const [label, key] of [["Communication", c => c.scenario], ["Per-worker budget", budget]]) {
-    const available = subset;
-    const values = [...new Set(available.map(key))];
-    picker(filters, label, values.map(v => [v, v]), key(variant),
-      v => choose(bestCase(available.filter(c => key(c) === v))));
-    subset = subset.filter(c => key(c) === key(variant));
+  const layouts = new Map();
+  for (const c of variants) {
+    if (layouts.has(c.layout)) continue;
+    const p = c.settings.parallelism;
+    if (!p) { layouts.set(c.layout, c.layout); continue; }
+    const rules = Object.values(p.parameter_placements || {}).filter(rule => rule.kind === "Sharded");
+    const ranks = p.ranks_per_replica * p.num_replicas;
+    const compute = rules.length ? rules.length + " sharded parameter " + (rules.length === 1 ? "rule" : "rules")
+      : p.default_parameter_placement?.kind === "Sharded" ? "Sharded compute" : "Replicated compute";
+    layouts.set(c.layout, ranks + (ranks === 1 ? " rank" : " ranks") + " · " + compute
+      + (p.num_replicas > 1 ? " · " + p.num_replicas + " replicas" : ""));
   }
-  picker(filters, "Plan", subset.map(c => [c.name, c.name]), variant.name,
-    v => choose(subset.find(c => c.name === v)));
-  if (!filters.children.length) filters.remove();
-  const title = element("h2", variant.name, root); title.className = "case-name";
-  if (variant.error) element("p", variant.error, root);
+  // Different storage or input placements can have the same compute geometry.
+  const repeated = new Set([...layouts.values()].filter((value, i, all) => all.indexOf(value) !== i));
+  const counts = new Map();
+  for (const [key, label] of layouts) {
+    if (!repeated.has(label)) continue;
+    const number = (counts.get(label) || 0) + 1;
+    counts.set(label, number);
+    layouts.set(key, label + " · layout " + number);
+  }
   const policy = p => p ? [p.name, ...Object.entries(p.config || {}).map(([key, v]) => key + "=" + JSON.stringify(v))].join(" · ") : "Default";
   function axes(c) {
     const s = c.settings, b = s.build || {}, p = b.build || {};
@@ -73,28 +81,50 @@ if (variant) {
       Object.entries(row).sort().map(([name, n]) => n + " " + name).join(", ")))].join(" / ");
     return {
       Communication: c.scenario, "Per-worker budget": budget(c),
-      Layout: c.layout, Microbatch: b.microbatch_size?.toLocaleString(), "Stage Partitioning": policy(p.partition),
+      Layout: layouts.get(c.layout), Microbatch: b.microbatch_size?.toLocaleString(), "Stage Partitioning": policy(p.partition),
       Chunking: policy(p.chunking), "Graph-pair policy": policy(p.graph_pair_policy),
       Recompute: retention, "Tail saves": s.search?.tail_save_counts?.join(", "),
       "Passes × breadth": s.data_ordering && s.data_ordering.depth + " × " + s.data_ordering.breadth,
       "Optimizer order": s.optimizer_ordering,
     };
   }
+  const values = new Map(variants.map(c => [c, axes(c)]));
+  const columns = Object.keys(values.get(variant)).filter(k =>
+    new Set([...values.values()].map(row => row[k])).size > 1);
+  let subset = variants;
+  for (const column of columns) {
+    const available = subset;
+    const value = c => String(values.get(c)[column] ?? "—");
+    const choices = [...new Set(available.map(value))];
+    picker(filters, column, choices.map(v => [v, v]), value(variant),
+      v => choose(bestCase(available.filter(c => value(c) === v))));
+    subset = subset.filter(c => value(c) === value(variant));
+  }
+  picker(filters, "Plan", subset.map(c => [c.name, c.name]), variant.name,
+    v => choose(subset.find(c => c.name === v)));
+  if (!filters.children.length) filters.remove();
+  const title = element("h2", variant.name, root); title.className = "case-name";
+  if (variant.error) element("p", variant.error, root);
   if (variants.length > 1) {
     const details = element("details", null, root);
     element("summary", "Compare plans (" + variants.length + ")", details);
-    const values = variants.map(axes);
-    const cols = Object.keys(values[0]).filter(k => new Set(values.map(row => row[k])).size > 1);
     const table = element("table", null, element("div", null, details));
     table.parentNode.className = "scroll";
     const head = element("tr", null, table);
-    ["Plan", ...cols, "Full update", "Status"].forEach(k => element("th", k, head));
-    variants.forEach((c, i) => {
+    ["Plan", ...columns, "Full update", "Status"].forEach(k => element("th", k, head));
+    const ordered = [...variants].sort((a, b) =>
+      (a.scenario !== "measured") - (b.scenario !== "measured") || a.scenario.localeCompare(b.scenario)
+      || a.settings.memory.device_gib - b.settings.memory.device_gib
+      || a.settings.memory.spill_gib - b.settings.memory.spill_gib
+      || Number(a.alternative) - Number(b.alternative)
+      || (a.estimated_step_seconds ?? Infinity) - (b.estimated_step_seconds ?? Infinity)
+      || a.name.localeCompare(b.name));
+    ordered.forEach(c => {
       const row = element("tr", null, table);
       const link = element("a", c.name, element("td", null, row));
       link.href = "#" + new URLSearchParams({plan: c.name});
       link.onclick = e => { e.preventDefault(); choose(c); };
-      cols.forEach(k => element("td", values[i][k] ?? "—", row));
+      columns.forEach(k => element("td", values.get(c)[k] ?? "—", row));
       element("td", c.estimated_step_seconds == null ? "—" : c.estimated_step_seconds.toFixed(3) + " s", row);
       element("td", c.error || (c.alternative ? "Alternative" : "Selected"), row);
     });

@@ -14,11 +14,21 @@ The combined training client accepts the corresponding phase keywords.
 
 .. autoclass:: localmotion_client.BuildCandidates
 
+.. autoclass:: localmotion_client.BuildCase
+
+.. autoclass:: localmotion_client.preparation.BuildOptions
+
 .. autoclass:: localmotion_client.preparation.Policy
 
 .. autoclass:: localmotion_client.preparation.ProfilingConfig
 
 .. autoclass:: localmotion_client.preparation.PlanningOptions
+
+.. autoclass:: localmotion_client.PlanCandidates
+
+.. autoclass:: localmotion_client.PlanCase
+
+.. autoclass:: localmotion_client.TransferRates
 
 Handles and resolved state
 --------------------------

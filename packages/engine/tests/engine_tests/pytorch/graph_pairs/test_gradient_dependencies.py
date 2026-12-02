@@ -7,12 +7,16 @@ from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts.inference import (
+    capture_forward_stage_artifacts,
+)
 from localmotion.pytorch.capture.fake import fake_device_inputs, fake_device_model
 from localmotion.pytorch.capture.objective import (
     capture_training,
     capture_training_objective,
 )
 from localmotion.pytorch.graph_pairs import partition_training_capture
+from localmotion.pytorch.graph_pairs.artifacts import ForwardStage
 
 
 def test_selecting_roots_does_not_leave_zero_tangent_arguments():
@@ -31,6 +35,44 @@ def test_selecting_roots_does_not_leave_zero_tangent_arguments():
     values = pair.forward.graph_module(x)
     got = pair.backward.graph_module(*values[2:], torch.ones_like(x))
     torch.testing.assert_close(got[0], x.cos())
+
+
+@pytest.mark.cuda
+def test_frozen_prefix_uses_forward_execution_and_frozen_head_propagates_gradients():
+    class Block(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.projection = nn.Linear(8, 8)
+
+        def forward(self, x):
+            return self.projection(x).tanh()
+
+    class Model(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.blocks = nn.ModuleList(Block() for _ in range(4))
+            self.head = nn.Linear(8, 1)
+
+        def forward(self, x):
+            for block in self.blocks:
+                x = block(x)
+            return self.head(x)
+
+    model = Model().requires_grad_(False)
+    model.blocks[2:].requires_grad_(True)
+    mode = FakeTensorMode(allow_non_fake_inputs=True)
+    replica = fake_device_model(model, mode)
+    inputs = fake_device_inputs([torch.randn(2, 8)], mode)
+    with mode:
+        captured = partition_training_capture(
+            capture_training_objective(replica, lambda m, x: m(x).sum(), inputs),
+        )
+        forwards = capture_forward_stage_artifacts(captured.partitioned)
+    assert len(captured.stages) == 5
+    for stage, expected in zip(captured.stages[:2], forwards[:2], strict=True):
+        assert isinstance(stage, ForwardStage)
+        assert stage.forward.compatibility_digest == expected.compatibility_digest
+    assert all(not isinstance(stage, ForwardStage) for stage in captured.stages[2:])
 
 
 def test_objective_root_uses_stage_local_position_after_buffer_mutation():

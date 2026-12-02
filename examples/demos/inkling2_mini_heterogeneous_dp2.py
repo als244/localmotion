@@ -80,13 +80,6 @@ def main():
                     "opt_state_dtype": "float32",
                 },
             ),
-            parallelism=Parallelism.dp(
-                num_replicas=2,
-                weights="replicated",
-                gradients="replicated",
-                optimizer="replicated",
-                inputs=InputPlacement.independent(2),
-            ),
             global_batch=BatchConfig(
                 limits={
                     "token_capacity": 131072,
@@ -106,7 +99,18 @@ def main():
                     input_share=1.0,
                 ),
             ],
-            build_candidates=text_build_candidates(microbatch_tokens=[16384]),
+            build_candidates=text_build_candidates(
+                parallelism=[
+                    Parallelism.dp(
+                        num_replicas=2,
+                        weights="replicated",
+                        gradients="replicated",
+                        optimizer="replicated",
+                        inputs=InputPlacement.independent(2),
+                    )
+                ],
+                microbatch_tokens=[16384],
+            ),
             operations={"step": ["metrics"]},
             progress=True,
         )

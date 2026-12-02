@@ -7,10 +7,11 @@ from torch.utils._pytree import tree_flatten
 
 from localmotion.diagnostics.progress import event, phase
 from localmotion.errors import CaptureError
+from localmotion.pytorch.capture.artifacts.inference import capture_forward_stages
 
 from ..partition.artifacts import PartitionedExport
 from ..partition.differentiability import differentiable_output_positions
-from .artifacts import DifferentiatedStage
+from .artifacts import DifferentiatedStage, ForwardStage
 from .build import GRAPH_PAIR_VARIANTS, forward_sink_variants
 from .policy import GraphPairPolicy
 from .store import GraphPairStore
@@ -25,13 +26,13 @@ def capture_training_stages(
     gradient_dtype: torch.dtype | None = None,
     fuse_narrow_gradient_accumulation: bool = True,
     variants: tuple[str, ...] = GRAPH_PAIR_VARIANTS,
-) -> tuple[DifferentiatedStage, ...]:
-    """Bind every stage occurrence to its structural graph pairs, their
-    parameter gradients produced at ``gradient_dtype`` when one is given,
-    each variant retaining what ``graph_pair_policy`` specifies, and
-    only the ``variants`` named built at all -- except for a sink of the
-    forward phase, a stage no later stage reads, which keeps ``save``
-    because graph-pair selection forces it there."""
+) -> tuple[DifferentiatedStage | ForwardStage, ...]:
+    """Capture each occurrence according to its gradient path to the objective.
+
+    Occurrences outside that path use the regular forward builder. Others
+    capture the requested graph-pair variants, retention policy and gradient
+    dtype. A forward sink uses the terminal graph-pair policy.
+    """
 
     store = graph_pair_store or GraphPairStore()
     # A requires_grad output can feed a detach, an index selection or a
@@ -48,8 +49,10 @@ def capture_training_stages(
         for source in example.stage.input_sources
         if source is not None and source.producer_stage_index is not None
     }
-    captured: list[DifferentiatedStage] = []
+    captured: dict[int, DifferentiatedStage | ForwardStage] = {}
     for index in reversed(range(len(partitioned.stages))):
+        if not needed[index]:
+            continue
         with phase(
             f"Stage {index + 1}/{len(partitioned.stages)} "
             f"· {partitioned.stages[index].stage.stage_id}"
@@ -68,7 +71,7 @@ def capture_training_stages(
                 ),
             )
             event(f"Graph-pair cache: {store.hits} hits, {store.misses} misses")
-        captured.append(stage)
+        captured[index] = stage
         pair = stage.graph_pairs.reference
         output = next(
             node
@@ -88,7 +91,11 @@ def capture_training_stages(
                 continue
             assert source.producer_output_index is not None
             needed[source.producer_stage_index].add(source.producer_output_index)
-    return tuple(reversed(captured))
+    frozen = [i for i in range(len(partitioned.stages)) if i not in captured]
+    forwards = capture_forward_stages(partitioned.stages[i] for i in frozen)
+    for index, graph in zip(frozen, forwards, strict=True):
+        captured[index] = ForwardStage(partitioned.stages[index], graph)
+    return tuple(captured[i] for i in range(len(partitioned.stages)))
 
 
 def _capture_training_stage(
@@ -109,17 +116,11 @@ def _capture_training_stage(
         raise CaptureError("training stage outputs must be tensors")
     differentiable = differentiable_output_positions(example.output)
     if not differentiable:
-        # The automatic partition folds a stage with nothing to differentiate
-        # into the stage that consumes it, so reaching this means a supplied
-        # policy drew the boundary. Say what the stage produced, because
-        # "no gradient output" on its own reads as a model that cannot train.
         kinds = ", ".join(str(value.dtype).removeprefix("torch.") for value in leaves)
         raise CaptureError(
-            f"training {example.stage.stage_id} has no gradient output: its "
-            f"{len(leaves)} output(s) are {kinds}, which carry no gradient. A "
-            "training stage is differentiated through its outputs, so every "
-            "stage must produce at least one continuous value that requires "
-            "one."
+            f"training {example.stage.stage_id} has no gradient output: "
+            f"backward requires output(s) {roots}, but none of the "
+            f"{len(leaves)} output(s) ({kinds}) require a gradient"
         )
     if not roots:
         raise CaptureError(

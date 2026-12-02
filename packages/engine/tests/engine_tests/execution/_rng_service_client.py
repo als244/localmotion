@@ -311,14 +311,15 @@ def qualify(client, config, initial, memory):
                 optimizer=config.optimizer,
                 global_batch=config.batches,
                 memory=config.memory,
-                parallelism=config.parallelism,
                 execution=replace(config.execution, seed=999),
                 operations={
                     "step": ["metrics"],
                     "forward_backward": ["metrics"],
                     "forward": ["predictions"],
                 },
-                build_candidates=BuildCandidates(microbatch_sizes=[4]),
+                build_candidates=BuildCandidates(
+                    parallelism=[config.parallelism], microbatch_sizes=[4]
+                ),
                 planning=PlanningOptions(microbatch_counts=[1]),
                 profiling=ProfilingConfig(
                     conditioning_seconds=0.001, measurement_seconds=0.002

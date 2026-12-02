@@ -43,12 +43,14 @@ def test_serial_and_parallel_ranks_use_the_same_build_collectives(
     monkeypatch, tmp_path
 ):
     inv = inventory(
-        parallelism=Parallelism.dp(
-            num_replicas=2, inputs=InputPlacement.independent(2)
-        ),
         global_batch=BatchConfig(limits={"max_examples": 16}),
         operations={"step": ["metrics"]},
-        build_candidates=BuildCandidates(microbatch_sizes=[1, 2, 4]),
+        build_candidates=BuildCandidates(
+            parallelism=[
+                Parallelism.dp(num_replicas=2, inputs=InputPlacement.independent(2))
+            ],
+            microbatch_sizes=[1, 2, 4],
+        ),
     )
     groups = ops.capture_groups(inv)
     assert len(groups) == 3

@@ -1,11 +1,85 @@
 """Allow labeled timing edits while retaining original code and memory facts."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 from localmotion.artifacts._values import plain
 from localmotion.artifacts.profiles import Profiles
 from localmotion.communication.info import CommunicationInfo
+
+
+def transfer_scenario(
+    original: CommunicationInfo, rates: Mapping[str, float]
+) -> CommunicationInfo:
+    """Apply absolute timing assumptions to the measured geometry and memory."""
+    changed: dict[str, Any] = {
+        key: rate for key, rate in rates.items() if getattr(original, key) != rate
+    }
+    if not changed:
+        return original
+    effective = replace(
+        original, **changed, metadata={**original.metadata, "timing_kind": "estimated"}
+    )
+    scopes = {
+        key.removesuffix("_bytes_per_second").removesuffix("_latency_seconds")
+        for key in changed
+        if key.startswith("scale_")
+    }
+    if scopes and original.measurements:
+        from localmotion.communication.collectives import collective_cost
+
+        # Exact observations take precedence over fitted bandwidth. Re-price the
+        # applicable rows while keeping their group, dtype, setup and memory facts.
+        model = replace(effective, measurements=())
+        nodes = {rank: node for node, ranks in model.topology.items() for rank in ranks}
+        samples = []
+        for sample in original.measurements:
+            ranks = tuple(sample["ranks"])
+            used = {
+                "scale_up" if nodes[a] == nodes[b] else "scale_out"
+                for a, b in zip(ranks, (*ranks[1:], ranks[0]), strict=True)
+            }
+            if used.isdisjoint(scopes) or sample.get("duration_seconds") is None:
+                samples.append(sample)
+                continue
+            options = dict(
+                operation=sample["operation"],
+                ranks=ranks,
+                dtype=sample["dtype"],
+                setup=sample["setup"],
+                inplace=sample.get("inplace"),
+            )
+            # A measured zero-byte collective gives the latency of the whole
+            # group. For one physical scope it also determines the per-hop delay.
+            timing = model
+            if (
+                len(ranks) > 1
+                and len(used) == 1
+                and sample.get("zero_duration_seconds") is not None
+            ):
+                scope = next(iter(used))
+                key = f"{scope}_latency_seconds"
+                if getattr(model, key) is None:
+                    hops = (len(ranks) - 1) * (
+                        2 if sample["operation"] == "all_reduce" else 1
+                    )
+                    timing = replace(
+                        model, **{key: sample["zero_duration_seconds"] / hops}
+                    )
+            edits = {
+                "duration_seconds": collective_cost(
+                    timing, tensor_bytes=sample["tensor_bytes"], **options
+                ).duration_seconds
+            }
+            if sample.get("zero_duration_seconds") is not None:
+                edits["zero_duration_seconds"] = collective_cost(
+                    timing, tensor_bytes=0, **options
+                ).duration_seconds
+            samples.append({**sample, **edits})
+        effective = replace(effective, measurements=tuple(samples))
+    communication_edits(original, effective)
+    return effective
 
 
 def _edits(

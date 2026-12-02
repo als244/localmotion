@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from io import BytesIO
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -15,7 +16,7 @@ from .artifacts import ArtifactHandle
 from .checkpoints import CheckpointHandle
 from .config import Execution, Memory, Resources
 from .protocol.codec import MAX_METADATA_BYTES, decode, encode
-from .protocol.creation import TrainingCreation
+from .protocol.creation import PlanSelection, TrainingCreation
 from .protocol.preparation import ResolvedPreparation
 from .protocol.preview import TrainingDescription
 from .protocol.requests import ArtifactRef, WriterLease, identifier
@@ -198,7 +199,8 @@ def create_training_client(
     service: ServiceClient,
     *,
     config: TrainingSetup | ResolvedTraining | None = None,
-    plans: ArtifactRef | ArtifactHandle | None = None,
+    plans: ArtifactRef | ArtifactHandle | str | Path | None = None,
+    plan_name: str | None = None,
     checkpoint: ArtifactRef | ArtifactHandle | None = None,
     wait_for_resources: bool = False,
     name: str | None = None,
@@ -209,7 +211,11 @@ def create_training_client(
     **setup: Any,
 ) -> RunFuture[TrainingClient]:
     display = ProgressDisplay(progress)
-    plan_ref = plans.reference if isinstance(plans, ArtifactHandle) else plans
+    source = plans.reference if isinstance(plans, ArtifactHandle) else plans
+    if isinstance(source, (str, Path)):
+        source = Path(source).absolute()
+    if plan_name is not None and source is None:
+        raise ValueError("plan_name requires saved plans")
     checkpoint_ref = (
         checkpoint.reference if isinstance(checkpoint, ArtifactHandle) else checkpoint
     )
@@ -222,12 +228,12 @@ def create_training_client(
     )
     if type(wait_for_resources) is not bool:
         raise TypeError("wait_for_resources must be boolean")
-    for value in (plan_ref, checkpoint_ref):
+    for value in (None if isinstance(source, Path) else source, checkpoint_ref):
         if value is not None and not isinstance(value, ArtifactRef):
             raise TypeError("saved Plans/checkpoint require server artifact references")
     portable, extracted_workers = service._split_workers(setup, worker_resources)
     execution_override: Execution | None = None
-    if config is None and plan_ref is not None and set(portable) <= {"execution"}:
+    if config is None and source is not None and set(portable) <= {"execution"}:
         if "execution" in portable:
             execution_override = record(Execution, portable["execution"], "execution")
             encode(execution_override)
@@ -235,8 +241,28 @@ def create_training_client(
     else:
         settings = service._setup(config, portable)
     future: RunFuture[TrainingClient] = RunFuture(service.session_id, uuid4().hex)
+    selection = PlanSelection(
+        plan_name,
+        resource_request,
+        extracted_workers,
+        wait_for_resources,
+        execution_override or (settings.execution if settings is not None else None),
+        initialize=settings.model.initialize if settings is not None else None,
+        checkpoint=checkpoint_ref,
+    )
 
     def create() -> TrainingClient:
+        from .uploads import upload
+
+        plan_ref = (
+            upload(service, source, None).reference
+            if isinstance(source, Path)
+            else source
+        )
+        if plan_ref is not None:
+            plan_ref = service._request(
+                "POST", f"/v1/artifacts/{plan_ref.id}/select", ArtifactRef, selection
+            )
         selected = resource_request
         selected_workers: tuple[Resources | None, ...] = extracted_workers
         if settings is None:

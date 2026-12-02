@@ -62,7 +62,8 @@ class _Assembler:
                 tuple(
                     form
                     for form in stage
-                    if form["accumulates"]
+                    if "backward" not in form
+                    or form["accumulates"]
                     == (
                         accumulate
                         or not ordering.creates(example, index, stage_count=len(stages))
@@ -76,6 +77,12 @@ class _Assembler:
             raise ValueError("Program is missing a required gradient form")
 
     def ids(self, phase: str, example: int, stage: int) -> tuple[str, ...]:
+        while (
+            phase == "backward"
+            and 0 <= stage < len(self.forms[example])
+            and phase not in self.forms[example][stage][0]
+        ):
+            stage += 1
         if not 0 <= stage < len(self.forms[example]):
             return ()
         return tuple(
@@ -85,6 +92,8 @@ class _Assembler:
 
     def emit(self, phase: str, example: int, stage: int) -> None:
         forms = self.forms[example][stage]
+        if phase not in forms[0]:
+            return
         writers: dict[str, list[str]] = {}
         producers: dict[str, list[str]] = {}
         for form in forms:
@@ -177,6 +186,8 @@ class _Assembler:
     def alternatives(self) -> None:
         for example, stages in enumerate(self.forms):
             for stage, forms in enumerate(stages):
+                if "backward" not in forms[0]:
+                    continue
                 self.result.groups.append(
                     TaskAlternativeGroup(
                         f"recompute_{example:04d}_{stage:04d}",

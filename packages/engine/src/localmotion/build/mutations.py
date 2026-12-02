@@ -3,7 +3,9 @@
 from dataclasses import replace
 
 from localmotion.parallelism.ownership import ParameterOwnership
+from localmotion.pytorch.capture.artifacts import GraphArtifact
 from localmotion.pytorch.capture.padding import pad_output_storage
+from localmotion.pytorch.graph_pairs.artifacts import DifferentiatedStage, ForwardStage
 
 from .training_capture import TrainingCapture
 
@@ -19,21 +21,27 @@ def pad_mutations(
     }
     if not groups:
         return captured
+
+    def padded(forward: GraphArtifact) -> GraphArtifact:
+        multiples = {}
+        for mutation in forward.storage_contract.mutations:
+            source = forward.input_provenance[mutation.input_position].source
+            name = (source or "").removeprefix("model.")
+            leaf = mutation.replacement_output_leaf
+            if leaf is not None and name in groups:
+                multiples[leaf] = groups[name]
+        return pad_output_storage(forward, multiples)
+
     examples = []
     for example in captured.examples:
-        stages = []
+        stages: list[DifferentiatedStage | ForwardStage] = []
         for stage in example.stages:
+            if isinstance(stage, ForwardStage):
+                stages.append(replace(stage, forward=padded(stage.forward)))
+                continue
             variants = []
             for variant in stage.graph_pairs.variants:
-                forward = variant.pair.forward
-                multiples = {}
-                for mutation in forward.storage_contract.mutations:
-                    source = forward.input_provenance[mutation.input_position].source
-                    name = (source or "").removeprefix("model.")
-                    leaf = mutation.replacement_output_leaf
-                    if leaf is not None and name in groups:
-                        multiples[leaf] = groups[name]
-                forward = pad_output_storage(forward, multiples)
+                forward = padded(variant.pair.forward)
                 variants.append(
                     replace(variant, pair=replace(variant.pair, forward=forward))
                 )

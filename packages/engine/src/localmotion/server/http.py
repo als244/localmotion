@@ -30,6 +30,7 @@ from localmotion_client.protocol.codec import (
     decode,
     encode,
 )
+from localmotion_client.protocol.creation import PlanSelection
 from localmotion_client.protocol.hardware import HardwareInventory
 from localmotion_client.protocol.payload_io import BufferReader
 from localmotion_client.protocol.preview import TrainingDescription, TrainingPreview
@@ -200,6 +201,7 @@ class HTTPService(ThreadingHTTPServer):
         jobs: RunJobs | None = None,
         describe: Callable[[TrainingDescription], TrainingPreview] | None = None,
         hardware: Callable[[], HardwareInventory] | None = None,
+        check_plan_placement: artifact_routes.PlanPlacementCheck | None = None,
         nodes: NodeRegistry | None = None,
         node_authentication: NodeTokens | None = None,
         node_exchange: NodeExchange | None = None,
@@ -215,6 +217,7 @@ class HTTPService(ThreadingHTTPServer):
         # keeps decoded request/response metadata in its existing scratch owner.
         self.describe = describe
         self.hardware = hardware
+        self.check_plan_placement = check_plan_placement
         if (nodes is None) != (node_authentication is None) or (
             nodes is not None and connections is None
         ):
@@ -501,6 +504,20 @@ class _Handler(BaseHTTPRequestHandler):
             and not query
         ):
             artifact_routes.download(self, owner, parts[2])
+            return
+        if (
+            len(parts) == 4
+            and parts[:2] == ("v1", "artifacts")
+            and parts[3] == "select"
+            and self.command == "POST"
+            and not query
+        ):
+            if self.headers.get("Content-Type") != CONTROL_MEDIA_TYPE:
+                raise ProtocolError("plan selection requires a control record")
+            selection = body.record()
+            if not isinstance(selection, PlanSelection):
+                raise ProtocolError("plan selection requires saved plan selectors")
+            artifact_routes.select_plan(self, owner, parts[2], selection)
             return
         if (
             len(parts) == 4

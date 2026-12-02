@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from typing import Any, Self
 
 from .._records import Record, Value, integer, mapping, number, plain, record, text
+from ..parallelism import Parallelism
+
+
+def _layout(value: Any) -> Parallelism:
+    if not isinstance(value, Parallelism):
+        raise TypeError("parallelism choices must be Parallelism declarations")
+    return value
 
 
 @dataclass(frozen=True)
@@ -150,23 +157,43 @@ class BuildCase(Record):
         Physical microbatch size, at least one, in the preset's units: tokens
         for packed text, examples for stacked inputs.
     build : BuildOptions, default BuildOptions()
-        Policy choices for this case. Options left out inherit the fixed
-        choices; none may repeat a choice ``build_options`` fixes.
+        Stage partitioning, chunking and graph-pair policies for this case.
+        Omitted policies inherit the installed preset.
     max_datums : int, optional
         Maximum number of examples in one physical buffer, at least one. None
         uses the preset's choice; the stacked preset accepts only
         ``microbatch_size``.
+    parallelism : Parallelism, optional
+        Rank layout used to compile this case.
     """
 
     microbatch_size: int
     build: BuildOptions = field(default_factory=BuildOptions)
     max_datums: int | None = None
+    parallelism: Parallelism | None = field(default=None, kw_only=True)
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> Self:
+        layout = value.get("parallelism")
+        if isinstance(layout, Mapping):
+            value = {**value, "parallelism": Parallelism.from_dict(layout)}
+        return super().from_dict(value)
+
+    def to_dict(self) -> dict[str, Any]:
+        values = super().to_dict()
+        if self.parallelism is None:
+            del values["parallelism"]
+        else:
+            values["parallelism"] = self.parallelism.to_dict()
+        return values
 
     def __post_init__(self) -> None:
         integer(self.microbatch_size, "microbatch_size", minimum=1)
         if self.max_datums is not None:
             integer(self.max_datums, "max_datums", minimum=1)
         object.__setattr__(self, "build", record(BuildOptions, self.build, "build"))
+        if self.parallelism is not None:
+            object.__setattr__(self, "parallelism", _layout(self.parallelism))
 
 
 @dataclass(frozen=True)
@@ -175,8 +202,7 @@ class BuildCandidates(Record):
 
     Give candidate axes, whose cross product forms the cases, or complete
     `BuildCase` records, not both. An axis left out inherits the preparation
-    preset, unless ``build_options`` fixes that choice. A preset that
-    supplies complete cases is overridden only by ``cases``. Each sequence
+    preset. Each sequence
     given is nonempty and without duplicates; at most 256 cases result.
 
     Parameters
@@ -192,6 +218,11 @@ class BuildCandidates(Record):
         retention.
     cases : sequence of BuildCase, optional
         Complete build cases, in place of the axes.
+    partitioning : sequence of Policy, optional
+        Policies that divide the model into executable stages.
+    parallelism : sequence of Parallelism, optional
+        Layouts to build and profile. Each layout sets the logical rank count,
+        ownership of training state, collective groups and input placement.
 
     Raises
     ------
@@ -204,6 +235,58 @@ class BuildCandidates(Record):
     chunking: Sequence[Policy | None] | None = None
     graph_pair_policies: Sequence[Policy | None] | None = None
     cases: Sequence[BuildCase] | None = None
+    partitioning: Sequence[Policy] | None = field(default=None, kw_only=True)
+    parallelism: Sequence[Parallelism] | None = field(default=None, kw_only=True)
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> Self:
+        layouts = value.get("parallelism")
+        if isinstance(layouts, (list, tuple)):
+            value = {
+                **value,
+                "parallelism": [
+                    Parallelism.from_dict(layout)
+                    if isinstance(layout, Mapping)
+                    else layout
+                    for layout in layouts
+                ],
+            }
+        return super().from_dict(value)
+
+    def to_dict(self) -> dict[str, Any]:
+        values = super().to_dict()
+        if self.parallelism is not None:
+            values["parallelism"] = [layout.to_dict() for layout in self.parallelism]
+        else:
+            del values["parallelism"]
+        if self.partitioning is None:
+            del values["partitioning"]
+        return values
+
+    def by_layout(self) -> tuple[tuple[Parallelism | None, BuildCandidates], ...]:
+        """Group correlated cases by layout before resolving model and input defaults.
+
+        Returns
+        -------
+        tuple
+            Each distinct layout and the compilation choices belonging to it.
+        """
+        if self.cases is None:
+            geometries = replace(self, parallelism=None)
+            return tuple((layout, geometries) for layout in self.parallelism or (None,))
+        layouts: list[Parallelism | None] = []
+        groups: list[list[BuildCase]] = []
+        for case in self.cases:
+            if case.parallelism not in layouts:
+                layouts.append(case.parallelism)
+                groups.append([])
+            groups[layouts.index(case.parallelism)].append(
+                replace(case, parallelism=None)
+            )
+        return tuple(
+            (layout, BuildCandidates(cases=cases))
+            for layout, cases in zip(layouts, groups, strict=True)
+        )
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -211,7 +294,17 @@ class BuildCandidates(Record):
             "microbatch_sizes",
             positive_choices(self.microbatch_sizes, "microbatch_sizes"),
         )
-        for name in ("chunking", "graph_pair_policies", "cases"):
+        if self.parallelism is not None:
+            if (
+                not isinstance(self.parallelism, (tuple, list))
+                or not 1 <= len(self.parallelism) <= 256
+            ):
+                raise ValueError("parallelism requires between 1 and 256 layouts")
+            layouts = tuple(_layout(value) for value in self.parallelism)
+            if any(v in layouts[:i] for i, v in enumerate(layouts)):
+                raise ValueError("duplicate parallelism choices")
+            object.__setattr__(self, "parallelism", layouts)
+        for name in ("chunking", "graph_pair_policies", "partitioning", "cases"):
             values = getattr(self, name)
             if values is None:
                 continue
@@ -219,7 +312,9 @@ class BuildCandidates(Record):
                 raise ValueError(f"{name} must be a nonempty sequence")
             kind = BuildCase if name == "cases" else Policy
             choices = tuple(
-                None if value is None and name != "cases" else record(kind, value, name)
+                None
+                if value is None and name in ("chunking", "graph_pair_policies")
+                else record(kind, value, name)
                 for value in values
             )
             if any(v in choices[:i] for i, v in enumerate(choices)):
@@ -231,6 +326,8 @@ class BuildCandidates(Record):
                 self.microbatch_sizes,
                 self.chunking,
                 self.graph_pair_policies,
+                self.partitioning,
+                self.parallelism,
             )
         ):
             raise ValueError("complete build cases cannot be mixed with candidate axes")
@@ -455,7 +552,6 @@ class PresetDefaults(Record):
 # Saved setup records use the original nested keys. Calls accept phase keywords.
 PHASE_ARGUMENTS = {
     "build_candidates": "candidates",
-    "build_options": "build",
     "profiling": "profiling",
     "planning": "planning",
     "preparation_preset": "preset",

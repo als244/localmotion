@@ -110,12 +110,14 @@ def test_private_target_copy_preserves_allocation_coverage(tmp_path, monkeypatch
 
 def dp_settings():
     return arguments() | dict(
-        parallelism=Parallelism.dp(
-            num_replicas=8, inputs=InputPlacement.independent(8)
-        ),
         global_batch=BatchConfig(limits={"max_examples": 16}),
         operations={"step": ["metrics"]},
-        build_candidates=BuildCandidates(microbatch_sizes=[1]),
+        build_candidates=BuildCandidates(
+            parallelism=[
+                Parallelism.dp(num_replicas=8, inputs=InputPlacement.independent(8))
+            ],
+            microbatch_sizes=[1],
+        ),
     )
 
 

@@ -10,7 +10,7 @@ from localmotion.parallelism import Parallelism
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import Model, Objective
+from localmotion_client import BuildCandidates, Model, Objective
 from localmotion_client.parallelism import data_parallel, expert_parallel
 
 
@@ -31,7 +31,7 @@ def test_dp_fields_are_resolved_from_model_and_objective_before_build(family):
             }
         ),
         memory=Memory(4, 1),
-        parallelism=data_parallel(8),
+        build_candidates=BuildCandidates(parallelism=[data_parallel(8)]),
     )
     placement = setup.context.parallelism.inputs
     assert placement.partition_count == 8

@@ -9,7 +9,6 @@ from .batch import Memory
 from .preparation import (
     PHASE_ARGUMENTS,
     BuildCandidates,
-    BuildOptions,
     PlanningOptions,
     PresetDefaults,
     ProfilingConfig,
@@ -101,8 +100,6 @@ class WorkerSettings(Record):
         Workers sharing one input partition must declare equal shares.
     build_candidates : BuildCandidates, optional
         Microbatch shapes and policies for this rank.
-    build_options : BuildOptions, optional
-        Fixed build policies for this rank.
     profiling : ProfilingConfig, optional
         Task timing settings.
     planning : PlanningOptions, optional
@@ -125,7 +122,6 @@ class WorkerSettings(Record):
     memory: Memory | None = None
     input_share: float | None = None
     build_candidates: BuildCandidates | None = field(default=None, kw_only=True)
-    build_options: BuildOptions | None = field(default=None, kw_only=True)
     profiling: ProfilingConfig | None = field(default=None, kw_only=True)
     planning: PlanningOptions | None = field(default=None, kw_only=True)
     preparation_preset: str | None = field(default=None, kw_only=True)
@@ -165,6 +161,35 @@ class WorkerSettings(Record):
                     if old in saved
                 }
             )
+            if options.build.values:
+                # Earlier worker records stored a policy applied to all of
+                # their cases under prepare.build. Preserve it on re-planning.
+                fixed = options.build.to_dict()
+                candidates = options.candidates
+                if candidates.cases is not None:
+                    cases = []
+                    for case in candidates.cases:
+                        cases.append(
+                            {
+                                **case.to_dict(),
+                                "build": {**fixed, **case.build.to_dict()},
+                            }
+                        )
+                    value["build_candidates"] = BuildCandidates.from_dict(
+                        {"cases": cases}
+                    )
+                else:
+                    axes = {
+                        "partition": "partitioning",
+                        "chunking": "chunking",
+                        "graph_pair_policy": "graph_pair_policies",
+                    }
+                    value["build_candidates"] = BuildCandidates.from_dict(
+                        {
+                            **candidates.to_dict(),
+                            **{axes[k]: [v] for k, v in fixed.items()},
+                        }
+                    )
         return super().from_dict(value)
 
     def __post_init__(self) -> None:
@@ -178,6 +203,12 @@ class WorkerSettings(Record):
         if self.memory is not None:
             object.__setattr__(self, "memory", record(Memory, self.memory, "memory"))
         options = self._phase_options()
+        if options is not None and any(
+            layout is not None for layout, _ in options.candidates.by_layout()
+        ):
+            raise ValueError(
+                "parallelism belongs to the build candidates shared by all workers"
+            )
         if options is not None:
             for key, old in PHASE_ARGUMENTS.items():
                 if getattr(self, key) is not None:

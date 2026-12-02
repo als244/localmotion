@@ -19,13 +19,12 @@ python -m tools.datasets.prepare_text \
 
 ## Define the workload
 
-The workload defines the model, objective, optimizer, global batch limits and parallelism. Pass the microbatch sizes to Build and the execution memory budgets to Plan.
+The workload defines the model, objective, optimizer and global batch limits. Pass the microbatch sizes and parallelism to Build and the execution memory budgets to Plan.
 
 ```python
 from localmotion_client import (
     BatchConfig, Model, Objective, Optimizer, TrainingSetup, Weights,
 )
-from localmotion_client.parallelism import data_parallel
 
 workload = TrainingSetup(
     model=Model("qwen3moe", config={"preset": "30b-a3b"}, initialize=Weights.random(seed=0)),
@@ -35,9 +34,7 @@ workload = TrainingSetup(
     ),
     optimizer=Optimizer("adamw", precision={
         "gradient_dtype": "float32", "opt_state_dtype": "float32", "master_dtype": "float32",
-        "parameter_rounding": "stochastic",
     }),
-    parallelism=data_parallel(8),
     global_batch=BatchConfig(limits={
         "token_capacity": 2097152, "max_sequence_length": 4096, "max_sequences": 4096,
     }),
@@ -65,10 +62,14 @@ Run `python -m examples.pretrain.qwen30b.build`. [Build script](../../examples/p
 ```python
 from localmotion import build_training
 from localmotion_client import BuildCandidates
+from localmotion_client.parallelism import data_parallel
 
 build_training(
     "build.lm", workload,
-    build_candidates=BuildCandidates(microbatch_sizes=[16384, 32768, 65536]),
+    build_candidates=BuildCandidates(
+        microbatch_sizes=[16384, 32768, 65536],
+        parallelism=[data_parallel(8)],
+    ),
 )
 ```
 
@@ -92,11 +93,14 @@ model. Run `python -m examples.pretrain.qwen30b.plan`. [Planning script](../../e
 
 ```python
 from localmotion import plan_training
-from localmotion_client import Memory
+from localmotion_client import Memory, PlanCandidates
 
 plan_training(
-    "profile.lm", "plans.lm", memory=Memory(device_gib=20, spill_gib=96),
-    report="plans.html", workers=8,
+    "profile.lm",
+    "plans.lm",
+    plan_candidates=PlanCandidates(memory=[Memory(device_gib=20, spill_gib=96)]),
+    report="plans.html",
+    workers=8,
 )
 ```
 
@@ -116,8 +120,7 @@ from examples.pretrain.qwen30b.service import local_client
 from examples.training.text_data import DocumentBatches
 
 with local_client() as service:
-    plans = service.artifacts.upload("plans.lm").result()
-    training = service.create_training_client(plans=plans).result()
+    training = service.create_training_client(plans="plans.lm").result()
     batches = DocumentBatches(
         "data/fineweb-qwen3", training=training, force_sequence_length=4096
     )

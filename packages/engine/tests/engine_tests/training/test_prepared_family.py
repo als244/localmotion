@@ -23,6 +23,7 @@ from localmotion.training.preparation.planning.records import (
 )
 from localmotion.training.preparation.planning.selection import select_family
 from localmotion.training.preparation.planning.validation import _collectives
+from localmotion_client import BuildCandidates
 from localmotion_client.protocol.operations import OperationKey
 
 
@@ -31,12 +32,16 @@ def test_prepared_workers_share_execution_names_without_merging_local_plans(
 ):
     fields = inventory().layouts.setup.context.schema.fields
     prepared = inventory(
-        parallelism=Parallelism.dp(
-            num_replicas=2,
-            inputs=InputPlacement.independent(
-                2, fields=[InputFieldPlacement(tuple(f.path)) for f in fields]
-            ),
-            min_shard_bytes=0,
+        build_candidates=BuildCandidates(
+            parallelism=[
+                Parallelism.dp(
+                    num_replicas=2,
+                    inputs=InputPlacement.independent(
+                        2, fields=[InputFieldPlacement(tuple(f.path)) for f in fields]
+                    ),
+                    min_shard_bytes=0,
+                )
+            ]
         )
     )
     rows, plans = [], {rank: {} for rank in (0, 1)}

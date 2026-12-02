@@ -27,7 +27,7 @@ The report opens offline on your laptop.
 Planning returns a future with a `run_id`. After reconnecting to the same session,
 `service.get_planning(run_id).result()` retrieves its outcome without repeating
 the job. For measurement exports used by laptop sweeps, use the separate
-[`prepare_training()` workflow](offline-sweeps.md).
+[CPU planning workflow](planning.md).
 
 ## Save a prepared run
 
@@ -88,7 +88,7 @@ to bind each logical worker to its target node.
 
 ## Reuse distributed Plans on different physical GPUs
 
-Prepare the first run with `parallelism=data_parallel(8)` as in the
+Prepare the first run with `BuildCandidates(parallelism=[data_parallel(8)])` as in the
 [eight-GPU example](../../examples/qwen-pretraining.md), then
 download its Plans and configuration using the same save code above.
 

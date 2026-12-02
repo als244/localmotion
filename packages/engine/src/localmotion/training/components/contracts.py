@@ -82,6 +82,8 @@ class ModelComponent:
         Callable[[Any], Sequence[GradientDestinationRule]] | None
     ) = None
     parameter_dtypes: Mapping[str, str] = field(default_factory=dict)
+    #: Choose a model's default implementation for a requested physical layout.
+    layout_implementation: Callable[[Parallelism], str | None] | None = None
 
     def __post_init__(self) -> None:
         versioned_id(self.id)

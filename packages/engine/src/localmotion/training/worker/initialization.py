@@ -15,6 +15,7 @@ from localmotion.training.components.initialization import (
     ModelInitialization,
     TensorInitializer,
 )
+from localmotion.training.inputs.staging import StagingLimitError
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion.training.preparation.setup import ResolvedSetup
 from localmotion_client.buffers import BufferBudget
@@ -63,7 +64,7 @@ def prepare_initialization(
         )
         description = setup.model.describe_initialization(context)
         if description.peak_bytes > setup.config.execution.max_staging_bytes:
-            raise ValueError(
+            raise StagingLimitError(
                 "model initialization exceeds the configured host staging limit"
             )
         result[rank] = PreparedInitialization(context, description, setup.model.source)
@@ -85,10 +86,10 @@ def prepare_frozen_initialization(
     )
 
 
-def prepare_temporary_initialization(
+def temporary_initialization_names(
     prepared: PreparedPlans, rank: int
-) -> PreparedInitialization | None:
-    """Describe derived model buffers absent from an exported weights generation."""
+) -> tuple[str, ...]:
+    """Derived buffers absent from the weights generation for this rank."""
     plans = prepared.plans[rank]
     primary = min(plans)
     programs = {
@@ -100,7 +101,7 @@ def prepare_temporary_initialization(
         for program in programs.values()
         for row in program.bindings.get("registrations", ())
     ):
-        return None
+        return ()
     shared = shared_state(programs, logical_rank=rank)
     requested = set()
     for name, program in programs.items():
@@ -124,6 +125,14 @@ def prepare_temporary_initialization(
             visited.add(alias)
             if not row["parameter"] and not row.get("persistent", True):
                 requested.add(registration_name(row))
+    return tuple(sorted(requested))
+
+
+def prepare_temporary_initialization(
+    prepared: PreparedPlans, rank: int
+) -> PreparedInitialization | None:
+    """Describe derived model buffers absent from an exported weights generation."""
+    requested = temporary_initialization_names(prepared, rank)
     if not requested:
         return None
     setup = prepared.inventory.layouts.setup
@@ -134,23 +143,80 @@ def prepare_temporary_initialization(
         model.initialize,
         setup.context.parallelism,
         rank,
-        tuple(sorted(requested)),
+        requested,
     )
     return PreparedInitialization(
         context, setup.model.describe_initialization(context), setup.model.source
     )
 
 
+def worker_initialization(
+    prepared: PreparedPlans,
+    rank: int,
+    *,
+    saved: bool,
+    weights_generation: bool,
+    base: FrozenBase | None,
+) -> tuple[PreparedInitialization | None, int]:
+    """Describe the selected weight source and the serial staging peak for this rank."""
+    setup = prepared.inventory.layouts.setup
+    capacity = setup.config.execution.max_staging_bytes
+    initial: PreparedInitialization | None
+    if not saved:
+        initial = prepare_initialization(setup)[rank]
+    elif base is not None:
+        initial = prepare_frozen_initialization(setup, base, rank)
+    elif weights_generation:
+        initial = prepare_temporary_initialization(prepared, rank)
+    else:
+        initial = None
+    peak = initialization_staging(
+        initial.description if initial is not None else None,
+        capacity,
+        saved=saved,
+        restore=base is not None or weights_generation,
+    )
+    return initial, peak
+
+
+def initialization_staging(
+    description: ModelInitialization | None,
+    capacity: int,
+    *,
+    saved: bool,
+    restore: bool,
+) -> int:
+    """Host peak shared by plan selection and the selected worker's startup."""
+    if restore:
+        return _restore_sizes(description, capacity, 64 << 20)[1]
+    peak = (
+        description.peak_bytes if description is not None else min(128 << 20, capacity)
+    )
+    if saved and peak < 2:
+        raise StagingLimitError("saved initialization needs two staging chunks")
+    return peak
+
+
 def restore_staging(
     initial: PreparedInitialization | None, capacity: int, *, limit: int = 64 << 20
 ) -> tuple[int, int]:
     """Bound a retained base loader plus destination and cast/read scratch."""
-    peak = 0 if initial is None else initial.description.peak_bytes
+    return _restore_sizes(
+        initial.description if initial is not None else None, capacity, limit
+    )
+
+
+def _restore_sizes(
+    description: ModelInitialization | None, capacity: int, limit: int
+) -> tuple[int, int]:
+    peak = 0 if description is None else description.peak_bytes
     chunk = min(limit, (capacity - peak) // 2)
-    if initial is not None:
-        chunk = min(chunk, initial.description.chunk_bytes)
+    if description is not None:
+        chunk = min(chunk, description.chunk_bytes)
     if chunk < 1:
-        raise ValueError("checkpoint base and restore chunks exceed admitted staging")
+        raise StagingLimitError(
+            "checkpoint base and restore chunks exceed admitted staging"
+        )
     return chunk, peak + 2 * chunk
 
 

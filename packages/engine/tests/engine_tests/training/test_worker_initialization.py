@@ -22,7 +22,7 @@ from localmotion.training.worker.initialization import (
     open_initialization,
     prepare_initialization,
 )
-from localmotion_client import Execution, Weights
+from localmotion_client import BuildCandidates, Execution, Weights
 from localmotion_client.buffers import BufferBudget
 
 
@@ -156,7 +156,9 @@ def test_contexts_pin_rank_weights_revision_and_source():
             replace(plan.context, model=replace(plan.context.model, config={}))
         )
     placement = Parallelism(ranks_per_replica=2, inputs=InputPlacement.independent(2))
-    descriptions = prepare_initialization(preparation(parallelism=placement))
+    descriptions = prepare_initialization(
+        preparation(build_candidates=BuildCandidates(parallelism=[placement]))
+    )
     assert list(descriptions) == [0, 1]
     assert descriptions[1].context.logical_rank == 1
     with pytest.raises(TypeError):

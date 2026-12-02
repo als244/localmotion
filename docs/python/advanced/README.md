@@ -1,7 +1,13 @@
 # Advanced guides
 
-Start with the [basic training example](../../examples/client-training.md).
-These guides cover optional controls, extensions and detailed diagnostics.
+Start with [the four phases](../phases.md) and the [Qwen pretraining walkthrough](../../examples/qwen-pretraining.md).
+
+| Phase | Guide |
+| --- | --- |
+| Build | [Parallelism and ownership](build/parallelism.md), [stage partitioning, chunking and retention](build/stage-policies.md), [trainable parameters and LoRA](build/trainable-parameters.md) |
+| Profile | [Compute, memory and communication measurements](../../reference/engine/profiling.rst) |
+| Plan | [Budgets, communication scenarios, recomputation, task ordering and named plans](planning.md) |
+| Execute | [Data and input routing](../data.md), [saved plans](saved-plans.md), [runtime tracing](step-diagnostics.md) |
 
 ## Training through the service
 
@@ -11,12 +17,11 @@ Setup, objectives, recovery and the service itself.
 | --- | --- |
 | Accumulate gradients, evaluate and resume | [Complete workflow](training-workflow.md) |
 | Pretrain, fine-tune, run GRPO/PPO actor updates or distill responses | [Objectives](objectives.md) |
-| Tune preparation (microbatches, orderings, chunk sizes, retention), reuse Plans or reconnect | [Service client reference](service-client.md) |
+| Coordinate phases, reuse measurements or reconnect to a run | [Service client reference](service-client.md) |
 | Inspect hardware and select a compute pool or devices | [Compute resources](compute-resources.md) |
 | Configure the endpoint, storage and component packages | [Service deployment](deployment.md) |
 | Download Plans and start on other physical GPUs | [Saved Plans](saved-plans.md) |
 | Supply a model, objective, optimizer or build policy | [Writing extensions](writing-extensions.md), [component hooks](components.md) |
-| Work directly with build/profile/plan/execute | [Phase guide](../phases.md) |
 
 ## Tune training and search
 

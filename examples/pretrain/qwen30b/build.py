@@ -2,10 +2,14 @@
 
 from localmotion import build_training
 from localmotion_client import BuildCandidates
+from localmotion_client.parallelism import data_parallel
 
 from .settings import workload
 
-candidates = BuildCandidates(microbatch_sizes=[16384, 32768, 65536])
+candidates = BuildCandidates(
+    microbatch_sizes=[16384, 32768, 65536],
+    parallelism=[data_parallel(8)],
+)
 
 if __name__ == "__main__":
     build_training("build.lm", workload, build_candidates=candidates)

@@ -27,8 +27,7 @@ def train(training, batches, steps=10):
 
 if __name__ == "__main__":
     with local_client() as service:
-        saved = service.artifacts.upload("plans.lm").result()
-        training = service.create_training_client(plans=saved).result()
+        training = service.create_training_client(plans="plans.lm").result()
         try:
             data = DocumentBatches(
                 "data/fineweb-qwen3", training=training, force_sequence_length=4096

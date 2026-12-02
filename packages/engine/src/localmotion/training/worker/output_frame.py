@@ -184,3 +184,26 @@ def prepare_output_frames(
                         "worker output identity has conflicting frame layouts"
                     )
     return MappingProxyType(result)
+
+
+def worker_io_staging(
+    prepared: PreparedPlans,
+    rank: int,
+    outputs: Mapping[tuple[str, str], WorkerOutputFrame],
+) -> int:
+    """Peak serial input or output copy for the worker. No tensor data is loaded."""
+
+    input_peak = max(
+        (
+            binding.inputs.frame.size.staging
+            for rows in prepared.families.values()
+            for row in rows
+            for (_, logical_rank), binding in row.source.layout.bindings.items()
+            if logical_rank == rank
+        ),
+        default=0,
+    )
+    output_peak = max(
+        (frame.frame.write_bytes for frame in outputs.values()), default=0
+    )
+    return max(input_peak, output_peak)

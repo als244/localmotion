@@ -122,14 +122,14 @@ budgets, or batch shares, pass a `workers=[WorkerSettings(...), ...]` list
 whose length matches the logical worker count:
 
 ```python
-from localmotion_client import Memory, Resources, WorkerSettings
+from localmotion_client import BuildCandidates, Memory, Resources, WorkerSettings
 from localmotion_client.parallelism import data_parallel
 
 training = service.create_training_client(
     model=model,
     objective=objective,
     optimizer=optimizer,
-    parallelism=data_parallel(2),
+    build_candidates=BuildCandidates(parallelism=[data_parallel(2)]),
     global_batch=batch_config,
     workers=[
         WorkerSettings(

@@ -5,6 +5,7 @@ from itertools import product
 
 from .._records import integer
 from ..config.preparation import BuildCandidates, BuildCase, BuildOptions, Policy
+from ..parallelism import Parallelism
 
 
 def text_build_candidates(
@@ -14,6 +15,7 @@ def text_build_candidates(
     projection_chunks: Sequence[int] = (0,),
     moe_chunks: Sequence[int] = (0,),
     retention: Sequence[str] = ("cost-input",),
+    parallelism: Sequence[Parallelism] | None = None,
 ) -> BuildCandidates:
     """Make the build candidates for packed text from sizes and chunk choices.
 
@@ -46,6 +48,8 @@ def text_build_candidates(
         chosen by cost; inputs only), ``"cost-attention"`` (values chosen by
         cost; attention outputs) or ``"attention-input"`` (attention outputs;
         inputs only).
+    parallelism : sequence of Parallelism, optional
+        Rank layouts to compile for each token capacity and policy combination.
 
     Returns
     -------
@@ -60,7 +64,8 @@ def text_build_candidates(
         list is empty or holds a negative or repeated size, or ``retention`` is
         empty or holds an unknown or repeated name.
     """
-    sizes = BuildCandidates(microbatch_sizes=microbatch_tokens).microbatch_sizes
+    axes = BuildCandidates(microbatch_sizes=microbatch_tokens, parallelism=parallelism)
+    sizes = axes.microbatch_sizes
     assert sizes is not None
     if max_sequences_per_microbatch is not None:
         integer(max_sequences_per_microbatch, "max_sequences_per_microbatch", minimum=1)
@@ -106,9 +111,14 @@ def text_build_candidates(
                     ),
                 ),
                 max_datums=max_sequences_per_microbatch,
+                parallelism=layout,
             )
-            for tokens, projection, expert, choice in product(
-                sizes, projection_chunks, moe_chunks, retention
+            for layout, tokens, projection, expert, choice in product(
+                axes.parallelism or (None,),
+                sizes,
+                projection_chunks,
+                moe_chunks,
+                retention,
             )
         ]
     )

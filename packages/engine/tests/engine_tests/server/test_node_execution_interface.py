@@ -28,6 +28,7 @@ from localmotion.training.preparation.setup import resolve_training
 from localmotion.training.worker.resources import WorkerHost
 from localmotion_client import (
     BatchConfig,
+    BuildCandidates,
     Memory,
     Model,
     Objective,
@@ -40,7 +41,7 @@ from localmotion_client.buffers import BufferBudget
 from localmotion_client.parallelism import data_parallel
 from localmotion_client.protocol.hardware import HardwareDevice, HardwareNode
 from localmotion_client.protocol.preview import TrainingDescription
-from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.protocol.setup import TrainingSetup, training_request
 
 
 def _make_factory(
@@ -122,13 +123,12 @@ def _make_factory(
 
 
 def _dp2_setup() -> TrainingSetup:
-    return TrainingSetup(
+    workload = TrainingSetup(
         model=Model(
             "llama3", config={"preset": "tiny"}, initialize=Weights.random(seed=0)
         ),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        parallelism=data_parallel(2),
         global_batch=BatchConfig(
             limits={
                 "token_capacity": 4096,
@@ -141,6 +141,9 @@ def _dp2_setup() -> TrainingSetup:
             WorkerSettings(memory=Memory(24, 48), input_share=3),
             WorkerSettings(memory=Memory(16, 32), input_share=1),
         ],
+    )
+    return training_request(
+        workload, {"build_candidates": BuildCandidates(parallelism=[data_parallel(2)])}
     )
 
 

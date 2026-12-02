@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
@@ -22,7 +23,7 @@ from .geometry import TaskInputProvenance
 from .graph import GraphArtifact
 
 if TYPE_CHECKING:
-    from localmotion.pytorch.partition import PartitionedExport
+    from localmotion.pytorch.partition.artifacts import PartitionedExport, StageExample
 
 
 def capture_forward_stage_artifacts(
@@ -35,11 +36,18 @@ def capture_forward_stage_artifacts(
     compilation and profiling.
     """
 
+    return capture_forward_stages(partitioned.stages)
+
+
+def capture_forward_stages(
+    examples: Iterable[StageExample],
+) -> tuple[GraphArtifact, ...]:
+    """Capture and reuse forward graphs for the supplied stage occurrences."""
     from ..provenance import physical_input_provenance
 
     contracts: dict[str, GraphArtifact] = {}
     artifacts: list[GraphArtifact] = []
-    for example in partitioned.stages:
+    for example in examples:
         stage = example.stage
         key = GraphArtifact.input_compatibility_digest(
             graph_module=stage.graph_module,

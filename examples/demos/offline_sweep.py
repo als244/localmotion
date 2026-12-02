@@ -1,17 +1,25 @@
-"""Compare hypothetical memory and transfer rates without a running service."""
+"""Compare memory budgets and a named transfer scenario with the CPU planner."""
 
 import argparse
+from pathlib import Path
 
-from localmotion import PlanningInputs
+from localmotion import plan_training
+from localmotion_client import Memory, PlanCandidates, TransferRates
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument(
-    "measurements", nargs="?", default="profile.lm", help="profiling artifact"
-)
-parser.add_argument("--output", default="runs/demos/sweep.html")
+parser.add_argument("measurements", nargs="?", default="profile.lm")
+parser.add_argument("--output", type=Path, default=Path("runs/demos/plans.html"))
 options = parser.parse_args()
 
-inputs = PlanningInputs.load(options.measurements)
-sweep = inputs.sweep(device_gib=[12, 16, 24], transfer_scale=[0.5, 1, 2])
-sweep.write_report(options.output)
-print(f"Open {options.output} alongside its report directory.")
+plan_training(
+    options.measurements,
+    options.output.with_suffix(".lm"),
+    plan_candidates=PlanCandidates(
+        memory=[Memory(device_gib=gib, spill_gib=96) for gib in (12, 16, 24)],
+        communication=[
+            TransferRates("pcie", fetch_gib_per_second=24, evict_gib_per_second=21),
+        ],
+    ),
+    report=options.output,
+)
+print(f"Open {options.output} to compare the plans.")

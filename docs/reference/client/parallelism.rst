@@ -8,8 +8,10 @@ Built-in helpers
 ----------------
 
 Most distributed runs use `data_parallel` or `expert_parallel`, which construct
-a `~localmotion_client.Parallelism` declaration to pass as ``parallelism=...``
-to `ServiceClient.create_training_client`.
+a `~localmotion_client.Parallelism` declaration. Supply one or more layouts
+in `~localmotion_client.BuildCandidates` when building training programs.
+See :doc:`the worked layouts <../../python/advanced/build/parallelism>`
+for ZeRO-style storage, replicas and matrix optimizer sharding.
 
 .. autofunction:: localmotion_client.parallelism.data_parallel
 
@@ -39,10 +41,10 @@ Advanced: raw parallelism declaration
 `Parallelism.to_dict <localmotion_client.Parallelism.to_dict>` serializes a
 `~localmotion_client.Parallelism` into a dict of plain values, and
 `Parallelism.from_dict <localmotion_client.Parallelism.from_dict>` parses a
-dict of this form back into a `~localmotion_client.Parallelism` to pass as a
-run's ``parallelism`` setting. Parsing refuses a dict that breaks any structural
+dict of this form back into a `~localmotion_client.Parallelism` for a build
+candidate. Parsing refuses a dict that breaks any structural
 rule below, and the server checks the rules that involve the model's parameters
-when it builds the model. Without a ``parallelism`` setting, a run uses the
+when it builds the model. With no explicit layout, Build uses the
 model's, or else one rank.
 
 A run has ``ranks_per_replica * num_replicas`` ranks, numbered from 0. A

@@ -46,8 +46,10 @@ def prepared(model, *, grad_dtype="float32"):
                 "max_sequences": 8,
             }
         ),
-        parallelism=expert_parallel(2, experts=["layers.*.mlp.experts.*"]),
-        build_candidates=BuildCandidates(microbatch_sizes=[32, 64]),
+        build_candidates=BuildCandidates(
+            parallelism=[expert_parallel(2, experts=["layers.*.mlp.experts.*"])],
+            microbatch_sizes=[32, 64],
+        ),
     )
     return setup, capture_inventory(prepare_layouts(setup))
 

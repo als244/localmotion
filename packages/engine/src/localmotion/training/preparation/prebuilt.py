@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import shutil
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -12,12 +12,15 @@ from tempfile import TemporaryDirectory
 from typing import Any, BinaryIO, cast
 
 from localmotion.artifacts._bounded_io import _BoundedWriter
+from localmotion.artifacts._values import digest
 from localmotion.artifacts.collection import (
     BUILD_FORMAT,
     PhaseCollection,
+    variant_collection,
     write_collection,
+    write_variants,
 )
-from localmotion.training.components import load_registry
+from localmotion.training.components import Registry, load_registry
 from localmotion.training.preparation.capture.rank_reuse import RankCaptures
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
@@ -26,10 +29,10 @@ from localmotion.training.preparation.phases.job import (
     PREBUILT_NAME,
     PreparationJob,
 )
-from localmotion.training.preparation.setup import resolve_training
-from localmotion_client.config import BuildCandidates, BuildOptions, Memory
+from localmotion.training.preparation.setup import ResolvedSetup, resolve_training
+from localmotion_client.config import BuildCandidates, Memory
 from localmotion_client.protocol.preparation import ResolvedPreparation
-from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.protocol.setup import TrainingSetup, training_request
 from localmotion_client.protocol.training import ResolvedTraining
 
 
@@ -38,7 +41,6 @@ def build_training(
     settings: TrainingSetup | ResolvedTraining | None = None,
     *,
     build_candidates: BuildCandidates | None = None,
-    build_options: BuildOptions | None = None,
     packages: Sequence[str] = ("localmotion-workloads",),
     **setup: Any,
 ) -> Path:
@@ -61,8 +63,6 @@ def build_training(
         Portable or resolved training configuration.
     build_candidates : BuildCandidates, optional
         Input shapes and policies to compile for comparison during planning.
-    build_options : BuildOptions, optional
-        Capture policies shared by all build candidates.
     packages : sequence of str, optional
         Installed workload distributions, as on the profiling service.
     **setup
@@ -74,17 +74,53 @@ def build_training(
     pathlib.Path
         The published build file or directory.
     """
-    from localmotion.training.preparation.capture.build import build_template
-
     destination = Path(directory).absolute()
     if destination.exists():
         raise FileExistsError(destination)
     if build_candidates is not None:
         setup["build_candidates"] = build_candidates
-    if build_options is not None:
-        setup["build_options"] = build_options
     registry = load_registry(packages)
-    resolved = resolve_training(registry, settings, **setup)
+    choices: tuple[ResolvedSetup, ...]
+    if isinstance(settings, ResolvedTraining):
+        choices = (resolve_training(registry, settings, **setup),)
+    else:
+        requests = training_request(settings, setup).by_layout()
+        choices = tuple(resolve_training(registry, request) for request in requests)
+    if sum(len(choice.config.preparation.cases) for choice in choices) > 256:
+        raise ValueError("build-case expansion exceeds configured limit 256")
+    if len(choices) == 1:
+        _build_layout(destination, choices[0], registry, packages)
+    else:
+        if destination.suffix != ".lm":
+            raise ValueError("multiple layouts require a portable build.lm destination")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=destination.parent) as temporary:
+            root = Path(temporary)
+            (root / "variants").mkdir()
+            variants = []
+            for index, choice in enumerate(choices):
+                layout = choice.config.parallelism
+                name = f"ranks-{layout.world_size}-{digest(layout.to_dict())[:10]}"
+                print(
+                    f"Building layout {index + 1}/{len(choices)} · {name}", flush=True
+                )
+                _build_layout(
+                    root / "variants" / f"{index}.lm", choice, registry, packages
+                )
+                variants.append({"name": name})
+            write_variants(root / "build.lm", "build", root, variants)
+            destination.hardlink_to(root / "build.lm")
+    return destination
+
+
+def _build_layout(
+    destination: Path,
+    resolved: ResolvedSetup,
+    registry: Registry,
+    packages: Sequence[str],
+) -> None:
+    from localmotion.training.preparation.capture.build import build_template
+
     inventory = capture_inventory(prepare_layouts(resolved))
     rank_map = {rank: rank for rank in range(resolved.context.parallelism.world_size)}
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -122,7 +158,6 @@ def build_training(
             destination.hardlink_to(bundle)
         else:
             stage.rename(destination)
-    return destination
 
 
 prebuild_training = build_training
@@ -130,14 +165,19 @@ prebuild_training = build_training
 
 @contextmanager
 def _contents(
-    source: Path, max_disk_bytes: int, max_files: int
+    source: Path | BinaryIO, max_disk_bytes: int, max_files: int
 ) -> Iterator[Path | zipfile.Path | PhaseCollection]:
-    if source.is_dir():
-        yield source
-        return
-    if not source.is_file():
-        raise ValueError("prebuilt source must be a regular file or directory")
-    if source.stat().st_size > max_disk_bytes:
+    if isinstance(source, Path):
+        if source.is_dir():
+            yield source
+            return
+        if not source.is_file():
+            raise ValueError("prebuilt Programs require a regular archive")
+        size = source.stat().st_size
+    else:
+        size = source.seek(0, 2)
+        source.seek(0)
+    if size > max_disk_bytes:
         raise ValueError("prebuilt Programs exceed the preparation disk envelope")
     with zipfile.ZipFile(source) as archive:
         if "manifest.json" in archive.namelist():
@@ -190,17 +230,35 @@ def _built_job(
 
 
 def read_build_config(source: Path) -> ResolvedTraining:
-    """Read the bounded workload record without loading any rank Program."""
+    """Size a profiling allocation from embedded workloads without loading Programs."""
     size = source.stat().st_size
     # An exported job contains only its bounded metadata and ZIP framing.
     from localmotion_client.protocol.codec import MAX_METADATA_BYTES
 
+    if source.is_file():
+        with zipfile.ZipFile(source) as archive:
+            group = variant_collection(archive, "build")
+            if group is not None:
+
+                def configs() -> Iterator[ResolvedTraining]:
+                    for member in group.files:
+                        with (
+                            group.open(member) as stream,
+                            _contents(
+                                stream, group.files[member]["size_bytes"], 1 << 16
+                            ) as child,
+                        ):
+                            yield _built_job(child, 2 * MAX_METADATA_BYTES).config
+
+                return max(configs(), key=lambda config: config.parallelism.world_size)
     with _contents(source, max_disk_bytes=size, max_files=1 << 16) as contents:
         return _built_job(contents, 2 * MAX_METADATA_BYTES).config
 
 
-def _check_build_settings(built: ResolvedTraining, requested: ResolvedTraining) -> bool:
-    """Allow timing changes and target-sized automatic budgets after compilation."""
+def target_build_settings(
+    built: ResolvedTraining, requested: ResolvedTraining
+) -> ResolvedTraining:
+    """Apply target memory sizes and explicit profiling settings to one layout."""
 
     def memory(original: Memory, target: Memory) -> Memory:
         return Memory(
@@ -219,12 +277,16 @@ def _check_build_settings(built: ResolvedTraining, requested: ResolvedTraining) 
             origins={**original.origins, "profiling": "explicit"},
         )
 
-    if len(built.workers) != len(requested.workers):
-        return False
+    if built.parallelism.world_size > requested.parallelism.world_size or len(
+        built.workers
+    ) > len(requested.workers):
+        raise ValueError("build layout exceeds the number of profiling workers")
     workers = []
-    for original, target in zip(built.workers, requested.workers, strict=True):
+    for original, target in zip(
+        built.workers, requested.workers[: len(built.workers)], strict=True
+    ):
         if (original.preparation is None) != (target.preparation is None):
-            return False
+            raise ValueError("incompatible per-worker preparation settings")
         worker_phase = original.preparation
         if worker_phase is not None and target.preparation is not None:
             worker_phase = phase(worker_phase, target.preparation)
@@ -242,20 +304,17 @@ def _check_build_settings(built: ResolvedTraining, requested: ResolvedTraining) 
     for name in ("device_gib", "spill_gib"):
         if getattr(built.memory, name) == 0 and getattr(requested.memory, name) > 0:
             origins[f"memory.{name}"] = "engine_default"
-    return (
-        replace(
-            built,
-            memory=memory(built.memory, requested.memory),
-            preparation=shared,
-            workers=workers,
-            origins=origins,
-        )
-        == requested
+    return replace(
+        built,
+        memory=memory(built.memory, requested.memory),
+        preparation=shared,
+        workers=workers,
+        origins=origins,
     )
 
 
 def stage_prebuilt(
-    source: Path,
+    source: Path | BinaryIO,
     root: Path,
     requested: PreparationJob,
     *,
@@ -270,8 +329,9 @@ def stage_prebuilt(
         TemporaryDirectory(dir=root.parent) as temporary,
     ):
         built = _built_job(contents, max_disk_bytes)
-        if built.packages != requested.packages or not _check_build_settings(
-            built.config, requested.config
+        if (
+            built.packages != requested.packages
+            or target_build_settings(built.config, requested.config) != requested.config
         ):
             raise ValueError(
                 "prebuilt Programs belong to different packages or settings"
@@ -329,3 +389,53 @@ def stage_prebuilt(
                         )
             remaining -= size
         stage.rename(root)
+
+
+def profile_layouts(
+    collection: PhaseCollection,
+    root: Path,
+    requested: PreparationJob,
+    *,
+    measure: Callable[[ResolvedTraining, Path, int, int, int, int], None],
+    max_disk_bytes: int,
+    max_files: int,
+) -> Path:
+    """Measure one layout at a time, then publish their profiles together."""
+    from localmotion_client.protocol.codec import MAX_METADATA_BYTES
+
+    members = root / "variants"
+    members.mkdir()
+    remaining_bytes = max_disk_bytes - 2 * 4096
+    remaining_files = max_files - 2
+    rows = collection.manifest["variants"]
+    job_root = root / "preparation"
+    for index, row in enumerate(rows):
+        member = row["file"]
+        with collection.open(member) as stream:
+            collection.verify(member, stream)
+            stream.seek(0)
+            with _contents(stream, remaining_bytes, remaining_files) as child:
+                build = _built_job(child, 2 * MAX_METADATA_BYTES)
+            config = target_build_settings(build.config, requested.config)
+            stream.seek(0)
+            stage_prebuilt(
+                stream,
+                job_root,
+                replace(requested, config=config),
+                max_disk_bytes=remaining_bytes,
+                max_files=remaining_files,
+            )
+        destination = members / f"{index}.lm"
+        measure(config, destination, remaining_bytes, remaining_files, index, len(rows))
+        remaining_bytes -= 4096 + destination.stat().st_size
+        remaining_files -= 1
+        shutil.rmtree(job_root)
+    output = root / "profile.lm"
+    write_variants(
+        output,
+        "profile",
+        root,
+        [{"name": r["name"]} for r in rows],
+        max_bytes=remaining_bytes,
+    )
+    return output

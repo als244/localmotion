@@ -9,8 +9,7 @@ resolver. An extension package adds components through
 `localmotion.training.components`. Install the engine's `training` extra on the
 server to use these hooks. The records an extension declares, such as input and
 control schemas, come from `localmotion_client.extensions`. Start with
-[the catalog](../catalog.md) if you are selecting built-ins or configuring LoRA
-and trainable parameters.
+[the catalog](../catalog.md) for built-in models and [Trainable parameters and LoRA](build/trainable-parameters.md) for parameter selection.
 
 | Component | What you implement |
 | --- | --- |

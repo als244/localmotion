@@ -24,7 +24,7 @@ from .captures import NsightManifest
 from .checkpoints import CheckpointManifest, WeightsManifest
 from .components import ComponentSource, OutputSet
 from .controls import ControlSchema
-from .creation import TrainingCreation
+from .creation import PlanSelection, TrainingCreation
 from .frozen import FrozenBase
 from .hardware import HardwareInventory
 from .inputs import InputSchema
@@ -34,7 +34,7 @@ from .preparation import ResolvedPreparation
 from .preview import TrainingDescription, TrainingPreview
 from .progress import ProgressPage, ProgressRequest
 from .reports import ReportDocument, ReportSettings
-from .requests import OperationRequest, WriterLease
+from .requests import ArtifactRef, OperationRequest, WriterLease
 from .results import (
     Acceptance,
     ExecutionReceipt,
@@ -69,6 +69,7 @@ _KINDS: Mapping[str, type[Record]] = {
     "schema.outputs": OutputSet,
     "component.source": ComponentSource,
     "compute.request": OperationRequest,
+    "artifact.reference": ArtifactRef,
     "writer.lease": WriterLease,
     "request.acceptance": Acceptance,
     "compute.result": OperationResult,
@@ -83,6 +84,7 @@ _KINDS: Mapping[str, type[Record]] = {
     "run.progress_request": ProgressRequest,
     "run.progress": ProgressPage,
     "training.creation": TrainingCreation,
+    "plans.select": PlanSelection,
     "training.setup": TrainingRequest,
     "training.workload": TrainingSetup,
     "training.preview": TrainingPreview,

@@ -8,18 +8,23 @@ from engine_tests.training.test_preparation_templates import inventory
 from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
 from localmotion.step.ordering import StepDataOrdering
 from localmotion.training.preparation.planning.identity import execution_names
+from localmotion_client import BuildCandidates
 from localmotion_client.protocol.operations import OperationKey
 
 
 def test_execution_names_reuse_only_when_every_worker_uses_the_same_operation():
     fields = inventory().layouts.setup.context.schema.fields
     prepared = inventory(
-        parallelism=Parallelism.dp(
-            num_replicas=2,
-            inputs=InputPlacement.independent(
-                2, fields=[InputFieldPlacement(tuple(f.path)) for f in fields]
-            ),
-            min_shard_bytes=0,
+        build_candidates=BuildCandidates(
+            parallelism=[
+                Parallelism.dp(
+                    num_replicas=2,
+                    inputs=InputPlacement.independent(
+                        2, fields=[InputFieldPlacement(tuple(f.path)) for f in fields]
+                    ),
+                    min_shard_bytes=0,
+                )
+            ]
         )
     )
     step = prepared.families[OperationKey("step", "metrics")][0]

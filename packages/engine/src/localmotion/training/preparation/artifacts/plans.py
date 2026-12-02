@@ -46,8 +46,21 @@ def validate_plan(
     for accumulated, path in ((False, plan), (True, plan._accumulation_plan)):
         if path is None:
             continue
+        optimizer_ordering = path.program.bindings.get(
+            "optimizer_ordering", "stage_interleaved"
+        )
+        if optimizer_ordering not in ("stage_interleaved", "tail") or (
+            optimizer_ordering == "tail" and use.kind != "step"
+        ):
+            raise ValueError("invalid optimizer ordering for the saved operation")
         expected = replace(
-            profiled, program=bind_training(program, ordering, accumulate=accumulated)
+            profiled,
+            program=bind_training(
+                program,
+                ordering,
+                accumulate=accumulated,
+                optimizer_ordering=optimizer_ordering,
+            ),
         )
         if path.profiled_program.digest != expected.digest:
             raise ValueError(

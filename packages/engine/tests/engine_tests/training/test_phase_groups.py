@@ -16,6 +16,7 @@ from localmotion.parallelism import (
 )
 from localmotion.training.preparation.capture.groups import capture_groups
 from localmotion.training.preparation.phases import launcher as phases
+from localmotion_client import BuildCandidates
 
 
 def test_capture_groups_deduplicate_counts_but_preserve_all_worker_ownership():
@@ -32,7 +33,9 @@ def test_capture_groups_deduplicate_counts_but_preserve_all_worker_ownership():
         ],
     )
     distributed = inventory(
-        parallelism=Parallelism(ranks_per_replica=4, inputs=placement)
+        build_candidates=BuildCandidates(
+            parallelism=[Parallelism(ranks_per_replica=4, inputs=placement)]
+        )
     )
     groups = capture_groups(distributed)
     assert len(groups) * 4 == len(distributed.templates)

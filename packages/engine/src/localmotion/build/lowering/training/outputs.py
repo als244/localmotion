@@ -5,7 +5,7 @@ from __future__ import annotations
 from localmotion.build.lowering.geometry import serialized_dtype_role
 from localmotion.errors import CaptureError
 from localmotion.ir import ObjectRole, Persistence
-from localmotion.pytorch.capture.artifacts import AotGraphPair
+from localmotion.pytorch.capture.artifacts import AotGraphPair, GraphArtifact
 from localmotion.pytorch.capture.storage import TaskStorageContract
 from localmotion.pytorch.graph_pairs import (
     saved_value_footprint,
@@ -21,7 +21,7 @@ from ..task_binding import (
 
 
 def bind_forward_outputs(
-    pair: AotGraphPair,
+    pair: AotGraphPair | GraphArtifact,
     forward_inputs: tuple[ObjectSlot, ...],
     canonical_outputs: tuple[str, ...],
     inventory: ObjectCatalog,
@@ -36,7 +36,10 @@ def bind_forward_outputs(
     tuple[int, ...],
     tuple[TaskStorageHandoff, ...],
 ]:
-    public_count = pair.forward.output_count - pair.saved_value_count
+    forward = pair.forward if isinstance(pair, AotGraphPair) else pair
+    public_count = forward.output_count - (
+        pair.saved_value_count if isinstance(pair, AotGraphPair) else 0
+    )
     if public_count != len(canonical_outputs):
         raise CaptureError("stage boundary output count changed across AOT capture")
     slots: list[ObjectSlot] = []
@@ -45,19 +48,21 @@ def bind_forward_outputs(
         raise CaptureError(f"{problem}: compiled layout belongs to another contract")
     resolver = TaskBindingResolver(
         inventory,
-        pair.forward,
+        forward,
         forward_inputs,
         compiled_layout,
         storage_contract=storage_contract,
     )
-    internal_root_ids = frozenset(
-        saved_value_footprint(pair, storage_contract).internal_root_ids
+    internal_root_ids = (
+        frozenset(saved_value_footprint(pair, storage_contract).internal_root_ids)
+        if isinstance(pair, AotGraphPair)
+        else frozenset()
     )
     root_by_leaf = {
         item.leaf_index: item.root_id for item in storage_contract.output_views
     }
     view_by_leaf = {item.leaf_index: item for item in storage_contract.output_views}
-    for index in range(pair.forward.output_count):
+    for index in range(forward.output_count):
         try:
             role = serialized_dtype_role(
                 view_by_leaf[index].dtype,

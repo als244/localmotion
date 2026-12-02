@@ -7,13 +7,13 @@ from collections.abc import Mapping
 import torch
 import torch.nn as nn
 from torch.fx import Node
+from torch.utils._pytree import tree_leaves
 
 from localmotion.diagnostics.progress import timed
 from localmotion.pytorch.capture.export import ExportCapture
 
 from .artifacts import PartitionedExport, StageRecord
 from .computation import computes_nothing
-from .differentiability import differentiable_output_positions
 from .policy import PartitionSpec, resolve_partition_assignments
 from .provenance import build_stage_examples, root_input_provenance
 from .split import (
@@ -177,7 +177,13 @@ def _fold_unproductive_stages(
 def _is_unproductive(record: StageRecord, *, control_only: bool) -> bool:
     if computes_nothing(record.graph_module):
         return True
-    return control_only and not differentiable_output_positions(record.output)
+    # A frozen layer can produce floating-point activations without any
+    # gradient. Keep its forward boundary so weights can be streamed by stage.
+    return control_only and not any(
+        isinstance(value, torch.Tensor)
+        and (value.is_floating_point() or value.is_complex())
+        for value in tree_leaves(record.output)
+    )
 
 
 def _merge_stage_forward(

@@ -17,6 +17,19 @@ def runtime_name(tokens):
     return f"experts.tokens-{tokens}"
 
 
+def layout_implementation(parallelism):
+    """Choose the expert provider when a decoder computes on local expert matrices."""
+    for projection in ("gate_up_weight", "down_weight"):
+        placement = select(
+            (f"blocks.0.moe.experts.{projection}",),
+            parallelism.parameter_placements,
+            parallelism.default_parameter_placement,
+        )
+        if isinstance(placement, Sharded):
+            return "mlops_ep"
+    return None
+
+
 def describe(config, family, parallelism, tokens, *, grad_dtype):
     """Declare the existing shared Quack buffer without Torch or a live group.
 

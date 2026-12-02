@@ -151,6 +151,7 @@ def backward_program(step: Program) -> Program:
         for stage in example
         for form in stage
         for phase in ("forward", "backward")
+        if phase in form
     }
     return replace(
         result,

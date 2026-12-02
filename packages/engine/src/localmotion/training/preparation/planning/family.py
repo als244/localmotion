@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from types import MappingProxyType
 
 from localmotion.artifacts.budgets import MemoryBudgets
@@ -14,13 +15,19 @@ from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import event, phase
 from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
 from localmotion.planning.memory_search.algorithm import SearchOptions
-from localmotion.planning.plan import plan_program
+from localmotion.planning.plan import _plan_program, plan_program
 from localmotion.profiling.apply import apply_profiles
 from localmotion.step.ordering import StepDataOrdering
 from localmotion.training.preparation.capture.templates import (
     TemplateInventory,
     TemplateUse,
     instantiate_template,
+)
+from localmotion.training.preparation.planning.alternatives import (
+    ScheduleAlternatives,
+    full_update,
+    primary_operation,
+    publish_schedules,
 )
 from localmotion.training.preparation.planning.coordination import coordinate_workers
 from localmotion.training.preparation.planning.identity import (
@@ -45,6 +52,7 @@ from localmotion.training.preparation.planning.validation import (
     _orderings,
 )
 from localmotion_client._records import integer
+from localmotion_client.config.plan_candidates import OptimizerOrdering
 
 
 def plan_family(
@@ -54,6 +62,9 @@ def plan_family(
     *,
     search_workers: int | None = None,
     search_options: SearchOptions | None = None,
+    optimizer_ordering: OptimizerOrdering = "stage_interleaved",
+    data_orderings: Sequence[tuple[int, int]] | None = None,
+    alternatives: ScheduleAlternatives | None = None,
     pool_memory: Mapping[int, PoolMemoryProfile] | None = None,
     max_plan_attempts: int = 16384,
     max_family_attempts: int = 4096,
@@ -85,11 +96,37 @@ def plan_family(
         validate_profile(inventory, key, profiled[key])
     representatives = representative_sources(profiled, pool_memory, communication)
     candidates = [row for rows in inventory.families.values() for row in rows]
+    allowed = None if data_orderings is None else set(data_orderings)
+    traversals = [
+        (
+            candidate,
+            tuple(
+                order
+                for order in _orderings(candidate)
+                if allowed is None
+                or order is None
+                or (order.depth, order.breadth) in allowed
+            ),
+        )
+        for candidate in candidates
+    ]
+    retained: dict[int, dict[str, Plan]] = {}
+    retain_for: set[tuple[TemplateUse, StepDataOrdering | None]] = set()
+    if alternatives is not None and alternatives.recomputation:
+        primary = primary_operation(setup.config.operations)
+        retain_for = {
+            (representative_use(worker.main, representatives), order)
+            for candidate, orderings in traversals
+            if full_update(inventory, candidate, primary)
+            for order in orderings
+            for worker in candidate.workers.values()
+            if worker.main.kind in ("step", "forward_backward")
+        }
     attempts = len(
         {
             plan_identity(representative_use(use, representatives), ordering)
-            for candidate in candidates
-            for ordering in _orderings(candidate)
+            for candidate, orderings in traversals
+            for ordering in orderings
             for worker in candidate.workers.values()
             for use in (worker.main, worker.optimizer)
             if use is not None
@@ -210,7 +247,13 @@ def plan_family(
                 source = profiled[use.template]
                 program = instantiate_template(template, use, source.program)
                 with phase(f"Worker {rank} · {use.kind} · {use.count} microbatches"):
-                    result = plan_program(
+                    choices: dict[str, Plan] = {}
+                    search_plan = (
+                        partial(_plan_program, alternatives=choices)
+                        if (use, order) in retain_for
+                        else plan_program
+                    )
+                    result = search_plan(
                         apply_profiles(program, source.profiles),
                         memory_budgets=budgets,
                         communication_info=communication[use.template],
@@ -219,8 +262,13 @@ def plan_family(
                         else pool_memory[template.binding.logical_rank],
                         search_options=search,
                         ordering=order,
+                        optimizer_ordering=optimizer_ordering
+                        if use.kind == "step"
+                        else "stage_interleaved",
                         reserved_spill_bytes=reserved,
                     )
+                    if choices:
+                        retained[id(result)] = choices
         except (PlanInfeasibleError, PlanSearchExhaustedError) as error:
             cached[key] = error
             raise
@@ -234,12 +282,12 @@ def plan_family(
         return name
 
     admitted, rejected = [], list(prior_rejections)
-    total = sum(len(_orderings(candidate)) for candidate in candidates)
+    total = sum(len(orderings) for _, orderings in traversals)
     index = 0
-    for candidate in candidates:
+    for candidate, orderings in traversals:
         shape = candidate.layout.candidate
         operation = candidate.layout.operation
-        for ordering in _orderings(candidate):
+        for ordering in orderings:
             index += 1
             label = None if ordering is None else ordering.label
             identity = candidate_identity(candidate, ordering)
@@ -323,4 +371,15 @@ def plan_family(
                 f"GPU {memory.execution_bytes / (1 << 30):.2f} GiB; "
                 f"spill {memory.spill_bytes / (1 << 30):.2f} GiB"
             )
-        return prepared
+    if alternatives is not None:
+        publish_schedules(
+            alternatives,
+            prepared,
+            admitted,
+            plans,
+            retained,
+            rejected,
+            max_family_attempts=max_family_attempts,
+            host_limit_bytes=host_limit_bytes,
+        )
+    return prepared

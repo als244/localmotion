@@ -137,3 +137,40 @@ def test_omitted_workers_is_distinct_from_explicit_all_cpus():
     assert PlanningOptions(workers=0).workers == 0
     assert PresetDefaults().external_headroom_bytes is None
     assert PresetDefaults(external_headroom_bytes=0).external_headroom_bytes == 0
+
+
+def test_planning_axes_and_named_sparse_cases_roundtrip():
+    from localmotion_client import Memory, PlanCandidates, PlanCase, TransferRates
+
+    small, large = Memory(12, 32), Memory(24, 32)
+    pcie = TransferRates("pcie", fetch_gib_per_second=20)
+    axes = PlanCandidates(
+        memory=[small, large],
+        communication=[pcie],
+        optimizer_ordering=["tail", "stage_interleaved"],
+        data_orderings=[(1, 4), (4, 1)],
+        recompute_fractions=[0, 1],
+    )
+    assert len(axes.expand()) == 8
+    assert {case.communication for case in axes.expand()} == {None, pcie}
+    assert PlanCandidates.from_dict(axes.to_dict()) == axes
+    sparse = PlanCandidates(
+        cases=[
+            PlanCase("observed", memory=small),
+            PlanCase(
+                "alternate", memory=large, communication=pcie, optimizer_ordering="tail"
+            ),
+        ]
+    )
+    assert [case.base_name for case in sparse.expand()] == ["observed", "alternate"]
+    assert PlanCandidates.from_dict(sparse.to_dict()) == sparse
+    with pytest.raises(ValueError):
+        PlanCandidates(cases=sparse.cases, memory=[small])
+    with pytest.raises(ValueError):
+        PlanCandidates(
+            cases=[PlanCase("repeat", memory=small), PlanCase("repeat", memory=large)]
+        )
+    with pytest.raises(ValueError):
+        PlanCandidates(
+            communication=[pcie, TransferRates("pcie", fetch_gib_per_second=24)]
+        )

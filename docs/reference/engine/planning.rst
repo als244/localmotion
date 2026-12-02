@@ -45,6 +45,10 @@ executable bundle and its offline report.
 
 .. autofunction:: localmotion.plan_training
 
+.. autofunction:: localmotion.load_plans
+
+.. autoclass:: localmotion.SavedPlan
+
 .. autoclass:: localmotion.offline.PlanningSweep
 
 .. autoclass:: localmotion.offline.SweepRow

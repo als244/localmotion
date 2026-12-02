@@ -95,7 +95,7 @@ def resolve_preparation(
 
     requested_cases = supplied.candidates.cases
     preset_cases = preset.candidates.cases
-    axes = ("microbatch_sizes", "chunking", "graph_pair_policies")
+    axes = ("microbatch_sizes", "partitioning", "chunking", "graph_pair_policies")
     if (
         preset_cases is not None
         and requested_cases is None
@@ -132,6 +132,7 @@ def resolve_preparation(
         choices: list[tuple[Any, ...]] = []
         for axis, option in (
             ("microbatch_sizes", None),
+            ("partitioning", "partition"),
             ("chunking", "chunking"),
             ("graph_pair_policies", "graph_pair_policy"),
         ):
@@ -149,18 +150,21 @@ def resolve_preparation(
                 values, origin = (fixed[option],), origins[f"build.{option}"]
             else:
                 raise ValueError("preset or request must specify microbatch sizes")
-            origins[f"candidates.{axis}"] = origin
+            if axis != "partitioning" or explicit is not None or inherited is not None:
+                origins[f"candidates.{axis}"] = origin
             choices.append(values)
         if prod(map(len, choices)) > max_build_cases:
             raise ValueError(
                 f"build-case expansion exceeds configured limit {max_build_cases}"
             )
-        for size, chunking, graph_pair in product(*choices):
+        for size, partition, chunking, graph_pair in product(*choices):
             index = len(cases)
             origins[f"cases.{index}.microbatch_size"] = origins[
                 "candidates.microbatch_sizes"
             ]
-            origins[f"cases.{index}.partition"] = origins["build.partition"]
+            origins[f"cases.{index}.partition"] = origins.get(
+                "candidates.partitioning", origins["build.partition"]
+            )
             origins[f"cases.{index}.chunking"] = origins["candidates.chunking"]
             origins[f"cases.{index}.graph_pair_policy"] = origins[
                 "candidates.graph_pair_policies"
@@ -171,6 +175,7 @@ def resolve_preparation(
                     BuildOptions.from_dict(
                         {
                             **fixed,
+                            "partition": partition,
                             "chunking": chunking,
                             "graph_pair_policy": graph_pair,
                         }

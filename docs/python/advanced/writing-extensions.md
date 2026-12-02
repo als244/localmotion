@@ -249,7 +249,7 @@ training.optim_step(optim={"lr": 0.05}).result()
 Use `Model(..., trainable=["projection.weight"])` to freeze the example's bias.
 LoRA needs a model configuration hook that installs adapters and declares their
 targets; the generic engine then honors the resulting trainable parameters.
-[The catalog](../catalog.md#lora-and-trainable-parameters) shows the client settings
+[Trainable parameters and LoRA](build/trainable-parameters.md) shows the client settings
 for models that provide this capability.
 
 ## 8. Check your extension

@@ -30,7 +30,7 @@ from localmotion_client import (
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.operations import OperationKey
-from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.protocol.setup import TrainingSetup, training_request
 
 
 def installed(*, model=None, objective=None, optimizer=None, model_source=SOURCE):
@@ -169,10 +169,12 @@ def test_portable_keywords_use_the_existing_resolver_and_generic_parallelism():
         inputs=InputPlacement.independent(2, fields=fields),
         min_shard_bytes=0,
     )
-    requested["parallelism"] = layout
+    choices = BuildCandidates(parallelism=[layout])
     requested["operations"] = {"forward": ["predictions"]}
-    direct = resolve_training(installed(), **requested)
-    portable = TrainingSetup(**requested)
+    direct = resolve_training(installed(), **requested, build_candidates=choices)
+    portable = training_request(
+        TrainingSetup(**requested), {"build_candidates": choices}
+    )
     described = resolve_training(installed(), decode(encode(portable)))
     assert described.config == direct.config
     assert described.context.parallelism == direct.context.parallelism
@@ -237,13 +239,21 @@ def test_every_requested_batch_is_retained_and_multiworker_placement_is_explicit
         )
     with pytest.raises(ValueError, match="explicit generic input placement"):
         resolve_training(
-            installed(), **args, parallelism=Parallelism(ranks_per_replica=2)
+            installed(),
+            **args,
+            build_candidates=BuildCandidates(
+                parallelism=[Parallelism(ranks_per_replica=2)]
+            ),
         )
     fields = [InputFieldPlacement(tuple(f.path)) for f in prepared.config.inputs.fields]
     actual = Parallelism(
         ranks_per_replica=2, inputs=InputPlacement.independent(2, fields=fields)
     )
-    result = resolve_training(installed(), **arguments(), parallelism=actual)
+    result = resolve_training(
+        installed(),
+        **arguments(),
+        build_candidates=BuildCandidates(parallelism=[actual]),
+    )
     assert result.context.parallelism == actual
     assert (
         resolve_training(installed(), config=result.config).context.parallelism
@@ -492,7 +502,9 @@ def test_component_supplies_generic_parallelism_and_initialization_stays_explici
     assert (
         resolve_training(registry, config=described.config).config == described.config
     )
-    explicit = resolve_training(registry, **args, parallelism=Parallelism())
+    explicit = resolve_training(
+        registry, **args, build_candidates=BuildCandidates(parallelism=[Parallelism()])
+    )
     assert explicit.context.parallelism.world_size == 1
     assert explicit.config.origins["parallelism"] == "explicit"
 

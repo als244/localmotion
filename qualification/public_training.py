@@ -41,6 +41,8 @@ from localmotion_client.text import text_batch_statistics, text_build_candidates
 
 def settings(kind="qwen", parallelism="dp", checkpoint=None):
     """Same model, optimizer, batch, budgets and build choices as the README."""
+    layout = data_parallel(8)
+    microbatch_tokens = 65536
     result = {
         "model": Model(
             "qwen3moe", config={"preset": "30b-a3b"}, initialize=Weights.random(seed=0)
@@ -59,7 +61,6 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
                 "opt_state_rounding": "stochastic",
             },
         ),
-        "parallelism": data_parallel(8),
         "global_batch": BatchConfig(
             limits={
                 "token_capacity": 2097152,
@@ -68,10 +69,6 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
             }
         ),
         "memory": Memory(device_gib=20, spill_gib=96),
-        "build_candidates": text_build_candidates(
-            microbatch_tokens=[65536],
-            projection_chunks=[0],
-        ),
     }
     if parallelism == "ep":
         result["model"] = Model(
@@ -80,7 +77,7 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
             implementation="mlops_ep",
             initialize=Weights.random(seed=0),
         )
-        result["parallelism"] = expert_parallel(
+        layout = expert_parallel(
             8,
             experts=[
                 "blocks.*.moe.experts.gate_up_weight",
@@ -88,6 +85,7 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
             ],
         )
     if kind == "glm":
+        microbatch_tokens = 32768
         if checkpoint is None:
             raise ValueError("GLM qualification requires a real pretrained checkpoint")
         result.update(
@@ -115,12 +113,12 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
                     "max_sequences": 64,
                 }
             ),
-            build_candidates=text_build_candidates(microbatch_tokens=[32768]),
         )
         if parallelism == "ep":
-            result["parallelism"] = expert_parallel(
-                8, experts=["layers.*.mlp.experts.*"]
-            )
+            layout = expert_parallel(8, experts=["layers.*.mlp.experts.*"])
+    result["build_candidates"] = text_build_candidates(
+        microbatch_tokens=[microbatch_tokens], parallelism=[layout]
+    )
     return result
 
 

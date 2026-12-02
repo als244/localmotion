@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from pathlib import Path
@@ -32,10 +33,10 @@ from localmotion.server.startup.execution import (
     PhaseRunner,
     WorkerNodeOwner,
 )
-from localmotion.server.startup.logs import LogReader, live_chunks
+from localmotion.server.startup.logs import LogReader, live_chunks, publish_logs
 from localmotion.server.startup.progress import StartupLog
 from localmotion.server.startup.records import load_creation
-from localmotion.server.startup.reuse import stage_preparation_reuse
+from localmotion.server.startup.reuse import grouped_build, stage_preparation_reuse
 from localmotion.server.startup.weights import ResolvedWeights
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
@@ -53,6 +54,7 @@ from localmotion.training.preparation.offline.reconciliation import (
 )
 from localmotion.training.preparation.phases.job import (
     BUNDLE_NAME,
+    PreparationJob,
     measure_job,
     prepare_job,
 )
@@ -103,6 +105,7 @@ class LocalCreation:
         self._directory: TemporaryDirectory[str] | None = None
         self._execution: NodeExecution | None = None
         self._phases: PhaseRunner | None = None
+        self._layout_phase: tuple[PhaseRunner, int] | None = None
         self._worker_nodes: tuple[WorkerNodeOwner, ...] = ()
         self._conversion_lease: NodeLease | None = None
         self._conversion_logs: LogFiles | None = None
@@ -117,15 +120,30 @@ class LocalCreation:
             raise RuntimeError("creation ownership has stopped")
 
     def logs(self, request: ProgressRequest) -> tuple[LogChunk, ...]:
-        phases, conversion = self._phases, self._conversion_logs
+        conversion = self._conversion_logs
         logs: dict[str, LogReader] = {"startup": self._startup_log}
-        if phases is not None:
-            logs.update(phases.logs)
+        logs.update(self._phase_logs())
         for node in self._worker_nodes:
             logs.update({f"worker-{rank}": log for rank, log in node.logs.items()})
         if conversion is not None:
             logs["converting"] = conversion
         return live_chunks(logs, request)
+
+    def _phase_logs(self) -> Mapping[str, LogFiles]:
+        runner, layout = self._phases, self._layout_phase
+        if runner is None:
+            return {}
+        if layout is None or runner is not layout[0]:
+            return runner.logs
+        return {
+            f"{phase}-layout-{layout[1]}": log for phase, log in runner.logs.items()
+        }
+
+    def _archive_phase_logs(self) -> None:
+        assert self._artifacts is not None
+        for name, log in self._phase_logs().items():
+            if not log.closed and log.directory.exists():
+                publish_logs(self._artifacts, self.identity, name, log)
 
     def _progress(self, phase: str) -> None:
         self._active()
@@ -350,13 +368,17 @@ class LocalCreation:
             )
             transfers = self._partition(limits.transfer_bytes, 16 * ranks + 32).budget
             phase_host = None
-        self._phases = self._execution.open_phases(
-            creation=creation,
-            root=root,
-            transfers=transfers,
-            phase_host=phase_host,
-            admitted=self._progress,
-        )
+
+        def open_phases(admitted: Callable[[str], None]) -> PhaseRunner:
+            assert self._execution is not None
+            return self._execution.open_phases(
+                creation=creation,
+                root=root,
+                transfers=transfers,
+                phase_host=phase_host,
+                admitted=admitted,
+            )
+
         context = {
             "server_incarnation": factory.storage.incarnation,
             "devices": list(devices),
@@ -371,40 +393,115 @@ class LocalCreation:
             if creation.kind == "preparation"
             else self._execution.plan_host_limit(creation, capture)
         )
-        stage_preparation_reuse(
-            self._artifacts,
-            factory.storage.catalog,
-            creation.config,
-            job_root,
-            packages=factory.packages,
-            context=context,
-            max_disk_bytes=limits.preparation_disk_bytes,
-            max_files=limits.max_preparation_files,
-            host_limit_bytes=host_limit,
-            prebuilt_directory=factory.prebuilt_directory,
-            build=creation.build,
-        )
-        if creation.kind == "preparation":
+
+        def measure(
+            config: ResolvedTraining,
+            destination: Path,
+            disk: int,
+            files: int,
+            layout_index: int = 0,
+            layouts: int = 1,
+        ) -> None:
+            def admitted(stage: str) -> None:
+                self._active()
+                if (stage == "profile" and layout_index == 0) or (
+                    stage == "communicate" and layout_index + 1 == layouts
+                ):
+                    self._progress(stage)
+
+            self._active()
+            runner = open_phases(admitted)
+            if layouts > 1:
+                self._layout_phase = (runner, layout_index)
+                event(f"Profile layout {layout_index + 1}/{layouts}")
+            self._phases = runner
+            self._active()
             measure_job(
                 job_root,
                 packages=factory.packages,
-                config=creation.config,
+                config=config,
                 environment=factory.environment,
                 launch=self._phases,
             )
             self._active()
-            exported = export_measurements(
+            participants = config.parallelism.world_size
+            export_measurements(
                 job_root,
-                root / "profile.lm",
+                destination,
+                max_disk_bytes=disk,
+                max_files=files,
+                context={
+                    k: v[:participants] if isinstance(v, list) else v
+                    for k, v in context.items()
+                },
+            )
+            self._archive_phase_logs()
+            self._phases.close()
+            self._phases = None
+            self._layout_phase = None
+
+        exported = root / "profile.lm"
+        measured_layouts = False
+        if creation.kind == "preparation" and creation.build is not None:
+            with grouped_build(
+                self._artifacts,
+                creation.build,
+                max_disk_bytes=limits.preparation_disk_bytes,
+            ) as collection:
+                if collection is not None:
+                    if creation.config.preparation.reuse:
+                        raise ValueError(
+                            "supply either a saved build or reusable measurements"
+                        )
+                    from localmotion.training.preparation.prebuilt import (
+                        profile_layouts,
+                    )
+
+                    self._publish_metadata(
+                        "profile-layouts",
+                        {
+                            **self.identity.to_dict(),
+                            "count": len(collection.manifest["variants"]),
+                        },
+                    )
+                    profile_layouts(
+                        collection,
+                        root,
+                        PreparationJob(tuple(factory.packages), creation.config),
+                        measure=measure,
+                        max_disk_bytes=limits.preparation_disk_bytes,
+                        max_files=limits.max_preparation_files,
+                    )
+                    measured_layouts = True
+        if not measured_layouts:
+            stage_preparation_reuse(
+                self._artifacts,
+                factory.storage.catalog,
+                creation.config,
+                job_root,
+                packages=factory.packages,
+                context=context,
                 max_disk_bytes=limits.preparation_disk_bytes,
                 max_files=limits.max_preparation_files,
-                context=context,
+                host_limit_bytes=host_limit,
+                prebuilt_directory=factory.prebuilt_directory,
+                build=creation.build,
             )
+            if creation.kind == "preparation":
+                measure(
+                    creation.config,
+                    exported,
+                    limits.preparation_disk_bytes,
+                    limits.max_preparation_files,
+                )
+        if creation.kind == "preparation":
+            self._active()
             reference = self._publish_file(
                 exported, "measurements", media_type=PREPARATION_MEDIA_TYPE
             )
             factory.storage.catalog.prepared(self.identity, reference)
             return None
+        self._phases = open_phases(self._progress)
         bundle = prepare_job(
             job_root,
             packages=factory.packages,
@@ -756,23 +853,7 @@ class LocalCreation:
                         "artifact": ref.to_dict(),
                     },
                 )
-            if self._phases is not None:
-                for phase, logs in self._phases.logs.items():
-                    if logs.closed or not logs.directory.exists():
-                        continue
-                    references = {}
-                    for stream, ref in logs.references().items():
-                        self._artifacts.put(ref, logs.open)
-                        references[stream] = ref.to_dict()
-                    self._publish_metadata(
-                        "phase:" + phase,
-                        {
-                            **self.identity.to_dict(),
-                            "phase": phase,
-                            "limit_bytes": logs.limit_bytes,
-                            "streams": references,
-                        },
-                    )
+            self._archive_phase_logs()
 
     def close(self) -> None:
         with self._retiring:

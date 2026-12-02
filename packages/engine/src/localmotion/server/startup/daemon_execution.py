@@ -225,7 +225,9 @@ class DaemonPhases:
     def _run_remote_phase(self, invocation: PhaseInvocation) -> PhaseResult:
         self._admitted(invocation.phase)
         limits = self._factory.limits
-        workers = self._placement.workers
+        if invocation.workers > len(self._placement.workers):
+            raise ValueError("phase needs more workers than the selected placement")
+        workers = self._placement.workers[: invocation.workers]
         world_size = len(workers)
         _, _, inventory = load_job(invocation.root)
         groups = capture_groups(inventory)

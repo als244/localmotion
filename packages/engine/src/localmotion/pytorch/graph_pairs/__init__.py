@@ -2,6 +2,7 @@
 
 from .artifacts import (
     DifferentiatedStage,
+    ForwardStage,
     GraphPairVariant,
     PartitionedTrainingCapture,
     TaskGraphPairs,
@@ -16,6 +17,7 @@ from .training import partition_training_capture
 __all__ = [
     "GRAPH_PAIR_VARIANTS",
     "DifferentiatedStage",
+    "ForwardStage",
     "GraphPairStore",
     "GraphPairVariant",
     "PartitionedTrainingCapture",

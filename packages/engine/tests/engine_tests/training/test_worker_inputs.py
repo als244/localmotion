@@ -25,6 +25,7 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.setup import resolve_training
 from localmotion.training.session.prepared import PreparedRequests
 from localmotion.training.session.worker_inputs import ReadyInputLoader
+from localmotion_client import BuildCandidates
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.inputs import TensorField
 from localmotion_client.protocol.payload import snapshot_batch
@@ -59,7 +60,9 @@ def test_worker_reconstructs_strides_storage_extents_bf16_and_empty_views(
     setup = resolve_training(
         installed(model=replace(model.component, input_adapter=adapter)),
         **arguments(),
-        parallelism=Parallelism(ranks_per_replica=workers, inputs=placement),
+        build_candidates=BuildCandidates(
+            parallelism=[Parallelism(ranks_per_replica=workers, inputs=placement)]
+        ),
         operations={"forward": ["predictions"]},
     )
     inv = capture_inventory(prepare_layouts(setup))

@@ -46,7 +46,7 @@ from localmotion.training.preparation.phases.job import (
 from localmotion.training.worker import launch as launch_module
 from localmotion.training.worker.node import WorkerNode
 from localmotion.training.worker.resources import WorkerHost
-from localmotion_client import BatchConfig, Memory, Weights
+from localmotion_client import BatchConfig, BuildCandidates, Memory, Weights
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.creation import TrainingCreation
 from localmotion_client.protocol.requests import (
@@ -76,11 +76,15 @@ def configured(
         ]
         inv = inventory(
             global_batch=BatchConfig(limits={"max_examples": max(4, ranks)}),
-            parallelism=Parallelism.dp(
-                ranks_per_replica=ranks,
-                num_replicas=1,
-                inputs=InputPlacement.independent(ranks, fields=fields),
-                min_shard_bytes=0,
+            build_candidates=BuildCandidates(
+                parallelism=[
+                    Parallelism.dp(
+                        ranks_per_replica=ranks,
+                        num_replicas=1,
+                        inputs=InputPlacement.independent(ranks, fields=fields),
+                        min_shard_bytes=0,
+                    )
+                ],
             ),
         )
     family = prepared_worker(inv).bindings.prepared

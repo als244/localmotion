@@ -1,7 +1,7 @@
 """Portable setup keywords, resolved by installed server components."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields, replace
 from types import MappingProxyType
 from typing import Any, Self, cast
 
@@ -43,8 +43,6 @@ class TrainingSetup(Record):
         separate phases, supply the execution budgets to CPU planning.
     optimizer : Optimizer, optional
         Update rule and precision of the training state.
-    parallelism : Parallelism, optional
-        Logical rank groups and tensor placement.
     execution : Execution, optional
         Runtime settings for training workers.
     operations : mapping of str to sequence, optional
@@ -59,15 +57,12 @@ class TrainingSetup(Record):
     global_batch: BatchConfig | Sequence[BatchConfig]
     memory: Memory = _AUTOMATIC_MEMORY
     optimizer: Optimizer | None = None
-    parallelism: Parallelism | None = None
     execution: Execution | None = None
     operations: Mapping[str, Sequence[str | Operation]] | None = None
     workers: Sequence[WorkerSettings] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         value = super().to_dict()
-        if self.parallelism is not None:
-            value["parallelism"] = self.parallelism.to_dict()
         if self.operations is not None:
             # Canonical JSON sorts object keys. An ordered entry list preserves
             # the same operation/default sequence as direct CPU resolution.
@@ -86,20 +81,21 @@ class TrainingSetup(Record):
             if "global_batch" in value:
                 raise ValueError("duplicate global batch fields")
             value["global_batch"] = value.pop("batch")
-        if "prepare" in value:
-            # The original wire format nested phase options with workload fields.
-            saved = value.pop("prepare")
-            workload = TrainingSetup.from_dict(value)
+        if "prepare" in value or "parallelism" in value:
+            saved, layout = value.pop("prepare", None), value.pop("parallelism", None)
+            request = TrainingRequest.from_workload(
+                TrainingSetup.from_dict(value),
+                None if saved is None else record(PresetDefaults, saved, "prepare"),
+            )
             return cast(
                 Self,
-                TrainingRequest.from_workload(
-                    workload,
-                    None if saved is None else record(PresetDefaults, saved, "prepare"),
+                replace(
+                    request,
+                    layout=Parallelism.from_dict(layout)
+                    if layout is not None
+                    else None,
                 ),
             )
-        parallelism = value.get("parallelism")
-        if parallelism is not None and isinstance(parallelism, Mapping):
-            value["parallelism"] = Parallelism.from_dict(parallelism)
         entries = value.get("operations")
         if entries is not None:
             if not isinstance(entries, (list, tuple)) or len(entries) > 4096:
@@ -138,10 +134,6 @@ class TrainingSetup(Record):
         else:
             raise ValueError("global_batch requires one or at most 4096 batch options")
         object.__setattr__(self, "global_batch", batches)
-        if self.parallelism is not None and not isinstance(
-            self.parallelism, Parallelism
-        ):
-            raise TypeError("parallelism must be Parallelism")
         if self.operations is not None:
             if not isinstance(self.operations, Mapping):
                 raise TypeError("operations requires a mapping")
@@ -186,6 +178,19 @@ class TrainingRequest(TrainingSetup):
     """Internal request carrying a workload and the options supplied to a call."""
 
     phase_options: PresetDefaults | None = None
+    layout: Parallelism | None = field(default=None, kw_only=True)
+
+    def by_layout(self) -> tuple["TrainingRequest", ...]:
+        if self.phase_options is None:
+            return (self,)
+        return tuple(
+            replace(
+                self,
+                layout=layout or self.layout,
+                phase_options=replace(self.phase_options, candidates=geometries),
+            )
+            for layout, geometries in self.phase_options.candidates.by_layout()
+        )
 
     @classmethod
     def from_workload(
@@ -202,6 +207,8 @@ class TrainingRequest(TrainingSetup):
     def to_dict(self) -> dict[str, Any]:
         value = super().to_dict()
         value["batch"] = value.pop("global_batch")
+        value.pop("layout")
+        value["parallelism"] = None if self.layout is None else self.layout.to_dict()
         value["prepare"] = value.pop("phase_options")
         return value
 
@@ -225,10 +232,14 @@ def training_request(
     }
     if workload is not None and fields:
         raise ValueError("config cannot be combined with overlapping workload keywords")
-    if isinstance(workload, TrainingRequest) and workload.phase_options is not None:
-        if options:
+    if isinstance(workload, TrainingRequest):
+        if options and workload.phase_options is not None:
             raise ValueError("phase options were already supplied")
-        return workload
+        return (
+            replace(workload, phase_options=phase_options(options))
+            if options
+            else workload
+        )
     return TrainingRequest.from_workload(
         workload or TrainingSetup(**fields), phase_options(options) if options else None
     )

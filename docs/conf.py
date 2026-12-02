@@ -50,7 +50,7 @@ exclude_patterns = [
     *(
         f"python/advanced/{page.name}"
         for page in (ROOT / "docs/python/advanced").glob("*.md")
-        if page.stem not in {"deployment", "writing-extensions"}
+        if page.stem not in {"deployment", "planning", "writing-extensions"}
     ),
     "examples/README.md",
     "examples/custom-partitioning.md",
@@ -147,6 +147,7 @@ RETURNED_ONLY = {
         "Program",
         "ProfiledProgram",
         "Plan",
+        "SavedPlan",
         "PoolMemoryProfile",
         "SweepResult",
         "SweepCase",

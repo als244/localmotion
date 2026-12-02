@@ -89,14 +89,15 @@ def prepared(family, *, parallelism=None, grad_dtype="float32"):
             limits={"token_capacity": 32, "max_sequence_length": 4, "max_sequences": 8}
         ),
         memory=Memory(1, 1),
-        parallelism=parallelism,
         optimizer=Optimizer("mlops/adamw@1", precision={"gradient_dtype": grad_dtype}),
         operations={
             "step": ["metrics"],
             "forward_backward": ["metrics"],
             "forward": ["metrics", "logprobs"],
         },
-        build_candidates=BuildCandidates(microbatch_sizes=[8, 16]),
+        build_candidates=BuildCandidates(
+            parallelism=[parallelism], microbatch_sizes=[8, 16]
+        ),
         planning=PlanningOptions(microbatch_counts=[1]),
     )
     return setup, capture_inventory(prepare_layouts(setup))

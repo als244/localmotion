@@ -64,7 +64,6 @@ def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
             weights={"balance": 0.001},
         ),
         optimizer=Optimizer("adamw"),
-        parallelism=data_parallel(8, min_shard_bytes=0),
         global_batch=BatchConfig(
             limits={
                 "token_capacity": 2097152,
@@ -74,6 +73,7 @@ def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
         ),
         memory=Memory(20, 96),
         build_candidates=text_build_candidates(
+            parallelism=[data_parallel(8, min_shard_bytes=0)],
             microbatch_tokens=[8192, 16384, 32768],
             projection_chunks=[0, 8192],
         ),

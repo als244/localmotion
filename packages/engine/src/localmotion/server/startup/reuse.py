@@ -1,11 +1,13 @@
 """Authenticate measured-run provenance before staging preparation artifacts."""
 
 import hashlib
-from collections.abc import Mapping, Sequence
-from contextlib import nullcontext
+import zipfile
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 
+from localmotion.artifacts.collection import PhaseCollection, variant_collection
 from localmotion.server.artifacts import ArtifactStore
 from localmotion.server.records.requests import RunIdentity
 from localmotion.server.records.runs import RunCatalog
@@ -18,6 +20,28 @@ from localmotion.training.preparation.phases.job import (
 )
 from localmotion_client.protocol.requests import ArtifactRef
 from localmotion_client.protocol.training import ResolvedTraining
+
+
+def _verify_build(path: Path, build: ArtifactRef, max_disk_bytes: int) -> None:
+    if build.size_bytes > max_disk_bytes:
+        raise ValueError("build artifact exceeds the preparation disk envelope")
+    with path.open("rb") as reader:
+        if hashlib.file_digest(reader, "sha256").hexdigest() != build.sha256:
+            raise ValueError("build artifact failed its content checksum")
+
+
+@contextmanager
+def grouped_build(
+    artifacts: ArtifactStore, build: ArtifactRef | None, *, max_disk_bytes: int
+) -> Iterator[PhaseCollection | None]:
+    if build is None:
+        yield None
+        return
+    with artifacts.local_path(build) as path, zipfile.ZipFile(path) as archive:
+        group = variant_collection(archive, "build")
+        if group is not None:
+            _verify_build(path, build, max_disk_bytes)
+        yield group
 
 
 def stage_preparation_reuse(
@@ -52,16 +76,7 @@ def stage_preparation_reuse(
             from localmotion.training.preparation.prebuilt import stage_prebuilt
 
             if build is not None:
-                if build.size_bytes > max_disk_bytes:
-                    raise ValueError(
-                        "build artifact exceeds the preparation disk envelope"
-                    )
-                with path.open("rb") as reader:
-                    if (
-                        hashlib.file_digest(reader, "sha256").hexdigest()
-                        != build.sha256
-                    ):
-                        raise ValueError("build artifact failed its content checksum")
+                _verify_build(path, build, max_disk_bytes)
             stage_prebuilt(
                 path,
                 root,

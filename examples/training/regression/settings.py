@@ -74,13 +74,15 @@ class Settings:
                 defaults={"lr": 0.001},
                 precision={"gradient_dtype": "float32", "opt_state_dtype": "float32"},
             ),
-            parallelism=parallelism(self.ranks),
             global_batch=BatchConfig(
                 limits={"max_examples": self.ranks * self.samples_per_rank}
             ),
             memory=Memory(self.execution_gib, self.spill_gib),
             operations={update: ["metrics"], "forward": ["predictions"]},
-            build_candidates=BuildCandidates(microbatch_sizes=[self.samples_per_rank]),
+            build_candidates=BuildCandidates(
+                parallelism=[parallelism(self.ranks)],
+                microbatch_sizes=[self.samples_per_rank],
+            ),
             planning=PlanningOptions(microbatch_counts=[1]),
             profiling=ProfilingConfig(
                 conditioning_seconds=self.warmup_seconds,

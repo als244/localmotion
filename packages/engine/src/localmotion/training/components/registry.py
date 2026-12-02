@@ -567,6 +567,7 @@ class Registry:
         config: Mapping[str, Value] | None = None,
         source: ComponentSource | None = None,
         settings: Model | None = None,
+        parallelism: Parallelism | None = None,
     ) -> ResolvedModel:
         model, installed = _lookup(self._models, name, "model")
         if source is not None and source != installed:
@@ -575,6 +576,15 @@ class Registry:
             if settings.name != name or config is not None:
                 raise ValueError("model settings cannot overlap another configuration")
             settings = replace(settings, name=model.id)
+            if (
+                parallelism is not None
+                and model.layout_implementation is not None
+                and settings.implementation is None
+                and "implementation" not in settings.config
+            ):
+                settings = replace(
+                    settings, implementation=model.layout_implementation(parallelism)
+                )
             config = constructor_config(settings, model.configure)
         configured, values = _configuration(
             model.config, {} if config is None else config

@@ -68,7 +68,6 @@ def test_resolve_training_with_unequal_input_shares_and_memory() -> None:
         ),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        parallelism=data_parallel(2),
         global_batch=BatchConfig(
             limits={
                 "token_capacity": 4096,
@@ -77,7 +76,9 @@ def test_resolve_training_with_unequal_input_shares_and_memory() -> None:
             }
         ),
         memory=Memory(24, 64),
-        build_candidates=BuildCandidates(microbatch_sizes=[2048]),
+        build_candidates=BuildCandidates(
+            parallelism=[data_parallel(2)], microbatch_sizes=[2048]
+        ),
         planning=PlanningOptions(microbatch_counts=[1]),
         workers=[
             WorkerSettings(memory=Memory(24, 64), input_share=3),
@@ -117,7 +118,7 @@ def test_resolve_training_rejects_unequal_shares_within_shared_partition() -> No
             ),
             objective=Objective("cross_entropy"),
             optimizer=Optimizer("adamw"),
-            parallelism=parallelism,
+            build_candidates=BuildCandidates(parallelism=[parallelism]),
             global_batch=BatchConfig(
                 limits={
                     "token_capacity": 2048,
@@ -225,7 +226,7 @@ def test_resolve_worker_memories_sizes_each_gpu_individually() -> None:
         ),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        parallelism=data_parallel(2),
+        build_candidates=BuildCandidates(parallelism=[data_parallel(2)]),
         global_batch=BatchConfig(
             limits={
                 "token_capacity": 4096,

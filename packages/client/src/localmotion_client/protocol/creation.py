@@ -4,11 +4,52 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .._records import Record, record
-from ..config import Resources
+from .._records import Record, record, text
+from ..config import Execution, Resources, Weights
 from .requests import ArtifactRef
 from .runs import RunKind, organization
 from .training import ResolvedTraining
+
+
+@dataclass(frozen=True)
+class PlanSelection(Record):
+    """Select a member before registering its immutable execution reference."""
+
+    name: str | None = None
+    resources: Resources | None = None
+    worker_resources: Sequence[Resources | None] = ()
+    wait_for_resources: bool = False
+    execution: Execution | None = None
+    initialize: Weights | None = None
+    checkpoint: ArtifactRef | None = None
+
+    def __post_init__(self) -> None:
+        if self.name is not None:
+            text(self.name, "plan name")
+        if type(self.wait_for_resources) is not bool:
+            raise TypeError("wait_for_resources must be boolean")
+        for name, kind in (
+            ("resources", Resources),
+            ("execution", Execution),
+            ("initialize", Weights),
+            ("checkpoint", ArtifactRef),
+        ):
+            value = getattr(self, name)
+            if value is not None:
+                object.__setattr__(self, name, record(kind, value, name))
+        if (
+            not isinstance(self.worker_resources, (list, tuple))
+            or len(self.worker_resources) > 1024
+        ):
+            raise ValueError("worker_resources exceeds its bound")
+        object.__setattr__(
+            self,
+            "worker_resources",
+            tuple(
+                None if v is None else record(Resources, v, "worker_resources")
+                for v in self.worker_resources
+            ),
+        )
 
 
 @dataclass(frozen=True)

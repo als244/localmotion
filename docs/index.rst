@@ -45,6 +45,13 @@ use the :doc:`training client <python/client-quickstart>`.
    Execute <reference/engine/execution>
 
 .. toctree::
+   :maxdepth: 2
+   :caption: Advanced phase guides
+
+   python/advanced/build/index
+   python/advanced/planning
+
+.. toctree::
    :maxdepth: 1
    :caption: Training with the client
 

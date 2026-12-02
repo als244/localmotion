@@ -18,6 +18,7 @@ from ._values import encoded
 
 MEASUREMENT_FORMAT = "localmotion.operator_preparation-export"
 BUILD_FORMAT = "localmotion.prebuilt"
+VARIANTS_FORMAT = "localmotion.training-variants"
 _BLOCK = 1 << 20
 _MANIFEST_LIMIT = 16 << 20
 
@@ -227,3 +228,75 @@ class PhaseCollection:
         row = self.files[name]
         if count != row["size_bytes"] or checksum.hexdigest() != row["sha256"]:
             raise ValueError("phase file failed its content checksum")
+
+
+def variant_collection(archive: zipfile.ZipFile, phase: str) -> PhaseCollection | None:
+    """Read the index of a multi-variant phase file, or recognize a single artifact."""
+    if "manifest.json" not in archive.namelist():
+        return None
+    info = archive.getinfo("manifest.json")
+    if info.file_size > _MANIFEST_LIMIT:
+        raise ValueError("phase manifest exceeds its metadata bound")
+    manifest = json.loads(archive.read(info))
+    if not isinstance(manifest, dict):
+        raise ValueError("invalid phase manifest")
+    if manifest.get("format") != VARIANTS_FORMAT:
+        return None
+    collection = PhaseCollection(archive, kind=VARIANTS_FORMAT, max_files=4097)
+    rows = manifest.get("variants")
+    if (
+        manifest.get("phase") != phase
+        or not isinstance(rows, list)
+        or not 1 <= len(rows) <= (4096 if phase == "plans" else 256)
+        or any(
+            not isinstance(row, dict)
+            or row.get("file") != f"variants/{index}.lm"
+            or not isinstance(row.get("name"), str)
+            or not row["name"].strip()
+            for index, row in enumerate(rows)
+        )
+        or set(collection.files) != {row["file"] for row in rows}
+        or len({row["name"] for row in rows}) != len(rows)
+    ):
+        raise ValueError(f"invalid {phase} variant index")
+    return collection
+
+
+def write_variants(
+    destination: Path,
+    phase: str,
+    root: Path,
+    variants: list[dict[str, Any]],
+    *,
+    max_bytes: int | None = None,
+) -> None:
+    """Join phase artifacts under root/variants by index and share common bytes."""
+    limit = 4096 if phase == "plans" else 256
+    if not 1 <= len(variants) <= limit:
+        raise ValueError(
+            f"a {phase} collection requires between 1 and {limit} variants"
+        )
+    rows = [{**row, "file": f"variants/{i}.lm"} for i, row in enumerate(variants)]
+    from ._bounded_io import _BoundedWriter
+
+    with destination.open("xb") as stream:
+        try:
+            with zipfile.ZipFile(
+                stream if max_bytes is None else _BoundedWriter(stream, max_bytes),
+                "w",
+                allowZip64=True,
+            ) as archive:
+                write_collection(
+                    archive,
+                    root,
+                    [row["file"] for row in rows],
+                    {
+                        "format": VARIANTS_FORMAT,
+                        "version": 2,
+                        "phase": phase,
+                        "variants": rows,
+                    },
+                )
+        except BaseException:
+            destination.unlink(missing_ok=True)
+            raise

@@ -66,8 +66,9 @@ def test_public_glm_hopper_allocation_coverage(family, implementation):
                 "max_sequences": 64,
             }
         ),
-        parallelism=parallelism,
-        build_candidates=BuildCandidates(microbatch_sizes=[32]),
+        build_candidates=BuildCandidates(
+            parallelism=[parallelism], microbatch_sizes=[32]
+        ),
     )
     inventory = capture_inventory(prepare_layouts(setup))
     assert inventory.templates

@@ -31,14 +31,12 @@ from .frozen import fresh_base
 from .initialization import (
     PreparedInitialization,
     initialize,
-    prepare_frozen_initialization,
-    prepare_initialization,
-    prepare_temporary_initialization,
     restore_staging,
+    worker_initialization,
 )
 from .loop import WorkerLoop
 from .output_files import OutputSink
-from .output_frame import WorkerOutputFrame, prepare_output_frames
+from .output_frame import WorkerOutputFrame, prepare_output_frames, worker_io_staging
 from .protocol import WorkerCall, WorkerScope, WorkerStartup
 from .startup import await_start, report_ready
 from .trace_files import TraceBudget, TraceFiles, family_trace_budgets
@@ -127,36 +125,19 @@ class PreparedWorker:
             and base is None
         ):
             raise ValueError("saved state has no declared frozen-base identity")
-        initial: PreparedInitialization | None
-        if saved is None:
-            initial = prepare_initialization(bindings.setup)[scope.rank]
-        elif base is not None:
-            initial = prepare_frozen_initialization(bindings.setup, base, scope.rank)
-        elif initial_weights is not None:
-            initial = prepare_temporary_initialization(prepared, scope.rank)
-        else:
-            initial = None
-        initial_bytes = (
-            initial.description.peak_bytes
-            if initial is not None
-            else min(128 << 20, bindings.setup.config.execution.max_staging_bytes)
+        initial, initial_bytes = worker_initialization(
+            prepared,
+            scope.rank,
+            saved=saved is not None,
+            weights_generation=initial_weights is not None,
+            base=base,
         )
-        if base is not None or initial_weights is not None:
-            _, initial_bytes = restore_staging(
-                initial, bindings.setup.config.execution.max_staging_bytes
-            )
-        if saved is not None and initial_bytes < 2:
-            raise StagingLimitError("saved initialization needs two staging chunks")
         outputs = prepare_output_frames(prepared, scope.rank)
         traces = family_trace_budgets(plans)
-        staging = max(
-            initial_bytes,
-            bindings.input_bytes,
-            *(frame.frame.write_bytes for frame in outputs.values()),
-        )
+        staging = max(initial_bytes, worker_io_staging(prepared, scope.rank, outputs))
         if staging > bindings.setup.config.execution.max_staging_bytes:
             raise StagingLimitError(
-                "worker outputs exceed the configured staging capacity"
+                "worker initialization or I/O exceeds staging capacity"
             )
         spill = spill_configuration(
             prepared.memory[scope.rank].spill_bytes,

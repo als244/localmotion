@@ -340,11 +340,6 @@ class ServiceClient:
                 Device and spill budgets of each worker.
             optimizer : `Optimizer`, optional
                 Update rule and its state.
-            parallelism : `Parallelism`, optional
-                A `Parallelism` declaration, such as
-                `~localmotion_client.parallelism.data_parallel` or
-                `~localmotion_client.parallelism.expert_parallel` returns. By
-                default, the model's, or a single worker.
             execution : `Execution`, optional
                 Run-time settings. By default, ``Execution()``.
             operations : mapping of str to sequence, optional
@@ -353,9 +348,7 @@ class ServiceClient:
                 set names or `Operation` records. By default, ``"step"`` with
                 the objective's default outputs.
             build_candidates : `BuildCandidates`, optional
-                Microbatch sizes and alternative build policies.
-            build_options : `BuildOptions`, optional
-                Policies fixed across candidates.
+                Rank layouts, microbatch shapes and build policies.
             profiling : `ProfilingConfig`, optional
                 Task timing settings on the target GPUs.
             planning : `PlanningOptions`, optional
@@ -369,12 +362,16 @@ class ServiceClient:
 
             And options of this creation:
 
-            plans : `ArtifactRef` or `ArtifactHandle`, optional
+            plans : str, pathlib.Path, `ArtifactRef` or `ArtifactHandle`, optional
                 Saved Plans to run, skipping build, profiling and planning.
                 When given without ``config`` or other model/batch settings,
                 the run uses the settings saved inside the Plans (and may still
                 pass ``execution`` to toggle Nsight capture or
                 ``worker_resources`` to assign physical nodes).
+            plan_name : str, optional
+                Execute this saved entry. By default, select the fastest complete
+                update that fits the allocation using the measured communication rates.
+                Choose a named entry to replay a saved alternative or custom rates.
             checkpoint : `ArtifactRef` or `ArtifactHandle`, optional
                 Checkpoint to start from.
             resources : `Resources`, optional

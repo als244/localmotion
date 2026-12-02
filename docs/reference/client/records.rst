@@ -24,10 +24,6 @@ Service connection
 Preparation
 -----------
 
-.. autoclass:: localmotion_client.preparation.BuildCase
-
-.. autoclass:: localmotion_client.preparation.BuildOptions
-
 .. autoclass:: localmotion_client.protocol.preview.TrainingPreview
 
 .. autoclass:: localmotion_client.protocol.preview.PreparationEstimate

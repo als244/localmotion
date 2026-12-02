@@ -8,6 +8,7 @@ from localmotion.pytorch.capture.gradients import (
     accumulate_gradient_outputs,
 )
 from localmotion.pytorch.graph_pairs import PartitionedTrainingCapture
+from localmotion.pytorch.graph_pairs.artifacts import ForwardStage
 from localmotion.task.inputs import TaskInputRole
 
 
@@ -28,6 +29,8 @@ def include_shared_gradients(
     stages = list(capture.stages)
     for index in reversed(range(len(stages))):
         stage = stages[index]
+        if isinstance(stage, ForwardStage):
+            continue
         variants = []
         names: set[tuple[TaskInputRole, str]] = set()
         creators = {

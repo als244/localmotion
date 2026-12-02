@@ -18,8 +18,11 @@ def stage_jobs(
                     for form in forms:
                         yield {
                             "stage": index,
-                            "forward": form["forward"],
-                            "backward": form["backward"],
+                            **{
+                                side: form[side]
+                                for side in ("forward", "backward")
+                                if side in form
+                            },
                         }
         if stages is None:
             for component in program.bindings.get("optimizer_templates", ()):

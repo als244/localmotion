@@ -1,0 +1,160 @@
+"""Replay measured and explicitly named schedules from one portable collection."""
+
+import json
+import zipfile
+
+import pytest
+import torch
+
+from localmotion import build_training, load_plans, plan_training
+from localmotion.artifacts.collection import variant_collection
+from localmotion.server import BearerTokens, Server
+from localmotion_client import (
+    BatchConfig,
+    BuildCandidates,
+    Memory,
+    Objective,
+    Optimizer,
+    PlanCandidates,
+    PlanCase,
+    ServiceClient,
+    TrainingSetup,
+    TransferRates,
+)
+from localmotion_client.parallelism import data_parallel
+from localmotion_client.preparation import ProfilingConfig
+from localmotion_client.text import text_batch
+from workload_tests.components.test_moe_components import settings
+
+
+@pytest.mark.cuda
+def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_path):
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    workload = TrainingSetup(
+        model=settings("qwen3moe"),
+        objective=Objective("cross_entropy"),
+        optimizer=Optimizer("adamw", precision={"gradient_dtype": "float32"}),
+        operations={"step": ["metrics"]},
+        global_batch=BatchConfig(
+            limits={
+                "token_capacity": 16,
+                "max_sequence_length": 8,
+                "max_sequences": 2,
+            }
+        ),
+    )
+    build = build_training(
+        tmp_path / "build.lm",
+        workload,
+        build_candidates=BuildCandidates(
+            microbatch_sizes=[8],
+            parallelism=[data_parallel(1), data_parallel(1, min_shard_bytes=0)],
+        ),
+    )
+    profile = tmp_path / "profile.lm"
+    token = "test-plan-variants" * 2
+    with Server(
+        service_root=tmp_path / "profile-service",
+        authentication=BearerTokens({token: "owner"}),
+    ) as server:
+        server.start(port=0)
+        with ServiceClient(
+            f"http://127.0.0.1:{server.address[1]}", token=token
+        ) as service:
+            service.profile_training(
+                build,
+                profile,
+                profiling=ProfilingConfig(
+                    conditioning_seconds=0.001, measurement_seconds=0.003
+                ),
+            ).result(300)
+    for path, phase in ((build, "build"), (profile, "profile")):
+        with zipfile.ZipFile(path) as archive:
+            assert len(variant_collection(archive, phase).manifest["variants"]) == 2
+
+    budget = Memory(device_gib=3, spill_gib=0.25)
+    cases = PlanCandidates(
+        cases=[
+            PlanCase(
+                base_name="observed",
+                memory=budget,
+                recompute_fractions=[0, 1],
+                data_orderings=[(1, 2), (2, 1)],
+            ),
+            PlanCase(
+                base_name="custom",
+                memory=budget,
+                optimizer_ordering="tail",
+                communication=TransferRates(
+                    "pcie", fetch_gib_per_second=12, evict_gib_per_second=10
+                ),
+                recompute_fractions=[0, 1],
+                data_orderings=[(1, 2), (2, 1)],
+            ),
+        ]
+    )
+    archive = plan_training(
+        profile,
+        tmp_path / "plans.lm",
+        plan_candidates=cases,
+        workers=2,
+        save_alternatives=True,
+        report=tmp_path / "plans.html",
+    )
+    plans = load_plans(archive)
+    assert {name for name, plan in plans.items() if not plan.alternative} == {
+        "observed",
+        "custom",
+    }
+    alternatives = [plan for plan in plans.values() if plan.name.startswith("custom--")]
+    assert {plan.settings["data_ordering"]["depth"] for plan in alternatives} == {1, 2}
+    assert len({tuple(plan.for_rank(0).selections) for plan in alternatives}) > 1
+    winner = plans["observed"]
+    other = next(
+        plan
+        for plan in alternatives
+        if plan.settings["data_ordering"]["depth"]
+        != winner.settings["data_ordering"]["depth"]
+        and plan.for_rank(0).selections != winner.for_rank(0).selections
+    )
+    assert other.name in (tmp_path / "plans.html").read_text()
+
+    batch = text_batch([list(range(9)), list(range(9, 18))])
+    losses = []
+    with Server(
+        service_root=tmp_path / "execute-service",
+        authentication=BearerTokens({token: "owner"}),
+    ) as server:
+        server.start(port=0)
+        with ServiceClient(
+            f"http://127.0.0.1:{server.address[1]}", token=token
+        ) as service:
+            for name, saved in ((None, winner), (other.name, other)):
+                training = service.create_training_client(
+                    plans=archive, plan_name=name
+                ).result(180)
+                try:
+                    step = training.step(
+                        batch, optim={"lr": 0.001}, runtime_trace=True
+                    ).result(120)
+                    losses.append(step.loss)
+                    trace = tmp_path / f"{saved.name}.lm"
+                    step.traces[0].download(trace).result()
+                    with zipfile.ZipFile(trace) as handle:
+                        assert (
+                            json.loads(handle.read("manifest.json"))["operation"]
+                            == "step"
+                        )
+                        measured = json.loads(handle.read("step.json"))["tasks"]
+                    plan = saved.for_rank(0)
+                    tasks = plan._costed_program.selected_tasks(plan.selections)
+                    actual = sorted(
+                        measured.values(), key=lambda task: task["execution_ordinal"]
+                    )
+                    assert [task.task_id for task in tasks] == [
+                        task["task_id"] for task in actual
+                    ]
+                finally:
+                    training.close().result()
+    assert losses[0] == pytest.approx(losses[1], rel=2e-5, abs=2e-5)

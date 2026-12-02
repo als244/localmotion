@@ -255,6 +255,20 @@ def _ordering_constraints(captured: TrainingCapture) -> list[str]:
         if stage.example.stage.mutations:
             reasons.add("model mutations require the original example order")
         for node in stage.example.stage.graph_module.graph.nodes:
-            if torch.Tag.nondeterministic_seeded in getattr(node.target, "tags", ()):
+            if _uses_rng(node):
                 reasons.add("RNG effects require the original example order")
     return sorted(reasons)
+
+
+def _uses_rng(node: torch.fx.Node) -> bool:
+    if torch.Tag.nondeterministic_seeded not in getattr(node.target, "tags", ()):
+        return False
+    # PyTorch tags SDPA for every call. Its only RNG consumer is attention
+    # dropout, whose schema defaults to zero when the argument is omitted.
+    if node.target is torch.ops.aten.scaled_dot_product_attention.default:
+        dropout = (
+            node.args[4] if len(node.args) > 4 else node.kwargs.get("dropout_p", 0.0)
+        )
+        if isinstance(dropout, (int, float)) and dropout == 0:
+            return False
+    return True

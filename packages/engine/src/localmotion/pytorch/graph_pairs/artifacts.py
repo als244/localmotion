@@ -267,11 +267,23 @@ def _produced_output_leaves(backward: GraphArtifact) -> frozenset[int]:
 
 
 @dataclass(frozen=True, slots=True)
+class ForwardStage:
+    """A training-stage occurrence with no path back from the objective."""
+
+    example: StageExample
+    forward: GraphArtifact
+
+
+@dataclass(frozen=True, slots=True)
 class DifferentiatedStage:
     """Bind one partition occurrence to its structural graph pairs."""
 
     example: StageExample
     graph_pairs: TaskGraphPairs
+
+    @property
+    def forward(self) -> GraphArtifact:
+        return self.graph_pairs.reference.forward
 
     @property
     def differentiable_output_indices(self) -> tuple[int, ...]:
@@ -280,15 +292,16 @@ class DifferentiatedStage:
 
 @dataclass(frozen=True, slots=True)
 class PartitionedTrainingCapture:
-    """One objective capture decomposed into differentiated training stages."""
+    """One objective capture with the graph artifacts each stage needs."""
 
     training: TrainingObjectiveCapture
     partitioned: PartitionedExport
-    stages: tuple[DifferentiatedStage, ...]
+    stages: tuple[DifferentiatedStage | ForwardStage, ...]
 
 
 __all__ = [
     "DifferentiatedStage",
+    "ForwardStage",
     "GraphPairVariant",
     "PartitionedTrainingCapture",
     "TaskGraphPairs",

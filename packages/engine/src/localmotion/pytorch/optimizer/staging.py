@@ -9,6 +9,7 @@ from torch.export.graph_signature import InputKind, InputSpec
 from localmotion.errors import CaptureError
 from localmotion.pytorch.graph_pairs.artifacts import (
     DifferentiatedStage,
+    ForwardStage,
     PartitionedTrainingCapture,
     parameter_gradient_leaves,
 )
@@ -40,6 +41,8 @@ def training_parameter_stage_owners(
             capture.training.exported.exported_program.graph_signature.input_specs
         )
         for stage_index, stage in enumerate(capture.stages):
+            if isinstance(stage, ForwardStage):
+                continue
             for name in _stage_parameter_names(stage, input_specs, known):
                 owners.setdefault(name, set()).add(stage_index)
     return {name: tuple(sorted(indices)) for name, indices in owners.items()}
@@ -105,6 +108,8 @@ def training_parameters_with_gradients(
             capture.training.exported.exported_program.graph_signature.input_specs
         )
         for stage in capture.stages:
+            if isinstance(stage, ForwardStage):
+                continue
             sources = stage.example.stage.input_sources
             for variant in stage.graph_pairs.variants:
                 for position in parameter_gradient_leaves(variant.pair):

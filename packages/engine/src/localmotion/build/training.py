@@ -19,6 +19,7 @@ from localmotion.pytorch.capture.gradients.destinations import (
     normalize_gradient_destination_rules,
 )
 from localmotion.pytorch.chunking import ChunkPolicy, ChunkRegions
+from localmotion.pytorch.graph_pairs.artifacts import ForwardStage
 from localmotion.pytorch.graph_pairs.policy import GraphPairPolicy
 from localmotion.pytorch.partition import PartitionSpec
 from localmotion.resources import Resource
@@ -236,13 +237,14 @@ def _build_training(
             fuse_narrow_gradient_accumulation=fuse_narrow_gradient_accumulation,
             gradient_destination_rules=gradient_destination_rules,
         )
-    artifacts = [
-        artifact
-        for example in captured.examples
-        for stage in example.stages
-        for variant in stage.graph_pairs.variants
-        for artifact in (variant.pair.forward, variant.pair.backward)
-    ]
+    artifacts = []
+    for example in captured.examples:
+        for stage in example.stages:
+            if isinstance(stage, ForwardStage):
+                artifacts.append(stage.forward)
+            else:
+                for variant in stage.graph_pairs.variants:
+                    artifacts.extend((variant.pair.forward, variant.pair.backward))
     gradient_operations = None
     if spec.world_size > 1:
         gradient_operations = capture_gradient_operations(

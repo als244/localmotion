@@ -131,6 +131,6 @@ lifetime rules control movement and explicitly permitted local replay.
 [`GraphPairPolicy`](../reference/engine/frontend.rst) separately
 controls the SAVE and RECOMPUTE cuts. Retention does not pin a tensor to a device:
 the planner still chooses variants, placement and transfers. The service's
-[preparation settings](../python/advanced/service-client.md) let callers search
+[build candidates](../python/advanced/build/stage-policies.md) let callers search
 multiple configurations and select the admitted Plan with the lowest simulated
 time.

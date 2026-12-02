@@ -98,6 +98,22 @@ def archived_chunks(
         raise PermissionError("creation logs crossed owner scope")
     result = {chunk.stream: chunk for chunk in live}
     phases = list(dict.fromkeys(name.split(".")[0] for name in LOG_STREAMS))
+    layouts = store.get("preparation." + creation_key(identity, "profile-layouts"))
+    if layouts is not None:
+        if layouts.size_bytes > 16 << 10 or layouts.media_type != "application/json":
+            raise ValueError("invalid profiling layout log index")
+        with store.open(layouts) as source:
+            listing = json.load(source)
+        if any(listing.get(key) != value for key, value in identity.to_dict().items()):
+            raise PermissionError("layout logs crossed run scope")
+        count = listing.get("count")
+        if type(count) is not int or not 1 <= count <= 256:
+            raise ValueError("invalid profiling layout count")
+        phases.extend(
+            f"{phase}-layout-{i}"
+            for i in range(count)
+            for phase in ("profile", "communicate")
+        )
     index = store.get("preparation." + creation_key(identity, "worker-logs"))
     if index is not None:
         if index.size_bytes > 1 << 20 or index.media_type != "application/json":
@@ -109,7 +125,7 @@ def archived_chunks(
         workers = listing["workers"]
         if (
             not isinstance(workers, list)
-            or len(workers) * 2 + len(LOG_STREAMS) > MAX_LOG_STREAMS
+            or (len(workers) + len(phases)) * 2 > MAX_LOG_STREAMS
             or any(not log_stream(str(name) + ".stdout") for name in workers)
             or len(set(workers)) != len(workers)
         ):

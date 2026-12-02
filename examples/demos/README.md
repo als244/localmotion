@@ -63,4 +63,4 @@ With exported server measurements (see [offline planning](../../docs/python/adva
 python -m examples.demos.offline_sweep profile.lm
 ```
 
-[offline_sweep.py](offline_sweep.py) evaluates three execution budgets × three transfer-rate assumptions and writes an offline HTML index linking every feasible timeline and memory report.
+[offline_sweep.py](offline_sweep.py) compares three memory budgets under measured and custom transfer rates. It writes `plans.lm` and a self-contained `plans.html` with the timings, timelines and memory for each case.

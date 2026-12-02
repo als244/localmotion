@@ -1,5 +1,15 @@
 # Interpreting a Plan
 
+## Compare planning candidates
+
+Write `plans.html` with `plan_training(report="plans.html")`. Open **Compare
+plans** for a table of full-update times and feasible schedules. The table
+groups rows by communication assumptions and memory budget. Filters appear for
+the settings that vary, including parallelism, stage policies, microbatch
+size, recomputation, passes × breadth and optimizer order. Selecting a row
+opens its timeline. Use its plan name for explicit execution if that schedule
+was saved in `plans.lm`. [Plan candidates and replay](planning.md)
+
 ## From the training client
 
 ```python

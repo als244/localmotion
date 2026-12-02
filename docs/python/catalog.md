@@ -102,31 +102,9 @@ See the [objective recipes](advanced/objectives.md) and
 
 ## LoRA and trainable parameters
 
-LoRA is a model setting. For example, with an existing Llama checkpoint on the server:
-
-```python
-from localmotion_client import LoRA, Model
-
-model = Model.from_pretrained(
-    "/models/llama",
-    lora=LoRA(rank=8, alpha=16, targets=["blocks.*.attn.wq", "blocks.*.attn.wv"]),
-)
-```
-
-`targets` matches module names. Omit it to use the architecture's default targets.
-`alpha` defaults to `rank`; `dropout` defaults to zero. The supplied text LoRA
-implementations require zero dropout. LoRA freezes base parameters and trains
-the added adapters by default.
-
-Use `trainable` to select parameter names or glob patterns and freeze everything
-else. For example, `Model.from_pretrained("/models/llama", trainable=["lm_head.weight"])`
-trains only the output head. To train adapters and the head together, add
-`trainable=["*.lora_*", "lm_head.weight"]` to the LoRA example.
-
-Selection happens after adapters are added. An explicit list replaces the default
-selection, so include adapter patterns when you want to train them. Unmatched
-patterns are errors; tied parameter names still refer to one shared parameter.
-Choose this during setup, before preparation and the training loop.
+Choose adapter target modules and trainable parameters on the model before
+Build. For adapter-only training, a trainable output head, or both together, see
+[Trainable parameters and LoRA](advanced/build/trainable-parameters.md).
 
 ## Extensions
 

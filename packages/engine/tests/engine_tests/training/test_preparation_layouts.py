@@ -23,7 +23,7 @@ from localmotion.training.preparation.configuration.layouts import (
     prepare_layouts,
 )
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BatchConfig, Execution
+from localmotion_client import BatchConfig, BuildCandidates, Execution
 from localmotion_client.inputs.coverage_bounds import CoverageError
 from localmotion_client.protocol.components import OutputSet, TensorOutput
 from localmotion_client.protocol.inputs import TensorField
@@ -211,7 +211,9 @@ def test_generic_partition_and_worker_order_controls_every_input_and_output_bind
         installed(),
         **arguments(),
         operations={"forward": ["predictions"]},
-        parallelism=Parallelism(ranks_per_replica=4, inputs=placement),
+        build_candidates=BuildCandidates(
+            parallelism=[Parallelism(ranks_per_replica=4, inputs=placement)]
+        ),
     )
     result = prepare_layouts(setup)
     for candidate in next(iter(result.families.values())):

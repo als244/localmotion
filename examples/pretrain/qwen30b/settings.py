@@ -8,7 +8,6 @@ from localmotion_client import (
     TrainingSetup,
     Weights,
 )
-from localmotion_client.parallelism import data_parallel
 
 workload = TrainingSetup(
     model=Model(
@@ -27,11 +26,8 @@ workload = TrainingSetup(
             "gradient_dtype": "float32",
             "opt_state_dtype": "float32",
             "master_dtype": "float32",
-            "parameter_rounding": "stochastic",
-            "opt_state_rounding": "stochastic",
         },
     ),
-    parallelism=data_parallel(8),
     global_batch=BatchConfig(
         limits={
             "token_capacity": 2097152,

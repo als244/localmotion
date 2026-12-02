@@ -5,14 +5,21 @@ from __future__ import annotations
 import hashlib
 import re
 import zipfile
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from localmotion.artifacts.collection import PhaseCollection, variant_collection
+from localmotion.orchestration.launch.admission import ResourcesUnavailable
+from localmotion.orchestration.nodes.selection import HardwareSelectionError
+from localmotion.server.artifacts import ArtifactStore
 from localmotion.server.startup.checkpoint import (
     read_saved_manifest,
     require_checkpoint_dependencies,
 )
 from localmotion.training.preparation.artifacts.bundle import read_saved_plan_config
+from localmotion_client import Model
+from localmotion_client._records import number
 from localmotion_client.protocol.checkpoints import (
     CHECKPOINT_MEDIA_TYPE,
     WEIGHTS_MEDIA_TYPE,
@@ -22,7 +29,9 @@ from localmotion_client.protocol.codec import (
     ProtocolError,
     decode,
 )
+from localmotion_client.protocol.creation import PlanSelection
 from localmotion_client.protocol.plans import PlanSummaryPage, summary_id
+from localmotion_client.protocol.requests import ArtifactRef
 from localmotion_client.protocol.service import (
     CONTROL_MEDIA_TYPE,
     ServiceError,
@@ -113,6 +122,91 @@ def build_config(exchange: _Handler, owner: str, name: str) -> None:
             except (zipfile.BadZipFile, ValueError, KeyError) as error:
                 raise ProtocolError(str(error)) from error
         exchange._reply(config)
+
+
+PlanPlacementCheck = Callable[
+    [Mapping[str, Any], PlanSelection, ArtifactStore, Callable[[], Model]], None
+]
+
+
+def select_member(
+    store: ArtifactStore,
+    group: PhaseCollection,
+    request: PlanSelection,
+    check: PlanPlacementCheck,
+) -> ArtifactRef:
+    rows = group.manifest["variants"]
+    if request.name is not None:
+        rows = [row for row in rows if row["name"] == request.name]
+        if not rows:
+            raise ValueError(f"unknown saved plan {request.name!r}")
+    else:
+        rows = sorted(
+            (
+                r
+                for r in rows
+                if r["alternative"] is False
+                and r["scenario"] == "measured"
+                and r["estimated_step_seconds"] is not None
+            ),
+            key=lambda r: (
+                number(r["estimated_step_seconds"], "estimated duration", minimum=0),
+                r["name"],
+            ),
+        )
+    failures = []
+    for row in rows:
+        member = row["file"]
+
+        def model_from_bundle(file: str = member) -> Model:
+            with group.open(file) as stream:
+                return read_saved_plan_config(stream).model
+
+        try:
+            check(row, request, store, model_from_bundle)
+        except (HardwareSelectionError, ResourcesUnavailable) as error:
+            failures.append(f"{row['name']}: {error}")
+            continue
+        break
+    else:
+        detail = "; ".join(failures) or (
+            "select a custom communication scenario or alternative with plan_name"
+        )
+        raise ValueError(f"no eligible saved plan fits this allocation: {detail}")
+    info = group.files[member]
+    reference = ArtifactRef(
+        "plan." + info["sha256"], info["sha256"], info["size_bytes"]
+    )
+    return store.put(reference, lambda _: group.open(member))
+
+
+def select_plan(
+    exchange: _Handler, owner: str, name: str, request: PlanSelection
+) -> None:
+    with exchange.server.artifacts(owner) as store:
+        if store.owner_id != owner:
+            raise PermissionError("plan selection crossed owner scope")
+        reference = store.get(name)
+        if reference is None:
+            raise KeyError(name)
+        try:
+            with store.open(reference) as stream, zipfile.ZipFile(stream) as archive:
+                group = variant_collection(archive, "plans")
+                if group is not None:
+                    if exchange.server.check_plan_placement is None:
+                        raise ValueError(
+                            "plan selection requires a configured training allocation"
+                        )
+                    reference = select_member(
+                        store, group, request, exchange.server.check_plan_placement
+                    )
+                elif request.name not in (None, "default"):
+                    raise ValueError(
+                        f"unknown saved plan {request.name!r} in single-plan bundle"
+                    )
+        except (zipfile.BadZipFile, ValueError) as error:
+            raise ProtocolError(str(error)) from error
+        exchange._reply(reference)
 
 
 def plan_config(exchange: _Handler, owner: str, name: str) -> None:
