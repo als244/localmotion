@@ -108,35 +108,3 @@ its iteration count, schedule and data cursor. The [Executor reference](../refer
 explains state loading, bounded checkpoints and sharing training/evaluation state.
 Its default pinned-host pool uses the required spill peak plus 5%, capped by the
 planned budget.
-
-## Where options belong
-
-| Change | Control | Work needed |
-| --- | --- | --- |
-| Model/objective/optimizer, precision or input shapes | [Build arguments](../reference/engine/build.rst) | Build and profile affected implementations, then plan |
-| Microbatch count using already saved forms | `instantiate_examples` in [planning](../reference/engine/planning.rst) | Instantiate on CPU, reuse compatible profiles, then plan and admit |
-| Split forward/backward and optimizer updates | `backward_program`, `optimizer_program` in [planning](../reference/engine/planning.rst) | Derive on CPU from a `build_step` Program, reuse profiles, then plan |
-| Checkpoint boundaries, split axes/chunk sizes or retained intermediates | `partition`, `chunking`, `graph_pair_policy` in [frontend policies](../reference/engine/frontend.rst) | Build/profile each candidate, then compare Plans |
-| Timing windows, sample caps or external-memory headroom | [Profiling options](../reference/engine/profiling.rst) | Measure with the requested settings, apply profiles, then plan |
-| Transfer backend, collective layout or communication costs | [Communication measurement](../reference/engine/profiling.rst) | Obtain compatible measurements, then plan; changed ownership can also require build |
-| Device/spill budget, microbatch traversal, save-tail choices or search effort | [Planning options](../reference/engine/planning.rst) | Replan existing compatible profiles on CPU |
-| Input values, captured learning-rate controls, logging or checkpoints | [Executor controls](../reference/engine/execution.rst) | Execute the chosen Plan |
-
-Changing a retention policy changes **what each graph saves**. Planning separately
-chooses **which graph runs** and **where saved values live**. Selecting a save
-variant does not force GPU residency.
-
-`sweep_programs` compares supplied `ProfiledProgram` objects and budgets.
-For training artifacts, `BuildCandidates` describes microbatch, chunk and
-retention choices. `PlanCandidates` supplies budgets and scheduling choices
-for `plan_training`.
-
-For multi-worker runs, declare [parallelism](../reference/engine/parallelism.rst)
-at build, and measure communication and overlap on every worker. Check
-`plan.simulation_only_reasons` before execution: estimated workspace alone
-cannot establish a safe physical layout. Worker startup also checks
-dependencies and available memory.
-
-[Artifact reuse](advanced/artifact-store.md), [pool calibration](../reference/engine/profiling.rst),
-[Plan reports](advanced/plan-report.md), [runtime diagnostics](advanced/step-diagnostics.md) and
-[failure handling](advanced/failures.md) cover inspection and troubleshooting.
