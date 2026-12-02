@@ -79,6 +79,15 @@ if (variant) {
     layouts.set(key, label + " · layout " + number);
   }
   const policy = p => p ? [p.name, ...Object.entries(p.config || {}).map(([key, v]) => key + "=" + JSON.stringify(v))].join(" · ") : "Default";
+  const hasResolutions = variants.some(c => c.settings.resolution);
+  const percentage = new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1});
+  function resolutionLabel(name) {
+    if (!hasResolutions) return "";
+    if (!name) return "Automatic";
+    const share = /^recompute_(\d+)(?:of(\d+))?(?:_[a-f\d]+)?$/.exec(name);
+    if (!share) return name;
+    return percentage.format(Number(share[1]) / Number(share[2] || 1)) + " of flexible groups";
+  }
   function axes(c) {
     const s = c.settings, b = s.build || {}, p = b.build || {};
     const counts = s.recomputation || {};
@@ -88,8 +97,9 @@ if (variant) {
       Communication: c.scenario, "Per-worker budget": budget(c),
       Layout: layouts.get(c.layout), Microbatch: b.microbatch_size?.toLocaleString(), "Stage Partitioning": policy(p.partition),
       Chunking: policy(p.chunking), "Graph-pair policy": policy(p.graph_pair_policy),
-      Recompute: retention, "Tail saves": s.search?.tail_save_counts?.join(", "),
       "Passes × breadth": s.data_ordering && s.data_ordering.depth + " × " + s.data_ordering.breadth,
+      Recompute: [resolutionLabel(s.resolution), retention].filter(Boolean).join(" · "),
+      "Tail saves": s.search?.tail_save_counts?.join(", "),
       "Optimizer order": s.optimizer_ordering,
     };
   }
@@ -115,8 +125,9 @@ if (variant) {
   if (variant.error) element("p", variant.error, root);
   if (variants.length > 1) {
     const details = element("details", null, root);
-    details.open = keepComparisonOpen ?? report.expand_comparison ?? false;
+    details.open = comparisonState.open ?? report.expand_comparison ?? false;
     element("summary", "Compare plans (" + variants.length + ")", details);
+    const search = report.expand_comparison ? element("div", null, details) : null;
     const scroll = element("div", null, details); scroll.className = "case-comparison";
     const table = element("table", null, scroll);
     const head = element("tr", null, element("thead", null, table));
@@ -132,10 +143,13 @@ if (variant) {
       || Number(a.alternative) - Number(b.alternative)
       || (a.estimated_step_seconds ?? Infinity) - (b.estimated_step_seconds ?? Infinity)
       || a.name.localeCompare(b.name));
-    ordered.forEach(c => {
+    const normalize = str => str.toLocaleLowerCase().replaceAll(",", "");
+    const searchable = ordered.map(c => {
       const row = element("tr", null, body);
       if (c === variant) row.setAttribute("aria-current", "true");
-      const time = c.estimated_step_seconds == null ? "Details" : c.estimated_step_seconds.toFixed(3) + " s";
+      const seconds = c.estimated_step_seconds;
+      let time = "Details";
+      if (seconds != null) time = seconds < 1 ? (1000 * seconds).toFixed(2) + " ms" : seconds.toFixed(3) + " s";
       const link = element("a", time, element("td", null, row));
       link.title = c.name;
       link.setAttribute("aria-label", time + " · " + c.name);
@@ -143,8 +157,29 @@ if (variant) {
       if (namedCases) element("td", baseName(c), row);
       columns.forEach(k => element("td", values.get(c)[k] ?? "—", row));
       element("td", c.error || (c.alternative ? "Alternative" : "Winner"), row);
+      const text = [c.name, c.settings.resolution || "", ...[...row.cells].map(cell => cell.textContent)].join(" ");
+      return [row, normalize(text)];
     });
-    scroll.scrollTop = comparisonScroll;
+    if (search) {
+      search.className = "case-search";
+      const label = element("label", "Filter plans", search); label.htmlFor = "case-query";
+      const input = element("input", null, search); input.type = "search"; input.id = label.htmlFor;
+      input.placeholder = "Layout, microbatch, or plan name";
+      const count = element("output", "", search); count.setAttribute("aria-live", "polite");
+      const filter = () => {
+        const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
+        let matches = 0;
+        for (const [row, text] of searchable) {
+          row.hidden = !terms.every(term => text.includes(term));
+          if (!row.hidden) matches++;
+        }
+        count.textContent = terms.length ? matches + " of " + ordered.length : "";
+      };
+      input.value = comparisonState.query;
+      input.oninput = filter;
+      filter();
+    }
+    scroll.scrollTop = comparisonState.scroll;
   }
 }
 const caseData = variant && document.getElementById("case-" + variants.indexOf(variant));
