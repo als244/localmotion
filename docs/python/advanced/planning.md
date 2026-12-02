@@ -84,6 +84,10 @@ own terms. A plan using custom rates requires selection by name at execution.
 
 ## Inspect or execute a saved plan
 
+`plan_training` validates each executable it saves. For execution on a different
+installation, you can run the same CPU check before GPU allocation.
+[Validation before execution](saved-plans.md#validation-before-execution)
+
 ```python
 from localmotion import load_plans
 

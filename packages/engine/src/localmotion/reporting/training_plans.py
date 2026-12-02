@@ -4,8 +4,9 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import BinaryIO
 
+from localmotion.artifacts.plan import Plan
 from localmotion.diagnostics.occupancy.page import html_parts, script_json
-from localmotion.reporting.occupancy import occupancy_data
+from localmotion.reporting.occupancy import occupancy_data, occupancy_views
 from localmotion.training.preparation.artifacts.inspection import summary_rows
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion.training.throughput import token_capacity
@@ -48,6 +49,30 @@ def plan_views(
                 rank=rank,
             )
             yield mode, script_json(data).encode()
+
+
+def shared_plan_views(
+    prepared: PreparedPlans, tokens: Mapping[tuple[int, str], int]
+) -> Iterator[tuple[int, str, str, bytes]]:
+    """Render common timeline data once for each shared Plan and token count."""
+    groups: dict[tuple[int, int | None], tuple[Plan, list[tuple[int, str]]]] = {}
+    for rank, plans in sorted(prepared.plans.items()):
+        for identity, plan in sorted(plans.items()):
+            key = id(plan), tokens.get((rank, identity))
+            groups.setdefault(key, (plan, []))[1].append((rank, identity))
+    for (_, count), (plan, members) in groups.items():
+        for mode, path in (("fresh", plan), ("accumulated", plan._accumulation_plan)):
+            if path is not None:
+                labels = [
+                    (rank, f"Rank {rank} · {identity} · {mode}")
+                    for rank, identity in members
+                ]
+                for (rank, identity), data in zip(
+                    members,
+                    occupancy_views(path, labels, tokens_per_step=count),
+                    strict=True,
+                ):
+                    yield rank, identity, mode, script_json(data).encode()
 
 
 def write_training_report(prepared: PreparedPlans, destination: Path) -> None:

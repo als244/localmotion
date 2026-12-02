@@ -17,8 +17,10 @@ from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
 from localmotion.planning.memory_search.algorithm import SearchOptions
 from localmotion.reporting.plan_variants import write_variant_report
 from localmotion.reporting.training_plans import write_training_data
+from localmotion.training.components import Registry
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.catalog import describe_bundle
+from localmotion.training.preparation.artifacts.receipts import validate_archive
 from localmotion.training.preparation.offline.executable import plan_case
 from localmotion.training.preparation.offline.inputs import PlanningInputs
 from localmotion.training.preparation.planning.alternatives import ScheduleAlternatives
@@ -193,7 +195,7 @@ def plan_variants(
     report_alternatives: Sequence[str],
     workers: int | None,
     search: SearchOptions | None,
-    packages: Sequence[str],
+    registry: Registry,
 ) -> Path:
     if candidates is not None and not isinstance(candidates, PlanCandidates):
         raise TypeError("plan_candidates must be PlanCandidates")
@@ -258,7 +260,7 @@ def plan_variants(
                         case,
                         workers=workers,
                         search=search,
-                        packages=packages,
+                        registry=registry,
                         alternatives=alternatives,
                     )
                 except (PlanInfeasibleError, PlanSearchExhaustedError) as exc:
@@ -283,6 +285,7 @@ def plan_variants(
                         or bool(report_alternatives)
                     ),
                 )
+                del family
         _name_results(results, explicit=options.cases is not None)
         saved = [
             r
@@ -299,6 +302,17 @@ def plan_variants(
         )
         if regular:
             saved[0].name = "default"
+        archive = root / "plans.lm"
+        if saved:
+            if regular:
+                assert saved[0].artifact is not None
+                saved[0].artifact.replace(archive)
+            else:
+                for index, result in enumerate(saved):
+                    assert result.artifact is not None
+                    result.artifact.replace(members / f"{index}.lm")
+                write_variants(archive, "plans", root, [r.row() for r in saved])
+            validate_archive(archive, registry)
         if report is not None:
             report.parent.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(dir=report.parent) as report_tmp:
@@ -324,14 +338,5 @@ def plan_variants(
                 + "; ".join(r.error or r.name for r in results),
                 kind="training_variants",
             )
-        archive = root / "plans.lm"
-        if regular:
-            assert saved[0].artifact is not None
-            saved[0].artifact.replace(archive)
-        else:
-            for index, result in enumerate(saved):
-                assert result.artifact is not None
-                result.artifact.replace(members / f"{index}.lm")
-            write_variants(archive, "plans", root, [r.row() for r in saved])
         archive.replace(destination)
     return destination

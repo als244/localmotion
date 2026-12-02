@@ -200,6 +200,7 @@ def visit_tensors(
     skip_shared: bool = False,
     names: Collection[str] | None = None,
     gradients: bool = False,
+    local_copies: Mapping[str, str] | None = None,
 ) -> None:
     if chunk_bytes <= 0:
         raise ValueError("chunk_bytes must be positive")
@@ -208,6 +209,9 @@ def visit_tensors(
     if initialize and gradients:
         raise ValueError("gradients are produced by a backward, never initialized")
     named = {name: object_id for name, object_id, _ in tensor_entries(state)}
+    copies = (local_copies or {}) if initialize and not restore else {}
+    sources = set(copies.values())
+    filled: dict[str, OwnedTensor] = {}
     for tensor in owned_tensors(state, skip_shared=skip_shared, gradients=gradients):
         if names is not None and tensor.chunk(0, prefix).name not in names:
             continue
@@ -223,11 +227,23 @@ def visit_tensors(
                 write=True,
             ):
                 padding.zero_()
+        initializer = tensor.initializer
+        name = tensor.name if tensor.canonical else prefix + tensor.name
+        source = filled.get(copies.get(name, ""))
+        width = chunk_bytes
+        if source is not None and _covers_initial_value(source, tensor):
+            # Disk-backed spill stages both the source and destination. Their
+            # combined size must fit the loader's original chunk allowance.
+            elements = chunk_bytes // (tensor.dtype.itemsize + source.dtype.itemsize)
+            if state.spill.addressable or elements:
+                initializer = {"kind": "parameter", "name": source.name}
+                if not state.spill.addressable:
+                    width = elements * tensor.dtype.itemsize
         for start, destination in state.spill.chunks(
             tensor.alias,
             dtype=tensor.dtype,
             length=tensor.length,
-            chunk_bytes=chunk_bytes,
+            chunk_bytes=width,
             read=not initialize,
             write=initialize,
         ):
@@ -238,16 +254,31 @@ def visit_tensors(
             if (
                 initialize
                 and not restoring
-                and tensor.initializer
-                and tensor.initializer["kind"] != "external"
+                and initializer
+                and initializer["kind"] != "external"
             ):
                 fill_default(
                     state,
                     tensor.object_id,
                     destination,
                     start,
-                    tensor.initializer,
+                    initializer,
                     named,
                 )
             else:
                 callback(request, destination)
+        if name in sources:
+            filled[name] = tensor
+
+
+def _covers_initial_value(source: OwnedTensor, target: OwnedTensor) -> bool:
+    """A local copy can supply every element the external loader would fill."""
+    return (
+        (target.initializer is None or target.initializer["kind"] == "external")
+        and source.offset <= target.offset
+        and target.offset + target.length <= source.offset + source.length
+        and source.geometry["shape"] == target.geometry["shape"]
+        and source.geometry["stride"] == target.geometry["stride"]
+        and source.geometry.get("storage_offset", 0)
+        == target.geometry.get("storage_offset", 0)
+    )

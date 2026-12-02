@@ -136,27 +136,31 @@ def configured(
     )
     admissions = []
 
-    def recheck(registry):
-        admissions.append(registry)
+    def admit(bundle, checksum, setup):
+        admissions.append(checksum)
         return family
 
-    bundle = SimpleNamespace(config=config, recheck=recheck)
+    bundle = SimpleNamespace(config=config)
+    monkeypatch.setattr(module, "admit_saved_bundle", admit)
     monkeypatch.setattr(module.TrainingBundle, "load", lambda _: bundle)
     # These are CPU sentinel worker Plans, without real simulation/layout evidence.
     # Report attribution is tested separately against actual saved Plan artifacts.
     monkeypatch.setattr(
         training_plans,
-        "occupancy_data",
-        lambda plan, *, description, tokens_per_step=None, rank=None: {
-            "plan": description,
-            "view": "simulated",
-            "clock": "CPU service fixture",
-            "end_seconds": 1,
-            "pools": [],
-            "compute": [],
-            "fetch": [],
-            "evict": [],
-        },
+        "occupancy_views",
+        lambda plan, labels, *, tokens_per_step: (
+            {
+                "plan": description,
+                "view": "simulated",
+                "clock": "CPU service fixture",
+                "end_seconds": 1,
+                "pools": [],
+                "compute": [],
+                "fetch": [],
+                "evict": [],
+            }
+            for _, description in labels
+        ),
     )
 
     def prepare(root, *, packages, config, environment, launch, host_limit_bytes):

@@ -387,3 +387,61 @@ def test_replicated_weights_hide_optimizer_padding_and_seed_local_masters(rank):
         sum(size for request, size in exported if request.name == "layer.weight") == 15
     )
     assert all(request.offset + size <= 15 for request, size in exported)
+
+
+@pytest.mark.parametrize("rank", range(4))
+def test_external_masters_use_only_declared_matching_owned_values(rank):
+    program = fixture()
+    rows = [
+        {**row, "initialization": {"kind": "external"}}
+        if row["object_id"] == "master"
+        else row
+        for row in program.bindings["optimizer_bindings"]
+    ]
+    program = replace(
+        program, bindings={**program.bindings, "optimizer_bindings": rows}
+    )
+    state, values = host_storage(program, rank)
+    copies = {"master.layer.weight": "layer.weight"}
+    calls = set()
+
+    def fill(request, chunk):
+        calls.add(request.name)
+        # The model can own a more precise master unless it opts into the copy.
+        if request.name == "master.layer.weight":
+            chunk.fill_(7.003)
+        else:
+            chunk.copy_(
+                torch.arange(request.offset, request.offset + chunk.numel()) + 0.02
+            )
+
+    visit_tensors(state, fill, 12, initialize=True)
+    assert "master.layer.weight" in calls
+    calls.clear()
+    visit_tensors(state, fill, 12, initialize=True, local_copies=copies)
+    assert "master.layer.weight" not in calls
+    torch.testing.assert_close(
+        values["master"], values["weight"].float(), rtol=0, atol=0
+    )
+
+    calls.clear()
+    visit_tensors(
+        state, fill, 12, initialize=True, restore=set(copies), local_copies=copies
+    )
+    assert "master.layer.weight" in calls
+    owned = state.regions["master"].length
+    assert (values["master"][:owned] == 7.003).all()
+
+    calls.clear()
+    visit_tensors(
+        state, fill, 12, initialize=True, restore={"layer.weight"}, local_copies=copies
+    )
+    assert "master.layer.weight" in calls
+
+    # Move the master to the other shard's coordinates. Equal shapes alone
+    # do not allow reading elements absent from this worker's compute weight.
+    peer, _ = host_storage(program, rank ^ 1)
+    state.regions["master"] = peer.regions["master"]
+    calls.clear()
+    visit_tensors(state, fill, 12, initialize=True, local_copies=copies)
+    assert "master.layer.weight" in calls

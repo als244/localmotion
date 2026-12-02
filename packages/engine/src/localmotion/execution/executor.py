@@ -185,6 +185,7 @@ class Executor:
         chunk_bytes: int = 64 << 20,
         restore: bool | Collection[str] = False,
         replicated_copies: Mapping[str, tuple[str, GroupRef]] | None = None,
+        local_copies: Mapping[str, str] | None = None,
     ) -> None:
         """Fill the persistent state, which every run needs first.
 
@@ -215,6 +216,11 @@ class Executor:
             the shards of the source the group's members own, in the group's
             order. ``fill_tensor`` may leave such a destination unfilled.
             Every worker passes it, even one with an empty mapping.
+        local_copies : mapping of str to str, optional
+            External tensors whose initial values are a local dtype conversion
+            of a previously filled source tensor, by name. If the source does
+            not cover this worker's destination, the loader supplies its values.
+            Restoring a tensor always takes its values from the restore callback.
 
         Raises
         ------
@@ -250,6 +256,7 @@ class Executor:
                 chunk_bytes,
                 initialize=True,
                 restore=selected,
+                local_copies=local_copies,
             )
             path.controls.initialize(
                 fill_tensor, chunk_bytes=chunk_bytes, restore=selected
@@ -263,6 +270,7 @@ class Executor:
                     restore=selected,
                     skip_shared=True,
                     prefix=f"plans.{name}.",
+                    local_copies=local_copies,
                 )
                 extra.controls.initialize(
                     fill_tensor,

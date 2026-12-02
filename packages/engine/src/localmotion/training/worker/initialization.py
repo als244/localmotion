@@ -234,7 +234,11 @@ def initialize(
         budget.reserve(description.peak_bytes, timeout=0),
         open_initialization(prepared, runtime) as fill,
     ):
-        executor.initialize(fill, chunk_bytes=description.chunk_bytes)
+        executor.initialize(
+            fill,
+            chunk_bytes=description.chunk_bytes,
+            local_copies=description.local_copies,
+        )
 
 
 def check_disk(

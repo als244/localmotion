@@ -337,7 +337,7 @@ def test_runtime_owns_one_executor_and_releases_it_after_failure(
             if failure == "open":
                 raise OSError("open failed")
 
-        def initialize(self, fill, *, chunk_bytes):
+        def initialize(self, fill, *, chunk_bytes, local_copies=None):
             events.append("initialize")
             if failure == "initialize":
                 raise OSError("initialize failed")

@@ -1,6 +1,6 @@
 """Use the detailed occupancy renderer with the public, saved Plan artifacts."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from localmotion.artifacts._values import plain
@@ -34,6 +34,24 @@ def occupancy_data(
     the Plan schedules for a predicted view, what the request supplied for a
     traced one.
     """
+    return next(
+        occupancy_views(
+            plan,
+            [(rank, description)],
+            diagnostics=diagnostics,
+            tokens_per_step=tokens_per_step,
+        )
+    )
+
+
+def occupancy_views(
+    plan: Plan,
+    labels: Iterable[tuple[int | None, str]],
+    *,
+    diagnostics: Mapping[str, Any] | None = None,
+    tokens_per_step: int | None = None,
+) -> Iterator[dict[str, Any]]:
+    """Attribute one timeline, then apply each rank's collective and link data."""
     communication = plan.communication_info
     rates = {}
     for direction in ("fetch", "evict"):
@@ -64,9 +82,9 @@ def occupancy_data(
     result = attribute(selection, program, diagnostics=diagnostics)
     collective_tasks = plan.program.bindings.get("collective_tasks", {})
     allocation = plan.summary
-    data = page_data(
+    common = page_data(
         result,
-        plan=description or plan.program.name or "Plan",
+        plan=plan.program.name or "Plan",
         tokens_per_step=tokens_per_step,
         gpu_count=allocation["logical_ranks"],
         task_names=plan.program.bindings.get("task_names", {}),
@@ -78,7 +96,7 @@ def occupancy_data(
             if (record := collective_tasks.get(task.profile_id)) is not None
         },
     )
-    data["alternatives"] = alternatives_data(
+    common["alternatives"] = alternatives_data(
         program,
         [
             {"group_id": choice.group_id, "option_id": choice.option_id}
@@ -89,21 +107,26 @@ def occupancy_data(
         covers=task_parts(plan.program),
         measured_ns=_measured(diagnostics),
     )
-    data["configuration"] = execution_configuration(plan)
-    if diagnostics is None:
-        collectives = {
-            alias: [
-                (request.operation, request.tensor_bytes, len(request.ranks))
-                for request in requests
-                if rank is None or rank in request.ranks
-            ]
-            for alias, requests in transfer_collectives(plan.program.bindings).items()
-        }
-        data["transfer_phases"] = predicted_phases(program, selection, collectives)
-    data["allocation"] = allocation
-    data["bandwidth"] = bandwidth_details(communication, rank)
-    data["simulation_only_reasons"] = plan.simulation_only_reasons
-    return data
+    common["configuration"] = execution_configuration(plan)
+    transfers = (
+        transfer_collectives(plan.program.bindings) if diagnostics is None else {}
+    )
+    for rank, description in labels:
+        data = {**common, "plan": description or common["plan"]}
+        if diagnostics is None:
+            collectives = {
+                alias: [
+                    (request.operation, request.tensor_bytes, len(request.ranks))
+                    for request in requests
+                    if rank is None or rank in request.ranks
+                ]
+                for alias, requests in transfers.items()
+            }
+            data["transfer_phases"] = predicted_phases(program, selection, collectives)
+        data["allocation"] = allocation
+        data["bandwidth"] = bandwidth_details(communication, rank)
+        data["simulation_only_reasons"] = plan.simulation_only_reasons
+        yield data
 
 
 def execution_configuration(plan: Plan) -> dict[str, Any]:

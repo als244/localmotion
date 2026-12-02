@@ -2,10 +2,11 @@
 
 import hashlib
 import io
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import replace
 
-from localmotion.reporting.training_plans import plan_views, scheduled_tokens
+from localmotion.reporting.training_plans import scheduled_tokens, shared_plan_views
 from localmotion.training.preparation.artifacts.inspection import summary_rows
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion_client._records import Value, mapping
@@ -38,28 +39,31 @@ def publish_summary(
 def _inspection_rows(
     artifacts: ArtifactStore, prepared: PreparedPlans
 ) -> Iterable[PlanSummaryRow]:
-    tokens = scheduled_tokens(prepared)
+    views: dict[tuple[int, str], list[Value]] = defaultdict(list)
+    for rank, identity, mode, payload in shared_plan_views(
+        prepared, scheduled_tokens(prepared)
+    ):
+        if len(payload) > 16 << 20:
+            raise ValueError("one Plan inspection view exceeds 16 MiB")
+        checksum = hashlib.sha256(payload).hexdigest()
+        reference = ArtifactRef(
+            "plan-view." + checksum, checksum, len(payload), "application/json"
+        )
+
+        def open_payload(_: ArtifactRef, data: bytes = payload) -> io.BytesIO:
+            return io.BytesIO(data)
+
+        artifacts.put(reference, open_payload)
+        views[rank, identity].append(
+            mapping({"mode": mode, "data": reference.to_dict()}, "Plan view")
+        )
     for row in summary_rows(prepared):
         if row.kind == "worker_plan":
-            rank, identity = row.values["rank"], row.values["id"]
-            assert isinstance(rank, int) and isinstance(identity, str)
-            views: list[Value] = []
-            for mode, payload in plan_views(prepared, rank, identity, tokens):
-                if len(payload) > 16 << 20:
-                    raise ValueError("one Plan inspection view exceeds 16 MiB")
-                checksum = hashlib.sha256(payload).hexdigest()
-                reference = ArtifactRef(
-                    "plan-view." + checksum, checksum, len(payload), "application/json"
-                )
-
-                def open_payload(_: ArtifactRef, data: bytes = payload) -> io.BytesIO:
-                    return io.BytesIO(data)
-
-                artifacts.put(reference, open_payload)
-                views.append(
-                    mapping({"mode": mode, "data": reference.to_dict()}, "Plan view")
-                )
-            row = replace(row, values={**row.values, "views": tuple(views)})
+            row_rank, row_id = row.values["rank"], row.values["id"]
+            assert isinstance(row_rank, int) and isinstance(row_id, str)
+            row = replace(
+                row, values={**row.values, "views": tuple(views[row_rank, row_id])}
+            )
         yield row
 
 

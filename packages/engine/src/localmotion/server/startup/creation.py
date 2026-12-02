@@ -43,6 +43,7 @@ from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.measurement_export import (
     export_measurements,
 )
+from localmotion.training.preparation.artifacts.receipts import admit_saved_bundle
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.offline.plans import (
@@ -258,7 +259,12 @@ class LocalCreation:
                     rebound = True
             self._active()
             with phase("Validate Plan sources, layouts and memory"):
-                family = bundle.recheck(registry)
+                plan_setup = (
+                    setup
+                    if setup.config == bundle.config
+                    else resolve_plan_setup(registry, bundle.config)
+                )
+                family = admit_saved_bundle(bundle, plans.sha256, plan_setup)
                 if creation.plans is not None:
                     # Prepared here, selection already held the set to this.
                     require_host_memory(

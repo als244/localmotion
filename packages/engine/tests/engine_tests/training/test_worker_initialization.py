@@ -178,7 +178,7 @@ class OwnedChunks:
         self.values = torch.empty(12)
         self.transform = transform
 
-    def initialize(self, fill, *, chunk_bytes):
+    def initialize(self, fill, *, chunk_bytes, local_copies=None):
         self.chunk_bytes = chunk_bytes
         for offset, end in ((4, 8), (8, 12), (0, 4)):
             fill(

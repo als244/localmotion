@@ -51,6 +51,29 @@ it. Its 16 GiB metadata limit counts what those schedules would occupy if
 every reference were written out as JSON. The reader computes that size from
 the table entries and keeps the schedules shared in memory.
 
+## Validation before execution
+
+CPU planning verifies the saved schedules and their memory placement. A fresh
+service can reuse that result when it reads the same bytes with the same
+installed validators and workload contracts. It still checks the live allocation,
+including host memory for tracing and spill.
+
+When planning and execution share a home directory and installation, this works
+automatically. If you copy a plan to another cluster, you can validate it once
+on its head node while waiting for GPUs. This also works with older plans.
+
+```python
+from localmotion import validate_plans
+
+validate_plans("plans.lm")
+```
+
+The planner and service use the current user's
+`~/.cache/localmotion/validated-plans` directory. Set
+`LOCALMOTION_PLAN_VALIDATION_CACHE` in both processes to use another private
+directory. A cache miss triggers a full check on first use. Compatible plans
+can still run after an installation changes.
+
 ## Start on one GPU
 
 On the target server, select a visible GPU and start the same `serve.py` used in

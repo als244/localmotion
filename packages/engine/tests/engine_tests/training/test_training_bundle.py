@@ -16,6 +16,7 @@ from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
 from localmotion import MemoryBudgets, plan_program
 from localmotion.artifacts._values import plain
+from localmotion.artifacts.collection import write_variants
 from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
 from localmotion.planning.shared import SharedMemory
 from localmotion.serialization import tables
@@ -524,3 +525,100 @@ else:
         timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_planner_validation_reused_only_for_matching_archive_and_installation(
+    saved_family, tmp_path, monkeypatch
+):
+    from localmotion.training.preparation.artifacts import receipts
+
+    root = tmp_path / "receipts"
+    monkeypatch.setenv("LOCALMOTION_PLAN_VALIDATION_CACHE", str(root))
+    bundle, checked = saved_family
+    path = tmp_path / "plans.lm"
+    bundle.save(path)
+    monkeypatch.setattr(receipts, "load_registry", lambda packages: installed())
+    receipts.validate_plans(path)
+    strict_checks = len(checked)
+    assert strict_checks > 0
+    checksum = hashlib.sha256(path.read_bytes()).hexdigest()
+    loaded = TrainingBundle.load(path)
+    rebound = replace(
+        loaded.config,
+        execution=replace(
+            loaded.config.execution,
+            nsys={"start_step": 1, "steps": 2, "gpu_metrics": False},
+        ),
+    )
+    for config in (bundle.config, rebound):
+        family = receipts.admit_saved_bundle(
+            loaded.with_initialization(config),
+            checksum,
+            setup.resolve_plan_setup(installed(), config),
+        )
+        assert set(family.plans) == set(loaded.plans)
+        assert len(checked) == strict_checks
+    # Another archive or validator must earn its own receipt.
+    other = tmp_path / "other.lm"
+    loaded.with_initialization(rebound).save(other)
+    receipts.validate_plans(other)
+    assert len(checked) == 2 * strict_checks
+    monkeypatch.setattr(receipts, "_native_identity", lambda: "a" * 64)
+    receipts.validate_plans(path)
+    assert len(checked) == 3 * strict_checks
+    # An explicit recheck remains a full independent verification.
+    loaded.recheck(installed())
+    assert len(checked) == 4 * strict_checks
+
+
+def test_failed_validation_writes_no_receipt_and_read_only_cache_is_optional(
+    saved_family, tmp_path, monkeypatch
+):
+    from localmotion.training.preparation.artifacts import receipts
+
+    root = tmp_path / "receipts"
+    monkeypatch.setenv("LOCALMOTION_PLAN_VALIDATION_CACHE", str(root))
+    bundle, checked = saved_family
+    path = tmp_path / "plans.lm"
+    metadata = plain(bundle.metadata)
+    metadata["candidates"].pop()
+    replace(bundle, metadata=metadata).save(path)
+    monkeypatch.setattr(receipts, "load_registry", lambda packages: installed())
+    with pytest.raises(ValueError):
+        receipts.validate_plans(path)
+    assert not list(root.iterdir())
+    # A cache path on a read-only deployment can be unavailable.
+    monkeypatch.setenv("LOCALMOTION_PLAN_VALIDATION_CACHE", str(path))
+    bundle.save(path)
+    receipts.validate_plans(path)
+    assert checked
+
+
+def test_validate_plans_checks_every_named_executable(
+    saved_family, tmp_path, monkeypatch
+):
+    from localmotion import validate_plans
+    from localmotion.training.preparation.artifacts import receipts
+
+    monkeypatch.setenv("LOCALMOTION_PLAN_VALIDATION_CACHE", str(tmp_path / "checks"))
+    monkeypatch.setattr(receipts, "load_registry", lambda packages: installed())
+    bundle, checked = saved_family
+    members = tmp_path / "variants"
+    members.mkdir()
+    bundle.save(members / "0.lm")
+    (members / "1.lm").write_bytes((members / "0.lm").read_bytes())
+    variants = [{"name": "winner"}, {"name": "same-schedule"}]
+    archive = tmp_path / "plans.lm"
+    write_variants(archive, "plans", tmp_path, variants)
+    validate_plans(archive)
+    assert checked
+    assert len(list((tmp_path / "checks").iterdir())) == 1
+
+    metadata = plain(bundle.metadata)
+    metadata["candidates"].pop()
+    replace(bundle, metadata=metadata).save(members / "1.lm")
+    invalid = tmp_path / "invalid.lm"
+    write_variants(invalid, "plans", tmp_path, variants)
+    with pytest.raises(ValueError, match="every requested"):
+        validate_plans(invalid)
+    assert len(list((tmp_path / "checks").iterdir())) == 1

@@ -2,14 +2,17 @@
 
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from engine_tests.offline._example import communication, options, profiled
-from localmotion import MemoryBudgets, plan_program
+from localmotion import MemoryBudgets, Parallelism, plan_program
 from localmotion.communication.info import CommunicationInfo
+from localmotion.reporting import occupancy
 from localmotion.reporting.bandwidth import bandwidth_details
 from localmotion.reporting.runtime import runtime_html
+from localmotion.reporting.training_plans import plan_views, shared_plan_views
 
 
 def evidence(plan):
@@ -224,3 +227,60 @@ def test_every_view_carries_its_plans_alternatives_and_the_trace_its_times():
     assert sum(
         option["chosen"] for form in predicted["forms"] for option in form["options"]
     ) == len(chosen)
+
+
+def test_shared_plan_views_preserve_rank_measurements_and_token_counts(monkeypatch):
+    topology = {"host": (0, 1, 2)}
+    sample = {
+        "operation": "all_gather",
+        "ranks": [0, 1],
+        "tensor_bytes": 256,
+        "dtype": "float32",
+        "duration_seconds": 4e-6,
+        "setup": {"device": "gpu"},
+        "topology": topology,
+    }
+    measured = profiled()
+    program = replace(
+        measured.program,
+        parallelism=Parallelism(num_replicas=3),
+        bindings={**measured.program.bindings, "kind": "forward", "weight_shards": {}},
+    )
+    plan = plan_program(
+        replace(measured, program=program),
+        memory_budgets=MemoryBudgets(100, 64),
+        communication_info=replace(
+            communication(), topology=topology, measurements=(sample,)
+        ),
+        search_options=options(),
+    )
+    members = (0, 1, 2)
+    prepared = SimpleNamespace(plans={rank: {"step": plan} for rank in members})
+    counts = {(0, "step"): 128, (1, "step"): 256, (2, "step"): 128}
+    expected = {
+        (rank, "step", mode): payload
+        for rank in members
+        for mode, payload in plan_views(prepared, rank, "step", counts)
+    }
+    attributed = []
+    original = occupancy.attribute
+
+    def attribute(*args, **kwargs):
+        attributed.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(occupancy, "attribute", attribute)
+    actual = {
+        (rank, identity, mode): payload
+        for rank, identity, mode, payload in shared_plan_views(prepared, counts)
+    }
+    assert actual == expected
+    assert len(attributed) == 2 * len({mode for _, _, mode in expected})
+    rows = [json.loads(actual[rank, "step", "fresh"]) for rank in members]
+    assert (
+        rows[0]["bandwidth"]["collectives"] and not rows[2]["bandwidth"]["collectives"]
+    )
+    assert (
+        rows[1]["summary"]["tokens_per_second"]
+        == 2 * rows[0]["summary"]["tokens_per_second"]
+    )

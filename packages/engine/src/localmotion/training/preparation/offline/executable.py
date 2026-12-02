@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from localmotion.planning.memory_search.algorithm import SearchOptions
-from localmotion.training.components import load_registry
+from localmotion.training.components import Registry, load_registry
 from localmotion.training.preparation.artifacts.cost_evidence import transfer_scenario
 from localmotion.training.preparation.capture.failures import prune_failed_templates
 from localmotion.training.preparation.capture.templates import capture_inventory
@@ -42,7 +42,8 @@ def plan_training(
     Uses the original measured Programs and communication costs. The installed
     component packages must reproduce the recorded settings and capture layouts.
     Compatible source revisions can plan from the same measurements. A subsequent
-    training service checks the bundle again before starting its workers.
+    training service checks the installed contracts and the available allocation.
+    Services can reuse schedule validation from planning on the same deployment.
 
     Parameters
     ----------
@@ -92,7 +93,7 @@ def plan_training(
         report_alternatives=report_alternatives,
         workers=workers,
         search=search,
-        packages=packages,
+        registry=load_registry(packages),
     )
 
 
@@ -102,7 +103,7 @@ def plan_case(
     *,
     workers: int | None,
     search: SearchOptions | None,
-    packages: Sequence[str],
+    registry: Registry,
     alternatives: ScheduleAlternatives | None = None,
 ) -> PreparedPlans:
     config = inputs.config
@@ -143,7 +144,7 @@ def plan_case(
             )
 
         config = map_phase_settings(config, options)
-    setup = resolve_plan_setup(load_registry(packages), config)
+    setup = resolve_plan_setup(registry, config)
     original = capture_inventory(prepare_layouts(setup))
     inventory, rejected = prune_failed_templates(original, inputs.failures)
     communication = inputs.communication

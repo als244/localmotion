@@ -45,6 +45,8 @@ executable bundle and its offline report.
 
 .. autofunction:: localmotion.plan_training
 
+.. autofunction:: localmotion.validate_plans
+
 .. autofunction:: localmotion.load_plans
 
 .. autoclass:: localmotion.SavedPlan

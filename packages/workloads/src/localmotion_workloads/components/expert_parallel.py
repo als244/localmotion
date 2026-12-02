@@ -230,4 +230,10 @@ def initialization(config, architecture, family, context):
                 router_dtype=torch.float32 if family == "olmoe" else torch.bfloat16,
             )
 
-    return replace(description, open=open_experts)
+    # This loader rounds both draws to the packed weight's BF16 values.
+    # Other component encodings and checkpoint loaders own their own precision.
+    copies = {
+        f"master.{layout.parameter}": f"{layout.parameter}._data"
+        for layout in component_layouts(architecture, family, config.grad_dtype)
+    }
+    return replace(description, open=open_experts, local_copies=copies)

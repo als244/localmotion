@@ -1,14 +1,15 @@
 """Installed CPU initialization descriptions and bounded worker loader ownership."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol
 
 from localmotion.parallelism import Parallelism
 from localmotion_client import Model, Weights
-from localmotion_client._records import integer, names
+from localmotion_client._records import integer, names, text
 from localmotion_client.protocol.requests import identifier
 
 if TYPE_CHECKING:
@@ -76,12 +77,17 @@ class ModelInitialization:
     so later frozen-base restores may reuse those files.
     Installed components own initialization semantics; generic routing never
     guesses distributions, parameter names, missing buffers or weight formats.
+
+    ``local_copies`` maps a destination tensor to an earlier tensor whose stored
+    values, cast to the destination dtype, exactly match this initializer. Workers
+    use the loader for any shard the source does not cover.
     """
 
     peak_bytes: int
     chunk_bytes: int
     open: Callable[[InitializationRuntime], AbstractContextManager[TensorInitializer]]
     disk_bytes: int = 0
+    local_copies: Mapping[str, str] = field(default_factory=dict, hash=False)
 
     def __post_init__(self) -> None:
         integer(self.peak_bytes, "initialization peak bytes", minimum=1)
@@ -91,3 +97,12 @@ class ModelInitialization:
             raise ValueError("initialization peak must include its maximum chunk")
         if not callable(self.open):
             raise TypeError("initialization open must be an installed loader factory")
+        if not isinstance(self.local_copies, Mapping):
+            raise TypeError("local_copies must map destination names to source names")
+        copies = {
+            text(target, "initialization destination"): text(
+                source, "initialization source"
+            )
+            for target, source in self.local_copies.items()
+        }
+        object.__setattr__(self, "local_copies", MappingProxyType(copies))

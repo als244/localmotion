@@ -5,6 +5,7 @@ from contextlib import nullcontext
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 
+from localmotion.diagnostics.progress import event
 from localmotion.runtime.plan.tracing import TraceCapacities
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.requests import ArtifactRef
@@ -53,6 +54,7 @@ class WorkerExecution:
         self._randomness = randomness
         self._traces, self._diagnostics = traces, diagnostics
         self._capture = capture
+        self._first_step = True
 
     def prepare(self, call: BoundWorkerCall) -> BoundWorkerCall:
         if self._capture is not None and call.command.history_id is None:
@@ -169,6 +171,10 @@ class WorkerExecution:
         try:
             started = monotonic()
             with call.input_loader(self._budget) or nullcontext(None) as loader:
+                if self._first_step and call.command.request.operation == "step":
+                    rank = call.command.scope.rank
+                    event(f"Start first training step on logical rank {rank}")
+                    self._first_step = False
                 invocation = self._executor.run(
                     plan=None if call.plan == self._bindings.primary else call.plan,
                     input_loader=loader,

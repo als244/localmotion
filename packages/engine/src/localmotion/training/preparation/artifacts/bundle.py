@@ -32,7 +32,7 @@ _PLAN_METADATA_LIMIT = 16 << 30
 
 @dataclass(frozen=True)
 class TrainingBundle(Artifact):
-    """An inspectable archive; ``recheck`` is required before worker creation.
+    """An inspectable archive of executable plans and their admission evidence.
 
     Raw loading verifies the archive and decodes CPU artifacts. Rechecking also
     requires the declared component sources and their runtime contracts. Neither path
@@ -102,9 +102,8 @@ class TrainingBundle(Artifact):
     def with_initialization(self, config: ResolvedTraining) -> TrainingBundle:
         """Retain executable Plans while selecting fresh weights or a checkpoint.
 
-        The returned bundle requires the same strict ``recheck`` before use.
-        Initialization does not change captures or admission; all other settings
-        stay exact, apart from nonexecuting default/override provenance.
+        Execution validates the saved computation independently of initialization.
+        Weight provenance, capture and default/override provenance can change.
         """
         if without_initialization(config) != without_initialization(self.config):
             raise ValueError(

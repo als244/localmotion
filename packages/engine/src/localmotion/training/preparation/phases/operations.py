@@ -19,6 +19,7 @@ from localmotion.diagnostics.progress import event, logged_phase, phase
 from localmotion.orchestration.launch.workers import Workers, workers
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.measurement_reuse import REUSE_NAME
+from localmotion.training.preparation.artifacts.receipts import validate_archive
 from localmotion.training.preparation.capture.allocation_coverage import (
     allocation_coverage,
 )
@@ -445,7 +446,7 @@ def plan(directory: str | Path) -> None:
     from localmotion.training.preparation.planning.family import plan_family
     from localmotion.training.preparation.planning.parallel import parallel_search
 
-    root, _, original = load_job(directory)
+    root, registry, original = load_job(directory)
     inventory, rejected = admitted_inventory(root, original)
     with phase("Load measured programs and communication"):
         measured = {
@@ -475,3 +476,6 @@ def plan(directory: str | Path) -> None:
         event(
             f"Archive size: {(root / BUNDLE_NAME).stat().st_size / (1 << 20):,.2f} MiB"
         )
+    del bundle, family, measured, searched
+    with phase("Validate saved schedules"):
+        validate_archive(root / BUNDLE_NAME, registry)

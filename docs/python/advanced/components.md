@@ -317,6 +317,13 @@ host staging before launching workers. Inspection and preparation may omit initi
 weights; fresh creation requires explicit weights and a bounded installed loader,
 or a compatible checkpoint restore.
 
+A loader can declare `local_copies` when it guarantees that two initial tensors
+have identical values after a dtype cast. For example, the Qwen expert-parallel
+random initializer sets its FP32 master to the values of its packed BF16 weight.
+The worker copies from an initialized local shard that covers the requested
+elements. Other shards use the loader. A checkpoint restore reads its saved
+master at the original precision.
+
 An exported weights generation omits nonpersistent model buffers, such as derived
 position tables. Models that need these values declare
 `temporary_initialization(config, InitializationContext)`, returning the same

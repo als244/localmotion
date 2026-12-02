@@ -67,7 +67,7 @@ def test_output_failure_classification_requires_both_terminal_boundaries(failure
         assert events == ["execute", "sync", "copy", "released", "sync"]
 
 
-def test_input_lease_is_released_before_the_same_budget_is_used_for_output():
+def test_input_lease_is_released_before_the_same_budget_is_used_for_output(monkeypatch):
     budget = BufferBudget(64, max_requests=1)
     events = []
 
@@ -103,5 +103,11 @@ def test_input_lease_is_released_before_the_same_budget_is_used_for_output():
         budget,
         collect,
     )
+    step_starts = []
+    monkeypatch.setattr(
+        "localmotion.training.worker.execution.event", step_starts.append
+    )
     assert worker(call).result is None
     assert events == ["input", "input_closed", "output"] and budget.used == (0, 0)
+    assert worker(call).result is None
+    assert step_starts == [f"Start first training step on logical rank {SCOPE.rank}"]

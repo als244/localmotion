@@ -16,6 +16,7 @@ _PUBLIC = {
     "build_training": "training.preparation.prebuilt",
     "prebuild_training": "training.preparation.prebuilt",
     "plan_training": "training.preparation.offline.executable",
+    "validate_plans": "training.preparation.artifacts.receipts",
     "load_plans": "training.preparation.artifacts.catalog",
     "SavedPlan": "training.preparation.artifacts.catalog",
     "Program": "artifacts",
