@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from examples.training.text_data import ConversationBatches
+from examples.data.text import ConversationBatches
 
 
 def corpus(path, rows):

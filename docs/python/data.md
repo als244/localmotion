@@ -66,7 +66,7 @@ Use `long_document_policy` for documents exceeding the workload’s `max_sequenc
 
 Truncating or dropping documents requires end-of-document tokens. When a fixed window bridges a discarded span, its loss mask excludes the artificial next-token transition at that join.
 
-`TokenBatches` reads fixed contiguous windows when an application wants a fixed sequence count per update. `ConversationBatches` groups whole supervised conversations by token and sequence limits. LocalMotion handles physical microbatch packing for all three. [Example loaders](../../examples/training/text_data.py) · [Text helper reference](../reference/client/data.rst)
+`TokenBatches` reads fixed contiguous windows when an application wants a fixed sequence count per update. `ConversationBatches` groups whole supervised conversations by token and sequence limits. LocalMotion handles physical microbatch packing for all three. [Example loaders](../../examples/data/text.py) · [Text helper reference](../reference/client/data.rst)
 
 ## From a global batch to each worker
 

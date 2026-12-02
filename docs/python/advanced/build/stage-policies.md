@@ -40,10 +40,10 @@ backward skip one forward attention call per recomputed block and microbatch.
 All three policies still run the attention backward kernel. Weights, stage
 inputs and temporary kernel workspace are accounted for separately.
 
-Run `python examples/qwen_build_policies.py retention` on a GPU to build all
+Run `python examples/advanced/qwen_build_policies.py retention` on a GPU to build all
 three candidates into `retention/build.lm`. The helper selects the registered
 `localmotion/text_retention@1` policy.
-[Runnable Qwen example](../../../../examples/qwen_build_policies.py)
+[Runnable Qwen example](../../../../examples/advanced/qwen_build_policies.py)
 
 ## How the default works
 

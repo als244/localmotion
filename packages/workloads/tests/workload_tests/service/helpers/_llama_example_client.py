@@ -1,12 +1,10 @@
-"""Exercise the actual Llama CLI and resume with a NumPy-only demo client."""
+"""Verify Llama training and checkpoint continuation with a lightweight client."""
 
 import importlib.abc
 import json
-import os
 import socket
 import sys
 import tarfile
-from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -33,22 +31,16 @@ application = next(
     parent for parent in (here, *here.parents) if (parent / "examples").is_dir()
 )
 sys.path.insert(0, str(application))
-from examples.train_llama3 import main  # noqa: E402
-from localmotion_client import SSH, ServiceClient  # noqa: E402
-from localmotion_client.protocol.requests import ArtifactRef  # noqa: E402
+sys.path.insert(0, str(here))
+from _example_resume import run_continuation  # noqa: E402
+
+from examples.advanced.checkpoint_resume import llama_workload  # noqa: E402
+from examples.data.text import TokenBatches  # noqa: E402
+from localmotion_client import SSH, BuildCandidates, Memory, ServiceClient  # noqa: E402
+from localmotion_client.preparation import PlanningOptions  # noqa: E402
 
 
-def completed_run(service, directory):
-    info = json.loads((directory / "run.json").read_text())
-    route = f"/v1/runs/{info['session_id']}/{info['run_id']}"
-    reply = service._transport.request("GET", route)
-    assert reply.status == 200 and reply.value.state == "closed"
-    return info["run_id"]
-
-
-def final_checkpoint(service, directory, destination):
-    record = json.loads((directory / "checkpoints/step-00000003.json").read_text())
-    checkpoint = service.artifact(ArtifactRef.from_dict(record["checkpoint"]))
+def final_checkpoint(checkpoint, destination):
     info = checkpoint.manifest().result().info
     assert info.completed_updates == info.metadata["next_update"] == 3
     checkpoint.download(destination).result()
@@ -58,16 +50,10 @@ def final_checkpoint(service, directory, destination):
 
 
 def qualify(options):
-    os.environ["LOCALMOTION_TOKEN"] = options["token"]
     connection = (
         {"ssh": SSH(options["ssh_host"], options["port"])}
         if options.get("ssh_host")
         else {"base_url": f"http://127.0.0.1:{options['port']}"}
-    )
-    flags = (
-        ["--ssh", options["ssh_host"], "--server-port", str(options["port"])]
-        if options.get("ssh_host")
-        else ["--server", connection["base_url"]]
     )
     with (
         TemporaryDirectory(prefix="localmotion-llama-example-") as temporary,
@@ -80,82 +66,33 @@ def qualify(options):
         values.tofile(data / "train.bin")
         ((values + 7) % 32).tofile(data / "val.bin")
         (data / "meta.json").write_text(json.dumps({"vocab_size": 512}))
-        first, resumed = root / "fresh", root / "resumed"
-        with redirect_stdout(sys.stderr):
-            assert (
-                main(
-                    [
-                        *flags,
-                        "--data",
-                        str(data),
-                        "--run-dir",
-                        str(first),
-                        "--model",
-                        "llama3-tiny",
-                        "--sequence-length",
-                        "4",
-                        "--sequences-per-step",
-                        "3",
-                        "--sequences-per-example",
-                        "1",
-                        "--backward-pieces",
-                        "2",
-                        "--steps",
-                        "3",
-                        "--checkpoint-every",
-                        "1",
-                        "--learning-rate",
-                        "0.001",
-                        "--execution-gib",
-                        "2",
-                        "--spill-gib",
-                        "0.125",
-                        "--warmup-seconds",
-                        "0.001",
-                        "--measure-seconds",
-                        "0.002",
-                    ]
-                )
-                == 0
-            )
-        run = completed_run(service, first)
-        with redirect_stdout(sys.stderr):
-            assert (
-                main(
-                    [
-                        *flags,
-                        "--run-dir",
-                        str(resumed),
-                        "--resume",
-                        str(first / "checkpoints/step-00000001.json"),
-                    ]
-                )
-                == 0
-            )
-        restored = completed_run(service, resumed)
-        metrics = [
-            json.loads(line)
-            for line in (first / "metrics.jsonl").read_text().splitlines()
-        ]
-        continuation = [
-            json.loads(line)
-            for line in (resumed / "metrics.jsonl").read_text().splitlines()
-        ]
-        assert [row["step"] for row in metrics] == [1, 2, 3]
-        assert [row["step"] for row in continuation] == [2, 3]
-        for name in ("loss", "lr"):
-            assert [row[name] for row in metrics[1:]] == [
-                row[name] for row in continuation
-            ]
+        workload = llama_workload(
+            preset="tiny",
+            sequence_length=4,
+            sequences_per_step=3,
+            memory=Memory(2, 0.125),
+        )
+        request = dict(
+            config=workload,
+            build_candidates=BuildCandidates(microbatch_sizes=[4, 12]),
+            planning=PlanningOptions(microbatch_counts=[1, 3]),
+        )
+        first, resumed = run_continuation(
+            service,
+            root,
+            request,
+            TokenBatches(data, 4, 3),
+            pieces=2,
+            validation=TokenBatches(data, 4, 3, split="val"),
+        )
+        metrics, continuation = first.metrics, resumed.metrics
         assert all(np.isfinite(row["loss"]) for row in metrics)
         assert final_checkpoint(
-            service, first, root / "first-checkpoint"
-        ) == final_checkpoint(service, resumed, root / "resumed-checkpoint")
-        for path in (first, resumed):
-            assert (path / "training.html").stat().st_size > 100
+            first.checkpoint, root / "first-checkpoint"
+        ) == final_checkpoint(resumed.checkpoint, root / "resumed-checkpoint")
         return {
             "client_host": socket.gethostname(),
-            "runs": [run, restored],
+            "runs": [first.run_id, resumed.run_id],
             "metrics": metrics,
             "resumed_metrics": continuation,
             "exact_checkpoint_continuation": True,

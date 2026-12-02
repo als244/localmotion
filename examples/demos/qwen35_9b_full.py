@@ -6,7 +6,7 @@ Run with python -m examples.demos.qwen35_9b_full.
 import json
 from itertools import repeat
 
-from examples.training.text_data import ConversationBatches
+from examples.data.text import ConversationBatches
 from localmotion_client import (
     SSH,
     BatchConfig,

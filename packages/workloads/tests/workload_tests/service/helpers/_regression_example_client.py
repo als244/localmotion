@@ -1,12 +1,10 @@
-"""Run the actual regression CLI with a NumPy oracle on a lightweight client."""
+"""Verify Regression training and checkpoint continuation with a lightweight client."""
 
 import importlib.abc
 import json
-import os
 import socket
 import sys
 import tarfile
-from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -31,25 +29,15 @@ application = next(
     parent for parent in (here, *here.parents) if (parent / "examples").is_dir()
 )
 sys.path.insert(0, str(application))
+sys.path.insert(0, str(here))
+from _example_resume import run_continuation  # noqa: E402
+from _regression_batches import SyntheticBatches, regression_request  # noqa: E402
 from _regression_service_client import Oracle  # noqa: E402
 
-from examples.regression_training import main  # noqa: E402
-from examples.training.regression.data import SyntheticBatches  # noqa: E402
 from localmotion_client import SSH, ServiceClient  # noqa: E402
-from localmotion_client.protocol.requests import ArtifactRef  # noqa: E402
 
 
-def completed_run(service, directory):
-    info = json.loads((directory / "run.json").read_text())
-    route = f"/v1/runs/{info['session_id']}/{info['run_id']}"
-    reply = service._transport.request("GET", route)
-    assert reply.status == 200 and reply.value.state == "closed"
-    return info["run_id"]
-
-
-def final_checkpoint(service, directory, destination, initial, ranks):
-    record = json.loads((directory / "checkpoints/step-00000003.json").read_text())
-    checkpoint = service.artifact(ArtifactRef.from_dict(record["checkpoint"]))
+def final_checkpoint(checkpoint, destination, initial, ranks):
     info = checkpoint.manifest().result().info
     assert info.completed_updates == info.metadata["next_update"] == 3
     checkpoint.download(destination).result()
@@ -88,75 +76,25 @@ def final_checkpoint(service, directory, destination, initial, ranks):
 
 
 def qualify(options):
-    os.environ["LOCALMOTION_TOKEN"] = options["token"]
     connection = (
         {"ssh": SSH(options["ssh_host"], options["port"])}
         if options.get("ssh_host")
         else {"base_url": f"http://127.0.0.1:{options['port']}"}
-    )
-    flags = (
-        ["--ssh", options["ssh_host"], "--server-port", str(options["port"])]
-        if options.get("ssh_host")
-        else ["--server", connection["base_url"]]
     )
     with (
         TemporaryDirectory(prefix="localmotion-regression-example-") as temporary,
         ServiceClient(**connection, token=options["token"]) as service,
     ):
         root = Path(temporary)
-        first, resumed = root / "fresh", root / "resumed"
-        with redirect_stdout(sys.stderr):
-            assert (
-                main(
-                    [
-                        *flags,
-                        "--run-dir",
-                        str(first),
-                        "--ranks",
-                        str(options["ranks"]),
-                        "--steps",
-                        "3",
-                        "--checkpoint-every",
-                        "1",
-                        "--backward-pieces",
-                        str(options["pieces"]),
-                        "--execution-gib",
-                        "4" if options["ranks"] > 1 else "2",
-                        "--spill-gib",
-                        "0.125",
-                        "--warmup-seconds",
-                        "0.001",
-                        "--measure-seconds",
-                        "0.002",
-                    ]
-                )
-                == 0
-            )
-        run = completed_run(service, first)
-        with redirect_stdout(sys.stderr):
-            assert (
-                main(
-                    [
-                        *flags,
-                        "--run-dir",
-                        str(resumed),
-                        "--resume",
-                        str(first / "checkpoints/step-00000001.json"),
-                    ]
-                )
-                == 0
-            )
-        restored = completed_run(service, resumed)
-        metrics = [
-            json.loads(line)
-            for line in (first / "metrics.jsonl").read_text().splitlines()
-        ]
-        continuation = [
-            json.loads(line)
-            for line in (resumed / "metrics.jsonl").read_text().splitlines()
-        ]
-        assert [row["step"] for row in metrics] == [1, 2, 3]
-        assert [row["step"] for row in continuation] == [2, 3]
+        source = SyntheticBatches(ranks=options["ranks"])
+        first, resumed = run_continuation(
+            service,
+            root,
+            regression_request(options["ranks"], options["pieces"]),
+            source,
+            pieces=options["pieces"],
+        )
+        metrics, continuation = first.metrics, resumed.metrics
         for row in metrics + continuation:
             assert 0 < row["execution_seconds"] <= row["client_elapsed_seconds"]
         assert [row["loss"] for row in metrics[1:]] == [
@@ -164,7 +102,6 @@ def qualify(options):
         ]
         initial = options["initial"]
         oracle = Oracle(initial, "float32")
-        source = SyntheticBatches(ranks=options["ranks"])
         for index, row in enumerate(metrics):
             batch = source[index]
             _, expected, gradients = oracle.forward_backward(
@@ -177,10 +114,10 @@ def qualify(options):
             np.testing.assert_allclose(row["loss"], expected, rtol=2e-5, atol=1e-6)
             oracle.update(gradients)
         hashes, actual = final_checkpoint(
-            service, first, root / "first-checkpoint", initial, options["ranks"]
+            first.checkpoint, root / "first-checkpoint", initial, options["ranks"]
         )
         resumed_hashes, _ = final_checkpoint(
-            service, resumed, root / "resumed-checkpoint", initial, options["ranks"]
+            resumed.checkpoint, root / "resumed-checkpoint", initial, options["ranks"]
         )
         assert hashes == resumed_hashes
         for name, value in actual.items():
@@ -190,11 +127,9 @@ def qualify(options):
                 rtol=3e-4,
                 atol=3e-6,
             )
-        for path in (first, resumed):
-            assert (path / "training.html").stat().st_size > 100
         return {
             "client_host": socket.gethostname(),
-            "runs": [run, restored],
+            "runs": [first.run_id, resumed.run_id],
             "ranks": options["ranks"],
             "pieces": options["pieces"],
             "metrics": metrics,

@@ -27,8 +27,8 @@ candidates = text_build_candidates(
 projection runs **16 times with the same weights**. Profile measures the
 complete task for each candidate so Plan can weigh the workspace savings
 against the cost of the additional calls. Run
-`python examples/qwen_build_policies.py chunking` to write `chunking/build.lm`.
-[Runnable Qwen example](../../../../examples/qwen_build_policies.py)
+`python examples/advanced/qwen_build_policies.py chunking` to write `chunking/build.lm`.
+[Runnable Qwen example](../../../../examples/advanced/qwen_build_policies.py)
 
 (how-chunk-regions-work)=
 ## Execution regions and chunks

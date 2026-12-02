@@ -124,7 +124,7 @@ throughput. Learning rate warms up to `1e-5` over two steps and decays to
 ```python
 from examples.pretrain.qwen30b.execute import train
 from examples.pretrain.qwen30b.service import local_client
-from examples.training.text_data import DocumentBatches
+from examples.data.text import DocumentBatches
 
 with local_client() as service:
     training = service.create_training_client(plans="plans.lm").result()

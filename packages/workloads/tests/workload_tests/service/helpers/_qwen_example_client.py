@@ -1,16 +1,12 @@
-"""Exercise the actual Qwen CLI using only NumPy and the lightweight SDK."""
+"""Verify Qwen training and checkpoint continuation with a lightweight client."""
 
 import importlib.abc
 import json
-import os
 import socket
 import sys
 import tarfile
-from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event
-from time import monotonic
 
 import numpy as np
 
@@ -33,28 +29,27 @@ application = next(
     parent for parent in (here, *here.parents) if (parent / "examples").is_dir()
 )
 sys.path.insert(0, str(application))
-from examples import train_qwen3_distributed, train_qwen35_lora  # noqa: E402
-from localmotion_client import SSH, ServiceClient  # noqa: E402
-from localmotion_client.protocol.requests import ArtifactRef  # noqa: E402
+sys.path.insert(0, str(here))
+from _example_resume import run_continuation  # noqa: E402
+
+from examples.data.text import TokenBatches  # noqa: E402
+from localmotion_client import (  # noqa: E402
+    SSH,
+    BatchConfig,
+    Execution,
+    LoRA,
+    Memory,
+    Model,
+    Objective,
+    Optimizer,
+    ServiceClient,
+)
+from localmotion_client.parallelism import data_parallel  # noqa: E402
+from localmotion_client.preparation import PlanningOptions  # noqa: E402
+from localmotion_client.text import text_build_candidates  # noqa: E402
 
 
-def completed(service, directory):
-    info = json.loads((directory / "run.json").read_text())
-    deadline = monotonic() + 30
-    while True:
-        response = service._transport.request(
-            "GET", f"/v1/runs/{info['session_id']}/{info['run_id']}"
-        )
-        assert response.status == 200
-        if response.value.state == "closed":
-            return info["run_id"]
-        assert response.value.state == "ready" and monotonic() < deadline
-        Event().wait(0.02)
-
-
-def checkpoint(service, directory, destination, trained, *, lora):
-    saved = json.loads((directory / "checkpoints/step-00000003.json").read_text())
-    handle = service.artifact(ArtifactRef.from_dict(saved["checkpoint"]))
+def checkpoint(handle, destination, trained, *, lora):
     info = handle.manifest().result().info
     assert info.completed_updates == info.metadata["next_update"] == 3
     handle.download(destination).result()
@@ -91,17 +86,10 @@ def checkpoint(service, directory, destination, trained, *, lora):
 
 
 def qualify(options):
-    main = train_qwen35_lora.main if options["lora"] else train_qwen3_distributed.main
-    os.environ["LOCALMOTION_TOKEN"] = options["token"]
     connection = (
         {"ssh": SSH(options["ssh_host"], options["port"])}
         if options.get("ssh_host")
         else {"base_url": f"http://127.0.0.1:{options['port']}"}
-    )
-    flags = (
-        ["--ssh", options["ssh_host"], "--server-port", str(options["port"])]
-        if options.get("ssh_host")
-        else ["--server", connection["base_url"]]
     )
     with (
         TemporaryDirectory(prefix="localmotion-qwen-example-") as temporary,
@@ -114,116 +102,86 @@ def qualify(options):
         tokens.tofile(data / "train.bin")
         ((tokens + 1) % 16).tofile(data / "val.bin")
         (data / "meta.json").write_text(json.dumps({"vocab_size": 16}))
-        first, resumed = root / "fresh", root / "resumed"
-        with redirect_stdout(sys.stderr):
-            assert (
-                main(
-                    [
-                        *flags,
-                        "--data",
-                        str(data),
-                        "--checkpoint",
-                        options["checkpoint"],
-                        "--run-dir",
-                        str(first),
-                        "--sequence-length",
-                        "4",
-                        "--ranks",
-                        "1",
-                        "--sequences-per-step",
-                        "2",
-                        "--microbatch-sizes",
-                        "2",
-                        "--steps",
-                        "3",
-                        "--schedule-steps",
-                        "3",
-                        *(
-                            ["--lora-rank", "2", "--lora-alpha", "2"]
-                            if options["lora"]
-                            else []
-                        ),
-                        "--seed",
-                        "45",
-                        "--compute-dtype",
-                        "float32",
-                        "--learning-rate",
-                        "0.001",
-                        "--backward-pieces",
-                        str(options["pieces"]),
-                        "--eval-every",
-                        "1",
-                        "--eval-updates",
-                        "1",
-                        "--checkpoint-every",
-                        "1",
-                        "--execution-gib",
-                        "6",
-                        "--spill-gib",
-                        "0.125",
-                        "--warmup-seconds",
-                        "0.001",
-                        "--measure-seconds",
-                        "0.002",
-                    ]
-                )
-                == 0
-            )
-        run = completed(service, first)
-        with redirect_stdout(sys.stderr):
-            assert (
-                main(
-                    [
-                        *flags,
-                        "--run-dir",
-                        str(resumed),
-                        "--resume",
-                        str(first / "checkpoints/step-00000001.json"),
-                    ]
-                )
-                == 0
-            )
-        restored = completed(service, resumed)
-        metrics = [
-            json.loads(line)
-            for line in (first / "metrics.jsonl").read_text().splitlines()
+        precision = {"compute_dtype": "float32", "grad_dtype": "float32"}
+        model_config = {"architecture": {"max_seq_len": 4}}
+        if options["lora"]:
+            precision["lora_dtype"] = "float32"
+            model_config["lora_seed"] = 45
+        model = Model.from_pretrained(
+            options["checkpoint"],
+            config=model_config,
+            precision=precision,
+            lora=LoRA(2, alpha=2) if options["lora"] else None,
+        )
+        terms = {
+            "tokens": Objective("cross_entropy"),
+            "balance": Objective("moe_balance"),
+        }
+        request = dict(
+            model=model,
+            objective=Objective.sum(terms),
+            optimizer=Optimizer(
+                "adamw",
+                defaults={"lr": 0.001},
+                precision={
+                    "gradient_dtype": "float32",
+                    "master_dtype": "float32",
+                    "opt_state_dtype": "float32",
+                },
+            ),
+            global_batch=BatchConfig(
+                limits={
+                    "token_capacity": 8,
+                    "max_sequence_length": 4,
+                    "max_sequences": 2,
+                }
+            ),
+            memory=Memory(6, 0.125),
+            execution=Execution(seed=45, reject_overbudget=False),
+            operations={
+                "step" if options["pieces"] == 1 else "forward_backward": ["metrics"],
+                "forward": ["metrics"],
+            },
+            build_candidates=text_build_candidates(
+                microbatch_tokens=[8], parallelism=[data_parallel(1)]
+            ),
+            planning=PlanningOptions(microbatch_counts=[1]),
+        )
+        preview = service.describe_training(**request).result()
+        request["model"] = preview.config.model
+        coefficient = preview.config.model.config["architecture"][
+            "router_aux_loss_coef"
         ]
-        continuation = [
-            json.loads(line)
-            for line in (resumed / "metrics.jsonl").read_text().splitlines()
-        ]
-        assert [row["step"] for row in metrics] == [1, 2, 3]
-        assert [row["step"] for row in continuation] == [2, 3]
-        for name in ("loss", "lr"):
-            assert [row[name] for row in metrics[1:]] == [
-                row[name] for row in continuation
-            ]
+        request["objective"] = Objective.sum(terms, weights={"balance": coefficient})
+        first, resumed = run_continuation(
+            service,
+            root,
+            request,
+            TokenBatches(data, 4, 2),
+            pieces=options["pieces"],
+            validation=TokenBatches(data, 4, 2, split="val"),
+        )
+        metrics, continuation = first.metrics, resumed.metrics
         np.testing.assert_allclose(
             [row["loss"] for row in metrics], options["losses"], rtol=1e-5, atol=2e-5
         )
         np.testing.assert_allclose(
             [row["lr"] for row in metrics], options["rates"], rtol=1e-7, atol=0
         )
-        evaluated = [
-            json.loads(line)
-            for line in (first / "evaluation.jsonl").read_text().splitlines()
-        ]
         np.testing.assert_allclose(
-            [row["validation_loss"] for row in evaluated],
+            first.evaluations,
             options["evaluations"],
             rtol=1e-5,
             atol=2e-5,
         )
         hashes, actual = checkpoint(
-            service,
-            first,
+            first.checkpoint,
             root / "first-checkpoint",
             options["initial"],
             lora=options["lora"],
         )
         resumed_hashes, _ = checkpoint(
-            service,
-            resumed,
+            resumed.checkpoint,
             root / "resumed-checkpoint",
             options["initial"],
             lora=options["lora"],
@@ -238,11 +196,9 @@ def qualify(options):
                 atol=2e-6,
                 err_msg=name,
             )
-        for directory in (first, resumed):
-            assert (directory / "training.html").stat().st_size > 100
         result = {
             "client_host": socket.gethostname(),
-            "runs": [run, restored],
+            "runs": [first.run_id, resumed.run_id],
             "pieces": options["pieces"],
             "family": options["family"],
             "metrics": metrics,

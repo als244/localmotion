@@ -28,7 +28,8 @@ Common flags: `--steps` (default 4), `--data`, `--output`, `--port`, and `--repe
 Each demo writes to its output directory:
 - `plans.html` — predicted timeline and memory breakdown (offline).
 - `traces/runtime.html` — traced final step vs. prediction (offline).
-- `plans.lm` and `training-config.json` — reusable prepared Plans and setup.
+- `plans.lm` — reusable plans with their training configuration.
+- `training-config.json` — a readable copy of the settings.
 - `results.json` and `run.json` — command records and session/run IDs for reattaching.
 
 ## Multi-node & heterogeneous training
@@ -46,14 +47,14 @@ python -m examples.demos.inkling2_mini_heterogeneous_dp2 \
 
 ## Reuse saved Plans
 
-Skip build, profiling, and planning by uploading a demo's saved `plans.lm` and `training-config.json`:
+Replay the Qwen3.5 UltraChat demo using its `plans.lm` and the same tokenized conversations. The plans contain the training configuration.
 
 ```bash
 python -m examples.demos.saved_plan \
     --url http://127.0.0.1:8000 --prepared runs/demos/qwen35_35b_lora
 ```
 
-[saved_plan.py](saved_plan.py) starts fresh from the configured pretrained checkpoint; to resume trained weights, use a [training checkpoint](../../docs/python/client.md#save-and-resume).
+[saved_plan.py](saved_plan.py) uses the weight initialization recorded in the plans. To continue trained weights and optimizer state, restore a [training checkpoint](../../docs/python/client.md#save-and-resume).
 
 ## Explore hypothetical budgets offline
 
@@ -63,4 +64,4 @@ With exported server measurements (see [offline planning](../../docs/python/adva
 python -m examples.demos.offline_sweep profile.lm
 ```
 
-[offline_sweep.py](offline_sweep.py) compares three memory budgets under measured and custom transfer rates. It writes `plans.lm` and a self-contained `plans.html` with the timings, timelines and memory for each case.
+[offline_sweep.py](../advanced/offline_sweep.py) compares three memory budgets under measured and custom transfer rates. It writes `plans.lm` and a self-contained `plans.html` with the timings, timelines and memory for each case.

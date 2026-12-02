@@ -20,7 +20,7 @@ from time import monotonic
 
 import numpy as np
 
-from examples.training.text_data import TokenBatches
+from examples.data.text import TokenBatches
 from localmotion.diagnostics.progress import logged_phase
 from localmotion_client import (
     BatchConfig,

@@ -1,15 +1,13 @@
-"""Shared application operations preserve caller controls and checkpoint records."""
+"""Whole and split updates preserve caller controls and objective scaling."""
 
 import json
-from dataclasses import dataclass
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from examples.training.application.loop import update
-from examples.training.application.records import save_checkpoint
-from localmotion_client.protocol.requests import ArtifactRef
+from examples.advanced.checkpoint_resume import update
+from examples.data.text import TokenBatches
 
 
 def future(value):
@@ -76,57 +74,45 @@ def test_shared_update_matches_a_weighted_linear_oracle(pieces, grad_scale, opti
     assert received == [expected_controls]
 
 
-@pytest.mark.parametrize("fail", [False, True])
-def test_checkpoint_reference_is_published_only_after_server_commit(tmp_path, fail):
-    @dataclass(frozen=True)
-    class Settings:
-        steps: int = 3
-        sizes: tuple[int, ...] = (1, 2)
+@pytest.mark.parametrize("pieces", [1, 2, 3])
+def test_complete_composed_objective_is_normalized_once(tmp_path, pieces):
+    np.arange(97, dtype=np.uint32).tofile(tmp_path / "train.bin")
+    (tmp_path / "meta.json").write_text(json.dumps({"vocab_size": 128}))
+    source = TokenBatches(tmp_path, 4, 3, normalize=False)
+    accumulated = 0.0
+    scales = []
 
-    reference = ArtifactRef("saved", "a" * 64, 128)
-    handle = SimpleNamespace(reference=reference)
-    settings = Settings()
-    data = {"source": "fixture", "seed": 7}
-    destination = tmp_path / "step-00000002.json"
+    def backward(batch):
+        nonlocal accumulated
+        # Derivative of theta * (2 * weighted_tokens + 3 * valid_tokens).
+        # The secondary objective deliberately ignores primary loss weights.
+        weights = sum(float(row.loss_inputs["weights"].sum()) for row in batch)
+        positions = sum(len(row.inputs["tokens"]) for row in batch)
+        loss = 2 * weights + 3 * positions
+        accumulated += loss
+        return future(SimpleNamespace(loss=loss, execution_seconds=None))
 
-    def save(*, name, metadata):
-        assert name == "step-00000002"
-        assert metadata == {
-            "application": "external/application@1",
-            "settings": {"steps": 3, "sizes": [1, 2]},
-            "data": data,
-            "next_update": 2,
-        }
-
-        def result():
-            assert not destination.exists()
-            if fail:
-                raise OSError("server commit failed")
-            return handle
-
-        return SimpleNamespace(result=result)
-
-    training = SimpleNamespace(save_checkpoint=save, plans=handle)
-
-    def invoke():
-        return save_checkpoint(
-            training,
-            tmp_path,
-            step=2,
-            application="external/application@1",
-            settings=settings,
-            data=data,
+    def optimize(*, optim, grad_scale):
+        scales.append(grad_scale)
+        assert optim == {"lr": 0.25}
+        return future(
+            SimpleNamespace(
+                delta=-optim["lr"] * accumulated * grad_scale, execution_seconds=None
+            )
         )
 
-    if fail:
-        with pytest.raises(OSError, match="server commit failed"):
-            invoke()
-        assert not destination.exists()
-    else:
-        assert invoke() is handle
-        assert json.loads(destination.read_text()) == {
-            "application": "external/application@1",
-            "settings": {"steps": 3, "sizes": [1, 2]},
-            "checkpoint": reference.to_dict(),
-            "plans": reference.to_dict(),
-        }
+    def step(batch, **options):
+        loss = backward(batch).result().loss
+        result = optimize(**options).result()
+        result.loss = loss
+        return future(result)
+
+    training = SimpleNamespace(
+        step=step, forward_backward=backward, optim_step=optimize
+    )
+    result, loss, seconds = update(
+        training, source[0], pieces=pieces, optim={"lr": 0.25}, grad_scale=1 / 12
+    )
+    assert seconds is None
+    assert loss == 5 and result.delta == -1.25
+    assert scales == [1 / 12]

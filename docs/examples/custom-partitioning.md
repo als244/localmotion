@@ -34,9 +34,9 @@ objective, the two modes produce these forward stages.
 Each decoder block retains its own activation boundary under `auto`, so
 Plan can choose a save or recompute pair for it. Optimizer tasks are
 separate from these forward stages. Run
-`python examples/qwen_build_policies.py partitioning` to write
+`python examples/advanced/qwen_build_policies.py partitioning` to write
 `partitioning/build.lm`.
-[Runnable Qwen example](../../examples/qwen_build_policies.py)
+[Runnable Qwen example](../../examples/advanced/qwen_build_policies.py)
 
 ## How `auto` finds stages
 

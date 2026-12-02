@@ -27,7 +27,7 @@ The service listens on `127.0.0.1:8000` and uses its local GPUs directly (`servi
 First [prepare UltraChat](../examples/client-training.md#prepare-ultrachat) (shared by both Qwen3.5 fine-tuning examples). Then run from the repository root with the same `LOCALMOTION_TOKEN`:
 
 ```python
-from examples.training.text_data import ConversationBatches
+from examples.data.text import ConversationBatches
 from localmotion_client import (
     BatchConfig, Memory, Model, Objective, Optimizer, ServiceClient,
 )

@@ -6,8 +6,7 @@ CPU and execute a traced update from the saved plans.
 
 ## Training through the service
 
-Start with the [README training examples](../../README.md) or the standalone
-client demos below. Each demo keeps its model, batch limits and memory budget
+The service can coordinate the pipeline and manage workers for a client script. Each demo keeps its model, batch limits and memory budget
 visible and saves predicted and measured HTML reports.
 
 | Task | Example |
@@ -15,8 +14,7 @@ visible and saves predicted and measured HTML reports.
 | Prepare data and fine-tune | [Text training](client-training.md) |
 | Fine-tune the looped Inkling-2-Mini model with LoRA | [65,536-token text updates](client-training.md#fine-tune-inkling-2-mini-on-text) |
 | Run full-parameter tuning, LoRA or distributed pretraining | [Standalone demos](../../examples/demos/README.md) |
-| Use schedules, evaluation and checkpoint continuation from a CLI | [Training applications](../../examples/training/README.md) |
-| Accumulate gradients, evaluate and resume | [Complete workflow](../python/advanced/training-workflow.md) |
+| Accumulate gradients, evaluate and resume | [Training workflow](../python/advanced/training-workflow.md) and [runnable Llama example](../../examples/advanced/checkpoint_resume.py) |
 | Train long contexts with computation chunks | [Long-context LoRA](../python/advanced/long-context.md) |
 | Compare hypothetical budgets or transfer speeds locally | [Offline sweeps](../python/advanced/offline-sweeps.md) |
 | Supply a model, objective or optimizer | [Writing extensions](../python/advanced/writing-extensions.md) |

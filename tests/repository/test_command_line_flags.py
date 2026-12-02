@@ -100,42 +100,8 @@ def _readers(path: Path) -> list[Path]:
     a flag nothing reads, which is what this checks.
     """
 
-    application_packages = {
-        ROOT / "examples/demos/_options.py": (ROOT / "examples/demos",),
-        ROOT / "examples/train_llama3.py": (ROOT / "examples/training/llama3",),
-        ROOT / "examples/training/qwen/cli.py": (ROOT / "examples/training/qwen",),
-        ROOT / "examples/regression_training.py": (
-            ROOT / "examples/training/regression",
-        ),
-    }
-    if path in application_packages:
-        readers = [
-            path,
-            *(
-                reader
-                for package in application_packages[path]
-                for reader in sorted((path.parent / package).glob("*.py"))
-            ),
-        ]
-        # Follow shared readers only when an application actually imports them.
-        imported = {
-            module
-            for reader in readers
-            for node in ast.walk(ast.parse(reader.read_text(), filename=str(reader)))
-            if isinstance(node, ast.ImportFrom) and node.module
-            for module in (
-                node.module,
-                *(f"{node.module}.{name.name}" for name in node.names),
-            )
-        }
-        for module, relative_path in {
-            "localmotion.orchestration.profiling": (
-                "packages/engine/src/localmotion/orchestration/profiling.py"
-            ),
-        }.items():
-            if module in imported:
-                readers.append(ROOT / relative_path)
-        return readers
+    if path == ROOT / "examples/demos/_options.py":
+        return sorted(path.parent.glob("*.py"))
     package_commands = {
         ROOT / "qualification/numerical/run.py",
         ROOT / "qualification/performance/run.py",

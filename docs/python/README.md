@@ -12,7 +12,7 @@ profile, plan and execute a training run in Python.
 | Describe custom inputs or prepare a training batch | [Data, batches and model inputs](data.md) |
 | Train through the public service | [Complete client example](../examples/client-training.md) |
 | Run an editable training example | [Standalone demos](../../examples/demos/README.md) |
-| Use a command-line training loop | [Training applications](../../examples/training/README.md) |
+| Split updates, evaluate and resume from a checkpoint | [Training workflow](advanced/training-workflow.md) |
 | Specify layouts, stage policies or trainable parameters | [Advanced Build](advanced/build/index.md) |
 | Compare budgets, recomputation and schedule variants | [Advanced Plan](advanced/planning.md) |
 | Tune, inspect or extend the system | [Advanced guides](advanced/README.md) |

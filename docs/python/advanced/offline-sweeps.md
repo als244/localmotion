@@ -30,4 +30,4 @@ winner for each budget. At execution, the service automatically selects the
 fastest measured winner that fits the allocation. A custom-rate plan can be
 replayed by passing its name to `create_training_client`.
 [Named cases and replay](planning.md#named-cases-and-transfer-rates) ·
-[Runnable example](../../../examples/demos/offline_sweep.py)
+[Runnable example](../../../examples/advanced/offline_sweep.py)

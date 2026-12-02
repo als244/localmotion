@@ -24,7 +24,7 @@ Run from the repository root on the client, replacing `training-host` with the
 server's SSH alias:
 
 ```python
-from examples.training.text_data import TokenBatches
+from examples.data.text import TokenBatches
 from localmotion_client import (
     SSH, BatchConfig, LoRA, Memory, Model, Objective, Optimizer,
     ServiceClient,

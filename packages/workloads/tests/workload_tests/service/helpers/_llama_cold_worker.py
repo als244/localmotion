@@ -21,15 +21,19 @@ compiled = set()
 
 def listener(**event):
     if not event["cache_hit"]:
-        name = event["src"].name
-        assert name in {
-            "_forward_kernel",
-            "_backward_kernel",
-            "_rope_table_kernel",
-            "_segment_kernel",
-            "_adamw_torch_kernel",
-        }, name
-        compiled.add(name)
+        source = event["src"]
+        kernel = f"{source.fn.module}.{source.name}"
+        assert kernel in {
+            "mlops.kernels.rms_norm._forward_kernel",
+            "mlops.kernels.rms_norm._backward_kernel",
+            "mlops.kernels.swiglu._forward_kernel",
+            "mlops.kernels.swiglu._backward_kernel",
+            "mlops.kernels.rope._rope_table_kernel",
+            "mlops.kernels.embedding._segment_kernel",
+            "mlops.kernels.adamw._adamw_torch_kernel",
+            "mlops.kernels.objectives.head._kernel",
+        }, kernel
+        compiled.add(kernel)
 
 
 triton.knobs.compilation.listener = listener

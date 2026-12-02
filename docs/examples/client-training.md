@@ -50,7 +50,7 @@ Pass `--checkpoint /absolute/server/path/to/Inkling-2-Mini` to load weights alre
 
 ## Prepare FineWeb-Edu for Qwen3.5
 
-Used by the long-context demos and the [Qwen3.5 LoRA CLI app](../../examples/training/README.md):
+Prepare a token stream for the [32K](../../examples/demos/qwen35_35b_32k.py) and [128K](../../examples/demos/qwen35_35b_128k.py) Qwen3.5 LoRA demos.
 
 ```bash
 python -m tools.datasets.prepare_text \

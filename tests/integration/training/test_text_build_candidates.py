@@ -1,23 +1,26 @@
 """Shared text preparation accepts model and objective declarations from callers."""
 
-from types import SimpleNamespace
-
 import pytest
 
-from examples.training.text.preparation import resolve
-from examples.training.text.settings import TextSettings
 from localmotion.parallelism import Parallelism
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BuildCandidates, Model, Objective
+from localmotion_client import (
+    BatchConfig,
+    BuildCandidates,
+    Memory,
+    Model,
+    Objective,
+    Optimizer,
+)
 from localmotion_client.parallelism import data_parallel, expert_parallel
+from localmotion_client.preparation import PlanningOptions
+from localmotion_client.text import text_build_candidates
 
 
 @pytest.mark.parametrize("family", ["llama3", "qwen3moe"])
 def test_dp_fields_are_resolved_from_model_and_objective_before_build(family):
-    from localmotion_client import BatchConfig, Memory, Optimizer
-
     setup = resolve_training(
         load_registry(["localmotion-workloads"]),
         model=Model(family, config={"preset": "tiny"}),
@@ -50,15 +53,6 @@ def test_dp_fields_are_resolved_from_model_and_objective_before_build(family):
 
 @pytest.mark.parametrize("family", ["llama3", "qwen3moe", "qwen35moe", "olmoe"])
 def test_common_settings_prepare_multiple_models_with_the_same_scheduled_cap(family):
-    settings = TextSettings(
-        data="/client/data",
-        sequence_length=4,
-        sequences_per_step=4,
-        microbatch_sizes=(1, 2),
-        steps=2,
-        resolution_options=("0", "1/2", "1"),
-        tail_save_counts=(0, 2),
-    )
     model = Model(
         f"localmotion/{family}@1",
         config={"preset": "tiny", "architecture": {"max_seq_len": 4}},
@@ -72,37 +66,32 @@ def test_common_settings_prepare_multiple_models_with_the_same_scheduled_cap(fam
             weights={"routing": 0.25},
         )
     )
-    request = settings.request(model=model, objective=objective, parallelism=None)
-    checkpoint_coefficient = family in {"qwen3moe", "qwen35moe"}
     registry = load_registry(["localmotion-workloads"])
-    calls = []
-
-    def describe(**options):
-        calls.append(options)
-        value = resolve_training(registry, **options).preview()
-        return SimpleNamespace(result=lambda: value)
-
-    preview = resolve(
-        SimpleNamespace(describe_training=describe),
-        request,
-        model=model.name,
-        defaults_from_model={"routing.weight": ("architecture", "router_aux_loss_coef")}
-        if checkpoint_coefficient
-        else None,
+    resolved = resolve_training(
+        registry,
+        model=model,
+        objective=objective,
+        optimizer=Optimizer("adamw"),
+        memory=Memory(4, 1),
+        global_batch=BatchConfig(
+            limits={"token_capacity": 16, "max_sequence_length": 4, "max_sequences": 4}
+        ),
+        build_candidates=text_build_candidates(microbatch_tokens=[4, 8]),
+        planning=PlanningOptions(
+            microbatch_counts=[2, 4],
+            recompute_fractions=["0", "1/2", "1"],
+            tail_save_counts=[0, 2],
+        ),
     )
-    assert len(calls) == (2 if checkpoint_coefficient else 1)
-    assert request["model"] is model and request["objective"] is objective
-    assert calls[-1]["model"].name == model.name
+    preview = resolved.preview()
     if family != "llama3":
-        assert objective.defaults["routing.weight"] == 0.25
-        expected = (
-            preview.config.model.config["architecture"]["router_aux_loss_coef"]
-            if checkpoint_coefficient
-            else 0.25
+        assert preview.config.objective.defaults["routing.weight"] == 0.25
+        assert (
+            preview.config.objective.config["terms"]["routing"]["config"][
+                "include_padding"
+            ]
+            is False
         )
-        assert preview.config.objective.defaults["routing.weight"] == expected
-        balance = preview.config.objective.config["terms"]["routing"]
-        assert balance["config"]["include_padding"] is False
     search = preview.config.preparation.planning.to_dict()["search"]
     assert search["algorithm"]["options"]["resolution_options"] == ["0", "1/2", "1"]
     assert search["algorithm"]["options"]["tail_save_counts"] == [0, 2]
@@ -136,40 +125,23 @@ def test_parallelism_accepts_custom_fields_outputs_and_expert_parameter_names(ra
     ]
 
 
-@pytest.mark.parametrize(
-    "projection,experts,expected",
-    [(0, (0, 4), None), (2, (0,), (2,)), (2, (0, 2, 4), (2, 4))],
-)
-def test_application_keeps_expert_chunk_fallback_with_public_candidates(
-    projection, experts, expected
+@pytest.mark.parametrize("projection,experts", [(0, (0, 4)), (2, (0,)), (2, (0, 2, 4))])
+def test_public_candidates_express_independent_projection_and_expert_chunks(
+    projection, experts
 ):
-    settings = TextSettings(
-        data="/client/data",
-        sequence_length=4,
-        sequences_per_step=2,
-        microbatch_sizes=(1, 2),
-        chunk_sizes=(projection,),
-        moe_chunk_sizes=experts,
-    )
-    request = settings.request(
-        model=Model("qwen3moe", config={"preset": "tiny"}),
-        objective=Objective("cross_entropy"),
-        parallelism=None,
-    )
-    cases = request["build_candidates"].cases
-    for capacity in (4, 8):
-        choices = [c.build.to_dict() for c in cases if c.microbatch_size == capacity]
-        if expected is None:
-            assert len(choices) == 1 and choices[0]["chunking"] is None
-        else:
-            assert [
-                c["chunking"]["config"]["expert_chunk_size"] for c in choices
-            ] == list(expected)
-            assert all(
-                c["chunking"]["config"]["chunk_size"] == projection for c in choices
-            )
-        assert all(
-            c["graph_pair_policy"]["config"]
-            == {"name": "cost-input", "chunked": bool(projection)}
-            for c in choices
-        )
+    cases = text_build_candidates(
+        microbatch_tokens=[8, 16], projection_chunks=[projection], moe_chunks=experts
+    ).cases
+    for capacity in (8, 16):
+        chunks = [
+            case.build.to_dict()["chunking"]
+            for case in cases
+            if case.microbatch_size == capacity
+        ]
+        assert len(chunks) == len(experts)
+        for expert, chunk in zip(experts, chunks, strict=True):
+            if expert == projection == 0:
+                assert chunk is None
+            else:
+                assert chunk["config"]["chunk_size"] == (projection or capacity)
+                assert chunk["config"]["expert_chunk_size"] == (expert or capacity)

@@ -108,7 +108,7 @@ LocalMotion supports variable-length sequences and packs each global batch into 
 Load `plans.lm` and train for ten updates. The live table shows loss and throughput, and the final update writes a runtime trace. [Data, batches and model inputs](docs/python/data.md) · [Execution script](examples/pretrain/qwen30b/execute.py)
 
 ```python
-from examples.training.text_data import DocumentBatches
+from examples.data.text import DocumentBatches
 from localmotion_client import ServiceClient
 from localmotion_client.display import CommandTable
 from localmotion_client.schedules import WarmupCosine
@@ -194,7 +194,7 @@ The compute-node install includes the engine (`Server` and `NodeDaemon`), client
 | [LocalMotion Pipeline](docs/python/phases.md) | Phase inputs, outputs and public APIs |
 | [Client guide](docs/python/client.md) | Connections, training runs, plans, validation, and checkpoints |
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
-| [Runnable demos](examples/demos/README.md) | Ready-to-run fine-tuning, long-context, saved-plan, and offline-sweep scripts |
+| [Runnable examples](examples/README.md) | Pretraining phase scripts, client demos, advanced workflows, and a custom extension |
 | [Model catalog](docs/python/catalog.md) | Built-in models (Llama, Qwen3/3.5, OLMoE, GLM, Inkling), LoRA, and objectives |
 | [Advanced usage](docs/python/advanced/README.md) | Build policies, planning candidates, split updates, custom extensions and diagnostics |
 | [Full documentation index](docs/README.md) | Architecture, engine APIs, C interface, and contributor reference |

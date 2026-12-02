@@ -47,8 +47,9 @@ both GLM families use `models/shared/glm/`. Common registration, input, loading
 and policy mechanisms stay in the top-level workload packages. Generic planning
 and execution belong in the engine.
 
-Put application loops in `examples/training/` and benchmark drivers in
-`tools/planning/`. A model family supplies declarations and computation, not a
+Use `examples/pretrain/` for phase-by-phase workflows, `examples/demos/` for
+client recipes, and `examples/advanced/` for focused policy and training examples.
+Benchmark drivers live in `tools/planning/`. A model family supplies declarations and computation, not a
 training loop or its own service startup path. This includes both GLM families;
 their hooks reuse decoder setup and supply their checkpoint storage, attention
 requirements and provider contracts. Family READMEs describe architecture details;

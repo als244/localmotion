@@ -125,10 +125,19 @@ query the original outcome after an uncertain connection failure. See the
 `training.close().result()` releases that run's workers. Closing `ServiceClient`
 only closes the connection; it does not stop an accepted training run.
 
-For editable text-training examples, use the [standalone demos](../../../examples/demos/README.md).
-The [CLI applications](../../../examples/training/README.md) add schedules,
-evaluation and checkpoint continuation. Their setup/runtime helpers and corpus
-code sit outside the model implementations.
-For a new architecture, implement the public
-[model and objective components](components.md); the engine does not
-require the supplied catalog.
+## Continue Llama training from disk
+
+The [runnable Llama example](../../../examples/advanced/checkpoint_resume.py)
+uses a pretokenized corpus with `train.bin`, `val.bin` and `meta.json`. Prepare it
+with the tokenizer for the chosen Llama preset. Run these commands from the
+repository root with a service listening on the local port.
+
+```bash
+python -m examples.advanced.checkpoint_resume data/llama --steps 2
+python -m examples.advanced.checkpoint_resume data/llama --resume checkpoint.json --steps 3
+```
+
+The first run trains two updates and writes a checkpoint reference. The second
+restores its plans, weights and optimizer state, checks the corpus identity and
+runs update three with the next batch and learning rate. The example evaluates
+the same validation batch after each update.

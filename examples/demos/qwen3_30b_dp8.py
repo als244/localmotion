@@ -7,16 +7,16 @@ import json
 from dataclasses import replace
 from itertools import repeat
 
+from examples.data.text import TokenBatches
+from examples.pretrain.qwen30b.build import candidates
 from examples.pretrain.qwen30b.settings import workload
-from examples.training.text_data import TokenBatches
-from localmotion_client import SSH, BuildCandidates, Memory, ServiceClient
+from localmotion_client import SSH, Memory, ServiceClient
 from localmotion_client.display import CommandTable
 from localmotion_client.text import text_batch_statistics
 
 from ._options import arguments
 
 workload = replace(workload, memory=Memory(20, 96))
-candidates = BuildCandidates(microbatch_sizes=[65536])
 options = arguments("qwen3_30b_dp8", "fineweb-qwen3", prebuild=True)
 if options.build_only is not None:
     from localmotion import build_training

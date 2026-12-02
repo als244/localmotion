@@ -15,10 +15,12 @@ localmotion/
 │   ├── CMakeLists.txt    CMake build entry point
 │   └── pyproject.toml    engine metadata and dependencies
 ├── packages/workloads/    optional models, objectives and registered setup hooks
-├── examples/              public-client demos and training applications
-│   ├── demos/             short runnable clients with explicit training settings
-│   ├── extensions/        standalone extension package
-│   └── training/          shared corpus readers and CLI application loops
+├── examples/              runnable training workflows
+│   ├── pretrain/          separate build, profile, plan and execute scripts
+│   ├── demos/             short clients with explicit training settings
+│   ├── advanced/          build policies, offline planning and checkpoint resume
+│   ├── data/              shared token and conversation readers
+│   └── extensions/        standalone extension package
 ├── tools/                 trace analysis, source checks and corpus applications
 ├── tests/                 repository and cross-package checks
 ├── qualification/         numerical/performance campaigns and independent references

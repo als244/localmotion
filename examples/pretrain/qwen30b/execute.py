@@ -1,6 +1,6 @@
 """Train for ten FineWeb-Edu updates and trace the final update."""
 
-from examples.training.text_data import DocumentBatches
+from examples.data.text import DocumentBatches
 from localmotion_client.display import CommandTable
 from localmotion_client.schedules import WarmupCosine
 from localmotion_client.text import text_batch_statistics

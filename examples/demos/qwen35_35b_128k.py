@@ -6,7 +6,7 @@ Run with python -m examples.demos.qwen35_35b_128k.
 import json
 from itertools import repeat
 
-from examples.training.text_data import TokenBatches
+from examples.data.text import TokenBatches
 from localmotion_client import (
     SSH,
     BatchConfig,
