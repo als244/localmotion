@@ -22,7 +22,7 @@ from localmotion.server.startup.checkpoint import (
     validate_resume_optimizer,
 )
 from localmotion.server.startup.records import CreationRecord
-from localmotion.training.worker import runtime
+from localmotion.training.worker import initialization as worker_initialization
 from localmotion_client import ServiceClient, Weights
 from localmotion_client.creation import CreationError
 from localmotion_client.protocol.checkpoints import CheckpointConversion, SaveInfo
@@ -147,7 +147,7 @@ def test_resume_skips_fresh_initializer_and_preserves_ready_lineage(
     ) as ctx:
         source = checkpoint(ctx)
         monkeypatch.setattr(initialization, "prepare_initialization", forbidden)
-        monkeypatch.setattr(runtime, "prepare_initialization", forbidden)
+        monkeypatch.setattr(worker_initialization, "prepare_initialization", forbidden)
         with (
             endpoint(ctx) as (transport, _),
             ServiceClient(
