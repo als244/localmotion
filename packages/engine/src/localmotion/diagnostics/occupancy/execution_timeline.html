@@ -95,8 +95,12 @@
   .grid-controls select { color: var(--ink); margin-left: 6px; }
   .grid-controls input { vertical-align: middle; margin: 0 5px 0 0; }
   .map .choice-cell { position: relative; text-align: center; }
-  .traversal-arrow { position: absolute; z-index: 1; color: #b32635; background: var(--panel); pointer-events: none; font: 700 13px/10px system-ui, sans-serif; }
-  @media (prefers-color-scheme: dark) { .traversal-arrow { color: #ff9398; } }
+  .stage-diagram { position: relative; width: max-content; --arrow: #b32635; }
+  .stage-diagram td { padding-top: 5px; padding-bottom: 5px; }
+  @media (prefers-color-scheme: dark) { .stage-diagram { --arrow: #ff9398; } }
+  .stage-routes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: var(--arrow); }
+  .stage-routes .return-path { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; opacity: .9; }
+  .traversal-arrow { position: absolute; z-index: 1; color: var(--arrow); background: var(--panel); pointer-events: none; font: 700 13px/10px system-ui, sans-serif; }
   .traversal-arrow.right { right: 0; top: 50%; transform: translate(50%,-50%); }
   .traversal-arrow.left { left: 0; top: 50%; transform: translate(-50%,-50%); }
   .traversal-arrow.down { left: 50%; bottom: 0; transform: translate(-50%,50%); }
@@ -995,6 +999,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       return node;
     };
     let comparedPlan = route.get("compare");
+    let drawReturns;
     const buttons = {};
     const show = (name) => {
       tab = name;
@@ -1015,6 +1020,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       }
       history.replaceState(null, "", "#" + current);
       if (name === "timeline") redraw();
+      else drawReturns?.();
     };
     [["timeline", "Timeline"], ["tasks", "Tasks"]].forEach(([key, label]) => {
       buttons[key] = make("button", label, bar);

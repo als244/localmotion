@@ -6,7 +6,8 @@ if (ALTERNATIVES.map) {
   make("h2", "Stage choices", head);
   make("span", grid.rows.length + " stages · " + grid.columns.length + " microbatches", head, "meta");
   const legend = make("div", null, panel, "legend");
-  for (const name of ALTERNATIVES.options) {
+  const options = [...new Set(["save", "recompute", ...ALTERNATIVES.options])].filter(name => ALTERNATIVES.options.includes(name));
+  for (const name of options) {
     make("span", human(name), legend).style.setProperty("--c", optionColor(name));
   }
   const controls = make("div", null, panel, "grid-controls");
@@ -27,11 +28,9 @@ if (ALTERNATIVES.map) {
 
   const compact = [];
   for (const row of grid.rows) {
-    const key = JSON.stringify(row.cells), last = compact.at(-1);
-    if (last?.key === key && row.row === last.rows.at(-1) + 1) {
-      last.rows.push(row.row);
-      last.covers.push(...(row.covers || []));
-    } else compact.push({key, rows: [row.row], cells: row.cells, covers: [...(row.covers || [])]});
+    const forms = JSON.stringify(row.cells.map(cell => cell?.[1] ?? null)), last = compact.at(-1);
+    if (last?.forms === forms && row.row === last.members.at(-1).row + 1) last.members.push(row);
+    else compact.push({forms, members: [row]});
   }
   let expanded = false;
   if (compact.length < grid.rows.length) {
@@ -130,43 +129,137 @@ if (ALTERNATIVES.map) {
     if (tab === "tasks" && comparedPlan) compare();
   }
 
-  const table = make("table", null, make("div", null, panel, "scroll"));
+  const diagram = make("div", null, make("div", null, panel, "scroll"), "stage-diagram");
+  const table = make("table", null, diagram);
+  const svg = tag => document.createElementNS("http://www.w3.org/2000/svg", tag);
+  const overlay = svg("svg");
+  overlay.classList.add("stage-routes");
+  overlay.setAttribute("aria-hidden", "true");
+  diagram.append(overlay);
+  const marker = svg("marker");
+  marker.id = "traversal-tip";
+  for (const [key, value] of Object.entries({viewBox: "0 0 6 6", refX: 5.5, refY: 3,
+    markerWidth: 5, markerHeight: 5, markerUnits: "userSpaceOnUse", orient: "auto"})) marker.setAttribute(key, value);
+  const tip = svg("path"); tip.setAttribute("d", "M0 0 L6 3 L0 6 Z"); tip.setAttribute("fill", "currentColor");
+  const defs = svg("defs"); marker.append(tip); defs.append(marker); overlay.append(defs);
+  const paths = svg("g"); overlay.append(paths);
+  let returns = [];
+
+  drawReturns = () => {
+    if (root.hidden) return;
+    const bounds = diagram.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    // Use the swatches' measured edges. The table can reflow or scroll on its own.
+    const rects = new Map();
+    const box = tile => {
+      if (!rects.has(tile)) {
+        const b = tile.querySelector("a").getBoundingClientRect();
+        rects.set(tile, {l: b.left - bounds.left, r: b.right - bounds.left,
+          t: b.top - bounds.top, b: b.bottom - bounds.top,
+          x: b.left - bounds.left + b.width / 2, y: b.top - bounds.top + b.height / 2});
+      }
+      return rects.get(tile);
+    };
+    const lines = document.createDocumentFragment();
+    for (const edge of returns) {
+      const a = box(edge.from), b = box(edge.to);
+      const down = b.y > a.y, right = b.x > a.x;
+      let points;
+      if (edge.sameLine) {
+        const gutter = edge.from.getBoundingClientRect().bottom - bounds.top;
+        points = [[a.x, a.b + 1], [a.x, gutter], [b.x, gutter], [b.x, b.b + 1]];
+      } else if (edge.rowWrap) {
+        const start = down ? a.b + 1 : a.t - 1, end = down ? b.t - 1 : b.b + 1;
+        const gutter = (start + end) / 2;
+        points = [[a.x, start], [a.x, gutter], [b.x, gutter], [b.x, end]];
+      } else {
+        const source = edge.from.getBoundingClientRect();
+        const gutter = (right ? source.right : source.left) - bounds.left;
+        const start = right ? a.r + 1 : a.l - 1;
+        if (edge.neighborColumn) {
+          points = [[start, a.y], [gutter, a.y], [gutter, b.y], [right ? b.l - 1 : b.r + 1, b.y]];
+        } else {
+          // For a longer jump, cross columns in the gap beside the destination row.
+          const target = edge.to.getBoundingClientRect();
+          const across = (down ? target.top : target.bottom) - bounds.top;
+          points = [[start, a.y], [gutter, a.y], [gutter, across], [b.x, across], [b.x, down ? b.t - 1 : b.b + 1]];
+        }
+      }
+      const path = svg("path");
+      path.classList.add("return-path");
+      path.dataset.from = edge.start.join(","); path.dataset.to = edge.end.join(",");
+      path.setAttribute("d", "M" + points.map(p => p.join(" ")).join(" L"));
+      path.setAttribute("marker-end", "url(#traversal-tip)");
+      lines.append(path);
+    }
+    paths.replaceChildren(lines);
+  };
+  const observer = new ResizeObserver(() => drawReturns());
+  observer.observe(diagram);
+  signal.addEventListener("abort", () => observer.disconnect(), {once: true});
+
   function drawGrid() {
     table.replaceChildren();
     const header = make("tr", null, table);
     for (const label of ["Stage", "Model location", ...grid.columns.map(c => "MB " + c), "Form"]) make("th", label, header);
-    const lines = expanded ? grid.rows.map(r => ({rows: [r.row], cells: r.cells, covers: r.covers})) : compact;
+    const lines = expanded ? grid.rows.map(row => [row]) : compact.map(group => group.members);
     const rowAt = new Map(), columnAt = new Map(grid.columns.map((c, i) => [c, i]));
     const tiles = [], visitsInOrder = [...(visits[phase]?.values() || [])];
     const stepAt = new Map(visitsInOrder.map((p, i) => [p.join(","), i]));
-    for (const [i, line] of lines.entries()) {
-      for (const stage of line.rows) rowAt.set(stage, i);
+    for (const [i, members] of lines.entries()) {
+      const stages = members.map(row => row.row), covers = members.flatMap(row => row.covers || []);
+      for (const stage of stages) rowAt.set(stage, i);
       const tr = make("tr", null, table);
-      const stages = span(line.rows, "stage", "stages");
-      make("td", stages, tr);
-      make("td", stageLocation(line.covers) || "—", tr).title = parts(line.covers);
-      const cells = line.cells.map((cell, j) => {
+      const stageLabel = span(stages, "stage", "stages");
+      make("td", stageLabel, tr);
+      make("td", stageLocation(covers) || "—", tr).title = parts(covers);
+      const cells = members[0].cells.map((cell, j) => {
         const td = make("td", null, tr, "choice-cell");
         if (!cell) { make("span", "·", td, "none"); return null; }
         const column = grid.columns[j];
         const link = make("a", null, td);
         link.href = "#form-" + cell[1];
-        const label = stages + " · microbatch " + column + " · " + human(cell[0] || "no selection") + " · " + title(ALTERNATIVES.forms[cell[1]]);
-        const ordinal = stepAt.get([column, line.rows[0]].join(","));
+        const counts = new Map();
+        for (const row of members) {
+          const choice = row.cells[j][0];
+          counts.set(choice, (counts.get(choice) || 0) + 1);
+        }
+        const fill = name => name == null ? "#bdbdbd" : optionColor(name);
+        let selected = human(cell[0] || "no selection");
+        if (counts.size === 1) {
+          link.style.setProperty("--c", fill(cell[0]));
+          if (members.length > 1) selected += " " + members.length + " of " + members.length + " (100%)";
+        } else {
+          const stops = [], labels = [];
+          let at = 0;
+          for (const name of [...options, null].filter(name => counts.has(name))) {
+            const n = counts.get(name);
+            stops.push(fill(name) + " " + (100 * at / members.length) + "% " + (100 * (at + n) / members.length) + "%");
+            labels.push(human(name || "no selection") + " " + n + " of " + members.length
+              + " (" + (100 * n / members.length).toLocaleString(undefined, {maximumFractionDigits: 1}) + "%)");
+            at += n;
+          }
+          link.style.backgroundImage = "linear-gradient(to right, " + stops.join(", ") + ")";
+          selected = labels.join(" · ");
+        }
+        const label = stageLabel + " · microbatch " + column + " · " + selected + " · " + title(ALTERNATIVES.forms[cell[1]]);
+        const ordinal = stepAt.get([column, stages[0]].join(","));
         const next = ordinal != null && visitsInOrder[ordinal + 1];
-        link.title = label + (line.rows.length === 1 && ordinal != null ? "\n" + human(phase) + " " + (ordinal + 1) + " of " + visitsInOrder.length
+        link.title = label + (members.length === 1 && ordinal != null ? "\n" + human(phase) + " " + (ordinal + 1) + " of " + visitsInOrder.length
           + (next ? " → stage " + next[1] + ", microbatch " + next[0] : "") : "");
         link.setAttribute("aria-label", link.title);
-        link.style.setProperty("--c", cell[0] ? optionColor(cell[0]) : "#bdbdbd");
         link.onclick = event => { event.preventDefault(); detail.open = true; document.getElementById("form-" + cell[1]).scrollIntoView({behavior: "smooth", block: "start"}); };
         return td;
       });
       tiles.push(cells);
-      const forms = [...new Set(line.cells.filter(Boolean).map(cell => cell[1]))];
-      make("td", forms.map(index => kind(ALTERNATIVES.forms[index], line.rows)).join(" / "), tr);
+      const forms = [...new Set(members[0].cells.filter(Boolean).map(cell => cell[1]))];
+      make("td", forms.map(index => kind(ALTERNATIVES.forms[index], stages)).join(" / "), tr);
     }
-    // Only neighbors get arrows. A wrap or a jump is available on the individual tile.
+    // Neighboring visits use short arrows. Each remaining visible transition gets a return path.
     const symbols = {right: "→", left: "←", down: "↓", up: "↑"};
+    const seen = new Set();
+    returns = [];
+    const breadth = candidate?.ordering?.breadth ?? DATA.configuration?.ordering?.breadth;
     for (let n = 1; n < visitsInOrder.length; n++) {
       const [fromMB, fromStage] = visitsInOrder[n - 1], [toMB, toStage] = visitsInOrder[n];
       const i = rowAt.get(fromStage), j = columnAt.get(fromMB);
@@ -174,9 +267,26 @@ if (ALTERNATIVES.map) {
       const direction = fromStage === toStage && Math.abs(dj) === 1 ? (dj > 0 ? "right" : "left")
         : fromMB === toMB && Math.abs(di) === 1 ? (di > 0 ? "down" : "up") : null;
       const from = tiles[i]?.[j];
-      if (!direction || !from || !tiles[i + di]?.[j + dj] || from.querySelector("." + direction)) continue;
-      make("span", symbols[direction], from, "traversal-arrow " + direction).setAttribute("aria-hidden", "true");
+      const to = tiles[i + di]?.[j + dj];
+      if (!from || !to || from === to) continue;
+      if (direction) {
+        if (!from.querySelector("." + direction)) {
+          const arrow = make("span", symbols[direction], from, "traversal-arrow " + direction);
+          arrow.setAttribute("aria-hidden", "true");
+          arrow.dataset.from = visitsInOrder[n - 1].join(",");
+          arrow.dataset.to = visitsInOrder[n].join(",");
+        }
+        continue;
+      }
+      const changesPass = breadth && Math.floor(j / breadth) !== Math.floor((j + dj) / breadth);
+      if (!di && fromStage !== toStage && !changesPass) continue; // A repeated transition inside a collapsed span.
+      const key = [i, j, di, dj].join(",");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      returns.push({from, to, start: visitsInOrder[n - 1], end: visitsInOrder[n],
+        sameLine: di === 0, rowWrap: Math.abs(di) === 1 && !changesPass && dj !== 0, neighborColumn: Math.abs(dj) === 1});
     }
+    drawReturns();
   }
   drawGrid();
 }

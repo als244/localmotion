@@ -179,11 +179,13 @@ are read against one time axis.
 ### Stage choices
 
 In **Tasks**, green and yellow cells show where each microbatch saves or
-recomputes. Small red arrows follow consecutive compute visits between
-neighboring cells. Choose **Forward** or **Backward**. For four microbatches,
-a 1 × 4 forward traversal moves right through each stage and a 4 × 1 traversal
-moves down through the stages of each microbatch. **Expand stages** and hover
-over a cell to see its next visit, including jumps between rows or passes.
+recomputes. Small red arrows follow consecutive compute visits. At the end of
+a row or pass, a return arrow runs between cells to the next visit. Choose
+**Forward** or **Backward**. For four microbatches, a 1 × 4 forward traversal
+moves right across each stage and wraps to the next row. A 4 × 1 traversal
+moves down each microbatch and returns to the top of the next column.
+**Expand stages** to see every transition inside grouped rows. Hover over a
+cell for its exact visit number and destination.
 In a multi-plan report, **Compare with** lists the cells whose selected options
 differ for that rank, even when both plans have the same totals.
 
@@ -194,8 +196,10 @@ card under **Executable profiles**, titled with its letter and model location,
 with how many occurrences chose each alternative. The map above the cards
 shows each stage's model location, the choice in each microbatch, and its kind with the
 number of stages of that kind and, when they are elsewhere too, which.
-Consecutive stages that chose alike, of the same kinds, share a line. For
-numbered blocks the location label omits modules shared across blocks. Hover
+Consecutive stages with the same executable forms share a line. In each
+microbatch column, a split color shows the fraction of those stages that
+selected each option. Hover for the counts or use **Expand stages** to see
+them individually. For numbered blocks the location label omits modules shared across blocks. Hover
 over the location or card title for all modules referenced by the tasks'
 registered parameters and buffers. Select a choice in the map to open its
 executable profiles. A model
