@@ -23,6 +23,7 @@ def test_top_level_public_surface_is_explicit() -> None:
         "build_training",
         "prebuild_training",
         "plan_training",
+        "validate_plans",
         "load_plans",
         "backward_program",
         "optimizer_program",

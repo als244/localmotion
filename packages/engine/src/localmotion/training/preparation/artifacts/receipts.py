@@ -35,7 +35,7 @@ from localmotion.training.preparation.setup import ResolvedSetup, resolve_plan_s
 
 
 @cache
-def _native_identity() -> str | None:
+def _library_checksum() -> str | None:
     library = localmotion_library_path()
     if library is None:
         return None
@@ -46,8 +46,8 @@ def _native_identity() -> str | None:
 def _validation_receipt(checksum: str, inventory: TemplateInventory) -> Path | None:
     """Locate the deployment's record for these bytes, validators and contracts."""
     try:
-        native = _native_identity()
-        if native is None:
+        library_checksum = _library_checksum()
+        if library_checksum is None:
             return None
         configured = os.environ.get("LOCALMOTION_PLAN_VALIDATION_CACHE")
         root = (
@@ -78,7 +78,7 @@ def _validation_receipt(checksum: str, inventory: TemplateInventory) -> Path | N
         {
             "validation_version": 1,
             "archive": checksum,
-            "native": native,
+            "validation_library": library_checksum,
             "sources": [source.to_dict() for source in sources],
             "templates": sorted(inventory.templates),
         }

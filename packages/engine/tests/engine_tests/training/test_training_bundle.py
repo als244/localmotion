@@ -563,7 +563,7 @@ def test_planner_validation_reused_only_for_matching_archive_and_installation(
     loaded.with_initialization(rebound).save(other)
     receipts.validate_plans(other)
     assert len(checked) == 2 * strict_checks
-    monkeypatch.setattr(receipts, "_native_identity", lambda: "a" * 64)
+    monkeypatch.setattr(receipts, "_library_checksum", lambda: "a" * 64)
     receipts.validate_plans(path)
     assert len(checked) == 3 * strict_checks
     # An explicit recheck remains a full independent verification.
