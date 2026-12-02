@@ -91,9 +91,15 @@ def occupancy_data(
     )
     data["configuration"] = execution_configuration(plan)
     if diagnostics is None:
-        data["transfer_phases"] = predicted_phases(
-            program, selection, transfer_collectives(plan.program.bindings), rank
-        )
+        collectives = {
+            alias: [
+                (request.operation, request.tensor_bytes, len(request.ranks))
+                for request in requests
+                if rank is None or rank in request.ranks
+            ]
+            for alias, requests in transfer_collectives(plan.program.bindings).items()
+        }
+        data["transfer_phases"] = predicted_phases(program, selection, collectives)
     data["allocation"] = allocation
     data["bandwidth"] = bandwidth_details(communication, rank)
     data["simulation_only_reasons"] = plan.simulation_only_reasons

@@ -118,7 +118,9 @@ def test_qwen3_full_defaults_preserve_global_update_and_existing_ownership(kind)
     assert request["model"].initialize.kind == "random"
     assert request["model"].initialize.seed == 0
     assert request["model"].lora is None
-    parallel = request["parallelism"]
+    registry = load_registry(["localmotion-workloads"])
+    setup = resolve_training(registry, **request)
+    parallel = setup.config.parallelism
     assert isinstance(parallel, Parallelism)
     if kind == "dp":
         expected = Parallelism.dp(ranks_per_replica=8)
@@ -134,8 +136,6 @@ def test_qwen3_full_defaults_preserve_global_update_and_existing_ownership(kind)
         )
     assert replace(parallel, inputs=None) == expected
     assert parallel.inputs.partitions.groups == tuple((r,) for r in range(8))
-    registry = load_registry(["localmotion-workloads"])
-    setup = resolve_training(registry, **{**request, "parallelism": parallel})
     assert setup.config.model.name == "localmotion/qwen3moe@1"
     assert setup.config.model.config["architecture"]["d_model"] == 2048
     assert setup.config.preparation.external_headroom_bytes == 768 << 20

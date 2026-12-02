@@ -3,30 +3,27 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from localmotion.communication.requests import CollectiveRequest
-
 from .records import LABELS
 
 
 def collective_shape(
-    operation: str, tensor_bytes: int, group_size: int
+    operation: str, full_bytes: int, group_size: int
 ) -> dict[str, Any]:
     """Per-rank payloads of a measured collective geometry, including in-place calls."""
-    shard = tensor_bytes // group_size
+    shard = full_bytes // group_size
     return {
         "operation": operation,
         "label": LABELS.get(operation, operation),
         "group_size": group_size,
-        "input_bytes": shard if operation == "all_gather" else tensor_bytes,
-        "output_bytes": shard if operation == "reduce_scatter" else tensor_bytes,
+        "input_bytes": shard if operation == "all_gather" else full_bytes,
+        "output_bytes": shard if operation == "reduce_scatter" else full_bytes,
     }
 
 
 def predicted_phases(
     program: Mapping[str, Any],
     selection: Mapping[str, Any],
-    collectives: Mapping[str, Sequence[CollectiveRequest]],
-    rank: int | None = None,
+    collectives: Mapping[str, Sequence[tuple[str, int, int]]],
 ) -> dict[str, Any]:
     simulation = selection["simulation_result"]
     actions = selection["schedule"]["actions"]
@@ -48,16 +45,8 @@ def predicted_phases(
         ).startswith("collective_"):
             # A recipe can hold several ordered collectives inside a single
             # timed region. Each participant group implements the same operation.
-            shapes = {}
-            for request in collectives.get(alias, ()):
-                if rank is None or rank in request.ranks:
-                    shape = (
-                        request.operation,
-                        request.tensor_bytes,
-                        len(request.ranks),
-                    )
-                    shapes[shape] = collective_shape(*shape)
-            details = list(shapes.values())
+            shapes = dict.fromkeys(collectives.get(alias, ()))
+            details = [collective_shape(*shape) for shape in shapes]
             data = {"kind": "collective", "label": "collective"}
             if len(details) == 1:
                 data.update(details[0])

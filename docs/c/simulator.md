@@ -139,6 +139,15 @@ LocalMotionSimulationResult *result)` validates and evaluates one indexed
 program, returning a `LocalMotionStatus`. `program` is borrowed; every buffer on
 `result` is the caller's, and each is filled up to its capacity field.
 
+`localmotion_simulate_with_phases(program, result, trace)` also records the
+interval of each explicit phase in a fetch or evict recipe. Supply a
+`LocalMotionPhaseTrace` with room for one interval per phase of each scheduled
+transfer. Each interval identifies the action and its zero-based recipe phase.
+Its nanosecond timestamps run from the end of any resource wait to completion.
+Plain copies use the transfer intervals in `result`. On success, `trace->count`
+gives the number of phase intervals written. Insufficient capacity returns
+`LOCALMOTION_STATUS_INVALID_ARGUMENT`.
+
 `localmotion_check_schedule(const LocalMotionSimulationProgram *program,
 const uint8_t *alias_flags, LocalMotionScheduleCheck *result)` holds the
 schedule bound into `program` to the schedule's own rules, independent of

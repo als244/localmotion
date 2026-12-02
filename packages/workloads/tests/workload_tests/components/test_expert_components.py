@@ -390,20 +390,21 @@ from localmotion.parallelism import InputFieldPlacement, InputPlacement
 from dataclasses import replace
 from localmotion_workloads.components.expert_parallel import ownership
 registry = load_registry(['localmotion-workloads'])
+fields = [InputFieldPlacement(p) for p in (
+    ('inputs', 'tokens'), ('loss_inputs', 'target_tokens'),
+    ('loss_inputs', 'loss_mask'), ('loss_inputs', 'weights'))]
+layout = replace(ownership(2, 1), inputs=InputPlacement.independent(2, fields=fields))
 for family in ('qwen3moe', 'qwen35moe', 'olmoe'):
     setup = resolve_training(registry,
         model=Model('localmotion/'+family+'@1', implementation='mlops_ep',
                     initialize=Weights.random(seed=17)),
         objective=Objective('localmotion/cross_entropy@1'),
-        parallelism=replace(ownership(2, 1), inputs=InputPlacement.independent(2,
-            fields=[InputFieldPlacement(p) for p in (
-                ('inputs', 'tokens'), ('loss_inputs', 'target_tokens'),
-                ('loss_inputs', 'loss_mask'), ('loss_inputs', 'weights'))])),
         memory=Memory(1, 1), optimizer=Optimizer('mlops/adamw@1'),
         operations={'step': ['metrics'], 'forward_backward': ['metrics']},
         global_batch=BatchConfig(limits={'token_capacity': 32, 'max_sequence_length': 4,
                                   'max_sequences': 8}),
-        build_candidates=BuildCandidates(microbatch_sizes=[8, 16]),
+        build_candidates=BuildCandidates(
+            microbatch_sizes=[8, 16], parallelism=[layout]),
         planning=PlanningOptions(microbatch_counts=[1]))
     assert capture_inventory(prepare_layouts(setup)).templates
 assert not any(n in sys.modules for n in
