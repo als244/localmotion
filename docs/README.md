@@ -14,8 +14,7 @@
 - [Text training examples](examples/client-training.md) cover corpus preparation and fine-tuning with the client.
 - [Models, optimizers and objectives](python/catalog.md): built-in architectures, LoRA, freezing, and combined objectives.
 - [Examples](examples/README.md): standalone demos, CLI training apps, and direct engine workflows.
-- [Advanced Build](python/advanced/build/index.md) covers parallelism, trainability, stage partitioning, chunking and graph-pair policies.
-- [Advanced Plan](python/advanced/planning.md) covers budgets, transfer rates, scheduling, recomputation and replay by name.
+- [Advanced Phase Guide](python/advanced/phase-guide.rst) groups [Advanced Build](python/advanced/build/index.md) and [Advanced Plan](python/advanced/planning.md).
 - [Advanced guides](python/advanced/README.md) include custom extensions, deployment and diagnostics.
 
 ## Reference & internals

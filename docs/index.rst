@@ -67,11 +67,10 @@ use the :doc:`training client <python/client-quickstart>`.
 
 .. toctree::
    :hidden:
-   :maxdepth: 2
+   :maxdepth: 3
    :caption: Advanced & Internals
 
-   python/advanced/build/index
-   python/advanced/planning
+   python/advanced/phase-guide
    Extension API <reference/client/extensions>
    PyTorch frontend <reference/engine/frontend>
    Client records <reference/client/records>
