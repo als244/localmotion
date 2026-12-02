@@ -6,6 +6,7 @@ import subprocess
 import sys
 import zipfile
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 
@@ -17,11 +18,15 @@ from localmotion import MemoryBudgets, plan_program
 from localmotion.artifacts._values import plain
 from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
 from localmotion.planning.shared import SharedMemory
+from localmotion.serialization import tables
 from localmotion.step.ordering import StepDataOrdering
 from localmotion.training.components import ModelReferenceComponent
 from localmotion.training.preparation import setup
 from localmotion.training.preparation.artifacts import validation as bundle_validation
-from localmotion.training.preparation.artifacts.bundle import TrainingBundle
+from localmotion.training.preparation.artifacts.bundle import (
+    TrainingBundle,
+    read_saved_plan_config,
+)
 from localmotion.training.preparation.artifacts.manifest import manifest
 from localmotion.training.preparation.planning import family
 from localmotion.training.preparation.planning import selection as family_selection
@@ -311,8 +316,6 @@ def test_saved_plan_replays_across_compatible_source_revisions(
 def test_saved_bundle_allows_nsys_override_and_reads_config_without_blobs(
     saved_family, tmp_path
 ):
-    from localmotion.training.preparation.artifacts.bundle import read_saved_plan_config
-
     bundle, _ = saved_family
     with_nsys = replace(
         bundle.config,
@@ -326,6 +329,20 @@ def test_saved_bundle_allows_nsys_override_and_reads_config_without_blobs(
     archive = tmp_path / "plans.lm"
     rebound.save(archive)
     assert read_saved_plan_config(archive) == with_nsys
+
+
+def test_config_and_bundle_readers_forward_the_saved_plan_metadata_limit(
+    saved_family, tmp_path
+):
+    bundle, _ = saved_family
+    archive = tmp_path / "plans.lm"
+    bundle.save(archive)
+    with patch.object(tables, "decode", wraps=tables.decode) as decode:
+        for read in (read_saved_plan_config, TrainingBundle.load):
+            read(archive)
+            assert decode.call_args.kwargs["expanded_limit"] == 16 << 30
+            read(archive, max_metadata_bytes=4 << 20)
+            assert decode.call_args.kwargs["expanded_limit"] == 4 << 20
 
 
 @pytest.mark.parametrize(

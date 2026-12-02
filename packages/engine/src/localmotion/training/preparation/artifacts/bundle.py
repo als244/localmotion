@@ -27,6 +27,8 @@ from localmotion.training.preparation.setup import resolve_plan_setup
 from localmotion_client._records import integer
 from localmotion_client.protocol.training import ResolvedTraining
 
+_PLAN_METADATA_LIMIT = 16 << 30
+
 
 @dataclass(frozen=True)
 class TrainingBundle(Artifact):
@@ -39,9 +41,8 @@ class TrainingBundle(Artifact):
 
     artifact_kind: ClassVar[str] = "training_bundle"
     shared_metadata: ClassVar[bool] = True
-    # A family retains complete schedules for multiple geometries/orderings.
-    # Allow large real-model families; this is a corruption guard, not a budget.
-    metadata_limit_bytes: ClassVar[int | None] = 8 << 30
+    # Each rank reference counts toward the limit even when ranks share a Plan.
+    metadata_limit_bytes: ClassVar[int | None] = _PLAN_METADATA_LIMIT
     payload_limit_bytes: ClassVar[int | None] = 8 << 30
     config: ResolvedTraining
     sources: Mapping[str, ProfiledProgram]
@@ -198,7 +199,7 @@ class TrainingBundle(Artifact):
 def read_saved_plan_config(
     source: str | os.PathLike[str] | BinaryIO,
     *,
-    max_metadata_bytes: int = 8 << 30,
+    max_metadata_bytes: int = _PLAN_METADATA_LIMIT,
 ) -> ResolvedTraining:
     """Read ``ResolvedTraining`` from a saved Plans archive without loading blobs."""
     with zipfile.ZipFile(source) as archive:

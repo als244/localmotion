@@ -143,25 +143,25 @@ class Artifact:
     ) -> Self:
         """Read an artifact that `save` wrote.
 
-        Call it on the artifact's class, as in ``Plan.load(path)``. The
-        decompressed sizes the archive declares are checked against the
-        limits before any of it is read; then its manifest, its set of files
-        and each file's SHA-256. The limits count serialized bytes, not the
-        memory of the loaded objects. `save` writes the metadata as JSON
-        (archive version 1) or, for `LocalPlans`, as tables of shared values
-        (version 2); either version loads.
+        Call it on the artifact's class, as in ``Plan.load(path)``. The reader
+        checks the declared decompressed sizes before reading the archive, then
+        verifies its manifest, members and SHA-256 checksums. Version 1 stores
+        metadata as JSON. Version 2 stores shared values in binary tables.
 
         Parameters
         ----------
         path : str, os.PathLike or binary file
             The archive, or a seekable binary file holding it.
         max_metadata_bytes : int, optional
-            Largest decompressed size of the manifest and metadata, in bytes;
-            for version 2, also the largest size of the metadata expanded to
-            JSON. By default no limit, or 8 GiB for `LocalPlans`.
+            Largest decompressed size of the manifest and metadata, in bytes.
+            Version 2 also checks how large the metadata would be as JSON,
+            counting shared values at every reference. It computes this size
+            while decoding each distinct value once. The default depends on the
+            artifact class (16 GiB for `TrainingBundle`, 8 GiB for `LocalPlans`).
         max_payload_bytes : int, optional
-            Largest decompressed size of the binary payloads, in bytes. By
-            default no limit, or zero for `LocalPlans`, which holds none.
+            Largest decompressed size of the binary payloads, in bytes.
+            The default depends on the artifact class (8 GiB for
+            `TrainingBundle`, zero for `LocalPlans`).
 
         Returns
         -------

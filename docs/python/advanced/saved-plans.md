@@ -46,6 +46,11 @@ identical metadata values share a table entry. `plans.html` is the independent
 offline inspection page. Execution obtains the dataset from the training client
 and the initial weights from the selected initializer or checkpoint.
 
+The reader decodes each distinct schedule once, even when several ranks use
+it. Its 16 GiB metadata limit counts what those schedules would occupy if
+every reference were written out as JSON. The reader computes that size from
+the table entries and keeps the schedules shared in memory.
+
 ## Start on one GPU
 
 On the target server, select a visible GPU and start the same `serve.py` used in
