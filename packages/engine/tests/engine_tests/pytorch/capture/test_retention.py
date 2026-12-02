@@ -500,23 +500,26 @@ def test_conflicting_rules_and_model_annotations_are_refused():
 
 
 @pytest.mark.parametrize("memory_budget", [0.0, 1.0])
+@pytest.mark.parametrize("rules", [(), (RetentionRule("aten.sin.default", "retain"),)])
 @pytest.mark.parametrize(
     "device", ["cpu", pytest.param("cuda", marks=pytest.mark.cuda)]
 )
 def test_selected_recompute_cut_preserves_random_values_and_rng_state(
-    memory_budget, device
+    memory_budget, rules, device
 ):
     def forward(value):
         return (value * torch.rand_like(value)).sin()
 
     inputs = (torch.randn(17, 8, device=device, requires_grad=True),)
-    pair = _pair(
-        forward,
+    policy = RetentionPolicy(default="recompute", rules=rules)
+    graph = make_fx(forward)(*inputs)
+    assert "aten.rand_like.default" in policy.capture_identity(graph)["forward_choices"]
+    pair = capture_graph_pair(
+        graph,
         inputs,
+        original_output=forward(*inputs),
         memory_budget=memory_budget,
-        retention=RetentionPolicy(
-            default="recompute", rules=(RetentionRule("aten.sin.default", "retain"),)
-        ),
+        retention=policy,
     )
     torch.manual_seed(21)
     values = pair.forward.graph_module(*inputs)

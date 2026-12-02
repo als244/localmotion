@@ -53,7 +53,9 @@ and bytes moved. An operator at or below 16 FLOPs per byte can be replayed
 when doing so saves more memory than keeping its inputs alive. A custom
 operator without a FLOP formula is treated as expensive. In the `recompute`
 form, backward normally replays from stage inputs. Discrete forward decisions
-such as top-k routing are retained by default.
+such as top-k routing are retained by default. Both forms preserve random
+values needed by backward. For example, a recomputed dropout stage uses the
+same mask for its forward and backward passes.
 
 Profile measures both forms on hardware. Plan selects a form for each
 eligible stage and microbatch, then schedules when retained values reside

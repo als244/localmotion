@@ -72,13 +72,23 @@ _BUILTIN_NAMESPACES = frozenset({"aten", "prims"})
 _BUILTIN_FORWARD_CHOICES = frozenset({"aten.topk.default"})
 
 
+def _uses_rng_or_effects(node: torch.fx.Node) -> bool:
+    return node.target is torch.ops.higher_order.with_effects or (
+        torch.Tag.nondeterministic_seeded in getattr(node.target, "tags", ())
+    )
+
+
 def _is_forward_choice(node: torch.fx.Node) -> bool:
     if node.op != "call_function":
         return False
     declared = getattr(node.target, "retain_for_backward", False)
     if type(declared) is not bool:
         raise CaptureError(f"{node.target}.retain_for_backward must be a static bool")
-    return declared is True or str(node.target) in _BUILTIN_FORWARD_CHOICES
+    return (
+        declared
+        or str(node.target) in _BUILTIN_FORWARD_CHOICES
+        or _uses_rng_or_effects(node)
+    )
 
 
 def _forward_choices(module: torch.fx.GraphModule) -> dict[str, str]:
@@ -191,9 +201,9 @@ class RetentionPolicy:
     The model's own checkpoint annotations decide first, then ``rules``, then
     ``default``. Results of top-k, and of any operator overload whose static
     ``retain_for_backward`` attribute is True, are retained unless a rule says
-    otherwise. Every cut but a plain recompute from the checkpoint inputs
-    retains the results of operations that use random state or ordered
-    effects, and a rule asking to regenerate one fails capture. Retention
+    otherwise. Both variants retain backward-required results of operations
+    that use random state or ordered effects. A rule asking to regenerate
+    those results fails capture. Retention
     decides the saved-state cut only, never where a retained value resides.
 
     Under the ``"cost"`` default an operator is classed (`OperatorClass`) by
@@ -527,8 +537,7 @@ def _mark_retained(
         {
             str(node.target): "retain"
             for node in joint_module.graph.nodes
-            if node.target is torch.ops.higher_order.with_effects
-            or torch.Tag.nondeterministic_seeded in getattr(node.target, "tags", ())
+            if _uses_rng_or_effects(node)
         },
     )
     for name in required:
