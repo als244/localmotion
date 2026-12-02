@@ -135,6 +135,5 @@ with local_client() as service:
     training.close().result()
 ```
 
-To let a training client coordinate this pipeline and submit batches, run the
-[Qwen DP8 client demo](../../examples/demos/qwen3_30b_dp8.py). It also supports a
-standalone build with `python -m examples.demos.qwen3_30b_dp8 --build-only build.lm`.
+The Qwen DP8 demo shows how to have the training client coordinate this pipeline.
+[Python training script](../../examples/demos/qwen3_30b_dp8.py)

@@ -228,16 +228,10 @@ training = service.create_training_client(
 Prepare both operations because this example uses whole and split updates.
 Preparing `forward_backward` also prepares `optim_step` to finish accumulation.
 
-The complete [`train.py`](../../../examples/extensions/custom_training/train.py)
-provides imports, four Datums, a whole update, a split update and checkpoint
-resume. Copy that one file to the client and run:
+The training script connects to a local or remote service, creates four `Datum`
+records and resumes from a checkpoint. [Python training script](../../../examples/extensions/custom_training/train.py)
 
-```bash
-python train.py --ssh-host your-server
-```
-
-Omit `--ssh-host` when the service is on local port 8000. Setup happens once;
-subsequent calls submit data and runtime controls:
+After setup, submit data and runtime controls for whole or split updates.
 
 ```python
 training.step(data, optim={"lr": 0.05}).result()

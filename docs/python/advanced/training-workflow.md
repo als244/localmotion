@@ -127,17 +127,9 @@ only closes the connection; it does not stop an accepted training run.
 
 ## Continue Llama training from disk
 
-The [runnable Llama example](../../../examples/advanced/checkpoint_resume.py)
-uses a pretokenized corpus with `train.bin`, `val.bin` and `meta.json`. Prepare it
-with the tokenizer for the chosen Llama preset. Run these commands from the
-repository root with a service listening on the local port.
-
-```bash
-python -m examples.advanced.checkpoint_resume data/llama --steps 2
-python -m examples.advanced.checkpoint_resume data/llama --resume checkpoint.json --steps 3
-```
-
-The first run trains two updates and writes a checkpoint reference. The second
-restores its plans, weights and optimizer state, checks the corpus identity and
-runs update three with the next batch and learning rate. The example evaluates
-the same validation batch after each update.
+The Llama example saves the checkpoint reference in `checkpoint.json` and records
+the corpus identity and next update in checkpoint metadata. A new client process
+reads the reference, checks the corpus and restores the plans, weights and optimizer
+state. Training resumes with the next batch and learning rate. Prepare `train.bin`,
+`val.bin` and `meta.json` with the tokenizer for the chosen Llama preset.
+[Checkpoint and resume script](../../../examples/advanced/checkpoint_resume.py)

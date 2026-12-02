@@ -37,13 +37,7 @@ python -m tools.datasets.prepare_text \
     --val-tokens 0 --max-train-tokens 1200000 --out data/fineweb-inkling
 ```
 
-With the service running and `LOCALMOTION_TOKEN` set, run the demo locally (`--url http://127.0.0.1:8000`) or remotely (`--host training-host`):
-
-```bash
-python -m examples.demos.inkling2_mini_lora --url http://127.0.0.1:8000
-```
-
-Pass `--checkpoint /absolute/server/path/to/Inkling-2-Mini` to load weights already on the server. The demo trains rank-32 LoRA within 30 GiB device / 160 GiB spill across 8K, 16K, and 32K microbatch candidates and downloads `plans.html` and `traces/runtime.html`. See [inkling2_mini_lora.py](../../examples/demos/inkling2_mini_lora.py).
+The Inkling demo reads the prepared tokens in eight windows per update and trains rank-32 LoRA adapters. It compares 8K, 16K and 32K microbatch candidates within 30 GiB of device memory and 160 GiB of spill. [Python training script](../../examples/demos/inkling2_mini_lora.py)
 
 ## Prepare FineWeb-Edu for Qwen3.5
 
