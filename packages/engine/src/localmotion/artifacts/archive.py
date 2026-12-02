@@ -157,11 +157,11 @@ class Artifact:
             Version 2 also checks how large the metadata would be as JSON,
             counting shared values at every reference. It computes this size
             while decoding each distinct value once. The default depends on the
-            artifact class (16 GiB for `TrainingBundle`, 8 GiB for `LocalPlans`).
+            artifact class (16 GiB for training bundles, 8 GiB for local plans).
         max_payload_bytes : int, optional
             Largest decompressed size of the binary payloads, in bytes.
             The default depends on the artifact class (8 GiB for
-            `TrainingBundle`, zero for `LocalPlans`).
+            training bundles, zero for local plans).
 
         Returns
         -------
