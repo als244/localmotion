@@ -148,6 +148,8 @@ class QwenMoE(nn.Module):
             )
             counts.append(count)
             probabilities.append(probability)
+        # Start the output stage before collecting statistics from all routers.
+        normalized = self.final_norm(hidden)
         counts = torch.stack(counts)
         probabilities = torch.stack(probabilities)
         # Same balancing definition as concatenating all layers' router logits:
@@ -159,7 +161,7 @@ class QwenMoE(nn.Module):
         # those counts by K); a balanced router therefore has auxiliary ~= K.
         frequency = counts.sum(0).float() / total
         auxiliary = c.n_experts * (frequency * probabilities.sum(0) / total).sum()
-        result = self.final_norm(hidden), auxiliary
+        result = normalized, auxiliary
         if return_metrics:
             return (
                 *result,

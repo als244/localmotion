@@ -9,6 +9,9 @@ import pytest
 import torch
 
 from localmotion.artifacts.tensors import TensorChunk
+from localmotion.pytorch.capture.artifacts import capture_forward_stage_artifacts
+from localmotion.pytorch.capture.objective import capture_training_objective
+from localmotion.pytorch.partition import partition_export
 from localmotion.training.components import load_registry
 from localmotion.training.components.initialization import (
     InitializationContext,
@@ -89,6 +92,22 @@ def prepared(family, *, lora=False, dtype="float32", include_padding=False):
         planning=PlanningOptions(microbatch_counts=[1]),
     )
     return registry, setup, prepare_layouts(setup)
+
+
+def test_qwen3_router_statistics_belong_to_the_output_stage():
+    _, setup, layouts = prepared("qwen3moe")
+    model = setup.model.create()
+    with bound(setup, layouts, datums()) as (binding, adapted):
+        capture = capture_training_objective(
+            model, binding.objective, binding.arguments(adapted)
+        )
+    stages = partition_export(
+        capture.exported, capture.capture_module, derive_controls=False
+    )
+    _, *blocks, head = capture_forward_stage_artifacts(stages)
+    assert len(blocks) == model.config.n_layers
+    assert len({block.compatibility_digest for block in blocks}) == 1
+    assert "aten.stack.default" in head.operator_targets
 
 
 @pytest.mark.parametrize("family", FAMILIES)
