@@ -8,61 +8,57 @@ communication costs, and solves for a verified execution plan that jointly
 optimizes **microbatch sizing, parallelism, recomputation, task ordering,
 and asynchronous collective communication and hierarchical data movement**.
 
-Build, profile, plan, execute
------------------------------
+LocalMotion Pipeline
+--------------------
 
-The same four phases apply to your own PyTorch model and to models in the
-catalog. The :doc:`phase guide <python/phases>` shows how to work with a
-single Program or save the artifacts for a distributed training run.
+Build, Profile, Plan and Execute work with a custom PyTorch model or one from the catalog.
 
-- **Build.** Capture the PyTorch model, loss and optimizer for the specified input shapes and parallelism. Save the compiled candidates for all ranks in ``build.lm``.
-- **Profile.** Measure the candidates from ``build.lm`` on the target GPUs. Save the finalized programs, task timings, memory measurements and communication costs in ``profile.lm``.
-- **Plan.** Use ``profile.lm`` and each worker’s GPU and spill budgets to solve for a verified schedule on CPU. Write the executable ``plans.lm`` and, on request, the predicted timeline in ``plans.html``.
-- **Execute.** Load ``plans.lm``, initialize or restore the weights, and run updates on training batches. Each update returns its loss. A traced update also produces a measured timeline you can save as ``traces/runtime.html``.
+- **Build.** Compile a training step for candidate input shapes and parallelism layouts. Save Programs for all ranks in ``build.lm``.
+- **Profile.** Measure candidates from ``build.lm`` on training GPUs. Save compute, memory and communication costs alongside finalized Programs in ``profile.lm``.
+- **Plan.** Use those measurements to find a verified schedule within each worker’s GPU and spill budgets. CPU planning writes ``plans.lm`` and an optional ``plans.html`` report.
+- **Execute.** Load ``plans.lm``, initialize or restore model weights and submit training batches. Each update returns its loss. A traced update also produces a measured timeline.
 
-The :doc:`Qwen3-30B-A3B example <examples/qwen-pretraining>`
-walks through a single-GPU build, eight-GPU profiling, CPU planning and eight-GPU execution.
+:doc:`Install LocalMotion <install>` and follow a complete run in
+:doc:`Qwen3-30B-A3B pretraining <examples/qwen-pretraining>`.
+For each phase's inputs, outputs and Python API, see the
+:doc:`pipeline overview <python/phases>`.
 
 To have LocalMotion coordinate these phases and manage training workers for you,
 use the :doc:`training client <python/client-quickstart>`.
 
 .. toctree::
-   :maxdepth: 2
+   :hidden:
    :caption: Getting started
 
    install
-   python/phases
    python/data
    examples/qwen-pretraining
 
 .. toctree::
+   :hidden:
    :maxdepth: 1
-   :caption: The four phases
+   :caption: LocalMotion Pipeline
 
+   Overview <python/phases>
    Build <reference/engine/build>
    Profile <reference/engine/profiling>
    Plan <reference/engine/planning>
    Execute <reference/engine/execution>
 
 .. toctree::
-   :maxdepth: 2
-   :caption: Advanced phase guides
-
-   python/advanced/build/index
-   python/advanced/planning
-
-.. toctree::
+   :hidden:
    :maxdepth: 1
-   :caption: Training with the client
+   :caption: Training client
 
-   python/client-quickstart
-   python/client
+   Quickstart <python/client-quickstart>
+   Client workflow <python/client>
    python/advanced/deployment
    python/advanced/writing-extensions
    python/catalog
    examples/client-training
 
 .. toctree::
+   :hidden:
    :maxdepth: 2
    :caption: API reference
 
@@ -70,10 +66,13 @@ use the :doc:`training client <python/client-quickstart>`.
    reference/client/index
 
 .. toctree::
+   :hidden:
    :maxdepth: 2
-   :caption: Advanced & internals
+   :caption: Advanced & Internals
 
-   reference/client/extensions
-   reference/engine/frontend
-   reference/client/records
+   python/advanced/build/index
+   python/advanced/planning
+   Extension API <reference/client/extensions>
+   PyTorch frontend <reference/engine/frontend>
+   Client records <reference/client/records>
    reference/internals/index

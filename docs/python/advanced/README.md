@@ -1,10 +1,11 @@
 # Advanced guides
 
-Start with [the four phases](../phases.md) and the [Qwen pretraining walkthrough](../../examples/qwen-pretraining.md).
+For phase inputs and outputs, see [LocalMotion Pipeline](../phases.md).
+[Qwen pretraining](../../examples/qwen-pretraining.md) shows a complete run.
 
 | Phase | Guide |
 | --- | --- |
-| Build | [Parallelism and ownership](build/parallelism.md), [stage partitioning, chunking and retention](build/stage-policies.md), [trainable parameters and LoRA](build/trainable-parameters.md) |
+| Build | [Parallelism and ownership](build/parallelism.md), [stage partitioning](../../examples/custom-partitioning.md), [axis chunking](build/chunking.md), [graph-pair policies](build/stage-policies.md), [trainable parameters and LoRA](build/trainable-parameters.md) |
 | Profile | [Compute, memory and communication measurements](../../reference/engine/profiling.rst) |
 | Plan | [Budgets, communication scenarios, recomputation, task ordering and named plans](planning.md) |
 | Execute | [Data and input routing](../data.md), [saved plans](saved-plans.md), [runtime tracing](step-diagnostics.md) |

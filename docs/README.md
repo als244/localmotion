@@ -2,9 +2,9 @@
 
 ## Start here
 
-1. Read [Build, profile, plan and execute](python/phases.md) for the inputs, outputs and hardware each phase uses.
-2. [Install LocalMotion](install.md) for the phases you will run on each machine.
-3. Follow [Qwen3-30B-A3B pretraining](examples/qwen-pretraining.md) to pass the build, measurements and plans between allocations.
+1. Read [LocalMotion Pipeline](python/phases.md) for phase inputs, outputs and APIs.
+2. [Install LocalMotion](install.md).
+3. Follow [Qwen3-30B-A3B pretraining](examples/qwen-pretraining.md) to compare microbatch sizes and train on eight GPUs.
 
 ## User guides
 

@@ -40,6 +40,18 @@ print(service.list_hardware().result().summary())
 uses `ServiceClient("https://training.example.org")` instead. The same training
 scripts work through either connection.
 
+## Hardware for each phase
+
+Build can capture every logical rank on the same device. Its compute capability
+and toolchain must match those used for profiling. Profile measures compute and
+communication on the target GPU topology. Plan needs CPU workers and a
+compatible workload package. Execute needs GPUs that satisfy a saved plan's
+memory and topology requirements.
+
+Phases can share a working directory or transfer `build.lm`, `profile.lm` and
+`plans.lm` as each file becomes available. For a complete example, see
+[Qwen3-30B-A3B pretraining](../../examples/qwen-pretraining.md).
+
 ## Storage and deployment controls
 
 | Setting | Purpose |

@@ -13,6 +13,8 @@ together.
 :maxdepth: 2
 
 Parallelism and ownership <parallelism>
-Stage partitioning, chunking and graph-pair policies <stage-policies>
+Stage partitioning <../../../examples/custom-partitioning>
+Axis chunking <chunking>
+Graph-pair policies and build cases <stage-policies>
 Trainable parameters and LoRA <trainable-parameters>
 ```

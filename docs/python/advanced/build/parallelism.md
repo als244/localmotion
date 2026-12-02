@@ -90,10 +90,15 @@ field, how they combine outputs, and which contribute to the loss.
 
 ## Matrix optimizer sharding
 
-A matrix optimizer such as Muon operates on complete matrices. For a bank
-of `[experts, rows, columns]` weights, shard the **expert axis**. With 128
-experts on eight ranks, each rank's optimizer sees 16 complete matrices.
-Keep the local bank's weights, gradients and optimizer state together.
+A matrix optimizer such as Muon operates on complete matrices. In Qwen,
+apply that update to every linear weight, including attention projections,
+routers and the language-model head, and to each matrix in a routed expert
+bank. AdamW handles embeddings, normalization scales and any biases.
+
+Dense linear weights, their gradients and optimizer state are replicated, so
+each rank can update a whole dense matrix. Shard expert banks of shape
+`[experts, rows, columns]` along the **expert axis**. With 128 experts on
+eight ranks, each rank updates 16 complete matrices per bank.
 
 ```python
 from localmotion_client import Optimizer, Parallelism
@@ -112,32 +117,46 @@ layout = Parallelism(
 )
 ```
 
-The workload exposes each rank's local banks. A custom optimizer component
-can assign the expert matrices to its matrix update and other parameters to
-AdamW. In its optimizer factory, the parameter groups would look like this.
+In the optimizer factory, select ordinary linear weights by module type.
+Qwen also implements some projections as functional operators with direct
+parameters. Include their names explicitly. This groups parameters for the
+Qwen DP and EP implementations and visits a shared parameter once.
 
 ```python
-matrix_params, adamw_params = [], []
-for name, parameter in model.named_parameters():
-    if parameter.requires_grad:
-        if name.endswith((".experts.gate_up_weight", ".experts.down_weight")):
-            matrix_params.append(parameter)
-        else:
-            adamw_params.append(parameter)
+from torch import nn
 
-groups = [
-    {"params": matrix_params, "algorithm": "muon"},
-    {"params": adamw_params, "algorithm": "adamw"},
-]
+def optimizer_groups(model):
+    linear_weights = {
+        id(layer.weight) for layer in model.modules() if isinstance(layer, nn.Linear)
+    }
+    functional_weights = (
+        ".moe.experts.router_weight",  # EP router
+        ".moe.experts.gate_up_weight", ".moe.experts.down_weight",  # EP banks
+        ".moe.w13", ".moe.w2",  # DP banks
+    )
+    matrix, adamw = [], []
+    for name, param in model.named_parameters():
+        if not param.requires_grad:
+            continue
+        if id(param) in linear_weights or name.endswith(functional_weights):
+            matrix.append(param)
+        else:
+            adamw.append(param)
+    return [
+        {"params": matrix, "algorithm": "muon"},
+        {"params": adamw, "algorithm": "adamw"},
+    ]
 ```
 
-Pass those groups to the component's capturable PyTorch optimizer. Its
-matrix update applies orthogonalization independently to each matrix in
-the local bank. Its AdamW update handles the second group. Register the
-factory as an `OptimizerComponent` and select its installed ID, for example
-`Optimizer("my_package/muon_adamw@1")`, on the workload. This example uses
-an application-provided optimizer. The layout controls **where** it updates,
-and the component implements **how**. Flat optimizer-state sharding suits
-elementwise updates. It can split a single matrix into pieces and does not
-preserve this matrix optimizer's update.
+With all 48 Qwen3-30B-A3B blocks trainable, 192 attention projections, 48
+routers, 96 expert banks and one output head give 337 matrix-group parameter
+tensors. The remaining 194 tensors go to AdamW.
+
+Pass these groups to an application-provided, capturable PyTorch optimizer
+that implements both updates and reads the `algorithm` key. Apply
+orthogonalization independently to each matrix in a local bank. Register
+the factory as an `OptimizerComponent` and select its ID on the workload,
+for example `Optimizer("my_package/muon_adamw@1")`. Ordinary flat sharding
+can split rows or columns of one matrix. Using it for this update would
+require reconstructing the matrix or implementing distributed matrix math.
 [Register an optimizer](../writing-extensions.md) · [Optimizer API](../../../reference/client/settings.rst)

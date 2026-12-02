@@ -53,7 +53,6 @@ exclude_patterns = [
         if page.stem not in {"deployment", "planning", "writing-extensions"}
     ),
     "examples/README.md",
-    "examples/custom-partitioning.md",
     "examples/diagnostics.md",
     "examples/forward-only.md",
     "examples/reusable-planning.md",

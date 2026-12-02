@@ -1,47 +1,38 @@
-# Build, profile, plan and execute
+# LocalMotion Pipeline
 
-LocalMotion builds candidate implementations of a PyTorch training step,
-profiles them on the target hardware, plans on CPU and executes the selected
-schedule on the training GPUs. You can call the phase functions in
-`localmotion` with your own model and example inputs.
+LocalMotion compiles candidate implementations of a PyTorch training step and
+uses measured costs to choose a schedule within your memory budget. Custom
+models and catalog models use the same training APIs.
 
-## Training across allocations
+| Phase | Inputs | Outputs |
+| --- | --- | --- |
+| **Build** · `build_training` | Workload, candidate microbatch shapes and parallelism layouts | `build.lm` with compiled Programs for each candidate and rank |
+| **Profile** · `ServiceClient.profile_training` | `build.lm` and target GPUs | `profile.lm` with finalized Programs, task timings, memory measurements and communication costs |
+| **Plan** · `plan_training` | `profile.lm`, GPU and spill memory budgets per worker, and any search options | `plans.lm` with runnable schedules and, on request, `plans.html` |
+| **Execute** · `ServiceClient.create_training_client`, then `TrainingClient.step` | `plans.lm`, initial or restored model weights, and training batches | Loss and timing for each update, plus optional runtime traces |
 
-The training APIs pass three self-contained files between machines. All ranks
-and candidates for a phase travel together.
+With default paths, `build_training` writes `build.lm`. `service.profile_training().result()`
+uploads local `build.lm`, downloads `profile.lm` and returns its path.
+`plan_training(report="plans.html", workers=8)` reads `profile.lm`, compares
+candidates on CPU and writes `plans.lm` plus a report. You can try new GPU and
+spill budgets with the same `profile.lm`.
 
-| Phase | Input | Output | Where it runs |
-| --- | --- | --- | --- |
-| Build with `build_training` | Model, objective, optimizer, batch limits, rank layout and candidate microbatch sizes | `build.lm` with unfinalized rank Programs | A build device with the target compute capability and toolchain |
-| Profile with `ServiceClient.profile_training` | `build.lm`, including its workload settings | `profile.lm` with finalized Programs and measurements | The full training GPU topology |
-| Plan with `plan_training("profile.lm", "plans.lm", report="plans.html")` | `profile.lm` and per-worker execution budgets | `plans.lm` and the optional `plans.html` schedule report | CPU |
-| Execute with `service.create_training_client(plans="plans.lm")` | Load `plans.lm` and supply training batches | Step records and any requested traces | Matching training GPUs |
-
-`build.lm` and `profile.lm` are ZIP containers. Each stores identical parts once
-and records how to recover each original rank file and verify its SHA-256.
-`profile.lm` carries the finalized Programs, task profiles, memory calibration,
-collective measurements and candidate descriptions. This lets a CPU planner
-evaluate the measured candidates on another machine. `plans.lm` retains the
-selected Plans and their executables, with shared metadata and one copy of
-each distinct binary payload.
-
-Batch limits describe the inputs Build must capture. GPU and spill budgets constrain the CPU search. Pass budgets in `plan_candidates=PlanCandidates(memory=[...])` to reuse the same profile.
-
-The builder defaults to `build.lm`. `service.profile_training().result()`
-uploads the local build, waits for profiling to finish, downloads `profile.lm`
-and returns its local path. The CPU planner defaults to `profile.lm`
-as input and `plans.lm` as output. Pass `report="plans.html"` to write the
-HTML report and `workers=` to set the CPU search parallelism. For a complete example, see
-[Qwen DP8 in separate allocations](../examples/qwen-pretraining.md).
-
-The [Advanced Build guide](advanced/build/index.md) covers parallelism, stage
-partitioning, chunking and trainable parameters. The [Advanced Plan guide](advanced/planning.md)
-covers budget and transfer-rate comparisons, recomputation, traversal and
-executing a saved plan by name.
+Follow [Qwen3-30B-A3B pretraining](../examples/qwen-pretraining.md) for a
+complete run. [Advanced Build](advanced/build/index.md) covers parallelism,
+stage policies and trainable parameters. [Advanced Plan](advanced/planning.md)
+covers budgets, custom transfer rates, recomputation and named plans.
 
 To have LocalMotion coordinate these phases and manage training workers for you,
-use the [training client](client.md). To make a custom model available through
-the client, see [Writing extensions](advanced/writing-extensions.md).
+use the [training client](client.md). To register a custom model with a service,
+see [Writing extensions](advanced/writing-extensions.md).
+
+## Saved artifacts
+
+`build.lm` and `profile.lm` each contain all ranks and candidates. Both archives
+store identical parts once and verify reconstructed files by SHA-256.
+`plans.lm` stores selected plans, shared metadata and one copy of each distinct
+executable. You can move artifacts between machines as phases finish.
+[Deployment requirements](advanced/deployment.md#hardware-for-each-phase)
 
 ## Working with individual Programs
 
@@ -53,11 +44,10 @@ the client, see [Writing extensions](advanced/writing-extensions.md).
 | Plan | `plan_program` or `sweep_programs` | `Plan`: selected variants, schedule and memory layout | No |
 | Execute | `Executor` | `ExecutionResult` and optional checkpoints | Yes, in a fresh worker |
 
-For split-update loops (separate gradient accumulation and optimizer steps in
-one `Executor`), derive both programs on CPU from a `build_step` `Program` with
-`backward_program(step)` and `optimizer_program(step)` (there is no separate
-`build_optim_step`). Both reuse the step's compiled tasks and profile keys, so
-`apply_profiles(derived, step_profiles)` requires no rebuilding or re-profiling.
+For separate gradient accumulation and optimizer steps in one `Executor`,
+call `backward_program(step)` and `optimizer_program(step)` on a `build_step`
+`Program`. Both reuse its compiled tasks and profile keys. Apply existing
+measurements on CPU with `apply_profiles(derived, step_profiles)`.
 
 Each artifact can be saved and loaded independently. A Plan includes task code
 and planning evidence; model values come from initialization or a checkpoint.
@@ -136,10 +126,10 @@ Changing a retention policy changes **what each graph saves**. Planning separate
 chooses **which graph runs** and **where saved values live**. Selecting a save
 variant does not force GPU residency.
 
-`sweep_programs` compares supplied ProfiledPrograms and budgets; it does not
-create or profile candidates. Public-client [preparation settings](advanced/service-client.md)
-expose microbatch, chunk and retention candidates. The generic phase APIs accept supported custom
-models directly.
+`sweep_programs` compares supplied `ProfiledProgram` objects and budgets.
+For training artifacts, `BuildCandidates` describes microbatch, chunk and
+retention choices. `PlanCandidates` supplies budgets and scheduling choices
+for `plan_training`.
 
 For multi-worker runs, declare [parallelism](../reference/engine/parallelism.rst)
 at build, and measure communication and overlap on every worker. Check

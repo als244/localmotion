@@ -35,7 +35,7 @@ artifacts that carry all ranks between allocations.
      - Fresh GPU worker process
 
 PyTorch capture policies (:doc:`frontend`) and framework-neutral core
-subsystems (:doc:`../internals/index`) live under **Advanced & internals**.
+subsystems (:doc:`../internals/index`) live under **Advanced & Internals**.
 
 .. toctree::
    :maxdepth: 1

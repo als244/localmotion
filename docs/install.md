@@ -70,7 +70,7 @@ python -m pip install ./packages/client ./packages/engine \
 
 ## Next steps
 
-- Run [Build, profile, plan and execute](python/phases.md) with your own workload
+- Use [LocalMotion Pipeline](python/phases.md) with a custom workload
   or follow the [four-phase Qwen pretraining example](examples/qwen-pretraining.md).
 - Start the service and run the [Quickstart](python/client-quickstart.md#start-the-service).
 - Prepare datasets and try the [training examples](examples/client-training.md) or [standalone demos](../examples/demos/README.md).

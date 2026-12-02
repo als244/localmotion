@@ -191,7 +191,7 @@ The compute-node install includes the engine (`Server` and `NodeDaemon`), client
 | --- | --- |
 | [Documentation (Read the Docs)](https://localmotion.readthedocs.io/en/latest/) | Hosted user guides and Python API reference |
 | [Installation](docs/install.md) | Compute-node, client-only, Conda, and CPU-only offline planner setup |
-| [Build, profile, plan and execute](docs/python/phases.md) | Phase inputs, outputs and hardware requirements |
+| [LocalMotion Pipeline](docs/python/phases.md) | Phase inputs, outputs and public APIs |
 | [Client guide](docs/python/client.md) | Connections, training runs, plans, validation, and checkpoints |
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
 | [Runnable demos](examples/demos/README.md) | Ready-to-run fine-tuning, long-context, saved-plan, and offline-sweep scripts |

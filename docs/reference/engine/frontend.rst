@@ -22,7 +22,12 @@ Runtime and invocation
 Stage partitioning
 ------------------
 
-Set checkpoint-stage boundaries (`PartitionPolicy`, `IsolateOperations`).
+``partition="auto"`` follows repeated children in a module hierarchy, such as
+blocks in a decoder stack. ``"whole"`` makes one stage. For custom boundaries,
+implement `PartitionPolicy.assign_stages` and map each executable FX node to
+a contiguous stage. Build derives inputs, outputs and backward dependencies
+at those boundaries. Follow a six-operation graph from export to stages in
+:doc:`Stage partitioning <../../examples/custom-partitioning>`.
 
 .. autoclass:: localmotion.pytorch.PartitionPolicy
 
@@ -46,8 +51,14 @@ Control what each stage's save and recompute variants retain for backward.
 Axis chunking
 -------------
 
-Slice selected stage regions along one axis (`ChunkPolicy`, `ChunkRegions`,
-`AxisChunks`).
+``chunking=None`` runs stages whole. A `ChunkPolicy` examines each `StageInfo`
+and returns `AxisChunks` to slice compatible inputs along a shared axis.
+Map stage input positions to tensor dimensions. For a row-wise projection
+with 17 rows and chunk size 7, this produces two 7-row calls and one 3-row
+call with the same weights. Use `ChunkRegions` to choose slices separately
+for operations within a stage. See the
+:doc:`worked projection <../../python/advanced/build/chunking>` for the callback
+and how backward combines gradients.
 
 .. autoclass:: localmotion.pytorch.ChunkPolicy
 

@@ -1,8 +1,11 @@
 # Data, batches and model inputs
 
-Training code submits a global batch of logical examples. The model and objective declare the fields in each example. LocalMotion fits the batch into an admitted plan, packs its microbatches and delivers each worker’s inputs. The data loader works across single-worker and distributed runs.
+Training code submits a global batch of examples. Model and objective schemas
+declare which fields each example supplies. LocalMotion chooses an admitted
+plan that fits, packs examples into microbatches and delivers inputs to each
+worker. A data loader can serve both single-worker and distributed runs.
 
-## Describe the inputs and batch limits
+## Input schemas and batch limits
 
 A model component declares its inputs with an `InputSchema`. Each `TensorField` names a field, its dtype, its shape for **one example** and how it batches. The objective declares its own fields, such as labels or weights. A `Capacity` names a quantity and its units and tells LocalMotion how to measure it. Use `count` for examples, `sum` for total length along a field axis, or `max` for the largest such length. A scheduled capacity includes padding when checking a physical layout. [Input schema reference](../reference/client/extensions.rst)
 

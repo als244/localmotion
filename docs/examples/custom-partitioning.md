@@ -1,136 +1,153 @@
-# Custom stage partitioning
+# Stage partitioning
 
-Automatic partitioning follows repeated module structure. Use a custom
-`PartitionPolicy` when the application has a better semantic boundary or must
-control stage granularity explicitly. The [architecture contract](../architecture/partitioning.md)
-defines stage occurrences, derived object contracts and scheduled tasks; the
-[API reference](../reference/engine/frontend.rst) documents the argument.
+A stage is a contiguous group of operations in an exported PyTorch graph.
+Build derives its tensor inputs and outputs. For training, it can compile
+different ways to save or recompute activations within that stage. Plan
+chooses among those implementations using measured costs.
 
-This policy assigns a new stage after a fixed number of executable FX nodes:
+## How `auto` finds stages
+
+Consider a model with two repeated blocks and a separate output head.
 
 ```python
-from __future__ import annotations
-
-from collections.abc import Mapping
-from dataclasses import dataclass
-
 import torch
-import torch.nn as nn
-from torch.fx import GraphModule
-from localmotion import build_step
-from localmotion.pytorch.partition import PartitionPolicy
+from torch import nn
 
+class Decoder(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.norm = nn.LayerNorm(8)
+        self.blocks = nn.ModuleList([nn.Linear(8, 8), nn.Linear(8, 8)])
+        self.head = nn.Linear(8, 2)
+
+    def forward(self, x):
+        x = self.norm(x)
+        for block in self.blocks:
+            x = block(x).relu()
+        return self.head(x)
+
+model = Decoder()
+rows = torch.randn(17, 8)
+```
+
+1. Build looks for outer groups with at least two direct children of the same
+   module class. Here it finds `blocks`. A group can be a `ModuleList`,
+   `Sequential` or an ordinary module.
+2. It walks executable FX nodes in graph order. Module paths in
+   `node.meta["nn_module_stack"]` identify calls belonging to `blocks.0` and
+   `blocks.1`. Moving to a different child starts a stage. The root-level
+   `relu()` after each call stays with that block.
+3. Operations before the first block form a prologue. After the last block,
+   a call attributed to a module outside the group starts an epilogue.
+   Here these are `norm` and `head`. Without a repeated group in the exported
+   computation, `auto` produces one stage.
+
+| Policy | Stage boundaries in this model |
+| --- | --- |
+| `"auto"` (default) | `norm` → `blocks.0 + relu` → `blocks.1 + relu` → `head` |
+| `"whole"` | One stage from `norm` through `head` |
+| `EveryNNodes(3)` below | `norm + blocks.0 + relu` → `blocks.1 + relu + head` |
+
+Each arrow is a boundary where Build derives data dependencies. Repeated
+stages can share compiled code while keeping their own calls and weights.
+Profile measures these choices after capture.
+
+## Write a custom policy
+
+Implement `assign_stages(graph_module, module)`. This policy groups every
+three executable FX nodes together. With six operations in the forward
+graph above, it produces two stages. A model-specific policy can use operator
+targets or module paths to choose a semantic boundary instead.
+
+```python
+from dataclasses import dataclass
+from localmotion import build_forward
 
 @dataclass(frozen=True)
-class EveryNNodes(PartitionPolicy):
+class EveryNNodes:
     nodes_per_stage: int
 
-    def assign_stages(
-        self,
-        graph_module: GraphModule,
-        module: nn.Module,
-    ) -> Mapping[str, int]:
-        del module
-        if self.nodes_per_stage <= 0:
+    def __post_init__(self):
+        if self.nodes_per_stage < 1:
             raise ValueError("nodes_per_stage must be positive")
-        executable = [
-            node
-            for node in graph_module.graph.nodes
-            if node.op not in {"placeholder", "output", "get_attr"}
-        ]
+
+    def assign_stages(self, graph_module, module):
+        nodes = (
+            node for node in graph_module.graph.nodes
+            if node.op not in {"placeholder", "get_attr", "output"}
+        )
         return {
             node.name: index // self.nodes_per_stage
-            for index, node in enumerate(executable)
+            for index, node in enumerate(nodes)
         }
 
-
-program = build_step(
-    model,
-    objective=objective,
-    optimizer=torch.optim.AdamW(model.parameters(), lr=3e-4, foreach=False),
-    example_args=(features,),
-    example_kwargs={"targets": targets},
-    partition=EveryNNodes(nodes_per_stage=12),
-)
+program = build_forward(model, example_args=(rows,), partition=EveryNNodes(3))
 ```
 
-The model, objective and CPU input tensors are defined as in the
-[phase guide](../python/phases.md). Partitioning happens during build;
-profiling and planning consume the resulting Program without calling the policy.
-
-The returned mapping must:
-
-- contain every executable node exactly once and no placeholder, output, or
-  `get_attr` nodes;
-- use nonnegative integer labels;
-- assign each label to one contiguous topological interval;
-- leave the supplied graph unchanged.
-
-Labels need not be consecutive; LocalMotion normalizes them by first appearance.
-Missing/extra nodes, noncontiguous reuse of a label, invalid values, graph
-mutation, or a policy exception becomes a `CaptureError` before compilation.
-
-Node-count partitioning is intentionally simple and is not necessarily a good
-performance policy. A production policy can inspect `node.meta`, module paths,
-operator targets, and the source module, while preserving the same complete
-and contiguous contract. Partitioning only defines stages; graph-pair
-construction, graph-pair selection, the plan search, and physical admission
-remain unchanged.
-
-## A model-scale example
-
-[GLMStages](../../packages/workloads/src/localmotion_workloads/models/shared/glm/partitioning.py) implements this same
-protocol using exported module paths. Pass an instance as `partition=` to
-`build_step`. The resulting Program can be measured and planned with different
-budgets and orderings without rebuilding its partition.
-Model operators contain no partition API calls. Other architectures can supply
-their own policy in exactly the same way.
-
-Inkling's optional long-context policy adds expert boundaries on repeated
-global-attention layers. A client can offer the default partition and this
-named policy in separate `BuildCase` entries of one `BuildCandidates`.
-[Inkling build cases](../../packages/workloads/src/localmotion_workloads/models/inkling2_mini/README.md#attention-memory-at-long-sequence-lengths)
-
-## Checkpoint boundaries and execution regions
-
-The builder's `partition=` controls checkpoint stages. Its independent
-`chunking=` argument can split execution inside those stages without creating
-additional saved checkpoint boundaries:
+Give every executable node one nonnegative integer label. Each label must
+cover one contiguous run in graph order. Leave the graph and model unchanged.
+Build checks the assignments and derives aliases, mutations and backward
+dependencies. For a training step, the exported graph also contains the loss
+computation. The policy sees those additional operations.
 
 ```python
-from localmotion.pytorch import ChunkRegions, IsolateOperations
+from localmotion import build_step
 
-execution_policy = ChunkRegions(
-    partition=IsolateOperations(sequence_operator_targets, base="whole"),
-    chunking=axis_policy,
-    variants=("save", "recompute"),
+def objective(model, rows, targets):
+    return (model(rows) - targets).square().mean(), {}
+
+step = build_step(
+    model,
+    objective=objective,
+    optimizer=torch.optim.AdamW(model.parameters(), lr=0.001, foreach=False),
+    example_args=(rows, torch.randn(17, 2)),
+    partition=EveryNNodes(3),
 )
-
-# Supply these alongside the model, objective, optimizer and example inputs.
-build_options = {
-    "partition": checkpoint_policy,
-    "chunking": execution_policy,
-}
 ```
 
-Here `sequence_operator_targets` names the application's sequence operations,
-`checkpoint_policy` implements `PartitionPolicy`, and `axis_policy` implements
-[`ChunkPolicy`](../reference/engine/frontend.rst). Its
-`configure_stage` callback receives each explicit forward or backward region.
-Return `None` for an intact sequence operation, or `AxisChunks` with the region's
-input-axis mappings and chunk size for independent work. Projection and expert
-regions can use different sizes. There is no assumption that the selected axis
-is the leading dimension or represents tokens.
+## Compare partitions in a training run
 
-Separate execution regions can still exchange full-axis intermediates. To keep
-intermediates bounded while using different inner chunk sizes, compose the
-inner regions through `AxisChunks.regions`; see
-[bounded composition](../architecture/axis-chunking.md). Optional execution
-lifetime rules control movement and explicitly permitted local replay.
+Supply alternatives to `build_training` as named policies. This compares
+automatic and whole-graph partitioning at one microbatch size.
 
-[`GraphPairPolicy`](../reference/engine/frontend.rst) separately
-controls the SAVE and RECOMPUTE cuts. Retention does not pin a tensor to a device:
-the planner still chooses variants, placement and transfers. The service's
-[build candidates](../python/advanced/build/stage-policies.md) let callers search
-multiple configurations and select the admitted Plan with the lowest simulated
-time.
+```python
+from localmotion_client import BuildCandidates
+from localmotion_client.preparation import Policy
+
+candidates = BuildCandidates(
+    microbatch_sizes=[128],
+    partitioning=[
+        Policy("localmotion/partition@1", {"mode": "auto"}),
+        Policy("localmotion/partition@1", {"mode": "whole"}),
+    ],
+)
+```
+
+For a custom training workload, register the policy in your package’s
+registration hook. Here `source()` supplies that package's
+`ComponentSource`, as in the [extension example](../python/advanced/writing-extensions.md).
+The frozen dataclass serves as both configuration and policy.
+
+```python
+from localmotion.training.components import PolicyComponent
+
+def register(registry):
+    registry.add_policy(
+        PolicyComponent("my_package/every_n_nodes@1", "partition",
+                        EveryNNodes, lambda config: config),
+        source=source(),
+    )
+```
+
+Select it with `Policy("my_package/every_n_nodes@1", {"nodes_per_stage": 3})`
+in `BuildCandidates.partitioning`. The GLM
+workload uses module paths to bound decoder and vision blocks. Inkling can
+also introduce expert boundaries on selected attention layers.
+[Policy registration](../python/advanced/components.md#preparation-and-capture) ·
+[GLM policy](../../packages/workloads/src/localmotion_workloads/models/shared/glm/partitioning.py) ·
+[Inkling build cases](../../packages/workloads/src/localmotion_workloads/models/inkling2_mini/README.md#attention-memory-at-long-sequence-lengths)
+
+To split work inside a stage along a tensor axis, see
+[Axis chunking](../python/advanced/build/chunking.md).
+[Partitioning architecture](../architecture/partitioning.md) describes stage
+occurrences, graph contracts and how training folds control-only stages.

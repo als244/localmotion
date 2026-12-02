@@ -23,7 +23,7 @@ Most training scripts interact with four core surfaces:
      - `~localmotion_client.TrainingClient`, `~localmotion_client.results.TrainingResult`
 
 Extension-author schemas (:doc:`extensions`) and protocol return records
-(:doc:`records`) live under **Advanced & internals**.
+(:doc:`records`) live under **Advanced & Internals**.
 
 .. toctree::
    :maxdepth: 1

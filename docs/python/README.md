@@ -2,8 +2,9 @@
 
 ## Guides
 
-Start with [Build, profile, plan and execute](phases.md). The
-[Qwen pretraining example](../examples/qwen-pretraining.md) runs the four phases independently and passes the saved output to the next one.
+Start with [LocalMotion Pipeline](phases.md) for phase APIs and their inputs and
+outputs. Follow [Qwen pretraining](../examples/qwen-pretraining.md) to build,
+profile, plan and execute a training run in Python.
 
 | Goal | Guide |
 | --- | --- |

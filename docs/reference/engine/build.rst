@@ -6,6 +6,10 @@ Builders partition computation into checkpoint stages, lower each stage to
 tasks with save/recompute alternatives, and finalize compiled task code on a
 representative device.
 
+For worked examples of ``partition=`` and ``chunking=``, see
+:doc:`Stage partitioning <../../examples/custom-partitioning>` and
+:doc:`Axis chunking <../../python/advanced/build/chunking>`.
+
 Builders
 --------
 

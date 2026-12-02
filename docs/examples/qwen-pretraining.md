@@ -1,8 +1,8 @@
 # Qwen3-30B-A3B pretraining on eight GPUs
 
-Build on one GPU, profile on eight, plan on CPU and execute on eight. Run the
-modules below from the repository root, using a working directory shared by
-the jobs or copying the named artifacts between them.
+Pretrain Qwen3-30B-A3B on FineWeb-Edu with eight-way data parallelism.
+Compare four microbatch sizes under a 20 GiB GPU memory budget per worker.
+Run the example modules from the repository root.
 
 ## Prepare FineWeb-Edu
 
@@ -17,9 +17,11 @@ python -m tools.datasets.prepare_text \
     --out data/fineweb-qwen3
 ```
 
-## Define the workload
+## Workload
 
-The workload defines the model, objective, optimizer and global batch limits. Pass the microbatch sizes and parallelism to Build and the execution memory budgets to Plan.
+`TrainingSetup` describes a model, objective, optimizer and global batch
+limits. Build takes candidate microbatch sizes and parallelism layouts.
+Plan takes memory budgets.
 
 ```python
 from localmotion_client import (
@@ -49,14 +51,14 @@ workload = TrainingSetup(
 | Precision | BF16 parameters; FP32 gradients, master weights, and Adam state |
 | Memory budgets | 20 GiB device / 96 GiB spill per worker (768 GiB total spill) |
 
-The [objective settings](../python/catalog.md#objectives) explain the MoE load-balancing loss.
+The objective combines token cross-entropy with an MoE load-balancing loss.
+[Objective settings](../python/catalog.md#objectives)
 
-## Run the four phases
+## Build
 
-**1. Build on one GPU.** The builder captures equivalent ranks once and writes
-all eight logical ranks' Programs to `build.lm`. The build GPU can be a
-different model from the training GPUs if its compute capability and toolchain
-match. Use the same workload and LocalMotion sources for build and profiling.
+On one GPU, capture each candidate microbatch size once for equivalent ranks.
+`build.lm` contains Programs for all eight ranks. Build and Profile use
+matching workload sources, LocalMotion sources, compute capability and toolchain.
 Run `python -m examples.pretrain.qwen30b.build`. [Build script](../../examples/pretrain/qwen30b/build.py)
 
 ```python
@@ -73,9 +75,10 @@ build_training(
 )
 ```
 
-**2. Profile on eight GPUs.** The client uploads `build.lm` to the service.
-The service measures its tasks and transfers. The client automatically downloads
-`profile.lm` and returns its local path when profiling finishes.
+## Profile
+
+`profile_training` uploads `build.lm` to a service on eight GPUs. Once task
+and transfer measurements finish, the client downloads `profile.lm` and returns its path.
 Run `python -m examples.pretrain.qwen30b.profile`. [Profiling script](../../examples/pretrain/qwen30b/profile.py)
 
 ```python
@@ -85,11 +88,13 @@ with local_client() as service:
     profile = service.profile_training("build.lm", "profile.lm", progress=True).result()
 ```
 
-**3. Plan on CPU.** The planner uses the saved measurements to select the
-schedule and verify each rank's memory layout. Open `plans.html` to inspect the
-predicted step. A compatible LocalMotion or workload revision can replan the
-same measurements. The planner needs the workload package that supplied the
-model. Run `python -m examples.pretrain.qwen30b.plan`. [Planning script](../../examples/pretrain/qwen30b/plan.py)
+## Plan
+
+Eight CPU workers compare schedules using saved measurements. Each rank must
+fit within 20 GiB of GPU memory and 96 GiB of spill. Open `plans.html` to see
+which microbatch size won and inspect its predicted timeline. You can replan on
+a compatible LocalMotion revision with the Qwen workload package installed.
+Run `python -m examples.pretrain.qwen30b.plan`. [Planning script](../../examples/pretrain/qwen30b/plan.py)
 
 ```python
 from localmotion import plan_training
@@ -104,14 +109,16 @@ plan_training(
 )
 ```
 
-**4. Execute on eight GPUs.** Run `python -m examples.pretrain.qwen30b.execute`.
-The script reads contiguous 4096-token windows from FineWeb-Edu and submits ten
-global batches. With the given budget, each full update holds 512 windows across
-eight GPUs. Omit `force_sequence_length` to pack variable-length documents
-into those same microbatches. The loop prepares the
-next batch while the submitted update runs and tracks its loss and throughput
-in the live command table. The learning rate warms up to `1e-5` over two steps
-and decays to `1e-6`. The final update saves `traces/runtime.html`.
+## Execute
+
+Run `python -m examples.pretrain.qwen30b.execute` for ten updates on eight GPUs.
+LocalMotion packs variable-length documents into microbatches by default.
+Here, `force_sequence_length=4096` mimics prepacked pretraining data. Each
+global batch contains 512 contiguous windows of 4096 target tokens.
+
+While an update runs, prepare the next batch. A live table tracks loss and
+throughput. Learning rate warms up to `1e-5` over two steps and decays to
+`1e-6`. The final update saves `traces/runtime.html`.
 [Execution script](../../examples/pretrain/qwen30b/execute.py) · [Data and batching](../python/data.md)
 
 ```python
@@ -128,7 +135,6 @@ with local_client() as service:
     training.close().result()
 ```
 
-For a single eight-GPU allocation, the runnable client demo coordinates the
-four phases and submits batches. It also supports a standalone build with
-`python -m examples.demos.qwen3_30b_dp8 --build-only build.lm`. See
-[qwen3_30b_dp8.py](../../examples/demos/qwen3_30b_dp8.py).
+To let a training client coordinate this pipeline and submit batches, run the
+[Qwen DP8 client demo](../../examples/demos/qwen3_30b_dp8.py). It also supports a
+standalone build with `python -m examples.demos.qwen3_30b_dp8 --build-only build.lm`.
