@@ -48,7 +48,9 @@ plan_training(
   remaining flexible groups. Small spaces can be enumerated exhaustively.
 - **Report and replay.** The default report shows the selected recomputation
   and traversal. Use `report_alternatives` to inspect other admitted schedules
-  for those axes. Set `save_alternatives=True` to include runnable alternatives
+  for those axes. Open **Compare plans** and select a full-update time to see
+  its timeline. The address links directly to that plan, rank, and view.
+  Set `save_alternatives=True` to include runnable alternatives
   in `plans.lm` for explicit replay.
 
 ## Named cases and transfer rates

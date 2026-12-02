@@ -26,6 +26,10 @@
   .pickers select { min-width: 0; }
   .pickers label > span { font-size: 12px; color: var(--muted); }
   .case-name { margin-top: 5px; overflow-wrap: anywhere; }
+  .case-comparison { max-height: min(45vh, 28rem); overflow: auto; }
+  .case-comparison thead th { position: sticky; top: 0; background: var(--panel); }
+  .case-comparison tr[aria-current="true"] { background: var(--wash); }
+  .case-comparison td:first-child { font-weight: 600; white-space: nowrap; }
   button, select { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; font: inherit; max-width: 100%; }
   button, select, summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -95,8 +99,54 @@
 </main>
 <div id="tip" role="tooltip"></div>
 <script id="data" type="application/json">__TIMELINE_DATA__</script>
-<script>
-(function () {
+<script type="module">
+const report = JSON.parse(document.getElementById("data").textContent);
+let cachedCase, cachedData, currentRender;
+
+function loadCase(node) {
+  if (!node) return report;
+  if (node !== cachedCase) {
+    if (node.dataset.encoding === "gzip") {
+      const binary = atob(node.textContent);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      cachedData = new Response(stream).json();
+    } else {
+      cachedData = JSON.parse(node.textContent);
+    }
+    cachedCase = node;
+  }
+  return cachedData;
+}
+
+function render() {
+  currentRender?.abort();
+  currentRender = new AbortController();
+  const signal = currentRender.signal;
+  const comparison = document.querySelector("#cases details");
+  const keepComparisonOpen = comparison?.open;
+  const comparisonScroll = comparison?.querySelector(".case-comparison")?.scrollTop || 0;
+  const focusedPicker = document.activeElement.closest("label")?.firstElementChild?.textContent;
+  for (const id of ["cases", "prepared", "plan", "sub", "tabs", "panels", "tasks"]) {
+    document.getElementById(id).replaceChildren();
+  }
+  for (const id of ["cases", "prepared", "tabs"]) document.getElementById(id).className = "";
+  document.getElementById("panels").hidden = false;
+  document.getElementById("tasks").hidden = true;
+  document.getElementById("plan").removeAttribute("role");
+  document.getElementById("tip").style.display = "none";
+  renderView(signal, keepComparisonOpen, comparisonScroll, focusedPicker).catch(error => {
+    if (signal.aborted) return;
+    const message = document.getElementById("plan");
+    message.setAttribute("role", "alert");
+    message.textContent = "Could not open this schedule. " + error.message;
+  });
+}
+window.addEventListener("hashchange", render);
+render();
+
+async function renderView(signal, keepComparisonOpen, comparisonScroll, focusedPicker) {
   __TIMELINE_NAVIGATION__
   // Two families told apart by tone: objects (pools, and transfer bars) in
   // light and mid blues, purples, pinks, teals and greens; task phases
@@ -1099,9 +1149,9 @@
     show(tab);
   }
 
-  window.addEventListener("resize", () => { tip.style.display = "none"; redraw(); });
+  window.addEventListener("resize", () => { tip.style.display = "none"; redraw(); }, {signal});
   redraw();
-})();
+}
 </script>
 </body>
 </html>

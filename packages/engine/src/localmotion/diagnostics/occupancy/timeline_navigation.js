@@ -1,6 +1,5 @@
 // A grouped plan report stores each timeline as its own JSON script. Older
 // reports and invocation traces carry a single document with zero or more views.
-const report = JSON.parse(document.getElementById("data").textContent);
 const variants = report.variants || [];
 const oldView = /^#view-(\d+)(-tasks)?$/.exec(location.hash);
 const route = new URLSearchParams(location.hash.slice(1));
@@ -20,7 +19,6 @@ function navigate(name, index, candidateId) {
   if (candidateId != null) next.set("candidate", candidateId);
   if (tab === "tasks") next.set("tab", tab);
   location.hash = next.toString();
-  location.reload();
 }
 
 function picker(parent, label, items, selectedValue, changed) {
@@ -34,11 +32,14 @@ function picker(parent, label, items, selectedValue, changed) {
     option.selected = value === selectedValue;
   }
   select.onchange = () => changed(select.value);
+  if (label === focusedPicker) select.focus({preventScroll: true});
 }
 
 function bestCase(cases) {
   // A communication assumption is meaningful only within its own scenario.
-  const eligible = cases.filter(c => c.error == null && !c.alternative && c.estimated_step_seconds != null);
+  const feasible = cases.filter(c => c.error == null && c.estimated_step_seconds != null);
+  const winners = feasible.filter(c => !c.alternative);
+  const eligible = winners.length ? winners : feasible;
   const measured = eligible.filter(c => c.scenario === "measured");
   const pool = measured.length ? measured : eligible.filter(c => c.scenario === eligible[0]?.scenario);
   return pool.slice().sort((a, b) => a.estimated_step_seconds - b.estimated_step_seconds
@@ -55,6 +56,10 @@ if (variant) {
   const layouts = new Map();
   for (const c of variants) {
     if (layouts.has(c.layout)) continue;
+    if (report.layout_labels?.[c.layout]) {
+      layouts.set(c.layout, report.layout_labels[c.layout]);
+      continue;
+    }
     const p = c.settings.parallelism;
     if (!p) { layouts.set(c.layout, c.layout); continue; }
     const rules = Object.values(p.parameter_placements || {}).filter(rule => rule.kind === "Sharded");
@@ -96,6 +101,9 @@ if (variant) {
     const available = subset;
     const value = c => String(values.get(c)[column] ?? "—");
     const choices = [...new Set(available.map(value))];
+    if (column === "Microbatch" || column === "Passes × breadth") {
+      choices.sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+    }
     picker(filters, column, choices.map(v => [v, v]), value(variant),
       v => choose(bestCase(available.filter(c => value(c) === v))));
     subset = subset.filter(c => value(c) === value(variant));
@@ -107,11 +115,16 @@ if (variant) {
   if (variant.error) element("p", variant.error, root);
   if (variants.length > 1) {
     const details = element("details", null, root);
+    details.open = keepComparisonOpen ?? report.expand_comparison ?? false;
     element("summary", "Compare plans (" + variants.length + ")", details);
-    const table = element("table", null, element("div", null, details));
-    table.parentNode.className = "scroll";
-    const head = element("tr", null, table);
-    ["Plan", ...columns, "Full update", "Status"].forEach(k => element("th", k, head));
+    const scroll = element("div", null, details); scroll.className = "case-comparison";
+    const table = element("table", null, scroll);
+    const head = element("tr", null, element("thead", null, table));
+    const body = element("tbody", null, table);
+    const names = variants.filter(c => !c.alternative).map(c => c.name).sort((a, b) => b.length - a.length);
+    const baseName = c => names.find(name => c.name === name || c.name.startsWith(name + "--")) || c.name;
+    const namedCases = new Set(variants.map(baseName)).size > 1;
+    ["Full update", ...(namedCases ? ["Case"] : []), ...columns, "Status"].forEach(k => element("th", k, head));
     const ordered = [...variants].sort((a, b) =>
       (a.scenario !== "measured") - (b.scenario !== "measured") || a.scenario.localeCompare(b.scenario)
       || a.settings.memory.device_gib - b.settings.memory.device_gib
@@ -120,19 +133,24 @@ if (variant) {
       || (a.estimated_step_seconds ?? Infinity) - (b.estimated_step_seconds ?? Infinity)
       || a.name.localeCompare(b.name));
     ordered.forEach(c => {
-      const row = element("tr", null, table);
-      const link = element("a", c.name, element("td", null, row));
+      const row = element("tr", null, body);
+      if (c === variant) row.setAttribute("aria-current", "true");
+      const time = c.estimated_step_seconds == null ? "Details" : c.estimated_step_seconds.toFixed(3) + " s";
+      const link = element("a", time, element("td", null, row));
+      link.title = c.name;
+      link.setAttribute("aria-label", time + " · " + c.name);
       link.href = "#" + new URLSearchParams({plan: c.name});
-      link.onclick = e => { e.preventDefault(); choose(c); };
+      if (namedCases) element("td", baseName(c), row);
       columns.forEach(k => element("td", values.get(c)[k] ?? "—", row));
-      element("td", c.estimated_step_seconds == null ? "—" : c.estimated_step_seconds.toFixed(3) + " s", row);
-      element("td", c.error || (c.alternative ? "Alternative" : "Selected"), row);
+      element("td", c.error || (c.alternative ? "Alternative" : "Winner"), row);
     });
+    scroll.scrollTop = comparisonScroll;
   }
 }
 const caseData = variant && document.getElementById("case-" + variants.indexOf(variant));
 if (variant && !caseData) return;
-const DOCUMENT = caseData ? JSON.parse(caseData.textContent) : report;
+const DOCUMENT = await loadCase(caseData);
+if (signal.aborted) return;
 const rows = DOCUMENT.rows || [];
 const candidates = rows.filter(row => row.kind === "candidate").map(row => row.values);
 const views = DOCUMENT.views || [];

@@ -330,7 +330,13 @@ def plan_variants(
                         shutil.copyfileobj(data, output)
                         output.write(suffix.encode())
                 else:
-                    write_variant_report([(r.row(), r.report) for r in results], staged)
+                    write_variant_report(
+                        [(r.row(), r.report) for r in results],
+                        staged,
+                        expand_comparison=bool(
+                            report_alternatives or save_alternatives
+                        ),
+                    )
                 staged.replace(report)
         if not saved:
             raise PlanInfeasibleError(
