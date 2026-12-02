@@ -23,7 +23,7 @@ candidates = BuildCandidates(
 )
 ```
 
-With 48 decoder blocks, 131072 packed tokens and a cross-entropy
+With 48 decoder blocks, one 131072-token sequence and a cross-entropy
 objective, the two modes produce these forward stages.
 
 | Mode | Stages in the compiled training step |

@@ -8,9 +8,11 @@ attention context.
 
 ## Compare full projections with 8K chunks
 
-Qwen3-30B-A3B can pack four 32K sequences into one 128K-token microbatch.
-The built-in packed-text policy lets Build compare full projections with
-projections evaluated on 8K tokens at a time.
+The Qwen3-30B-A3B example uses **one 131072-token sequence** per
+microbatch. It sets the model’s rotary position capacity to 131072 and the
+batch limits to `max_sequence_length=131072` and `max_sequences=1`.
+The built-in packed-text policy compares full projections with projections
+evaluated on 8192 tokens at a time.
 
 ```python
 from localmotion_client.text import text_build_candidates
@@ -28,23 +30,29 @@ against the cost of the additional calls. Run
 `python examples/qwen_build_policies.py chunking` to write `chunking/build.lm`.
 [Runnable Qwen example](../../../../examples/qwen_build_policies.py)
 
-## How chunk regions work
+(how-chunk-regions-work)=
+## Execution regions and chunks
 
-A checkpoint **stage** is where Plan can choose how much to save for backward.
-A **chunk region** groups operations inside one forward or backward task.
-In `ChunkRegions(partition=..., chunking=...)`, the partition policy sets the
-region boundaries. The chunking policy receives a `StageInfo` for each region.
-It returns `AxisChunks` to slice that region along a chosen tensor axis, or
-`None` to run it whole. Each region belongs to the same checkpoint stage. The built-in text policy
-cuts around operations that consume complete sequences or routing metadata.
+A **checkpoint stage** is where Plan chooses a save or recompute form. Inside
+a stage, an **execution region** is a contiguous group of operations in one
+forward or backward task. A region can run whole or in slices. A **chunk**
+is one slice along a tensor axis. A region that runs in slices is a
+*chunked execution region*.
+
+`ChunkRegions` combines two policies. Its `partition` policy sets execution
+region boundaries. Its `chunking` policy receives a `StageInfo` for each
+region and returns `AxisChunks` to select an axis and slice size, or
+`None` to run that region whole. Plan schedules the parent task. Intermediate
+values passed between regions count toward that task’s workspace.
 [Packed-text chunk policy](../../../../packages/workloads/src/localmotion_workloads/policies/text/execution.py)
 
-The attention path through a Qwen3-30B-A3B decoder block uses both kinds of region.
+In the Qwen block, projection regions run once per 8K chunk. The attention
+region runs once for the entire sequence.
 
-| Operations in forward order | Execution for 128K packed tokens |
+| Operations in forward order | Execution for one 128K-token sequence |
 | --- | --- |
 | Input normalization and Q, K, V projections | Process 16 slices of 8192 token rows. Assemble the Q, K and V inputs for attention. |
-| Packed attention | Run once across all 131072 positions. Sequence offsets preserve four independent 32768-token attention contexts. |
+| Causal attention | Run once for the full 131072-token sequence. Each token can attend to every earlier position, including positions in earlier projection chunks. |
 | Attention output projection, residual and normalization | Process 16 slices of 8192 rows. Each slice writes its corresponding output rows. |
 | Routed expert computation | The default grouped-GEMM provider consumes the full token extent. It routes each token to 8 of 128 experts. |
 
@@ -56,17 +64,44 @@ needs the full query for attention. These sizes describe individual tensors.
 Profile measures peak workspace with all live tensors present.
 [Qwen model dimensions](../../../../packages/workloads/src/localmotion_workloads/models/qwen3moe/config.py)
 
-Backward uses the same sequence offsets. Input gradients from a token-local
-projection occupy disjoint rows. Its weight gradient adds contributions from
-all 16 slices. The graph-pair policy determines which activations live from
-forward to backward.
-[Graph-pair policies](stage-policies.md)
-
 Expert computation has a separate `moe_chunks` setting. The Qwen example
 uses the default full-size expert computation. For a supported expert
 implementation, `ChunkRegions` can nest. For example, the policy can run
 an expert region in 16384-token slices and its router projection in
 8192-token slices inside each one.
+
+## Backward through the same 128K sequence
+
+Build differentiates the complete checkpoint stage first. It then applies
+the chunk policy to the resulting backward graph. Follow the gradient
+through the attention part of one Qwen block.
+
+1. **Output projection.** After the expert and residual paths send their
+   gradients back, the output projection processes 8192 token rows at a time.
+   Its 16 slices fill the gradient of the attention output for all 131072
+   positions.
+2. **Causal attention.** One attention backward call reads the full output
+   gradient, Q, K, V and the forward attention results. It produces
+   full-sequence gradients for Q, K and V. For one head with uniform attention,
+   a unit gradient on the final token’s output sends `1 / 131072` to the
+   corresponding value component at every position, including the first.
+3. **Q, K and V projections.** Backward follows each branch through its
+   rotation or normalization where present, then through its projection in
+   8192-row slices. The three branches contribute to the input gradient for
+   the same token rows.
+
+For the query projection `Y = X @ W.T`, each slice writes
+`dX[rows] = dY[rows] @ W` to distinct input rows. Every slice used the same
+`[4096, 2048]` weight, so its gradient **sums** the 16 contributions
+`dY[rows].T @ X[rows]`. The optimizer receives one gradient for that weight.
+
+The graph-pair policy determines how backward obtains its forward values.
+With the default `cost-input` policy, Qwen’s `save` form retains attention
+results. Its `recompute` form replays full-sequence attention to recover them.
+The `cost-attention` policy also keeps the attention output and softmax
+statistics in its `recompute` form. Each choice runs attention backward
+once per block and microbatch.
+[Graph-pair policies](stage-policies.md)
 
 ## Write a custom chunk policy
 

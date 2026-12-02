@@ -24,8 +24,8 @@ candidates = text_build_candidates(
 
 Each name describes the `save` form first and the `recompute` form second.
 For one Qwen3-30B-A3B decoder block, the compiled graphs retain the
-following intermediate tensors beyond the stage inputs. Sizes are per
-microbatch at 131072 packed tokens with full-size projections.
+following intermediate tensors beyond the stage inputs. Each microbatch
+holds one 131072-token sequence and uses full-size projections.
 
 | Built-in policy | `save` retains | `recompute` retains | Attention replay in `recompute` |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ microbatch at 131072 packed tokens with full-size projections.
 | `cost-attention` | Values chosen by cost · 5.84 GiB | Attention results · 1040 MiB | No |
 | `attention-input` | Attention results · 1040 MiB | 0 extra bytes | Yes |
 
-At 128K packed tokens, the BF16 attention output has shape
+For this 128K-token sequence, the BF16 attention output has shape
 `[131072, 32, 128]` and occupies **1 GiB**. The FP32 softmax log-sum-exp
 adds **16 MiB**, one value per token and query head. Keeping this pair lets
 backward skip one forward attention call per recomputed block and microbatch.

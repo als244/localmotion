@@ -30,7 +30,7 @@ These examples call the build, profile, plan and execute APIs directly:
 - [Forward-only execution](forward-only.md): prediction and evaluation Plans.
 - [Reusable planning](reusable-planning.md): plan saved profiles without a GPU.
 - [Custom partitioning](custom-partitioning.md): control capture boundaries.
-- Compare the built-in [axis chunking](../python/advanced/build/chunking.md) and [graph-pair policies](../python/advanced/build/stage-policies.md) on Qwen3-30B-A3B at 128K packed tokens.
+- Compare the built-in [axis chunking](../python/advanced/build/chunking.md) and [graph-pair policies](../python/advanced/build/stage-policies.md) on Qwen3-30B-A3B with one 128K-token sequence.
 - [Diagnostics](diagnostics.md): compare simulated and measured timelines.
 
 Build and profiling need a representative GPU. Artifact inspection, planning and

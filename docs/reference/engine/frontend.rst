@@ -53,10 +53,10 @@ presets in :doc:`Graph-pair policies <../../python/advanced/build/stage-policies
 Axis chunking
 -------------
 
-``chunking=None`` runs stages whole. A `ChunkRegions` policy partitions work
-inside each task. Its `ChunkPolicy` can return `AxisChunks` for a token-local
-projection and leave packed attention whole. Follow a 128K-token microbatch
-through Qwen’s projection, attention and expert regions in
+``chunking=None`` runs stages whole. A `ChunkRegions` policy partitions a
+task into execution regions. Its `ChunkPolicy` returns `AxisChunks` for
+regions that run in slices and None for regions that run whole. Follow one
+128K-token sequence through Qwen’s forward and backward regions in
 :doc:`Axis chunking <../../python/advanced/build/chunking>`.
 
 .. autoclass:: localmotion.pytorch.ChunkPolicy

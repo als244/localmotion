@@ -1,4 +1,4 @@
-"""Compare installed Build policies on Qwen3-30B-A3B at 128K packed tokens."""
+"""Compare installed Build policies on Qwen3-30B-A3B with one 128K-token sequence."""
 
 import argparse
 from pathlib import Path
@@ -55,7 +55,7 @@ def main():
     workload = TrainingSetup(
         model=Model(
             "qwen3moe",
-            config={"preset": "30b-a3b"},
+            config={"preset": "30b-a3b", "architecture": {"max_seq_len": 131072}},
             initialize=Weights.random(seed=0),
         ),
         objective=Objective("cross_entropy"),
@@ -63,8 +63,8 @@ def main():
         global_batch=BatchConfig(
             limits={
                 "token_capacity": 131072,
-                "max_sequence_length": 32768,
-                "max_sequences": 4,
+                "max_sequence_length": 131072,
+                "max_sequences": 1,
             }
         ),
     )
