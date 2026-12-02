@@ -26,7 +26,7 @@ Stage partitioning
 blocks in a decoder stack. ``"whole"`` makes one stage. For custom boundaries,
 implement `PartitionPolicy.assign_stages` and map each executable FX node to
 a contiguous stage. Build derives inputs, outputs and backward dependencies
-at those boundaries. Follow a six-operation graph from export to stages in
+at those boundaries. Compare both modes on Qwen3-30B-A3B in
 :doc:`Stage partitioning <../../examples/custom-partitioning>`.
 
 .. autoclass:: localmotion.pytorch.PartitionPolicy
@@ -38,7 +38,9 @@ at those boundaries. Follow a six-operation graph from export to stages in
 Graph pairs and retention
 -------------------------
 
-Control what each stage's save and recompute variants retain for backward.
+A `GraphPairPolicy` gives the save and recompute forms independent rules for
+retaining forward values. Compare Qwen attention under all three packed-text
+presets in :doc:`Graph-pair policies <../../python/advanced/build/stage-policies>`.
 
 .. autoclass:: localmotion.pytorch.GraphPairPolicy
 
@@ -51,14 +53,11 @@ Control what each stage's save and recompute variants retain for backward.
 Axis chunking
 -------------
 
-``chunking=None`` runs stages whole. A `ChunkPolicy` examines each `StageInfo`
-and returns `AxisChunks` to slice compatible inputs along a shared axis.
-Map stage input positions to tensor dimensions. For a row-wise projection
-with 17 rows and chunk size 7, this produces two 7-row calls and one 3-row
-call with the same weights. Use `ChunkRegions` to choose slices separately
-for operations within a stage. See the
-:doc:`worked projection <../../python/advanced/build/chunking>` for the callback
-and how backward combines gradients.
+``chunking=None`` runs stages whole. A `ChunkRegions` policy partitions work
+inside each task. Its `ChunkPolicy` can return `AxisChunks` for a token-local
+projection and leave packed attention whole. Follow a 128K-token microbatch
+through Qwen’s projection, attention and expert regions in
+:doc:`Axis chunking <../../python/advanced/build/chunking>`.
 
 .. autoclass:: localmotion.pytorch.ChunkPolicy
 

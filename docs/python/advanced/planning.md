@@ -41,7 +41,7 @@ plan_training(
   once its gradients are ready and all reads of its old value have finished.
   `tail` runs optimizer tasks after backward. This choice applies to an
   integrated training step.
-- **Recomputation.** Build determines the available forward/backward forms.
+- **Recomputation.** [Graph-pair policies](build/stage-policies.md) determine the forward/backward forms available to Plan.
   PressureFit searches which form to use for each flexible group. A
   `tail_save_counts` value fixes that many eligible forward invocations at
   the end of each pass to save. Fractions from zero to one apply to the

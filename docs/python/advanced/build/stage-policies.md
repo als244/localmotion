@@ -1,58 +1,100 @@
-# Graph-pair policies and build cases
+# Graph-pair policies
 
-These options change the programs Build produces. Supply alternatives
-before profiling. CPU planning can then compare their measured costs.
+A graph pair consists of a stage’s forward graph and its matching backward
+graph. Forward produces the stage output and keeps values that backward
+will read. Backward can also regenerate intermediates from the stage inputs
+and weights. Build can compile two pairs for one stage, called `save` and
+`recompute`. Both compute the same gradients.
 
-| Build option | What changes |
-| --- | --- |
-| [Stage partitioning](../../../examples/custom-partitioning.md) | Checkpoint boundaries where Plan can choose a forward/backward implementation. |
-| [Axis chunking](chunking.md) | How a stage computes on slices of a tensor and combines their results within a microbatch. |
-| Graph-pair policy | Which values the saving and recomputing implementations retain for backward. Plan chooses between the available forms. |
+## Compare the packed-text policies
 
-## Retention for long sequences
-
-The packed-text helper can compare unchunked projections with 8192-token
-projection chunks while keeping the same 32768-token microbatch. Attention
-uses the original sequence boundaries. Expert computation has its own
-`moe_chunks` setting.
+Qwen’s attention block illustrates the choice. Replaying its forward attention
+kernel costs compute. Keeping the attention output and its softmax statistics
+costs memory between forward and backward. The packed-text helper offers
+three policies for this trade-off.
 
 ```python
 from localmotion_client.text import text_build_candidates
 
 candidates = text_build_candidates(
-    microbatch_tokens=[32768],
-    projection_chunks=[0, 8192],
-    retention=["cost-input", "cost-attention"],
+    microbatch_tokens=[131072],
+    retention=["cost-input", "cost-attention", "attention-input"],
 )
 ```
 
-In each retention name, the first part describes what the saving form
-keeps and the second describes the recomputing form. `cost` delegates
-retention to the cost-based partitioner, `attention` keeps attention
-outputs, and `input` keeps the inputs required to rerun the work.
-The helper also accepts `attention-input`. The CPU planner controls the
-fraction of flexible stages that recompute and the number of final forward
-invocations saved in each pass. [Advanced Plan](../planning.md)
+Each name describes the `save` form first and the `recompute` form second.
+For one Qwen3-30B-A3B decoder block, the compiled graphs retain the
+following intermediate tensors beyond the stage inputs. Sizes are per
+microbatch at 131072 packed tokens with full-size projections.
 
-## Compare specific combinations
+| Built-in policy | `save` retains | `recompute` retains | Attention replay in `recompute` |
+| --- | --- | --- | --- |
+| `cost-input` (default) | Values chosen by cost · 5.84 GiB | 0 extra bytes | Yes |
+| `cost-attention` | Values chosen by cost · 5.84 GiB | Attention results · 1040 MiB | No |
+| `attention-input` | Attention results · 1040 MiB | 0 extra bytes | Yes |
 
-Use `BuildCandidates(cases=[...])` when choices belong together. Here the
-smaller shape uses the default policies and the larger shape specifies its
-stage boundaries. Pass `candidates` as `build_candidates` to `build_training`.
+At 128K packed tokens, the BF16 attention output has shape
+`[131072, 32, 128]` and occupies **1 GiB**. The FP32 softmax log-sum-exp
+adds **16 MiB**, one value per token and query head. Keeping this pair lets
+backward skip one forward attention call per recomputed block and microbatch.
+All three policies still run the attention backward kernel. Weights, stage
+inputs and temporary kernel workspace are accounted for separately.
+
+Run `python examples/qwen_build_policies.py retention` on a GPU to build all
+three candidates into `retention/build.lm`. The helper selects the registered
+`localmotion/text_retention@1` policy.
+[Runnable Qwen example](../../../../examples/qwen_build_policies.py)
+
+## How the default works
+
+Direct builders use `GraphPairPolicy()`. Its `save` form uses a cost-based
+partition of the forward and backward graphs. Build estimates arithmetic work
+and bytes moved. An operator at or below 16 FLOPs per byte can be replayed
+when doing so saves more memory than keeping its inputs alive. A custom
+operator without a FLOP formula is treated as expensive. In the `recompute`
+form, backward normally replays from stage inputs. Discrete forward decisions
+such as top-k routing are retained by default.
+
+Profile measures both forms on hardware. Plan selects a form for each
+eligible stage and microbatch, then schedules when retained values reside
+on the GPU or move to spill memory. To compare recompute fractions and tail
+saves for already profiled forms, reuse `profile.lm` with `plan_training`.
+[Advanced Plan](../planning.md#memory-and-scheduling)
+
+## Implement `cost-attention` for Qwen
+
+To express the same choice for this Qwen workload with the public policy
+API, give the two forms separate retention rules. The `save` form uses the
+cost heuristic. The `recompute` form retains the result of Qwen’s packed
+attention operator and lets backward regenerate the surrounding projections.
 
 ```python
-from localmotion_client import BuildCandidates, BuildCase
-from localmotion_client.preparation import BuildOptions, Policy
+from localmotion.pytorch import GraphPairPolicy, RetentionPolicy, RetentionRule
 
-candidates = BuildCandidates(cases=[
-    BuildCase(microbatch_size=128),
-    BuildCase(
-        microbatch_size=256,
-        build=BuildOptions(partition=Policy("localmotion/partition@1", {"mode": "auto"})),
+cost_attention = GraphPairPolicy(
+    save=RetentionPolicy(default="cost"),
+    recompute=RetentionPolicy(
+        default="recompute",
+        rules=(
+            RetentionRule("mlops.flash_attention_builtin_aten_fwd.default", "retain"),
+        ),
     ),
-])
+)
 ```
 
-Each case also accepts its own parallelism. The generic `chunking` and
-`graph_pair_policies` axes accept registered policies for custom models.
-[Engine build policies](../../../reference/engine/frontend.rst)
+The rule matches the forward operator overload and covers both tensors it
+returns. Pass `graph_pair_policy=cost_attention` to `build_forward_backward`
+or `build_step`. To apply the rule to a subset of layers, supply a
+`module_pattern` on the rule. For example, `"*blocks.47.mixer"` selects
+the last Qwen attention module.
+
+The installed preset also recognizes relative-attention operators used by
+other models. When projection or expert chunking is enabled, it keeps
+selected provider scratch values local to a chunk.
+[Packed-text policy implementation](../../../../packages/workloads/src/localmotion_workloads/policies/text/__init__.py)
+
+For `build_training`, a custom package can register its policy factory with
+kind `"graph_pair_policy"` and pass the registered name in
+`BuildCandidates.graph_pair_policies`.
+[Policy registration](../../../examples/custom-partitioning.md#compare-partitions-in-a-training-run) ·
+[Frontend API](../../../reference/engine/frontend.rst)
