@@ -257,7 +257,7 @@ assert not any(name.split('.')[0] in {'benchmarks', 'reference', 'qualification'
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_four_phase_qwen_example_compares_three_shapes_for_the_same_dp8_update():
+def test_four_phase_qwen_example_compares_four_shapes_for_the_same_dp8_update():
     from examples.pretrain.qwen30b.build import candidates, workload
     from localmotion.training.preparation.configuration.layouts import prepare_layouts
 
@@ -275,4 +275,4 @@ def test_four_phase_qwen_example_compares_three_shapes_for_the_same_dp8_update()
         if row.candidate.schedule.capacities(setup.config.inputs)["token_capacity"]
         == 2097152
     }
-    assert full_updates == {(16384, 16), (32768, 8), (65536, 4)}
+    assert full_updates == {(8192, 32), (16384, 16), (32768, 8), (65536, 4)}
