@@ -35,6 +35,48 @@ function picker(parent, label, items, selectedValue, changed) {
   if (label === focusedPicker) select.focus({preventScroll: true});
 }
 
+function differingLayoutAxes(layouts, variants) {
+  const specs = new Map(variants.map(c => [c.layout, c.settings.parallelism]));
+  const paths = new Map();
+  function compare(path, values) {
+    const objects = values.filter(v => v != null);
+    if (objects.length && objects.every(v => typeof v === "object" && !Array.isArray(v))) {
+      const keys = new Set(objects.flatMap(Object.keys));
+      if (keys.size) {
+        for (const key of [...keys].sort()) compare([...path, key], values.map(v => v?.[key]));
+        return;
+      }
+    }
+    if (new Set(values.map(v => JSON.stringify(v))).size > 1) {
+      paths.set(JSON.stringify(path), path);
+    }
+  }
+  for (const label of new Set(layouts.values())) {
+    const group = [...layouts].filter(([, name]) => name === label).map(([id]) => specs.get(id));
+    if (group.length > 1) compare([], group);
+  }
+  function title(path) {
+    if (path.join(".") === "default_parameter_storage.min_shard_bytes") return "Minimum shard size";
+    const name = path.map(key => key.includes(".") || key.includes("*") ? key : key.replaceAll("_", " ")).join(" · ");
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  function field(path, spec) {
+    const v = path.reduce((record, key) => record?.[key], spec);
+    if (v === undefined) return "Unset";
+    if (v === null) return "Default";
+    if (path.at(-1) === "min_shard_bytes" && typeof v === "number") {
+      for (const [unit, bytes] of [["GiB", 2 ** 30], ["MiB", 2 ** 20], ["KiB", 1024]]) {
+        if (v > 0 && v % bytes === 0) return (v / bytes).toLocaleString() + " " + unit;
+      }
+      return v.toLocaleString() + " B";
+    }
+    return typeof v === "object" ? JSON.stringify(v) : String(v);
+  }
+  return new Map([...specs].map(([id, spec]) => [
+    id, Object.fromEntries([...paths.values()].map(path => [title(path), field(path, spec)])),
+  ]));
+}
+
 function bestCase(cases) {
   // A communication assumption is meaningful only within its own scenario.
   const feasible = cases.filter(c => c.error == null && c.estimated_step_seconds != null);
@@ -69,15 +111,7 @@ if (variant) {
     layouts.set(c.layout, ranks + (ranks === 1 ? " rank" : " ranks") + " · " + compute
       + (p.num_replicas > 1 ? " · " + p.num_replicas + " replicas" : ""));
   }
-  // Different storage or input placements can have the same compute geometry.
-  const repeated = new Set([...layouts.values()].filter((value, i, all) => all.indexOf(value) !== i));
-  const counts = new Map();
-  for (const [key, label] of layouts) {
-    if (!repeated.has(label)) continue;
-    const number = (counts.get(label) || 0) + 1;
-    counts.set(label, number);
-    layouts.set(key, label + " · layout " + number);
-  }
+  const layoutAxes = differingLayoutAxes(layouts, variants);
   const policy = p => p ? [p.name, ...Object.entries(p.config || {}).map(([key, v]) => key + "=" + JSON.stringify(v))].join(" · ") : "Default";
   const hasResolutions = variants.some(c => c.settings.resolution);
   const percentage = new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1});
@@ -95,12 +129,13 @@ if (variant) {
       Object.entries(row).sort().map(([name, n]) => n + " " + name).join(", ")))].join(" / ");
     return {
       Communication: c.scenario, "Per-worker budget": budget(c),
-      Layout: layouts.get(c.layout), Microbatch: b.microbatch_size?.toLocaleString(), "Stage Partitioning": policy(p.partition),
+      Layout: layouts.get(c.layout), ...layoutAxes.get(c.layout),
+      Microbatch: b.microbatch_size?.toLocaleString(), "Stage Partitioning": policy(p.partition),
       Chunking: policy(p.chunking), "Graph-pair policy": policy(p.graph_pair_policy),
       "Passes × breadth": s.data_ordering && s.data_ordering.depth + " × " + s.data_ordering.breadth,
       Recompute: [resolutionLabel(s.resolution), retention].filter(Boolean).join(" · "),
       "Tail saves": s.search?.tail_save_counts?.join(", "),
-      "Optimizer order": s.optimizer_ordering,
+      "Optimizer order": {stage_interleaved: "Stage interleaved", tail: "Tail"}[s.optimizer_ordering] ?? s.optimizer_ordering,
     };
   }
   const values = new Map(variants.map(c => [c, axes(c)]));
@@ -121,7 +156,9 @@ if (variant) {
   picker(filters, "Plan", subset.map(c => [c.name, c.name]), variant.name,
     v => choose(subset.find(c => c.name === v)));
   if (!filters.children.length) filters.remove();
-  const title = element("h2", variant.name, root); title.className = "case-name";
+  const identity = element("div", null, root); identity.className = "case-identity";
+  element("span", "Plan name", identity);
+  const title = element("h2", variant.name, identity); title.className = "case-name";
   if (variant.error) element("p", variant.error, root);
   if (variants.length > 1) {
     const details = element("details", null, root);
@@ -135,7 +172,7 @@ if (variant) {
     const names = variants.filter(c => !c.alternative).map(c => c.name).sort((a, b) => b.length - a.length);
     const baseName = c => names.find(name => c.name === name || c.name.startsWith(name + "--")) || c.name;
     const namedCases = new Set(variants.map(baseName)).size > 1;
-    ["Full update", ...(namedCases ? ["Case"] : []), ...columns, "Status"].forEach(k => element("th", k, head));
+    const headers = ["Full update", ...(namedCases ? ["Case name"] : []), ...columns, "Status"].map(k => element("th", k, head));
     const ordered = [...variants].sort((a, b) =>
       (a.scenario !== "measured") - (b.scenario !== "measured") || a.scenario.localeCompare(b.scenario)
       || a.settings.memory.device_gib - b.settings.memory.device_gib
@@ -157,27 +194,36 @@ if (variant) {
       if (namedCases) element("td", baseName(c), row);
       columns.forEach(k => element("td", values.get(c)[k] ?? "—", row));
       element("td", c.error || (c.alternative ? "Alternative" : "Winner"), row);
-      const text = [c.name, c.settings.resolution || "", ...[...row.cells].map(cell => cell.textContent)].join(" ");
-      return [row, normalize(text)];
+      const cells = [...row.cells].map(cell => cell.textContent);
+      const text = [c.name, c.settings.resolution, c.settings.optimizer_ordering, ...Object.values(values.get(c)), ...cells].join(" ");
+      return {row, text: normalize(text), values: cells};
     });
+    function filter(query) {
+      const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+      const matches = searchable.filter(item => {
+        item.row.hidden = !terms.every(term => item.text.includes(term));
+        return !item.row.hidden;
+      });
+      // Full-update times link to schedules. All other columns describe differences.
+      headers.slice(1).forEach((header, index) => {
+        const i = index + 1;
+        const same = new Set(matches.map(item => item.values[i])).size <= 1;
+        header.hidden = same;
+        for (const item of matches) item.row.cells[i].hidden = same;
+      });
+      return terms.length ? matches.length + " of " + ordered.length : "";
+    }
     if (search) {
       search.className = "case-search";
       const label = element("label", "Filter plans", search); label.htmlFor = "case-query";
       const input = element("input", null, search); input.type = "search"; input.id = label.htmlFor;
       input.placeholder = "Layout, microbatch, or plan name";
       const count = element("output", "", search); count.setAttribute("aria-live", "polite");
-      const filter = () => {
-        const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
-        let matches = 0;
-        for (const [row, text] of searchable) {
-          row.hidden = !terms.every(term => text.includes(term));
-          if (!row.hidden) matches++;
-        }
-        count.textContent = terms.length ? matches + " of " + ordered.length : "";
-      };
       input.value = comparisonState.query;
-      input.oninput = filter;
-      filter();
+      input.oninput = () => { count.textContent = filter(input.value); };
+      count.textContent = filter(input.value);
+    } else {
+      filter("");
     }
     scroll.scrollTop = comparisonState.scroll;
   }

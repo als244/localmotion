@@ -50,6 +50,8 @@ plan_training(
   and traversal. Use `report_alternatives` to inspect other admitted schedules
   for those axes. Open **Compare plans** and select a full-update time to see
   its timeline. Filter the comparison by layout, microbatch size, or plan name.
+  The table shows settings that differ across matching plans. Layouts with
+  the same compute geometry expose the input or storage settings that differ.
   The address links directly to that plan, rank, and view.
   Set `save_alternatives=True` to include runnable alternatives
   in `plans.lm` for explicit replay.

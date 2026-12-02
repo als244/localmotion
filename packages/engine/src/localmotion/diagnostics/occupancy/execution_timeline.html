@@ -25,7 +25,9 @@
   .pickers label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; max-width: 100%; }
   .pickers select { min-width: 0; }
   .pickers label > span { font-size: 12px; color: var(--muted); }
-  .case-name { margin-top: 5px; overflow-wrap: anywhere; }
+  .case-identity { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; margin-top: 6px; }
+  .case-identity > span { color: var(--muted); font-size: 12px; }
+  .case-name { overflow-wrap: anywhere; min-width: 0; }
   .case-comparison { max-height: min(45vh, 28rem); overflow: auto; }
   .case-comparison thead th { position: sticky; top: 0; background: var(--panel); }
   .case-comparison tr[aria-current="true"] { background: var(--wash); }
