@@ -91,9 +91,9 @@ field, how they combine outputs, and which contribute to the loss.
 ## Matrix optimizer sharding
 
 A matrix optimizer such as Muon operates on complete matrices. In Qwen,
-apply that update to every linear weight, including attention projections,
-routers and the language-model head, and to each matrix in a routed expert
-bank. AdamW handles embeddings, normalization scales and any biases.
+apply that update to attention projections, routers and each matrix in a
+routed expert bank. AdamW handles the language-model output head, token
+embedding, normalization scales and any biases.
 
 Dense linear weights, their gradients and optimizer state are replicated, so
 each rank can update a whole dense matrix. Shard expert banks of shape
@@ -138,7 +138,8 @@ def optimizer_groups(model):
     for name, param in model.named_parameters():
         if not param.requires_grad:
             continue
-        if id(param) in linear_weights or name.endswith(functional_weights):
+        is_projection = id(param) in linear_weights or name.endswith(functional_weights)
+        if is_projection and param is not model.lm_head.weight:
             matrix.append(param)
         else:
             adamw.append(param)
@@ -148,9 +149,9 @@ def optimizer_groups(model):
     ]
 ```
 
-With all 48 Qwen3-30B-A3B blocks trainable, 192 attention projections, 48
-routers, 96 expert banks and one output head give 337 matrix-group parameter
-tensors. The remaining 194 tensors go to AdamW.
+With all 48 Qwen3-30B-A3B blocks trainable, 192 attention projections,
+48 routers and 96 expert banks give 336 matrix-group parameter tensors.
+AdamW updates 195 tensors, including `lm_head.weight` and `embed.weight`.
 
 Pass these groups to an application-provided, capturable PyTorch optimizer
 that implements both updates and reads the `algorithm` key. Apply
