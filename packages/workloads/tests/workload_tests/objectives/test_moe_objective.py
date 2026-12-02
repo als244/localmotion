@@ -17,8 +17,10 @@ from localmotion_client.protocol.operations import OperationKey
 from localmotion_client.text import text_batch
 from localmotion_workloads.components import moe_objective, token
 from localmotion_workloads.lora import configure_lora
-from localmotion_workloads.models.olmoe.config import Config as OLMoEConfig
-from localmotion_workloads.models.olmoe.implementations.mlops import Model as OLMoE
+from localmotion_workloads.models.families.olmoe.config import Config as OLMoEConfig
+from localmotion_workloads.models.families.olmoe.implementations.mlops import (
+    Model as OLMoE,
+)
 from workload_tests.models.test_qwen_moe import (
     Qwen3MoE,
     Qwen3MoEConfig,

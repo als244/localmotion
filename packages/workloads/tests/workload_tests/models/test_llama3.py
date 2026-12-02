@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import torch
 
-from localmotion_workloads.models.llama3.config import PRESETS
-from localmotion_workloads.models.llama3.config import Config as Llama3Config
-from localmotion_workloads.models.llama3.implementations.pytorch import Model as Llama3
+from localmotion_workloads.models.families.llama3.config import PRESETS
+from localmotion_workloads.models.families.llama3.config import Config as Llama3Config
+from localmotion_workloads.models.families.llama3.implementations.pytorch import (
+    Model as Llama3,
+)
 
 
 def test_llama3_parameter_catalog_and_gradients() -> None:

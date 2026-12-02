@@ -13,7 +13,7 @@ import torch.nn as nn
 from localmotion_workloads.models import catalog
 from localmotion_workloads.models.construction import build_on_meta
 from localmotion_workloads.models.construction import initialize as initialize_model
-from localmotion_workloads.models.shared.decoder import (
+from localmotion_workloads.models.decoder.heads import (
     auxiliary_share,
     language_model_loss,
 )

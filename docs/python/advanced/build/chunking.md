@@ -62,7 +62,7 @@ For 131072 tokens, its `[131072, 4096]` output is **1 GiB**. An 8192-row
 call produces **64 MiB** using the same 16 MiB weight. The next region still
 needs the full query for attention. These sizes describe individual tensors.
 Profile measures peak workspace with all live tensors present.
-[Qwen model dimensions](../../../../packages/workloads/src/localmotion_workloads/models/qwen3moe/config.py)
+[Qwen model dimensions](../../../../packages/workloads/src/localmotion_workloads/models/families/qwen/qwen3moe/config.py)
 
 Expert computation has a separate `moe_chunks` setting. The Qwen example
 uses the default full-size expert computation. For a supported expert

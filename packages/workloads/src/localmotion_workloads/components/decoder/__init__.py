@@ -5,6 +5,7 @@ from functools import partial
 from localmotion.training.components import ModelComponent, PreparationComponent
 from localmotion_workloads.inputs.text import preparation as inputs
 from localmotion_workloads.models.families import family as family_definition
+from localmotion_workloads.models.families import source_directory
 
 from .. import expert_parallel, training_options
 from ..moe_provider import PROVIDERS, gradient_destination_rules
@@ -43,11 +44,15 @@ def register(
     source = component_source(
         (
             "components/decoder",
-            "models/families.py",
+            "models/families/__init__.py",
             "models/registration.py",
             "components/training_options.py",
             *(
                 (
+                    "models/moe",
+                    "integrations/__init__.py",
+                    "integrations/expert_parallel.py",
+                    "models/shared/expert_parallel/__init__.py",
                     "components/expert_parallel.py",
                     "components/expert_allocations.py",
                     "components/moe_allocations.py",
@@ -64,8 +69,8 @@ def register(
             "components/text_allocations.py",
             "inputs/text/preparation.py",
             "initialization",
-            f"models/{family}",
-            "models/shared",
+            source_directory(family),
+            "models/decoder",
             "lora",
             *sources,
         ),

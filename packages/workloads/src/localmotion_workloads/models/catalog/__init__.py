@@ -3,23 +3,22 @@
 A name is ``<family>-<size>``: ``llama3-8b`` is Llama 3 at its published 8B
 shape, ``llama3-numerical`` the small exact-scale shape the numerical gate
 runs, ``llama3-tiny`` a shape for smoke tests; a family whose one published
-model carries no size in its name keeps that name (``glm53``). The family
-package is ``localmotion_workloads.models.<family>``: its ``config`` module holds
-``Config`` and ``PRESETS``, the configurations by size, ``implementations``
-holds one module per implementation, each exposing ``Model``, and
-``checkpoint`` holds the reader of a local Hugging Face checkpoint of the
-family, declared in ``registration.py``.
+model carries no size in its name keeps that name (``glm53``).
+Each family's config module holds
+``Config`` and ``PRESETS``. Its registration names the available implementations
+and checkpoint reader. Resolve an implementation with ``entry(name).model_class``.
 
 An entry also records which implementations build it, whether it has a router
 balancing term and whether the mlops implementation supports direct
 expert-parallel construction. Adding a model is one family package and one entry
-in ``models/families.py``."""
+in ``models/families/__init__.py``."""
 
 from collections.abc import Mapping
 from typing import Any
 
 from localmotion_workloads.models.families import families as registered_families
 from localmotion_workloads.models.families import family as registered_family
+from localmotion_workloads.models.families import family_module
 from localmotion_workloads.providers import ModelImplementation
 
 from .entry import IMPLEMENTATIONS, Entry
@@ -69,8 +68,6 @@ def reader(family: str) -> Any:
     opens a local Hugging Face checkpoint of it, ``changes`` over the
     configuration the checkpoint describes."""
 
-    from importlib import import_module
-
     try:
         name = READERS[family]
     except KeyError as error:
@@ -78,9 +75,7 @@ def reader(family: str) -> Any:
             f"{family!r} has no catalog checkpoint reader; "
             f"readers exist for {', '.join(READERS)}"
         ) from error
-    return getattr(
-        import_module(f"localmotion_workloads.models.{family}.checkpoint"), name
-    )
+    return getattr(family_module(family, "checkpoint"), name)
 
 
 def build_on_meta(

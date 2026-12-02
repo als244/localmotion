@@ -27,7 +27,7 @@ from localmotion_client import (
 )
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_client.protocol.operations import OperationKey
-from localmotion_workloads.models.olmoe.config import Config as OLMoEConfig
+from localmotion_workloads.models.families.olmoe.config import Config as OLMoEConfig
 from workload_tests.components.test_llama_component import bound, datums
 from workload_tests.models.test_qwen_moe import Qwen3MoEConfig, Qwen35MoEConfig, tiny
 from workload_tests.objectives.test_moe_objective import independent

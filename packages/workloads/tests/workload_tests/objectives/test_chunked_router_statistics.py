@@ -9,7 +9,7 @@ from localmotion.pytorch.capture.aot import capture_graph_pair
 from localmotion.pytorch.capture.artifacts import TaskInputProvenance
 from localmotion.pytorch.chunking.regions import region_artifact
 from localmotion.task.inputs import TaskInputRole
-from localmotion_workloads.models.shared.router_statistics import masked_statistics
+from localmotion_workloads.models.moe.routing import masked_statistics
 from localmotion_workloads.policies.text import chunks
 
 

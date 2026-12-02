@@ -6,8 +6,9 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from localmotion_workloads.models.shared import decoder, norms
-from localmotion_workloads.models.shared.qwen_moe import attention
+from localmotion_workloads.models.decoder import norms
+from localmotion_workloads.models.decoder import reference as decoder
+from localmotion_workloads.models.families.qwen.moe import attention
 
 EPSILON = 1e-6
 
@@ -30,7 +31,7 @@ def run(module, x, grad):
 def norms_under_test(width, weight, device):
     reference = decoder.RMSNorm(width, epsilon=EPSILON, zero_centered=True)
     dense = norms.RMSNorm(width, epsilon=EPSILON, zero_centered=True)
-    mixture = attention.RMSNorm(
+    mixture = attention.rms_norm(
         width, SimpleNamespace(norm_epsilon=EPSILON, zero_centered_norm=True)
     )
     for module in (reference, dense, mixture):

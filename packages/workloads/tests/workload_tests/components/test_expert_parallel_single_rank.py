@@ -2,7 +2,7 @@
 
 import torch
 
-from localmotion_workloads.models.shared import expert_parallel as ep
+from localmotion_workloads.models import moe as ep
 
 
 def test_a_group_of_one_yields_local_experts(monkeypatch):

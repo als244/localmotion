@@ -43,14 +43,14 @@ def token_loss(model, tokens, targets, *, normalizer):
 def fixture(kind):
     torch.manual_seed(720)
     if kind == "llama":
-        from localmotion_workloads.models.llama3.config import Config
-        from localmotion_workloads.models.llama3.implementations.mlops import Model
-        from localmotion_workloads.models.llama3.implementations.pytorch import (
-            Model as Reference,
+        from localmotion_workloads.models.families.llama3.config import Config
+        from localmotion_workloads.models.families.llama3.implementations import (
+            mlops,
+            pytorch,
         )
 
         config = Config(2, 128, 4, 2, 256, 128, max_seq_len=32)
-        model, reference = Model(config), Reference(config)
+        model, reference = mlops.Model(config), pytorch.Model(config)
         reference.load_state_dict(model.state_dict())
         inputs = (torch.randint(0, 128, (4, 16)), torch.randint(0, 128, (4, 16)))
         objective = token_loss

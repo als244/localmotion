@@ -10,8 +10,8 @@ import pytest
 import torch
 
 from localmotion.artifacts.tensors import TensorChunk
-from localmotion_workloads.models.regression.initialization import fill_tensor
-from localmotion_workloads.models.regression.model import Regression
+from localmotion_workloads.models.families.regression.initialization import fill_tensor
+from localmotion_workloads.models.families.regression.model import Regression
 from workload_tests.service.helpers._regression_service_client import (
     DEFAULTS,
     INPUTS,

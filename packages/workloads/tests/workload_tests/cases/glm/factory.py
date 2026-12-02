@@ -7,8 +7,8 @@ import mlops
 import torch
 
 from localmotion import Parallelism
-from localmotion_workloads.models.shared.glm.initialization.loader import Initialize
-from localmotion_workloads.models.shared.glm.partitioning import GLMStages
+from localmotion_workloads.models.families.glm.initialization.loader import Initialize
+from localmotion_workloads.models.families.glm.partitioning import GLMStages
 from localmotion_workloads.providers import operator_preparations
 from workload_tests.cases.precision import Precision
 

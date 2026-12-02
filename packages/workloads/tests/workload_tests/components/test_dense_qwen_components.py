@@ -1,7 +1,6 @@
 """Dense Qwen reuses packed setup and token objectives without expert resources."""
 
 from dataclasses import asdict, replace
-from importlib import import_module
 
 import pytest
 import torch
@@ -20,15 +19,21 @@ from localmotion_client import (
 )
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_workloads.lora import configure_lora
-from localmotion_workloads.models.qwen3.training import Settings as Qwen3Settings
-from localmotion_workloads.models.qwen35.training import Settings as Qwen35Settings
+from localmotion_workloads.models.families import family as registered_family
+from localmotion_workloads.models.families import family_module
+from localmotion_workloads.models.families.qwen.qwen3.training import (
+    Settings as Qwen3Settings,
+)
+from localmotion_workloads.models.families.qwen.qwen35.training import (
+    Settings as Qwen35Settings,
+)
 from workload_tests.components.test_llama_component import bound, datums
 
 FAMILIES = ("qwen3", "qwen35")
 
 
 def settings(family, *, dtype="float32", lora=False, tied=False):
-    catalog = import_module(f"localmotion_workloads.models.{family}.config")
+    catalog = family_module(family, "config")
     overrides = dict(
         n_layers=2,
         d_model=32,
@@ -83,7 +88,7 @@ def prepared(family, *, lora=False, dtype="float32", tied=False):
 @pytest.mark.parametrize("family", FAMILIES)
 def test_all_presets_resolve_and_dense_build_has_no_expert_provider(family):
     registry, setup, layouts = prepared(family)
-    catalog = import_module(f"localmotion_workloads.models.{family}.config")
+    catalog = family_module(family, "config")
     for preset, config in catalog.PRESETS.items():
         resolved = registry.resolve_model(family, config={"preset": preset})
         assert resolved.config["architecture"] == asdict(config)
@@ -111,9 +116,7 @@ def test_packed_weighted_loss_and_gradients_match_full_projection_reference(
 ):
     _, setup, layouts = prepared(family, lora=lora, tied=tied)
     model = setup.model.create()
-    reference_class = import_module(
-        f"localmotion_workloads.models.{family}.implementations.pytorch"
-    ).Model
+    reference_class = registered_family(family).model_class("pytorch")
     reference = reference_class(model.config)
     if lora:
         reference = configure_lora(reference, rank=2, alpha=2, factor_dtype="float32")

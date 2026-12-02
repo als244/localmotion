@@ -12,8 +12,11 @@ import torch
 
 from localmotion.execution.tensors import TensorChunk
 from localmotion_workloads.initialization.decoder import Initialize
-from localmotion_workloads.models.llama3.config import LLAMA_3_1_ROPE_SCALING, Config
-from localmotion_workloads.models.shared.decoder import RotaryEmbedding
+from localmotion_workloads.models.decoder.rotary import RotaryEmbedding
+from localmotion_workloads.models.families.llama3.config import (
+    LLAMA_3_1_ROPE_SCALING,
+    Config,
+)
 from qualification.reference.training.data.calls import Inputs
 
 

@@ -342,7 +342,9 @@ def test_a_family_reads_its_own_layout_back(tmp_path, family):
 
 
 def test_inkling_mixed_checkpoint_loads_into_packed_and_decoded_models(tmp_path):
-    from localmotion_workloads.models.inkling2_mini.config import ACTIVATION_RECIPES
+    from localmotion_workloads.models.families.inkling2_mini.config import (
+        ACTIVATION_RECIPES,
+    )
 
     family = "inkling2_mini"
     source = materialized("inkling2-mini-tiny")
@@ -541,10 +543,10 @@ def test_qwen_lora_initializer_loads_base_and_initializes_only_adapters_and_buff
     tmp_path,
     monkeypatch,
 ):
-    from localmotion_workloads.lora import configure_lora
-    from localmotion_workloads.models.shared.checkpoint import (
+    from localmotion_workloads.initialization.checkpoint import (
         reader as checkpoint_module,
     )
+    from localmotion_workloads.lora import configure_lora
 
     opened = []
     original = checkpoint_module.SafeTensors

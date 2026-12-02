@@ -8,8 +8,8 @@ import torch
 
 from localmotion.execution.tensors import TensorChunk
 from localmotion_workloads.initialization.decoder import Initialize
-from localmotion_workloads.models.qwen3moe.config import PRESETS
-from localmotion_workloads.models.shared.decoder import RotaryEmbedding
+from localmotion_workloads.models.decoder.rotary import RotaryEmbedding
+from localmotion_workloads.models.families.qwen.qwen3moe.config import PRESETS
 from qualification.reference.training.data.calls import Inputs
 
 

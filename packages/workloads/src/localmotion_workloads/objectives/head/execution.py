@@ -7,7 +7,7 @@ def logprobs(evaluated):
     """Prediction-only calls need no gradient seeds."""
     if "logprobs" in evaluated:
         return evaluated["logprobs"].float()
-    from localmotion_workloads.models.shared.token_head import target_logprobs
+    from localmotion_workloads.models.decoder.heads import target_logprobs
 
     return target_logprobs(
         evaluated["head_hidden"], evaluated["head"], evaluated["head_targets"]

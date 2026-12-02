@@ -10,7 +10,7 @@ import pytest
 import torch
 
 from localmotion.execution.tensors import TensorChunk
-from localmotion_workloads.models.regression.initialization import fill_tensor
+from localmotion_workloads.models.families.regression.initialization import fill_tensor
 from workload_tests.service.test_regression_service import initialized
 
 

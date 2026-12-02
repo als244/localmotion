@@ -1,12 +1,12 @@
 """Both GLM readers use the same bounded initialization protocol as other families."""
 
-from importlib import import_module
 from itertools import pairwise
 
 import pytest
 import torch
 
-from localmotion_workloads.models.shared.glm.checkpoint import physical_state
+from localmotion_workloads.models.families import family_module
+from localmotion_workloads.models.families.glm.checkpoint import physical_state
 from workload_tests.initialization.test_glm53_checkpoint import _materialized, _write
 from workload_tests.initialization.test_glm53_initialization import (
     mixed_checkpoint as mixed_checkpoint,
@@ -18,10 +18,8 @@ from workload_tests.initialization.test_glm53_initialization import (
 def test_chunk_loading_matches_whole_import_without_assembling_banks(
     tmp_path, monkeypatch, family, fp8
 ):
-    module = import_module(f"localmotion_workloads.models.{family}.checkpoint")
-    config = import_module(f"localmotion_workloads.models.{family}.config").Config.tiny(
-        hidden_size=128
-    )
+    module = family_module(family, "checkpoint")
+    config = family_module(family, "config").Config.tiny(hidden_size=128)
     _write(
         tmp_path,
         fp8_experts=fp8,
@@ -54,7 +52,9 @@ def test_chunk_loading_matches_whole_import_without_assembling_banks(
 
 
 def test_copy_chunk_reads_only_the_requested_expert(tmp_path, monkeypatch):
-    from localmotion_workloads.models.glm53_flash.checkpoint import GLMCheckpoint
+    from localmotion_workloads.models.families.glm.glm53_flash.checkpoint import (
+        GLMCheckpoint,
+    )
 
     _write(tmp_path, fp8_experts=True)
     with GLMCheckpoint(tmp_path) as reader:
@@ -82,7 +82,9 @@ def test_copy_chunk_reads_only_the_requested_expert(tmp_path, monkeypatch):
 
 
 def test_mixed_dense_fp8_and_bf16_checkpoint_chunks(mixed_checkpoint):
-    from localmotion_workloads.models.glm53_flash.checkpoint import GLMCheckpoint
+    from localmotion_workloads.models.families.glm.glm53_flash.checkpoint import (
+        GLMCheckpoint,
+    )
 
     with GLMCheckpoint(mixed_checkpoint) as reader:
         model = _materialized(

@@ -19,8 +19,8 @@ from localmotion import (
     measure_program,
     plan_program,
 )
-from localmotion_workloads.models.llama3.config import Config
-from localmotion_workloads.models.llama3.implementations.pytorch import Model
+from localmotion_workloads.models.families.llama3.config import Config
+from localmotion_workloads.models.families.llama3.implementations.pytorch import Model
 from localmotion_workloads.objectives.next_token import (
     normalized_next_token_prediction as loss,
 )

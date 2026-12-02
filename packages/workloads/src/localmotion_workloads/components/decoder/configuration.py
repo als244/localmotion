@@ -1,13 +1,13 @@
 """CPU decoder settings; model and tensor providers load only in build workers."""
 
 from dataclasses import asdict, dataclass, field, replace
-from importlib import import_module
 from math import isfinite
 from types import ModuleType
 from typing import ClassVar
 
 from localmotion.training.components import ModelBuild
 from localmotion_workloads.initialization.pretrained import describe
+from localmotion_workloads.models.families import family as registered_family
 
 from .. import expert_parallel, moe_provider, training_options
 from ..hybrid_allocations import CONTRACTS as HYBRID_CONTRACTS
@@ -102,11 +102,9 @@ class Settings:
 def create(config):
     import torch
 
-    model_class = import_module(
-        f"localmotion_workloads.models.{config.family}.implementations.mlops"
-    ).Model
+    model_class = registered_family(config.family).model_class("mlops")
     if config.implementation == "mlops_ep":
-        from localmotion_workloads.models.shared.expert_parallel import resources
+        from localmotion_workloads.integrations import expert_parallel as resources
 
         if config.expert_options is None:
             raise ValueError("EP model construction requires a described ModelBuild")

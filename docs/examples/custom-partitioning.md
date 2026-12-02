@@ -162,8 +162,8 @@ the installed `localmotion/inkling2_mini_split_global_experts@1` policy
 starts from `auto` and adds a boundary before the expert MLP at global-
 attention visits in the repeated core.
 [Policy registration](../python/advanced/components.md#preparation-and-capture) ·
-[GLM policy](../../packages/workloads/src/localmotion_workloads/models/shared/glm/partitioning.py) ·
-[Inkling build cases](../../packages/workloads/src/localmotion_workloads/models/inkling2_mini/README.md#attention-memory-at-long-sequence-lengths)
+[GLM policy](../../packages/workloads/src/localmotion_workloads/models/families/glm/partitioning.py) ·
+[Inkling build cases](../../packages/workloads/src/localmotion_workloads/models/families/inkling2_mini/README.md#attention-memory-at-long-sequence-lengths)
 
 To split work inside a stage along a tensor axis, see
 [Axis chunking](../python/advanced/build/chunking.md).

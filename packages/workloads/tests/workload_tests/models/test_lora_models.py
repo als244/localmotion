@@ -3,7 +3,6 @@
 import contextlib
 import copy
 from dataclasses import replace
-from importlib import import_module
 from unittest.mock import patch
 
 import pytest
@@ -11,14 +10,14 @@ import torch
 from mlops.dispatch import use_implementations
 
 from localmotion_workloads.lora import configure_lora
-from localmotion_workloads.models.shared.routed_lora import (
-    expert_lora as reference_expert_lora,
-)
+from localmotion_workloads.lora.routed import expert_lora as reference_expert_lora
+from localmotion_workloads.models.families import family as registered_family
+from localmotion_workloads.models.families import family_module
 
 #: Where the mlops MoE modules take their routed-expert LoRA kernel from.
 ROUTED_KERNELS = (
-    "localmotion_workloads.models.olmoe.implementations.mlops.expert_lora",
-    "localmotion_workloads.models.shared.qwen_moe.experts.expert_lora",
+    "localmotion_workloads.models.families.olmoe.implementations.mlops.expert_lora",
+    "localmotion_workloads.models.families.qwen.moe.experts.expert_lora",
 )
 
 
@@ -41,10 +40,8 @@ MODELS += [("mlops", family) for family in ("qwen3moe", "qwen35moe")]
 
 def family_classes(implementation, family):
     """The family's ``Config`` and the implementation's ``Model``."""
-    config = import_module(f"localmotion_workloads.models.{family}.config").Config
-    model = import_module(
-        f"localmotion_workloads.models.{family}.implementations.{implementation}"
-    ).Model
+    config = family_module(family, "config").Config
+    model = registered_family(family).model_class(implementation)
     return config, model
 
 
@@ -275,7 +272,7 @@ def test_family_presets_exclude_control_projections(implementation, family):
     # A new small control projection must not be silently picked up by defaults.
     model.control_probe = torch.nn.Linear(32, 2, bias=False)
     configure_lora(model, rank=4, alpha=4)
-    assert model.LORA_TARGETS
+    assert registered_family(family).lora_targets
     assert not hasattr(model.control_probe, "lora_config")
     assert not model.control_probe.weight.requires_grad
     for name, module in model.named_modules():

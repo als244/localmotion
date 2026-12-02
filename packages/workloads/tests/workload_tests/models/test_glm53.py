@@ -8,9 +8,12 @@ import torch
 
 pytest.importorskip("mlops")
 
-from localmotion_workloads.models.glm53.config import Config, from_huggingface
-from localmotion_workloads.models.glm53.implementations.mlops import Model
-from localmotion_workloads.models.glm53.implementations.mlops.attention import (
+from localmotion_workloads.models.families.glm.glm53.config import (
+    Config,
+    from_huggingface,
+)
+from localmotion_workloads.models.families.glm.glm53.model import Model
+from localmotion_workloads.models.families.glm.glm53.model.attention import (
     SparseMLA,
     positions_for,
     rotate,

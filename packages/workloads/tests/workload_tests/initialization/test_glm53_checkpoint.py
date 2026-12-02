@@ -19,16 +19,14 @@ safetensors_torch = pytest.importorskip("safetensors.torch")
 from mlops.kernels.block_fp8 import dequantize_blocks, quantize_blocks  # noqa: E402
 
 from engine_tests.precision import require_fp8_gemms  # noqa: E402
-from localmotion_workloads.models.glm53_flash.checkpoint import (  # noqa: E402
+from localmotion_workloads.models.families.glm.checkpoint import physical_state  # noqa: E402
+from localmotion_workloads.models.families.glm.glm53_flash.checkpoint import (  # noqa: E402
     GLMCheckpoint,
     source_name,
 )
-from localmotion_workloads.models.glm53_flash.config import Config  # noqa: E402
-from localmotion_workloads.models.glm53_flash.implementations.mlops import (  # noqa: E402
+from localmotion_workloads.models.families.glm.glm53_flash.config import Config  # noqa: E402
+from localmotion_workloads.models.families.glm.glm53_flash.model import (  # noqa: E402
     Model,
-)
-from localmotion_workloads.models.shared.glm.checkpoint import (  # noqa: E402
-    physical_state,
 )
 
 # Widths that are whole 128x128 blocks, as an FP8 checkpoint's experts are.

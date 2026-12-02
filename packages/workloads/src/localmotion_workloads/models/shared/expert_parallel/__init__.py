@@ -1,6 +1,7 @@
-"""Model composition only; provider resources belong to the caller."""
+"""Resolve the factory path and source digest stored in earlier EP Programs."""
 
-from .construction import close_experts, expert_construction
-from .routing import parallel_forward
+import sys
 
-__all__ = ["close_experts", "expert_construction", "parallel_forward"]
+from localmotion_workloads.integrations import expert_parallel as resources
+
+sys.modules[f"{__name__}.resources"] = resources

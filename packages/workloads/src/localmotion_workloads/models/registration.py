@@ -30,6 +30,9 @@ class Family:
     name: str
     presets: tuple[tuple[str, str], ...] = ()
     implementations: tuple[ModelImplementation, ...] = ("pytorch", "mlops")
+    implementation_paths: Mapping[str, str] = field(default_factory=dict)
+    lora_targets: tuple[str, ...] | None = None
+    shared_expert_targets: tuple[str, ...] | None = None
     mixture: bool = False
     expert_parallel: bool = False
     checkpoint_reader: str | None = None
@@ -47,3 +50,16 @@ class Family:
         object.__setattr__(
             self, "parameter_dtypes", parameter_dtypes(self.parameter_dtypes)
         )
+
+    def model_class(self, implementation: str) -> Any:
+        """Load the requested backend only when constructing a model."""
+        from importlib import import_module
+
+        from .families import family_module
+
+        if implementation not in self.implementations:
+            raise ValueError(f"{self.name} has no {implementation!r} implementation")
+        if target := self.implementation_paths.get(implementation):
+            module, _, name = target.partition(":")
+            return getattr(import_module(module), name)
+        return family_module(self.name, f"implementations.{implementation}").Model

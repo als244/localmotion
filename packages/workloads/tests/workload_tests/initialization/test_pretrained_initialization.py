@@ -1,7 +1,6 @@
 """Public pretrained initialization reuses bounded readers across supplied models."""
 
 import hashlib
-import importlib
 import json
 import struct
 from dataclasses import replace
@@ -20,6 +19,7 @@ from localmotion.training.components import (
 from localmotion_client import LoRA, Model, Weights
 from localmotion_workloads.initialization import headers, hub, hub_files, weight_files
 from localmotion_workloads.initialization.decoder import Initialize
+from localmotion_workloads.models.families import family_module
 from workload_tests.components.test_dense_qwen_components import (
     settings as dense_settings,
 )
@@ -90,7 +90,7 @@ def fill(loader, name, tensor, chunk):
 
 
 def checkpoint(directory, family, model):
-    module = importlib.import_module(f"localmotion_workloads.models.{family}.config")
+    module = family_module(family, "config")
     metadata = module.to_huggingface(model.config)
     (directory / "config.json").write_text(json.dumps(metadata))
     values = huggingface_state(family, model, model.config)

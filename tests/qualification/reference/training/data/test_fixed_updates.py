@@ -7,8 +7,8 @@ import pytest
 import torch
 
 from localmotion.pytorch.guards import capture_training_signatures
-from localmotion_workloads.models.llama3.config import Config
-from localmotion_workloads.models.llama3.implementations.pytorch import Model
+from localmotion_workloads.models.families.llama3.config import Config
+from localmotion_workloads.models.families.llama3.implementations.pytorch import Model
 from qualification.reference.training.data.fixed import TokenUpdates
 from qualification.reference.training.engine import EagerStep
 

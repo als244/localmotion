@@ -8,9 +8,11 @@ from mlops.dispatch import weight_gradients_at
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from localmotion_workloads.lora import configure_lora
-from localmotion_workloads.models.inkling2_mini.config import PRESETS
-from localmotion_workloads.models.inkling2_mini.implementations.mlops import Model
-from localmotion_workloads.models.inkling2_mini.implementations.mlops.attention import (
+from localmotion_workloads.models.families.inkling2_mini.config import PRESETS
+from localmotion_workloads.models.families.inkling2_mini.model import (
+    Model,
+)
+from localmotion_workloads.models.families.inkling2_mini.model.attention import (
     Attention,
     ShortConv,
 )
@@ -80,7 +82,9 @@ def test_expert_partition_splits_only_global_visits_in_the_repeated_core(
 
     from localmotion.pytorch.partition.policy import resolve_partition_assignments
     from localmotion_workloads.models.construction import build_on_meta
-    from localmotion_workloads.models.inkling2_mini.partition import SplitGlobalExperts
+    from localmotion_workloads.models.families.inkling2_mini.partition import (
+        SplitGlobalExperts,
+    )
 
     class Decoder(torch.nn.Module):
         def __init__(self):
@@ -421,7 +425,7 @@ def test_checkpoint_decodes_unaligned_ranges_across_experts_without_scale_roundi
     from mlops.sequential_moe.precision.safetensors import SafeTensors
     from safetensors.torch import save_file
 
-    from localmotion_workloads.models.inkling2_mini.checkpoint import _decoded
+    from localmotion_workloads.models.families.inkling2_mini.checkpoint import _decoded
 
     e, rows, cols = 2, 3, 64
     if fmt == "nvfp4":
@@ -525,7 +529,9 @@ def test_bf16_storage_selects_grouped_projection_and_preserves_lora(
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA")
 @pytest.mark.parametrize("fmt", ["nvfp4", "mxfp8"])
 def test_auto_and_forced_bf16_dispatch_on_capture_device(fmt):
-    from localmotion_workloads.models.inkling2_mini.implementations.mlops import experts
+    from localmotion_workloads.models.families.inkling2_mini.model import (
+        experts,
+    )
 
     c = replace(PRESETS["tiny"], expert_storage="packed", expert_formats=(fmt,) * 4)
     x = torch.zeros(4, c.d_model, device="cuda", dtype=torch.bfloat16)
@@ -554,7 +560,9 @@ def test_auto_and_forced_bf16_dispatch_on_capture_device(fmt):
 
 
 def test_checkpoint_rejects_a_different_activation_rule():
-    from localmotion_workloads.models.inkling2_mini.config import validate_recipe
+    from localmotion_workloads.models.families.inkling2_mini.config import (
+        validate_recipe,
+    )
 
     key = "model.llm.layers.0.mlp.experts.w13_weight"
     recipe = {
@@ -577,7 +585,9 @@ def test_checkpoint_rejects_a_different_activation_rule():
 
 
 def test_checkpoint_rejects_an_untyped_cast_of_an_unsupported_storage_dtype():
-    from localmotion_workloads.models.inkling2_mini.config import validate_recipe
+    from localmotion_workloads.models.families.inkling2_mini.config import (
+        validate_recipe,
+    )
 
     key = "model.llm.embed.weight"
     group = {"weight_transform": "cast", "tensors": [key]}

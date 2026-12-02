@@ -9,13 +9,16 @@ from torch.nn import functional as F
 from localmotion.pytorch.capture.objective import capture_training_objective
 from localmotion.training.components import load_registry
 from localmotion_client import LoRA, Model
-from localmotion_workloads.models.families import families
-from localmotion_workloads.models.llama3.config import Config
-from localmotion_workloads.models.llama3.implementations.mlops import (
+from localmotion_workloads.models.decoder import heads as token_head
+from localmotion_workloads.models.families import families, family_module
+from localmotion_workloads.models.families import family as registered_family
+from localmotion_workloads.models.families.llama3.config import Config
+from localmotion_workloads.models.families.llama3.implementations.mlops import (
     Model as MlopsLlama,
 )
-from localmotion_workloads.models.llama3.implementations.pytorch import Model as Llama
-from localmotion_workloads.models.shared import token_head
+from localmotion_workloads.models.families.llama3.implementations.pytorch import (
+    Model as Llama,
+)
 
 
 @pytest.mark.parametrize(
@@ -215,16 +218,12 @@ def test_default_head_bound_is_independent_of_total_token_count(monkeypatch):
 @pytest.mark.parametrize("family", ["qwen3moe", "qwen35moe"])
 @pytest.mark.parametrize("lora", [False, True])
 def test_qwen_target_logprobs_match_full_head_vjps_and_updates(family, lora):
-    from importlib import import_module
-
     from localmotion_workloads.lora import configure_lora
     from workload_tests.models.test_qwen_moe import tiny
 
     torch.manual_seed(208)
-    config = import_module(f"localmotion_workloads.models.{family}.config").Config()
-    model_type = import_module(
-        f"localmotion_workloads.models.{family}.implementations.mlops"
-    ).Model
+    config = family_module(family, "config").Config()
+    model_type = registered_family(family).model_class("mlops")
     model = model_type(tiny(config))
     if lora:
         configure_lora(model, rank=2, alpha=2, head="lora", factor_dtype="float32")

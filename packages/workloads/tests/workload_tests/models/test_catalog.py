@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from importlib import import_module
-
 import pytest
 import torch
 
 from localmotion_workloads.models import catalog
+from localmotion_workloads.models.families import family_module
 from tools.planning.cases.full_model import spec
 
 
@@ -21,11 +20,11 @@ def test_names_are_family_then_size_and_unique() -> None:
 
 @pytest.mark.parametrize("item", catalog.entries(), ids=lambda item: item.name)
 def test_every_entry_resolves_to_its_preset_and_implementations(item) -> None:
-    config_module = import_module(f"localmotion_workloads.models.{item.family}.config")
+    config_module = family_module(item.family, "config")
     assert isinstance(item.config(), config_module.Config)
     assert item.size in config_module.PRESETS
     for implementation in item.implementations:
-        assert item.model_class(implementation).__name__ == "Model"
+        assert issubclass(item.model_class(implementation), torch.nn.Module)
     missing = set(catalog.IMPLEMENTATIONS) - set(item.implementations)
     for implementation in missing:
         with pytest.raises(ValueError, match="has no"):

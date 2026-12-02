@@ -6,7 +6,7 @@ import pytest
 import torch
 
 pytest.importorskip("mlops")
-from localmotion_workloads.models.glm53_flash.implementations.mlops.vision import (
+from localmotion_workloads.models.families.glm.glm53_flash.model.vision import (
     VisionConfig,
     VisionModel,
     prepare_geometry,
@@ -147,7 +147,7 @@ def test_image_input_pytree_survives_serialization():
 
 
 def test_rotary_initialization_matches_hf_at_checkpoint_head_width():
-    from localmotion_workloads.models.glm53_flash.implementations.mlops.vision import (
+    from localmotion_workloads.models.families.glm.glm53_flash.model.vision import (
         rotary_embeddings,
         rotary_frequencies,
     )

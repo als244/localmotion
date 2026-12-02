@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from importlib import import_module
 from typing import Any
 
+from localmotion_workloads.models.families import family, family_module
 from localmotion_workloads.providers import ModelImplementation
 
 IMPLEMENTATIONS: tuple[ModelImplementation, ...] = ("pytorch", "mlops")
@@ -26,9 +26,7 @@ class Entry:
     def config(self, **changes: Any) -> Any:
         """The family's ``Config`` at this size, with ``changes`` in place."""
 
-        presets = import_module(
-            f"localmotion_workloads.models.{self.family}.config"
-        ).PRESETS
+        presets = family_module(self.family, "config").PRESETS
         try:
             preset = presets[self.size]
         except KeyError as error:
@@ -48,6 +46,4 @@ class Entry:
                 f"{self.name} has no {implementation!r} implementation; "
                 f"it has {', '.join(self.implementations)}"
             )
-        return import_module(
-            f"localmotion_workloads.models.{self.family}.implementations.{implementation}"
-        ).Model
+        return family(self.family).model_class(implementation)

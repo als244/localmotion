@@ -6,19 +6,19 @@ configuration where its checkpoint is on this machine."""
 from __future__ import annotations
 
 import json
-from importlib import import_module
 from pathlib import Path
 
 import pytest
 
 from localmotion_workloads.models import catalog
+from localmotion_workloads.models.families import family_module
 
 FAMILIES = sorted(
     {
         item.family
         for item in catalog.entries()
         if hasattr(
-            import_module(f"localmotion_workloads.models.{item.family}.config"),
+            family_module(item.family, "config"),
             "to_huggingface",
         )
     }
@@ -56,7 +56,7 @@ def test_the_round_one_families_name_their_configuration() -> None:
 
 @pytest.mark.parametrize("family", FAMILIES)
 def test_every_preset_reads_back_or_is_refused_with_the_reason(family) -> None:
-    module = import_module(f"localmotion_workloads.models.{family}.config")
+    module = family_module(family, "config")
     for name, config in module.PRESETS.items():
         try:
             value = json.loads(json.dumps(module.to_huggingface(config)))
@@ -74,7 +74,7 @@ def test_a_published_preset_is_the_published_configuration(family, size) -> None
         pytest.skip(f"no {path}")
     published = json.loads(path.read_text())
     published = published.get("text_config", published)
-    module = import_module(f"localmotion_workloads.models.{family}.config")
+    module = family_module(family, "config")
     ours = module.to_huggingface(module.PRESETS[size])
     differences = {
         key: (published.get(key), value)

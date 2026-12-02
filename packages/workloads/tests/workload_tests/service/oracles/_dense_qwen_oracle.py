@@ -1,13 +1,13 @@
 """Compiled full-projection references for small pretrained dense decoders."""
 
-from importlib import import_module
-
 import torch
 
 from localmotion.artifacts.tensors import TensorChunk
 from localmotion_client import Model, Objective
 from localmotion_workloads.initialization.decoder import Initialize
 from localmotion_workloads.lora import configure_lora
+from localmotion_workloads.models.families import family as registered_family
+from localmotion_workloads.models.families import family_module
 from workload_tests.components.test_dense_qwen_components import settings
 from workload_tests.initialization.test_pretrained_initialization import checkpoint
 
@@ -18,12 +18,8 @@ def options(directory, family, *, lora, override_decay=False):
     architecture.update(d_model=64, d_ff=96, head_dim=16)
     if family == "qwen35":
         architecture.update(lin_k_head_dim=16, lin_v_head_dim=16)
-    config = import_module(f"localmotion_workloads.models.{family}.config").Config(
-        **architecture
-    )
-    reference_type = import_module(
-        f"localmotion_workloads.models.{family}.implementations.pytorch"
-    ).Model
+    config = family_module(family, "config").Config(**architecture)
+    reference_type = registered_family(family).model_class("pytorch")
     reference = reference_type(config)
     initialize = Initialize(family, config, seed=17)
     with torch.no_grad():

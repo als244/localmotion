@@ -8,9 +8,11 @@ pytest.importorskip("mlops")
 from mlops.kernels.block_fp8 import quantize_blocks
 
 from localmotion.execution.tensors import TensorChunk
-from localmotion_workloads.models.glm53_flash.checkpoint import GLMCheckpoint
-from localmotion_workloads.models.shared.glm.checkpoint import physical_state
-from localmotion_workloads.models.shared.glm.initialization.loader import Initialize
+from localmotion_workloads.models.families.glm.checkpoint import physical_state
+from localmotion_workloads.models.families.glm.glm53_flash.checkpoint import (
+    GLMCheckpoint,
+)
+from localmotion_workloads.models.families.glm.initialization.loader import Initialize
 from workload_tests.cases.glm import glm53_flash as experiment
 from workload_tests.initialization.test_glm53_checkpoint import (
     _materialized,

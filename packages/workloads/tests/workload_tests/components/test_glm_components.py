@@ -1,6 +1,5 @@
 """GLM uses public setup, native checkpoint storage and bounded initialization."""
 
-import importlib
 import json
 import subprocess
 import sys
@@ -26,7 +25,8 @@ from localmotion_client import (
     Optimizer,
     Weights,
 )
-from localmotion_workloads.models.shared.glm.checkpoint import physical_state
+from localmotion_workloads.models.families import family_module
+from localmotion_workloads.models.families.glm.checkpoint import physical_state
 from workload_tests.initialization.test_glm53_checkpoint import _materialized, _write
 from workload_tests.initialization.test_glm53_initialization import (
     mixed_checkpoint as mixed_checkpoint,
@@ -74,12 +74,8 @@ def mark_family(directory, family):
 def test_public_checkpoint_matches_existing_reader_without_base_conversion(
     tmp_path, family, fp8
 ):
-    module = importlib.import_module(
-        f"localmotion_workloads.models.{family}.checkpoint"
-    )
-    config = importlib.import_module(
-        f"localmotion_workloads.models.{family}.config"
-    ).Config.tiny(hidden_size=128)
+    module = family_module(family, "checkpoint")
+    config = family_module(family, "config").Config.tiny(hidden_size=128)
     _write(
         tmp_path,
         fp8_experts=fp8,
@@ -102,9 +98,7 @@ def check_checkpoint(directory, family):
     resolved = registry.resolve_model(pinned.name, settings=pinned)
     with torch.device("meta"):
         model = resolved.create()
-    module = importlib.import_module(
-        f"localmotion_workloads.models.{family}.checkpoint"
-    )
+    module = family_module(family, "checkpoint")
     with module.GLMCheckpoint(directory) as reader:
         reference = reader.build_model(
             lora_rank=4, lora_alpha=4, lora_factor_dtype=torch.bfloat16

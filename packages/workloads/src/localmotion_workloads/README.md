@@ -12,8 +12,10 @@ the detailed [architecture catalog](MODELS.md).
 
 | Owner | Responsibility |
 | --- | --- |
-| [models/](models) | One package per family: architecture, configuration, checkpoint mapping, LoRA targets and registration |
-| [models/shared/](models/shared) | Reusable model components and architecture integration shared by related families |
+| [models/families/](models/families) | Architectures, configuration, checkpoint mappings and adapter defaults in each family registration |
+| [models/decoder/](models/decoder) | Packed inputs, rotary embeddings, norms and output heads |
+| [models/moe/](models/moe) | Expert construction and routing |
+| [integrations/](integrations) | Worker-side provider resources and operator facts |
 | [components/](components) | Shared public registration, preparation and objective hooks |
 | [inputs/](inputs) | Input schemas, processors and packing adapters |
 | [objectives/](objectives) | Reusable losses and metrics |
@@ -22,7 +24,7 @@ the detailed [architecture catalog](MODELS.md).
 | [policies/](policies) | Execution chunking and retention choices |
 
 Each family declares its presets, checkpoint reader, pretrained identifiers and
-training hook in `models/<family>/registration.py`. The catalog derives its
+training hook in its `registration.py`. The catalog derives its
 lookups from those declarations. See
 [adding a family](../../../../docs/development/workloads.md) for the source
 pattern and validation steps.

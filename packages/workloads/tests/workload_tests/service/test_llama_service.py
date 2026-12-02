@@ -12,8 +12,8 @@ import torch
 from localmotion.artifacts.tensors import TensorChunk
 from localmotion_client import LoRA, Objective, Weights
 from localmotion_workloads.initialization.decoder import Initialize
-from localmotion_workloads.models.llama3.config import Config
-from localmotion_workloads.models.llama3.implementations.pytorch import (
+from localmotion_workloads.models.families.llama3.config import Config
+from localmotion_workloads.models.families.llama3.implementations.pytorch import (
     Model as Reference,
 )
 from workload_tests.components.test_llama_component import settings

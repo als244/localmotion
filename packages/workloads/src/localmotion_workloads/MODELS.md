@@ -1,7 +1,7 @@
 # Model architectures
 
 For training, start with the [built-in catalog](../../../../docs/python/catalog.md)
-and [client guide](../../../../docs/python/client.md). This page describes the
+and [client workflow](../../../../docs/python/client.md). This page describes the
 model implementations and their shapes. All families use the same public
 registration and training APIs.
 
@@ -9,22 +9,21 @@ registration and training APIs.
 
 | Family | Architecture | Implementations |
 | --- | --- | --- |
-| [Llama 3](models/llama3/README.md) | GQA and dense SwiGLU | `pytorch`, `mlops` |
-| [Qwen 3](models/qwen3/README.md) | GQA with Q/K norms and dense SwiGLU | `pytorch`, `mlops` |
-| [Qwen 3.5](models/qwen35/README.md) | Gated DeltaNet and gated GQA, dense MLPs | `pytorch`, `mlops` |
-| [OLMoE](models/olmoe/README.md) | GQA and routed SwiGLU experts | `pytorch`, `mlops` |
-| [Qwen 3 MoE](models/qwen3moe/README.md) | GQA and routed experts | `mlops` |
-| [Qwen 3.5 MoE](models/qwen35moe/README.md) | Hybrid attention, routed and gated shared experts | `mlops` |
-| [GLM-5.3](models/glm53/README.md) | Positional sparse MLA and routed/shared experts | `mlops` |
-| [GLM-5.3-Flash](models/glm53_flash/README.md) | KDA and NoPE sparse MLA, mHC streams and routed/shared experts | `mlops` |
-| [Inkling 2 Mini](models/inkling2_mini/README.md) | Fixed-loop text MoE with block attention residuals and native mixed-precision experts | `mlops` |
+| [Llama 3](models/families/llama3/README.md) | GQA and dense SwiGLU | `pytorch`, `mlops` |
+| [Qwen 3](models/families/qwen/qwen3/README.md) | GQA with Q/K norms and dense SwiGLU | `pytorch`, `mlops` |
+| [Qwen 3.5](models/families/qwen/qwen35/README.md) | Gated DeltaNet and gated GQA, dense MLPs | `pytorch`, `mlops` |
+| [OLMoE](models/families/olmoe/README.md) | GQA and routed SwiGLU experts | `pytorch`, `mlops` |
+| [Qwen 3 MoE](models/families/qwen/qwen3moe/README.md) | GQA and routed experts | `mlops` |
+| [Qwen 3.5 MoE](models/families/qwen/qwen35moe/README.md) | Hybrid attention, routed and gated shared experts | `mlops` |
+| [GLM-5.3](models/families/glm/glm53/README.md) | Positional sparse MLA and routed/shared experts | `mlops` |
+| [GLM-5.3-Flash](models/families/glm/glm53_flash/README.md) | KDA and NoPE sparse MLA, mHC streams and routed/shared experts | `mlops` |
+| [Inkling 2 Mini](models/families/inkling2_mini/README.md) | Fixed-loop text MoE with block attention residuals and native mixed-precision experts | `mlops` |
 
 A family owns its configuration, computation, checkpoint mapping, LoRA targets
-and registration. Shared layers live in `models/shared/`; reusable setup,
-initialization and policies live outside the model implementations. The
+and registration. Related architectures share code under [Qwen](models/families/qwen) and [GLM](models/families/glm). Cross-family layers live in [decoder](models/decoder) and [MoE](models/moe). The
 [contributor guide](../../../../docs/development/workloads.md) describes this
 structure and the steps for adding a family. The
-[regression model](models/regression) is a small non-text example.
+[regression model](models/families/regression) is a small non-text example.
 
 ## Preset dimensions and parameter counts
 
@@ -101,8 +100,7 @@ the frozen base; see [saved Plans and checkpoints](../../../../docs/python/advan
 ## Precision and LoRA
 
 Choose trainable parameters, LoRA rank/targets and optimizer in the
-[client configuration](../../../../docs/python/catalog.md). Family `lora.py`
-files supply the default adapter targets. Explicit targets replace those defaults;
+[client configuration](../../../../docs/python/catalog.md). Each family’s `registration.py` supplies its default adapter targets. Explicit targets replace those defaults;
 base weights stay frozen when LoRA is enabled.
 
 Parameter storage overrides, gradient/master/state dtypes and stochastic rounding
@@ -112,13 +110,12 @@ parameters and GLM's compressed expert weights.
 
 ## Expert parallelism
 
-Select DP or EP during client preparation; runtime commands still submit one
-global batch. The server supplies worker resources and communication bindings.
+Select DP or EP in the build candidates. Execution accepts one global batch. The server supplies worker resources and communication bindings.
 See the [parallelism reference](../../../../docs/reference/engine/parallelism.rst) for public
 configuration and direct-Executor contracts.
 
 The MoE implementations accept an expert factory for sharded execution. Shared
-expert construction lives in `models/shared/expert_parallel/`; routing and
+expert construction lives in [models/moe](models/moe); routing and
 architecture-specific expert math stay with the model. MLOps owns the distributed
 expert kernels and provider dispatch.
 

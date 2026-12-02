@@ -4,8 +4,8 @@ from functools import partial
 
 from localmotion_workloads.components.expert_parallel import describe, ownership
 from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
+from localmotion_workloads.integrations import expert_parallel as resources
 from localmotion_workloads.models import catalog
-from localmotion_workloads.models.shared.expert_parallel import resources
 from workload_tests.cases.precision import Precision
 
 from ..text.factory import experiment as text_experiment

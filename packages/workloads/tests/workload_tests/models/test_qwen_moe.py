@@ -3,13 +3,12 @@ from dataclasses import replace
 import pytest
 import torch
 
-from localmotion_workloads.models.qwen3moe.config import Config as Qwen3MoEConfig
-from localmotion_workloads.models.qwen3moe.implementations.mlops import (
-    Model as Qwen3MoE,
+from localmotion_workloads.models.families.qwen.moe.model import Qwen3MoE, Qwen35MoE
+from localmotion_workloads.models.families.qwen.qwen3moe.config import (
+    Config as Qwen3MoEConfig,
 )
-from localmotion_workloads.models.qwen35moe.config import Config as Qwen35MoEConfig
-from localmotion_workloads.models.qwen35moe.implementations.mlops import (
-    Model as Qwen35MoE,
+from localmotion_workloads.models.families.qwen.qwen35moe.config import (
+    Config as Qwen35MoEConfig,
 )
 from tools.planning.cases.full_model import build_model, initialize_model, spec
 

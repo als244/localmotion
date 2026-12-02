@@ -1,7 +1,6 @@
 """Public GLM EP description and rank-local native checkpoint initialization."""
 
 from dataclasses import replace
-from importlib import import_module
 
 import pytest
 import torch
@@ -25,7 +24,8 @@ from localmotion_client import (
 )
 from localmotion_client.parallelism import expert_parallel
 from localmotion_client.preparation import BuildCandidates
-from localmotion_workloads.models.shared.glm.checkpoint import physical_state
+from localmotion_workloads.models.families import family_module
+from localmotion_workloads.models.families.glm.checkpoint import physical_state
 from workload_tests.components.test_glm_components import mark_family
 from workload_tests.initialization.test_glm53_checkpoint import _write
 from workload_tests.initialization.test_pretrained_initialization import fill
@@ -134,10 +134,8 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
 def test_native_checkpoint_expert_slices_and_lora_seeds_match_global_loader(
     tmp_path, family, fp8
 ):
-    module = import_module(f"localmotion_workloads.models.{family}.checkpoint")
-    config = import_module(f"localmotion_workloads.models.{family}.config").Config.tiny(
-        hidden_size=128
-    )
+    module = family_module(family, "checkpoint")
+    config = family_module(family, "config").Config.tiny(hidden_size=128)
     _write(
         tmp_path,
         fp8_experts=fp8,

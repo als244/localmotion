@@ -1,12 +1,16 @@
 """Resolve supported Hub architectures through the public metadata interface."""
 
 from dataclasses import asdict, replace
-from importlib import import_module
 
 from localmotion.training.components import ModelReferenceComponent
 from localmotion_client._records import plain
 from localmotion_workloads.initialization import headers, hub, hub_files, local_files
-from localmotion_workloads.models.families import checkpoint_families, families
+from localmotion_workloads.models.families import (
+    checkpoint_families,
+    families,
+    family_module,
+    source_directory,
+)
 from localmotion_workloads.models.families import family as family_definition
 
 from .source import component_source
@@ -62,7 +66,7 @@ def architecture(metadata, overrides):
         raise ValueError(f"unsupported pretrained model type: {kind!r}")
     registration = supported[kind]
     family = registration.name
-    module = import_module(f"localmotion_workloads.models.{family}.config")
+    module = family_module(family, "config")
     defaults = {}
     if "max_position_embeddings" in text:
         capacity = text["max_position_embeddings"]
@@ -161,23 +165,23 @@ def register(registry):
             "initialization/weight_files.py",
             "initialization/local_files.py",
             "initialization/headers.py",
-            "models/shared/glm/initialization/metadata.py",
-            "models/families.py",
+            "models/families/glm/initialization/metadata.py",
+            "models/families/__init__.py",
             "models/registration.py",
             "components/text_metadata.py",
             *(
                 path
                 for family in families()
                 for path in (
-                    f"models/{family.name}/registration.py",
+                    f"{source_directory(family.name)}/registration.py",
                     *(
-                        (f"models/{family.name}/config.py",)
+                        (f"{source_directory(family.name)}/config.py",)
                         if family.training and family.checkpoint_types
                         else ()
                     ),
                 )
             ),
-            "models/shared/qwen_moe/config.py",
+            "models/families/qwen/moe/config.py",
         ),
         providers=("huggingface_hub", "httpx", "httpcore", "httpx2", "httpcore2"),
     )

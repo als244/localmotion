@@ -1,1 +1,0 @@
-"""Inkling model implementations."""

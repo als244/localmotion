@@ -11,8 +11,10 @@ import torch
 from torch.export.graph_signature import InputKind
 
 from localmotion.pytorch.capture.export import capture_forward
-from localmotion_workloads.models.shared.decoder import packed_metadata
-from localmotion_workloads.models.shared.sequence_geometry import sequence_length_bound
+from localmotion_workloads.models.decoder.packing import (
+    packed_metadata,
+    sequence_length_bound,
+)
 
 GEOMETRIES = ((65, 0, 64, 0), (1, 127, 1, 0), (129, 0, 0, 0), (0, 65, 0, 64))
 

@@ -68,8 +68,8 @@ initialization = model.describe_initialization(InitializationContext(
 assert initialization.peak_bytes == 64 << 10
 assert initialization.chunk_bytes == 4096
 assert not any(name.split('.')[0] == 'mlops' for name in sys.modules)
-assert 'localmotion_workloads.models.regression.model' not in sys.modules
-assert 'localmotion_workloads.models.regression.initialization' not in sys.modules
+assert 'localmotion_workloads.models.families.regression.model' not in sys.modules
+assert not any(name.endswith('.regression.initialization') for name in sys.modules)
 """
     result = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, text=True, timeout=30

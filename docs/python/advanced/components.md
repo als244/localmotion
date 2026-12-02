@@ -103,7 +103,7 @@ Every built-in family registers through the same `ModelComponent` hooks. See
 [workload organization](../../development/workloads.md) for the source pattern.
 Importing a component's description requires no Torch import; construction and
 bounded initialization run in workers. The external classifier and the supplied
-[regression model](../../../packages/workloads/src/localmotion_workloads/models/regression/training.py)
+[regression model](../../../packages/workloads/src/localmotion_workloads/models/families/regression/training.py)
 use these same interfaces for non-text inputs.
 
 The decoder families share setup and input adapters. Use the

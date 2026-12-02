@@ -14,7 +14,7 @@ repository = next(
 sys.path.insert(0, str(repository / "packages/engine/tests"))
 from engine_tests.execution._cold import forbid_preparation, forbidden  # noqa: E402
 
-forbid_preparation("localmotion_workloads.models.llama3.implementations")
+forbid_preparation("localmotion_workloads.models.families.llama3.implementations")
 Autotuner._bench = forbidden
 compiled = set()
 

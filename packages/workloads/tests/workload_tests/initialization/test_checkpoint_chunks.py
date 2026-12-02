@@ -7,7 +7,7 @@ import torch
 from mlops.sequential_moe.precision.safetensors import SafeTensors
 from safetensors.torch import save_file
 
-from localmotion_workloads.models.shared.checkpoint import (
+from localmotion_workloads.initialization.checkpoint import (
     bank,
     concatenated,
     deinterleaved,

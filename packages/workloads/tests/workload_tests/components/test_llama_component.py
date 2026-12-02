@@ -36,8 +36,8 @@ from localmotion_client.inputs.validation import validate_batch
 from localmotion_client.preparation import BuildCandidates, BuildCase, PlanningOptions
 from localmotion_client.protocol.operations import OperationKey
 from localmotion_client.protocol.payload import snapshot_batch
-from localmotion_workloads.models.llama3.config import Config
-from localmotion_workloads.models.llama3.implementations.pytorch import (
+from localmotion_workloads.models.families.llama3.config import Config
+from localmotion_workloads.models.families.llama3.implementations.pytorch import (
     Model as Reference,
 )
 
@@ -422,7 +422,7 @@ def test_training_logprobs_use_declared_flat_alignment_after_model_input_views()
     ],
 )
 def test_invalid_structural_settings_fail_on_cpu(config):
-    from localmotion_workloads.models.llama3.training import Settings
+    from localmotion_workloads.models.families.llama3.training import Settings
 
     with pytest.raises(ValueError):
         Settings(**config)

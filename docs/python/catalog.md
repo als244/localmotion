@@ -25,7 +25,7 @@ These architectures are supplied by `localmotion-workloads`:
 For Inkling LoRA, set `config={"architecture": {"expert_storage": "bf16"}}`
 to load the routed weights as BF16. To keep the stored checkpoint compressed
 and use BF16 grouped GEMMs, choose `expert_storage="packed"` and
-`expert_compute="bf16"`. See [Inkling expert precision](../../packages/workloads/src/localmotion_workloads/models/inkling2_mini/README.md#checkpoint-and-expert-precision)
+`expert_compute="bf16"`. See [Inkling expert precision](../../packages/workloads/src/localmotion_workloads/models/families/inkling2_mini/README.md#checkpoint-and-expert-precision)
 for details.
 
 For a text model, choose a preset and override architecture settings as needed:

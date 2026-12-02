@@ -12,8 +12,8 @@ from mlops.sequential_moe.precision.linear import FrozenLinear, FrozenLoRALinear
 from mlops.sequential_moe.precision.storage import pack
 
 from engine_tests.precision import require_fp8_gemms
-from localmotion_workloads.models.glm53_flash.config import Config
-from localmotion_workloads.models.glm53_flash.implementations.mlops.attention import (
+from localmotion_workloads.models.families.glm.glm53_flash.config import Config
+from localmotion_workloads.models.families.glm.glm53_flash.model.attention import (
     SparseMLA,
 )
 

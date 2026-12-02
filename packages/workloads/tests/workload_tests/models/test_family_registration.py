@@ -46,7 +46,7 @@ def test_family_registration_changes_invalidate_saved_model_source(monkeypatch, 
 
     def changed(digest, name, path):
         add(digest, name, path)
-        if name == f"models/{family}/registration.py":
+        if name == f"{families.source_directory(family)}/registration.py":
             digest.update(b"changed family declaration")
 
     monkeypatch.setattr(source, "_add", changed)
@@ -90,3 +90,36 @@ def test_glm_checkpoint_identification_uses_the_family_declaration(metadata, fam
     from localmotion_workloads.models.catalog.sources import checkpoint_family
 
     assert checkpoint_family(metadata) == family
+
+
+def test_documented_family_paths_preserve_class_identity():
+    from importlib import import_module
+
+    for item in families.families():
+        if not item.presets:
+            continue
+        old = f"localmotion_workloads.models.{item.name}"
+        assert (
+            import_module(old + ".config").Config
+            is families.family_module(item.name, "config").Config
+        )
+        for implementation in item.implementations:
+            module = import_module(f"{old}.implementations.{implementation}")
+            assert module.Model is item.model_class(implementation)
+
+
+def test_changing_glm_flash_layers_only_invalidates_the_flash_family(monkeypatch):
+    original = load_registry(["localmotion-workloads"])
+    add = source._add
+
+    def changed(digest, name, path):
+        add(digest, name, path)
+        if name.endswith("/glm53_flash/model/layers.py"):
+            digest.update(b"changed Flash hyper-connections")
+
+    monkeypatch.setattr(source, "_add", changed)
+    current = load_registry(["localmotion-workloads"])
+    for name in families.BUILTINS:
+        before = original.resolve_model(name).source
+        after = current.resolve_model(name).source
+        assert (before != after) == (name == "glm53_flash"), name

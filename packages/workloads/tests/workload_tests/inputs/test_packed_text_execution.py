@@ -12,8 +12,8 @@ from localmotion.pytorch.capture.artifacts import (
 from localmotion.pytorch.capture.export import capture_forward
 from localmotion.pytorch.chunking.regions import region_artifact
 from localmotion.pytorch.partition import partition_export
-from localmotion_workloads.models.shared.decoder import packed_metadata
-from localmotion_workloads.models.shared.token_head import target_logprobs
+from localmotion_workloads.models.decoder.heads import target_logprobs
+from localmotion_workloads.models.decoder.packing import packed_metadata
 from localmotion_workloads.policies.text.execution import text_execution_chunks
 
 

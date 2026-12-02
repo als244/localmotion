@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from localmotion_workloads.models.llama3.config import Config
-from localmotion_workloads.models.llama3.implementations.mlops import Model
+from localmotion_workloads.models.families.llama3.config import Config
+from localmotion_workloads.models.families.llama3.implementations.mlops import Model
 
 
 @pytest.mark.cuda

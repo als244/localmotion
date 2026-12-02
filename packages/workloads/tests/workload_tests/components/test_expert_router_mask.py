@@ -22,8 +22,10 @@ def test_padding_mask_preserves_router_precision_and_independent_gradients(
     from mlops.expert_parallel.quack import router
     from mlops.kernels import router as router_math
 
-    from localmotion_workloads.models.olmoe.implementations.mlops import MoE as OLMoE
-    from localmotion_workloads.models.shared.qwen_moe.experts import MoE as QwenMoE
+    from localmotion_workloads.models.families.olmoe.implementations.mlops import (
+        MoE as OLMoE,
+    )
+    from localmotion_workloads.models.families.qwen.moe.experts import MoE as QwenMoE
 
     config = entry(family + "-tiny").config()
     if family != "olmoe":

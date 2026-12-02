@@ -9,8 +9,10 @@ import pytest
 import torch
 
 from localmotion_workloads.lora import configure_lora
-from localmotion_workloads.models.inkling2_mini.config import PRESETS
-from localmotion_workloads.models.inkling2_mini.implementations.mlops import Model
+from localmotion_workloads.models.families.inkling2_mini.config import PRESETS
+from localmotion_workloads.models.families.inkling2_mini.model import (
+    Model,
+)
 
 
 class IndependentVisits(torch.nn.Module):

@@ -10,7 +10,7 @@ def run(options, rank):
     import torch.distributed as dist
     from mlops.expert_parallel import QuackMoE, QuackMoELoRA
 
-    from localmotion_workloads.models.shared.expert_parallel import resources
+    from localmotion_workloads.integrations import expert_parallel as resources
 
     config = resources.configuration(options["config"])
     device = torch.device("cuda", 0)

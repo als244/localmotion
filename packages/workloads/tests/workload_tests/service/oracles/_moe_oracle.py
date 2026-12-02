@@ -9,8 +9,8 @@ provider backward, destination mapper or optimizer code computes these products.
 import torch
 from torch.nn import functional as F
 
-from localmotion_workloads.models.shared.qwen_moe.experts import MoE
-from localmotion_workloads.models.shared.qwen_moe.model import QwenMoE
+from localmotion_workloads.models.families.qwen.moe.experts import MoE
+from localmotion_workloads.models.families.qwen.moe.model import QwenMoE
 from workload_tests.service.oracles._llama_oracle import (
     WeightGradients as DenseGradients,
 )

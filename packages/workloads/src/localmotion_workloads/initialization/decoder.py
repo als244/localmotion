@@ -3,8 +3,8 @@
 import torch
 
 from localmotion.checkpoint.initialization import fill_generated, validate_chunk
+from localmotion_workloads.models.decoder.rotary import llama3_frequencies
 from localmotion_workloads.models.families import family as registered_family
-from localmotion_workloads.models.shared.decoder import llama3_frequencies
 
 #: The leaves a checkpoint does not hold: fresh LoRA factors.
 LORA_LEAVES = {

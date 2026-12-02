@@ -10,7 +10,7 @@ import torch
 
 from localmotion import Parallelism, Resource
 from localmotion_workloads.components.expert_parallel import describe, ownership
-from localmotion_workloads.models.shared.expert_parallel import resources
+from localmotion_workloads.integrations import expert_parallel as resources
 
 
 def dimensions(**changes):
@@ -212,3 +212,17 @@ def test_provider_failure_is_propagated_without_another_resource(monkeypatch):
             name="experts", device="cuda:0", groups={}, options=resource.options
         )
     assert error.value is failure and len(calls) == 1
+
+
+def test_saved_resource_factory_resolves_to_the_provider_source():
+    from localmotion.resources.factories import factory, source_digest
+    from localmotion_workloads.integrations.expert_parallel import initialize
+
+    # The original resource module's bytes are hashed in saved EP Programs.
+    resource = Resource(
+        "localmotion_workloads.models.shared.expert_parallel.resources:initialize"
+    )
+    canonical = Resource(
+        "localmotion_workloads.integrations.expert_parallel:initialize"
+    )
+    assert factory(resource, source_digest(canonical)) is initialize

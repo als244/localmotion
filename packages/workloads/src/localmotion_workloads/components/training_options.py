@@ -79,9 +79,7 @@ def capture_context(config):
     import torch
     from mlops.dispatch import weight_gradients_at
 
-    from localmotion_workloads.models.shared.sequence_geometry import (
-        sequence_length_bound,
-    )
+    from localmotion_workloads.models.decoder.packing import sequence_length_bound
 
     with (
         weight_gradients_at(getattr(torch, config.grad_dtype)),

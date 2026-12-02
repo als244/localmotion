@@ -8,6 +8,7 @@ from localmotion import Parallelism, ParameterStorage, Replicated, Resource, Sha
 from localmotion.parallelism.selectors import select
 from localmotion.training.components import ComponentLayout, ModelBuild
 from localmotion_client._records import plain
+from localmotion_workloads.integrations import EXPERT_RESOURCE_FACTORY
 
 from .expert_allocations import CONTRACTS as EXPERT_CONTRACTS
 from .moe_allocations import CONTRACTS
@@ -77,7 +78,7 @@ def describe(config, family, parallelism, tokens, *, grad_dtype):
         "gemm_tuned": False,
     }
     return Resource(
-        "localmotion_workloads.models.shared.expert_parallel.resources:initialize",
+        EXPERT_RESOURCE_FACTORY,
         {
             "config": settings,
             "runtime": runtime_name(tokens),

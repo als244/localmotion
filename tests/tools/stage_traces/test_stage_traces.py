@@ -8,7 +8,7 @@ from torch._subclasses.fake_tensor import FakeTensorMode
 
 from localmotion.pytorch.capture.fake import fake_device_model
 from localmotion.pytorch.representations import materialize_meta_state
-from localmotion_workloads.models.shared.glm.checkpoint import physical_state
+from localmotion_workloads.models.families.glm.checkpoint import physical_state
 from tools.stage_traces.adapters.glm53_flash import workload
 from tools.stage_traces.discovery import describe_queue
 from tools.stage_traces.process import visible_devices

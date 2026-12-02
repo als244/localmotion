@@ -7,7 +7,7 @@ from torch import nn
 pytest.importorskip("mlops")
 
 from localmotion.pytorch.partition.policy import resolve_partition_assignments
-from localmotion_workloads.models.shared.glm.partitioning import GLMStages
+from localmotion_workloads.models.families.glm.partitioning import GLMStages
 from workload_tests.cases.glm import glm53_flash as experiment
 
 
