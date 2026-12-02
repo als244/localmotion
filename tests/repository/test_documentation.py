@@ -190,11 +190,11 @@ def test_documentation_index_exposes_reading_paths() -> None:
 
 def test_root_readme_remains_a_minimal_entrypoint() -> None:
     readme = (ROOT / "README.md").read_text()
-    # The front page teaches the phase calls. The client quickstart owns setup.
+    # The front page teaches the phase calls. The client workflow owns service startup.
     assert len(readme.splitlines()) <= 200
     assert "](docs/README.md)" in readme
     assert "](docs/install.md)" in readme
-    assert "](docs/python/client-quickstart.md)" in readme
+    assert "](docs/python/client.md#start-the-service)" in readme
     assert "](docs/python/client.md)" in readme
     assert "](docs/python/advanced/README.md)" in readme
 

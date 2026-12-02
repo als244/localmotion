@@ -9,11 +9,10 @@
 ## User guides
 
 - [Data, batches and model inputs](python/data.md) covers custom schemas, corpus preparation, packing and routing a global batch to workers.
-- [Training client quickstart](python/client-quickstart.md) walks through service startup and fine-tuning Qwen3.5-9B in Python.
-- [Client API](python/client.md): connecting, creating runs, inspecting plans, stepping, and saving/resuming checkpoints.
+- [Client workflow](python/client.md) walks through service startup and fine-tuning Qwen3.5-9B in Python.
 - [Text training examples](examples/client-training.md) cover corpus preparation and fine-tuning with the client.
 - [Models, optimizers and objectives](python/catalog.md): built-in architectures, LoRA, freezing, and combined objectives.
-- [Examples](examples/README.md): standalone demos, CLI training apps, and direct engine workflows.
+- [Examples](examples/README.md): Python training demos, phase scripts and advanced examples.
 - [Advanced Phase Guide](python/advanced/phase-guide.rst) groups [Advanced Build](python/advanced/build/index.md) and [Advanced Plan](python/advanced/planning.md).
 - [Advanced guides](python/advanced/README.md) include custom extensions, deployment and diagnostics.
 

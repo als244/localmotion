@@ -7,7 +7,7 @@ computation chunks, and a 12 GiB GPU execution budget. Chunking bounds temporary
 computation storage; it does not turn one long sequence into independent 8K
 sequences. Attention retains the full sequence's boundaries.
 
-Start the service as in the [client quickstart](../client-quickstart.md#start-the-service).
+Start the service as in the [client workflow](../client.md#start-the-service).
 Prepare FineWeb-Edu with the model's tokenizer in the server's training environment:
 
 ```bash

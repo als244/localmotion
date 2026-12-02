@@ -1,6 +1,6 @@
 # Prepare data and run training examples
 
-The [training client quickstart](../python/client-quickstart.md) and [demo collection](../../examples/demos/README.md) train on real text corpora using each model's own tokenizer. Prepare the tokenized files once on a machine with Hugging Face access, then keep them on the client—training itself needs only NumPy and `localmotion-client`.
+The [client workflow](../python/client.md) and [demo collection](../../examples/demos/README.md) train on real text corpora using each model's own tokenizer. Prepare the tokenized files once on a machine with Hugging Face access, then keep them on the client—training itself needs only NumPy and `localmotion-client`.
 
 ## Prepare UltraChat
 
@@ -24,10 +24,7 @@ mkdir -p data
 rsync -a training-host:/path/to/localmotion/data/ultrachat-qwen35 data/
 ```
 
-How `ConversationBatches` behaves:
-- Reads complete, variable-length conversations via memory maps (never splits or merges conversations; skips any above `max_sequence_length` or without assistant targets).
-- Packs conversations up to `tokens_per_step` and `max_sequences`; each conversation keeps its own attention boundary.
-- Averages cross-entropy loss across all assistant target tokens in the global batch (prompts and padding are excluded from the denominator).
+The Qwen SFT demos read these files with `ConversationBatches`. For conversation limits, packing and loss masks, see [Prepare text for language models](../python/data.md#prepare-text-for-language-models).
 
 ## Fine-tune Inkling-2-Mini on text
 
@@ -72,17 +69,5 @@ FineWeb-Edu dataset, workload settings and all four phase scripts.
 
 ## Use your own token sequences
 
-To submit token IDs directly without the corpus readers:
-
-```python
-from localmotion_client.text import text_batch
-
-batch = text_batch(token_sequences)
-result = training.step(batch, optim={"lr": 0.0003}).result()
-```
-
-- For SFT, pass `loss_masks=assistant_masks` (one boolean mask per original sequence). Only unmasked shifted targets enter the loss denominator; service padding is excluded.
-- When splitting one update across multiple `forward_backward()` calls, build `text_batch(...)` once first, then slice the returned list so normalization stays global.
-- For custom per-token weights, use `text_datum(tokens, weights=...)` or construct `Datum` records directly.
-
-Next: [Training client](../python/client.md), [Models, optimizers and objectives](../python/catalog.md), or [Advanced usage](../python/advanced/README.md).
+You can also submit token IDs and optional loss masks directly to the client.
+[Text batches, masks and weights](../python/data.md#prepare-text-for-language-models)

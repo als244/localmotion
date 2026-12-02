@@ -24,14 +24,13 @@ For each phase's inputs, outputs and Python API, see the
 :doc:`pipeline overview <python/phases>`.
 
 To have LocalMotion coordinate these phases and manage training workers for you,
-use the :doc:`training client <python/client-quickstart>`.
+use the :doc:`training client <python/client>`.
 
 .. toctree::
    :hidden:
    :caption: Getting started
 
    install
-   python/data
    examples/qwen-pretraining
 
 .. toctree::
@@ -50,12 +49,12 @@ use the :doc:`training client <python/client-quickstart>`.
    :maxdepth: 1
    :caption: Training client
 
-   Quickstart <python/client-quickstart>
-   Client workflow <python/client>
+   python/client
+   python/catalog
+   python/data
+   examples/client-training
    python/advanced/deployment
    python/advanced/writing-extensions
-   python/catalog
-   examples/client-training
 
 .. toctree::
    :hidden:

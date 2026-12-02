@@ -43,7 +43,7 @@ Tokenize the corpus with the model’s tokenizer. The Qwen pretraining example p
 The text workload declares `token_capacity` for tokens across the global batch, `max_sequence_length` for one sequence, and `max_sequences` for the number of sequences. Its candidate microbatch sizes count token positions per input partition. Packing preserves sequence boundaries.
 
 - **`text_datum`** takes one tokenized sequence and creates one next-token example. Inputs use all but the last token and targets use all but the first. A supplied loss mask or weights follow the targets.
-- **`text_batch`** takes tokenized sequences and optional masks. It weights each supervised target by the reciprocal of the number of supervised targets in the entire batch. This gives a global token mean with the supplied summed cross-entropy objective. For gradient accumulation, form and normalize the whole update first, then submit slices.
+- **`text_batch`** takes tokenized sequences and optional masks. It weights each supervised target by the reciprocal of the number of supervised targets in the entire batch. This gives a global token mean with the supplied summed cross-entropy objective. For SFT, pass `loss_masks=assistant_masks` with one boolean mask per original sequence. For custom token weights, use `text_datum(tokens, weights=...)`. For gradient accumulation, form and normalize the whole update first, then submit slices.
 
 ```python
 from localmotion_client.text import text_batch
@@ -66,7 +66,7 @@ Use `long_document_policy` for documents exceeding the workload’s `max_sequenc
 
 Truncating or dropping documents requires end-of-document tokens. When a fixed window bridges a discarded span, its loss mask excludes the artificial next-token transition at that join.
 
-`TokenBatches` reads fixed contiguous windows when an application wants a fixed sequence count per update. `ConversationBatches` groups whole supervised conversations by token and sequence limits. LocalMotion handles physical microbatch packing for all three. [Example loaders](../../examples/data/text.py) · [Text helper reference](../reference/client/data.rst)
+`TokenBatches` reads fixed contiguous windows when an application wants a fixed sequence count per update. `ConversationBatches` groups whole supervised conversations by token and sequence limits. It skips conversations above `max_sequence_length` and conversations without supervised targets. Packing preserves each conversation’s attention boundary, and the loss averages over supervised targets across the global batch. LocalMotion handles physical microbatch packing for all three. [Example loaders](../../examples/data/text.py) · [Text helper reference](../reference/client/data.rst)
 
 ## From a global batch to each worker
 

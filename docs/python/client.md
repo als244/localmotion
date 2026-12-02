@@ -1,57 +1,61 @@
-# Training client
+# Client workflow
 
-For service startup and a complete Python training loop, follow the
-[Qwen3.5-9B client quickstart](client-quickstart.md).
+Fine-tune Qwen3.5-9B on UltraChat with the training client. The service builds, profiles and plans the run, then starts the workers. The Python client supplies batches, reads losses and saves checkpoints. A remote client needs Python 3.12+, NumPy and `localmotion-client`.
 
-`ServiceClient` connects to a running LocalMotion `Server` and prepares a training run; `TrainingClient` submits global batches, runs updates, and manages checkpoints. The service owns model construction, planning, and durable records—driving local GPUs directly on one machine or coordinating one or more compute nodes through registered `NodeDaemon` processes—using the same client API in both cases. The client needs only Python 3.12+ and NumPy.
+## Start the service
 
-See [Text training examples](../examples/client-training.md) for dataset preparation and complete scripts.
+Generate a credential on the service host. Use the same value for `LOCALMOTION_TOKEN` on the client.
 
-## Connection and setup
+```bash
+export LOCALMOTION_TOKEN="$(openssl rand -hex 24)"
+```
 
-Set `LOCALMOTION_TOKEN` to the same credential (32–512 ASCII characters) on server and client, then connect locally, over SSH, or via HTTPS:
+For single-node training, save this as `serve.py` on the GPU host and run `python serve.py &`.
 
 ```python
-from localmotion_client import SSH, ServiceClient
+from localmotion.server import Server
 
-# Local server on the same machine:
-service = ServiceClient("http://127.0.0.1:8000")
-
-# Remote GPU host through an OpenSSH alias:
-service = ServiceClient(ssh=SSH("training-host", 8000))
-
-# Direct HTTPS endpoint:
-service = ServiceClient("https://service.example")
+Server(service_root="runs/service").serve()
 ```
+
+The service listens on `127.0.0.1:8000`. Set `model_root` when loading local pretrained checkpoints. For multiple nodes, a controller coordinates one `NodeDaemon` per compute node. [Service deployment](advanced/deployment.md)
+
+## Connect to the service
+
+```python
+from localmotion_client import ServiceClient
+
+service = ServiceClient("http://127.0.0.1:8000")
+```
+
+For SSH, import `SSH` from `localmotion_client` and use `ServiceClient(ssh=SSH("training-host", 8000))`. For an HTTPS endpoint, pass its URL to `ServiceClient`.
 
 ## Create a training run
 
-Pass model, objective, optimizer, batch limits, and per-worker memory budgets as named arguments:
+Use the pretrained Qwen3.5-9B weights, cross-entropy loss and BF16 AdamW. Each worker has a 24 GiB device budget and a 128 GiB spill budget.
 
 ```python
-from localmotion_client import BatchConfig, Memory, Model, Objective, Optimizer, Weights
+from localmotion_client import BatchConfig, Memory, Model, Objective, Optimizer
 
 training = service.create_training_client(
-    model=Model(
-        "llama3",
-        config={"preset": "tiny"},
-        initialize=Weights.random(seed=0),
-    ),
+    model=Model.from_pretrained("Qwen/Qwen3.5-9B"),
     objective=Objective("cross_entropy"),
     optimizer=Optimizer(
         "adamw",
         precision={
-            "gradient_dtype": "float32",
-            "opt_state_dtype": "float32",
-            "master_dtype": "float32",
+            "gradient_dtype": "bfloat16",
+            "opt_state_dtype": "bfloat16",
+            "master_dtype": "bfloat16",
+            "parameter_rounding": "stochastic",
+            "opt_state_rounding": "stochastic",
         },
     ),
     global_batch=BatchConfig(limits={
-        "token_capacity": 512,
-        "max_sequence_length": 128,
-        "max_sequences": 4,
+        "token_capacity": 65536,
+        "max_sequence_length": 8192,
+        "max_sequences": 64,
     }),
-    memory=Memory(4, 1),
+    memory=Memory(device_gib=24, spill_gib=128),
     progress=True,
 ).result()
 ```
@@ -62,7 +66,7 @@ training = service.create_training_client(
 | `objective` | Loss to minimize (e.g., `cross_entropy`, `moe_balance`, or `Objective.sum(...)`). |
 | `optimizer` | Update rule and precision for gradients, moments, and master weights. Supply `lr` per update. |
 | `global_batch` | Limits for each submitted global batch, including scheduled padding. Packed text uses `token_capacity`, `max_sequence_length` and `max_sequences`. |
-| `memory` | Execution and spill budgets in GiB **per worker** (`Memory(4, 1)` = 4 GiB device, 1 GiB spill). |
+| `memory` | Execution and spill budgets in GiB **per worker**. |
 | `progress` | Stream preparation and worker-startup logs while waiting (silent by default). |
 
 To share one workload definition with a separate build job, put the same named
@@ -73,7 +77,7 @@ Do this once before the training loop. The server builds, profiles, plans, initi
 
 ## Inspect the plan
 
-Download the offline HTML report before submitting your first batch:
+Download the offline HTML report before submitting your first batch.
 
 ```python
 report = training.plans.report().result()
@@ -82,14 +86,29 @@ report.download("plans.html").result()
 
 Open `plans.html` in a browser to inspect all prepared variants, estimated step times, compute/transfer lanes, chosen recomputation alternatives (**Tasks** view), and GPU/spill memory over time.
 
-To compare a real step against its predicted Plan, pass `runtime_trace=True` on a single step (adds tracing overhead only to that step):
+## Train and trace an update
+
+Prepare UltraChat using the Qwen tokenizer, then read the tokenized conversations on the client. This loop prints the loss after each update and captures the tenth update. [Prepare UltraChat](../examples/client-training.md#prepare-ultrachat)
 
 ```python
-result = training.step(batch, optim={"lr": 0.0003}, runtime_trace=True).result()
-result.traces[0].download_report("traces/runtime.html").result()
+from itertools import islice
+
+from examples.data.text import ConversationBatches
+
+data = ConversationBatches(
+    "data/ultrachat-qwen35",
+    max_sequence_length=8192,
+    tokens_per_step=65536,
+    max_sequences=64,
+)
+for step, batch in enumerate(islice(data, 10), start=1):
+    result = training.step(batch, optim={"lr": 1e-5}, runtime_trace=(step == 10)).result()
+    print(result.completed_updates, result.loss)
+    if step == 10:
+        result.traces[0].download_report("traces/runtime.html").result()
 ```
 
-`traces/runtime.html` works offline, shows measured compute and transfer timings alongside the prediction, and reconstructs memory occupancy on the traced clock (with interpolated timestamps labeled). Distributed runs return one trace per worker. See the [Plan report guide](advanced/plan-report.md) for details.
+Distributed runs return one trace per worker. Open the HTML report offline to compare measured and predicted compute, transfers and memory use. The full example also overlaps batch submission with execution. [Plan report guide](advanced/plan-report.md) · [Qwen3.5-9B training script](../../examples/demos/qwen35_9b_full.py)
 
 ## Runtime operations
 
@@ -104,8 +123,8 @@ Every call returns a future; call `.result()` to wait.
 | `training.save_checkpoint(name="latest").result()` | Save weights, optimizer state, and step count. |
 | `training.close().result()` | Release the run's workers. |
 
-Key behavior:
-- **Batches:** A batch is a list of `Datum` records. For text, `text_batch(token_sequences, loss_masks=...)` builds aligned next-token inputs/targets normalized across all unmasked target tokens in the global batch (excluding padding). Use `text_datum(tokens)` for explicit per-token weights.
+A batch is a list of `Datum` records. [Data, batches and model inputs](data.md)
+
 - **Per-update controls:** Pass `optim={"lr": ...}` on each `step()` or `optim_step()`. Optional `Optimizer(defaults=...)` supplies fallbacks without mutating defaults across calls.
 - **Prepared operations:** By default, setup prepares `step`. See the [split-update workflow](advanced/training-workflow.md) to prepare `forward_backward`, `optim_step`, and `forward` as well.
 - **Timings:** `result.execution_seconds` is the slowest worker's execution duration (excluding client staging, upload, queue wait, and report generation). Use it for step time and real token throughput.
@@ -140,4 +159,9 @@ training = service.create_training_client(
 - Always call `training.close().result()` before `service.close()` — closing the connection alone leaves the server run active.
 - A wait timeout never cancels or retries an update. If disconnected, [reconnect and inspect the request](advanced/service-client.md#saved-plans-and-reconnect).
 
-Next: [Models, optimizers and objectives](catalog.md), or [Advanced usage](advanced/README.md) for preparation tuning, artifact transfers, and custom extensions.
+When finished, release the workers and close the connection.
+
+```python
+training.close().result()
+service.close()
+```

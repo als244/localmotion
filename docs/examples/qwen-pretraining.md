@@ -1,4 +1,4 @@
-# Qwen3-30B-A3B pretraining on eight GPUs
+# Walkthrough: Qwen3-30B-A3B pretraining on eight GPUs
 
 Pretrain Qwen3-30B-A3B on FineWeb-Edu with eight-way data parallelism.
 Compare four microbatch sizes under a 20 GiB GPU memory budget per worker.

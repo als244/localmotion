@@ -49,7 +49,7 @@ and the initial weights from the selected initializer or checkpoint.
 ## Start on one GPU
 
 On the target server, select a visible GPU and start the same `serve.py` used in
-the [basic example](../client-quickstart.md#start-the-service):
+the [basic example](../client.md#start-the-service):
 
 ```bash
 CUDA_VISIBLE_DEVICES=3 python serve.py

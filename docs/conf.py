@@ -203,6 +203,7 @@ html_logo = "assets/localmotion-logo.png"
 html_show_sphinx = False
 html_show_copyright = False
 templates_path = ["_templates"]
+html_additional_pages = {"python/client-quickstart": "client-redirect.html"}
 html_static_path: list[str] = []
 html_theme_options = {
     "source_repository": "https://github.com/als244/localmotion",

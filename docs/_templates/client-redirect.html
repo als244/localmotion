@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Client workflow</title>
+  <script>
+    const page = new URL("client.html", location.href);
+    page.search = location.search;
+    page.hash = location.hash === "#fine-tune-qwen3-5-9b" ? "#create-a-training-run" : location.hash;
+    location.replace(page.href);
+  </script>
+  <meta http-equiv="refresh" content="0; url=client.html">
+</head>
+<body><a href="client.html">Continue to Client workflow</a></body>
+</html>

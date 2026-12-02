@@ -72,6 +72,6 @@ python -m pip install ./packages/client ./packages/engine \
 
 - Use [LocalMotion Pipeline](python/phases.md) with a custom workload
   or follow the [four-phase Qwen pretraining example](examples/qwen-pretraining.md).
-- Start the service and run the [Quickstart](python/client-quickstart.md#start-the-service).
+- Start the service and follow the [client workflow](python/client.md#start-the-service).
 - Prepare datasets and try the [training examples](examples/client-training.md) or [standalone demos](../examples/demos/README.md).
 - For contributor CMake builds, CTest canaries, `pytest`, `ruff`, `mypy`, and Sphinx checks, see [Repository structure and validation](development/repository.md#validation).
