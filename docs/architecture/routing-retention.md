@@ -50,8 +50,8 @@ or router names. Use matching provider sources when rebuilding workloads.
 For each operation, a model checkpoint annotation decides first (an explicit
 rule that contradicts it is refused), then an explicit rule, then this default,
 then the variant's `default`, then cost classification. Both variants retain
-backward-required results of operations that draw random values or have ordered
-effects. A rule requesting replay of these operations fails capture.
+random values needed by backward. Selective cuts also preserve ordered-effect
+results. A rule requesting replay of a random or ordered operation fails capture.
 
 ## Advanced overrides
 

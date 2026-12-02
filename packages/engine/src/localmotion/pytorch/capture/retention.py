@@ -72,10 +72,13 @@ _BUILTIN_NAMESPACES = frozenset({"aten", "prims"})
 _BUILTIN_FORWARD_CHOICES = frozenset({"aten.topk.default"})
 
 
-def _uses_rng_or_effects(node: torch.fx.Node) -> bool:
-    return node.target is torch.ops.higher_order.with_effects or (
-        torch.Tag.nondeterministic_seeded in getattr(node.target, "tags", ())
+def _uses_random_state(node: torch.fx.Node) -> bool:
+    target = (
+        node.args[1]
+        if node.target is torch.ops.higher_order.with_effects
+        else node.target
     )
+    return torch.Tag.nondeterministic_seeded in getattr(target, "tags", ())
 
 
 def _is_forward_choice(node: torch.fx.Node) -> bool:
@@ -87,7 +90,7 @@ def _is_forward_choice(node: torch.fx.Node) -> bool:
     return (
         declared
         or str(node.target) in _BUILTIN_FORWARD_CHOICES
-        or _uses_rng_or_effects(node)
+        or _uses_random_state(node)
     )
 
 
@@ -201,10 +204,10 @@ class RetentionPolicy:
     The model's own checkpoint annotations decide first, then ``rules``, then
     ``default``. Results of top-k, and of any operator overload whose static
     ``retain_for_backward`` attribute is True, are retained unless a rule says
-    otherwise. Both variants retain backward-required results of operations
-    that use random state or ordered effects. A rule asking to regenerate
-    those results fails capture. Retention
-    decides the saved-state cut only, never where a retained value resides.
+    otherwise. Both variants retain random values needed by backward.
+    Selective cuts also retain ordered-effect results. A rule asking to
+    regenerate either fails capture. Retention decides the saved-state cut only,
+    never where a retained value resides.
 
     Under the ``"cost"`` default an operator is classed (`OperatorClass`) by
     its flops per byte moved. Flops come from PyTorch's flop counter, so a
@@ -537,7 +540,8 @@ def _mark_retained(
         {
             str(node.target): "retain"
             for node in joint_module.graph.nodes
-            if _uses_rng_or_effects(node)
+            if node.target is torch.ops.higher_order.with_effects
+            or _uses_random_state(node)
         },
     )
     for name in required:

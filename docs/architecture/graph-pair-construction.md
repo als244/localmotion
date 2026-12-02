@@ -329,8 +329,8 @@ selects stage variants and schedules their storage and transfers.
 ### Recompute
 
 The `recompute` base cut, labeled `memory_budget=0.0`, retains stage inputs,
-supported routing choices and backward-required results of random or ordered
-operations. It regenerates other intermediate results.
+supported routing choices and random values needed by backward. It regenerates
+other intermediate results.
 Its independent policy can add
 retained operator results. For example, preserving a sequence operator's
 backward-required outputs can avoid replaying that operator while its input
@@ -340,8 +340,9 @@ PyTorch's zero-budget fast path ignores save annotations. When retained
 additions or model save annotations apply, construction uses a constrained
 min-cut instead: selected operations are marked for retention, unselected
 operations for replay. It validates the resulting cut against explicit rules.
-Backward uses the random values drawn during forward. An explicit rule that
-requests replay of a random or ordered operation fails capture. The inputs-only
+Backward uses the random values drawn during forward. Selective cuts also
+preserve ordered-effect results. An explicit rule requesting replay of a random
+or ordered operation fails capture. The inputs-only
 fast path needs no added replay annotations. This preserves the partitioner's
 handling of auxiliary outputs and backward dependencies. The endpoint label remains zero; actual tensors and
 profiles, not that label, determine memory use and admission.

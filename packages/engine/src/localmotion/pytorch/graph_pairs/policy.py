@@ -26,8 +26,8 @@ class GraphPairPolicy:
         Policy of the ``save`` variant. The default retains by cost.
     recompute : RetentionPolicy, default RetentionPolicy(default="recompute")
         Policy of the ``recompute`` variant. The default regenerates from
-        checkpoint inputs and retains backward-required random values,
-        ordered effects and routing choices.
+        checkpoint inputs and retains backward-required random values
+        and routing choices.
 
     Raises
     ------
