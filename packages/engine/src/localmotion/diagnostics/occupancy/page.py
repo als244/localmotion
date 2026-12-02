@@ -22,9 +22,10 @@ def html_parts(title: str) -> tuple[str, str]:
     directory = Path(__file__).parent
     template = (directory / "execution_timeline.html").read_text()
     prefix, suffix = template.split("__TIMELINE_DATA__")
-    return prefix.replace("__TITLE__", escape(title)), suffix.replace(
+    suffix = suffix.replace(
         "__TIMELINE_NAVIGATION__", (directory / "timeline_navigation.js").read_text()
-    )
+    ).replace("__STAGE_CHOICES__", (directory / "stage_choices.js").read_text())
+    return prefix.replace("__TITLE__", escape(title)), suffix
 
 
 def script_json(value: Any) -> str:

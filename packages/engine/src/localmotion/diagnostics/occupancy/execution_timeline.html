@@ -29,6 +29,8 @@
   .case-identity > span { color: var(--muted); font-size: 12px; }
   .case-name { overflow-wrap: anywhere; min-width: 0; }
   .case-comparison { max-height: min(45vh, 28rem); overflow: auto; }
+  .case-comparison .compact-columns { width: auto; }
+  .case-comparison .compact-columns :is(th, td) { text-align: left; padding-right: 20px; }
   .case-comparison thead th { position: sticky; top: 0; background: var(--panel); }
   .case-comparison tr[aria-current="true"] { background: var(--wash); }
   .case-comparison td:first-child { font-weight: 600; white-space: nowrap; }
@@ -88,6 +90,20 @@
   .map td:first-child, .map th:first-child, .map td:nth-child(2), .map th:nth-child(2), .map td:last-child, .map th:last-child { text-align: left; }
   .map a { display: inline-block; width: 26px; height: 14px; border-radius: 3px; background: var(--c); vertical-align: middle; }
   .map .none { display: inline-block; width: 26px; color: var(--muted); }
+  .grid-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 6px 0; }
+  .grid-controls label { color: var(--muted); font-size: 12px; }
+  .grid-controls select { color: var(--ink); margin-left: 6px; }
+  .grid-controls input { vertical-align: middle; margin: 0 5px 0 0; }
+  .map .choice-cell { position: relative; text-align: center; }
+  .traversal-arrow { position: absolute; z-index: 1; color: #b32635; background: var(--panel); pointer-events: none; font: 700 13px/10px system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) { .traversal-arrow { color: #ff9398; } }
+  .traversal-arrow.right { right: 0; top: 50%; transform: translate(50%,-50%); }
+  .traversal-arrow.left { left: 0; top: 50%; transform: translate(-50%,-50%); }
+  .traversal-arrow.down { left: 50%; bottom: 0; transform: translate(-50%,50%); }
+  .traversal-arrow.up { left: 50%; top: 0; transform: translate(-50%,-50%); }
+  .choice-differences { max-height: 16rem; overflow: auto; }
+  .choice-differences output { color: var(--muted); font-size: 12px; }
+  .choice-differences table { margin: 3px 0 8px; }
   #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 6px 8px; border-radius: 6px; font: 12px/1.35 ui-monospace, Menlo, monospace; white-space: pre-line; overflow-wrap: anywhere; display: none; z-index: 5; max-width: min(300px, 90vw); box-shadow: 0 4px 16px #0002; }
 </style>
 </head>
@@ -108,18 +124,19 @@
 const report = JSON.parse(document.getElementById("data").textContent);
 let cachedCase, cachedData, currentRender;
 
+function decodeCase(node) {
+  if (node.dataset.encoding !== "gzip") return JSON.parse(node.textContent);
+  const binary = atob(node.textContent);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+
 function loadCase(node) {
   if (!node) return report;
   if (node !== cachedCase) {
-    if (node.dataset.encoding === "gzip") {
-      const binary = atob(node.textContent);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      cachedData = new Response(stream).json();
-    } else {
-      cachedData = JSON.parse(node.textContent);
-    }
+    cachedData = decodeCase(node);
     cachedCase = node;
   }
   return cachedData;
@@ -977,6 +994,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       if (parent) parent.append(node);
       return node;
     };
+    let comparedPlan = route.get("compare");
     const buttons = {};
     const show = (name) => {
       tab = name;
@@ -986,7 +1004,15 @@ async function renderView(signal, comparisonState, focusedPicker) {
       if (variant) current.set("plan", variant.name);
       if (chosenView) current.set("view", selected);
       if (candidate) current.set("candidate", candidate.id);
-      if (name === "tasks") current.set("tab", name);
+      if (name === "tasks") {
+        current.set("tab", name);
+        if (comparedPlan) current.set("compare", comparedPlan);
+      }
+      for (const link of document.querySelectorAll("#cases tbody a")) {
+        const target = new URLSearchParams({plan: link.title});
+        if (name === "tasks") target.set("tab", name);
+        link.hash = target.toString();
+      }
       history.replaceState(null, "", "#" + current);
       if (name === "timeline") redraw();
     };
@@ -1061,39 +1087,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       make("summary", "Executable profiles (" + ALTERNATIVES.forms.length + " forms)", detail);
       detail.open = true;
     }
-    if (ALTERNATIVES.map) {
-      const panel = make("div", null, root, "panel map");
-      const head = make("div", null, panel, "head"); make("h2", "Stage choices", head);
-      make("span", ALTERNATIVES.map.rows.length + " stages · " + ALTERNATIVES.map.columns.length + " microbatches", head, "meta");
-      const legend = make("div", null, panel, "legend");
-      ALTERNATIVES.options.forEach((name) => { const item = make("span", human(name), legend); item.style.setProperty("--c", optionColor(name)); });
-      const table = make("table", null, make("div", null, panel, "scroll"));
-      const header = make("tr", null, table); make("th", "Stage", header); make("th", "Model location", header);
-      ALTERNATIVES.map.columns.forEach((column) => make("th", "MB " + column, header));
-      make("th", "Form", header);
-      // Consecutive stages that chose alike, of the same kinds, share a line.
-      const lines = [];
-      ALTERNATIVES.map.rows.forEach((row) => {
-        const key = JSON.stringify(row.cells), last = lines[lines.length - 1];
-        if (last && last.key === key && row.row === last.rows[last.rows.length - 1] + 1) { last.rows.push(row.row); last.covers.push(...(row.covers || [])); }
-        else lines.push({key, rows: [row.row], cells: row.cells, covers: (row.covers || []).slice()});
-      });
-      lines.forEach((line) => {
-        const tr = make("tr", null, table);
-        make("td", span(line.rows, "stage", "stages"), tr);
-        make("td", stageLocation(line.covers) || "—", tr).title = parts(line.covers);
-        line.cells.forEach((cell) => {
-          const td = make("td", null, tr);
-          if (!cell) { make("span", "·", td, "none"); return; }
-          const link = make("a", null, td);
-          link.href = "#form-" + cell[1]; link.title = (cell[0] || "no selection") + " · " + title(ALTERNATIVES.forms[cell[1]]);
-          link.style.setProperty("--c", cell[0] ? optionColor(cell[0]) : "#bdbdbd");
-          link.addEventListener("click", (event) => { event.preventDefault(); detail.open = true; document.getElementById("form-" + cell[1]).scrollIntoView({behavior: "smooth", block: "start"}); });
-        });
-        const forms = Array.from(new Set(line.cells.filter(Boolean).map((cell) => cell[1])));
-        make("td", forms.map((index) => kind(ALTERNATIVES.forms[index], line.rows)).join(" / "), tr);
-      });
-    }
+    __STAGE_CHOICES__
 
     if (ALTERNATIVES.forms.length) root.append(detail);
 

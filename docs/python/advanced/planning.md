@@ -52,7 +52,9 @@ plan_training(
   its timeline. Filter the comparison by layout, microbatch size, or plan name.
   The table shows settings that differ across matching plans. Layouts with
   the same compute geometry expose the input or storage settings that differ.
-  The address links directly to that plan, rank, and view.
+  Open **Tasks** to compare exact save/recompute choices and follow the traversal.
+  The address links directly to the selected plan, rank, view, and comparison.
+  [Stage choices](occupancy.md#stage-choices)
   Set `save_alternatives=True` to include runnable alternatives
   in `plans.lm` for explicit replay.
 

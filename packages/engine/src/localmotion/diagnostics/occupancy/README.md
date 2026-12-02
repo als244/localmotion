@@ -14,6 +14,7 @@ implementation has these responsibilities:
 | `spill.py`, `execution.py` | Spill residency and physical execution leases |
 | `plan.py`, `summary.py` | Assemble a plan view or a floor and compute its summary |
 | `page.py`, `html.py`, `execution_timeline.html` | Numeric page data, HTML tables and the interactive timeline |
+| `timeline_navigation.js`, `stage_choices.js` | Plan and rank selection, stage choices, traversal arrows and comparisons |
 | `alternatives.py` | Every task alternative beside what the selection chose: forms, counts, sizes and observed time |
 | `stored.py` | Locate the program a stored selection was made for |
 | `cli.py` | Argument parsing and command orchestration |

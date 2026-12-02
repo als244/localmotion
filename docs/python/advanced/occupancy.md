@@ -176,12 +176,20 @@ are read against one time axis.
   to see its contribution and the total. The collective timeline and transfer
   accounting follow the two memory plots.
 
-A saved Plan's report and a runtime trace's report add a second view, **Tasks**,
-beside this timeline. It lists every stage's alternatives, chosen or not. A
-stage is one place in the model, and a step repeats its stages: stages that
-compile to the same tasks are one *kind*, lettered in the order the step
-reaches them, and every microbatch runs each stage again. A letter belongs to
-the Plan it is shown for. Each kind is one
+### Stage choices
+
+In **Tasks**, green and yellow cells show where each microbatch saves or
+recomputes. Small red arrows follow consecutive compute visits between
+neighboring cells. Choose **Forward** or **Backward**. For four microbatches,
+a 1 × 4 forward traversal moves right through each stage and a 4 × 1 traversal
+moves down through the stages of each microbatch. **Expand stages** and hover
+over a cell to see its next visit, including jumps between rows or passes.
+In a multi-plan report, **Compare with** lists the cells whose selected options
+differ for that rank, even when both plans have the same totals.
+
+Both saved plans and runtime traces list every stage's available alternatives.
+Stages that compile to the same tasks share a *kind*, lettered in the order
+the step reaches them. Each kind is one
 card under **Executable profiles**, titled with its letter and model location,
 with how many occurrences chose each alternative. The map above the cards
 shows each stage's model location, the choice in each microbatch, and its kind with the

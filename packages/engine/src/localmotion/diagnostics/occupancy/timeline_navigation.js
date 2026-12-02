@@ -17,7 +17,11 @@ function navigate(name, index, candidateId) {
   if (name != null) next.set("plan", name);
   if (index != null) next.set("view", index);
   if (candidateId != null) next.set("candidate", candidateId);
-  if (tab === "tasks") next.set("tab", tab);
+  if (tab === "tasks") {
+    next.set("tab", tab);
+    const current = new URLSearchParams(location.hash.slice(1));
+    if (name === current.get("plan") && current.has("compare")) next.set("compare", current.get("compare"));
+  }
   location.hash = next.toString();
 }
 
@@ -211,6 +215,7 @@ if (variant) {
         header.hidden = same;
         for (const item of matches) item.row.cells[i].hidden = same;
       });
+      table.classList.toggle("compact-columns", headers.filter(header => !header.hidden).length <= 3);
       return terms.length ? matches.length + " of " + ordered.length : "";
     }
     if (search) {
