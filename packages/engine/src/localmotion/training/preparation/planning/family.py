@@ -62,7 +62,7 @@ def plan_family(
     *,
     search_workers: int | None = None,
     search_options: SearchOptions | None = None,
-    optimizer_ordering: OptimizerOrdering = "stage_interleaved",
+    optimizer_ordering: OptimizerOrdering | None = None,
     data_orderings: Sequence[tuple[int, int]] | None = None,
     alternatives: ScheduleAlternatives | None = None,
     pool_memory: Mapping[int, PoolMemoryProfile] | None = None,

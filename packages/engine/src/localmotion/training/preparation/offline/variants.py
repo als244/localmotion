@@ -15,6 +15,7 @@ from localmotion.artifacts.collection import variant_collection, write_variants
 from localmotion.diagnostics.occupancy.page import html_parts
 from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
 from localmotion.planning.memory_search.algorithm import SearchOptions
+from localmotion.planning.training.optimizer import default_optimizer_ordering
 from localmotion.reporting.plan_variants import write_variant_report
 from localmotion.reporting.training_plans import write_training_data
 from localmotion.training.components import Registry
@@ -26,7 +27,10 @@ from localmotion.training.preparation.offline.executable import (
     plan_case,
 )
 from localmotion.training.preparation.offline.inputs import PlanningInputs
-from localmotion.training.preparation.planning.alternatives import ScheduleAlternatives
+from localmotion.training.preparation.planning.alternatives import (
+    ScheduleAlternatives,
+    primary_operation,
+)
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion_client import BatchConfig, PlanCandidates, PlanCase
 
@@ -114,7 +118,7 @@ def _name_results(results: list[_Result], *, explicit: bool) -> None:
         if explicit and first.case.base_name is None:
             base += "-" + digest(first.case.to_dict())[:8]
         layouts = {item.layout for item in group}
-        orders = {item.case.optimizer_ordering for item in group}
+        orders = {item.settings["optimizer_ordering"] for item in group}
         shapes = {
             item.settings.get("build", {}).get("microbatch_size") for item in group
         }
@@ -127,7 +131,7 @@ def _name_results(results: list[_Result], *, explicit: bool) -> None:
                 if len(layouts) > 1:
                     bits.append(item.layout)
                 if len(orders) > 1:
-                    bits.append(item.case.optimizer_ordering.replace("_", "-"))
+                    bits.append(item.settings["optimizer_ordering"].replace("_", "-"))
                 if (build := item.settings.get("build")) and len(shapes) > 1:
                     bits.append(f"microbatch-{build['microbatch_size']}")
                 if recomputation := item.settings.get("resolution"):
@@ -234,7 +238,11 @@ def plan_variants(
                 settings = {
                     "memory": (case.memory or inputs.config.memory).to_dict(),
                     "parallelism": inputs.config.parallelism.to_dict(),
-                    "optimizer_ordering": case.optimizer_ordering,
+                    "optimizer_ordering": case.optimizer_ordering
+                    or default_optimizer_ordering(
+                        inputs.config.parallelism.world_size,
+                        primary_operation(inputs.config.operations).operation,
+                    ),
                     "communication": None
                     if case.communication is None
                     else case.communication.to_dict(),

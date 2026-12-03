@@ -44,11 +44,12 @@ plan_training(
   for the candidate. Omit the list to search supported factorizations.
   Models with random operations or mutable buffers can require the original
   microbatch order. Attention with dropout disabled permits reordering.
-- **Optimizer order.** The default `stage_interleaved` updates a parameter
-  once its gradients are ready and all reads of its old value have finished.
-  With `stage_delayed`, a separate communication stream can reduce gradients
-  while the next backward stage runs. The optimizer waits for the reduced
-  shard. This can hide communication and keep more gradients live at once.
+- **Optimizer order.** A multi-rank training step defaults to `stage_delayed`.
+  A separate communication stream can reduce gradients while the next
+  backward stage runs. The optimizer waits for the reduced shard. This can
+  hide communication and keep more gradients live at once. A single-rank step
+  defaults to `stage_interleaved`, which updates a parameter as soon as its
+  gradients are ready and all reads of its old value have finished.
   `tail` runs optimizer tasks after backward. Compare these orders on an
   integrated training step.
 - **Recomputation.** [Graph-pair policies](build/stage-policies.md) determine the forward/backward forms available to Plan.

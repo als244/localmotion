@@ -23,7 +23,7 @@ def run(directory: Path) -> None:
             ordering=None
             if ordering is None
             else StepDataOrdering.from_label(ordering),
-            optimizer_ordering=settings.get("optimizer_ordering", "stage_interleaved"),
+            optimizer_ordering=settings.get("optimizer_ordering"),
             search_options=SearchOptions(
                 generic=GenericPlanningOptions(deterministic=True)
             ),

@@ -36,7 +36,6 @@ plan = plan_program(
     ),
     communication_info=communication_info,
     ordering=StepDataOrdering(depth=2, breadth=4),
-    optimizer_ordering="stage_interleaved",
 )
 plan.save("plan.lm")
 write_report(plan, "report")
@@ -68,9 +67,11 @@ its gradient; subsequent contributions use the accumulation form. That choice
 follows traversal, not the original example index.
 
 Changing traversal reuses the built task forms and compatible profiles. Model
-mutations and RNG effects restrict reorderings when necessary. Optimizer
-placement also happens during planning: stage-interleaved updates follow all
-required gradient writes and old-weight reads; tail updates follow backward.
+mutations and RNG effects restrict reorderings when necessary. For an integrated
+step, Planning defaults to `stage_delayed` on multiple ranks. Gradient reductions
+can overlap the next backward stage before the optimizer uses the reduced shard.
+On one rank, `stage_interleaved` updates each component after its last gradient
+write and old-weight read. Select `tail` to run updates after backward.
 `build_forward_backward` Plans include both fresh-gradient and accumulate-into-
 existing-gradient paths, admitted together. Fresh gradients remain the runtime
 default. An accumulation's gradients exist from the backward that opens it

@@ -10,7 +10,7 @@ from localmotion_client.config.plan_candidates import OptimizerOrdering
 
 from .communication import order_collectives
 from .identity import canonicalize_tasks
-from .optimizer import place_optimizer
+from .optimizer import default_optimizer_ordering, place_optimizer
 from .tasks import assemble_training
 
 
@@ -19,13 +19,18 @@ def bind_training(
     ordering: StepDataOrdering | None = None,
     *,
     accumulate: bool = False,
-    optimizer_ordering: OptimizerOrdering = "stage_interleaved",
+    optimizer_ordering: OptimizerOrdering | None = None,
 ) -> Program:
     templates = program.bindings.get("training_templates")
     if templates is None:
         if ordering is not None or accumulate:
             raise ValueError("this Program does not have training example ordering")
         return program
+    if optimizer_ordering is None:
+        world_size = program.parallelism.world_size if program.parallelism else 1
+        optimizer_ordering = default_optimizer_ordering(
+            world_size, program.bindings.get("kind")
+        )
     default = StepDataOrdering.depth_first(len(templates))
     ordering = ordering or default
     if not isinstance(ordering, StepDataOrdering):

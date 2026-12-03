@@ -35,7 +35,7 @@ def plan_program(
     pool_memory: PoolMemoryProfile | None = None,
     search_options: SearchOptions | None = None,
     ordering: StepDataOrdering | None = None,
-    optimizer_ordering: OptimizerOrdering = "stage_interleaved",
+    optimizer_ordering: OptimizerOrdering | None = None,
     reserved_spill_bytes: int = 0,
 ) -> Plan:
     """Choose a Plan for a profiled Program within memory budgets.
@@ -63,11 +63,13 @@ def plan_program(
         Search settings. By default ``SearchOptions()``.
     ordering : StepDataOrdering, optional
         Traversal of a training Program's examples. By default depth-first.
-    optimizer_ordering : str, default "stage_interleaved"
+    optimizer_ordering : str, optional
         ``"stage_interleaved"`` updates after the last contributing gradient
         write and old-weight read. ``"stage_delayed"`` lets the gradient
         reductions overlap the next backward stage before the local update.
-        ``"tail"`` updates after the whole backward.
+        ``"tail"`` updates after the whole backward. Integrated steps default
+        to ``"stage_delayed"`` on multiple ranks and ``"stage_interleaved"``
+        on one rank.
     reserved_spill_bytes : int, default 0
         Spill held for persistent state the other operations of its run keep
         while this Plan runs, which it does not hold itself: the search plans
@@ -116,7 +118,7 @@ def _plan_program(
     pool_memory: PoolMemoryProfile | None = None,
     search_options: SearchOptions | None = None,
     ordering: StepDataOrdering | None = None,
-    optimizer_ordering: OptimizerOrdering = "stage_interleaved",
+    optimizer_ordering: OptimizerOrdering | None = None,
     reserved_spill_bytes: int = 0,
     alternatives: dict[str, Plan] | None = None,
 ) -> Plan:

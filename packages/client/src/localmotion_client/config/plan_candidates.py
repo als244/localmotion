@@ -113,10 +113,12 @@ class PlanCase(Record):
         Per-worker execution and spill budgets. Omit to use the measured setup.
     communication : TransferRates, optional
         Named hypothetical rates. Omit for the measured scenario.
-    optimizer_ordering : str, default "stage_interleaved"
+    optimizer_ordering : str, optional
         Use ``stage_interleaved`` to update once gradients are ready,
         ``stage_delayed`` to overlap gradient reductions with the next
-        backward stage, or ``tail`` to update after backward.
+        backward stage, or ``tail`` to update after backward. An integrated
+        step defaults to ``stage_delayed`` on multiple ranks and
+        ``stage_interleaved`` on one rank.
     recompute_fractions : sequence of float or str, optional
         Recompute shares to explore among flexible graph pairs.
     tail_save_counts : sequence of int, optional
@@ -128,7 +130,7 @@ class PlanCase(Record):
     base_name: str | None = None
     memory: Memory | None = None
     communication: TransferRates | None = None
-    optimizer_ordering: OptimizerOrdering = "stage_interleaved"
+    optimizer_ordering: OptimizerOrdering | None = None
     recompute_fractions: Sequence[float | str] | None = None
     tail_save_counts: Sequence[int] | None = None
     data_orderings: Sequence[tuple[int, int]] | None = None
@@ -140,7 +142,10 @@ class PlanCase(Record):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, record(kind, value, name))
-        if self.optimizer_ordering not in OPTIMIZER_ORDERINGS:
+        if (
+            self.optimizer_ordering is not None
+            and self.optimizer_ordering not in OPTIMIZER_ORDERINGS
+        ):
             raise ValueError(f"optimizer_ordering must be one of {OPTIMIZER_ORDERINGS}")
         search = PlanningOptions(
             recompute_fractions=self.recompute_fractions,
@@ -163,6 +168,7 @@ class PlanCandidates(Record):
         Named scenarios to explore alongside the measured rates.
     optimizer_ordering : sequence of str, optional
         Optimizer schedules to compare for each integrated training step.
+        Omit to use the default for each layout's rank count.
     recompute_fractions : sequence of float or str, optional
         Recompute shares to consider in each search.
     tail_save_counts : sequence of int, optional
@@ -240,7 +246,7 @@ class PlanCandidates(Record):
             return tuple(self.cases)
         budgets = self.memory or (None,)
         scenarios = (None, *(self.communication or ()))
-        orders = self.optimizer_ordering or ("stage_interleaved",)
+        orders = self.optimizer_ordering or (None,)
         if len(budgets) * len(scenarios) * len(orders) > 4096:
             raise ValueError("planning choices exceed 4096 cases")
         return tuple(

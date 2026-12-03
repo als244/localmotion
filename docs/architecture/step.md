@@ -32,8 +32,10 @@ to true. Labels such as `2x4rp` record these settings in reports.
 
 The planner binds this ordering to the saved stage templates. It chooses which
 backward creates a gradient and which later backwards add into it, without
-rebuilding or remeasuring the tasks. `optimizer_ordering` similarly selects
-stage-interleaved or tail updates. Mutation and random-state dependencies still
+rebuilding or remeasuring the tasks. Multi-rank steps default to a one-stage
+delay so gradient reductions can overlap backward. Single-rank steps use
+immediate stage-interleaved updates. `optimizer_ordering` can also move
+all updates to the tail. Mutation and random-state dependencies still
 constrain valid schedules; an incompatible ordering is rejected.
 
 ---

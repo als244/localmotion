@@ -15,6 +15,17 @@ from .order import coordinates
 from .tasks import TrainingSequence
 
 
+def default_optimizer_ordering(
+    world_size: int, operation: str | None
+) -> OptimizerOrdering:
+    """Overlap gradient reductions for an integrated update across ranks."""
+    return (
+        "stage_delayed"
+        if operation == "step" and world_size > 1
+        else "stage_interleaved"
+    )
+
+
 def _backward_stage_ends(tasks: Sequence[TaskSpec]) -> list[int]:
     """One boundary per contiguous backward stage, across forms and microbatches."""
     ends: list[int] = []

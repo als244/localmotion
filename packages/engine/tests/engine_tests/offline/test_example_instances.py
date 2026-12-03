@@ -21,6 +21,7 @@ from localmotion.ir import (
     TaskSpec,
 )
 from localmotion.planning.training.bind import bind_training
+from localmotion_client.parallelism import data_parallel
 
 
 def captured(*, reduction=False):
@@ -146,6 +147,28 @@ def captured(*, reduction=False):
         },
     )
     return bind_training(result)
+
+
+@pytest.mark.parametrize(
+    ("layout", "expected"),
+    [
+        (data_parallel(1), "stage_interleaved"),
+        (data_parallel(16), "stage_delayed"),
+        (data_parallel(16, ranks_per_replica=8), "stage_delayed"),
+    ],
+)
+def test_integrated_step_resolves_optimizer_order_from_each_layout(layout, expected):
+    source = replace(captured(reduction=True), parallelism=layout)
+    implicit = bind_training(source)
+    assert implicit.bindings["optimizer_ordering"] == expected
+    assert implicit == bind_training(source, optimizer_ordering=expected)
+    for explicit in ("stage_interleaved", "tail"):
+        assert (
+            bind_training(source, optimizer_ordering=explicit).bindings[
+                "optimizer_ordering"
+            ]
+            == explicit
+        )
 
 
 @pytest.mark.parametrize("indices", [(0,), (0, 0, 0), (1, 0, 1)])

@@ -163,6 +163,8 @@ def test_planning_axes_and_named_sparse_cases_roundtrip():
         ]
     )
     assert [case.base_name for case in sparse.expand()] == ["observed", "alternate"]
+    assert PlanCandidates().expand()[0].optimizer_ordering is None
+    assert [case.optimizer_ordering for case in sparse.expand()] == [None, "tail"]
     assert PlanCandidates.from_dict(sparse.to_dict()) == sparse
     with pytest.raises(ValueError):
         PlanCandidates(cases=sparse.cases, memory=[small])

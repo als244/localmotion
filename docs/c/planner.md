@@ -162,6 +162,11 @@ answer. Input pointers are borrowed; output structs are the caller's.
   alone and not on the order they were listed in. The assignment and the
   structure behind it are specified in
   [fixed-offset placement](../architecture/fixed-placement.md).
+- `localmotion_place_admitted_lifetimes()` assigns offsets for an executable
+  plan. With multiple task streams it checks both predicted device lifetimes
+  and the dispatch order in which workers reserve and retire the leases.
+  Two leases may share bytes when both checks allow reuse. Serial programs
+  use the timing-based placement described above.
 - `localmotion_recover_layout_reuse()` recovers the reuse dependencies a
   placed layout implies: for every lease, the earlier leases whose address
   range it takes over, wholly or in part, and the completion each such reuse

@@ -130,7 +130,8 @@ separate device transfers merely because they belong to an optimizer.
 
 Build records the local update and its dependencies. Each update waits for
 every contributing backward and every reader of its old weights, including
-recomputation. The planner can compare three optimizer orders.
+recomputation. Integrated steps default to `stage_delayed` on multiple ranks
+and `stage_interleaved` on one rank. The planner can compare three orders.
 
 - `stage_interleaved` runs the gradient reduction and update together as
   soon as their dependencies allow.

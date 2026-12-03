@@ -106,6 +106,8 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
     assert {plan.settings["data_ordering"]["depth"] for plan in alternatives} == {1, 2}
     assert len({tuple(plan.for_rank(0).selections) for plan in alternatives}) > 1
     winner = plans["observed"]
+    assert winner.settings["optimizer_ordering"] == "stage_interleaved"
+    assert plans["custom"].settings["optimizer_ordering"] == "tail"
     other = next(
         plan
         for plan in alternatives
