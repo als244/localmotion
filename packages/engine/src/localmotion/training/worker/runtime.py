@@ -309,6 +309,7 @@ class PreparedWorker:
                         bind,
                         execution,
                         budget,
+                        capture=capture,
                     )
                     try:
                         yield RunningWorker(executor, loop, budget)

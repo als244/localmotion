@@ -1,7 +1,7 @@
 """A sequential worker command loop, with no duplicate training state machine."""
 
 from collections.abc import Callable
-from typing import BinaryIO
+from typing import TYPE_CHECKING, BinaryIO
 
 from localmotion_client._records import Record
 from localmotion_client.buffers import BufferBudget
@@ -22,6 +22,9 @@ from .protocol import (
     WorkerTicket,
     ticket,
 )
+
+if TYPE_CHECKING:
+    from localmotion.orchestration.capture._nsys_runtime import UpdateCapture
 
 
 def _message(error: Exception) -> str:
@@ -47,9 +50,12 @@ class WorkerLoop:
             [BoundWorkerCall], ArtifactRef | WorkerArtifacts | RankSaved | None
         ],
         budget: BufferBudget,
+        *,
+        capture: "UpdateCapture | None" = None,
     ) -> None:
         self.scope, self._bind, self._execute = scope, bind, execute
         self._budget = budget
+        self._capture = capture
         self._next = 1
         self._last_sequence = 0
         self._pending: tuple[WorkerTicket, BoundWorkerCall] | None = None
@@ -183,10 +189,33 @@ class WorkerLoop:
         lifetime."""
         try:
             while self.valid:
-                message = read_message(reader)
+                capture = self._capture
+                if capture is not None and capture.active:
+                    label = (
+                        "Wait for next worker command"
+                        if self._pending is None
+                        else "Wait for execution release"
+                    )
+                    with capture.annotation(label):
+                        message = read_message(reader)
+                else:
+                    message = read_message(reader)
                 if message is None:
                     return
-                write_message(writer, self.handle(message))
+                if (
+                    capture is not None
+                    and capture.active
+                    and isinstance(message, WorkerCall)
+                ):
+                    with capture.annotation("Stage worker inputs"):
+                        reply = self.handle(message)
+                else:
+                    reply = self.handle(message)
+                if capture is not None and capture.active:
+                    with capture.annotation("Send worker reply"):
+                        write_message(writer, reply)
+                else:
+                    write_message(writer, reply)
         finally:
             # EOF, truncation, broken replies and normal shutdown never leave a
             # reusable, unfenced mutable worker behind the lost connection.

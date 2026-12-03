@@ -34,13 +34,7 @@ def main(layout):
         raise FileExistsError("Choose a fresh output directory for a new training run")
     records = []
     with job_client() as client:
-        capture = Execution(
-            nsys={
-                "start_step": NSIGHT_START,
-                "steps": NSIGHT_STEPS,
-                "gpu_metrics": False,
-            }
-        )
+        capture = Execution(nsys={"start_step": NSIGHT_START, "steps": NSIGHT_STEPS})
         started = monotonic()
         training = client.create_training_client(
             plans=bundle, plan_name=plan_name, execution=capture, progress=True
@@ -51,19 +45,19 @@ def main(layout):
             save_json(directory / "training-config.json", config.to_dict())
             data = batches(config.batches[0])
             total_steps = REGULAR_STEPS + 1 + NSIGHT_STEPS
-            batch = next(data)
-            for step in range(1, total_steps + 1):
-                if step == 1:
-                    print(
-                        f"Submitting first step at {monotonic() - started:.1f}s",
-                        flush=True,
-                    )
-                pending_step = training.step(
-                    batch, optim={"lr": 1e-5}, runtime_trace=step == RUNTIME_STEP
+
+            def submit(step):
+                return training.step(
+                    next(data), optim={"lr": 1e-5}, runtime_trace=step == RUNTIME_STEP
                 )
-                if step < total_steps:
-                    batch = next(data)
+
+            print(f"Submitting first step at {monotonic() - started:.1f}s", flush=True)
+            pending_step = submit(1)
+            for step in range(1, total_steps + 1):
+                # Keep the next upload and packing ahead of the GPU workers.
+                next_step = submit(step + 1) if step < total_steps else None
                 result = pending_step.result()
+                pending_step = next_step
                 if step == 1:
                     print(
                         f"First step completed at {monotonic() - started:.1f}s",
@@ -77,9 +71,10 @@ def main(layout):
                     flush=True,
                 )
                 if step == RUNTIME_STEP:
-                    save_runtime(result, directory)
+                    traced_step = result
         finally:
             training.close().result()
+        save_runtime(traced_step, directory)
         save_nsight(training, directory)
 
 

@@ -57,7 +57,7 @@ def test_document_batches_keep_all_targets_when_whole_sequences_need_another_upd
         assert sum(d.loss_inputs["weights"].sum() for d in batch) == pytest.approx(1)
 
 
-def test_example_prepares_one_batch_ahead_and_traces_the_last_update(capsys):
+def test_example_submits_one_update_ahead_and_traces_the_last_update(capsys):
     steps = 5
     trace = Mock()
     sent = []
@@ -66,18 +66,18 @@ def test_example_prepares_one_batch_ahead_and_traces_the_last_update(capsys):
 
     class StepFuture(Future):
         def result(self, timeout=0):
-            # Fail immediately if the loop waits before preparing the next batch.
+            # A wait before the next submission times out immediately.
             return super().result(timeout)
 
     def batches():
         for index in range(steps):
             read.append(index)
-            if sent:
-                sent[-1].set_result(completed)
             yield text_batch([[1, 2, 3]])
         pytest.fail("read beyond the requested updates")
 
     def submit(batch, *, optim, runtime_trace):
+        if sent:
+            sent[-1].set_result(completed)
         future = StepFuture()
         sent.append(future)
         if len(sent) == steps:

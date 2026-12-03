@@ -26,7 +26,10 @@ each host manages its eight GPUs. Automatic placement keeps each eight-rank
 replica together. [Rank placement across nodes](https://localmotion.readthedocs.io/en/latest/python/advanced/build/rank-placement.html)
 
 Each execution records 50 ordinary updates, a runtime trace on update 51 and
-one Nsight capture covering updates 52 and 53. `compare.py` checks update
+one Nsight capture covering updates 52 and 53. Each rank samples its own GPU.
+The execution script links each layout's `nsys/` directory to Della storage
+under `~/storage/training/examples/pretrain/qwen30b-dp16/`. An existing link
+selects the destination for that layout. `compare.py` checks update
 numbers, token counts, optimizer settings and finite losses. It reports the
 largest absolute difference in training loss, token cross-entropy and router
 balance for every pair of runs. Its acceptance threshold is 0.001 for training

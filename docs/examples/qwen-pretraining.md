@@ -114,7 +114,8 @@ LocalMotion packs variable-length documents into microbatches by default.
 Here, `force_sequence_length=4096` mimics prepacked pretraining data. Each
 global batch contains 512 contiguous windows of 4096 target tokens.
 
-While an update runs, prepare the next batch. A live table tracks loss and
+Submit the next batch before waiting for the current update. This lets upload
+and packing overlap GPU execution. A live table tracks loss and
 throughput. Learning rate warms up to `1e-5` over two steps and decays to
 `1e-6`. The final update saves `traces/runtime.html`.
 [Execution script](../../examples/pretrain/qwen30b/execute.py) · [Data and batching](../python/data.md)

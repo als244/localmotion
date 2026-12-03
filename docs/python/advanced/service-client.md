@@ -600,13 +600,16 @@ repeated. Required execution or cleanup failures retain their ordinary failure
 semantics. Tracing is opt-in and its overhead belongs to that call.
 
 Configure Nsight at creation with
-`Execution(nsys={"start_step": 2, "steps": 2, "gpu_metrics": False})`.
+`Execution(nsys={"start_step": 2, "steps": 2})`.
 This collects updates 2 and 3 in one continuous trace per rank. For split
 training, capture starts before the first contributing `forward_backward` and
 ends after the final selected `optim_step`. It includes all executor calls and
 any evaluation between those boundaries. An interrupted window ends capture for
-that run. Device metrics default to enabled and require support and permission
-on the assigned GPU. `gpu_metrics_frequency` selects their rate.
+that run. Each rank records device metrics on its assigned GPU by default.
+Counters require support and permission on that GPU. `gpu_metrics_frequency`
+selects the sampling rate, and `gpu_metrics=False` disables the counters.
+NVTX ranges identify updates, individual tasks, input staging, and time workers
+spend waiting for the next command or for all ranks to be released.
 The activity-buffer flush interval defaults to 60 seconds. Short captures can
 keep activity records until collection ends, reducing pauses in kernel
 submission. Longer intervals can use more profiler memory. Pass

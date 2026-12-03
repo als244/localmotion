@@ -12,16 +12,21 @@ def train(training, batches, steps=10):
     batches = iter(batches)
     lr_sched = WarmupCosine(lr=1e-5, min_lr=1e-6, warmup_steps=2, total_steps=steps)
     table = CommandTable()
-    batch = next(batches)
-    for step in range(steps):
+
+    def submit(step):
+        batch = next(batches)
         pending_step = training.step(
             batch, optim={"lr": lr_sched(step)}, runtime_trace=step == steps - 1
         )
-        table.track("step", pending_step, batch=text_batch_statistics(batch))
-        if step + 1 < steps:
-            # Prepare the next batch while this update runs on the GPUs.
-            batch = next(batches)
-        result = pending_step.result()
+        return table.track("step", pending_step, batch=text_batch_statistics(batch))
+
+    pending_step = submit(0)
+    for step in range(1, steps):
+        # Upload and pack the next batch while the current update runs.
+        next_step = submit(step)
+        pending_step.result()
+        pending_step = next_step
+    result = pending_step.result()
     result.traces[0].download_report("traces/runtime.html").result()
 
 

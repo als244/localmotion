@@ -13,4 +13,20 @@
 #SBATCH --time=00:35:00
 
 set -euo pipefail
-exec bash "$SLURM_SUBMIT_DIR/della/run-phase.sh" train.py "${1:?Choose dp16 or two-replicas}"
+layout=${1:?Choose dp16 or two-replicas}
+case "$layout" in
+    dp16|two-replicas) ;;
+    *) echo "Choose dp16 or two-replicas" >&2; exit 2 ;;
+esac
+artifacts=${QWEN_RUN_DIR:-artifacts}
+[[ "$artifacts" = /* ]] || artifacts="$SLURM_SUBMIT_DIR/$artifacts"
+output="$artifacts/execution/$layout/nsys"
+if [[ ! -e "$output" && ! -L "$output" ]]; then
+    storage="$HOME/storage/training/examples/pretrain/qwen30b-dp16/$layout/nsys"
+    if [[ -n "${QWEN_RUN_DIR:-}" ]]; then
+        storage="$HOME/storage/training/examples/pretrain/qwen30b-dp16/$layout/$SLURM_JOB_ID/nsys"
+    fi
+    mkdir -p -- "$storage" "$(dirname "$output")"
+    ln -s -- "$storage" "$output"
+fi
+exec bash "$SLURM_SUBMIT_DIR/della/run-phase.sh" train.py "$layout"

@@ -121,21 +121,24 @@ with ServiceClient("http://127.0.0.1:8000") as service:
         force_sequence_length=4096,
     )
     batches = iter(data)
-    batch = next(batches)
 
-    for step in range(steps):
+    def submit(step):
+        batch = next(batches)
         pending_step = training.step(
             batch,
             optim={"lr": lr_sched(step)},
             runtime_trace=(step == steps - 1),
         )
-        table.track("step", pending_step, batch=text_batch_statistics(batch))
+        return table.track("step", pending_step, batch=text_batch_statistics(batch))
 
-        # Prepare the next batch while this update runs on the GPUs.
-        if step + 1 < steps:
-            batch = next(batches)
-        result = pending_step.result()
+    pending_step = submit(0)
+    for step in range(1, steps):
+        # Upload and pack the next batch while the current update runs.
+        next_step = submit(step)
+        pending_step.result()
+        pending_step = next_step
 
+    result = pending_step.result()
     result.traces[0].download_report("traces/runtime.html").result()
     training.close().result()
 ```
