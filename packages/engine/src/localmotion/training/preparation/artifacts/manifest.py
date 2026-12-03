@@ -17,6 +17,11 @@ def candidate_value(candidate: PlannedCandidate) -> dict[str, Any]:
         "id": candidate.id,
         "operation": candidate.operation.to_dict(),
         "batch": candidate.batch,
+        **(
+            {"capture_batch": source.capture_batch}
+            if source.capture_batch is not None
+            else {}
+        ),
         "case": source.case,
         "count": source.count,
         "ordering": None

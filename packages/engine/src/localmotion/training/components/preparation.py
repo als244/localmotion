@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -31,6 +31,7 @@ class PreparationContext:
     parallelism: Parallelism
     requested: PresetDefaults = field(default_factory=PresetDefaults)
     partition_shares: tuple[float, ...] | None = None
+    microbatch_limits: Mapping[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         batches = tuple(self.batches)

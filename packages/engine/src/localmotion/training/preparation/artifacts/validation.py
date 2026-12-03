@@ -49,12 +49,15 @@ if TYPE_CHECKING:
     from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 
 
-def _case(row: Mapping[str, Any]) -> tuple[OperationKey, int, int, int]:
+def _case(row: Mapping[str, Any]) -> tuple[OperationKey, int, int, int, int | None]:
     return (
         OperationKey.from_dict(row["operation"]),
         integer(row["batch"], "batch"),
         integer(row["case"], "case"),
         integer(row["count"], "count", minimum=1),
+        integer(row["capture_batch"], "capture batch")
+        if "capture_batch" in row
+        else None,
     )
 
 
@@ -176,6 +179,7 @@ def bind_bundle(bundle: TrainingBundle, inventory: TemplateInventory) -> Prepare
             row.layout.candidate.batch,
             row.layout.candidate.case,
             row.layout.candidate.count,
+            row.layout.candidate.capture_batch,
         ): row
         for key, rows in inventory.families.items()
         for row in rows
@@ -192,7 +196,11 @@ def bind_bundle(bundle: TrainingBundle, inventory: TemplateInventory) -> Prepare
         for op in inventory.families
         for batch in range(len(bundle.config.batches))
     }
-    if {(row.operation, row.batch) for row in rows} != requirements:
+    if {
+        (row.operation, row.batch)
+        for row in rows
+        if row.source.layout.candidate.fills_global_batch is not False
+    } != requirements:
         raise ValueError(
             "bundle does not preserve every requested operation/batch capability"
         )
@@ -257,7 +265,7 @@ def bind_bundle(bundle: TrainingBundle, inventory: TemplateInventory) -> Prepare
     }
     rejected = []
     for item in metadata["rejected"]:
-        operation, batch, case, count = _case(item)
+        operation, batch, case, count, _ = _case(item)
         if type(item["search_exhausted"]) is not bool:
             raise ValueError("search_exhausted must be boolean")
         if item["ordering"] is not None:

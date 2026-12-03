@@ -198,7 +198,10 @@ def select_family(
     for row in ordered:
         with suppress(CoverageError):
             proofs[row.id] = certificate(inventory, row)
-        witnesses[row.operation, row.batch].append(row)
+        # A short-call schedule can be kept alongside a plan for the requested
+        # update. It cannot satisfy that update's admission requirement alone.
+        if row.source.layout.candidate.fills_global_batch is not False:
+            witnesses[row.operation, row.batch].append(row)
     missing = [key for key, values in witnesses.items() if not values]
     if missing:
         messages = [
@@ -209,6 +212,8 @@ def select_family(
             r.search_exhausted and (r.operation, r.batch) in missing for r in rejected
         )
         message = "no admitted candidate for " + "; ".join(messages)
+        if setup.capture_setup is not None:
+            message += " at the requested global_batch"
         if unknown:
             raise PlanSearchExhaustedError(message, diagnostics=tuple(rejected))
         raise PlanInfeasibleError(
@@ -257,9 +262,11 @@ def select_family(
 
     # Retain one ordering per operation/batch/shape/count. Alternative orderings
     # participated in witness search; execution only needs the admitted choice.
-    def logical_case(c: PlannedCandidate) -> tuple[OperationKey, int, int, int]:
+    def logical_case(
+        c: PlannedCandidate,
+    ) -> tuple[OperationKey, int, int, int, int | None]:
         source = c.source.layout.candidate
-        return c.operation, c.batch, source.case, source.count
+        return c.operation, c.batch, source.case, source.count, source.capture_batch
 
     cases = {logical_case(row) for row in selected}
     for candidate in ordered:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from types import MappingProxyType
 from typing import Any, Literal
@@ -102,6 +102,8 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
     No model, tensor, policy object or GPU is constructed here.
     """
     setup = layouts.setup
+    if layouts.captured is not None:
+        return _measured_inventory(layouts, capture_inventory(layouts.captured))
     parallelism = setup.context.parallelism
     placement = parallelism.inputs
     assert placement is not None
@@ -195,7 +197,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
             "scenario": {
                 "preset": setup.config.preparation.preset,
                 "source": setup.config.preparation.source.to_dict(),
-                "typical": dict(setup.config.batches[row.candidate.batch].typical),
+                "typical": dict(setup.context.batches[row.candidate.batch].typical),
                 "pattern": pattern.to_dict(),
                 "measurement_values": (
                     "captured controls; other inputs use "
@@ -271,7 +273,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
                 sizes = [values[capacity.name] for values in representative_capacities]
                 total = max(sizes) if capacity.reduction == "max" else sum(sizes)
                 if total > number(
-                    setup.config.batches[row.candidate.batch].limits[capacity.name],
+                    setup.context.batches[row.candidate.batch].limits[capacity.name],
                     capacity.name,
                 ):
                     raise ValueError(f"representative pattern exceeds {capacity.name}")
@@ -279,6 +281,40 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
         families[key] = tuple(family)
     return TemplateInventory(
         layouts, MappingProxyType(templates), MappingProxyType(families)
+    )
+
+
+def _measured_inventory(
+    layouts: PreparedLayouts, captured: TemplateInventory
+) -> TemplateInventory:
+    """Repeat exactly the measured rank templates, retaining their full build family."""
+    families = {}
+    needed = set()
+    for operation, rows in layouts.families.items():
+        originals = {
+            (r.layout.candidate.batch, r.layout.candidate.case): r
+            for r in captured.families[operation]
+        }
+        selected = []
+        for row in rows:
+            shape = row.candidate
+            assert shape.capture_batch is not None
+            workers = {
+                rank: replace(worker, main=replace(worker.main, count=shape.count))
+                for rank, worker in originals[
+                    shape.capture_batch, shape.case
+                ].workers.items()
+            }
+            for worker in workers.values():
+                needed.add(worker.main.template)
+                if worker.optimizer is not None:
+                    needed.add(worker.optimizer.template)
+            selected.append(TemplateCandidate(row, MappingProxyType(workers)))
+        families[operation] = tuple(selected)
+    return TemplateInventory(
+        layouts,
+        MappingProxyType({k: v for k, v in captured.templates.items() if k in needed}),
+        MappingProxyType(families),
     )
 
 

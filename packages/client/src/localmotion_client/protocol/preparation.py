@@ -6,10 +6,50 @@ from types import MappingProxyType
 from typing import Literal
 
 from .._records import Record, Value, integer, mapping, record, text
-from ..config.preparation import BuildCase, PlanningOptions, ProfilingConfig
+from ..config.batch import BatchConfig
+from ..config.preparation import (
+    BuildCase,
+    PlanningOptions,
+    ProfilingConfig,
+    positive_choices,
+)
 from .components import ComponentSource
 
 PREPARATION_MEDIA_TYPE = "application/vnd.localmotion.operator_preparation+zip"
+
+
+@dataclass(frozen=True)
+class CaptureGeometry(Record):
+    """Inputs to the installed buffer and representative-data hooks at capture.
+
+    Older profiles ran these hooks with their original batch scenarios and
+    counts. Keep those exact inputs when composing a different update on CPU.
+    A new standalone Build captures one round across the input partitions.
+    """
+
+    batches: Sequence[BatchConfig]
+    microbatch_counts: Sequence[int]
+    microbatch_limits: Mapping[str, int] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.batches, (list, tuple))
+            or not 1 <= len(self.batches) <= 4096
+        ):
+            raise ValueError("capture requires a bounded set of input scenarios")
+        object.__setattr__(
+            self,
+            "batches",
+            tuple(record(BatchConfig, b, "batch") for b in self.batches),
+        )
+        counts = positive_choices(self.microbatch_counts, "capture microbatch counts")
+        if counts is None:
+            raise ValueError("capture requires microbatch counts")
+        object.__setattr__(self, "microbatch_counts", counts)
+        limits = mapping(self.microbatch_limits, "microbatch_limits")
+        for name, value in limits.items():
+            integer(value, name, minimum=1)
+        object.__setattr__(self, "microbatch_limits", limits)
 
 
 @dataclass(frozen=True)

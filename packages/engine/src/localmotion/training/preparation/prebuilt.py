@@ -29,7 +29,11 @@ from localmotion.training.preparation.phases.job import (
     PREBUILT_NAME,
     PreparationJob,
 )
-from localmotion.training.preparation.setup import ResolvedSetup, resolve_training
+from localmotion.training.preparation.setup import (
+    ResolvedSetup,
+    capture_config,
+    resolve_training,
+)
 from localmotion_client.config import BuildCandidates, Memory
 from localmotion_client.protocol.preparation import ResolvedPreparation
 from localmotion_client.protocol.setup import TrainingSetup, training_request
@@ -67,7 +71,8 @@ def build_training(
         Installed workload distributions, as on the profiling service.
     **setup
         Supply the fields of `TrainingSetup` directly to describe a workload
-        by keyword. Supply ``model``, ``objective`` and ``global_batch``.
+        by keyword. Supply ``model`` and ``objective``. Set physical input bounds
+        in ``build_candidates`` and the update-wide batch in `plan_training`.
 
     Returns
     -------
@@ -82,10 +87,17 @@ def build_training(
     registry = load_registry(packages)
     choices: tuple[ResolvedSetup, ...]
     if isinstance(settings, ResolvedTraining):
-        choices = (resolve_training(registry, settings, **setup),)
+        choices = (resolve_training(registry, capture_config(settings), **setup),)
     else:
         requests = training_request(settings, setup).by_layout()
-        choices = tuple(resolve_training(registry, request) for request in requests)
+        resolved = []
+        for request in requests:
+            options = request.phase_options
+            if options is not None and options.candidates.microbatch_limits:
+                # The same workload may also be used by a combined service call.
+                request = replace(request, global_batch=None)
+            resolved.append(resolve_training(registry, request))
+        choices = tuple(resolved)
     if sum(len(choice.config.preparation.cases) for choice in choices) > 256:
         raise ValueError("build-case expansion exceeds configured limit 256")
     if len(choices) == 1:

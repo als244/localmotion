@@ -19,7 +19,7 @@ from localmotion.training.preparation.planning.family import plan_family
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion.training.preparation.setup import resolve_plan_setup
 from localmotion_client._records import mapping
-from localmotion_client.config import Memory, PlanCandidates, PlanCase
+from localmotion_client.config import BatchConfig, Memory, PlanCandidates, PlanCase
 from localmotion_client.config.preparation import PlanningOptions
 from localmotion_client.protocol.preparation import ResolvedPreparation
 from localmotion_client.protocol.training import ResolvedTraining, map_phase_settings
@@ -29,6 +29,7 @@ def plan_training(
     measurements: str | Path = "profile.lm",
     destination: str | Path = "plans.lm",
     *,
+    global_batch: BatchConfig | Sequence[BatchConfig] | None = None,
     report: str | Path | None = None,
     plan_candidates: PlanCandidates | None = None,
     save_alternatives: bool = False,
@@ -52,6 +53,10 @@ def plan_training(
         as ``profile.lm``. The file uses the standard ZIP container format.
     destination : str or pathlib.Path, default "plans.lm"
         Output file for the executable Plans, usually ``plans.lm``.
+    global_batch : BatchConfig or sequence of BatchConfig, optional
+        Update-wide capacities across all input partitions. Plan derives the
+        microbatch counts from the measured shapes. Older profiles can use
+        their originally declared batch when this argument is omitted.
     report : str or pathlib.Path, optional
         Output HTML file with the simulated schedules of all ranks,
         conventionally ``plans.html``. Pass a path to generate the report.
@@ -89,6 +94,7 @@ def plan_training(
         destination,
         report_path,
         plan_candidates,
+        global_batch=global_batch,
         save_alternatives=save_alternatives,
         report_alternatives=report_alternatives,
         workers=workers,
@@ -146,8 +152,18 @@ def plan_case(
         config = map_phase_settings(config, options)
     setup = resolve_plan_setup(registry, config)
     original = capture_inventory(prepare_layouts(setup))
-    inventory, rejected = prune_failed_templates(original, inputs.failures)
+    profiles = inputs.sources
     communication = inputs.communication
+    failures = inputs.failures
+    if setup.capture_setup is not None:
+        # A smaller update may exclude some measured shapes entirely.
+        required = original.templates.keys()
+        profiles = {key: value for key, value in profiles.items() if key in required}
+        communication = {
+            key: value for key, value in communication.items() if key in required
+        }
+        failures = {key: value for key, value in failures.items() if key in required}
+    inventory, rejected = prune_failed_templates(original, failures)
     if case.communication is not None:
         changes = case.communication.overrides()
         communication = {
@@ -156,7 +172,7 @@ def plan_case(
         }
     return plan_family(
         inventory,
-        inputs.sources,
+        profiles,
         communication,
         prior_rejections=rejected,
         search_workers=workers,
@@ -165,6 +181,22 @@ def plan_case(
         data_orderings=case.data_orderings,
         alternatives=alternatives,
     )
+
+
+def for_global_batch(
+    inputs: PlanningInputs,
+    global_batch: BatchConfig | Sequence[BatchConfig] | None,
+    registry: Registry,
+) -> PlanningInputs:
+    config = inputs.config
+    if global_batch is None:
+        if not config.batches:
+            raise ValueError(
+                "plan_training requires global_batch for this microbatch profile"
+            )
+        return inputs
+    captured = resolve_plan_setup(registry, config)
+    return replace(inputs, config=captured.with_global_batch(global_batch))
 
 
 def _planning_memory(config: ResolvedTraining, budget: Memory) -> ResolvedTraining:

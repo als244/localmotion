@@ -13,13 +13,15 @@ class BatchConfig(Record):
     Parameters
     ----------
     limits : mapping of str to int or float
-        Hard limit for each capacity the model's input schema declares,
-        naming exactly those capacities. For instance, a model that counts
+        Update-wide limits named by the input schema. In CPU planning, give
+        the scheduled capacities. Per-datum maxima and record-count limits can
+        be inferred from the measured microbatches. For instance, a model that counts
         images can declare ``{"max_examples": 64}``. Each limit applies to
         the whole batch across all workers and includes scheduled padding
         for capacities marked as scheduled.
     typical : mapping, default {}
         Workload-specific hints for the representative data used in profiling.
+        For separate phases, supply hints in ``BuildCandidates.typical``.
         Fixed-shape stacked inputs need no hints.
     """
 

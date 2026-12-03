@@ -218,6 +218,29 @@ def test_changed_sources_missing_defaults_and_contracts_fail_recheck():
         resolve_training(registry, config=replace(config, parallelism=parallelism))
 
 
+def test_batch_rounds_count_shared_input_partitions_once():
+    registry = installed()
+    settings = arguments()
+    settings.pop("global_batch")
+    fields = resolve_training(registry, **arguments()).config.inputs.fields
+    workers = GroupRef("all_ranks", ((0, 1),))
+    layout = Parallelism(
+        ranks_per_replica=2,
+        groups={"all_ranks": workers.groups},
+        inputs=InputPlacement(
+            workers, tuple(InputFieldPlacement(tuple(f.path)) for f in fields)
+        ),
+    )
+    captured = resolve_training(
+        registry,
+        **settings,
+        build_candidates=BuildCandidates(microbatch_sizes=[4], parallelism=[layout]),
+    )
+    target = captured.with_global_batch(BatchConfig(limits={"max_examples": 16}))
+    assert target.preparation.planning.microbatch_counts == (1, 4)
+    assert captured.context.batches[0].limits == {"max_examples": 4}
+
+
 def test_every_requested_batch_is_retained_and_multiworker_placement_is_explicit():
     args = arguments()
     args["global_batch"] = [

@@ -17,6 +17,7 @@ from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
 from localmotion import Profiles, TaskProfile, apply_profiles, plan_training
 from localmotion.artifacts._values import plain
+from localmotion.errors import PlanInfeasibleError
 from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
 from localmotion.task.allocations.contract import TaskAllocationContract
 from localmotion.task.allocations.events import (
@@ -50,6 +51,7 @@ from localmotion.training.preparation.offline.reconciliation import (
     reconcile_local_plans,
 )
 from localmotion.training.preparation.phases import job
+from localmotion.training.preparation.planning.selection import select_family
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import BatchConfig, Memory, Weights
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
@@ -219,6 +221,37 @@ def test_executable_replan_preserves_measured_sources_across_revisions(
         key: source.digest for key, source in inputs.sources.items()
     }
     assert set(bundle.recheck(registry).plans) == {0, 1}
+
+
+@pytest.mark.parametrize("measured", [2], indirect=True)
+def test_legacy_profile_replans_multiple_batches_on_the_original_rank_programs(
+    measured, monkeypatch, tmp_path
+):
+    _, archive, inputs, _ = measured
+    registry = installed()
+    monkeypatch.setattr(executable, "load_registry", lambda _: registry)
+    batches = [BatchConfig(limits={"max_examples": n}) for n in (16, 32)]
+    saved = plan_training(
+        archive, tmp_path / "plans.lm", global_batch=batches, workers=1
+    )
+    bundle = TrainingBundle.load(saved)
+    assert bundle.config.batches == tuple(batches)
+    assert bundle.config.capture_geometry.batches == inputs.config.batches
+    assert {k: p.digest for k, p in bundle.sources.items()} == {
+        k: p.digest for k, p in inputs.sources.items()
+    }
+    family = bundle.recheck(registry)
+    (rows,) = family.families.values()
+    for batch, rounds in enumerate((2, 4)):
+        assert (
+            max(row.source.layout.candidate.count for row in rows if row.batch == batch)
+            == rounds
+        )
+    assert set(family.plans) == {0, 1}
+    short = [row for row in rows if row.source.layout.candidate.count == 1]
+    assert short
+    with pytest.raises(PlanInfeasibleError, match="requested global_batch"):
+        select_family(family.inventory, short, family.plans, (), max_family_attempts=4)
 
 
 def test_executable_replan_rejects_incompatible_installed_capture(

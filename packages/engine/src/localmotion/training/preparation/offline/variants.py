@@ -21,11 +21,14 @@ from localmotion.training.components import Registry
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.catalog import describe_bundle
 from localmotion.training.preparation.artifacts.receipts import validate_archive
-from localmotion.training.preparation.offline.executable import plan_case
+from localmotion.training.preparation.offline.executable import (
+    for_global_batch,
+    plan_case,
+)
 from localmotion.training.preparation.offline.inputs import PlanningInputs
 from localmotion.training.preparation.planning.alternatives import ScheduleAlternatives
 from localmotion.training.preparation.planning.records import PreparedPlans
-from localmotion_client import PlanCandidates, PlanCase
+from localmotion_client import BatchConfig, PlanCandidates, PlanCase
 
 
 @dataclass
@@ -155,7 +158,9 @@ def _publish(
     report: bool,
     placement: bool = True,
 ) -> None:
-    bundle = TrainingBundle.from_prepared(family, inputs.sources)
+    bundle = TrainingBundle.from_prepared(
+        family, {k: inputs.sources[k] for k in family.inventory.templates}
+    )
     result.summary = describe_bundle(bundle, family if save and placement else None)
     result.settings.update(result.summary["settings"])
     if save:
@@ -191,6 +196,7 @@ def plan_variants(
     report: Path | None,
     candidates: PlanCandidates | None,
     *,
+    global_batch: BatchConfig | Sequence[BatchConfig] | None = None,
     save_alternatives: bool,
     report_alternatives: Sequence[str],
     workers: int | None,
@@ -214,7 +220,15 @@ def plan_variants(
         members = root / "variants"
         members.mkdir()
         results: list[_Result] = []
-        for layout, inputs in measured_layouts(source, root / "input.lm"):
+        for layout, measured in measured_layouts(source, root / "input.lm"):
+            inputs = measured
+            batch_error = None
+            try:
+                inputs = for_global_batch(measured, global_batch, registry)
+            except PlanInfeasibleError as exc:
+                if layout == "default":
+                    raise
+                batch_error = str(exc)
             for case_id, case in enumerate(cases):
                 number = len(results)
                 settings = {
@@ -230,8 +244,10 @@ def plan_variants(
                         "data_orderings": case.data_orderings,
                     },
                 }
-                result = _Result(case_id, case, layout, settings)
+                result = _Result(case_id, case, layout, settings, error=batch_error)
                 results.append(result)
+                if batch_error is not None:
+                    continue
                 alternatives = None
                 if save_alternatives or (
                     report is not None

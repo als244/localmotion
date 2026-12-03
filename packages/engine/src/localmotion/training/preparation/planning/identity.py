@@ -87,6 +87,11 @@ def candidate_identity(
         {
             "operation": candidate.layout.operation.to_dict(),
             "batch": shape.batch,
+            **(
+                {"capture_batch": shape.capture_batch}
+                if shape.capture_batch is not None
+                else {}
+            ),
             "case": shape.case,
             "count": shape.count,
             "ordering": None if ordering is None else ordering.label,

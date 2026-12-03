@@ -123,7 +123,7 @@ def prune_failed_templates(
     assert placement is not None
     coverage = {}
     for operation, rows in families.items():
-        for batch, config in enumerate(setup.config.batches):
+        for batch, config in enumerate(setup.batches):
             schedules = [
                 row.layout.candidate.schedule
                 for row in rows

@@ -36,8 +36,9 @@ class TrainingSetup(Record):
         Model, configuration and optional initialization.
     objective : Objective
         Loss to optimize.
-    global_batch : BatchConfig or sequence of BatchConfig
-        Global batch limits. Supply a sequence to prepare multiple shapes.
+    global_batch : BatchConfig or sequence of BatchConfig, optional
+        Update limits for a combined service run. With separate phases,
+        supply these to CPU planning.
     memory : Memory, optional
         Default device and spill budgets for a combined service run. With
         separate phases, supply the execution budgets to CPU planning.
@@ -54,7 +55,7 @@ class TrainingSetup(Record):
 
     model: Model
     objective: Objective
-    global_batch: BatchConfig | Sequence[BatchConfig]
+    global_batch: BatchConfig | Sequence[BatchConfig] | None = None
     memory: Memory = _AUTOMATIC_MEMORY
     optimizer: Optimizer | None = None
     execution: Execution | None = None
@@ -131,9 +132,10 @@ class TrainingSetup(Record):
             batches = (record(BatchConfig, batch, "global_batch"),)
         elif isinstance(batch, (tuple, list)) and 1 <= len(batch) <= 4096:
             batches = tuple(record(BatchConfig, item, "global_batch") for item in batch)
-        else:
+        elif batch is not None:
             raise ValueError("global_batch requires one or at most 4096 batch options")
-        object.__setattr__(self, "global_batch", batches)
+        if batch is not None:
+            object.__setattr__(self, "global_batch", batches)
         if self.operations is not None:
             if not isinstance(self.operations, Mapping):
                 raise TypeError("operations requires a mapping")
@@ -230,6 +232,10 @@ def training_request(
     fields = {
         key: value for key, value in keywords.items() if key not in PHASE_ARGUMENTS
     }
+    if workload is not None and "global_batch" in fields:
+        if workload.global_batch is not None:
+            raise ValueError("global_batch was already supplied on the workload")
+        workload = replace(workload, global_batch=fields.pop("global_batch"))
     if workload is not None and fields:
         raise ValueError("config cannot be combined with overlapping workload keywords")
     if isinstance(workload, TrainingRequest):

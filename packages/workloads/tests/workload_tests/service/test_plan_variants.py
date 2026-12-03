@@ -36,19 +36,13 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw", precision={"gradient_dtype": "float32"}),
         operations={"step": ["metrics"]},
-        global_batch=BatchConfig(
-            limits={
-                "token_capacity": 16,
-                "max_sequence_length": 8,
-                "max_sequences": 2,
-            }
-        ),
     )
     build = build_training(
         tmp_path / "build.lm",
         workload,
         build_candidates=BuildCandidates(
             microbatch_sizes=[8],
+            microbatch_limits={"max_sequence_length": 8, "max_sequences": 2},
             parallelism=[data_parallel(1), data_parallel(1, min_shard_bytes=0)],
         ),
     )
@@ -97,6 +91,7 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
     archive = plan_training(
         profile,
         tmp_path / "plans.lm",
+        global_batch=BatchConfig(limits={"token_capacity": 16, "max_sequences": 2}),
         plan_candidates=cases,
         workers=2,
         save_alternatives=True,

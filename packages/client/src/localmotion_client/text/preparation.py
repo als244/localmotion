@@ -12,6 +12,7 @@ def text_build_candidates(
     *,
     microbatch_tokens: Sequence[int],
     max_sequences_per_microbatch: int | None = None,
+    max_sequence_length: int | None = None,
     projection_chunks: Sequence[int] = (0,),
     moe_chunks: Sequence[int] = (0,),
     retention: Sequence[str] = ("cost-input",),
@@ -23,8 +24,8 @@ def text_build_candidates(
     ``moe_chunks`` and ``retention`` becomes one `BuildCase`, for
     the ``build_candidates`` argument of `~localmotion.build_training`.
     Each chunked case preserves attention boundaries within the batch.
-    Attention kernels are bounded by the batch's
-    ``max_sequence_length`` limit, not by these sizes.
+    Standalone Build takes both packed sequence limits. These bounds size
+    the attention kernels and the per-microbatch sequence metadata.
 
     Parameters
     ----------
@@ -36,6 +37,8 @@ def text_build_candidates(
         against it. By default the text preset uses eight times the number of
         maximum-length sequences that fill the microbatch, capped by the
         batch's ``max_sequences`` limit.
+    max_sequence_length : int, optional
+        Maximum number of target tokens in a single sequence for Build.
     projection_chunks : sequence of int, default (0,)
         Chunk sizes, in tokens, to try for projections. Zero leaves them at
         the full microbatch.
@@ -88,7 +91,18 @@ def text_build_candidates(
         or len(set(retention)) != len(retention)
     ):
         raise ValueError("retention requires distinct supported text policy names")
+    limits = {}
+    if max_sequence_length is not None:
+        if max_sequences_per_microbatch is None:
+            raise ValueError(
+                "standalone text shapes require max_sequences_per_microbatch"
+            )
+        limits = {
+            "max_sequence_length": max_sequence_length,
+            "max_sequences": max_sequences_per_microbatch,
+        }
     return BuildCandidates(
+        microbatch_limits=limits,
         cases=[
             BuildCase(
                 tokens,
@@ -120,5 +134,5 @@ def text_build_candidates(
                 moe_chunks,
                 retention,
             )
-        ]
+        ],
     )

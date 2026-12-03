@@ -5,13 +5,22 @@ from types import SimpleNamespace
 
 import pytest
 
+from localmotion.errors import PlanInfeasibleError
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.capture.templates import capture_inventory
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.planning.validation import _orderings
-from localmotion.training.preparation.setup import resolve_training
-from localmotion_client import BatchConfig, Memory, Objective, Optimizer
+from localmotion.training.preparation.setup import resolve_plan_setup, resolve_training
+from localmotion_client import (
+    BatchConfig,
+    BuildCandidates,
+    Memory,
+    Objective,
+    Optimizer,
+    TrainingSetup,
+)
 from localmotion_client.config.preparation import PresetDefaults
+from localmotion_client.parallelism import data_parallel
 from localmotion_client.text import text_build_candidates
 from localmotion_workloads.inputs.text.preparation import defaults
 from workload_tests.components.test_llama_component import settings
@@ -151,3 +160,60 @@ def test_distinct_sequence_bounds_do_not_reuse_the_same_capture():
         t.model_build.config["sequence_length_bound"]
         for t in inventory.templates.values()
     } == {4, 8}
+
+
+def test_packed_capture_limits_survive_update_sizing_and_artifact_roundtrip():
+    registry = load_registry(["localmotion-workloads"])
+    workload = TrainingSetup(
+        model=settings(capacity=16),
+        objective=Objective("cross_entropy"),
+        optimizer=Optimizer("adamw"),
+    )
+    candidates = BuildCandidates(
+        microbatch_sizes=[8, 16],
+        parallelism=[data_parallel(2)],
+        microbatch_limits={"max_sequence_length": 4, "max_sequences": 3},
+        typical={"sequence_length": 2},
+    )
+    captured = resolve_training(registry, workload, build_candidates=candidates)
+    assert captured.config.batches == ()
+    assert captured.config.preparation.planning.microbatch_counts == (1,)
+    original = capture_inventory(prepare_layouts(captured))
+    for template in original.templates.values():
+        inputs = template.binding.inputs
+        assert inputs.layout.buffer.max_datums == 3
+        assert inputs.layout.limits["max_sequence_length"] == 4
+    for tokens, slots, counts in ((16, 6, (1,)), (64, 24, (1, 2, 4))):
+        target = BatchConfig(limits={"token_capacity": tokens})
+        config = captured.with_global_batch(target)
+        assert config.batches[0].limits == {
+            "token_capacity": tokens,
+            "max_sequence_length": 4,
+            "max_sequences": slots,
+        }
+        assert config.preparation.planning.microbatch_counts == counts
+        assert config == type(config).from_dict(config.to_dict())
+        resolved = resolve_plan_setup(registry, config)
+        assert resolved.capture_setup.config == captured.config
+        replay = capture_inventory(prepare_layouts(resolved))
+        if tokens == 64:
+            assert replay.templates.keys() == original.templates.keys()
+        else:
+            assert replay.templates.keys() < original.templates.keys()
+        assert (
+            resolve_training(
+                registry, workload, build_candidates=candidates, global_batch=target
+            ).config
+            == config
+        )
+    for limits in (
+        {"token_capacity": 4},
+        {"token_capacity": 17},
+        {"token_capacity": 32, "max_sequence_length": 5},
+    ):
+        with pytest.raises(PlanInfeasibleError, match="microbatch"):
+            captured.with_global_batch(BatchConfig(limits=limits))
+    with pytest.raises(ValueError, match="requires microbatch_limits"):
+        resolve_training(
+            registry, workload, build_candidates=BuildCandidates(microbatch_sizes=[8])
+        )

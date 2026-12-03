@@ -44,6 +44,8 @@ def full_update(
     setup = inventory.layouts.setup
     if layout.operation != primary or geometry.batch != 0:
         return False
+    if geometry.fills_global_batch is not None:
+        return geometry.fills_global_batch
     capacities = geometry.schedule.capacities(setup.context.schema)
     return all(
         setup.config.batches[0].limits[key] == value

@@ -223,6 +223,11 @@ class BuildCandidates(Record):
     parallelism : sequence of Parallelism, optional
         Layouts to build and profile. Each layout sets the logical rank count,
         ownership of training state, collective groups and input placement.
+    microbatch_limits : mapping of str to int, optional
+        Input-schema limits for one physical microbatch. Packed text uses
+        ``max_sequence_length`` and ``max_sequences``. All cases share these limits.
+    typical : mapping, optional
+        Preset-specific hints for representative microbatch inputs used in profiling.
 
     Raises
     ------
@@ -237,6 +242,8 @@ class BuildCandidates(Record):
     cases: Sequence[BuildCase] | None = None
     partitioning: Sequence[Policy] | None = field(default=None, kw_only=True)
     parallelism: Sequence[Parallelism] | None = field(default=None, kw_only=True)
+    microbatch_limits: Mapping[str, int] = field(default_factory=dict, kw_only=True)
+    typical: Mapping[str, Value] = field(default_factory=dict, kw_only=True)
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> Self:
@@ -261,6 +268,10 @@ class BuildCandidates(Record):
             del values["parallelism"]
         if self.partitioning is None:
             del values["partitioning"]
+        if not self.typical:
+            del values["typical"]
+        if not self.microbatch_limits:
+            del values["microbatch_limits"]
         return values
 
     def by_layout(self) -> tuple[tuple[Parallelism | None, BuildCandidates], ...]:
@@ -284,11 +295,23 @@ class BuildCandidates(Record):
                 replace(case, parallelism=None)
             )
         return tuple(
-            (layout, BuildCandidates(cases=cases))
+            (
+                layout,
+                BuildCandidates(
+                    cases=cases,
+                    microbatch_limits=self.microbatch_limits,
+                    typical=self.typical,
+                ),
+            )
             for layout, cases in zip(layouts, groups, strict=True)
         )
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "typical", mapping(self.typical, "typical"))
+        limits = mapping(self.microbatch_limits, "microbatch_limits")
+        for name, value in limits.items():
+            integer(value, name, minimum=1)
+        object.__setattr__(self, "microbatch_limits", limits)
         object.__setattr__(
             self,
             "microbatch_sizes",

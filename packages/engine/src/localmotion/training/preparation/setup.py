@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
 from localmotion.training.components.preparation import (
@@ -20,6 +20,11 @@ from localmotion.training.components.registry import (
 )
 from localmotion.training.components.stacked import STACKED_PRESET
 from localmotion.training.inputs.staging import input_envelope
+from localmotion.training.preparation.configuration.batches import (
+    build_geometry,
+    resolve_update_batches,
+    update_schedules,
+)
 from localmotion.training.preparation.configuration.expansion import (
     ExpandedPreparation,
     expand_schedules,
@@ -45,19 +50,20 @@ from localmotion_client import (
     Optimizer,
     WorkerSettings,
 )
-from localmotion_client.config.preparation import PresetDefaults
+from localmotion_client.config.preparation import BuildCandidates, PresetDefaults
 from localmotion_client.inputs.validation import combined_schema
 from localmotion_client.protocol.codec import encode
 from localmotion_client.protocol.components import ComponentSource
 from localmotion_client.protocol.controls import Scalar
 from localmotion_client.protocol.operations import OperationKey
-from localmotion_client.protocol.preparation import ResolvedPreparation
+from localmotion_client.protocol.preparation import CaptureGeometry, ResolvedPreparation
 from localmotion_client.protocol.preview import PreparationEstimate, TrainingPreview
 from localmotion_client.protocol.setup import TrainingSetup, training_request
 from localmotion_client.protocol.training import (
     Origin,
     ResolvedTraining,
     ResolvedWorker,
+    map_phase_settings,
 )
 
 from .identity import setup_sources
@@ -71,6 +77,14 @@ class ResolvedSetup:
     optimizer: ResolvedOptimizer | None
     expansions: Mapping[OperationKey, ExpandedPreparation]
     preset: ResolvedPreparationComponent
+    capture_setup: ResolvedSetup | None = None
+
+    @property
+    def batches(self) -> Sequence[BatchConfig]:
+        """Bounds for this layout pass, either capture rounds or executable updates."""
+        return (
+            self.context.batches if self.capture_setup is None else self.config.batches
+        )
 
     @property
     def model(self) -> ResolvedModel:
@@ -87,6 +101,28 @@ class ResolvedSetup:
             },
         )
 
+    def with_global_batch(
+        self, target: BatchConfig | Sequence[BatchConfig]
+    ) -> ResolvedTraining:
+        """Bind an update to the saved microbatch geometry."""
+        captured = self.capture_setup or self
+        config = captured.config
+        original_counts = config.preparation.planning.microbatch_counts
+        assert original_counts is not None
+        geometry = config.capture_geometry or CaptureGeometry(
+            config.batches, original_counts
+        )
+        batches, counts = resolve_update_batches(
+            config.inputs, geometry.batches, tuple(captured.expansions.values()), target
+        )
+        bound = replace(
+            config,
+            batches=batches,
+            capture_geometry=geometry,
+            origins={**config.origins, "batch": "explicit"},
+        )
+        return _with_counts(bound, counts)
+
     def preview(self) -> TrainingPreview:
         return TrainingPreview(
             self.config,
@@ -97,6 +133,32 @@ class ResolvedSetup:
                 for key, value in self.expansions.items()
             ),
         )
+
+
+def _with_counts(
+    config: ResolvedTraining,
+    counts: Sequence[int],
+    origin: Literal["explicit", "engine_default"] = "engine_default",
+) -> ResolvedTraining:
+    return map_phase_settings(
+        config,
+        lambda phase: replace(
+            phase,
+            planning=replace(phase.planning, microbatch_counts=counts),
+            origins={**phase.origins, "planning.microbatch_counts": origin},
+        ),
+    )
+
+
+def capture_config(config: ResolvedTraining) -> ResolvedTraining:
+    """Restore the physical settings if a caller passes an already planned setup."""
+    geometry = config.capture_geometry
+    if geometry is None or not config.batches:
+        return config
+    unbound = replace(
+        config, batches=(), origins={**config.origins, "batch": "engine_default"}
+    )
+    return _with_counts(unbound, geometry.microbatch_counts)
 
 
 def _partition_shares(
@@ -162,12 +224,14 @@ def _assemble(
         partition_shares = _partition_shares(
             parallelism, [w.input_share for w in config.workers]
         )
+    geometry = config.capture_geometry
     context = PreparationContext(
         model,
         schema,
-        tuple(config.batches),
+        tuple(geometry.batches if geometry is not None else config.batches),
         parallelism,
         partition_shares=partition_shares,
+        microbatch_limits={} if geometry is None else geometry.microbatch_limits,
     )
     if (
         schema != config.inputs
@@ -240,11 +304,19 @@ def _assemble(
     # Bound the whole operation cross-product, not a separate allowance per
     # output set. Geometry alternatives remain distinct; no profiling or memory
     # admission is implied by these CPU descriptions.
-    counts = config.preparation.planning.microbatch_counts
+    planning = config.preparation.planning
+    counts = (
+        geometry.microbatch_counts
+        if geometry is not None
+        else planning.microbatch_counts
+    )
     assert counts is not None
     combinations = sum(key.operation != "optim_step" for key in config.operations)
     total = (
-        combinations * len(config.batches) * len(config.preparation.cases) * len(counts)
+        combinations
+        * len(context.batches)
+        * len(config.preparation.cases)
+        * len(counts)
     )
     if total > 4096:
         raise ValueError("operation/schedule expansion exceeds configured limit 4096")
@@ -253,17 +325,21 @@ def _assemble(
         if key.operation == "optim_step":
             continue
         contract = OperationContract(key, objective)
-        for batch in config.batches:
+        for batch in context.batches:
             input_envelope(schema, batch, contract.required_paths)
         expanded = expand_schedules(
-            replace(config.preparation, source=preset.source),
+            replace(
+                config.preparation,
+                source=preset.source,
+                planning=replace(planning, microbatch_counts=counts),
+            ),
             preset,
             context,
             contract.required_paths,
             partition_preparations=partition_preps,
         )
         if {item.batch for item in expanded.candidates} != set(
-            range(len(config.batches))
+            range(len(context.batches))
         ):
             raise ValueError(
                 f"operation {key.operation}/{key.outputs} has a batch option "
@@ -272,8 +348,37 @@ def _assemble(
         expansions[key] = expanded
     # A successful description must itself fit the bounded portable envelope.
     encode(config)
-    return ResolvedSetup(
-        config, context, objective, optimizer, MappingProxyType(expansions), preset
+    captured = ResolvedSetup(
+        capture_config(config),
+        context,
+        objective,
+        optimizer,
+        MappingProxyType(expansions),
+        preset,
+    )
+    if geometry is None or not config.batches:
+        return captured
+    return _update_setup(captured, config)
+
+
+def _update_setup(captured: ResolvedSetup, config: ResolvedTraining) -> ResolvedSetup:
+    """Expand update counts while retaining the exact family used at capture."""
+    geometry = config.capture_geometry
+    counts = config.preparation.planning.microbatch_counts
+    assert geometry is not None and counts is not None
+    updates = {}
+    for key, expansion in captured.expansions.items():
+        contract = OperationContract(key, captured.objective)
+        for target in config.batches:
+            input_envelope(config.inputs, target, contract.required_paths)
+        updates[key] = update_schedules(
+            expansion, config.inputs, geometry, config.batches, counts
+        )
+    return replace(
+        captured,
+        config=config,
+        capture_setup=captured,
+        expansions=MappingProxyType(updates),
     )
 
 
@@ -282,7 +387,7 @@ def _describe(
     *,
     model: Model,
     objective: Objective,
-    batch: BatchConfig | Sequence[BatchConfig],
+    batch: BatchConfig | Sequence[BatchConfig] | None,
     memory: Memory,
     optimizer: Optimizer | None = None,
     parallelism: Parallelism | None = None,
@@ -305,8 +410,10 @@ def _describe(
     ):
         if optional is not None and not isinstance(optional, optional_type):
             raise TypeError(f"{name} requires {optional_type.__name__}")
-    batches = (batch,) if isinstance(batch, BatchConfig) else tuple(batch)
-    if not batches or any(not isinstance(item, BatchConfig) for item in batches):
+    batches = (batch,) if isinstance(batch, BatchConfig) else tuple(batch or ())
+    if (batch is not None and not batches) or any(
+        not isinstance(item, BatchConfig) for item in batches
+    ):
         raise ValueError("batch requires BatchConfig or a nonempty list of options")
     origins: dict[str, Origin] = {
         "model": "explicit",
@@ -423,12 +530,30 @@ def _describe(
         ]
         partition_shares = _partition_shares(parallelism, shares)
         origins["workers"] = "explicit"
+    geometry = None
+    candidates = (
+        phase_options.candidates if phase_options is not None else BuildCandidates()
+    )
+    if not batches or candidates.microbatch_limits:
+        assert parallelism.inputs is not None
+        geometry = build_geometry(
+            schema,
+            parallelism.inputs.partition_count,
+            candidates,
+            tuple(
+                w.build_candidates
+                for w in worker_specs or ()
+                if w.build_candidates is not None
+            ),
+        )
+        origins["batch"] = "engine_default" if not batches else "explicit"
     context = PreparationContext(
         resolved_model,
         schema,
-        batches,
+        tuple(geometry.batches) if geometry is not None else batches,
         parallelism,
         partition_shares=partition_shares,
+        microbatch_limits={} if geometry is None else geometry.microbatch_limits,
     )
     preset_name = (
         phase_options.preset
@@ -506,7 +631,8 @@ def _describe(
             defaults=resolved_objective.defaults,
         ),
         optimizer=None if resolved_optimizer is None else resolved_optimizer.settings,
-        batches=batches,
+        batches=batches if geometry is None else (),
+        capture_geometry=geometry,
         memory=memory,
         parallelism=parallelism,
         execution=execution,
@@ -531,7 +657,9 @@ def _describe(
         reference_component=reference_component,
         workers=resolved_workers,
     )
-    return _assemble(
+    if geometry is not None:
+        config = _with_counts(config, geometry.microbatch_counts)
+    result = _assemble(
         registry,
         config,
         resolved_model,
@@ -539,6 +667,17 @@ def _describe(
         resolved_optimizer,
         parallelism,
     )
+    if geometry is not None and batches:
+        config = result.with_global_batch(batches)
+        if (
+            phase_options is not None
+            and phase_options.planning.microbatch_counts is not None
+        ):
+            config = _with_counts(
+                config, phase_options.planning.microbatch_counts, "explicit"
+            )
+        return _update_setup(result, config)
+    return result
 
 
 def resolve_plan_setup(

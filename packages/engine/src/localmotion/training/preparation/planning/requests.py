@@ -129,7 +129,7 @@ def planning_requests(inventory: TemplateInventory) -> dict[str, Any]:
                 setup = inventory.layouts.setup
                 descriptions[identity] = {
                     "operation": candidate.layout.operation.to_dict(),
-                    "batch": setup.config.batches[shape.batch].to_dict(),
+                    "batch": setup.batches[shape.batch].to_dict(),
                     "capacities": dict(shape.schedule.capacities(setup.context.schema)),
                     "build": setup.config.preparation.cases[shape.case].to_dict(),
                     "microbatch_count": shape.count,

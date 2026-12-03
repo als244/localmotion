@@ -150,6 +150,13 @@ def buffers(context, batch, paths, case):
     if not 0 < size < 2**31:
         raise ValueError("packed microbatch size must fit int32 offsets")
     limits = context.batches[batch].limits
+    slot_limit = context.microbatch_limits.get("max_sequences")
+    if (
+        slot_limit is not None
+        and case.max_datums is not None
+        and case.max_datums > slot_limit
+    ):
+        raise ValueError("a text build case exceeds the microbatch max_sequences limit")
     # Reserve packing headroom per microbatch, not the entire global batch's
     # sequence allowance. Empty sequence slots also cost kernel workspace.
     sizes = scale_microbatch_sizes(size, partitions, context.partition_shares)
@@ -157,7 +164,8 @@ def buffers(context, batch, paths, case):
         BufferShape(
             case.max_datums
             if case.max_datums is not None
-            else min(
+            else slot_limit
+            or min(
                 limits["max_sequences"],
                 8 * ceil(part_size / limits["max_sequence_length"]),
             ),

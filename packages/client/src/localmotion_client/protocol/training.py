@@ -12,7 +12,7 @@ from .components import ComponentSource, OutputSet, Participation
 from .controls import ControlSchema
 from .inputs import InputSchema
 from .operations import OperationKey
-from .preparation import ResolvedPreparation
+from .preparation import CaptureGeometry, ResolvedPreparation
 
 type Origin = Literal["explicit", "component", "preset", "engine_default"]
 
@@ -74,7 +74,7 @@ class ResolvedTraining(Record):
     optimizer : Optimizer or None
         The optimizer, or None for a run without one.
     batches : sequence of BatchConfig
-        The batch options, at least one.
+        Update-wide input bounds. Empty in standalone Build and Profile artifacts.
     memory : Memory
         Device and spill budgets of each worker. Describing the run sizes
         automatic budgets, so a preview's settings hold the sizes.
@@ -119,6 +119,8 @@ class ResolvedTraining(Record):
         Optional per-worker overrides (memory budgets, relative input shares,
         and preparation overrides) ordered by logical rank. Empty when all
         workers share the run's default settings.
+    capture_geometry : CaptureGeometry, optional
+        Physical input scenarios used to capture the measured microbatches.
     """
 
     model: Model
@@ -142,6 +144,7 @@ class ResolvedTraining(Record):
     origins: Mapping[str, Origin]
     reference_component: str | None = None
     workers: Sequence[ResolvedWorker] = ()
+    capture_geometry: CaptureGeometry | None = None
 
     def __post_init__(self) -> None:
         for name, cls in (
@@ -206,7 +209,15 @@ class ResolvedTraining(Record):
             raise ValueError(
                 "resolved setup requires exactly its component source pins"
             )
-        if not isinstance(self.batches, (tuple, list)) or not self.batches:
+        if self.capture_geometry is not None:
+            object.__setattr__(
+                self,
+                "capture_geometry",
+                record(CaptureGeometry, self.capture_geometry, "capture_geometry"),
+            )
+        if not isinstance(self.batches, (tuple, list)) or (
+            not self.batches and self.capture_geometry is None
+        ):
             raise ValueError("resolved setup requires explicit batch options")
         batches = tuple(record(BatchConfig, b, "batch") for b in self.batches)
         if any(b in batches[:i] for i, b in enumerate(batches)):
@@ -354,6 +365,8 @@ class ResolvedTraining(Record):
             The serialized setup record.
         """
         value = super().to_dict()
+        if self.capture_geometry is None:
+            del value["capture_geometry"]
         value["parallelism"] = self.parallelism.to_dict()
         return value
 

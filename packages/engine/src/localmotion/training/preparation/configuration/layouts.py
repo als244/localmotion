@@ -74,6 +74,7 @@ class PreparedLayouts:
     coverage: Mapping[tuple[OperationKey, int], CoverageCertificate]
     rejected: tuple[LayoutRejection, ...]
     staging: Mapping[OperationKey, InputStaging]
+    captured: PreparedLayouts | None = None
 
 
 def _candidate(
@@ -89,13 +90,19 @@ def _candidate(
     outputs = OutputLayout(schema, contract.outputs, schedule, placement)
     inputs: dict[tuple[int, int], InputBinding] = {}
     bindings = {}
+    capture_batch = (
+        candidate.batch if candidate.capture_batch is None else candidate.capture_batch
+    )
+    limits = {
+        **setup.context.batches[capture_batch].limits,
+        **setup.context.microbatch_limits,
+    }
     for buffer, ((partition, _), physical) in enumerate(
         zip(schedule.locations, schedule.buffers, strict=True)
     ):
         for rank in placement.partitions.groups[partition]:
             # Adapters depend on exactly this immutable CPU layout, not on the
             # operation name, count or candidate traversal order.
-            limits = setup.config.batches[candidate.batch].limits
             key = (
                 physical.max_datums,
                 tuple(sorted(physical.fields.items())),
@@ -112,7 +119,7 @@ def _candidate(
             )
     staging = admit_input_staging(
         schema,
-        setup.config.batches[candidate.batch],
+        setup.batches[candidate.batch],
         placement,
         schedule,
         inputs,
@@ -155,6 +162,11 @@ def prepare_layouts(
         raise CoverageError(
             "whole-batch dependencies require the lower-level custom graph API"
         )
+    captured = (
+        prepare_layouts(setup.capture_setup, max_bindings=max_bindings)
+        if setup.capture_setup is not None
+        else None
+    )
     adapters: dict[tuple[Any, ...], InputBinding] = {}
     families, coverage = {}, {}
     rejected = [
@@ -165,7 +177,30 @@ def prepare_layouts(
     for key, expanded in setup.expansions.items():
         contract = OperationContract(key, setup.objective)
         admitted = []
+        captured_cases = (
+            None
+            if captured is None
+            else {
+                (row.candidate.batch, row.candidate.case)
+                for row in captured.families[key]
+            }
+        )
         for candidate in expanded.candidates:
+            if (
+                captured_cases is not None
+                and (candidate.capture_batch, candidate.case) not in captured_cases
+            ):
+                rejected.append(
+                    LayoutRejection(
+                        key,
+                        candidate.batch,
+                        candidate.case,
+                        candidate.count,
+                        "capture",
+                        "microbatch did not pass staging at capture",
+                    )
+                )
+                continue
             try:
                 admitted.append(_candidate(setup, contract, candidate, adapters))
             except StagingLimitError as error:
@@ -179,7 +214,7 @@ def prepare_layouts(
                         str(error),
                     )
                 )
-        for batch_index, batch in enumerate(setup.config.batches):
+        for batch_index, batch in enumerate(setup.batches):
             schedules = [
                 row.candidate.schedule
                 for row in admitted
@@ -215,4 +250,5 @@ def prepare_layouts(
         MappingProxyType(coverage),
         tuple(rejected),
         MappingProxyType(staging),
+        captured,
     )

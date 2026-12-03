@@ -133,7 +133,6 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
             "adamw",
             precision={"gradient_dtype": "float32", "opt_state_dtype": "float32"},
         ),
-        global_batch=BatchConfig(limits={"max_examples": 8}),
     )
     build_training(
         "build.lm", workload, build_candidates=BuildCandidates(microbatch_sizes=[4, 8])
@@ -163,23 +162,35 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
             )
     assert launches == [("profile", "communicate")]
     measured = PlanningInputs.load()
+    assert measured.config.batches == ()
     assert measured.config.preparation.profiling == timing
     assert {case.microbatch_size for case in measured.config.preparation.cases} == {
         4,
         8,
     }
     memory = Memory(2, 0.0625)
-    plan_training(
-        plan_candidates=PlanCandidates(
-            memory=[memory], recompute_fractions=[0, 0.5, 1], tail_save_counts=[0, 2]
-        ),
-        search=SearchOptions(workers=1),
-        report="plans.html",
-    )
-    (saved,) = load_plans("plans.lm").values()
-    assert saved.settings["memory"] == memory.to_dict()
-    assert saved.for_rank(0).timeline.makespan_ns > 0
-    assert Path("plans.html").stat().st_size > 0
+    # Both updates require a full measured microbatch. The larger one repeats it.
+    with pytest.raises(ValueError, match="requires global_batch"):
+        plan_training()
+    plans_by_size = {}
+    for size in (4, 16):
+        report_path = Path(f"plans-{size}.html")
+        plans_by_size[size] = plan_training(
+            destination=f"plans-{size}.lm",
+            global_batch=BatchConfig(limits={"max_examples": size}),
+            plan_candidates=PlanCandidates(
+                memory=[memory],
+                recompute_fractions=[0, 0.5, 1],
+                tail_save_counts=[0, 2],
+            ),
+            search=SearchOptions(workers=1),
+            report=report_path,
+        )
+        (saved,) = load_plans(plans_by_size[size]).values()
+        assert saved.settings["memory"] == memory.to_dict()
+        assert saved.for_rank(0).timeline.makespan_ns > 0
+        assert report_path.stat().st_size > 0
+    losses = []
     with Server(
         service_root=tmp_path / "execute-service", authentication=auth
     ) as server:
@@ -187,36 +198,47 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
         with ServiceClient(
             f"http://127.0.0.1:{server.address[1]}", token="t" * 32
         ) as service:
-            plans = service.artifacts.upload("plans.lm").result(60)
-            training = service.create_training_client(plans=plans).result(120)
-            try:
-                config = training.get_config()
-                assert config.memory == memory
-                algorithm = config.preparation.planning.search["algorithm"]["options"]
-                assert algorithm["resolution_options"] == ("0", "1/2", "1")
-                assert algorithm["tail_save_counts"] == (0, 2)
-                assert (
-                    config.preparation.planning.workers
-                    == measured.config.preparation.planning.workers
-                )
-                batch = [
-                    Datum(
-                        {"value": np.arange(16, dtype=np.float32) / 16},
-                        {
-                            "targets": np.arange(8, dtype=np.float32) / 8,
-                            "weights": 1 / 8,
-                        },
+            for size, path in plans_by_size.items():
+                plans = service.artifacts.upload(path).result(60)
+                training = service.create_training_client(plans=plans).result(120)
+                try:
+                    config = training.get_config()
+                    assert config.batches == (
+                        BatchConfig(limits={"max_examples": size}),
                     )
-                ]
-                result = training.step(
-                    batch, optim={"lr": 1e-5}, runtime_trace=True
-                ).result(120)
-                assert result.completed_updates == 1 and math.isfinite(result.loss)
-                report = (
-                    result.traces[0].download_report("traces/runtime.html").result(60)
-                )
-                assert report.stat().st_size > 0
-                with pytest.raises(FileExistsError):
-                    result.traces[0].download_report(report).result(60)
-            finally:
-                training.close().result(60)
+                    assert config.memory == memory
+                    algorithm = config.preparation.planning.search["algorithm"][
+                        "options"
+                    ]
+                    assert algorithm["resolution_options"] == ("0", "1/2", "1")
+                    assert algorithm["tail_save_counts"] == (0, 2)
+                    assert (
+                        config.preparation.planning.workers
+                        == measured.config.preparation.planning.workers
+                    )
+                    batch = [
+                        Datum(
+                            {"value": np.arange(16, dtype=np.float32) / 16},
+                            {
+                                "targets": np.arange(8, dtype=np.float32) / 8,
+                                "weights": 1 / (8 * size),
+                            },
+                        )
+                    ] * size
+                    result = training.step(
+                        batch, optim={"lr": 1e-5}, runtime_trace=True
+                    ).result(120)
+                    assert result.completed_updates == 1 and math.isfinite(result.loss)
+                    losses.append(result.loss)
+                    report = (
+                        result.traces[0]
+                        .download_report(f"traces/{size}/runtime.html")
+                        .result(60)
+                    )
+                    assert report.stat().st_size > 0
+                    with pytest.raises(FileExistsError):
+                        result.traces[0].download_report(report).result(60)
+                finally:
+                    training.close().result(60)
+    assert losses[0] == pytest.approx(losses[1], rel=1e-5, abs=1e-5)
+    assert launches == [("profile", "communicate")]

@@ -82,6 +82,8 @@ class TrainingCreation(Record):
         object.__setattr__(
             self, "config", record(ResolvedTraining, self.config, "config")
         )
+        if self.kind in ("planning", "training") and not self.config.batches:
+            raise ValueError("supply global_batch for a planned training run")
         if self.resources is not None:
             object.__setattr__(
                 self, "resources", record(Resources, self.resources, "resources")

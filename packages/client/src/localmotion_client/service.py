@@ -254,7 +254,8 @@ class ServiceClient:
         config : TrainingSetup or ResolvedTraining, optional
             A workload to resolve, or the ``config`` of an earlier
             `TrainingPreview` to check again. Supply individual workload
-            keywords only when omitting this argument.
+            keywords when omitting this argument. A workload can also receive
+            phase options and an update-wide ``global_batch`` on this call.
         resources : Resources, optional
             Hardware selection. By default, the service chooses.
         worker_resources : sequence of Resources or None, optional
@@ -326,7 +327,8 @@ class ServiceClient:
         ----------
         config : TrainingSetup or ResolvedTraining, optional
             The workload to resolve or the ``config`` of a `TrainingPreview`.
-            Omit this argument when supplying individual workload settings.
+            Omit this argument when supplying individual model settings. With
+            a workload, you can supply ``global_batch`` on this call.
         **setup
             The run's settings:
 

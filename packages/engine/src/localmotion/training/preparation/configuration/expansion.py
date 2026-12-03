@@ -23,6 +23,8 @@ class ScheduleCandidate:
     case: int
     count: int
     schedule: PackingSchedule
+    capture_batch: int | None = None
+    fills_global_batch: bool | None = None
 
 
 @dataclass(frozen=True)
