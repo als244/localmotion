@@ -133,6 +133,7 @@ def describe_bundle(
             "operation": plain(row["operation"]),
             "global_batch": config.batches[row["batch"]].to_dict(),
             "parallelism": config.parallelism.to_dict(),
+            "topology": plain(bundle.topology),
             "build": config.preparation.cases[row["case"]].to_dict(),
             "microbatch_count": row["count"],
             "data_ordering": plain(row["ordering"]),

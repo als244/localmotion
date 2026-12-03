@@ -42,7 +42,13 @@ Start one node daemon per compute node in the same pool. Profile and Execute
 select from the GPUs those daemons register. With two available eight-GPU
 nodes, automatic placement keeps each eight-rank replica together. With
 fragmented capacity it prefers available GPUs, so a replica can span nodes.
-Use a pool or explicit placement when local collectives are a requirement.
+On a host with 16 free GPUs, both replicas can share that host. Select nodes
+explicitly when the experiment requires one replica per physical node.
+
+Profile records the participating logical ranks, their host grouping, the
+message size and the measured collective duration. A 16-rank all-gather that
+crosses nodes is measured on all 16 GPUs. Named link rates in Plan let you
+compare assumptions about another interconnect. [Communication scenarios](../planning.md)
 
 ```python
 hardware = service.list_hardware().result()
@@ -80,6 +86,8 @@ training = service.create_training_client(
 
 For a topology experiment, reverse the two loops to put even ranks on one
 node and odd ranks on the other. Profile that mapping and execute its saved
-plan with the same grouping. To pin a rank to a node while allowing any GPU
-on that node, use `Resources(node="node-0")`. An entry of `None` leaves that
-rank open. [Compute resources](../compute-resources.md)
+plan with the same grouping. Automatic selection can reproduce the profiled
+grouping on different hosts. Explicit pins must fit that grouping. To pin a
+rank to a node while allowing any GPU on that node, use
+`Resources(node="node-0")`. An entry of `None` leaves that rank open.
+[Compute resources](../compute-resources.md)

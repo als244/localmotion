@@ -78,6 +78,10 @@ def test_two_replicas_use_whole_nodes_or_available_fragmented_capacity():
         return [w.node for w in choice.workers]
 
     assert assign(inventory) == ["b"] * 8 + ["c"] * 8
+    flat = select_hardware(
+        inventory, ranks=16, layout=data_parallel(16), device_bytes=1
+    )
+    assert [w.node for w in flat.workers] == ["b"] * 8 + ["c"] * 8
     fragmented = HardwareInventory(
         [node("a", count=4), node("b", count=8), node("c", count=8, busy=(7,))]
     )
@@ -126,6 +130,31 @@ def test_exact_order_and_pool_constraints_survive_normalization():
             node("a"),
             node("b", pool="other"),
             resources=Resources(devices=["a-gpu0", "b-gpu0"]),
+        )
+
+
+def test_saved_node_partition_can_move_to_new_hosts_with_partial_rank_pins():
+    inventory = HardwareInventory((node("a"), node("b"), node("c", count=4)))
+    topology = {"previous-first": (0, 2), "previous-second": (1, 3)}
+
+    def select(pins=None):
+        return select_hardware(
+            inventory, ranks=4, device_bytes=1, topology=topology, worker_resources=pins
+        )
+
+    workers = select().workers
+    assert workers[0].node == workers[2].node != workers[1].node == workers[3].node
+    pinned = select([None, Resources(node="a", devices=[1]), None, None]).workers
+    assert pinned[0].node == pinned[2].node != "a"
+    assert pinned[1].device.id == "a-gpu1" and pinned[3].node == "a"
+    with pytest.raises(ValueError, match="profiled rank placement"):
+        select([Resources(node="a"), Resources(node="a"), None, None])
+    with pytest.raises(ValueError, match="profiled rank placement"):
+        select_hardware(
+            HardwareInventory((node("only", count=4),)),
+            ranks=4,
+            device_bytes=1,
+            topology=topology,
         )
 
 

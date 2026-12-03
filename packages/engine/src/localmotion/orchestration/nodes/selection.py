@@ -1,6 +1,7 @@
 """Select assigned GPUs before reserving any process resources."""
 
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from localmotion_client import Parallelism, Resources
@@ -17,6 +18,23 @@ from ..launch.admission import ResourcesUnavailable
 
 class HardwareSelectionError(ValueError):
     """A public placement diagnostic containing no private paths or credentials."""
+
+
+def check_saved_topology(
+    topology: Mapping[str, Sequence[int]], nodes: Sequence[str]
+) -> None:
+    """Check physical node membership in logical rank order before launching workers."""
+    from localmotion.communication.binding.ranks import (
+        RankAssignment,
+        validate_topology,
+    )
+
+    try:
+        validate_topology(topology, RankAssignment(tuple(range(len(nodes)))), nodes)
+    except ValueError as error:
+        raise HardwareSelectionError(
+            f"selected GPUs do not match the profiled rank placement: {error}"
+        ) from error
 
 
 @dataclass(frozen=True)
@@ -188,6 +206,8 @@ def _group_order(
     ranks: int,
     cooperating_groups: Sequence[Sequence[int]],
     per_rank_bytes: tuple[int, ...],
+    *,
+    distinct_nodes: bool = False,
 ) -> list[tuple[HardwareNode, HardwareDevice]] | None:
     """Place each cooperating group on one node when possible."""
     by_node: dict[str, list[tuple[HardwareNode, HardwareDevice]]] = {}
@@ -214,10 +234,12 @@ def _group_order(
                 ),
             )
             picked = remaining[best_node][:size]
-            remaining[best_node] = remaining[best_node][size:]
+            remaining[best_node] = [] if distinct_nodes else remaining[best_node][size:]
             for rank, row in zip(group, picked, strict=True):
                 assigned[rank] = row
         else:
+            if distinct_nodes:
+                return None
             # Spread across remaining GPUs when no single node holds the group.
             pool = sorted(
                 (row for rows in remaining.values() for row in rows),
@@ -246,6 +268,101 @@ def _group_order(
     return ordered
 
 
+def _match_distinct_nodes(choices: list[list[str]]) -> list[str] | None:
+    """Match constrained groups first, moving an earlier group if necessary."""
+    owner: dict[str, int] = {}
+    assigned = [""] * len(choices)
+
+    def place(group: int, seen: set[str]) -> bool:
+        for node in choices[group]:
+            if node in seen:
+                continue
+            seen.add(node)
+            if node not in owner or place(owner[node], seen):
+                owner[node] = group
+                assigned[group] = node
+                return True
+        return False
+
+    if all(
+        place(i, set())
+        for i in sorted(range(len(choices)), key=lambda i: len(choices[i]))
+    ):
+        return assigned
+    return None
+
+
+def _select_saved_workers(
+    inventory: HardwareInventory,
+    groups: tuple[Sequence[int], ...],
+    per_rank_bytes: tuple[int, ...],
+    base: Resources,
+    overrides: Sequence[Resources | None],
+    wait: bool,
+) -> Selection:
+    """Honor partial rank pins and match each measured host to a distinct node."""
+    ranks = len(per_rank_bytes)
+    if len(overrides) != ranks or base.devices is not None:
+        raise HardwareSelectionError(
+            "saved placement requires one selector per rank and no top-level devices"
+        )
+    pools = sorted({node.pool for node in inventory.nodes})
+    feasible: list[tuple[int, list[Resources | None]]] = []
+    for pool in pools:
+        options: list[dict[str, Selection]] = []
+        for group in groups:
+            local = {}
+            for node in inventory.nodes:
+                if node.pool != pool:
+                    continue
+                try:
+                    local[node.id] = _select_explicit_workers(
+                        HardwareInventory((node,)),
+                        ranks=len(group),
+                        base=base,
+                        per_rank_bytes=tuple(per_rank_bytes[r] for r in group),
+                        worker_resources=[overrides[r] for r in group],
+                        wait=True,
+                    )
+                except HardwareSelectionError:
+                    continue
+            options.append(local)
+        for include_busy in (False, True):
+            choices = [
+                sorted(
+                    node
+                    for node, choice in row.items()
+                    if include_busy or all(w.device.available for w in choice.workers)
+                )
+                for row in options
+            ]
+            nodes = _match_distinct_nodes(choices)
+            if nodes is None:
+                continue
+            pins: list[Resources | None] = [None] * ranks
+            busy = 0
+            for group, row, host in zip(groups, options, nodes, strict=True):
+                choice = row[host]
+                busy += sum(not w.device.available for w in choice.workers)
+                for rank, pin in zip(group, choice.worker_resources, strict=True):
+                    pins[rank] = pin
+            feasible.append((busy, pins))
+            break
+    if not feasible:
+        raise HardwareSelectionError(
+            "per-worker selectors cannot fit the profiled rank placement"
+        )
+    _, pins = min(feasible, key=lambda item: item[0])
+    return _select_explicit_workers(
+        inventory,
+        ranks=ranks,
+        per_rank_bytes=per_rank_bytes,
+        base=base,
+        worker_resources=pins,
+        wait=wait,
+    )
+
+
 def select_hardware(
     inventory: HardwareInventory,
     *,
@@ -255,6 +372,7 @@ def select_hardware(
     worker_resources: Sequence[Resources | None] | None = None,
     cooperating_groups: Sequence[Sequence[int]] | None = None,
     layout: Parallelism | None = None,
+    topology: Mapping[str, Sequence[int]] | None = None,
     wait: bool = False,
 ) -> Selection:
     integer(ranks, "logical workers", minimum=1)
@@ -263,7 +381,17 @@ def select_hardware(
     if type(wait) is not bool:
         raise TypeError("resource waiting must be boolean")
     requested = Resources() if resources is None else resources
-    partitions = []
+    if topology:
+        members = [r for group in topology.values() for r in group]
+        if (
+            any(type(r) is not int for r in members)
+            or sorted(members) != list(range(ranks))
+            or not all(topology.values())
+        ):
+            raise HardwareSelectionError(
+                "saved topology must partition the logical ranks"
+            )
+    partitions: list[Sequence[Sequence[int]]] = []
     if layout is not None:
         if layout.world_size != ranks:
             raise ValueError("layout world size differs from logical worker count")
@@ -277,6 +405,15 @@ def select_hardware(
     if cooperating_groups and any(len(group) > 1 for group in cooperating_groups):
         partitions.append(cooperating_groups)
     if worker_resources:
+        if topology:
+            return _select_saved_workers(
+                inventory,
+                tuple(topology.values()),
+                per_rank_bytes,
+                requested,
+                worker_resources,
+                wait,
+            )
         return _select_explicit_workers(
             inventory,
             ranks=ranks,
@@ -359,20 +496,45 @@ def select_hardware(
             subsets = [candidates] + [
                 [row for row in candidates if row[0].id == node.id] for node in nodes
             ]
-            if partitions and any(not device.available for _, device in candidates):
+            if (partitions or topology) and any(
+                not device.available for _, device in candidates
+            ):
                 subsets.append([row for row in candidates if row[1].available])
             for subset in subsets:
                 if len(subset) >= ranks:
+                    if topology:
+                        grouped = _group_order(
+                            subset,
+                            ranks,
+                            tuple(topology.values()),
+                            per_rank_bytes,
+                            distinct_nodes=True,
+                        )
+                        if grouped is not None:
+                            choices.append(grouped)
+                        continue
                     for partition in partitions:
                         grouped = _group_order(subset, ranks, partition, per_rank_bytes)
                         if grouped is not None:
                             choices.append(grouped)
+                    available = Counter(
+                        node.id for node, device in subset if device.available
+                    )
                     ordered = sorted(
                         subset,
-                        key=lambda row: (not row[1].available, row[0].id, row[1].index),
+                        key=lambda row: (
+                            not row[1].available,
+                            -available[row[0].id],
+                            row[0].id,
+                            row[1].index,
+                        ),
                     )[:ranks]
                     choices.append(ordered)
         if not choices:
+            if topology:
+                raise HardwareSelectionError(
+                    "assigned GPUs cannot fit the profiled rank placement"
+                )
             raise HardwareSelectionError(
                 "logical worker count/budget cannot fit equivalent assigned GPUs"
             )
@@ -397,6 +559,8 @@ def select_hardware(
                 tuple((node.id, device.id) for node, device in rows),
             ),
         )
+    if topology:
+        check_saved_topology(topology, [node.id for node, _ in selected])
     if not wait and any(not device.available for _, device in selected):
         raise ResourcesUnavailable("compatible assigned workers have live owners")
     if len({node.pool for node, _ in selected}) != 1:

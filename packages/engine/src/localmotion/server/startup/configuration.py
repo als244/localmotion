@@ -229,6 +229,7 @@ class LocalCreationFactory:
         resources: Resources | None = None,
         worker_resources: Sequence[Resources | None] = (),
         wait: bool = False,
+        topology: Mapping[str, Sequence[int]] | None = None,
     ) -> tuple[HardwareInventory, Selection, PlacementSelection]:
         ranks = setup.context.parallelism.world_size
         return self._place(
@@ -237,6 +238,7 @@ class LocalCreationFactory:
             resources,
             worker_resources,
             wait,
+            topology=topology,
         )
 
     def _place(
@@ -246,6 +248,8 @@ class LocalCreationFactory:
         resources: Resources | None,
         worker_resources: Sequence[Resources | None],
         wait: bool,
+        *,
+        topology: Mapping[str, Sequence[int]] | None = None,
     ) -> tuple[HardwareInventory, Selection, PlacementSelection]:
         inventory = self.startable()
         selection = select_hardware(
@@ -255,6 +259,7 @@ class LocalCreationFactory:
             resources=resources,
             worker_resources=worker_resources or None,
             layout=layout,
+            topology=topology,
             wait=wait,
         )
         remote_ids = (
@@ -300,6 +305,7 @@ class LocalCreationFactory:
             request.resources,
             request.worker_resources,
             request.wait_for_resources,
+            topology=row["settings"].get("topology"),
         )
         execution = request.execution or Execution.from_dict(row["execution"])
         nodes = {node.id: node for node in inventory.nodes}
@@ -379,6 +385,7 @@ class LocalCreationFactory:
         resources: Resources | None = None,
         worker_resources: Sequence[Resources | None] = (),
         wait: bool = False,
+        topology: Mapping[str, Sequence[int]] | None = None,
     ) -> NodeExecution:
         """Select hardware and return the direct or daemon execution backend."""
         if setup.config.has_automatic_memory():
@@ -391,6 +398,7 @@ class LocalCreationFactory:
             resources=resources,
             worker_resources=worker_resources,
             wait=wait,
+            topology=topology,
         )
         if placement.uses_daemons:
             if self._daemon_execution is None:

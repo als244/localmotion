@@ -9,6 +9,9 @@ Start with [Qwen3-30B-A3B pretraining](../docs/examples/qwen-pretraining.md). Ea
 | Plan | [plan.py](pretrain/qwen30b/plan.py) | `plans.lm` and `plans.html` |
 | Execute | [execute.py](pretrain/qwen30b/execute.py) | Training updates and `traces/runtime.html` |
 
+For two eight-GPU nodes, the [Qwen DP16 example](pretrain/qwen30b-dp16/README.md)
+compares sharding across all 16 GPUs with two node-local replicas.
+
 For a single script that asks the service to coordinate all four phases, choose a [training demo](demos/README.md). The [corpus readers](data/text.py) load pretokenized documents, fixed windows or conversations. See [Data, batches and model inputs](../docs/python/data.md) for the on-disk formats and packing behavior.
 
 ## Advanced examples

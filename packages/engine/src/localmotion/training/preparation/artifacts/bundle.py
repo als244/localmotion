@@ -111,6 +111,14 @@ class TrainingBundle(Artifact):
             )
         return replace(self, config=config)
 
+    @property
+    def topology(self) -> Mapping[str, tuple[int, ...]]:
+        """Profiled host membership shared by the distributed schedules."""
+        for schedules in self.plans.values():
+            for plan in schedules.values():
+                return plan.communication_info.topology
+        raise ValueError("saved Plans contain no rank schedule")
+
     def recheck(self, registry: Registry) -> PreparedPlans:
         """Fail closed on missing/changed capabilities; never repair or replan."""
         from localmotion.training.preparation.artifacts.validation import recheck_bundle

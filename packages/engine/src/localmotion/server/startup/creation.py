@@ -23,6 +23,7 @@ from localmotion.orchestration.launch.admission import (
 from localmotion.orchestration.launch.host_arena import HostArena, HostPartition
 from localmotion.orchestration.launch.log_files import LogFiles
 from localmotion.orchestration.launch.processes import worker_command
+from localmotion.orchestration.nodes.selection import check_saved_topology
 from localmotion.server.artifacts import ArtifactStore
 from localmotion.server.live import LiveRun
 from localmotion.server.plan_summaries import publish_summary
@@ -219,11 +220,25 @@ class LocalCreation:
                 self._artifacts, self.identity.session_id, creation, setup
             )
             ranks = setup.context.parallelism.world_size
+            self._scratch = factory.disk.reserve(
+                limits.preparation_disk_bytes, timeout=0
+            )
+            self._directory = TemporaryDirectory(prefix="creation-", dir=factory.root)
+            root = Path(self._directory.name)
+            saved = None
+            if (
+                creation.plans is not None
+                and creation.plans.media_type != LOCAL_PLANS_MEDIA_TYPE
+            ):
+                # A self-contained Plan already knows which ranks shared hosts.
+                # Read it once, before selecting the devices for this allocation.
+                saved = self._load_plans(creation, setup, (), root)
             self._execution = factory.execution_for(
                 setup,
                 resources=creation.resources,
                 worker_resources=creation.worker_resources,
                 wait=creation.wait_for_resources,
+                topology=saved[0].topology if saved is not None else None,
             )
             if capture is not None and self._execution.local_worker_host_arena:
                 # Resolve the installed executable before phases or device admission
@@ -241,18 +256,16 @@ class LocalCreation:
                     f"{worker.device.capacity_bytes / (1 << 30):.1f} GiB"
                 )
             self._active()
-            self._scratch = factory.disk.reserve(
-                limits.preparation_disk_bytes, timeout=0
-            )
-            self._directory = TemporaryDirectory(prefix="creation-", dir=factory.root)
-            root = Path(self._directory.name)
-            if creation.plans is None:
+            if saved is not None:
+                bundle, plans = saved
+            elif creation.plans is None:
                 prepared = self._prepare(creation, devices, root, capture)
                 if prepared is None:
                     return
                 bundle, plans = prepared
             else:
                 bundle, plans = self._load_plans(creation, setup, devices, root)
+                check_saved_topology(bundle.topology, placement.nodes)
             saved_config = bundle.config
             if creation.plans is not None and saved_config != creation.config:
                 bundle = bundle.with_initialization(creation.config)
