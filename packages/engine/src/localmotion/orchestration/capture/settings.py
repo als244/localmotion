@@ -120,7 +120,7 @@ class ProfilerSettings:
     ) -> list[str]:
         """Wrap one worker command, suitable for torchrun's ``--no-python``.
 
-        Each selected rank writes its manifest and native report to
+        Each selected rank writes its capture manifest and profiler report to
         ``output_dir/rank-NNNNN/``.
         The directory may be shared across nodes or collected from each node
         afterward. Global rank names do not collide between nodes. Capture

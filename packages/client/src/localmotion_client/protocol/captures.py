@@ -20,7 +20,7 @@ def rank_name(rank: int) -> str:
 
 @dataclass(frozen=True)
 class ProfilerWindow(Record):
-    """The updates an profiler capture covers, and how far it got.
+    """The updates a profiler capture covers, and how far it got.
 
     The capture starts with update ``start_step``'s first ``"step"`` or
     ``"forward_backward"`` request and covers ``num_steps`` consecutive updates

@@ -610,7 +610,7 @@ Configure an execution profiler at run creation with
 This collects updates 2 and 3 in one continuous trace per rank. Add `"ranks": [0]` to
 capture only global rank 0, or pass several global rank IDs. Omit `ranks`
 to capture all workers. Only selected workers launch a collector and reserve
-report space. On CUDA the collector is Nsight Systems. For split
+report space. For split
 training, capture starts before the first contributing `forward_backward` and
 ends after the final selected `optim_step`. It includes all executor calls and
 any evaluation between those boundaries. An interrupted window ends capture for
