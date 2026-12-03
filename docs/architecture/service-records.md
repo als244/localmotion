@@ -85,10 +85,21 @@ A staging rejection aborts all ready participants without execution. Missing
 responses or failure after release invalidate the group; private worker commands
 are never automatically replayed. The service stops the owned worker processes.
 
-After all workers and required terminal transfers finish, an `ExecutionReceipt`
-records the confirmed effect, update count, accumulation and history. Publishing
-metrics and artifacts happens afterward. A publication failure preserves those
-known effects. Optional report failures remain attached to the successful result.
+After every rank confirms execution, the controller writes an `ExecutionReceipt`
+with the update count, accumulation and history. It then verifies worker results,
+assembles the loss and requested outputs, and records the result returned by
+`step().result()`.
+
+| Failure during an update | What the caller can establish |
+| --- | --- |
+| A rank rejects its inputs before release | `execution_effect="not_started"`. The preceding update count still applies. |
+| A rank disappears after release and its completion cannot be confirmed | `execution_effect="unknown"`. The run stops. Resume from a completed checkpoint. |
+| All ranks apply the update but a required output cannot be uploaded or verified | `publication_failed` reports `execution_effect="completed"` and the confirmed count. Already-queued dependent calls fail before execution. A new step can continue from those weights while the run is valid. |
+| An optional runtime trace or Nsight report fails | Training can succeed. Inspect the result's `artifact_issues` or the per-rank capture status. |
+
+A client wait timeout leaves the request running or already finished. Look up
+its request ID before submitting more work. If the controller itself cannot
+write the execution receipt or terminal status, it invalidates the run.
 
 Only one writer lease may submit new work to a run. Writable reattachment fences
 the previous writer and rejects its incomplete uploads; already accepted work

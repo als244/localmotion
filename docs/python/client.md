@@ -108,11 +108,11 @@ for step, batch in enumerate(islice(data, 10), start=1):
         result.traces[0].download_report("traces/runtime.html").result()
 ```
 
-Distributed runs return one trace per worker. Open the HTML report offline to compare measured and predicted compute, transfers and memory use. The full example also overlaps batch submission with execution. [Plan report guide](advanced/plan-report.md) · [Qwen3.5-9B training script](../../examples/demos/qwen35_9b_full.py)
+Distributed runs return one runtime report per traced worker. Open a report to compare measured and predicted compute, transfers and memory use. To measure the gap between two updates, capture both in one Nsight Systems window. Each rank records its GPU's device metrics and NVTX ranges for input staging, command waits and execution. [Plan report guide](advanced/plan-report.md) · [Nsight capture settings](advanced/service-client.md#tracing-and-nsight)
 
 ## Runtime operations
 
-Every call returns a future; call `.result()` to wait.
+Every call returns a future. Submit the next `step()` before waiting on the current future to overlap batch upload and packing with GPU execution. A required result can fail publication after the weights have been updated. The failed future reports the confirmed update count, and already-queued dependent steps fail before execution. [Pipelined training example](../examples/qwen-pretraining.md#execute)
 
 | Call | What it does |
 | --- | --- |

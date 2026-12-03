@@ -136,3 +136,8 @@ with local_client() as service:
 
 The Qwen DP8 demo shows how to have the training client coordinate this pipeline.
 [Python training script](../../examples/demos/qwen3_30b_dp8.py)
+
+The two-node example uses the same global batch to compare flat DP16 with two
+eight-GPU replicas. It includes per-rank runtime reports and a two-update
+Nsight capture for measuring the gap between steps.
+[Two-node Qwen example](../../examples/pretrain/qwen30b-dp16/README.md)
