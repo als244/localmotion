@@ -18,6 +18,7 @@ from localmotion.errors import PlanInfeasibleError
 from .admission.program import caller_output_aliases, program_admission
 from .costs import simulation_inputs
 from .training.bind import bind_training
+from .training.publications import elide_weight_gathers
 
 if TYPE_CHECKING:
     from localmotion.planning.memory_search.algorithm import SearchOptions
@@ -136,7 +137,7 @@ def _plan_program(
             optimizer_ordering=optimizer_ordering,
         )
         return _plan_bound(
-            replace(program, program=traversal),
+            elide_weight_gathers(replace(program, program=traversal)),
             memory_budgets=memory_budgets,
             communication_info=communication_info,
             pool_memory=pool_memory,

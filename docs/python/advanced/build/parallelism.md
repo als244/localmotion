@@ -66,6 +66,12 @@ The zero threshold applies the declared modes to every trainable tensor.
 The default threshold of 2 MiB keeps smaller tensors replicated. Planning
 accounts for the resulting storage and transfers on each rank.
 
+When the optimizer and persistent weights use the same ordered shards, each
+rank can write its updated shard directly to spill. Plan omits the post-update
+all-gather if no later task or caller needs the full weight. The next full-weight
+fetch gathers the updated shards. Replicated weight storage with a sharded
+optimizer still requires each rank to receive the other ranks' updates.
+
 ## Groups, replicas and custom layouts
 
 For automatic replica placement and explicit per-rank GPU selection on a
@@ -73,6 +79,10 @@ cluster, see [Rank placement across nodes](rank-placement.md).
 
 Two four-rank replicas can process eight independent input partitions. Rank
 0 and rank 4 store copies of the same quarter of each sharded parameter.
+
+For a gradient sharded within each replica, reduce-scatter combines the
+gradients within that replica. An all-reduce between the owners of the same
+shard then combines contributions across replicas before the optimizer runs.
 
 ```python
 two_replicas = Parallelism.dp(

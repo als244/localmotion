@@ -11,6 +11,7 @@ from localmotion.planning.memory_search.admission.layout.dependencies import (
     simulator_reuse_dependencies,
 )
 from localmotion.planning.training.bind import bind_training
+from localmotion.planning.training.publications import elide_weight_gathers
 from localmotion.profiling.apply import apply_profiles
 from localmotion.simulator import SimulationAdmission, simulate
 from localmotion.step.ordering import StepDataOrdering
@@ -62,6 +63,10 @@ def validate_plan(
                 optimizer_ordering=optimizer_ordering,
             ),
         )
+        # Older saved Plans publish the full weights. Both traversals must be
+        # reproducible from the original measured Program before admission.
+        if path.profiled_program.digest != expected.digest:
+            expected = elide_weight_gathers(expected)
         if path.profiled_program.digest != expected.digest:
             raise ValueError(
                 "saved Plan differs from its source operation/count/ordering"
