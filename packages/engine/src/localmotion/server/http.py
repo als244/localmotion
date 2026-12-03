@@ -229,6 +229,11 @@ class HTTPService(ThreadingHTTPServer):
         self.nodes, self.node_authentication = nodes, node_authentication
         self.node_exchange = node_exchange
         self.connections = connections
+        # Each rank opens connections when a collective update stages and finishes.
+        # Accept that burst before applying the existing per-request admission.
+        self.request_queue_size = max(
+            self.request_queue_size, (connections or memory).max_requests
+        )
         if jobs is not None and jobs.storage.incarnation != self.incarnation:
             raise ValueError("creation registry belongs to another server incarnation")
         if memory.max_bytes < HTTP_SCRATCH_BYTES:

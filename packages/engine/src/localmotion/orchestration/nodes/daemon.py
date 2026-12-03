@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -46,6 +47,7 @@ from .ownership import NodeOwnership
 from .protocol import Command, Join, Joined, NodeScope, Reconcile
 from .transport import NodeTransport
 
+_LOG = logging.getLogger(__name__)
 _FRAME_PREFIX = struct.Struct("!I")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _UPLINK_COALESCE_BYTES = 2 << 20
@@ -647,7 +649,10 @@ class DaemonAssignments:
                     if eof:
                         break
             except Exception:
-                pass
+                if not stop_event.is_set():
+                    _LOG.exception(
+                        "Controller-to-worker relay failed for rank %d", rank
+                    )
             finally:
                 with suppress(Exception):
                     child.disconnect()
@@ -755,7 +760,10 @@ class DaemonAssignments:
                         pending.extend(body)
                         flush_pending()
             except Exception:
-                abort_shard()
+                if not stop_event.is_set():
+                    _LOG.exception(
+                        "Worker-to-controller relay failed for rank %d", rank
+                    )
             finally:
                 abort_shard()
                 for stream_name in ("stdout", "stderr"):

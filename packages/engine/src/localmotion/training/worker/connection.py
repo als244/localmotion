@@ -128,7 +128,16 @@ class WorkerConnection:
         try:
             reply = read_message(self._reader)
             if not isinstance(reply, WorkerReply) or reply.ticket != self._pending:
-                self._invalid("worker reply is absent or belongs to another invocation")
+                if reply is None:
+                    reason = "stream closed before the reply"
+                elif not isinstance(reply, WorkerReply):
+                    reason = f"expected WorkerReply, received {type(reply).__name__}"
+                else:
+                    reason = "reply ticket does not match the pending call"
+                self._invalid(
+                    f"worker rank {self.scope.rank}, invocation {self.next_invocation} "
+                    f"({self._phase}): {reason}"
+                )
             return reply
         except BaseException:
             self.valid = False

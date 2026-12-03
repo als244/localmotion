@@ -114,7 +114,9 @@ def test_lost_execute_reply_stops_owned_process_and_never_replays(tmp_path, guar
         startup(child) as group,
     ):
         child.ready()
-        with pytest.raises(ProtocolError, match="absent"):
+        with pytest.raises(
+            ProtocolError, match=r"rank 0, invocation 1 \(executing\): stream closed"
+        ):
             group.run({0: call()})
         assert not group.valid and child.closed and child.process.returncode == 42
         with pytest.raises(RuntimeError, match="never replay"):

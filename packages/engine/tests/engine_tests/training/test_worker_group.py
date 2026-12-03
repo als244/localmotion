@@ -302,7 +302,7 @@ def test_lost_abort_ack_is_uncertain_and_terminates_all_owned_workers():
         events,
         stopped,
     ):
-        with pytest.raises(ProtocolError, match="absent"):
+        with pytest.raises(ProtocolError, match=r"\(aborting\): stream closed"):
             group.run(commands())
         assert not group.valid and stopped == [True]
         assert all(phase == "stage" for _, phase, _ in events)
@@ -362,18 +362,24 @@ def test_group_closes_private_control_before_waiting_for_orderly_worker_exit():
 
 def test_connection_rejects_wrong_tickets_or_phase_effects_before_reuse():
     command = call()
-    for reply in (
-        WorkerReply(
-            replace(ticket(command), call_sha256="0" * 64), "ready", "not_started"
+    for reply, reason in (
+        (
+            WorkerReply(
+                replace(ticket(command), call_sha256="0" * 64), "ready", "not_started"
+            ),
+            r"\(staging\): reply ticket does not match",
         ),
-        WorkerReply(ticket(command), "completed", "completed"),
+        (
+            WorkerReply(ticket(command), "completed", "completed"),
+            "unexpected execution effects",
+        ),
     ):
         incoming = io.BytesIO()
         write_message(incoming, reply)
         incoming.seek(0)
         connection = WorkerConnection(SCOPE, incoming, io.BytesIO())
         connection.stage(command)
-        with pytest.raises(ProtocolError):
+        with pytest.raises(ProtocolError, match=reason):
             connection.staged()
         assert not connection.valid
         with pytest.raises(RuntimeError, match="never resend"):
@@ -428,7 +434,10 @@ def test_group_controls_actual_children_and_never_replays_a_lost_completion(
                 "1\n",
             ]
         else:
-            with pytest.raises(ProtocolError, match="absent"):
+            with pytest.raises(
+                ProtocolError,
+                match=r"rank 0, invocation 1 \(executing\): stream closed",
+            ):
                 group.run(commands())
             assert not group.valid and stopped == [True]
             assert (tmp_path / "rank-0").read_text() == "1\n"

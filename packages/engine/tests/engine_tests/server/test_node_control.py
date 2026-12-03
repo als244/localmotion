@@ -42,6 +42,7 @@ def endpoint():
         request_timeout=3,
     )
     thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+    assert server.request_queue_size >= connections.max_requests
     thread.start()
     url = f"http://127.0.0.1:{server.server_port}"
     try:
