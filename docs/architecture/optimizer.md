@@ -74,6 +74,11 @@ or passing only trainable parameters both preserve this behavior.
 - Moment and counter dtypes come from the supplied optimizer. Selecting FP32
   masters does not itself override the optimizer's state policy.
 
+For FP32 masters and gradients with dense BF16 compute weights, MLOps AdamW
+uses one `fused_adamw` GPU kernel per parameter shard with a host step
+counter. It applies the runtime gradient scale, updates the master and
+moments, and writes the BF16 weight for the next forward pass.
+
 Quantized weights expose physical payloads and scales through the
 [tensor representation interface](state-import.md#tensor-representations), while
 their gradient remains one dense logical tensor. Publishing a master uses that

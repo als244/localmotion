@@ -4,9 +4,11 @@ state and hyperparameters, with the roles and provenance a captured task carries
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from contextlib import nullcontext
 from dataclasses import replace
 
 import torch
+from torch._guards import detect_fake_mode
 from torch._subclasses.fake_tensor import FakeTensor
 
 from localmotion.errors import CaptureError
@@ -152,10 +154,27 @@ def tensor_bindings(
     return tuple(bindings)
 
 
+def gradient_scale_binding(
+    bindings: tuple[OptimizerTensorBinding, ...],
+) -> OptimizerTensorBinding:
+    name = "grad_scale"
+    names = {binding.name for binding in bindings}
+    while name in names:
+        name = "_" + name
+    mode = detect_fake_mode([binding.tensor for binding in bindings])
+    with mode if mode is not None else nullcontext():
+        control = torch.empty((), dtype=torch.float32, device="cpu")
+    return OptimizerTensorBinding(
+        name, OptimizerTensorRole.HYPERPARAMETER, control, False, False
+    )
+
+
 def step_bindings(
     bindings: tuple[OptimizerTensorBinding, ...],
     compute_copies: Mapping[str, torch.Tensor],
     gradient_dtype: torch.dtype | None = None,
+    *,
+    native_gradient_scale: bool = False,
 ) -> tuple[OptimizerTensorBinding, ...]:
     """The bindings of the update a step runs, from the optimizer's own.
 
@@ -212,6 +231,8 @@ def step_bindings(
                 parameter_name=name,
             )
         )
+    if native_gradient_scale:
+        result.append(gradient_scale_binding(tuple(result)))
     return tuple(result)
 
 

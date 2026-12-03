@@ -126,6 +126,10 @@ def test_bfloat16_model_fp32_gradients_and_optional_masters_reach_actual_capture
         assert all(b.tensor.dtype == torch.bfloat16 for b in copies)
         assert all(b.tensor.dtype == getattr(torch, gradient) for b in gradients)
         assert update.gradient_scale_control is not None
+        if master == "float32" and gradient == "float32":
+            graph = update.captured.update.graph_module.graph
+            calls = [node.target for node in graph.nodes if node.op == "call_function"]
+            assert calls == [torch.ops.mlops.fused_adamw_.default] * len(parameters)
         setup.optimizer.component.validate_capture(update.captured)
         raise Captured
 

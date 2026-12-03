@@ -228,14 +228,10 @@ def capture_update(
         parameter_stage_owners=stage_owners,
         gradient_dtype=gradient_dtype,
         compute_copies=compute_copies,
+        runtime_gradient_scale=runtime_gradient_scale,
     )
-    control = None
-    if runtime_gradient_scale:
-        from localmotion.pytorch.optimizer.scaling import with_gradient_scale
-
-        result, control = with_gradient_scale(
-            result, parameter_stage_owners=stage_owners
-        )
+    control = result.gradient_scale_control
+    if control is not None:
         initialization[control] = {"kind": "constant", "value": 1.0}
     built = BuiltOptimizer(
         result,

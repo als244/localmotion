@@ -138,6 +138,7 @@ def register(registry: Registry) -> None:
                     "adamw",
                     "adamw_out",
                     "adamw_",
+                    "fused_adamw_",
                     "master_adamw",
                     "master_adamw_out",
                     "master_adamw_",

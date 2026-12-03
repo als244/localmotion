@@ -12,7 +12,7 @@ from torch.fx import GraphModule
 
 from localmotion.errors import CaptureError
 from localmotion.pytorch.capture.artifacts import GraphArtifact
-from localmotion.pytorch.representations import detached_representation
+from localmotion.pytorch.representations import detached_representation, is_wrapper
 
 from .artifacts import (
     OptimizerCapture,
@@ -50,6 +50,7 @@ def capture_optimizer_update(
     timer: PhaseTimer,
     compute_copies: Mapping[str, torch.Tensor] | None = None,
     gradient_dtype: torch.dtype | None = None,
+    native_gradient_scale: bool = False,
 ) -> OptimizerCapture:
     """Capture the optimizer's update; reject updates that cannot be saved.
 
@@ -80,6 +81,7 @@ def capture_optimizer_update(
                     tensor_bindings(discovery.sandbox, discovery.name_by_sandbox_id),
                     copies,
                     gradient_dtype,
+                    native_gradient_scale=native_gradient_scale,
                 )
             ),
             parameter_stage_owners=parameter_stage_owners,
@@ -97,8 +99,13 @@ def capture_optimizer_update(
                         ),
                         copies,
                         gradient_dtype,
+                        native_gradient_scale=native_gradient_scale,
                     )
                 )
+                if native_gradient_scale:
+                    discovery.representative_values[bindings[-1].name] = torch.tensor(
+                        1.0, dtype=torch.float32, device="cpu"
+                    )
                 artifact = stored.restore(
                     bindings,
                     optimizer_input_provenance(
@@ -115,7 +122,7 @@ def capture_optimizer_update(
         fake_update_sandbox(discovery)
     with timer.measure("optimizer_trace"):
         artifact, bindings = _capture_optimizer_artifact(
-            discovery, copies, gradient_dtype
+            discovery, copies, gradient_dtype, native_gradient_scale
         )
     update_tasks = partition_optimizer_graph(
         artifact,
@@ -147,11 +154,20 @@ def _capture_optimizer_artifact(
     discovery: OptimizerDiscovery,
     copies: Mapping[str, torch.Tensor],
     gradient_dtype: torch.dtype | None,
+    native_gradient_scale: bool,
 ) -> tuple[GraphArtifact, tuple[OptimizerTensorBinding, ...]]:
     sandbox = discovery.sandbox
     names = discovery.name_by_sandbox_id
     own = tensor_bindings(sandbox, names)
-    bindings = step_bindings(own, copies, gradient_dtype)
+    bindings = step_bindings(
+        own, copies, gradient_dtype, native_gradient_scale=native_gradient_scale
+    )
+    scale = None
+    if native_gradient_scale:
+        scale = bindings[-1].tensor
+        discovery.representative_values[bindings[-1].name] = torch.tensor(
+            1.0, dtype=torch.float32, device="cpu"
+        )
     # What the update closes over: the optimizer's own tensors, each gradient
     # among them at its parameter's dtype, and the copies it writes. The
     # graph's inputs are found by those; the bindings then say what each
@@ -163,8 +179,9 @@ def _capture_optimizer_artifact(
         if binding.role is OptimizerTensorRole.PARAMETER
     }
     written = tuple(
-        (binding.tensor, masters[binding.name.removeprefix("compute.")])
+        (binding.tensor, masters[binding.parameter_name])
         for binding in bindings[len(own) :]
+        if binding.parameter_name is not None
     )
     closed = physical_bindings(closed)
     bindings = physical_bindings(bindings)
@@ -173,7 +190,7 @@ def _capture_optimizer_artifact(
     }
     grad_enabled = torch.is_grad_enabled()
     try:
-        graph_module = _export_optimizer_graph(sandbox, written)
+        graph_module = _export_optimizer_graph(sandbox, written, scale)
         restore_binding_values(closed, snapshots)
         graph_module = _lift_optimizer_tensors(graph_module, closed)
         graph_module = _cast_gradients(graph_module, closed, bindings)
@@ -199,16 +216,31 @@ def _capture_optimizer_artifact(
 def _export_optimizer_graph(
     optimizer: torch.optim.Optimizer,
     written: tuple[tuple[torch.Tensor, torch.Tensor], ...] = (),
+    gradient_scale: torch.Tensor | None = None,
 ) -> GraphModule:
     """The step as a graph; each ``(copy, master)`` in ``written`` is then
     written from its master, in the same graph."""
 
     raw_step = inspect.unwrap(type(optimizer).step).__get__(optimizer, type(optimizer))
 
+    native = getattr(type(optimizer).step, "supports_step_inputs", False) is True
+    compute_weights = {
+        master: copy
+        for copy, master in written
+        if native and not is_wrapper(copy) and copy.is_contiguous()
+    }
+    remaining = tuple(
+        (copy, master) for copy, master in written if master not in compute_weights
+    )
+
     @torch.no_grad()
     def update() -> Any:
-        result = raw_step()
-        for copy, master in written:
+        result = (
+            raw_step(gradient_scale=gradient_scale, compute_weights=compute_weights)
+            if compute_weights or gradient_scale is not None
+            else raw_step()
+        )
+        for copy, master in remaining:
             copy.copy_(master)
         return result
 

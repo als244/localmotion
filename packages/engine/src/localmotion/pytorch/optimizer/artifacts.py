@@ -87,6 +87,7 @@ class OptimizerCapture:
     initialized_state_dict: dict[str, Any] | None = field(
         default=None, repr=False, compare=False
     )
+    gradient_scale_control: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

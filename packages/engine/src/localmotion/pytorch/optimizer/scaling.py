@@ -1,18 +1,17 @@
 """Bind one final scale at each optimizer gradient consumer before compilation."""
 
 from collections.abc import Mapping
-from contextlib import nullcontext
 from dataclasses import replace
 
 import torch
-from torch._guards import detect_fake_mode
 
 from localmotion.errors import CaptureError
 from localmotion.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
 from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
 from localmotion.task.inputs import TaskInputRole
 
-from .artifacts import OptimizerCapture, OptimizerTensorBinding, OptimizerTensorRole
+from .artifacts import OptimizerCapture, OptimizerTensorRole
+from .bindings import gradient_scale_binding
 from .tasks import partition_optimizer_graph
 
 
@@ -68,29 +67,18 @@ def with_gradient_scale(
         )
     graph.lint()
     graph_module.recompile()
-    name = "grad_scale"
-    names = {binding.name for binding in captured.bindings}
-    while name in names:
-        name = "_" + name
+    binding = gradient_scale_binding(captured.bindings)
+    bindings = (*captured.bindings, binding)
     representative = torch.tensor(1.0, dtype=torch.float32, device="cpu")
-    mode = detect_fake_mode(captured.update.example_arguments)
-    with mode if mode is not None else nullcontext():
-        control = torch.empty((), dtype=torch.float32, device="cpu")
-    bindings = (
-        *captured.bindings,
-        OptimizerTensorBinding(
-            name, OptimizerTensorRole.HYPERPARAMETER, control, False, False
-        ),
-    )
     artifact = GraphArtifact.capture(
         kind="optimizer",
         graph_module=graph_module,
-        example_inputs=(*captured.update.example_arguments, control),
+        example_inputs=(*captured.update.example_arguments, binding.tensor),
         input_provenance=(
             *captured.update.input_provenance,
             TaskInputProvenance(
                 TaskInputRole.OPTIMIZER_HYPERPARAMETER,
-                name,
+                binding.name,
                 representative_value=representative,
             ),
         ),
@@ -99,7 +87,8 @@ def with_gradient_scale(
         captured,
         update=artifact,
         bindings=bindings,
+        gradient_scale_control=binding.name,
         update_tasks=partition_optimizer_graph(
             artifact, bindings, parameter_stage_owners=parameter_stage_owners
         ),
-    ), name
+    ), binding.name

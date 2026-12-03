@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import torch
 
@@ -108,6 +108,7 @@ def capture_optimizer(
     timer: PhaseTimer | None = None,
     compute_copies: Mapping[str, torch.Tensor] | None = None,
     gradient_dtype: torch.dtype | None = None,
+    runtime_gradient_scale: bool = False,
 ) -> OptimizerCapture:
     """Capture the optimizer's update without mutating the caller's state.
 
@@ -126,6 +127,9 @@ def capture_optimizer(
     stepped. Every gradient reaches the update as the step produces it: at
     ``gradient_dtype``, or at its weights' dtype when that is ``None``; the
     update casts one that is not at its parameter's dtype.
+    With ``runtime_gradient_scale``, each update reads a scalar FP32 host input.
+    An optimizer step declaring ``supports_step_inputs`` receives this control
+    and a mapping of master parameters to dense compute weights directly.
     """
 
     phases = timer if timer is not None else NoTimer()
@@ -140,7 +144,11 @@ def capture_optimizer(
             f"the optimizer's first step creates state ({created}) that planning "
             "did not create before it; import the optimizer's state before planning"
         )
-    return capture_optimizer_update(
+    native_scale = (
+        runtime_gradient_scale
+        and getattr(type(optimizer).step, "supports_step_inputs", False) is True
+    )
+    captured = capture_optimizer_update(
         discovery,
         optimizer,
         parameter_stage_owners=parameter_stage_owners,
@@ -148,7 +156,17 @@ def capture_optimizer(
         timer=phases,
         compute_copies=compute_copies,
         gradient_dtype=gradient_dtype,
+        native_gradient_scale=native_scale,
     )
+    if native_scale:
+        return replace(captured, gradient_scale_control=captured.bindings[-1].name)
+    if runtime_gradient_scale:
+        from .scaling import with_gradient_scale
+
+        captured, _ = with_gradient_scale(
+            captured, parameter_stage_owners=parameter_stage_owners
+        )
+    return captured
 
 
 def current_optimizer_bindings(
