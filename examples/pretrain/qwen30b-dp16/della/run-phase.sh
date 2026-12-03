@@ -25,3 +25,5 @@ srun --nodes=2 --ntasks=2 --ntasks-per-node=1 --cpus-per-task=96 \
     --gres=gpu:h100:8 --kill-on-bad-exit=1 bash "$example_dir/della/node.sh" &
 daemon_step_pid=$!
 python -u "$@"
+wait "$daemon_step_pid"
+daemon_step_pid=

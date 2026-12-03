@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import ssl
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -80,6 +81,15 @@ def job_client():
                 ):
                     print(inventory.summary(), flush=True)
                     yield client
+                    # Keep the controller available while both daemons leave.
+                    (shared / "stop").touch()
+                    deadline = monotonic() + 30
+                    while client.list_hardware().result().nodes:
+                        if monotonic() >= deadline:
+                            raise TimeoutError(
+                                "GPU daemons did not leave the controller"
+                            )
+                        sleep(0.25)
                     return
                 sleep(1)
             raise TimeoutError(
@@ -99,7 +109,7 @@ def serve_node():
             )
         sleep(1)
     access = json.loads(grant.read_text())
-    with TemporaryDirectory() as work:
+    with TemporaryDirectory() as work, ThreadPoolExecutor(max_workers=1) as runner:
         daemon = NodeDaemon(
             access["url"],
             node_id=node,
@@ -109,7 +119,13 @@ def serve_node():
             worker_address=socket.getfqdn(),
             ssl_context=ssl.create_default_context(cafile=shared / "ca.crt"),
         )
-        daemon.serve()
+        serving = runner.submit(daemon.serve)
+        while not serving.done():
+            if (shared / "stop").exists():
+                daemon.close()
+                break
+            sleep(0.25)
+        serving.result()
 
 
 if __name__ == "__main__":
