@@ -140,7 +140,7 @@ def configured(
         admissions.append(checksum)
         return family
 
-    bundle = SimpleNamespace(config=config)
+    bundle = SimpleNamespace(config=config, topology={"node0": tuple(range(ranks))})
     monkeypatch.setattr(module, "admit_saved_bundle", admit)
     monkeypatch.setattr(module.TrainingBundle, "load", lambda _: bundle)
     # These are CPU sentinel worker Plans, without real simulation/layout evidence.
