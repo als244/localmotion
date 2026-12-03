@@ -10,7 +10,7 @@ from localmotion_client import BatchConfig
 from localmotion_client.placement import InputPlacement
 from localmotion_client.protocol.inputs import InputSchema
 
-from .shapes import PackingSchedule, packed_paths
+from .shapes import BufferShape, PackingSchedule, packed_paths
 from .validation import ValidatedBatch
 
 
@@ -76,8 +76,10 @@ def pack_batch(
         if paths.keys() - values.keys():
             raise ValueError("physical buffer requires an absent validated input field")
     capacities = [buffer.resources(definitions) for buffer in buffers]
+    record_count = len(batch.fields)
+    if record_count > sum(buffer.max_datums for buffer in buffers):
+        raise PackingError(f"{schedule.name}: too few prepared record slots")
     costs = []
-    compatible = []
     for group in atomic:
         cost = [len(group)]
         for path in packed:
@@ -85,27 +87,69 @@ def pack_batch(
             assert axis is not None
             cost.append(sum(batch.fields[i][path].shape[axis] for i in group))
         costs.append(tuple(cost))
+    if costs and any(
+        sum(required) > sum(available)
+        for required, available in zip(
+            zip(*costs, strict=True), zip(*capacities, strict=True), strict=True
+        )
+    ):
+        raise PackingError(f"{schedule.name}: total input exceeds the prepared buffers")
+
+    def shapes_fit(group: Sequence[int], physical: BufferShape) -> bool:
+        for index in group:
+            for path, shape in physical.fields.items():
+                field = definitions[path]
+                offset = field.batching == "stack"
+                for axis, length in enumerate(batch.fields[index][path].shape):
+                    if axis != field.pack_axis and (
+                        length > shape[axis + offset]
+                        or (field.batching == "shared" and length != shape[axis])
+                    ):
+                        return False
+        return True
+
+    # With identical costs and identical buffers, best fit fills each buffer
+    # in order. Compute that same assignment directly for any input schema.
+    if (
+        costs
+        and not shared
+        and all(cost == costs[0] for cost in costs)
+        and all(buffer == buffers[0] for buffer in buffers)
+    ):
+        per_buffer = min(
+            cap // size
+            for cap, size in zip(capacities[0], costs[0], strict=True)
+            if size
+        )
+        if per_buffer * len(buffers) < len(atomic) or not shapes_fit(
+            range(record_count), buffers[0]
+        ):
+            raise PackingError(
+                f"{schedule.name}: groups do not fit the prepared buffers"
+            )
+        groups_by_buffer = tuple(
+            atomic[i * per_buffer : (i + 1) * per_buffer] for i in range(len(buffers))
+        )
+        return PackedAssignment(
+            batch,
+            schedule,
+            tuple(
+                tuple(i for group in slot for i in group) for slot in groups_by_buffer
+            ),
+            groups_by_buffer,
+            "best_fit",
+        )
+
+    compatible = []
+    for group in atomic:
         shared_ok = all(
             batch.fields[group[0]][path].equivalent(batch.fields[i][path])
             for path in shared
             for i in group[1:]
         )
-        fits = []
-        for buffer in buffers:
-            shape_ok = True
-            for index in group:
-                for path, physical in buffer.fields.items():
-                    field, actual = definitions[path], batch.fields[index][path].shape
-                    offset = field.batching == "stack"
-                    for axis, length in enumerate(actual):
-                        if axis == field.pack_axis:
-                            continue
-                        if length > physical[axis + offset] or (
-                            field.batching == "shared" and length != physical[axis]
-                        ):
-                            shape_ok = False
-            fits.append(shape_ok and shared_ok)
-        compatible.append(fits)
+        compatible.append(
+            [shared_ok and shapes_fit(group, buffer) for buffer in buffers]
+        )
 
     maxima = [max(values) for values in zip(*capacities, strict=True)]
     order = sorted(

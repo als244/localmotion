@@ -117,6 +117,7 @@ def validate_batch(
                 f"exceeds limit {batch.limits[capacity.name]}"
             )
     all_values, all_dimensions = [], []
+    checked_padding: set[Path] = set()
     for index, datum in enumerate(snapshot.datums):
         paths = set(definitions)
         provided = _flatten(datum.inputs, ("inputs",), paths, index)
@@ -188,12 +189,16 @@ def validate_batch(
                     )
                 if validity is not None:
                     assert isinstance(field.padding, (bool, int, float))
-                    padding = np.asarray(field.padding)
-                    validate_values(
-                        TensorPayload(padding.dtype.name, (), padding.tobytes()),
-                        replace(field, finite=True),
-                        f"{label} padding",
-                    )
+                    # Padding comes from the field declaration and is identical
+                    # for every record using this mask.
+                    if path not in checked_padding:
+                        padding = np.asarray(field.padding)
+                        validate_values(
+                            TensorPayload(padding.dtype.name, (), padding.tobytes()),
+                            replace(field, finite=True),
+                            f"{label} padding",
+                        )
+                        checked_padding.add(path)
                     values[path] = replace(
                         value, validity=validity, padding=field.padding
                     )

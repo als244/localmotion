@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
+import os
+import stat
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
@@ -73,9 +76,18 @@ class FileDelivery:
         self._started = self.ready = self.closed = False
 
     def receive(
-        self, open_source: Callable[[ArtifactRef], AbstractContextManager[BinaryIO]]
+        self,
+        open_source: Callable[[ArtifactRef], AbstractContextManager[BinaryIO]],
+        *,
+        sealed_input: Callable[[ArtifactRef], Path | None] | None = None,
     ) -> None:
-        """Copy once; any failure leaves an unready owner for explicit cleanup."""
+        """Deliver once. A sealed input frame can share its inode with its producer.
+
+        Only the controller's completed, private input spool supplies these paths.
+        Its writer computed the reference while encoding the frame. Workers
+        verify every frame before the group can execute. Other sources and
+        cross-filesystem deliveries use the checksummed stream copy.
+        """
         with self._mutex:
             if self.closed or self._started:
                 raise RuntimeError("artifact delivery is closed or already started")
@@ -84,6 +96,27 @@ class FileDelivery:
         try:
             for name, reference in self._references.items():
                 self._check_cancelled()
+                path = sealed_input(reference) if sealed_input is not None else None
+                if path is not None:
+                    info = path.lstat()
+                    if (
+                        not stat.S_ISREG(info.st_mode)
+                        or info.st_size != reference.size_bytes
+                    ):
+                        raise ProtocolError("sealed input differs from its reference")
+                    try:
+                        os.link(path, self._paths[name])
+                    except OSError as error:
+                        if error.errno not in (
+                            errno.EXDEV,
+                            errno.EPERM,
+                            errno.EACCES,
+                            errno.EOPNOTSUPP,
+                            errno.EMLINK,
+                        ):
+                            raise
+                    else:
+                        continue
                 with (
                     open_source(reference) as source,
                     self._paths[name].open("xb", buffering=0) as destination,

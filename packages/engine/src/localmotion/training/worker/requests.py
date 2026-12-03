@@ -333,7 +333,11 @@ class WorkerRequests:
                 assert self._checkpoints is not None
                 return self._checkpoints.open(ref)
 
-            delivery.receive(open_source)
+            def sealed_input(ref: ArtifactRef) -> Path | None:
+                frame = sources.get(ref.id)
+                return None if frame is None else frame.path
+
+            delivery.receive(open_source, sealed_input=sealed_input)
             result._grants.append(node.grants.lend(delivery, missing))
         for rank, command in commands.items():
             node, worker = self.nodes[rank], self.prepared[rank]

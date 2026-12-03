@@ -125,6 +125,23 @@ def test_128k_cap_rejects_three_64k_buffers_and_uses_only_requested_larger_shape
         assert sorted(packed.records[0]) == [0, 1, 2]
 
 
+def test_equal_cost_groups_fill_identical_buffers_in_order_without_splitting():
+    bound = limits(24, 3)
+    placement = InputPlacement.independent(2)
+    choice = schedule("uniform", 6, count=2, partitions=2)
+    groups = [(1, 0), (3, 2), (5, 4), (7, 6), (9, 8), (11, 10)]
+    with batch([1, 2] * 6, bound) as data:
+        assignment = pack_batch(data, schema(), bound, placement, choice, groups=groups)
+        assert assignment.strategy == "best_fit"
+        assert assignment.records == ((1, 0, 3, 2), (5, 4, 7, 6), (9, 8, 11, 10), ())
+        assert assignment.groups == (
+            tuple(groups[:2]),
+            tuple(groups[2:4]),
+            tuple(groups[4:]),
+            (),
+        )
+
+
 def test_bounded_repair_finds_two_bins_when_both_greedy_passes_overflow():
     bound, placement = limits(128, 64), InputPlacement.independent(1)
     choice = schedule("two_64", 64, 2)

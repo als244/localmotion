@@ -1,7 +1,9 @@
 """A node daemon's delivery admits storage before copying and owns it until consumed."""
 
+import errno
 import hashlib
 import io
+import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Event
@@ -54,6 +56,36 @@ def test_delivery_is_owned_bounded_and_kept_until_every_consumer_finishes(tmp_pa
     assert disk.used == memory.used == (0, 0)
     assert all(not path.exists() for path in paths) and not list(tmp_path.iterdir())
     assert requests and max(requests) <= COPY_BYTES
+
+
+@pytest.mark.parametrize("separate_filesystem", [False, True])
+def test_sealed_inputs_survive_spool_cleanup_and_copy_across_filesystems(
+    tmp_path, monkeypatch, separate_filesystem
+):
+    data = b"private completed input frame"
+    (reference,) = references([data])
+    source = tmp_path / "input"
+    source.write_bytes(data)
+    disk, memory = BufferBudget(len(data)), BufferBudget(1 << 20)
+    if separate_filesystem:
+
+        def cross_device(*args):
+            raise OSError(errno.EXDEV, "different filesystems")
+
+        monkeypatch.setattr(os, "link", cross_device)
+    with FileDelivery(
+        [reference], root=tmp_path, disk=disk, memory=memory
+    ) as delivered:
+        delivered.receive(
+            lambda ref: source.open("rb"), sealed_input=lambda ref: source
+        )
+        with delivered.use() as resolve:
+            retained = resolve(reference)
+            assert retained.samefile(source) is (not separate_filesystem)
+            source.unlink()
+            assert retained.read_bytes() == data
+            assert disk.used[0] == len(data)
+    assert disk.used == memory.used == (0, 0)
 
 
 @pytest.mark.parametrize("resource", ["disk", "memory"])
