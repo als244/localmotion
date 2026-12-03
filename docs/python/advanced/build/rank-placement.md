@@ -56,7 +56,21 @@ print(hardware.summary())
 ```
 
 The inventory lists the registered node IDs and each node's assigned GPUs.
-Build and CPU Plan can run on the head node in both cases.
+Pass `progress=True` to Profile or Execute to see the chosen node and GPU
+for each rank. After CPU planning, inspect the grouping saved for each plan.
+
+```python
+from localmotion import load_plans
+
+for name, plan in load_plans("plans.lm").items():
+    print(name, plan.settings["topology"])
+```
+
+For two node-local replicas, one entry contains ranks 0–7 and the other
+contains ranks 8–15. Labels such as `node0` identify hosts within the
+profile and are portable across allocations. Build and CPU Plan can run on
+the head node. Older plan catalogs expose the grouping through
+`plan.for_rank(0).communication_info.topology`.
 [Multi-node deployment](../deployment.md#multi-node-deployment-with-node-daemons)
 
 ## Pin individual ranks
