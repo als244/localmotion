@@ -61,7 +61,7 @@ def _dispatch_assignment(
             handler.send_header("Content-Type", "application/octet-stream")
             handler.send_header("Content-Length", str(len(chunk)))
             handler.send_header("X-LocalMotion-EOF", "1" if eof else "0")
-            handler.send_header("Connection", "close")
+            handler.send_header("Connection", handler.response_connection(200))
             handler.end_headers()
             if chunk:
                 handler.wfile.write(chunk)
@@ -92,7 +92,7 @@ def _dispatch_assignment(
         handler.send_header("Content-Type", "application/octet-stream")
         handler.send_header("Content-Length", str(grant.size_bytes))
         handler.send_header("X-LocalMotion-SHA256", grant.sha256)
-        handler.send_header("Connection", "close")
+        handler.send_header("Connection", handler.response_connection(200))
         handler.end_headers()
         with grant.open_stream() as stream:
             remaining = grant.size_bytes
@@ -119,7 +119,7 @@ def _dispatch_assignment(
         written = 0
         try:
             with tmp.open("wb") as out:
-                buf = bytearray(CHUNK_BYTES)
+                buf = bytearray(min(body.remaining, CHUNK_BYTES))
                 view = memoryview(buf)
                 while body.remaining > 0:
                     count = body.readinto(view[: min(CHUNK_BYTES, body.remaining)])

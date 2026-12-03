@@ -143,6 +143,18 @@ service host itself if it also contributes GPUs). Every machine in a multi-node
 run is driven uniformly through its `NodeDaemon`, while clients connect to the
 same `Server` endpoint using the same `ServiceClient` API.
 
+Each daemon opens an outbound HTTPS connection when it registers. Heartbeats
+and command receipts use independent connections so a waiting command cannot
+delay either. When a rank starts, its daemon opens a persistent receive channel
+for commands and a send channel for replies. Input files and results can use
+the corresponding channel between messages. Collective traffic flows directly
+between training ranks through the distributed backend.
+
+`ServerLimits(max_nodes=16, remote_worker_slots=128)` budgets the controller
+for 16 eight-GPU nodes. Each remote worker slot reserves two relay connections.
+By default the controller budgets eight slots per configured node. The client
+and node-management exchanges have additional capacity.
+
 ### 1. Start the coordinating service with node credentials and TLS
 
 ```python

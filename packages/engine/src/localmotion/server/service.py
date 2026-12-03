@@ -251,7 +251,7 @@ class Server:
         self._node = self.allocation._local_node(
             self.cache, controller_host_bytes=limits.controller_host_bytes
         )
-        connection_slots = limits.max_http_requests + 6 * limits.max_nodes
+        connection_slots = limits.node_connection_slots
         connection_bytes = (
             0
             if self.node_authentication is None

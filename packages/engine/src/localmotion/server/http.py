@@ -229,8 +229,8 @@ class HTTPService(ThreadingHTTPServer):
         self.nodes, self.node_authentication = nodes, node_authentication
         self.node_exchange = node_exchange
         self.connections = connections
-        # Each rank opens connections when a collective update stages and finishes.
-        # Accept that burst before applying the existing per-request admission.
+        # Multiple nodes can start their rank relays at once. Accept that burst
+        # before applying connection admission.
         self.request_queue_size = max(
             self.request_queue_size, (connections or memory).max_requests
         )
@@ -247,6 +247,8 @@ class HTTPService(ThreadingHTTPServer):
         if tls is None and address[0] not in ("localhost", "127.0.0.1", "::1"):
             raise ValueError("a reachable service listener requires TLS")
         self._owners: dict[socket.socket, BufferLease] = {}
+        self._idle: set[socket.socket] = set()
+        self._stopping = False
         self._mutex = Lock()
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
@@ -306,8 +308,30 @@ class HTTPService(ThreadingHTTPServer):
 
     def _release(self, request: socket.socket) -> None:
         with self._mutex:
+            self._idle.discard(request)
             lease = self._owners.pop(request)
         lease.close()
+
+    def wait_for_next_request(self, connection: socket.socket) -> bool:
+        with self._mutex:
+            if self._stopping:
+                return False
+            self._idle.add(connection)
+            return True
+
+    def received_request(self, connection: socket.socket) -> None:
+        with self._mutex:
+            self._idle.discard(connection)
+
+    def server_close(self) -> None:
+        # Let active transfers finish. Wake keep-alive handlers waiting for a
+        # future request before ThreadingHTTPServer joins their threads.
+        with self._mutex:
+            self._stopping = True
+            for connection in self._idle:
+                with suppress(OSError):
+                    connection.shutdown(socket.SHUT_RDWR)
+        super().server_close()
 
     def handle_error(self, request: object, client_address: object) -> None:
         # Request headers, tokens and client bodies must never enter default
@@ -319,6 +343,7 @@ class _Handler(BaseHTTPRequestHandler):
     server: HTTPService
     connection: socket.socket
     protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
     server_version = "LocalMotion"
     sys_version = ""
 
@@ -332,10 +357,36 @@ class _Handler(BaseHTTPRequestHandler):
         self.rfile.close()
         self.rfile = BufferedReader(_SocketReader(self))
 
+    def handle_one_request(self) -> None:
+        if not self.close_connection and not self.server.wait_for_next_request(
+            self.connection
+        ):
+            self.close_connection = True
+            return
+        self._response_started = False
+        self._node_body: _Body | None = None
+        self.progressed()
+        super().handle_one_request()
+
+    def response_connection(self, status: int) -> str:
+        self._response_started = True
+        if (
+            status == 200
+            and self._node_body is not None
+            and self._node_body.remaining == 0
+            and self.request_version == "HTTP/1.1"
+            and self.headers.get_all("Connection") == ["keep-alive"]
+        ):
+            self.close_connection = False
+            return "keep-alive"
+        self.close_connection = True
+        return "close"
+
     def log_message(self, format: str, *args: object) -> None:
         pass
 
     def parse_request(self) -> bool:
+        self.server.received_request(self.connection)
         original = self.rfile
         self.rfile = cast(BufferedReader, _Headers(original))
         try:
@@ -391,8 +442,9 @@ class _Handler(BaseHTTPRequestHandler):
                 parsed = urlsplit(self.path)
                 if parsed.query or parsed.fragment or len(self.path) > 512:
                     raise ProtocolError("invalid node route")
+                self._node_body = self._body()
                 node_routes.dispatch(
-                    self, tuple(parsed.path.split("/")[3:]), self._body()
+                    self, tuple(parsed.path.split("/")[3:]), self._node_body
                 )
                 return
             if self.server.connections is not None:
@@ -435,6 +487,7 @@ class _Handler(BaseHTTPRequestHandler):
         except (OSError, http.client.HTTPException):
             # A lost response never rolls back accepted work. The controller
             # owns uploads/execution and their durable failure classification.
+            self.close_connection = True
             return
         except Exception:
             self._reply(ServiceError("service_failed", "Service request failed."), 500)
@@ -577,7 +630,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", media)
         self.send_header("Content-Length", str(length))
-        self.send_header("Connection", "close")
+        self.send_header("Connection", self.response_connection(status))
         self.send_header("Cache-Control", "no-store")
         if etag is not None:
             self.send_header("ETag", '"' + etag + '"')
@@ -597,6 +650,7 @@ class _Handler(BaseHTTPRequestHandler):
     ) -> None:
         if self._response_started:
             # Never append an error record to a partially written binary body.
+            self.close_connection = True
             return
         encoded = (
             encode(value) if codec is None else codec.encode(value, max_bytes=max_bytes)

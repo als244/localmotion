@@ -4,7 +4,7 @@ import http.client
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from threading import Event, Thread, current_thread
-from time import sleep
+from time import monotonic, sleep
 
 import pytest
 
@@ -70,6 +70,70 @@ def test_node_credentials_have_no_client_privileges_and_client_cannot_join():
             transport.request("GET", "/v1/info")
         joined = NodeTransport(url, TOKEN).exchange("join", join_request())
         assert joined.scope.controller == "server"
+
+
+def test_node_reuses_membership_and_independent_rank_connections(tmp_path, monkeypatch):
+    with endpoint(lease_seconds=10) as (registry, server, url):
+        connections = []
+        connect = http.client.HTTPConnection.connect
+
+        def count(connection):
+            connect(connection)
+            connections.append(connection)
+
+        monkeypatch.setattr(http.client.HTTPConnection, "connect", count)
+        node = NodeTransport(url, TOKEN)
+        try:
+            join = join_request()
+            scope = node.exchange("join", join).scope
+            assert node.exchange("join", join).scope == scope
+            assert len(connections) == 1
+            registry.submit(
+                "worker", "a", "claim", {"devices": {"gpu": 1}, "host_bytes": 1}
+            )
+            exchange = server.node_exchange
+            exchange.open_assignment(
+                "worker",
+                "a",
+                upload_root=tmp_path,
+                max_upload_bytes=64,
+                max_upload_files=1,
+            )
+            relay = exchange.open_relay("worker", "a")
+            source = tmp_path / "scalar"
+            source.write_bytes(b"loss")
+            with node.worker_channel("a", "up"):
+                for sequence in (1, 2):
+                    node.upload_file(
+                        "a", scope, "result", source, relpath="outputs/loss"
+                    )
+                    node.stream_up("a", scope, b"done", sequence=sequence)
+                    assert relay.read_up(4) == b"done"
+                    relay.write_down(b"next")
+                    assert node.stream_down("a", scope, sequence=sequence) == (
+                        b"next",
+                        False,
+                    )
+                    assert len(connections) == 3
+        finally:
+            node.close()
+        assert all(connection.sock is None for connection in connections)
+
+
+def test_idle_connection_can_expire_between_operations():
+    with endpoint(lease_seconds=10) as (_, server, url):
+        server.request_timeout = 0.15
+        node = NodeTransport(url, TOKEN)
+        try:
+            request = join_request()
+            scope = node.exchange("join", request).scope
+            deadline = monotonic() + 2
+            while server.connections.used != (0, 0) and monotonic() < deadline:
+                sleep(0.01)
+            assert server.connections.used == (0, 0)
+            assert node.exchange("join", request).scope == scope
+        finally:
+            node.close()
 
 
 @pytest.mark.parametrize("direction", ["up", "down"])

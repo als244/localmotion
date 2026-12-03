@@ -13,10 +13,10 @@ import ssl
 import struct
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Event, RLock, Thread
+from threading import Event, Lock, RLock, Thread
 from typing import Any, BinaryIO
 from uuid import uuid4
 
@@ -255,6 +255,7 @@ class _ManagedWorker:
     capture: _WorkerCapture | None = None
     prefetch_group: str | None = None
     prefetch_bytes: int = 0
+    prefetch_lock: Lock = field(default_factory=Lock)
 
 
 class DaemonAssignments:
@@ -665,6 +666,7 @@ class DaemonAssignments:
         stop_event = Event()
         first_sequence = 1 if payload.get("sequenced_worker_stream") is True else None
 
+        @transport.worker_channel(assignment, "down")
         def run_downlink() -> None:
             buf = bytearray()
             sequence = first_sequence
@@ -728,6 +730,7 @@ class DaemonAssignments:
                 with suppress(Exception):
                     child.disconnect()
 
+        @transport.worker_channel(assignment, "up")
         def run_uplink() -> None:
             pending = bytearray()
             sequence = first_sequence
@@ -908,19 +911,25 @@ class DaemonAssignments:
                     "input prefetch exceeds the worker's prepared batch size"
                 )
             directory = worker.worker_root / "prefetch"
-            # Only this command thread produces lookahead files. The downlink
-            # atomically takes completed files by identity and verified digest.
-            for old in directory.iterdir():
-                old.unlink(missing_ok=True)
-            with TemporaryDirectory(dir=directory) as name:
-                staging = Path(name)
-                for item in files:
-                    _stage_worker_file(
-                        self._transport, assignment, command.scope, item, staging, None
-                    )
-                for item in files:
-                    key, digest = str(item["key"]), str(item["sha256"])
-                    (staging / key).replace(directory / f"{key}-{digest}")
+            # Concurrent uploads share one lookahead batch per rank. The
+            # downlink atomically takes completed files by key and digest.
+            with worker.prefetch_lock:
+                for old in directory.iterdir():
+                    old.unlink(missing_ok=True)
+                with TemporaryDirectory(dir=directory) as name:
+                    staging = Path(name)
+                    for item in files:
+                        _stage_worker_file(
+                            self._transport,
+                            assignment,
+                            command.scope,
+                            item,
+                            staging,
+                            None,
+                        )
+                    for item in files:
+                        key, digest = str(item["key"]), str(item["sha256"])
+                        (staging / key).replace(directory / f"{key}-{digest}")
         return {"prefetched": True}
 
     def handle(self, command: Command) -> Mapping[str, Value]:
@@ -1163,6 +1172,7 @@ class NodeDaemon:
         self._assignments: DaemonAssignments | None = None
         self._incarnation = uuid4().hex
         self._served = False
+        self._serving = False
         self.closed = False
 
     def _joined(self, joined: Joined) -> None:
@@ -1194,7 +1204,7 @@ class NodeDaemon:
         """Register this compute node and serve commands until closed."""
         if self._served or self.closed:
             raise RuntimeError("node daemon can only serve once")
-        self._served = True
+        self._served = self._serving = True
         self._locks = NodeOwnership()
         try:
             self._locks.acquire("node:" + self.node_id)
@@ -1257,6 +1267,7 @@ class NodeDaemon:
                 joined=self._joined,
             )
         finally:
+            self._serving = False
             self.close()
 
     def close(self) -> None:
@@ -1266,4 +1277,6 @@ class NodeDaemon:
             self._assignments.close()
         if self._locks is not None:
             self._locks.close()
+        if not self._serving:
+            self._membership.transport.close()
         self.closed = True

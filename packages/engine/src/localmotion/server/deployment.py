@@ -32,6 +32,10 @@ class ServerLimits:
     max_nodes : int, default 32
         Node daemons registered at once, when the server has
         ``node_authentication``.
+    remote_worker_slots : int, optional
+        Total remote ranks to budget for across live runs. Each rank uses a
+        pair of persistent relay connections. Defaults to eight ranks per
+        configured node. Membership and client requests have additional slots.
     job_host_bytes : int, default 512 MiB
         Host memory, in bytes, reserved for each owned run's creation and
         control, decoded Plans included. One more such envelope serves
@@ -111,8 +115,11 @@ class ServerLimits:
             max_preparation_files=1 << 16,
         )
     )
+    remote_worker_slots: int | None = None
 
     def __post_init__(self) -> None:
+        if self.remote_worker_slots is not None:
+            integer(self.remote_worker_slots, "remote worker slots", minimum=1)
         for name in (
             "controller_host_bytes",
             "max_training_runs",
@@ -136,6 +143,11 @@ class ServerLimits:
             raise ValueError("upload lifetime must be positive")
         if not isinstance(self.creation, LocalCreationLimits):
             raise TypeError("creation limits require LocalCreationLimits")
+
+    @property
+    def node_connection_slots(self) -> int:
+        workers = self.remote_worker_slots or 8 * self.max_nodes
+        return 2 * workers + 6 * self.max_nodes + self.max_http_requests
 
     @property
     def storage_bytes(self) -> int:

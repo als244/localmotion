@@ -2,7 +2,7 @@
 
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
-from threading import Event
+from threading import Event, Lock
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
@@ -74,7 +74,10 @@ def test_prefetch_is_bounded_and_never_replaces_a_live_worker_input(tmp_path):
         "size_bytes": len(contents),
     }
     worker = SimpleNamespace(
-        worker_root=tmp_path, prefetch_group="r", prefetch_bytes=len(contents)
+        worker_root=tmp_path,
+        prefetch_group="r",
+        prefetch_bytes=len(contents),
+        prefetch_lock=Lock(),
     )
     owners._workers["w"] = worker
     cached, live = tmp_path / "prefetch", tmp_path / "files"
