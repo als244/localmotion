@@ -57,13 +57,16 @@ print(hardware.summary())
 
 The inventory lists the registered node IDs and each node's assigned GPUs.
 Pass `progress=True` to Profile or Execute to see the chosen node and GPU
-for each rank. After CPU planning, inspect the grouping saved for each plan.
+for each rank. To execute both layouts, pass `save_alternatives=True` to
+`plan_training`. Inspect the saved names and use `plan_name` at execution
+to select a layout. [Inspect or execute a saved plan](../planning.md#inspect-or-execute-a-saved-plan)
 
 ```python
 from localmotion import load_plans
 
 for name, plan in load_plans("plans.lm").items():
-    print(name, plan.settings["topology"])
+    ranks_per_replica = plan.settings["parallelism"]["ranks_per_replica"]
+    print(name, ranks_per_replica, plan.settings["topology"])
 ```
 
 For two node-local replicas, one entry contains ranks 0–7 and the other
