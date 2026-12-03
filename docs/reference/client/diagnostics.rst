@@ -11,4 +11,4 @@ The chosen execution plans, their reports, and what a run measured.
 
 .. autoclass:: localmotion_client.traces.TraceHandle
 
-.. autoclass:: localmotion_client.captures.NsightCapture
+.. autoclass:: localmotion_client.captures.ProfilerCapture

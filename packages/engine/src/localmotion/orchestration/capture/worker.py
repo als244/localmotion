@@ -1,6 +1,6 @@
-"""One Nsight collector per global rank, launched before importing CUDA.
+"""One profiler per selected global rank, launched before importing CUDA.
 
-Use NsysCapture.rank_command inside torchrun (including multi-node torchrun).
+Use ProfilerSettings.rank_command inside torchrun (including multi-node torchrun).
 The collector inherits exactly one CUDA-visible GPU, so hardware metrics are
 also restricted to that GPU. No torch/distributed import or rendezvous happens
 here: the child training worker owns those operations.
@@ -18,11 +18,12 @@ from pathlib import Path
 from typing import Any
 
 from ..launch.rank_device import isolate_device
-from .nsys import NsysCapture, normalize_report_name
+from .nsight import REPORT_NAME, normalize_report_name
+from .settings import ProfilerSettings
 
 
 def collect(
-    command: Iterable[object], *, capture: NsysCapture, output_dir: str | Path
+    command: Iterable[object], *, capture: ProfilerSettings, output_dir: str | Path
 ) -> dict[str, Any]:
     """Run one worker and require a nonempty report before returning success."""
     environment = dict(os.environ)
@@ -33,8 +34,12 @@ def collect(
         raise ValueError("RANK must be within WORLD_SIZE")
     original_mask = environment.get("CUDA_VISIBLE_DEVICES")
     device = isolate_device(environment)
+    capture.validate_world(world_size)
+    if not capture.includes(rank):
+        subprocess.run(list(map(str, command)), env=environment, check=True)
+        return {"status": "unselected", "rank": rank}
     directory = Path(output_dir).expanduser().resolve() / f"rank-{rank:05d}"
-    report = directory / "trace.nsys-rep"
+    report = directory / REPORT_NAME
     collector = capture.command(command, output=report.with_suffix(""))
     directory.mkdir(parents=True, exist_ok=False)
     metadata: dict[str, Any] = dict(
@@ -69,12 +74,12 @@ def collect(
         metadata["returncode"] = result.returncode
         if result.returncode:
             raise RuntimeError(
-                f"rank {rank} Nsight/worker failed ({result.returncode}); "
+                f"rank {rank} collector/worker failed ({result.returncode}); "
                 f"see {directory / 'collector.log'}"
             )
         normalize_report_name(report)
         if not report.is_file() or not report.stat().st_size:
-            raise RuntimeError(f"Nsight exited without a nonempty report: {report}")
+            raise RuntimeError(f"Collector exited without a nonempty report: {report}")
         metadata.update(status="complete", report_bytes=report.stat().st_size)
     except BaseException as error:
         metadata.update(status="failed", error=repr(error))
@@ -85,36 +90,42 @@ def collect(
     return metadata
 
 
-def reports(output_dir: str | Path, *, ranks: int) -> list[dict[str, Any]]:
+def reports(
+    output_dir: str | Path, *, ranks: int, selected: Sequence[int] | None = None
+) -> list[dict[str, Any]]:
     """Validate completed collectors after the distributed launcher exits."""
     root = Path(output_dir)
     found = []
-    for rank in range(ranks):
+    settings = ProfilerSettings(ranks=None if selected is None else tuple(selected))
+    settings.validate_world(ranks)
+    for rank in settings.selected(range(ranks)):
         directory = root / f"rank-{rank:05d}"
         path = directory / "capture.json"
         if not path.is_file():
-            raise RuntimeError(f"missing Nsight rank {rank} capture manifest: {path}")
+            raise RuntimeError(f"missing profiler rank {rank} capture manifest: {path}")
         metadata = json.loads(path.read_text())
         if (
             metadata.get("status") != "complete"
             or metadata.get("rank") != rank
             or metadata.get("world_size") != ranks
         ):
-            raise RuntimeError(f"incomplete or mismatched Nsight capture: {path}")
-        report = directory / "trace.nsys-rep"
+            raise RuntimeError(f"incomplete or mismatched profiler capture: {path}")
+        report = directory / REPORT_NAME
         if (
             not report.is_file()
             or not report.stat().st_size
             or report.stat().st_size != metadata.get("report_bytes")
         ):
-            raise RuntimeError(f"missing or changed Nsight report: {report}")
+            raise RuntimeError(f"missing or changed profiler report: {report}")
         found.append(dict(metadata, report_path=str(report.relative_to(root))))
     return found
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", default="{}", help="NsysCapture fields as JSON")
+    parser.add_argument(
+        "--config", default="{}", help="ProfilerSettings fields as JSON"
+    )
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     options = parser.parse_args(argv)
@@ -125,7 +136,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error("a worker command is required after --")
     collect(
         command,
-        capture=NsysCapture(**json.loads(options.config)),
+        capture=ProfilerSettings(**json.loads(options.config)),
         output_dir=options.output_dir,
     )
 

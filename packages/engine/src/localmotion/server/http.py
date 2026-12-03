@@ -605,8 +605,8 @@ class _Handler(BaseHTTPRequestHandler):
         if parts[4:] == ("plans", "report"):
             run_routes.plan_report(self, identity, query, body)
             return
-        if parts[4:] == ("nsys",):
-            observations.nsys(self, identity, query, body)
+        if parts[4:] in (("profiler",), ("nsys",)):
+            observations.profiler(self, identity, query, body)
             return
         request_routes.dispatch(self, identity, parts[4:], query, body)
 

@@ -53,12 +53,14 @@ def main():
     with ServiceClient(
         **connection, token=options["token"], session_id="nsys-session", timeout=30
     ) as client:
-        saved = config.with_nsys({"start_step": 1, "steps": 1, "gpu_metrics": False})
+        saved = config.with_profiler(
+            {"start_step": 1, "num_steps": 1, "gpu_metrics": False}
+        )
         plans = client.plan_training(config=saved).result(180)
         for enabled in (False, True):
             execution = replace(
                 config.execution,
-                nsys={"start_step": 2, "steps": 2, "gpu_metrics": False}
+                profiler={"start_step": 2, "num_steps": 2, "gpu_metrics": False}
                 if enabled
                 else None,
             )
@@ -72,7 +74,7 @@ def main():
             )
             oracle, observed, labels, latencies = Oracle(options["initial"]), [], [], []
             if enabled:
-                assert training.nsys().result(30).record.status == "pending"
+                assert training.profiler_capture().result(30).record.status == "pending"
 
             def finish(
                 future,
@@ -166,7 +168,7 @@ def main():
             assert after.completed_updates == 4
             finish(training.forward(records(targets=False), outputs="predictions"))
             if enabled:
-                assert training.nsys().result(30).record.status == "pending"
+                assert training.profiler_capture().result(30).record.status == "pending"
             training.close().result(180)
             deadline = monotonic() + 120
             while True:
@@ -187,7 +189,7 @@ def main():
             if enabled:
                 deadline = monotonic() + 120
                 while True:
-                    capture = training.nsys().result(30)
+                    capture = training.profiler_capture().result(30)
                     if capture.record.status != "pending":
                         break
                     assert monotonic() < deadline
@@ -206,7 +208,9 @@ def main():
                     **connection, token=options["token"], session_id="nsys-session"
                 ) as reconnected:
                     assert (
-                        reconnected.get_nsys(training.run_id).result(30).record
+                        reconnected.get_profiler_capture(training.run_id)
+                        .result(30)
+                        .record
                         == capture.record
                     )
             receipts.append(receipt)

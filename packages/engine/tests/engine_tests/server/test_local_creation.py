@@ -361,7 +361,9 @@ def test_a_startup_wait_must_be_positive():
         lambda c: replace(
             c, model=replace(c.model, initialize=Weights.artifact("missing"))
         ),
-        lambda c: replace(c, execution=replace(c.execution, nsys={"steps": [1]})),
+        lambda c: replace(
+            c, execution=replace(c.execution, profiler={"num_steps": [1]})
+        ),
     ],
 )
 def test_unavailable_startup_choices_fail_before_any_phase(

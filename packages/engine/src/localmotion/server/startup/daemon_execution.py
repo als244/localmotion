@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from localmotion.artifacts.program import Program, is_finalized
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.host_arena import HostPartition
 from localmotion.orchestration.launch.log_files import LogFiles
 from localmotion.orchestration.launch.phases import PhaseInvocation, PhaseResult
@@ -484,20 +484,21 @@ class DaemonNodeExecution:
         return False
 
     def plan_host_limit(
-        self, creation: TrainingCreation, capture: NsysCapture | None
+        self, creation: TrainingCreation, capture: ProfilerSettings | None
     ) -> int | None:
         limits = self._factory.limits
-        counts: dict[str, int] = {}
+        ranks: dict[str, list[int]] = {}
         for worker in self._placement.workers:
-            counts[worker.node] = counts.get(worker.node, 0) + 1
+            ranks.setdefault(worker.node, []).append(worker.rank)
         headrooms: list[int] = []
-        for node_id, count in counts.items():
+        for node_id, local_ranks in ranks.items():
             hw = self._registry.node_hardware(node_id)
-            fixed = count * (
+            fixed = len(local_ranks) * (
                 limits.worker.fixed_bytes()
                 + creation.config.execution.max_staging_bytes
-                + (0 if capture is None else limits.nsys.host_bytes)
             )
+            if capture is not None:
+                fixed += len(capture.selected(local_ranks)) * limits.profiler.host_bytes
             headrooms.append(max(0, hw.host_capacity_bytes - fixed))
         return sum(headrooms) if headrooms else None
 
@@ -530,7 +531,7 @@ class DaemonNodeExecution:
         root: Path,
         transfers: BufferBudget,
         worker_host: HostPartition | None,
-        capture: NsysCapture | None,
+        capture: ProfilerSettings | None,
     ) -> tuple[WorkerNodeOwner, ...]:
         del creation, worker_host
         from .daemon_workers import DaemonWorkerNode
@@ -582,7 +583,7 @@ class DaemonNodeExecution:
                     disk=factory.disk,
                     memory=transfers,
                     log_limit_bytes=limits.log_bytes,
-                    capture_limits=None if capture is None else limits.nsys,
+                    capture_limits=None if capture is None else limits.profiler,
                 )
             )
         return tuple(nodes)

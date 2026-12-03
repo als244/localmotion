@@ -31,7 +31,7 @@ def serve(
     files: Path,
     outputs: Path,
     cache: Path,
-    nsys_progress: Path | None = None,
+    profiler_progress: Path | None = None,
 ) -> None:
     """CPU preflight the granted bundle before the existing all-worker barrier."""
     launch = read_message(stream)
@@ -45,8 +45,10 @@ def serve(
     # It has already rechecked this exact immutable artifact. Resolve local source
     # identities and bindings, without re-deriving IR or simulating every schedule.
     with phase("Bind installed sources and worker configuration"):
-        if launch.nsys != bundle.config.execution.nsys:
-            bundle = bundle.with_initialization(bundle.config.with_nsys(launch.nsys))
+        if launch.profiler != bundle.config.execution.profiler:
+            bundle = bundle.with_initialization(
+                bundle.config.with_profiler(launch.profiler)
+            )
         inventory = capture_inventory(
             prepare_layouts(resolve_plan_setup(registry, bundle.config))
         )
@@ -105,8 +107,8 @@ def serve(
             plans=prepared.bindings.prepared.plans[prepared.startup.scope.rank],
         ),
         capture_progress=None
-        if nsys_progress is None
-        else partial(write_progress, nsys_progress),
+        if profiler_progress is None
+        else partial(write_progress, profiler_progress),
     )
 
 
@@ -117,7 +119,7 @@ def main() -> None:
     parser.add_argument("--outputs", required=True, type=Path)
     parser.add_argument("--cache", required=True, type=Path)
     parser.add_argument("--checksum-cache", type=Path)
-    parser.add_argument("--nsys-progress", type=Path)
+    parser.add_argument("--profiler-progress", type=Path)
     args = parser.parse_args()
     if args.control_fd < 3:
         raise ValueError("worker control requires an inherited private descriptor")
@@ -134,7 +136,7 @@ def main() -> None:
                 files=args.files,
                 outputs=args.outputs,
                 cache=args.cache,
-                nsys_progress=args.nsys_progress,
+                profiler_progress=args.profiler_progress,
             )
 
 

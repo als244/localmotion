@@ -46,7 +46,9 @@ limits = replace(
         limits.creation,
         preparation_disk_bytes=256 << 20,
         log_bytes=256 << 10,
-        nsys=replace(limits.creation.nsys, disk_bytes=128 << 20, finish_seconds=120),
+        profiler=replace(
+            limits.creation.profiler, disk_bytes=128 << 20, finish_seconds=120
+        ),
     ),
 )
 with Server(
@@ -86,7 +88,7 @@ with Server(
     else:
         command = [
             sys.executable,
-            str(Path(__file__).with_name("_nsys_service_client.py")),
+            str(Path(__file__).with_name("_profiler_service_client.py")),
         ]
     client = subprocess.run(
         command, input=json.dumps(options), text=True, capture_output=True, timeout=600

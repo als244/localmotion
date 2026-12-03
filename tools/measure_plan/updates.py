@@ -17,7 +17,7 @@ def updates(
     schedules,
     metric_reducer,
     parameter_norms_every,
-    nsys,
+    profiler,
     rank,
 ):
     schedules = dict(schedules or {})
@@ -31,10 +31,10 @@ def updates(
     ):
         raise ValueError("schedules must map captured hyperparameters to callables")
     window = None
-    if nsys is not None:
-        from localmotion.orchestration.capture._nsys_runtime import UpdateCapture
+    if profiler is not None and profiler.includes(rank):
+        from localmotion.orchestration.capture.runtime import UpdateCapture
 
-        window = UpdateCapture(nsys)
+        window = UpdateCapture(profiler)
     iterator = iter(source)
     for step in range(1, steps + 1):
         try:

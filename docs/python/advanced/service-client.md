@@ -19,7 +19,7 @@ Operator setup and storage are in [Service deployment](deployment.md).
 - [Weight exports](#weight-exports)
 - [Restore and state conversion](#restore-and-state-conversion)
 - [Uploads](#uploads)
-- [Tracing and Nsight](#tracing-and-nsight)
+- [Runtime tracing and profiler captures](#runtime-tracing-and-profiler-captures)
 
 ## Connection and setup
 
@@ -570,7 +570,7 @@ generated Plan summary pages do not need to be copied. Selecting different targe
 Plans uses their saved configuration, or the explicit `config` supplied by the
 caller.
 
-## Tracing and Nsight
+## Runtime tracing and profiler captures
 
 Pass `runtime_trace=True` to a compute call to record that invocation. Its
 `result.traces` contains downloadable ZIP handles, one per participating worker.
@@ -605,13 +605,16 @@ Optional trace assembly or publication failures appear in
 repeated. Required execution or cleanup failures retain their ordinary failure
 semantics. Tracing is opt-in and its overhead belongs to that call.
 
-Configure Nsight at creation with
-`Execution(nsys={"start_step": 2, "steps": 2})`.
-This collects updates 2 and 3 in one continuous trace per rank. For split
+Configure an execution profiler at run creation with
+`Execution(profiler={"start_step": 2, "num_steps": 2})`.
+This collects updates 2 and 3 in one continuous trace per rank. Add `"ranks": [0]` to
+capture only global rank 0, or pass several global rank IDs. Omit `ranks`
+to capture all workers. Only selected workers launch a collector and reserve
+report space. On CUDA the collector is Nsight Systems. For split
 training, capture starts before the first contributing `forward_backward` and
 ends after the final selected `optim_step`. It includes all executor calls and
 any evaluation between those boundaries. An interrupted window ends capture for
-that run. Each rank records device metrics on its assigned GPU by default.
+that run. Each selected rank records device metrics on its assigned GPU by default.
 Counters require support and permission on that GPU. `gpu_metrics_frequency`
 selects the sampling rate, and `gpu_metrics=False` disables the counters.
 NVTX ranges identify updates, individual tasks, input staging, and time workers
@@ -619,14 +622,14 @@ spend waiting for the next command or for all ranks to be released.
 The activity-buffer flush interval defaults to 60 seconds. Short captures can
 keep activity records until collection ends, reducing pauses in kernel
 submission. Longer intervals can use more profiler memory. Pass
-`Execution(nsys={"start_step": 3, "steps": 1, "cuda_flush_interval_ms": 10000})`
+`Execution(profiler={"start_step": 3, "num_steps": 1, "cuda_flush_interval_ms": 10000})`
 at run creation for a 10-second interval. On supported workers, `0` flushes
 buffers as they fill.
 A new workload defaults to capture off. When replaying saved plans, omitting
-`execution` inherits their settings. An explicit `execution` with `nsys=None`
+`execution` inherits their settings. An explicit `execution` with `profiler=None`
 disables capture for that run. Keep the other execution settings from the plan.
 
-`capture = training.nsys(rank=0).result()` reads bounded per-rank metadata.
+`capture = training.profiler_capture(rank=0).result()` reads bounded per-rank metadata.
 `capture.record.status` is `pending`, `ready`, `failed` or `missing`; its `window`
 records selected/completed updates, history and first/last request IDs. Native
 reports finalize after worker exit, so a completed selected update can still have
@@ -640,11 +643,11 @@ report, identified by their status and error. Capture publication failure does
 not repeat completed training.
 
 After reconnecting with the same session, use
-`service.get_nsys(run_id, rank=0).result()`. Final manifests and reports survive
+`service.get_profiler_capture(run_id, rank=0).result()`. Final manifests and reports survive
 worker close and service restart. A terminal run with only a pending record is
 reported as missing finalization. These reads need no writer or live worker.
 The deployment installs Nsight and provides collector host, disk and finalization
-allowances through `ServerLimits.creation.nsys`; client settings contain no
+allowances through `ServerLimits.creation.profiler`; client settings contain no
 server paths or executable names. Captured timings include profiler overhead.
 
 The [regression walkthrough](training-workflow.md) uses NumPy batches to show

@@ -95,7 +95,7 @@ training = service.create_training_client(plans=plans).result()
 # Or replay the same Plans with Nsight capture enabled (no rebuild required):
 # training = service.create_training_client(
 #     plans=plans,
-#     execution=Execution(nsys={"start_step": 1, "steps": 2}),
+#     execution=Execution(profiler={"start_step": 1, "num_steps": 2}),
 # ).result()
 
 result = training.step(batch, optim={"lr": 0.0001}, runtime_trace=True).result()

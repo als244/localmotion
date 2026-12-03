@@ -1,11 +1,11 @@
-"""Execute plans.lm, trace update 51, then capture updates 52 and 53 in Nsight."""
+"""Run plans.lm, trace update 51, and capture updates 52 and 53."""
 
 import argparse
 from time import monotonic
 
 from corpus import batches
 from della.service import job_client
-from reports import save_json, save_nsight, save_runtime
+from reports import save_json, save_profiler_captures, save_runtime
 from settings import EXECUTION, PREPARATION
 
 from localmotion import load_plans
@@ -13,8 +13,8 @@ from localmotion_client import Execution
 
 REGULAR_STEPS = 50
 RUNTIME_STEP = REGULAR_STEPS + 1
-NSIGHT_START = RUNTIME_STEP + 1
-NSIGHT_STEPS = 2
+PROFILER_START = RUNTIME_STEP + 1
+PROFILER_STEPS = 2
 
 
 def main(layout):
@@ -34,7 +34,9 @@ def main(layout):
         raise FileExistsError("Choose a fresh output directory for a new training run")
     records = []
     with job_client() as client:
-        capture = Execution(nsys={"start_step": NSIGHT_START, "steps": NSIGHT_STEPS})
+        capture = Execution(
+            profiler={"start_step": PROFILER_START, "num_steps": PROFILER_STEPS}
+        )
         started = monotonic()
         training = client.create_training_client(
             plans=bundle, plan_name=plan_name, execution=capture, progress=True
@@ -44,7 +46,7 @@ def main(layout):
             config = training.get_config()
             save_json(directory / "training-config.json", config.to_dict())
             data = batches(config.batches[0])
-            total_steps = REGULAR_STEPS + 1 + NSIGHT_STEPS
+            total_steps = REGULAR_STEPS + 1 + PROFILER_STEPS
 
             def submit(step):
                 return training.step(
@@ -75,7 +77,7 @@ def main(layout):
         finally:
             training.close().result()
         save_runtime(traced_step, directory)
-        save_nsight(training, directory)
+        save_profiler_captures(training, directory)
 
 
 if __name__ == "__main__":

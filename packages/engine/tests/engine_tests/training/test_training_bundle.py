@@ -318,18 +318,18 @@ def test_saved_bundle_allows_nsys_override_and_reads_config_without_blobs(
     saved_family, tmp_path
 ):
     bundle, _ = saved_family
-    with_nsys = replace(
+    with_profiler = replace(
         bundle.config,
         execution=replace(
             bundle.config.execution,
-            nsys={"start_step": 1, "steps": 2, "gpu_metrics": False},
+            profiler={"start_step": 1, "num_steps": 2, "gpu_metrics": False},
         ),
     )
-    rebound = bundle.with_initialization(with_nsys)
-    assert rebound.config.execution.nsys == with_nsys.execution.nsys
+    rebound = bundle.with_initialization(with_profiler)
+    assert rebound.config.execution.profiler == with_profiler.execution.profiler
     archive = tmp_path / "plans.lm"
     rebound.save(archive)
-    assert read_saved_plan_config(archive) == with_nsys
+    assert read_saved_plan_config(archive) == with_profiler
 
 
 def test_config_and_bundle_readers_forward_the_saved_plan_metadata_limit(
@@ -547,7 +547,7 @@ def test_planner_validation_reused_only_for_matching_archive_and_installation(
         loaded.config,
         execution=replace(
             loaded.config.execution,
-            nsys={"start_step": 1, "steps": 2, "gpu_metrics": False},
+            profiler={"start_step": 1, "num_steps": 2, "gpu_metrics": False},
         ),
     )
     for config in (bundle.config, rebound):

@@ -12,7 +12,7 @@ import pytest
 
 from engine_tests.training.test_worker_startup import prepared_worker
 from localmotion.orchestration.capture.files import CollectorLimits
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
@@ -114,7 +114,12 @@ def test_stop_during_startup_copy_retains_storage_until_producer_settles(tmp_pat
 
 
 def configured(
-    tmp_path, *, disk_bytes=16 << 20, capture_limits=None, initialization_disk_bytes=0
+    tmp_path,
+    *,
+    disk_bytes=16 << 20,
+    capture_limits=None,
+    capture_ranks=None,
+    initialization_disk_bytes=0,
 ):
     original = prepared_worker()
     original = replace(
@@ -133,7 +138,10 @@ def configured(
             setup,
             config=replace(
                 setup.config,
-                execution=replace(setup.config.execution, nsys={"gpu_metrics": False}),
+                execution=replace(
+                    setup.config.execution,
+                    profiler={"gpu_metrics": False, "ranks": capture_ranks},
+                ),
             ),
         )
     workers = {
@@ -274,18 +282,20 @@ raise SystemExit(17 if fault == 'collector' else status)
 import os
 from pathlib import Path
 from localmotion.orchestration.capture.progress import write_progress
-from localmotion_client.protocol.captures import NsightWindow
+from localmotion_client.protocol.captures import ProfilerWindow
 path = Path(sys.argv[2])
 assert path.parent.resolve() == Path(os.environ['TMPDIR']).resolve().parent
 state = 'running' if fault == 'partial' else 'complete'
-write_progress(path, NsightWindow(2, 2, state, 1 if fault == 'partial' else 2,
+write_progress(path, ProfilerWindow(2, 2, state, 1 if fault == 'partial' else 2,
                                  'history', 'first', 'last'))
 """
     )
 
     def command(module, arguments):
         assert module == "localmotion.training.worker.bootstrap"
-        assert arguments[-2] == "--nsys-progress"
+        if "--profiler-progress" not in arguments:
+            return [sys.executable, "-c", child, str(arguments[1])]
+        assert arguments[-2] == "--profiler-progress"
         return [
             sys.executable,
             "-c",
@@ -298,11 +308,12 @@ write_progress(path, NsightWindow(2, 2, state, 1 if fault == 'partial' else 2,
         return [sys.executable, "-c", collector, str(output) + ".nsys-rep", *worker]
 
     monkeypatch.setattr(launch_module, "worker_command", command)
-    monkeypatch.setattr(NsysCapture, "command", capture)
+    monkeypatch.setattr(ProfilerSettings, "command", capture)
 
 
+@pytest.mark.parametrize("capture_ranks", [None, [1], []])
 def test_collectors_reserve_before_spawn_and_finalize_after_worker_exit(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, capture_ranks
 ):
     collector_workers(monkeypatch)
     limits = CollectorLimits(
@@ -312,17 +323,20 @@ def test_collectors_reserve_before_spawn_and_finalize_after_worker_exit(
         finish_seconds=2,
         executable="/bin/true",
     )
-    node, admission, arena, disk = configured(tmp_path, capture_limits=limits)
+    node, admission, arena, disk = configured(
+        tmp_path, capture_limits=limits, capture_ranks=capture_ranks
+    )
+    selected = {0, 1} if capture_ranks is None else set(capture_ranks)
     base = sum(
         WorkerHost(1 << 20, 1 << 20).peak_bytes(worker.startup)
         for worker in node.prepared.values()
     )
-    assert node._request.host_bytes == base + 2 * limits.host_bytes
+    assert node._request.host_bytes == base + len(selected) * limits.host_bytes
     original_launch = node_module.launch_worker
 
     def launch(*args, **kwargs):
-        assert set(node.captures) == {0, 1}
-        assert disk.used[0] >= 4 * limits.disk_bytes
+        assert set(node.captures) == selected
+        assert disk.used[0] >= 2 * len(selected) * limits.disk_bytes
         return original_launch(*args, **kwargs)
 
     monkeypatch.setattr(node_module, "launch_worker", launch)

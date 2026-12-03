@@ -71,7 +71,7 @@ for module in ('launch.processes', 'launch.rank_device', 'launch.workers',
                'launch.log_files',
                'monitoring.lifecycle',
                'candidates', 'communication',
-               'capture.nsys', 'capture.nsys_worker',
+               'capture.settings', 'capture.worker',
                'capture.files', 'capture.progress'):
     importlib.import_module('localmotion.orchestration.' + module)
 for module in ('phases.launcher', 'phases.plan', 'planning.parallel', 'phases.job'):

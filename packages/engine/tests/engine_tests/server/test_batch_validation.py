@@ -54,7 +54,7 @@ def validator(prepared, change=lambda row: row, *, run_config=None):
 @pytest.mark.parametrize("changed_seed", [False, True])
 def test_saved_validation_metadata_allows_only_capture_to_differ(changed_seed):
     prepared = family()
-    config = prepared.inventory.layouts.setup.config.with_nsys({"steps": 2})
+    config = prepared.inventory.layouts.setup.config.with_profiler({"steps": 2})
     if changed_seed:
         config = replace(
             config, execution=replace(config.execution, seed=config.execution.seed + 1)

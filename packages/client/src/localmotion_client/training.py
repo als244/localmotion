@@ -12,7 +12,7 @@ from ._async import CallFuture
 from ._records import Value, number
 from .batch_validation import BatchValidation, BatchValidator
 from .buffers import BufferBudget
-from .captures import NsightCapture
+from .captures import ProfilerCapture
 from .checkpoints import CheckpointHandle
 from .datum import Datum
 from .metrics import MetricQueries
@@ -283,10 +283,10 @@ class TrainingClient:
         """
         return self.metrics._log(values, request_id=request_id, metric_id=metric_id)
 
-    def nsys(self, *, rank: int = 0) -> CallFuture[NsightCapture]:
-        """Read one worker's Nsight Systems capture, for a run created with one.
+    def profiler_capture(self, *, rank: int = 0) -> CallFuture[ProfilerCapture]:
+        """Read one worker's profiler capture, for a run created with one.
 
-        The capture is configured with ``Execution(nsys=...)``. Its report is
+        The capture is configured with ``Execution(profiler=...)``. Its report is
         finalized after the worker exits, so it can stay pending until `close`
         has finished.
 
@@ -297,7 +297,7 @@ class TrainingClient:
 
         Returns
         -------
-        CallFuture of NsightCapture
+        CallFuture of ProfilerCapture
             The capture's status and, when present, its report.
 
         Raises
@@ -305,7 +305,7 @@ class TrainingClient:
         ValueError
             If ``rank`` is negative or not below 65536.
         """
-        return self._service.get_nsys(self.run_id, rank=rank)
+        return self._service.get_profiler_capture(self.run_id, rank=rank)
 
     def report(
         self,

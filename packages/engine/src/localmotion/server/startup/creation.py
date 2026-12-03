@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from localmotion.checkpoint.file_digest import checksum_cache
 from localmotion.diagnostics.progress import event, phase
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.admission import (
     NodeLease,
     ResourceRequest,
@@ -204,7 +204,7 @@ class LocalCreation:
             creation = load_creation(self._artifacts, self.info)
             execution = creation.config.execution
             capture = (
-                NsysCapture.from_settings(execution.nsys)
+                ProfilerSettings.from_settings(execution.profiler)
                 if creation.kind == "training"
                 else None
             )
@@ -220,6 +220,8 @@ class LocalCreation:
                 self._artifacts, self.identity.session_id, creation, setup
             )
             ranks = setup.context.parallelism.world_size
+            if capture is not None:
+                capture.validate_world(ranks)
             self._scratch = factory.disk.reserve(
                 limits.preparation_disk_bytes, timeout=0
             )
@@ -240,11 +242,15 @@ class LocalCreation:
                 wait=creation.wait_for_resources,
                 topology=saved[0].topology if saved is not None else None,
             )
-            if capture is not None and self._execution.local_worker_host_arena:
+            if (
+                capture is not None
+                and capture.ranks != ()
+                and self._execution.local_worker_host_arena
+            ):
                 # Resolve the installed executable before phases or device admission
                 # when workers run on this service host. Daemon-backed runs verify
                 # the collector on each compute node.
-                replace(capture, executable=limits.nsys.executable).command(
+                replace(capture, executable=limits.profiler.executable).command(
                     (), output="unused"
                 )
             placement = self._execution.placement
@@ -284,9 +290,12 @@ class LocalCreation:
                         family.memory,
                         self._execution.plan_host_limit(creation, capture),
                     )
-            if saved_config.with_nsys(bundle.config.execution.nsys) != bundle.config:
+            if (
+                saved_config.with_profiler(bundle.config.execution.profiler)
+                != bundle.config
+            ):
                 # Changed initialization must travel with the executable archive.
-                # The worker launch carries the run's Nsight settings separately.
+                # The worker launch carries the run's profiler settings separately.
                 path = root / BUNDLE_NAME
                 path.unlink()
                 bundle.save(path, max_bytes=limits.preparation_disk_bytes - 8192)
@@ -335,31 +344,12 @@ class LocalCreation:
             self._startup_log.finish()
             self._starting.release()
 
-    def _plan_host_limit(
-        self, creation: TrainingCreation, ranks: int, capture: NsysCapture | None
-    ) -> int:
-        """The host memory a run's Plans may decide on this node.
-
-        That is the node's capacity less the service, the run's arena, and each
-        worker's fixed allowances: what is left for the workers' spill pools
-        and trace budgets, and their staging, which only worker start knows and
-        checks.
-        """
-        factory, limits = self._factory, self._factory.limits
-        fixed = reserved_host_bytes(
-            limits,
-            factory.base_host_bytes,
-            creation.config.execution.max_staging_bytes,
-            ranks,
-        ) + (0 if capture is None else ranks * limits.nsys.host_bytes)
-        return max(0, factory.node.capacity.host_bytes - fixed)
-
     def _prepare(
         self,
         creation: TrainingCreation,
         devices: tuple[str, ...],
         root: Path,
-        capture: NsysCapture | None,
+        capture: ProfilerSettings | None,
     ) -> tuple[TrainingBundle, ArtifactRef] | None:
         """Run the existing phases and retire their owners before worker startup.
 
@@ -646,7 +636,7 @@ class LocalCreation:
         weights: list[ArtifactRef],
         devices: tuple[str, ...],
         root: Path,
-        capture: NsysCapture | None,
+        capture: ProfilerSettings | None,
     ) -> None:
         """Admit storage and start the one live run using the resolved Plans."""
         factory, limits = self._factory, self._factory.limits
@@ -671,7 +661,7 @@ class LocalCreation:
             limits.worker.peak_bytes(worker.startup) for worker in workers.values()
         )
         if capture is not None:
-            worker_bytes += ranks * limits.nsys.host_bytes
+            worker_bytes += len(capture.selected(workers)) * limits.profiler.host_bytes
         if self._execution.local_worker_host_arena:
             self._admit_host(
                 arena_bytes + worker_bytes, 5, wait=creation.wait_for_resources

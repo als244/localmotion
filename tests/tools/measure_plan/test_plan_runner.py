@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from localmotion.orchestration.monitoring.lifecycle import Lifecycle
-from tools.measure_plan import NsysCapture, run
+from tools.measure_plan import ProfilerSettings, run
 from tools.measure_plan.api import _traced_inputs, summarize, validate
 from tools.measure_plan.report import report
 
@@ -25,8 +25,8 @@ class Block(importlib.abc.MetaPathFinder):
                                     'localmotion.execution'))):
             raise AssertionError('CPU launcher imported ' + fullname)
 sys.meta_path.insert(0, Block())
-from tools.measure_plan import Context, NsysCapture, run
-assert NsysCapture().steps == 2
+from tools.measure_plan import Context, ProfilerSettings, run
+assert ProfilerSettings().num_steps == 2
 assert callable(run)
 """
     result = subprocess.run(
@@ -96,8 +96,8 @@ def test_final_trace_is_excluded_from_steady_times_and_inputs_are_not_mutated():
 def test_nsight_and_runtime_trace_exclusions_can_overlap():
     ranks = [dict(rank=0, steps=[dict(step=i, seconds=i) for i in range(1, 8)])]
     for capture, steady in (
-        (NsysCapture(start_step=5), [2, 3, 4]),
-        (NsysCapture(start_step=6), [2, 3, 4, 5]),
+        (ProfilerSettings(start_step=5), [2, 3, 4]),
+        (ProfilerSettings(start_step=6), [2, 3, 4, 5]),
     ):
         result = summarize(
             ranks,
@@ -106,14 +106,14 @@ def test_nsight_and_runtime_trace_exclusions_can_overlap():
             units_per_step=None,
             unit_label="items",
             trace_final_step=True,
-            nsys=capture,
+            profiler=capture,
         )
         assert result["steady_steps"] == steady
-        assert result["nsys_steps"] == list(capture.step_numbers)
+        assert result["profiler_steps"] == list(capture.step_numbers)
     with pytest.raises(ValueError, match="within the requested"):
-        validate(3, 1, None, True, NsysCapture(start_step=3))
+        validate(3, 1, None, True, ProfilerSettings(start_step=3))
     with pytest.raises(ValueError, match="untraced measured"):
-        validate(4, 1, None, True, NsysCapture())
+        validate(4, 1, None, True, ProfilerSettings())
 
 
 @pytest.mark.parametrize("fail", [False, True])
@@ -293,8 +293,10 @@ def test_real_two_rank_gloo_coordination_and_logical_rank_permutation(tmp_path):
 
 @pytest.mark.cuda
 @pytest.mark.slow
-@pytest.mark.parametrize("nsys", [None, NsysCapture(start_step=3)])
-def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, nsys):
+@pytest.mark.parametrize("profiler", [None, ProfilerSettings(start_step=3)])
+def test_real_saved_plan_benchmark_matches_eager_without_preparation(
+    tmp_path, profiler
+):
     import copy
     import shutil
     import sqlite3
@@ -313,13 +315,13 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
 
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
-    if nsys is not None and shutil.which(nsys.executable) is None:
+    if profiler is not None and shutil.which(profiler.executable) is None:
         pytest.skip("requires Nsight Systems and device-metric permission")
-    steps = 5 if nsys is not None else 3
+    steps = 5 if profiler is not None else 3
     # Two tiny updates otherwise finish in ~5 ms, before the hardware metrics
     # sampler produces a batch. Use more real microbatches, without padding the
     # production capture interval with sleeps or extra optimizer updates.
-    microbatches = 128 if nsys is not None else 2
+    microbatches = 128 if profiler is not None else 2
     torch.manual_seed(91)
     model = Network(tied=True)
     initial = copy.deepcopy(model.state_dict())
@@ -388,13 +390,13 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
                 dict(
                     steps=steps,
                     units_per_step=4 * microbatches,
-                    nsys=None if nsys is None else asdict(nsys),
+                    profiler=None if profiler is None else asdict(profiler),
                 )
             ),
         ],
     )
-    if nsys is not None:
-        command = nsys.rank_command(command, output_dir=output / "profiling")
+    if profiler is not None:
+        command = profiler.rank_command(command, output_dir=output / "profiling")
     child = subprocess.run(command, capture_output=True, text=True, timeout=300)
     assert child.returncode == 0, child.stdout + child.stderr
     result = json.loads((output / "result.json").read_text())
@@ -438,8 +440,8 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
     timing = report(output)
     assert not timing["unfinished"]
     assert timing["monitors"][0]["status"] == "stopped"
-    if nsys is not None:
-        from localmotion.orchestration.capture.nsys_worker import reports
+    if profiler is not None:
+        from localmotion.orchestration.capture.worker import reports
 
         captures = reports(output / "profiling", ranks=1)
         assert len(captures) == 1
@@ -447,7 +449,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(tmp_path, n
         database = capture.with_suffix(".sqlite")
         exported = subprocess.run(
             [
-                nsys.executable,
+                profiler.executable,
                 "export",
                 "--type=sqlite",
                 f"--output={database}",

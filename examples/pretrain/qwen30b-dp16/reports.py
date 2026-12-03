@@ -26,16 +26,16 @@ def save_runtime(result, directory):
         trace.download_report(directory / name).result()
 
 
-def save_nsight(training, directory):
+def save_profiler_captures(training, directory):
     output = directory / "nsys"
     output.mkdir(parents=True, exist_ok=True)
     deadline = monotonic() + 300
     issues = []
     for rank in range(RANKS):
-        capture = training.nsys(rank=rank).result()
+        capture = training.profiler_capture(rank=rank).result()
         while capture.record.status == "pending" and monotonic() < deadline:
             sleep(1)
-            capture = training.nsys(rank=rank).result()
+            capture = training.profiler_capture(rank=rank).result()
         save_json(output / f"rank-{rank}.json", capture.record.to_dict())
         if capture.record.status != "ready" or capture.report is None:
             issues.append(
@@ -44,4 +44,4 @@ def save_nsight(training, directory):
         else:
             capture.report.download(output / f"rank-{rank}.nsys-rep").result()
     if issues:
-        raise RuntimeError("Nsight collection failed for " + ", ".join(issues))
+        raise RuntimeError("Profiler collection failed for " + ", ".join(issues))

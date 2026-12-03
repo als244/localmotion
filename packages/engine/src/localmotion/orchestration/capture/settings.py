@@ -1,29 +1,17 @@
-"""CPU-only Nsight launch settings for execution workers."""
+"""CPU-only execution profiler settings and rank selection."""
 
 import json
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from shutil import which
 from typing import Self, cast
 
-
-def normalize_report_name(report: Path) -> None:
-    """Give a single captured range its stable public filename after Nsight exits."""
-    reports = list(report.parent.glob(f"{report.stem}*.nsys-rep"))
-    if not reports or reports == [report]:
-        return
-    # Nsight 2025.6 and later number the files produced in repeat mode,
-    # including the first and only range. One report must cover our whole window.
-    numbered = report.with_suffix(".1.nsys-rep")
-    if reports != [numbered] or not numbered.is_file() or numbered.is_symlink():
-        raise ValueError("expected a single Nsight report for the capture window")
-    numbered.rename(report)
+from .nsight import DEFAULT_EXECUTABLE, collector_command
 
 
 @dataclass(frozen=True)
-class NsysCapture:
+class ProfilerSettings:
     """Collect a contiguous interval of one-based, complete training updates.
 
     ``rank_command`` runs inside the distributed launcher, before CUDA imports,
@@ -35,19 +23,28 @@ class NsysCapture:
     """
 
     start_step: int = 2
-    steps: int = 2
+    num_steps: int = 2
     gpu_metrics: bool = True
     gpu_metrics_frequency: int = 1000
-    executable: str = "nsys"
+    executable: str = DEFAULT_EXECUTABLE
     output_dir: str | Path | None = None
     # Buffer CUDA activity across short update windows. On CUDA 11+, the
     # collector's flush-on-fill mode can stall the worker inside a launch.
     cuda_flush_interval_ms: int = 60_000
+    ranks: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
-        for name in ("start_step", "steps"):
+        for name in ("start_step", "num_steps"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(f"{name} must be a positive integer")
+        if self.ranks is not None:
+            if not isinstance(self.ranks, (list, tuple)) or any(
+                type(rank) is not int or not 0 <= rank < 65536 for rank in self.ranks
+            ):
+                raise ValueError("profiler ranks must be a list of global rank IDs")
+            if len(set(self.ranks)) != len(self.ranks):
+                raise ValueError("profiler ranks must be distinct")
+            object.__setattr__(self, "ranks", tuple(sorted(self.ranks)))
         if type(self.gpu_metrics) is not bool:
             raise TypeError("gpu_metrics must be a bool")
         if (
@@ -61,7 +58,7 @@ class NsysCapture:
         ):
             raise ValueError("gpu_metrics_frequency must be 10-200000 Hz")
         if not isinstance(self.executable, str) or not self.executable:
-            raise ValueError("executable must be a nonempty Nsight executable name")
+            raise ValueError("executable must be a nonempty collector executable name")
         if self.output_dir is not None:
             if not isinstance(self.output_dir, (str, Path)) or not str(self.output_dir):
                 raise ValueError("output_dir must be a nonempty path or None")
@@ -74,17 +71,17 @@ class NsysCapture:
             return None
         if set(settings) - {
             "start_step",
-            "steps",
+            "num_steps",
+            "ranks",
             "gpu_metrics",
             "gpu_metrics_frequency",
             "cuda_flush_interval_ms",
         }:
-            raise ValueError(
-                "service Nsight settings cannot select paths or executables"
-            )
+            raise ValueError("unknown profiler setting or deployment-only option")
         return cls(
             start_step=cast(int, settings.get("start_step", 2)),
-            steps=cast(int, settings.get("steps", 2)),
+            ranks=cast(tuple[int, ...] | None, settings.get("ranks")),
+            num_steps=cast(int, settings.get("num_steps", 2)),
             gpu_metrics=cast(bool, settings.get("gpu_metrics", True)),
             gpu_metrics_frequency=cast(
                 int, settings.get("gpu_metrics_frequency", 1000)
@@ -94,9 +91,19 @@ class NsysCapture:
             ),
         )
 
+    def validate_world(self, world_size: int) -> None:
+        if self.ranks and self.ranks[-1] >= world_size:
+            raise ValueError(f"profiler ranks must be below world size {world_size}")
+
+    def includes(self, rank: int) -> bool:
+        return self.ranks is None or rank in self.ranks
+
+    def selected(self, ranks: Iterable[int]) -> tuple[int, ...]:
+        return tuple(rank for rank in ranks if self.includes(rank))
+
     @property
     def step_numbers(self) -> range:
-        return range(self.start_step, self.start_step + self.steps)
+        return range(self.start_step, self.start_step + self.num_steps)
 
     def command(
         self, worker_command: Iterable[object], *, output: str | Path
@@ -106,40 +113,15 @@ class NsysCapture:
         Prefer ``rank_command`` to mask devices and check the resulting report.
         Do not wrap torchrun itself: each rank needs its own collector.
         """
-        executable = which(self.executable)
-        if executable is None:
-            raise FileNotFoundError(f"Nsight Systems executable: {self.executable}")
-        command = [
-            executable,
-            "profile",
-            "--trace=cuda,nvtx,osrt",
-            f"--cuda-flush-interval={self.cuda_flush_interval_ms}",
-            "--sample=none",
-            "--cpuctxsw=none",
-            "--osrt-threshold=10000",
-            "--capture-range=cudaProfilerApi",
-            # Keep the session open after our single start/stop pair. `stop`
-            # imports the report while the worker still holds its pinned pool;
-            # `repeat` ends collection but finalizes after the worker exits.
-            # Do not use repeat:1: reaching its limit finalizes immediately.
-            "--capture-range-end=repeat",
-            "--wait=all",
-            "--force-overwrite=false",
-            f"--output={Path(output)}",
-        ]
-        if self.gpu_metrics:
-            command += [
-                "--gpu-metrics-devices=cuda-visible",
-                f"--gpu-metrics-frequency={self.gpu_metrics_frequency}",
-            ]
-        return command + list(map(str, worker_command))
+        return collector_command(self, worker_command, output)
 
     def rank_command(
         self, worker_command: Sequence[object], *, output_dir: str | Path | None = None
     ) -> list[str]:
         """Wrap one worker command, suitable for torchrun's ``--no-python``.
 
-        Each rank writes ``output_dir/rank-NNNNN/{trace.nsys-rep,capture.json}``.
+        Each selected rank writes its manifest and native report to
+        ``output_dir/rank-NNNNN/``.
         The directory may be shared across nodes or collected from each node
         afterward. Global rank names do not collide between nodes. Capture
         boundaries still belong to the worker's update-capture configuration.
@@ -147,14 +129,14 @@ class NsysCapture:
         directory = self.output_dir if output_dir is None else output_dir
         if directory is None:
             raise ValueError(
-                "rank_command needs output_dir or NsysCapture(output_dir=...)"
+                "rank_command needs output_dir or ProfilerSettings(output_dir=...)"
             )
         return [
             sys.executable,
             *(["-S"] if sys.flags.no_site else []),
             "-u",
             "-m",
-            "localmotion.orchestration.capture.nsys_worker",
+            "localmotion.orchestration.capture.worker",
             "--config",
             json.dumps(asdict(self)),
             "--output-dir",

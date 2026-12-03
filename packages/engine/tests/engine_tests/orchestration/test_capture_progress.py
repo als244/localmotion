@@ -2,18 +2,18 @@
 
 import pytest
 
-from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.capture.progress import read_progress, write_progress
-from localmotion_client.protocol.captures import WINDOW_BYTES, NsightWindow
+from localmotion.orchestration.capture.settings import ProfilerSettings
+from localmotion_client.protocol.captures import WINDOW_BYTES, ProfilerWindow
 from localmotion_client.protocol.codec import ProtocolError
 
 
 def test_progress_replacement_is_bounded_and_rejects_changed_nonregular_input(tmp_path):
     path = tmp_path / "window.json"
-    pending = NsightWindow(2, 2)
+    pending = ProfilerWindow(2, 2)
     write_progress(path, pending)
     assert read_progress(path) == pending and path.stat().st_size < WINDOW_BYTES
-    complete = NsightWindow(2, 2, "complete", 2, "history", "first", "last")
+    complete = ProfilerWindow(2, 2, "complete", 2, "history", "first", "last")
     write_progress(path, complete)
     assert read_progress(path) == complete and tuple(tmp_path.iterdir()) == (path,)
     link = tmp_path / "link"
@@ -26,18 +26,18 @@ def test_progress_replacement_is_bounded_and_rejects_changed_nonregular_input(tm
 
 
 def test_service_capture_settings_preserve_defaults_and_reject_remote_paths():
-    assert NsysCapture.from_settings(None) is None
-    assert NsysCapture.from_settings({}) == NsysCapture()
-    assert NsysCapture.from_settings({"steps": 3, "gpu_metrics": False}) == NsysCapture(
-        steps=3, gpu_metrics=False
-    )
+    assert ProfilerSettings.from_settings(None) is None
+    assert ProfilerSettings.from_settings({}) == ProfilerSettings()
+    assert ProfilerSettings.from_settings(
+        {"num_steps": 3, "gpu_metrics": False}
+    ) == ProfilerSettings(num_steps=3, gpu_metrics=False)
     for settings in (
         {"executable": "arbitrary-command"},
         {"output_dir": "/unowned/path"},
         {"start_step": 0},
-        {"steps": [1]},
+        {"num_steps": [1]},
         {"gpu_metrics": 1},
         {"gpu_metrics_frequency": 200001},
     ):
         with pytest.raises((TypeError, ValueError)):
-            NsysCapture.from_settings(settings)
+            ProfilerSettings.from_settings(settings)

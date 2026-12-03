@@ -14,7 +14,7 @@ from types import MappingProxyType
 from typing import BinaryIO, Self
 
 from localmotion.orchestration.capture.files import CaptureFiles, CollectorLimits
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.admission import NodeAdmission, NodeLease
 from localmotion.orchestration.launch.file_grants import (
     FileGrant,
@@ -92,7 +92,7 @@ class WorkerNode:
                 weights,
                 worker.restore,
                 worker.initial_weights,
-                nsys=worker.bindings.setup.config.execution.nsys,
+                profiler=worker.bindings.setup.config.execution.profiler,
             )
             for rank, worker in sorted(prepared.items())
         }
@@ -105,20 +105,23 @@ class WorkerNode:
             }
         )
         captures = [
-            NsysCapture.from_settings(worker.bindings.setup.config.execution.nsys)
+            ProfilerSettings.from_settings(
+                worker.bindings.setup.config.execution.profiler
+            )
             for worker in prepared.values()
         ]
         self._capture_settings = captures[0]
         if any(settings != self._capture_settings for settings in captures):
-            raise ValueError("node workers disagree on Nsight settings")
+            raise ValueError("node workers disagree on profiler settings")
         if (self._capture_settings is None) != (capture_limits is None):
-            raise ValueError("Nsight workers require explicit collector allowances")
+            raise ValueError("profiled workers require explicit collector allowances")
         self._capture_limits = capture_limits
-        if capture_limits is not None:
+        if capture_limits is not None and self._capture_settings is not None:
             self._request = replace(
                 self._request,
                 host_bytes=self._request.host_bytes
-                + len(prepared) * capture_limits.host_bytes,
+                + len(self._capture_settings.selected(prepared))
+                * capture_limits.host_bytes,
             )
         self._admission = admission
         self._host_memory = host_memory
@@ -249,7 +252,10 @@ class WorkerNode:
                     memory=self._memory,
                     limit_bytes=self._log_limit,
                 )
-                if self._capture_settings is not None:
+                if (
+                    self._capture_settings is not None
+                    and self._capture_settings.includes(rank)
+                ):
                     assert self._capture_limits is not None
                     scope = self.prepared[rank].startup.scope
                     key = "\0".join((scope.run_id, scope.worker_incarnation, str(rank)))
@@ -257,7 +263,8 @@ class WorkerNode:
                         self._lease,
                         self._capture_settings,
                         self._capture_limits,
-                        artifact_id="nsys." + hashlib.sha256(key.encode()).hexdigest(),
+                        artifact_id="profiler."
+                        + hashlib.sha256(key.encode()).hexdigest(),
                         root=root,
                         disk=self._disk,
                         memory=self._memory,

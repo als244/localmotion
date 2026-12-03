@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from ._async import CallFuture
 from .artifacts import ArtifactHandle
-from .protocol.captures import NsightManifest, rank_name
+from .protocol.captures import ProfilerManifest, rank_name
 from .protocol.requests import identifier
 
 if TYPE_CHECKING:
@@ -15,20 +15,20 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class NsightCapture:
-    """One worker's Nsight Systems capture: its status and report.
+class ProfilerCapture:
+    """One worker's profiler capture: its status and report.
 
-    `TrainingClient.nsys` and `ServiceClient.get_nsys` return it. Its report
-    stays pending until the worker exits.
+    Read it with `TrainingClient.profiler_capture` or
+    `ServiceClient.get_profiler_capture`. The report finalizes after worker exit.
 
     Attributes
     ----------
-    record : NsightManifest
+    record : ProfilerManifest
         The capture's record: its ``status``, the ``window`` of updates it
         covers and its ``report``.
     """
 
-    record: NsightManifest
+    record: ProfilerManifest
     _service: ServiceClient = field(repr=False, compare=False)
 
     @property
@@ -44,21 +44,21 @@ class NsightCapture:
         )
 
 
-def get_nsys(
+def get_profiler_capture(
     service: ServiceClient, run_id: str, *, rank: int
-) -> CallFuture[NsightCapture]:
+) -> CallFuture[ProfilerCapture]:
     identifier(run_id, "capture run ID")
     rank_name(rank)
-    route = f"/v1/runs/{service.session_id}/{run_id}/nsys?rank={rank}"
+    route = f"/v1/runs/{service.session_id}/{run_id}/profiler?rank={rank}"
 
-    def retrieve() -> NsightCapture:
-        value = service._request("GET", route, NsightManifest)
+    def retrieve() -> ProfilerCapture:
+        value = service._request("GET", route, ProfilerManifest)
         if (value.session_id, value.run_id, value.rank) != (
             service.session_id,
             run_id,
             rank,
         ):
             raise ValueError("capture reply belongs to another run or rank")
-        return NsightCapture(value, service)
+        return ProfilerCapture(value, service)
 
     return service._work.submit(retrieve)

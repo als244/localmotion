@@ -20,8 +20,8 @@ choose a training or measurement protocol, or interpret workload configuration.
 | `monitoring/lifecycle` | Append-only host phase journals, including context entry/cleanup and failures |
 | `candidates` | Record a local candidate's device exhaustion after releasing its traceback; other failures propagate |
 | `communication` | Union exact collective requests across compatible caller-selected Programs; measurement remains in the public phase APIs |
-| `capture/nsys` | CPU-only Nsight command configuration and runtime capture boundaries |
-| `capture/nsys_worker` | Pre-CUDA per-rank GPU masking, collector launch and report validation; global rank paths support external multi-node launchers |
+| `capture/settings` | CPU-only Nsight command configuration and runtime capture boundaries |
+| `capture/worker` | Pre-CUDA per-rank GPU masking, collector launch and report validation; global rank paths support external multi-node launchers |
 
 These modules import no model, benchmark or qualification implementation.
 Imports are CPU-only; `launch/workers` imports PyTorch when a distributed group is
@@ -32,7 +32,7 @@ parallelism, preserving collective sizes, dtypes, ordered ranks and aliasing.
 Service preparation measures this union once per phase invocation; each
 candidate still receives its own task/communication overlap measurement. This
 does not reuse calibration across machines or separate phase invocations.
-`capture/_nsys_runtime.UpdateCapture` controls cudaProfilerApi boundaries and rank barriers.
+`capture/runtime.UpdateCapture` controls cudaProfilerApi boundaries and rank barriers.
 Executor supplies task annotations; capture contains no model-specific logic.
 The collector keeps its session open after the single capture range so Nsight
 converts the report after worker exit, when training pools have been released.

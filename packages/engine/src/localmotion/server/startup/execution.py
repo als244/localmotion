@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO, Protocol
 
 from localmotion.orchestration.capture.files import CaptureHandle
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.file_grants import LocalSource
 from localmotion.orchestration.launch.host_arena import HostPartition
 from localmotion.orchestration.launch.log_files import LogFiles
@@ -109,7 +109,7 @@ class NodeExecution(Protocol):
         ...
 
     def plan_host_limit(
-        self, creation: TrainingCreation, capture: NsysCapture | None
+        self, creation: TrainingCreation, capture: ProfilerSettings | None
     ) -> int | None: ...
 
     def open_phases(
@@ -131,7 +131,7 @@ class NodeExecution(Protocol):
         root: Path,
         transfers: BufferBudget,
         worker_host: HostPartition | None,
-        capture: NsysCapture | None,
+        capture: ProfilerSettings | None,
     ) -> tuple[WorkerNodeOwner, ...]: ...
 
 
@@ -157,7 +157,7 @@ class DirectNodeExecution:
         return True
 
     def plan_host_limit(
-        self, creation: TrainingCreation, capture: NsysCapture | None
+        self, creation: TrainingCreation, capture: ProfilerSettings | None
     ) -> int | None:
         from .creation import reserved_host_bytes
 
@@ -168,7 +168,11 @@ class DirectNodeExecution:
             factory.base_host_bytes,
             creation.config.execution.max_staging_bytes,
             ranks,
-        ) + (0 if capture is None else ranks * limits.nsys.host_bytes)
+        ) + (
+            0
+            if capture is None
+            else len(capture.selected(range(ranks))) * limits.profiler.host_bytes
+        )
         return max(0, factory.node.capacity.host_bytes - fixed)
 
     def open_phases(
@@ -203,7 +207,7 @@ class DirectNodeExecution:
         root: Path,
         transfers: BufferBudget,
         worker_host: HostPartition | None,
-        capture: NsysCapture | None,
+        capture: ProfilerSettings | None,
     ) -> tuple[WorkerNodeOwner, ...]:
         factory, limits = self._factory, self._factory.limits
         node = WorkerNode(
@@ -224,6 +228,6 @@ class DirectNodeExecution:
             },
             log_limit_bytes=limits.log_bytes,
             host_memory=worker_host,
-            capture_limits=None if capture is None else limits.nsys,
+            capture_limits=None if capture is None else limits.profiler,
         )
         return (node,)

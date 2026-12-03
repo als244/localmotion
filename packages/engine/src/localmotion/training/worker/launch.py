@@ -84,7 +84,9 @@ def launch_worker(
         raise ValueError("multiple workers require an explicit node daemon rendezvous")
 
     def command(descriptor: int) -> list[str]:
-        extra = () if capture is None else ("--nsys-progress", capture.progress_path)
+        extra = (
+            () if capture is None else ("--profiler-progress", capture.progress_path)
+        )
         checksums = (
             () if checksum_cache is None else ("--checksum-cache", checksum_cache)
         )

@@ -19,7 +19,7 @@ from .trace_files import TraceFiles
 
 if TYPE_CHECKING:
     from localmotion.execution.executor import Executor
-    from localmotion.orchestration.capture._nsys_runtime import UpdateCapture
+    from localmotion.orchestration.capture.runtime import UpdateCapture
 
     from .randomness import WorkerRandomness
 
@@ -58,7 +58,7 @@ class WorkerExecution:
 
     def prepare(self, call: BoundWorkerCall) -> BoundWorkerCall:
         if self._capture is not None and call.command.history_id is None:
-            raise ValueError("Nsight calls require their coordinator history")
+            raise ValueError("Profiled calls require their coordinator history")
         if call.command.request.runtime_trace:
             if self._traces is None or self._diagnostics is None:
                 raise ValueError("worker has no admitted trace publication")

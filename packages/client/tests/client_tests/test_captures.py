@@ -5,24 +5,24 @@ from dataclasses import replace
 import pytest
 
 from localmotion_client.protocol.captures import (
-    NSIGHT_MEDIA_TYPE,
-    NsightManifest,
-    NsightWindow,
+    PROFILER_MEDIA_TYPE,
+    ProfilerManifest,
+    ProfilerWindow,
 )
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.requests import ArtifactRef
 
 
 def test_nsight_manifest_requires_complete_window_history_and_report_bytes():
-    window = NsightWindow(2, 2, "complete", 2, "history", "backward-1", "step-3")
-    manifest = NsightManifest(
+    window = ProfilerWindow(2, 2, "complete", 2, "history", "backward-1", "step-3")
+    manifest = ProfilerManifest(
         "session",
         "run",
         0,
         ArtifactRef("plans", "a" * 64, 12),
         window,
         "ready",
-        ArtifactRef("report", "b" * 64, 42, NSIGHT_MEDIA_TYPE),
+        ArtifactRef("report", "b" * 64, 42, PROFILER_MEDIA_TYPE),
     )
     assert decode(encode(manifest)) == manifest
     for options in (
@@ -55,12 +55,12 @@ def test_nsight_manifest_requires_complete_window_history_and_report_bytes():
 
 
 def test_pending_and_missing_reports_do_not_fabricate_update_evidence():
-    pending = NsightManifest(
+    pending = ProfilerManifest(
         "session",
         "run",
         0,
         ArtifactRef("plans", "a" * 64, 12),
-        NsightWindow(2, 2),
+        ProfilerWindow(2, 2),
     )
     assert decode(encode(pending)) == pending
     missing = replace(
@@ -77,3 +77,17 @@ def test_pending_and_missing_reports_do_not_fabricate_update_evidence():
     ):
         with pytest.raises(ValueError):
             replace(missing.window, **options)
+
+
+def test_old_plan_and_capture_keys_read_with_current_python_names():
+    from localmotion_client import Execution
+
+    saved = {"nsys": {"start_step": 52, "steps": 2}}
+    execution = Execution.from_dict(saved)
+    assert execution == Execution(profiler={"start_step": 52, "num_steps": 2})
+    assert "nsys" not in execution.to_dict()
+    assert saved["nsys"]["steps"] == 2
+    assert ProfilerWindow.from_dict({"start_step": 52, "steps": 2}) == ProfilerWindow(
+        52, 2
+    )
+    assert ProfilerWindow(52, 2).to_dict()["num_steps"] == 2

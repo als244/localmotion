@@ -7,13 +7,18 @@ from typing import Literal
 import torch
 import torch.distributed as dist
 
-from localmotion_client.protocol.captures import NsightWindow
+from localmotion_client.protocol.captures import ProfilerWindow
 
-from .nsys import NsysCapture
+from .settings import ProfilerSettings
 
 
-def capture_boundary(action: Callable[[], object]) -> None:
-    distributed = dist.is_initialized()
+def capture_boundary(
+    action: Callable[[], object], ranks: tuple[int, ...] | None
+) -> None:
+    # Unselected workers execute ordinary training and never enter these barriers.
+    distributed = dist.is_initialized() and (
+        ranks is None or len(ranks) == dist.get_world_size()
+    )
     if distributed:
         dist.barrier()
     action()
@@ -32,9 +37,9 @@ class UpdateCapture:
 
     def __init__(
         self,
-        settings: NsysCapture,
+        settings: ProfilerSettings,
         *,
-        publish: Callable[[NsightWindow], None] | None = None,
+        publish: Callable[[ProfilerWindow], None] | None = None,
     ) -> None:
         self.settings = settings
         self.state: Literal[
@@ -51,10 +56,10 @@ class UpdateCapture:
         self._changed()
 
     @property
-    def progress(self) -> NsightWindow:
-        return NsightWindow(
+    def progress(self) -> ProfilerWindow:
+        return ProfilerWindow(
             self.settings.start_step,
-            self.settings.steps,
+            self.settings.num_steps,
             self.state,
             self.completed_updates,
             self.history_id,
@@ -95,7 +100,7 @@ class UpdateCapture:
             if self._active:
                 self.interrupt("Update counter moved before the capture window.")
             return False
-        if number > self.settings.start_step + self.settings.steps - 1:
+        if number > self.settings.start_step + self.settings.num_steps - 1:
             self.interrupt("The selected update window was not completed.")
             return False
         if not self._active:
@@ -104,7 +109,7 @@ class UpdateCapture:
             if number != self.settings.start_step:
                 self.interrupt("The first selected update was not captured.")
                 return False
-            capture_boundary(torch.cuda.profiler.start)
+            capture_boundary(torch.cuda.profiler.start, self.settings.ranks)
             self._active = True
             self.state = "running"
             self.history_id, self.first_request = history_id, request_id
@@ -122,8 +127,8 @@ class UpdateCapture:
             return
         self.completed_updates += 1
         self.last_request = request_id
-        if self.completed_updates == self.settings.steps:
-            capture_boundary(torch.cuda.profiler.stop)
+        if self.completed_updates == self.settings.num_steps:
+            capture_boundary(torch.cuda.profiler.stop, self.settings.ranks)
             self._active = False
             self.state = "complete"
         self._changed()
@@ -133,7 +138,7 @@ class UpdateCapture:
         if self.state in ("complete", "incomplete", "missing"):
             return
         if self._active:
-            capture_boundary(torch.cuda.profiler.stop)
+            capture_boundary(torch.cuda.profiler.stop, self.settings.ranks)
             self._active = False
         self.state = "incomplete" if self.first_request is not None else "missing"
         self.error = message[:1024]

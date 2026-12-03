@@ -166,14 +166,14 @@ class WorkerLaunch(Record):
     weights: Sequence[ArtifactRef] = ()
     restore: RankRestore | None = None
     initial_weights: RankWeights | None = None
-    nsys: Mapping[str, Value] | None = None
+    profiler: Mapping[str, Value] | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(
             self, "startup", record(WorkerStartup, self.startup, "startup")
         )
-        if self.nsys is not None:
-            object.__setattr__(self, "nsys", mapping(self.nsys, "nsys"))
+        if self.profiler is not None:
+            object.__setattr__(self, "profiler", mapping(self.profiler, "profiler"))
         packages = names(self.packages, "installed component packages")
         if len(packages) > 64 or any(len(name) > 128 for name in packages):
             raise ValueError("worker component packages exceed their bound")

@@ -32,10 +32,6 @@ class ServerLimits:
     max_nodes : int, default 32
         Node daemons registered at once, when the server has
         ``node_authentication``.
-    remote_worker_slots : int, optional
-        Total remote ranks to budget for across live runs. Each rank uses a
-        pair of persistent relay connections. Defaults to eight ranks per
-        configured node. Membership and client requests have additional slots.
     job_host_bytes : int, default 512 MiB
         Host memory, in bytes, reserved for each owned run's creation and
         control, decoded Plans included. One more such envelope serves
@@ -72,6 +68,10 @@ class ServerLimits:
         worker host allowance of 2 GiB for the process and 512 MiB for its
         artifacts, 64 MiB each of transfer, publication and log space, and
         65,536 preparation files.
+    remote_worker_slots : int, optional
+        Total remote ranks to budget for across live runs. Each rank uses a
+        pair of persistent relay connections. Defaults to eight ranks per
+        configured node. Membership and client requests have additional slots.
 
     Raises
     ------

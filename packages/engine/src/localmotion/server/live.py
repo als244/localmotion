@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from threading import Lock, RLock
 
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.server.startup.checkpoint import CheckpointResolver
 from localmotion.server.startup.execution import WorkerNodeOwner
 from localmotion.server.startup.logs import publish_logs, publish_metadata
@@ -21,14 +21,14 @@ from localmotion.training.worker.group import WorkerGroup
 from localmotion.training.worker.launch import WorkerProcess, start_processes
 from localmotion.training.worker.requests import WorkerRequests, WorkerResults
 from localmotion_client.buffers import BufferBudget
-from localmotion_client.protocol.captures import NsightManifest, NsightWindow
+from localmotion_client.protocol.captures import ProfilerManifest, ProfilerWindow
 from localmotion_client.protocol.codec import encode
 from localmotion_client.protocol.requests import ArtifactRef, identifier
 from localmotion_client.protocol.service import ServiceError
 
 from .artifacts import ArtifactStore
 from .checkpoints import RunCheckpoints
-from .nsight import finalize_manifest, publish_manifest, read_manifest
+from .profiler import finalize_manifest, publish_manifest, read_manifest
 from .records.requests import RequestRecords, RunIdentity
 from .results import ResultPublisher
 from .storage import ServiceStorage
@@ -123,7 +123,7 @@ class LiveRun:
         ):
             raise ValueError("workers disagree on initialized frozen base")
         execution = family.inventory.layouts.setup.config.execution
-        self._nsys = NsysCapture.from_settings(execution.nsys)
+        self._profiler = ProfilerSettings.from_settings(execution.profiler)
         if (
             uploads.max_bytes < execution.max_staging_bytes
             or uploads.max_requests < execution.max_pending_requests
@@ -201,9 +201,9 @@ class LiveRun:
                 )
             if info.stage != "initializing":
                 self.storage.catalog.progress(self.identity, "initializing")
-            if self._nsys is not None:
+            if self._profiler is not None:
                 for node in self._nodes:
-                    for rank in node.prepared:
+                    for rank in self._profiler.selected(node.prepared):
                         with self._publication.reserve(64 << 10, timeout=0):
                             publish_manifest(
                                 self._artifacts, self._capture_record(rank)
@@ -373,23 +373,23 @@ class LiveRun:
             },
         )
 
-    def _capture_record(self, rank: int) -> NsightManifest:
-        assert self._nsys is not None
-        return NsightManifest(
+    def _capture_record(self, rank: int) -> ProfilerManifest:
+        assert self._profiler is not None
+        return ProfilerManifest(
             self.identity.session_id,
             self.identity.run_id,
             rank,
             self.plans,
-            NsightWindow(self._nsys.start_step, self._nsys.steps),
+            ProfilerWindow(self._profiler.start_step, self._profiler.num_steps),
         )
 
     def _publish_captures(self) -> None:
-        if self._nsys is None or self._artifacts is None:
+        if self._profiler is None or self._artifacts is None:
             return
         for node in self._nodes:
             if node.closed:
                 continue
-            for rank in node.prepared:
+            for rank in self._profiler.selected(node.prepared):
                 with self._publication.reserve(64 << 10, timeout=0):
                     current = read_manifest(self._artifacts, self.identity, rank)
                     if current is not None and current.status != "pending":

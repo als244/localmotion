@@ -1,4 +1,4 @@
-"""Retain Nsight collector files until process exit and verified artifact transfer."""
+"""Retain profiler files until process exit and verified artifact transfer."""
 
 from __future__ import annotations
 
@@ -27,22 +27,23 @@ from localmotion.orchestration.launch.supervision import OwnedProcess
 from localmotion_client._records import integer, number, text
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.captures import (
-    NSIGHT_MEDIA_TYPE,
+    PROFILER_MEDIA_TYPE,
     WINDOW_BYTES,
-    NsightWindow,
+    ProfilerWindow,
 )
 from localmotion_client.protocol.requests import ArtifactRef
 
-from .nsys import NsysCapture, normalize_report_name
+from .nsight import DEFAULT_EXECUTABLE, REPORT_NAME, normalize_report_name
 from .progress import read_progress
+from .settings import ProfilerSettings
 
 
 @dataclass(frozen=True)
 class CollectorLimits:
-    """Envelope of the Nsight Systems collector, as `LocalCreationLimits.nsys`.
+    """Envelope of the execution profiler, as `LocalCreationLimits.profiler`.
 
     A run that captures wraps each worker in a collector. A deployment
-    qualifies these bounds for its installed Nsight version and workload;
+    qualifies these bounds for its installed profiler version and workload;
     they are accounting reservations, not operating-system quotas. A capture
     whose files exceed them is reported failed rather than published.
 
@@ -72,7 +73,7 @@ class CollectorLimits:
     disk_bytes: int = 2 << 30
     max_files: int = 1024
     finish_seconds: float = 120
-    executable: str = "nsys"
+    executable: str = DEFAULT_EXECUTABLE
 
     def __post_init__(self) -> None:
         for name in ("host_bytes", "disk_bytes", "max_files"):
@@ -88,14 +89,14 @@ class CollectorLimits:
 
 @dataclass(frozen=True)
 class CaptureOutcome:
-    window: NsightWindow
+    window: ProfilerWindow
     status: Literal["ready", "failed", "missing"]
     report: ArtifactRef | None
     error: str | None
 
 
 class CaptureHandle(Protocol):
-    """Completed per-rank Nsight capture ready for manifest publication."""
+    """Completed per-rank profiler capture ready for manifest publication."""
 
     def outcome(self) -> CaptureOutcome: ...
 
@@ -109,7 +110,7 @@ def capture_worker_environment(
 ) -> dict[str, str]:
     """Point ``TMPDIR`` at ``capture_tmp`` without redirecting TorchInductor cache.
 
-    ``TMPDIR`` keeps Nsight's temporary files inside the bounded collector
+    ``TMPDIR`` keeps the profiler's temporary files inside the bounded collector
     directory. When ``TORCHINDUCTOR_CACHE_DIR`` is unset, PyTorch resolves its
     compile cache beneath ``tempfile.gettempdir()``; preserving that default
     first avoids cold-cache recompilation and blowing past ``max_files``.
@@ -161,7 +162,7 @@ class CaptureFiles:
     def __init__(
         self,
         lease: NodeLease,
-        settings: NsysCapture,
+        settings: ProfilerSettings,
         limits: CollectorLimits,
         *,
         artifact_id: str,
@@ -187,19 +188,22 @@ class CaptureFiles:
             self._memory.close()
             raise
         try:
-            self._directory = TemporaryDirectory(prefix="nsys-", dir=root)
+            self._directory = TemporaryDirectory(prefix="profiler-", dir=root)
         except BaseException:
             self._disk.close()
             self._memory.close()
             raise
         self.directory = Path(self._directory.name)
         self.progress_path = self.directory / "window.json"
-        self._report = self.directory / "trace.nsys-rep"
+        self._report = self.directory / REPORT_NAME
         try:
             (self.directory / "tmp").mkdir(mode=0o700)
             self._output = outputs.reserve(
                 OutputSpec(
-                    artifact_id, limits.disk_bytes, NSIGHT_MEDIA_TYPE, exact_size=False
+                    artifact_id,
+                    limits.disk_bytes,
+                    PROFILER_MEDIA_TYPE,
+                    exact_size=False,
                 )
             )
         except BaseException:
@@ -251,9 +255,9 @@ class CaptureFiles:
         if not self._finished:
             self._output.finished()
             self._finished = True
-        window = NsightWindow(
+        window = ProfilerWindow(
             self.settings.start_step,
-            self.settings.steps,
+            self.settings.num_steps,
             "missing",
             error="Worker produced no capture progress.",
         )
@@ -264,9 +268,9 @@ class CaptureFiles:
             self._check_files()
             if self.progress_path.exists():
                 window = read_progress(self.progress_path)
-                if (window.start_step, window.steps) != (
+                if (window.start_step, window.num_steps) != (
                     self.settings.start_step,
-                    self.settings.steps,
+                    self.settings.num_steps,
                 ):
                     raise ValueError(
                         "capture progress differs from the selected window"
@@ -277,19 +281,19 @@ class CaptureFiles:
                     size = os.fstat(stream.fileno()).st_size
                     if not 0 < size <= self._output.spec.size_bytes:
                         raise ValueError(
-                            "Nsight report is empty or exceeds its envelope"
+                            "profiler report is empty or exceeds its envelope"
                         )
                     digest, remaining = hashlib.sha256(), size
                     while remaining:
                         block = stream.read(min(COPY_BYTES, remaining))
                         if not block:
-                            raise ValueError("Nsight report became truncated")
+                            raise ValueError("profiler report became truncated")
                         digest.update(block)
                         remaining -= len(block)
                     if stream.read(1):
-                        raise ValueError("Nsight report grew after producer exit")
+                        raise ValueError("profiler report grew after producer exit")
                 reference = ArtifactRef(
-                    self._output.spec.id, digest.hexdigest(), size, NSIGHT_MEDIA_TYPE
+                    self._output.spec.id, digest.hexdigest(), size, PROFILER_MEDIA_TYPE
                 )
                 destination = require_output(self._root, self._output.spec)
                 os.link(self._report, destination, follow_symlinks=False)
@@ -297,7 +301,7 @@ class CaptureFiles:
             if self._process is None or self._process.returncode != 0:
                 status, error = "failed", "Collector did not exit successfully."
             elif reference is None:
-                status, error = "missing", "Collector produced no Nsight report."
+                status, error = "missing", "Collector produced no profiler report."
             elif window.state != "complete" or window.history_id is None:
                 status, error = (
                     "failed",

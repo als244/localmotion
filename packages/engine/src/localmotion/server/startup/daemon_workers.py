@@ -23,8 +23,8 @@ from localmotion.orchestration.capture.files import (
     CaptureOutcome,
     CollectorLimits,
 )
-from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.capture.progress import read_progress
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.connected import ConnectedProcess
 from localmotion.orchestration.launch.file_grants import (
     FileGrant,
@@ -64,9 +64,9 @@ from localmotion.training.worker.startup import WorkerStartupConnection
 from localmotion_client._records import Value, integer
 from localmotion_client.buffers import BufferBudget, BufferLease
 from localmotion_client.protocol.captures import (
-    NSIGHT_MEDIA_TYPE,
+    PROFILER_MEDIA_TYPE,
     WINDOW_BYTES,
-    NsightWindow,
+    ProfilerWindow,
 )
 from localmotion_client.protocol.requests import ArtifactRef
 
@@ -218,11 +218,11 @@ class _RemoteChild:
 
 
 class RemoteCapture:
-    """Controller-side Nsight capture handle backed by daemon-uploaded files."""
+    """Controller-side profiler capture handle backed by daemon-uploaded files."""
 
     def __init__(
         self,
-        settings: NsysCapture,
+        settings: ProfilerSettings,
         limits: CollectorLimits,
         *,
         artifact_id: str,
@@ -251,9 +251,9 @@ class RemoteCapture:
         with self._lock:
             if self._outcome is not None or self.closed:
                 return
-            window = NsightWindow(
+            window = ProfilerWindow(
                 self.settings.start_step,
-                self.settings.steps,
+                self.settings.num_steps,
                 "missing",
                 error="Worker produced no capture progress.",
             )
@@ -273,9 +273,9 @@ class RemoteCapture:
                 window_upload = uploads.get("capture_window")
                 if window_upload is not None:
                     window = read_progress(window_upload.path)
-                    if (window.start_step, window.steps) != (
+                    if (window.start_step, window.num_steps) != (
                         self.settings.start_step,
-                        self.settings.steps,
+                        self.settings.num_steps,
                     ):
                         raise ValueError(
                             "capture progress differs from the selected window"
@@ -284,20 +284,20 @@ class RemoteCapture:
                 if report_upload is not None:
                     if not 0 < report_upload.size_bytes <= self.limits.disk_bytes:
                         raise ValueError(
-                            "Nsight report is empty or exceeds its envelope"
+                            "profiler report is empty or exceeds its envelope"
                         )
                     reference = ArtifactRef(
                         self._artifact_id,
                         report_upload.sha256,
                         report_upload.size_bytes,
-                        NSIGHT_MEDIA_TYPE,
+                        PROFILER_MEDIA_TYPE,
                     )
                     report_path = report_upload.path
                 returncode = capture_info.get("returncode")
                 if returncode != 0:
                     status, error = "failed", "Collector did not exit successfully."
                 elif reference is None:
-                    status, error = "missing", "Collector produced no Nsight report."
+                    status, error = "missing", "Collector produced no profiler report."
                 elif window.state != "complete" or window.history_id is None:
                     status, error = (
                         "failed",
@@ -372,14 +372,16 @@ class DaemonWorkerNode:
                 "prepared worker identities differ from assigned logical ranks"
             )
         captures = [
-            NsysCapture.from_settings(worker.bindings.setup.config.execution.nsys)
+            ProfilerSettings.from_settings(
+                worker.bindings.setup.config.execution.profiler
+            )
             for worker in prepared.values()
         ]
         self._capture_settings = captures[0]
         if any(settings != self._capture_settings for settings in captures):
-            raise ValueError("node workers disagree on Nsight settings")
+            raise ValueError("node workers disagree on profiler settings")
         if (self._capture_settings is None) != (capture_limits is None):
-            raise ValueError("Nsight workers require explicit collector allowances")
+            raise ValueError("profiled workers require explicit collector allowances")
         self._capture_limits = capture_limits
         self._launches = {
             rank: WorkerLaunch(
@@ -388,7 +390,7 @@ class DaemonWorkerNode:
                 weights,
                 worker.restore,
                 worker.initial_weights,
-                nsys=worker.bindings.setup.config.execution.nsys,
+                profiler=worker.bindings.setup.config.execution.profiler,
             )
             for rank, worker in sorted(prepared.items())
         }
@@ -512,10 +514,14 @@ class DaemonWorkerNode:
                 req = worker_request(
                     {device_id: (self._prepared[rank].startup, self._host[rank])}
                 )
+                capture_limits = (
+                    self._capture_limits
+                    if self._capture_settings is not None
+                    and self._capture_settings.includes(rank)
+                    else None
+                )
                 capture_host_bytes = (
-                    0
-                    if self._capture_limits is None
-                    else self._capture_limits.host_bytes
+                    0 if capture_limits is None else capture_limits.host_bytes
                 )
                 asgn = f"w-{uuid4().hex[:16]}-r{rank}"
                 reserve_port = self._world_size > 1 and worker_rank == 0
@@ -544,8 +550,8 @@ class DaemonWorkerNode:
 
                 capture_upload_bytes = (
                     0
-                    if self._capture_limits is None
-                    else self._capture_limits.disk_bytes + WINDOW_BYTES
+                    if capture_limits is None
+                    else capture_limits.disk_bytes + WINDOW_BYTES
                 )
                 self._exchange.open_assignment(
                     self._node_id,
@@ -610,35 +616,25 @@ class DaemonWorkerNode:
                     "log_limit_bytes": self._log_limit,
                     "startup_timeout": startup_timeout,
                 }
-                if self._capture_settings is not None:
-                    assert self._capture_limits is not None
+                if capture_limits is not None:
+                    assert self._capture_settings is not None
                     scope = self._prepared[rank].startup.scope
                     capture_key = "\0".join(
                         (scope.run_id, scope.worker_incarnation, str(rank))
                     )
                     remote_capture = RemoteCapture(
                         self._capture_settings,
-                        self._capture_limits,
-                        artifact_id="nsys."
+                        capture_limits,
+                        artifact_id="profiler."
                         + hashlib.sha256(capture_key.encode()).hexdigest(),
                         disk=self._disk,
                         memory=self._memory,
                     )
-                    worker_payload["nsys"] = {
-                        "settings": {
-                            "start_step": self._capture_settings.start_step,
-                            "steps": self._capture_settings.steps,
-                            "gpu_metrics": self._capture_settings.gpu_metrics,
-                            "gpu_metrics_frequency": (
-                                self._capture_settings.gpu_metrics_frequency
-                            ),
-                            "cuda_flush_interval_ms": (
-                                self._capture_settings.cuda_flush_interval_ms
-                            ),
-                        },
-                        "disk_bytes": self._capture_limits.disk_bytes,
-                        "max_files": self._capture_limits.max_files,
-                        "finish_seconds": self._capture_limits.finish_seconds,
+                    worker_payload["profiler"] = {
+                        "settings": launch.profiler,
+                        "disk_bytes": capture_limits.disk_bytes,
+                        "max_files": capture_limits.max_files,
+                        "finish_seconds": capture_limits.finish_seconds,
                     }
                 try:
                     start_receipt = self._commander.execute(
@@ -809,12 +805,13 @@ class DaemonWorkerNode:
         # Close relays first so any blocked stream_down / read_up wakes immediately.
         for relay in relays:
             relay.close()
-        stop_timeout = (
-            30.0
-            if self._capture_limits is None
-            else max(30.0, float(self._capture_limits.finish_seconds) + 120.0)
-        )
         for rank, asgn in assignments:
+            capture = self._captures.get(rank)
+            stop_timeout = (
+                30.0
+                if capture is None
+                else max(30.0, capture.limits.finish_seconds + 120.0)
+            )
             receipt_payload: Mapping[str, Value] | None = None
             with suppress(Exception):
                 receipt = self._commander.execute(
@@ -823,7 +820,6 @@ class DaemonWorkerNode:
                 if receipt.error is None:
                     receipt_payload = receipt.payload
             uploaded = self._exchange.uploads(self._node_id, asgn)
-            capture = self._captures.get(rank)
             if capture is not None:
                 capture.finalize(receipt_payload, uploaded)
             self._exchange.close_assignment(self._node_id, asgn)

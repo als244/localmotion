@@ -26,7 +26,7 @@ Training client
 .. autoclass:: localmotion_client.TrainingClient
    :members: step, forward_backward, optim_step, forward, discard_gradients,
       save_checkpoint, load_checkpoint, export_weights, validate_batch,
-      get_config, log_metrics, report, nsys, close
+      get_config, log_metrics, report, profiler_capture, close
 
 Results
 -------

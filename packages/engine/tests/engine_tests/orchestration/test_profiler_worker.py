@@ -6,18 +6,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from localmotion.orchestration.capture import nsys_worker
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture import worker
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.processes import distributed_command
 
 
 def test_rank_wrapper_goes_inside_torchrun_and_keeps_common_output(tmp_path):
-    capture = NsysCapture(output_dir=tmp_path)
+    capture = ProfilerSettings(output_dir=tmp_path)
     command = distributed_command(
         capture.rank_command(["python", "worker.py"]), ranks=8
     )
     assert command.index("torch.distributed.run") < command.index(
-        "localmotion.orchestration.capture.nsys_worker"
+        "localmotion.orchestration.capture.worker"
     )
     assert command[-3:] == ["--", "python", "worker.py"]
     assert command[command.index("--output-dir") + 1] == str(tmp_path)
@@ -25,7 +25,7 @@ def test_rank_wrapper_goes_inside_torchrun_and_keeps_common_output(tmp_path):
         tmp_path
     )
     with pytest.raises(ValueError, match="needs output_dir"):
-        NsysCapture().rank_command(["python", "worker.py"])
+        ProfilerSettings().rank_command(["python", "worker.py"])
 
 
 @pytest.mark.parametrize(
@@ -55,9 +55,11 @@ def test_collector_preserves_global_and_local_rank_and_scopes_metrics(
         Path(output).with_suffix(suffix).write_bytes(b"captured")
         return SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr(nsys_worker.subprocess, "run", launch)
-    result = nsys_worker.collect(
-        ["worker"], capture=NsysCapture(executable="/bin/true"), output_dir=tmp_path
+    monkeypatch.setattr(worker.subprocess, "run", launch)
+    result = worker.collect(
+        ["worker"],
+        capture=ProfilerSettings(executable="/bin/true"),
+        output_dir=tmp_path,
     )
     assert result["status"] == "complete" and result["report_bytes"] == 8
     assert result["hostname"] and result["cuda_visible_devices"] == device
@@ -75,18 +77,43 @@ def test_collector_failure_or_missing_report_never_claims_success(
     monkeypatch.setenv("LOCAL_RANK", "0")
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
     monkeypatch.setattr(
-        nsys_worker.subprocess,
+        worker.subprocess,
         "run",
         lambda *args, **kwargs: SimpleNamespace(returncode=returncode),
     )
     with pytest.raises(
         RuntimeError, match="failed" if returncode else "nonempty report"
     ):
-        nsys_worker.collect(
-            ["worker"], capture=NsysCapture(executable="/bin/true"), output_dir=tmp_path
+        worker.collect(
+            ["worker"],
+            capture=ProfilerSettings(executable="/bin/true"),
+            output_dir=tmp_path,
         )
     manifest = json.loads((tmp_path / "rank-00000/capture.json").read_text())
     assert manifest["status"] == "failed" and manifest["returncode"] == returncode
     assert manifest["finished_unix_ns"] >= manifest["started_unix_ns"]
     with pytest.raises(RuntimeError, match="incomplete"):
-        nsys_worker.reports(tmp_path, ranks=1)
+        worker.reports(tmp_path, ranks=1)
+
+
+def test_unselected_global_rank_launches_worker_without_collector(
+    monkeypatch, tmp_path
+):
+    import sys
+
+    monkeypatch.setenv("RANK", "8")
+    monkeypatch.setenv("LOCAL_RANK", "0")
+    monkeypatch.setenv("WORLD_SIZE", "16")
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "2,3")
+    result = worker.collect(
+        [
+            sys.executable,
+            "-c",
+            "import os; assert os.environ['CUDA_VISIBLE_DEVICES'] == '2'",
+        ],
+        capture=ProfilerSettings(ranks=(0,), executable="/absent"),
+        output_dir=tmp_path,
+    )
+    assert result == {"status": "unselected", "rank": 8}
+    assert list(tmp_path.iterdir()) == []
+    assert worker.reports(tmp_path, ranks=16, selected=[]) == []

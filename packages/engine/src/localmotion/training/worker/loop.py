@@ -24,7 +24,7 @@ from .protocol import (
 )
 
 if TYPE_CHECKING:
-    from localmotion.orchestration.capture._nsys_runtime import UpdateCapture
+    from localmotion.orchestration.capture.runtime import UpdateCapture
 
 
 def _message(error: Exception) -> str:

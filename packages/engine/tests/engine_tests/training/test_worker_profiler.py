@@ -6,10 +6,10 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.training.test_worker_loop import SCOPE
-from localmotion.orchestration.capture import _nsys_runtime as module
-from localmotion.orchestration.capture._nsys_runtime import UpdateCapture
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture import runtime as module
 from localmotion.orchestration.capture.progress import read_progress, write_progress
+from localmotion.orchestration.capture.runtime import UpdateCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.training.worker.execution import WorkerExecution
 from localmotion.training.worker.protocol import WorkerOutputError
 from localmotion_client.buffers import BufferBudget
@@ -40,7 +40,9 @@ def events(monkeypatch):
 
 
 def worker(events, *, steps=2, fault=None, publish=None):
-    capture = UpdateCapture(NsysCapture(start_step=2, steps=steps), publish=publish)
+    capture = UpdateCapture(
+        ProfilerSettings(start_step=2, num_steps=steps), publish=publish
+    )
 
     def execute(**options):
         events.append(("execute", options["profiler_annotations"]))
@@ -199,3 +201,49 @@ def test_bounded_progress_file_failures_do_not_change_completed_updates(
         assert read_progress(path) == capture.progress
         assert capture.publication_error is None
     assert tuple(tmp_path.iterdir()) == (path,)
+
+
+def _capture_subset_worker(rank, rendezvous):
+    from datetime import timedelta
+    from unittest.mock import patch
+
+    import torch
+    import torch.distributed as dist
+
+    dist.init_process_group(
+        "gloo",
+        init_method=rendezvous,
+        rank=rank,
+        world_size=2,
+        timeout=timedelta(seconds=15),
+    )
+    try:
+        settings = ProfilerSettings(start_step=1, num_steps=2, ranks=(1,))
+        capture = UpdateCapture(settings) if settings.includes(rank) else None
+        with (
+            patch.object(torch.cuda.profiler, "start") as start,
+            patch.object(torch.cuda.profiler, "stop") as stop,
+        ):
+            for step in (1, 2):
+                if capture is not None:
+                    assert capture.begin(
+                        step, can_start=True, request_id=f"step-{step}"
+                    )
+                result = torch.tensor(rank + 1)
+                dist.all_reduce(result)
+                assert result.item() == 3
+                if capture is not None:
+                    capture.complete(step, request_id=f"step-{step}")
+            assert start.call_count == stop.call_count == int(rank == 1)
+            if capture is not None:
+                assert capture.progress.state == "complete"
+    finally:
+        dist.destroy_process_group()
+
+
+def test_rank_subset_capture_spans_two_updates_with_real_world_collectives(tmp_path):
+    import torch.multiprocessing as mp
+
+    mp.spawn(
+        _capture_subset_worker, args=((tmp_path / "rendezvous").as_uri(),), nprocs=2
+    )

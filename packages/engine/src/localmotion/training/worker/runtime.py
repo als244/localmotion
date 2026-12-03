@@ -11,14 +11,14 @@ from localmotion.artifacts._values import digest
 from localmotion.artifacts.device import require_compiled_device
 from localmotion.communication.binding.ranks import RankAssignment
 from localmotion.diagnostics.progress import event, phase
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.workers import workers
 from localmotion.planning.spill import spill_configuration
 from localmotion.training.components.initialization import InitializationRuntime
 from localmotion.training.inputs.staging import StagingLimitError
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion_client.buffers import BufferBudget
-from localmotion_client.protocol.captures import NsightWindow
+from localmotion_client.protocol.captures import ProfilerWindow
 from localmotion_client.protocol.frozen import FrozenBase
 from localmotion_client.protocol.requests import ArtifactRef
 
@@ -89,7 +89,7 @@ class PreparedWorker:
         initial_weights: RankWeights | None = None,
     ) -> "PreparedWorker":
         bindings = WorkerBindings(prepared, scope)
-        NsysCapture.from_settings(bindings.setup.config.execution.nsys)
+        ProfilerSettings.from_settings(bindings.setup.config.execution.profiler)
         assignment = RankAssignment.resolve(
             bindings.setup.context.parallelism.world_size, rank_map
         )
@@ -181,18 +181,22 @@ class PreparedWorker:
         *,
         checkpoint_stream: BinaryIO | None = None,
         traces: TraceFiles | None = None,
-        capture_progress: Callable[[NsightWindow], None] | None = None,
+        capture_progress: Callable[[ProfilerWindow], None] | None = None,
     ) -> Iterator["RunningWorker"]:
         # The node daemon must have isolated visibility before this import. Each saved
         # process-local compiler ordinal is zero, independent of physical GPU ID.
         visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",")
         if len(visible) != 1 or not visible[0].strip() or visible[0].strip() == "-1":
             raise ValueError("worker requires one explicitly assigned visible device")
-        capture_settings = NsysCapture.from_settings(
-            self.bindings.setup.config.execution.nsys
+        capture_settings = ProfilerSettings.from_settings(
+            self.bindings.setup.config.execution.profiler
         )
+        if capture_settings is not None:
+            capture_settings.validate_world(len(self.startup.logical_by_worker))
+            if not capture_settings.includes(self.startup.scope.rank):
+                capture_settings = None
         if (capture_settings is None) != (capture_progress is None):
-            raise ValueError("Nsight worker requires its admitted progress file")
+            raise ValueError("Profiled worker requires its admitted progress file")
         with phase("Import execution runtime"):
             from localmotion.execution.executor import Executor
 
@@ -266,7 +270,7 @@ class PreparedWorker:
 
                     capture = None
                     if capture_settings is not None:
-                        from localmotion.orchestration.capture._nsys_runtime import (
+                        from localmotion.orchestration.capture.runtime import (
                             UpdateCapture,
                         )
 
@@ -338,7 +342,7 @@ class PreparedWorker:
         outputs: OutputSink,
         *,
         traces: TraceFiles | None = None,
-        capture_progress: Callable[[NsightWindow], None] | None = None,
+        capture_progress: Callable[[ProfilerWindow], None] | None = None,
     ) -> None:
         """Own the private startup/invocation streams, without an idle timeout."""
         with ExitStack() as cleanup:

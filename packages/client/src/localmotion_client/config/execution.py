@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any, Self
 
 from .._records import Record, Value, integer, mapping, number
 
@@ -29,15 +30,15 @@ class Execution(Record):
         workers. Positive. It counts only while no request is queued or
         staging. Expiry saves no checkpoint and applies no pending
         gradients. None never expires.
-    nsys : mapping, optional
-        Nsight Systems capture on every worker, with keys ``start_step``
-        (one-based optimizer update to start at, default 2), ``steps``
-        (consecutive complete updates to capture, default 2), ``gpu_metrics``
-        (default True), ``gpu_metrics_frequency`` (10 to 200000 Hz, default 1000), and
-        ``cuda_flush_interval_ms`` (default 60000). On CUDA 11+, a positive
-        interval buffers CUDA activity between saves, and 0 saves on fill.
-        The window stays open across calls, including gradient accumulation
-        and the final optimizer step. None runs workers without a collector.
+    profiler : mapping, optional
+        Capture ``num_steps`` consecutive optimizer updates starting at the
+        one-based ``start_step`` (both default to 2). Omit ``ranks`` to
+        capture every worker or supply a list of global logical ranks.
+        The capture spans gradient accumulation and includes timeline annotations.
+        On CUDA, Nsight Systems collects device metrics on each selected GPU
+        by default. Its options include ``gpu_metrics``, ``gpu_metrics_frequency``
+        (10 to 200000 Hz, default 1000), and ``cuda_flush_interval_ms``
+        (default 60000). None disables the profiler.
     reject_overbudget : bool, default False
         Whether a worker fails when its process holds more device memory
         than the budget, or more outside its execution pool than the
@@ -49,7 +50,7 @@ class Execution(Record):
     max_staging_bytes: int = 2 << 30
     max_pending_requests: int = 2
     idle_timeout_seconds: float | None = None
-    nsys: Mapping[str, Value] | None = None
+    profiler: Mapping[str, Value] | None = None
     reject_overbudget: bool = False
 
     def __post_init__(self) -> None:
@@ -63,5 +64,21 @@ class Execution(Record):
             and number(self.idle_timeout_seconds, "idle_timeout_seconds") <= 0
         ):
             raise ValueError("idle_timeout_seconds must be positive or None")
-        if self.nsys is not None:
-            object.__setattr__(self, "nsys", mapping(self.nsys, "nsys"))
+        if self.profiler is not None:
+            object.__setattr__(self, "profiler", mapping(self.profiler, "profiler"))
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> Self:
+        # Saved Plans and service records may contain the original capture keys.
+        if isinstance(value, Mapping) and "nsys" in value:
+            if "profiler" in value:
+                raise ValueError("execution contains two profiler settings")
+            value = dict(value)
+            settings = value.pop("nsys")
+            if isinstance(settings, Mapping) and "steps" in settings:
+                if "num_steps" in settings:
+                    raise ValueError("capture contains two window lengths")
+                settings = dict(settings)
+                settings["num_steps"] = settings.pop("steps")
+            value["profiler"] = settings
+        return super().from_dict(value)

@@ -24,7 +24,12 @@ from localmotion.orchestration.capture.files import (
     capture_worker_environment,
     check_capture_directory,
 )
-from localmotion.orchestration.capture.nsys import NsysCapture, normalize_report_name
+from localmotion.orchestration.capture.nsight import (
+    DEFAULT_EXECUTABLE,
+    REPORT_NAME,
+    normalize_report_name,
+)
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.admission import (
     NodeAdmission,
     NodeLease,
@@ -270,7 +275,7 @@ class DaemonAssignments:
         environment: Mapping[str, str] | None = None,
         model_root: Path | None = None,
         checkpoint_root: Path | None = None,
-        nsys_executable: str = "nsys",
+        profiler_executable: str = DEFAULT_EXECUTABLE,
     ) -> None:
         self.admission = admission
         self._work_root = None if work_root is None else work_root.resolve()
@@ -280,7 +285,9 @@ class DaemonAssignments:
         self._checkpoint_root = (
             None if checkpoint_root is None else checkpoint_root.resolve()
         )
-        self._nsys_executable = text(nsys_executable, "installed collector executable")
+        self._profiler_executable = text(
+            profiler_executable, "installed collector executable"
+        )
         self._leases: dict[str, NodeLease] = {}
         self._workers: dict[str, _ManagedWorker] = {}
         self._active: tuple[str, ...] = ()
@@ -570,40 +577,42 @@ class DaemonAssignments:
         if self._model_root is not None:
             child_env["LOCALMOTION_MODEL_ROOT"] = str(self._model_root)
 
-        capture_settings: NsysCapture | None = None
+        capture_settings: ProfilerSettings | None = None
         capture_state: _WorkerCapture | None = None
         shutdown_grace_seconds: float = 5.0
-        raw_nsys = payload.get("nsys")
-        if raw_nsys is not None:
-            if not isinstance(raw_nsys, Mapping):
-                raise ValueError("worker nsys configuration must be a mapping")
-            raw_settings = raw_nsys.get("settings")
+        raw_profiler = payload.get("profiler")
+        if raw_profiler is not None:
+            if not isinstance(raw_profiler, Mapping):
+                raise ValueError("worker profiler configuration must be a mapping")
+            raw_settings = raw_profiler.get("settings")
             if not isinstance(raw_settings, Mapping):
-                raise ValueError("worker nsys configuration requires settings")
-            parsed_nsys = NsysCapture.from_settings(raw_settings)
-            if parsed_nsys is None:
-                raise ValueError("worker nsys configuration requires active settings")
+                raise ValueError("worker profiler configuration requires settings")
+            profiler_settings = ProfilerSettings.from_settings(raw_settings)
+            if profiler_settings is None:
+                raise ValueError(
+                    "worker profiler configuration requires active settings"
+                )
             disk_bytes = integer(
-                raw_nsys.get("disk_bytes"), "collector disk_bytes", minimum=1
+                raw_profiler.get("disk_bytes"), "collector disk_bytes", minimum=1
             )
             max_files = integer(
-                raw_nsys.get("max_files"), "collector max_files", minimum=1
+                raw_profiler.get("max_files"), "collector max_files", minimum=1
             )
             finish_seconds = number(
-                raw_nsys.get("finish_seconds"), "collector finalization seconds"
+                raw_profiler.get("finish_seconds"), "collector finalization seconds"
             )
             if not 1 <= finish_seconds <= 3600:
                 raise ValueError(
                     "collector finalization allowance must be 1-3600 seconds"
                 )
             capture_settings = replace(
-                parsed_nsys, executable=self._nsys_executable, output_dir=None
+                profiler_settings, executable=self._profiler_executable, output_dir=None
             )
-            capture_dir = worker_root / "nsys"
+            capture_dir = worker_root / "profiler"
             capture_dir.mkdir(mode=0o700, exist_ok=True)
             (capture_dir / "tmp").mkdir(mode=0o700, exist_ok=True)
             progress_path = capture_dir / "window.json"
-            report_path = capture_dir / "trace.nsys-rep"
+            report_path = capture_dir / REPORT_NAME
             # Verify the local collector executable exists before launching.
             capture_settings.command((), output=report_path.with_suffix(""))
             child_env = capture_worker_environment(child_env, capture_dir / "tmp")
@@ -621,7 +630,7 @@ class DaemonAssignments:
             extra: tuple[object, ...] = (
                 ()
                 if capture_state is None
-                else ("--nsys-progress", capture_state.progress_path)
+                else ("--profiler-progress", capture_state.progress_path)
             )
             base = worker_command(
                 "localmotion.training.worker.bootstrap",
@@ -1012,13 +1021,13 @@ class DaemonAssignments:
             if capture.report_path.is_file():
                 size = capture.report_path.stat().st_size
                 if not 0 < size <= capture.disk_bytes:
-                    raise ValueError("Nsight report is empty or exceeds its envelope")
+                    raise ValueError("profiler report is empty or exceeds its envelope")
                 self._transport.upload_file(
                     worker.assignment,
                     capture.scope,
                     "capture_report",
                     capture.report_path,
-                    relpath=f"captures/{worker.assignment}/trace.nsys-rep",
+                    relpath=f"captures/{worker.assignment}/{REPORT_NAME}",
                 )
                 report_uploaded = True
         except Exception as error:
@@ -1123,8 +1132,8 @@ class NodeDaemon:
     checkpoint_root : str or path, optional
         Optional local directory caching verified checkpoint shards by
         SHA-256 for fast local restore without a shared filesystem.
-    nsys_executable : str, default "nsys"
-        Installed Nsight Systems collector executable on this compute node, as
+    profiler_executable : str, default "nsys"
+        Installed execution profiler executable on this compute node, as
         a path or name looked up on ``PATH``.
     """
 
@@ -1143,7 +1152,7 @@ class NodeDaemon:
         host_bytes: int = 256 << 20,
         model_root: str | Path | None = None,
         checkpoint_root: str | Path | None = None,
-        nsys_executable: str = "nsys",
+        profiler_executable: str = DEFAULT_EXECUTABLE,
     ) -> None:
         self.node_id = identifier(node_id, "node identity")
         self.root = Path(work_root).absolute()
@@ -1152,7 +1161,9 @@ class NodeDaemon:
         self.checkpoint_root = (
             None if checkpoint_root is None else Path(checkpoint_root).absolute()
         )
-        self.nsys_executable = text(nsys_executable, "installed collector executable")
+        self.profiler_executable = text(
+            profiler_executable, "installed collector executable"
+        )
         self.packages = names(workload_packages, "component packages")
         self.host_bytes = integer(
             host_bytes, "node daemon host allowance", minimum=16 << 20
@@ -1250,7 +1261,7 @@ class NodeDaemon:
                 environment=self.environment,
                 model_root=self.model_root,
                 checkpoint_root=self.checkpoint_root,
-                nsys_executable=self.nsys_executable,
+                profiler_executable=self.profiler_executable,
             )
             load_registry(self.packages)
             self._membership.run(

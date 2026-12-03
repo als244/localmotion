@@ -116,12 +116,12 @@ if __name__ == "__main__":
     if sys.argv[1] == "single":
         import json
 
-        from tools.measure_plan import NsysCapture, run
+        from tools.measure_plan import ProfilerSettings, run
 
         source, output = map(Path, sys.argv[2:4])
         options = json.loads(sys.argv[4])
-        if options["nsys"] is not None:
-            options["nsys"] = NsysCapture(**options["nsys"])
+        if options["profiler"] is not None:
+            options["profiler"] = ProfilerSettings(**options["profiler"])
         run(
             source / "plans/training.lm",
             output_dir=output,

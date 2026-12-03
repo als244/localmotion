@@ -9,7 +9,7 @@ from localmotion_client.protocol.metrics import MetricAnnotation
 from localmotion_client.protocol.reports import ReportSettings
 from localmotion_client.protocol.service import CONTROL_MEDIA_TYPE
 
-from ..nsight import missing_manifest, read_manifest
+from ..profiler import missing_manifest, read_manifest
 from ..records.requests import RunIdentity
 from .runs import require_scope
 
@@ -64,7 +64,7 @@ def metrics(
     raise KeyError("route")
 
 
-def nsys(
+def profiler(
     exchange: _Handler, identity: RunIdentity, query: dict[str, list[str]], body: _Body
 ) -> None:
     if exchange.command != "GET" or set(query) != {"rank"} or body.length:

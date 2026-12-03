@@ -20,7 +20,7 @@ from ..config import (
     WorkerSettings,
 )
 from ..config.preparation import PresetDefaults
-from .captures import NsightManifest
+from .captures import ProfilerManifest
 from .checkpoints import CheckpointManifest, WeightsManifest
 from .components import ComponentSource, OutputSet
 from .controls import ControlSchema
@@ -102,7 +102,7 @@ _KINDS: Mapping[str, type[Record]] = {
     "report.settings": ReportSettings,
     "report.document": ReportDocument,
     "checkpoint.frozen_base": FrozenBase,
-    "nsys.manifest": NsightManifest,
+    "nsys.manifest": ProfilerManifest,
     "artifact.upload": ArtifactUpload,
     "upload.status": UploadStatus,
 }
@@ -214,6 +214,14 @@ class RecordCodec:
             raise ProtocolError(f"unregistered protocol record: {type(value).__name__}")
         try:
             payload = value.to_dict()
+            if isinstance(value, ResolvedTraining):
+                # Saved summaries and checkpoints address this record by its bytes.
+                # Preserve its original wire spelling through the public API rename.
+                execution = payload["execution"]
+                settings = execution.pop("profiler")
+                if settings is not None and "num_steps" in settings:
+                    settings["steps"] = settings.pop("num_steps")
+                execution["nsys"] = settings
             envelope = {"version": VERSION, "kind": kind, "value": payload}
             _depth(envelope)
             encoded = json.dumps(

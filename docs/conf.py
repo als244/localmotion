@@ -104,7 +104,7 @@ RETURNED_ONLY = {
         "ReportHandle",
         "MetricQueries",
         "TraceHandle",
-        "NsightCapture",
+        "ProfilerCapture",
         "TrainingResult",
     ),
     "localmotion": (

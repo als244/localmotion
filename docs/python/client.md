@@ -108,7 +108,7 @@ for step, batch in enumerate(islice(data, 10), start=1):
         result.traces[0].download_report("traces/runtime.html").result()
 ```
 
-Distributed runs return one runtime report per traced worker. Open a report to compare measured and predicted compute, transfers and memory use. To measure the gap between two updates, capture both in one Nsight Systems window. Each rank records its GPU's device metrics and NVTX ranges for input staging, command waits and execution. [Plan report guide](advanced/plan-report.md) · [Nsight capture settings](advanced/service-client.md#tracing-and-nsight)
+Distributed runs return one runtime report per traced worker. Open a report to compare measured and predicted compute, transfers and memory use. To measure the gap between two updates, use `Execution(profiler={"start_step": 2, "num_steps": 2, "ranks": [0]})` to capture updates 2 and 3 on global rank 0. Omit `ranks` to capture every GPU. Each selected rank records device metrics and timeline annotations for input staging, command waits and execution. [Plan report guide](advanced/plan-report.md) · [Execution profiler settings](advanced/service-client.md#runtime-tracing-and-profiler-captures)
 
 ## Runtime operations
 

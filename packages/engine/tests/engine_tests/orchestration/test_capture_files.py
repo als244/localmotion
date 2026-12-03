@@ -13,8 +13,8 @@ from localmotion.orchestration.capture.files import (
     CollectorLimits,
     capture_worker_environment,
 )
-from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.capture.progress import write_progress
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.admission import (
     NodeAdmission,
     NodeCapacity,
@@ -22,7 +22,7 @@ from localmotion.orchestration.launch.admission import (
 )
 from localmotion.orchestration.launch.publication import OutputFiles
 from localmotion_client.buffers import BufferBudget
-from localmotion_client.protocol.captures import NsightWindow
+from localmotion_client.protocol.captures import ProfilerWindow
 
 
 @contextmanager
@@ -36,7 +36,7 @@ def capture(tmp_path, *, limits=None, returncode=0, launch=True):
     with OutputFiles(root=tmp_path, disk=disk, memory=memory) as outputs:
         files = CaptureFiles(
             lease,
-            NsysCapture(),
+            ProfilerSettings(),
             limits,
             artifact_id="nsys-report",
             root=tmp_path,
@@ -71,7 +71,7 @@ def capture(tmp_path, *, limits=None, returncode=0, launch=True):
 def ready(files):
     write_progress(
         files.progress_path,
-        NsightWindow(2, 2, "complete", 2, "history", "backward", "optimizer"),
+        ProfilerWindow(2, 2, "complete", 2, "history", "backward", "optimizer"),
     )
     (files.directory / "trace.nsys-rep").write_bytes(b"sentinel native report")
 
@@ -131,12 +131,12 @@ def test_invalid_or_incomplete_capture_never_becomes_a_ready_report(tmp_path, fa
         elif fault == "partial":
             write_progress(
                 ctx.files.progress_path,
-                NsightWindow(2, 2, "running", 1, "history", "first", "one"),
+                ProfilerWindow(2, 2, "running", 1, "history", "first", "one"),
             )
         elif fault == "wrong_window":
             write_progress(
                 ctx.files.progress_path,
-                NsightWindow(3, 2, "complete", 2, "history", "first", "last"),
+                ProfilerWindow(3, 2, "complete", 2, "history", "first", "last"),
             )
         elif fault == "bytes":
             report.write_bytes(b"x" * ctx.files.limits.disk_bytes)
@@ -180,7 +180,7 @@ def test_failed_reservation_releases_capture_metadata_and_disk(tmp_path):
         with pytest.raises((ValueError, TimeoutError)):
             CaptureFiles(
                 lease,
-                NsysCapture(),
+                ProfilerSettings(),
                 replace(CollectorLimits(), disk_bytes=128 << 10),
                 artifact_id="report",
                 root=tmp_path,
@@ -189,7 +189,7 @@ def test_failed_reservation_releases_capture_metadata_and_disk(tmp_path):
                 outputs=outputs,
             )
         assert memory.used == before and disk.used == (0, 0)
-        assert not tuple(tmp_path.glob("nsys-*"))
+        assert not tuple(tmp_path.glob("profiler-*"))
     assert memory.used == disk.used == (0, 0)
 
 

@@ -17,8 +17,8 @@ import pytest
 import torch
 
 from localmotion.orchestration.capture.files import CollectorLimits
-from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.capture.progress import write_progress
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.publication import output_permit_path
 from localmotion.orchestration.nodes.exchange import (
     RELAY_SYNC_BIT,
@@ -66,7 +66,7 @@ from localmotion_client.preparation import (
     PlanningOptions,
     ProfilingConfig,
 )
-from localmotion_client.protocol.captures import NsightWindow
+from localmotion_client.protocol.captures import ProfilerWindow
 from localmotion_client.protocol.hardware import HardwareDevice, HardwareNode
 from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
 from localmotion_client.results import TrainingRequestError
@@ -528,7 +528,7 @@ def test_remote_capture_finalize_states(
 ) -> None:
     import hashlib
 
-    settings = NsysCapture(start_step=1, steps=2, gpu_metrics=False)
+    settings = ProfilerSettings(start_step=1, num_steps=2, gpu_metrics=False)
     limits = CollectorLimits(
         host_bytes=1 << 20, disk_bytes=128 << 10, max_files=16, finish_seconds=10
     )
@@ -548,7 +548,7 @@ def test_remote_capture_finalize_states(
     is_partial = case == "partial_window"
     write_progress(
         window_path,
-        NsightWindow(
+        ProfilerWindow(
             1,
             2,
             "incomplete" if is_partial else "complete",
@@ -658,7 +658,7 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
         pool="lab",
         worker_address="127.0.0.1",
         environment=dict(os.environ),
-        nsys_executable=str(fake_nsys),
+        profiler_executable=str(fake_nsys),
     )
     daemon_thread = Thread(target=daemon.serve, daemon=True)
     daemon_thread.start()
@@ -685,11 +685,11 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
                 plans=planned,
                 worker_resources=[Resources(node="gpu-node-nsys")],
                 execution=Execution(
-                    nsys={"start_step": 1, "steps": 2, "gpu_metrics": False}
+                    profiler={"start_step": 1, "num_steps": 2, "gpu_metrics": False}
                 ),
             ).result(240)
             run_id = training.run_id
-            pending = training.nsys(rank=0).result(10)
+            pending = training.profiler_capture(rank=0).result(10)
             assert pending.record.status == "pending" and pending.report is None
 
             batch = _regression_records()
@@ -698,7 +698,7 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
             assert r1.completed_updates == 1 and r2.completed_updates == 2
             training.close().result(60)
 
-            final = client.get_nsys(run_id, rank=0).result(10)
+            final = client.get_profiler_capture(run_id, rank=0).result(10)
             assert final.record.status == "ready"
             assert final.record.window.state == "complete"
             assert final.record.window.completed_updates == 2
@@ -730,7 +730,7 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
         pool="lab",
         worker_address="127.0.0.1",
         environment=dict(os.environ),
-        nsys_executable=str(fake_nsys),
+        profiler_executable=str(fake_nsys),
     )
     daemon2_thread = Thread(target=daemon2.serve, daemon=True)
     daemon2_thread.start()
@@ -750,14 +750,14 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
                 plans=uploaded,
                 worker_resources=[Resources(node="gpu-node-nsys")],
                 execution=Execution(
-                    nsys={"start_step": 1, "steps": 1, "gpu_metrics": False}
+                    profiler={"start_step": 1, "num_steps": 1, "gpu_metrics": False}
                 ),
             ).result(120)
             r = training2.step(_regression_records()).result(120)
             assert r.completed_updates == 1
             run2_id = training2.run_id
             training2.close().result(60)
-            final2 = client2.get_nsys(run2_id, rank=0).result(10)
+            final2 = client2.get_profiler_capture(run2_id, rank=0).result(10)
             assert final2.record.status == "ready"
             assert final2.record.window.completed_updates == 1
     finally:

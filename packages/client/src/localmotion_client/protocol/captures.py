@@ -1,12 +1,13 @@
-"""Portable per-rank Nsight evidence, independent of live workers and CUDA."""
+"""Portable per-rank profiler evidence, independent of live workers and CUDA."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal, Self
 
 from .._records import Record, integer, record, text
 from .requests import ArtifactRef, identifier
 
-NSIGHT_MEDIA_TYPE = "application/x-nsys-rep"
+PROFILER_MEDIA_TYPE = "application/x-nsys-rep"
 WINDOW_BYTES = 16 << 10
 
 
@@ -18,19 +19,19 @@ def rank_name(rank: int) -> str:
 
 
 @dataclass(frozen=True)
-class NsightWindow(Record):
-    """The updates an Nsight Systems capture covers, and how far it got.
+class ProfilerWindow(Record):
+    """The updates an profiler capture covers, and how far it got.
 
     The capture starts with update ``start_step``'s first ``"step"`` or
-    ``"forward_backward"`` request and covers ``steps`` consecutive updates
+    ``"forward_backward"`` request and covers ``num_steps`` consecutive updates
     of one training history. It never restarts once stopped.
-    `NsightManifest.window` holds it.
+    `ProfilerManifest.window` holds it.
 
     Parameters
     ----------
     start_step : int
         One-based optimizer update the capture starts at.
-    steps : int
+    num_steps : int
         Number of consecutive updates to capture, at least one.
     state : str, default "pending"
         ``"pending"`` (not started), ``"running"`` (started, not yet
@@ -40,7 +41,7 @@ class NsightWindow(Record):
         ``start_step`` ran without the capture or the worker reported no
         progress).
     completed_updates : int, default 0
-        Updates captured, at most ``steps``.
+        Updates captured, at most ``num_steps``.
     history_id : str, optional
         Training history of the captured updates; None before the capture
         starts.
@@ -55,7 +56,7 @@ class NsightWindow(Record):
     """
 
     start_step: int
-    steps: int
+    num_steps: int
     state: Literal["pending", "running", "complete", "incomplete", "missing"] = (
         "pending"
     )
@@ -67,7 +68,7 @@ class NsightWindow(Record):
 
     def __post_init__(self) -> None:
         integer(self.start_step, "capture start step", minimum=1)
-        integer(self.steps, "capture steps", minimum=1)
+        integer(self.num_steps, "capture steps", minimum=1)
         integer(self.completed_updates, "captured updates")
         if self.state not in (
             "pending",
@@ -76,11 +77,11 @@ class NsightWindow(Record):
             "incomplete",
             "missing",
         ):
-            raise ValueError("unknown Nsight window state")
+            raise ValueError("unknown profiler window state")
         for name in ("history_id", "first_request", "last_request"):
             if getattr(self, name) is not None:
                 identifier(getattr(self, name), name)
-        if self.completed_updates > self.steps:
+        if self.completed_updates > self.num_steps:
             raise ValueError("capture completed more updates than selected")
         if self.state in ("pending", "missing") and (
             self.completed_updates
@@ -92,19 +93,28 @@ class NsightWindow(Record):
             raise ValueError("started capture requires its first request")
         if self.completed_updates and self.last_request is None:
             raise ValueError("captured updates require their last request")
-        if self.state == "complete" and self.completed_updates != self.steps:
+        if self.state == "complete" and self.completed_updates != self.num_steps:
             raise ValueError("complete capture requires every selected update")
         if self.error is not None and len(text(self.error, "capture error")) > 1024:
             raise ValueError("capture error exceeds its bound")
         if (self.state in ("incomplete", "missing")) != (self.error is not None):
             raise ValueError("incomplete/missing windows require an explanation")
 
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> Self:
+        if isinstance(value, Mapping) and "steps" in value:
+            if "num_steps" in value:
+                raise ValueError("capture contains two window lengths")
+            value = dict(value)
+            value["num_steps"] = value.pop("steps")
+        return super().from_dict(value)
+
 
 @dataclass(frozen=True)
-class NsightManifest(Record):
-    """One worker's Nsight Systems capture record.
+class ProfilerManifest(Record):
+    """One worker's profiler capture record.
 
-    `NsightCapture.record` holds it. The service records it as
+    `ProfilerCapture.record` holds it. The service records it as
     ``"pending"`` when the workers start and finalizes it after the worker
     exits; until then ``window`` shows only the selected updates.
 
@@ -118,7 +128,7 @@ class NsightManifest(Record):
         The worker's rank, below 65536.
     plans : ArtifactRef
         The run's execution Plans.
-    window : NsightWindow
+    window : ProfilerWindow
         The selected updates and how far the capture got.
     status : str, default "pending"
         ``"pending"`` (not finalized), ``"ready"`` (``report`` holds the
@@ -139,7 +149,7 @@ class NsightManifest(Record):
     run_id: str
     rank: int
     plans: ArtifactRef
-    window: NsightWindow
+    window: ProfilerWindow
     status: Literal["pending", "ready", "failed", "missing"] = "pending"
     report: ArtifactRef | None = None
     error: str | None = None
@@ -152,19 +162,21 @@ class NsightManifest(Record):
             self, "plans", record(ArtifactRef, self.plans, "capture Plans")
         )
         object.__setattr__(
-            self, "window", record(NsightWindow, self.window, "capture window")
+            self, "window", record(ProfilerWindow, self.window, "capture window")
         )
         if self.status not in ("pending", "ready", "failed", "missing"):
-            raise ValueError("unknown Nsight report status")
+            raise ValueError("unknown profiler report status")
         if self.report is not None:
             object.__setattr__(
-                self, "report", record(ArtifactRef, self.report, "Nsight report")
+                self, "report", record(ArtifactRef, self.report, "profiler report")
             )
             if (
-                self.report.media_type != NSIGHT_MEDIA_TYPE
+                self.report.media_type != PROFILER_MEDIA_TYPE
                 or self.report.size_bytes == 0
             ):
-                raise ValueError("Nsight report requires nonempty native report bytes")
+                raise ValueError(
+                    "profiler report requires nonempty native report bytes"
+                )
         if self.status == "ready" and (
             self.window.state != "complete"
             or self.report is None
@@ -173,7 +185,7 @@ class NsightManifest(Record):
             raise ValueError("ready report requires a complete captured window")
         if self.status in ("pending", "missing") and self.report is not None:
             raise ValueError("pending/missing report cannot contain ready bytes")
-        if self.error is not None and len(text(self.error, "Nsight error")) > 1024:
-            raise ValueError("Nsight error exceeds its bound")
+        if self.error is not None and len(text(self.error, "profiler error")) > 1024:
+            raise ValueError("profiler error exceeds its bound")
         if (self.status in ("failed", "missing")) != (self.error is not None):
             raise ValueError("failed/missing reports require a bounded explanation")

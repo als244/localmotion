@@ -16,7 +16,7 @@ from ._async import CallFuture, ConnectionWork, RunFuture
 from ._records import Record, integer, record
 from .artifacts import ArtifactHandle, ArtifactTransfers
 from .buffers import BufferBudget
-from .captures import NsightCapture, get_nsys
+from .captures import ProfilerCapture, get_profiler_capture
 from .checkpoints import CheckpointHandle
 from .config import Resources, WorkerSettings
 from .config.preparation import ProfilingConfig
@@ -368,7 +368,7 @@ class ServiceClient:
                 Saved Plans to run, skipping build, profiling and planning.
                 When given without ``config`` or other model/batch settings,
                 the run uses the settings saved inside the Plans (and may still
-                pass ``execution`` to toggle Nsight capture or
+                pass ``execution`` to toggle profiler capture or
                 ``worker_resources`` to assign physical nodes).
             plan_name : str, optional
                 Execute this saved entry. By default, select the fastest complete
@@ -685,8 +685,10 @@ class ServiceClient:
         """
         return get_plans(self, run_id, name=name)
 
-    def get_nsys(self, run_id: str, *, rank: int = 0) -> CallFuture[NsightCapture]:
-        """Read one worker's Nsight Systems capture of a run of this session.
+    def get_profiler_capture(
+        self, run_id: str, *, rank: int = 0
+    ) -> CallFuture[ProfilerCapture]:
+        """Read one worker's profiler capture of a run of this session.
 
         This works after the run's workers have closed.
 
@@ -699,7 +701,7 @@ class ServiceClient:
 
         Returns
         -------
-        CallFuture of NsightCapture
+        CallFuture of ProfilerCapture
             The capture's status and, when present, its report.
 
         Raises
@@ -707,7 +709,7 @@ class ServiceClient:
         ValueError
             If ``run_id`` or ``rank`` is invalid.
         """
-        return get_nsys(self, run_id, rank=rank)
+        return get_profiler_capture(self, run_id, rank=rank)
 
     def _retain_handle(self, handle: TrainingClient) -> None:
         with self._handle_lock:

@@ -67,7 +67,7 @@ def test_controls_and_owned_observations_survive_executor_release():
             schedules={"lr": schedule},
             metric_reducer=reduce,
             parameter_norms_every=2,
-            nsys=None,
+            profiler=None,
             rank=0,
         )
     )
@@ -93,7 +93,7 @@ def test_exhausted_input_does_not_publish_a_complete_benchmark():
                 schedules=None,
                 metric_reducer=None,
                 parameter_norms_every=0,
-                nsys=None,
+                profiler=None,
                 rank=0,
             )
         )

@@ -7,8 +7,8 @@ from localmotion.orchestration.capture.files import CaptureHandle
 from localmotion.orchestration.launch.publication import OutputSpec, OutputWriter
 from localmotion_client.protocol.captures import (
     WINDOW_BYTES,
-    NsightManifest,
-    NsightWindow,
+    ProfilerManifest,
+    ProfilerWindow,
     rank_name,
 )
 from localmotion_client.protocol.codec import decode, encode
@@ -16,17 +16,17 @@ from localmotion_client.protocol.requests import ArtifactRef
 from localmotion_client.protocol.service import CONTROL_MEDIA_TYPE
 
 from .artifacts import ArtifactStore
-from .records.artifact_index import ArtifactAlias
+from .records.artifact_index import PROFILER_ALIAS, ArtifactAlias
 from .records.requests import RunIdentity
 
 
 def read_manifest(
     store: ArtifactStore, identity: RunIdentity, rank: int
-) -> NsightManifest | None:
+) -> ProfilerManifest | None:
     if store.owner_id != identity.owner_id:
         raise PermissionError("capture lookup crossed owner scope")
     reference = store.resolve_alias(
-        identity.session_id, identity.run_id, rank_name(rank), kind="nsys"
+        identity.session_id, identity.run_id, rank_name(rank), kind=PROFILER_ALIAS
     )
     if reference is None:
         return None
@@ -40,7 +40,7 @@ def read_manifest(
     if hashlib.sha256(raw).hexdigest() != reference.sha256:
         raise ValueError("capture manifest failed its checksum")
     value = decode(raw, max_bytes=WINDOW_BYTES)
-    if not isinstance(value, NsightManifest) or (
+    if not isinstance(value, ProfilerManifest) or (
         value.session_id,
         value.run_id,
         value.rank,
@@ -53,14 +53,18 @@ def read_manifest(
     return value
 
 
-def publish_manifest(store: ArtifactStore, value: NsightManifest) -> None:
+def publish_manifest(store: ArtifactStore, value: ProfilerManifest) -> None:
     raw = encode(value, max_bytes=WINDOW_BYTES)
     digest = hashlib.sha256(raw).hexdigest()
     reference = ArtifactRef(
-        "nsys-manifest." + digest, digest, len(raw), CONTROL_MEDIA_TYPE
+        "profiler-manifest." + digest, digest, len(raw), CONTROL_MEDIA_TYPE
     )
     alias = ArtifactAlias(
-        value.session_id, value.run_id, rank_name(value.rank), reference.id, "nsys"
+        value.session_id,
+        value.run_id,
+        rank_name(value.rank),
+        reference.id,
+        PROFILER_ALIAS,
     )
     existing = store.get(reference.id)
     if existing is not None:
@@ -81,20 +85,20 @@ def publish_manifest(store: ArtifactStore, value: NsightManifest) -> None:
     )
 
 
-def missing_manifest(value: NsightManifest, error: str) -> NsightManifest:
+def missing_manifest(value: ProfilerManifest, error: str) -> ProfilerManifest:
     return replace(
         value,
         status="missing",
         report=None,
         error=error,
-        window=NsightWindow(
-            value.window.start_step, value.window.steps, "missing", error=error
+        window=ProfilerWindow(
+            value.window.start_step, value.window.num_steps, "missing", error=error
         ),
     )
 
 
 def finalize_manifest(
-    store: ArtifactStore, value: NsightManifest, capture: CaptureHandle | None
+    store: ArtifactStore, value: ProfilerManifest, capture: CaptureHandle | None
 ) -> None:
     if capture is None:
         result = missing_manifest(value, "Collector did not reach worker launch.")

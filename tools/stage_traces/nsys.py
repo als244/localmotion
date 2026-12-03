@@ -4,7 +4,7 @@ import json
 import time
 from pathlib import Path
 
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.processes import worker_command
 from tools._serialization import atomic_json
 
@@ -14,7 +14,7 @@ from .report import verify
 
 def capture_command(case, options):
     attempt = Path(case["attempt"])
-    capture = NsysCapture(
+    capture = ProfilerSettings(
         executable=options["nsys"],
         gpu_metrics=options["gpu_metrics"],
         gpu_metrics_frequency=options["gpu_metrics_frequency"],

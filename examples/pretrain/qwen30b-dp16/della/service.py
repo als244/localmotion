@@ -39,8 +39,8 @@ def job_client():
             limits.creation,
             preparation_host_bytes=64 << 30,
             preparation_disk_bytes=64 << 30,
-            nsys=replace(
-                limits.creation.nsys,
+            profiler=replace(
+                limits.creation.profiler,
                 host_bytes=2 << 30,
                 disk_bytes=3 << 30,
                 finish_seconds=240,

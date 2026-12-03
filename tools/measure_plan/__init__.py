@@ -1,13 +1,13 @@
 """Measure saved training Plans through the public Executor."""
 
-__all__ = ["Context", "NsysCapture", "run"]
+__all__ = ["Context", "ProfilerSettings", "run"]
 
 
 def __getattr__(name):
-    if name == "NsysCapture":
-        from localmotion.orchestration.capture.nsys import NsysCapture
+    if name == "ProfilerSettings":
+        from localmotion.orchestration.capture.settings import ProfilerSettings
 
-        return NsysCapture
+        return ProfilerSettings
     if name in {"Context", "run"}:
         from . import api
 

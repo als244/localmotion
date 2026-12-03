@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from localmotion.orchestration.capture.nsys import NsysCapture
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.monitoring.lifecycle import Lifecycle
 
 from .monitor import GpuMonitor
@@ -32,7 +32,7 @@ class Context:
     world_size: int
 
 
-def validate(steps, warmup_steps, units_per_step, trace_final_step, nsys=None):
+def validate(steps, warmup_steps, units_per_step, trace_final_step, profiler=None):
     if type(steps) is not int or steps < 1:
         raise ValueError("steps must be a positive integer")
     if type(warmup_steps) is not int or not 0 <= warmup_steps < steps:
@@ -43,13 +43,13 @@ def validate(steps, warmup_steps, units_per_step, trace_final_step, nsys=None):
         raise ValueError(
             "final-step tracing must leave at least one untraced measured update"
         )
-    if nsys is not None:
-        if not isinstance(nsys, NsysCapture):
-            raise TypeError("nsys must be NsysCapture or None")
-        if nsys.start_step + nsys.steps - 1 > steps:
+    if profiler is not None:
+        if not isinstance(profiler, ProfilerSettings):
+            raise TypeError("profiler must be ProfilerSettings or None")
+        if profiler.start_step + profiler.num_steps - 1 > steps:
             raise ValueError("Nsight capture must fit within the requested updates")
         measured = set(range(warmup_steps + 1, steps + 1))
-        measured.difference_update(nsys.step_numbers)
+        measured.difference_update(profiler.step_numbers)
         if trace_final_step:
             measured.discard(steps)
         if not measured:
@@ -79,7 +79,7 @@ def run(
     unit_label="items",
     monitor=True,
     trace_final_step=True,
-    nsys=None,
+    profiler=None,
 ):
     """Execute a saved training Plan in each participating fresh worker.
 
@@ -98,12 +98,12 @@ def run(
     collects a runtime trace on every rank. Warmup and traced updates still
     train, but are excluded from the reported steady median. Trace files are
     written after runtime cleanup; set ``trace_final_step=False`` to disable.
-    ``nsys=NsysCapture(...)`` bounds an external capture and enables semantic
-    annotations. Launch each worker with ``nsys.rank_command`` inside torchrun
+    ``profiler=ProfilerSettings(...)`` bounds an external capture and enables semantic
+    annotations. Launch each worker with ``profiler.rank_command`` inside torchrun
     to collect each assigned GPU. Captured updates are excluded
     from steady timing; run() does not launch a collector inside an existing worker.
     """
-    validate(steps, warmup_steps, units_per_step, trace_final_step, nsys)
+    validate(steps, warmup_steps, units_per_step, trace_final_step, profiler)
     if type(parameter_norms_every) is not int or parameter_norms_every < 0:
         raise ValueError("parameter_norms_every must be a nonnegative integer")
     worker_rank = int(os.environ.get("RANK", "0"))
@@ -137,7 +137,7 @@ def run(
                 units_per_step,
                 unit_label,
                 trace_final_step,
-                nsys,
+                profiler,
             )
 
 
@@ -158,7 +158,7 @@ def _execute(
     units_per_step,
     unit_label,
     trace_final_step,
-    nsys,
+    profiler,
 ):
     with timing.phase("imports"):
         from localmotion import Executor, Plan
@@ -202,6 +202,8 @@ def _execute(
                 )
 
     with timing.managed("control_group", workers(count, rank_map=rank_map)) as group:
+        if profiler is not None:
+            profiler.validate_world(group.count)
         context = Context(plan, group.logical_rank, group.rank, group.count)
         with timing.phase("configuration"):
             options = (
@@ -245,7 +247,7 @@ def _execute(
                     schedules=schedules,
                     metric_reducer=metric_reducer,
                     parameter_norms_every=parameter_norms_every,
-                    nsys=nsys,
+                    profiler=profiler,
                     rank=group.rank,
                 ):
                     emit(result, time.perf_counter() - started, stream, None)
@@ -290,7 +292,7 @@ def _execute(
             units_per_step=units_per_step,
             unit_label=unit_label,
             trace_final_step=trace_final_step,
-            nsys=nsys,
+            profiler=profiler,
         )
         result.update(
             plan=str(path.resolve()),
@@ -328,10 +330,10 @@ def summarize(
     units_per_step,
     unit_label,
     trace_final_step=False,
-    nsys=None,
+    profiler=None,
 ):
     """Compare synchronous updates by max-rank time before taking the median."""
-    validate(steps, warmup_steps, units_per_step, trace_final_step, nsys)
+    validate(steps, warmup_steps, units_per_step, trace_final_step, profiler)
     per_rank = sorted(per_rank, key=lambda row: row["rank"])
     if not per_rank or len({row["rank"] for row in per_rank}) != len(per_rank):
         raise ValueError("expected one result for every distinct logical rank")
@@ -344,11 +346,11 @@ def summarize(
             zip(*(rank["steps"] for rank in per_rank), strict=True)
         )
     ]
-    nsys_steps = [] if nsys is None else list(nsys.step_numbers)
+    profiler_steps = [] if profiler is None else list(profiler.step_numbers)
     steady = [
         row
         for row in combined[warmup_steps : steps - int(trace_final_step)]
-        if row["step"] not in nsys_steps
+        if row["step"] not in profiler_steps
     ]
     median = statistics.median(row["seconds"] for row in steady)
     return dict(
@@ -357,7 +359,7 @@ def summarize(
         per_rank=per_rank,
         warmup_steps=warmup_steps,
         trace_step=steps if trace_final_step else None,
-        nsys_steps=nsys_steps,
+        profiler_steps=profiler_steps,
         steady_steps=[row["step"] for row in steady],
         median_seconds=median,
         units_per_step=units_per_step,

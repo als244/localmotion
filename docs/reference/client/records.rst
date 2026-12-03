@@ -87,6 +87,6 @@ Plans, reports and diagnostics
 
 .. autoclass:: localmotion_client.protocol.metrics.MetricSnapshot
 
-.. autoclass:: localmotion_client.protocol.captures.NsightManifest
+.. autoclass:: localmotion_client.protocol.captures.ProfilerManifest
 
-.. autoclass:: localmotion_client.protocol.captures.NsightWindow
+.. autoclass:: localmotion_client.protocol.captures.ProfilerWindow

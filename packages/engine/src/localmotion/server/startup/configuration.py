@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from localmotion.checkpoint.file_digest import checksum_cache
 from localmotion.orchestration.capture.files import CollectorLimits
+from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.admission import (
     NodeAdmission,
 )
@@ -81,8 +82,8 @@ class LocalCreationLimits:
         Entries a preparation's working directory may hold, profiling cache
         included. Workers whose programs differ keep one cache entry per
         worker and task.
-    nsys : CollectorLimits, default CollectorLimits()
-        Envelope of the Nsight Systems collector, for runs that capture.
+    profiler : CollectorLimits, default CollectorLimits()
+        Envelope of the execution profiler, for runs that capture.
     worker_startup_seconds : float, default 1800
         How long a started worker may take to report ready, in seconds. A
         worker binds its Plans and loads the run's model values in that
@@ -95,7 +96,7 @@ class LocalCreationLimits:
         If an integer envelope is not an int of at least 1, or
         ``worker_startup_seconds`` is not a positive number.
     TypeError
-        If ``worker`` is not a `WorkerHost` or ``nsys`` is not a
+        If ``worker`` is not a `WorkerHost` or ``profiler`` is not a
         `CollectorLimits`.
     """
 
@@ -106,7 +107,7 @@ class LocalCreationLimits:
     publication_bytes: int
     log_bytes: int
     max_preparation_files: int
-    nsys: CollectorLimits = field(default_factory=CollectorLimits)
+    profiler: CollectorLimits = field(default_factory=CollectorLimits)
     # A started worker binds its Plans and loads the run's model values before
     # it reports ready, so the wait grows with the checkpoint and its storage.
     # A worker that exits is seen at once; this bounds only one that hangs.
@@ -124,8 +125,8 @@ class LocalCreationLimits:
             integer(getattr(self, name), name, minimum=1)
         if not isinstance(self.worker, WorkerHost):
             raise TypeError("worker host envelope requires WorkerHost")
-        if not isinstance(self.nsys, CollectorLimits):
-            raise TypeError("Nsight deployment envelope requires CollectorLimits")
+        if not isinstance(self.profiler, CollectorLimits):
+            raise TypeError("profiler deployment envelope requires CollectorLimits")
         if not number(self.worker_startup_seconds, "worker startup wait", minimum=0):
             raise ValueError("worker startup wait must be positive")
 
@@ -308,6 +309,12 @@ class LocalCreationFactory:
             topology=row["settings"].get("topology"),
         )
         execution = request.execution or Execution.from_dict(row["execution"])
+        capture = ProfilerSettings.from_settings(execution.profiler)
+        if capture is not None:
+            try:
+                capture.validate_world(layout.world_size)
+            except ValueError as error:
+                raise HardwareSelectionError(str(error)) from error
         nodes = {node.id: node for node in inventory.nodes}
         headroom = {}
         for node_id in set(placement.nodes):
@@ -323,8 +330,8 @@ class LocalCreationFactory:
                     )
                 )
             )
-            if execution.nsys:
-                fixed += count * self.limits.nsys.host_bytes
+            if capture is not None:
+                fixed += len(capture.selected(ranks)) * self.limits.profiler.host_bytes
             capacity = node.host_capacity_bytes
             if not placement.uses_daemons:
                 capacity -= self.base_host_bytes
