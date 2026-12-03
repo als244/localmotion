@@ -20,6 +20,7 @@ def warm_collectives(
         except Exception as error:
             failure = str(error)
         groups.check(failure)
+
         try:
             if active:
                 function = PackedCollective(request, groups.for_members(request.ranks))
@@ -33,6 +34,17 @@ def warm_collectives(
         except Exception as error:
             failure = str(error)
         groups.check(failure)
+
+    local_groups = {r.ranks for r in requests if groups.logical_rank in r.ranks}
+    for members in sorted(local_groups):
+        label = (
+            "collectives"
+            if len(local_groups) == 1
+            else f"collectives ({len(members)} ranks)"
+        )
+        torch.ops.localmotion._name_collective_streams(
+            groups.for_members(members).group_name, label
+        )
 
 
 def _arguments(

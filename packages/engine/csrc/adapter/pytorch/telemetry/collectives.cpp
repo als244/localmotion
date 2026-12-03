@@ -6,6 +6,8 @@
 #include <ATen/record_function.h>
 #include <ATen/cuda/CUDAEvent.h>
 #include <c10/cuda/CUDAStream.h>
+#include <nvtx3/nvToolsExtCuda.h>
+#include <torch/csrc/distributed/c10d/GroupRegistry.hpp>
 #include <torch/csrc/distributed/c10d/ProcessGroup.hpp>
 #include <torch/csrc/distributed/c10d/ProcessGroupNCCL.hpp>
 #include <torch/library.h>
@@ -38,6 +40,28 @@ struct NcclEvents : c10d::ProcessGroupNCCL::WorkNCCL {
   auto start() const { return ncclStartEvent_; }
   auto stop() const { return ncclEndEvent_; }
 };
+
+// PyTorch 2.13 owns one or more CUDA streams per NCCL backend. Its protected
+// stream table holds the actual kernel launch handles; the caller's stream
+// only carries the dependency. Inspect the live group at the idle end of warmup.
+struct NcclStreams : c10d::ProcessGroupNCCL {
+  static void name(c10d::ProcessGroupNCCL& group, const char* label) {
+    auto streams = &NcclStreams::ncclStreams_;
+    auto mutex = &NcclStreams::mutex_;
+    std::lock_guard lock(group.*mutex);
+    for (const auto& entry : group.*streams) {
+      nvtxNameCuStreamA(entry.second.stream(), label);
+    }
+  }
+};
+
+void name_collective_streams(const std::string& group_name, const std::string& label) {
+  auto group = c10d::resolve_process_group(group_name);
+  auto backend = group->getBackend(c10::DeviceType::CUDA);
+  if (auto* nccl = dynamic_cast<c10d::ProcessGroupNCCL*>(backend.get())) {
+    NcclStreams::name(*nccl, label.c_str());
+  }
+}
 
 struct Record {
   LocalMotionTraceContext context{};
@@ -261,6 +285,7 @@ Dict end() {
 } // namespace
 
 TORCH_LIBRARY_FRAGMENT(localmotion, m) {
+  m.def("_name_collective_streams(str group_name, str label) -> ()", &name_collective_streams);
   m.def("_collective_trace_begin(int capacity) -> ()", &begin);
   m.def("_collective_trace_end() -> Dict(str, Any)", &end);
 }
