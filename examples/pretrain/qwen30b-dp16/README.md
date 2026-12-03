@@ -27,9 +27,15 @@ replica together. [Rank placement across nodes](https://localmotion.readthedocs.
 
 Each execution records 50 ordinary updates, a runtime trace on update 51 and
 one Nsight capture covering updates 52 and 53. Each rank samples its own GPU.
-The execution script links each layout's `nsys/` directory to Della storage
-under `~/storage/training/examples/pretrain/qwen30b-dp16/`. An existing link
-selects the destination for that layout. `compare.py` checks update
+The launch script prints the resolved Nsight destination before starting the
+workers. By default, `artifacts/execution/<layout>/nsys/` links to
+`~/storage/training/examples/pretrain/qwen30b-dp16/<layout>/nsys/`. You can
+point it to another writable directory under `~/storage/`. Capture working
+files use each compute node's temporary directory.
+
+For a repeat run, set `QWEN_RUN_DIR` to a fresh artifact directory and link its
+`preperation/` to the existing phase artifacts to reuse `plans.lm`.
+`compare.py` checks update
 numbers, token counts, optimizer settings and finite losses. It reports the
 largest absolute difference in training loss, token cross-entropy and router
 balance for every pair of runs. Its acceptance threshold is 0.001 for training

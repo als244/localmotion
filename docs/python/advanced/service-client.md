@@ -339,10 +339,11 @@ retain the verified loss and metrics alongside the confirmed execution effect an
 counters. Unavailable scalars stay absent, including a crash before the terminal
 record commits. Queries preserve the collected values and perform no averaging.
 
-Once every rank confirms an update, the next queued step can use the updated
-weights even if publishing the previous result fails. The earlier future
-reports the publication error and the confirmed update count. If a worker's
-execution outcome is unknown, the service stops the run.
+If every rank applies an update but its required result cannot be published,
+the step future reports `publication_failed` and the confirmed update count.
+Already-queued steps that depend on it fail before execution. Once their futures
+settle, a newly submitted step continues from the updated weights if the run is
+still valid. An unknown worker execution outcome stops the run.
 
 Pages contain `records`, a fixed journal boundary `through`, and an optional
 `next_cursor`. Follow `next_cursor` while keeping the same `through` to finish that
@@ -631,10 +632,12 @@ records selected/completed updates, history and first/last request IDs. Native
 reports finalize after worker exit, so a completed selected update can still have
 pending report status. After `training.close().result()`, query until finalization
 finishes. A ready report requires both complete worker evidence and successful
-collector exit. If `capture.report` is present, create `traces/nsys/` and call
-`capture.report.download("traces/nsys/rank-0.nsys-rep").result()` to download verified
-native bytes. Failed captures may retain a partial report, identified by their
-status and error. Capture publication failure does not repeat completed training.
+collector exit. Download a ready report with
+`capture.report.download("traces/nsys/rank-0.nsys-rep").result()`. The client
+creates parent directories and verifies the downloaded bytes. Choose a destination
+with room for one report per captured rank. Failed captures may retain a partial
+report, identified by their status and error. Capture publication failure does
+not repeat completed training.
 
 After reconnecting with the same session, use
 `service.get_nsys(run_id, rank=0).result()`. Final manifests and reports survive

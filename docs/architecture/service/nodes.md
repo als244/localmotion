@@ -50,10 +50,10 @@ Every exchange is one bounded request from the node daemon, over HTTPS unless
 the service is on a loopback address. TLS must verify the service's certificate
 and hostname.
 
-The node daemon keeps one command poll pending. The service answers it as soon
-as a command is queued, or with an acknowledgement once the poll duration
-passes, and the node daemon polls again at once. Heartbeats and receipts use
-separate requests, so a long command cannot block membership renewal. The node
+The daemon reuses its registration connection for command polling. It keeps one
+poll pending. The service answers when a command arrives or the poll expires.
+Heartbeats and command receipts use separate connections, so the daemon can
+renew its membership while waiting for work. The node
 daemon's request timeout must exceed the poll duration, and so must any proxy's
 ([RFC 6202](https://www.rfc-editor.org/rfc/rfc6202) describes long polling
 behind intermediaries). The registry bounds the commands pending per node and in
@@ -73,19 +73,20 @@ transport.
 | `Leave` / `Acknowledged` | End the membership after local cleanup, releasing its claims |
 | `Reconcile` / `Reconcile` | Confirm that a journaled earlier incarnation's children have exited |
 
-A command is one of:
+The daemon accepts five commands.
 
-- `claim` — reserves a complete local resource subset (bytes on each named
-  device and host bytes) and optionally allocates a free TCP rendezvous port on
-  rank 0;
-- `phase` — downloads granted preparation inputs, runs `build`, `profile`, or
-  `communicate` on the claimed device, and uploads verified outputs and logs;
-- `worker` — downloads startup grants, launches the installed persistent
-  `localmotion.training.worker.bootstrap` process, and bridges its private
-  control channel to outbound `stream/down` and `stream/up` HTTP exchanges
-  (syncing per-step input grants, output permits, verified outputs/traces, and
-  optional host-local checkpoint shards);
-- `stop` — stops any owned child process, releases the assignment's claimed
+- `claim` reserves host memory and memory on the named devices. Rank 0 can
+  also request a TCP port for rendezvous.
+- `phase` downloads preparation inputs, runs `build`, `profile`, or `communicate`
+  on the claimed device, and uploads verified outputs and logs.
+- `worker` launches the installed `localmotion.training.worker.bootstrap` process
+  with its startup files. The daemon opens two persistent connections for this
+  rank during startup. One receives commands and input files. The other returns
+  replies, results and traces. A pending receive leaves the send connection free.
+- `prefetch` lets a running worker's daemon download and verify input files for
+  a queued call. Each rank retains at most one upcoming batch. Staging can fetch
+  a file on demand if its verified copy is unavailable.
+- `stop` stops any owned child process, releases the assignment's claimed
   resources, and removes assignment scratch.
 
 The node daemon refuses any other operation. Commands name installed modules

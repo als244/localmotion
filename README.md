@@ -16,7 +16,7 @@ LocalMotion compiles PyTorch training steps, profiles compute, memory, and commu
 
 The same four phases apply to your own PyTorch model and to models in the catalog. This Qwen3-30B-A3B example builds on one GPU, profiles on eight, plans on CPU and executes on eight. [Qwen pretraining walkthrough](docs/examples/qwen-pretraining.md)
 
-For profiling and execution, `ServiceClient` sends work to a background `Server` that manages the GPU workers. Start the service locally with `python serve.py &`, or on a Slurm head node with one `NodeDaemon` per allocated GPU node. The snippets use the local endpoint. [Local startup](docs/python/client.md#start-the-service) · [Slurm startup](docs/python/advanced/deployment.md#multi-node-slurm-recipe)
+For profiling and execution, `ServiceClient` sends work to a background `Server` that manages the GPU workers. Start it locally with `python serve.py &`. On Slurm, the service can run on the head node or on the first allocated compute node, with one `NodeDaemon` per GPU node. The snippets use the local endpoint. [Local startup](docs/python/client.md#start-the-service) · [Slurm startup](docs/python/advanced/deployment.md#multi-node-slurm-recipe)
 
 ### 1. Build
 

@@ -9,12 +9,11 @@ single training state machine and [durable result semantics](../service-records.
 
 ## Select, reserve and start
 
-1. Resolve the client's logical parallelism, optional `Resources` selectors,
-   and optional per-worker `WorkerSettings` (`workers=[...]`) against either
-   the service host's local devices or registered node daemons. Automatic
-   selection uses equivalent GPU types and prefers placing cooperating groups
-   on one node when possible; mixing GPU types is refused unless explicitly
-   requested via per-worker `WorkerSettings(resources=...)`.
+1. Resolve the client's logical parallelism and `Resources` selectors against
+   local devices or registered node daemons. Automatic selection prefers
+   equivalent GPUs and places cooperating ranks on one host when possible.
+   `worker_resources` can pin individual ranks during Profile and Execute.
+   [Rank placement across nodes](../../python/advanced/build/rank-placement.md)
 2. Unless the client supplied saved Plans, run the preparation phases on the
    selected devices (`build`, `profile`, `communicate` on the assigned host or
    node daemons; `plan` on the service CPU using artifacts collected over
@@ -81,6 +80,12 @@ The client submits a global batch through `step()`, `forward_backward()` or
 selection happen automatically. `validate_batch()` uses the prepared layouts to
 reject batches that cannot fit before submission. Batch limits bound the whole
 batch across workers, and scheduled padding counts toward them.
+
+Submitting the next `step()` before waiting on the current future lets the
+client upload the next batch and the service pack it while the GPUs train.
+Remote daemons can also fetch each rank's input files during that time. Once the
+previous request completes, the controller stages the next call and releases
+execution after every rank reports ready.
 
 The preview reports resolved shapes, counts and capacities before preparation;
 step-time predictions require measured profiles. Runtime calls receive no device
