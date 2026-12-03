@@ -94,9 +94,14 @@ plan_training(
 )
 ```
 
-All rates are absolute GiB/s. Omitted settings inherit the measurements for
-each program. Intra-node and inter-node collective bandwidth and latency can
-also be overridden. With independent axes, the measured communication
+Bandwidth uses absolute GiB/s and latency uses seconds. Profile measures
+collective completion for each group and message size. To model a different
+network, supply bandwidth and latency for each link scope the collective
+crosses if the profile lacks those rates. For example, a two-node ring with
+local peers can need both `scale_up_*` and `scale_out_*`. Clearing a gradient
+buffer uses its measured GPU time in every network scenario.
+
+With independent axes, the measured communication
 scenario is always included alongside the named scenarios. Explicit cases
 describe exactly the comparisons requested. Each scenario is ranked on its
 own terms. A plan using custom rates requires selection by name at execution.

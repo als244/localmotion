@@ -48,7 +48,7 @@ explicitly when the experiment requires one replica per physical node.
 Profile records the participating logical ranks, their host grouping, the
 message size and the measured collective duration. A 16-rank all-gather that
 crosses nodes is measured on all 16 GPUs. Named link rates in Plan let you
-compare assumptions about another interconnect. [Communication scenarios](../planning.md)
+compare assumptions about another interconnect. [Named cases and transfer rates](../planning.md#named-cases-and-transfer-rates)
 
 ```python
 hardware = service.list_hardware().result()
