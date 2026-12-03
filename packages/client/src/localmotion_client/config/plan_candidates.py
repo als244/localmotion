@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, fields
 from itertools import product
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from .._records import Record, integer, number, record, text
 from .batch import Memory
 from .preparation import PlanningOptions
 
-OptimizerOrdering = Literal["stage_interleaved", "tail"]
+OptimizerOrdering = Literal["stage_interleaved", "stage_delayed", "tail"]
+OPTIMIZER_ORDERINGS = get_args(OptimizerOrdering)
 
 
 @dataclass(frozen=True)
@@ -113,7 +114,9 @@ class PlanCase(Record):
     communication : TransferRates, optional
         Named hypothetical rates. Omit for the measured scenario.
     optimizer_ordering : str, default "stage_interleaved"
-        Interleave each update with backward or run all updates at the tail.
+        Use ``stage_interleaved`` to update once gradients are ready,
+        ``stage_delayed`` to overlap gradient reductions with the next
+        backward stage, or ``tail`` to update after backward.
     recompute_fractions : sequence of float or str, optional
         Recompute shares to explore among flexible graph pairs.
     tail_save_counts : sequence of int, optional
@@ -137,8 +140,8 @@ class PlanCase(Record):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, record(kind, value, name))
-        if self.optimizer_ordering not in ("stage_interleaved", "tail"):
-            raise ValueError("optimizer_ordering must be stage_interleaved or tail")
+        if self.optimizer_ordering not in OPTIMIZER_ORDERINGS:
+            raise ValueError(f"optimizer_ordering must be one of {OPTIMIZER_ORDERINGS}")
         search = PlanningOptions(
             recompute_fractions=self.recompute_fractions,
             tail_save_counts=self.tail_save_counts,
@@ -197,10 +200,10 @@ class PlanCandidates(Record):
         if self.optimizer_ordering is not None:
             orders = _choices(self.optimizer_ordering, "optimizer_ordering")
             if len(set(orders)) != len(orders) or any(
-                v not in ("stage_interleaved", "tail") for v in orders
+                v not in OPTIMIZER_ORDERINGS for v in orders
             ):
                 raise ValueError(
-                    "use distinct stage_interleaved or tail optimizer orderings"
+                    f"use distinct optimizer orderings from {OPTIMIZER_ORDERINGS}"
                 )
             object.__setattr__(self, "optimizer_ordering", orders)
         search = PlanningOptions(

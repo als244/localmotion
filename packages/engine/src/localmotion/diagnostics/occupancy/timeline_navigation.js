@@ -139,7 +139,7 @@ if (variant) {
       "Passes × breadth": s.data_ordering && s.data_ordering.depth + " × " + s.data_ordering.breadth,
       Recompute: [resolutionLabel(s.resolution), retention].filter(Boolean).join(" · "),
       "Tail saves": s.search?.tail_save_counts?.join(", "),
-      "Optimizer order": {stage_interleaved: "Stage interleaved", tail: "Tail"}[s.optimizer_ordering] ?? s.optimizer_ordering,
+      "Optimizer order": {stage_interleaved: "Stage interleaved", stage_delayed: "Stage delayed", tail: "Tail"}[s.optimizer_ordering] ?? s.optimizer_ordering,
     };
   }
   const values = new Map(variants.map(c => [c, axes(c)]));

@@ -1,4 +1,4 @@
-"""Optimizer reduction prefixes, serialized with ordinary compute tasks."""
+"""Build the measured padding and collective chain for each optimizer gradient."""
 
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -14,24 +14,34 @@ def optimizer_reductions(
     *,
     device_id: str,
     sequence: TrainingSequence,
+    overlap: bool = False,
 ) -> list[TaskSpec]:
     """Reduce the current accumulator immediately before its local update.
 
     A spilled accumulator is restored as zeros plus this rank's owned shard;
     summing those disjoint contributions reconstructs the previous total once.
     Reduction output has separate storage, so spilling the input remains safe.
-    These task boundaries expose costs, not independent communication streams.
+    For a delayed update, padding runs on compute and collectives use their own
+    task lane. Each gradient then waits for its producer and its own padding.
     """
     tasks = []
-    resource = ResourceSpec(device_id, ResourceKind.COMPUTE)
+    compute = ResourceSpec(device_id, ResourceKind.COMPUTE)
+    communication = (
+        ResourceSpec(device_id, ResourceKind.COMMUNICATION) if overlap else compute
+    )
+    ready = dependencies
     for item in templates:
+        if overlap:
+            # Independent gradient padding can run while an earlier gradient
+            # reduces. order_collectives preserves the collective issue order.
+            dependencies = ready
         source = item["source"]
         prefix = f"gradient.{item['name']}"
         padding = item["padding"]
         if padding is not None:
             task = TaskSpec(
                 prefix + ".pad",
-                resource,
+                compute,
                 padding["profile_key"],
                 dependencies=dependencies,
                 inputs=(source,),
@@ -54,7 +64,7 @@ def optimizer_reductions(
             scatter = phase["operation"] == "reduce_scatter"
             task = TaskSpec(
                 f"{prefix}.{index}.{phase['operation']}",
-                resource,
+                communication,
                 phase["profile_key"],
                 dependencies=dependencies,
                 inputs=(source,),

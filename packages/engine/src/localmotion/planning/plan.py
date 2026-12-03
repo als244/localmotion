@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import suppress
 from dataclasses import replace
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from localmotion.artifacts.budgets import MemoryBudgets
 from localmotion.artifacts.plan import Plan
@@ -14,6 +14,7 @@ from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.communication import CommunicationInfo
 from localmotion.communication.memory import communication_overhead
 from localmotion.errors import PlanInfeasibleError
+from localmotion_client.config.plan_candidates import OptimizerOrdering
 
 from .admission.program import caller_output_aliases, program_admission
 from .costs import simulation_inputs
@@ -34,7 +35,7 @@ def plan_program(
     pool_memory: PoolMemoryProfile | None = None,
     search_options: SearchOptions | None = None,
     ordering: StepDataOrdering | None = None,
-    optimizer_ordering: Literal["stage_interleaved", "tail"] = "stage_interleaved",
+    optimizer_ordering: OptimizerOrdering = "stage_interleaved",
     reserved_spill_bytes: int = 0,
 ) -> Plan:
     """Choose a Plan for a profiled Program within memory budgets.
@@ -63,9 +64,10 @@ def plan_program(
     ordering : StepDataOrdering, optional
         Traversal of a training Program's examples. By default depth-first.
     optimizer_ordering : str, default "stage_interleaved"
-        When each optimizer update runs: ``"stage_interleaved"``, once the
-        gradients it needs are written and the old weights it changes are
-        read; or ``"tail"``, after the whole backward.
+        ``"stage_interleaved"`` updates after the last contributing gradient
+        write and old-weight read. ``"stage_delayed"`` lets the gradient
+        reductions overlap the next backward stage before the local update.
+        ``"tail"`` updates after the whole backward.
     reserved_spill_bytes : int, default 0
         Spill held for persistent state the other operations of its run keep
         while this Plan runs, which it does not hold itself: the search plans
@@ -114,7 +116,7 @@ def _plan_program(
     pool_memory: PoolMemoryProfile | None = None,
     search_options: SearchOptions | None = None,
     ordering: StepDataOrdering | None = None,
-    optimizer_ordering: Literal["stage_interleaved", "tail"] = "stage_interleaved",
+    optimizer_ordering: OptimizerOrdering = "stage_interleaved",
     reserved_spill_bytes: int = 0,
     alternatives: dict[str, Plan] | None = None,
 ) -> Plan:

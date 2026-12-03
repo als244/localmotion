@@ -29,7 +29,7 @@ plan_training(
     global_batch=BatchConfig(limits={"token_capacity": 2097152, "max_sequences": 4096}),
     plan_candidates=PlanCandidates(
         memory=[Memory(device_gib=20, spill_gib=96), Memory(device_gib=40, spill_gib=64)],
-        optimizer_ordering=["stage_interleaved", "tail"],
+        optimizer_ordering=["stage_interleaved", "stage_delayed", "tail"],
         recompute_fractions=[0, 0.5, 1],
         tail_save_counts=[0, 2],
         data_orderings=[(1, 4), (2, 2), (4, 1)],
@@ -46,7 +46,10 @@ plan_training(
   microbatch order. Attention with dropout disabled permits reordering.
 - **Optimizer order.** The default `stage_interleaved` updates a parameter
   once its gradients are ready and all reads of its old value have finished.
-  `tail` runs optimizer tasks after backward. This choice applies to an
+  With `stage_delayed`, a separate communication stream can reduce gradients
+  while the next backward stage runs. The optimizer waits for the reduced
+  shard. This can hide communication and keep more gradients live at once.
+  `tail` runs optimizer tasks after backward. Compare these orders on an
   integrated training step.
 - **Recomputation.** [Graph-pair policies](build/stage-policies.md) determine the forward/backward forms available to Plan.
   PressureFit searches which form to use for each flexible group. A

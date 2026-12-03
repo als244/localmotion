@@ -128,21 +128,31 @@ separate device transfers merely because they belong to an optimizer.
 
 ## Ordering and distributed ownership
 
-Build records the local update and its dependencies. Planning chooses
-`optimizer_ordering="stage_interleaved"` or `"tail"`. An update may run only after
-all contributing backwards and all tasks that read its old weight have finished.
-Interleaving therefore never changes weights still needed by recomputation.
+Build records the local update and its dependencies. Each update waits for
+every contributing backward and every reader of its old weights, including
+recomputation. The planner can compare three optimizer orders.
+
+- `stage_interleaved` runs the gradient reduction and update together as
+  soon as their dependencies allow.
+- `stage_delayed` puts eligible reductions on a separate communication stream.
+  The next backward stage can run while the collective reads the local
+  gradient. The optimizer then consumes the completed reduction. At the end
+  of backward the remaining gradients reduce before their update.
+- `tail` runs the reductions and updates after backward.
 
 The central `parallelism` specification determines parameter replicas, gradient
 contributors and storage ownership. Gradient reduction, local update and weight
-publication have separate IR cost records, but execute consecutively on the same
-ordered compute resource. Local update build/profile requires no process group;
-communication timing and memory evidence come from `CommunicationInfo`.
+publication have separate IR cost records. A terminal update can write its
+persistent weight shard directly when every future reader fetches from that
+shard. The local update can be built and profiled on one rank. Collective
+timing and memory evidence come from `CommunicationInfo`.
 
 A sharded parameter's fetch and a sharded gradient's eviction each complete as
-one compound transfer: the gather or reduction runs on the route's stream, and one completion covers
-the conversion and the copy. Final optimizer reduction writes a separate owned
-output, so a concurrent spill of the original accumulator remains valid.
+one compound transfer. The gather or reduction runs on the route's stream,
+and one completion covers the conversion and the copy. The optimizer's
+reduce-scatter writes a separate owned shard. Its input allocation stays live
+through collective completion. With replica groups, the corresponding owners
+then all-reduce the shard in place before the optimizer reads it.
 
 Flat sharding requires each flat slice to be independently updatable: the
 frontend accepts the elementwise Adam, AdamW and SGD it knows, and any other

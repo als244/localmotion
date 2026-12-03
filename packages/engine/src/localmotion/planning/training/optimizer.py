@@ -1,24 +1,48 @@
 """Place local updates after every required gradient write and old-weight read."""
 
+from bisect import bisect_right
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from typing import Any
 
 from localmotion.ir import MutationSpec, ResourceKind, ResourceSpec, TaskSpec
+from localmotion_client.config.plan_candidates import (
+    OPTIMIZER_ORDERINGS,
+    OptimizerOrdering,
+)
 
 from .gradients import optimizer_reductions
+from .order import coordinates
 from .tasks import TrainingSequence
+
+
+def _backward_stage_ends(tasks: Sequence[TaskSpec]) -> list[int]:
+    """One boundary per contiguous backward stage, across forms and microbatches."""
+    ends: list[int] = []
+    previous = None
+    for index, task in enumerate(tasks):
+        if task.phase != "backward":
+            previous = None
+            continue
+        where = coordinates(task.task_id)
+        stage = where[1] if where is not None else task.task_id
+        if stage != previous:
+            ends.append(index)
+        else:
+            ends[-1] = index
+        previous = stage
+    return ends
 
 
 def place_optimizer(
     sequence: TrainingSequence,
     components: Sequence[Mapping[str, Any]],
     *,
-    ordering: Literal["stage_interleaved", "tail"],
+    ordering: OptimizerOrdering,
     aliases: Mapping[str, str],
     device_id: str,
 ) -> TrainingSequence:
-    if ordering not in {"stage_interleaved", "tail"}:
-        raise ValueError("optimizer_ordering must be 'stage_interleaved' or 'tail'")
+    if ordering not in OPTIMIZER_ORDERINGS:
+        raise ValueError(f"optimizer_ordering must be one of {OPTIMIZER_ORDERINGS}")
     if not components:
         return sequence
     # Include reads of aliased views, not only the canonical parameter object.
@@ -32,6 +56,9 @@ def place_optimizer(
             touches.setdefault(aliases[value], []).append((index, task.task_id))
     insertions: dict[int, list[TaskSpec]] = {}
     entries = {entry["task_id"]: entry for entry in sequence.entrypoints}
+    backward_ends = (
+        _backward_stage_ends(sequence.tasks) if ordering == "stage_delayed" else []
+    )
     previous = "invocation_start"
     previous_position = 0
     for component in components:
@@ -47,13 +74,24 @@ def place_optimizer(
             if ordering == "tail"
             else max((index for index, _ in accesses), default=0)
         )
-        position = max(position, previous_position)
+        ready = max(position, previous_position)
         dependencies = tuple(dict.fromkeys((previous, *(task for _, task in accesses))))
-        block = insertions.setdefault(position, [])
-        prefix = optimizer_reductions(
-            reductions, dependencies, device_id=device_id, sequence=sequence
+        following = bisect_right(backward_ends, position)
+        overlap = (
+            bool(reductions)
+            and following < len(backward_ends)
+            and ready < backward_ends[following]
         )
-        block.extend(prefix)
+        position = backward_ends[following] if overlap else ready
+        prefix = optimizer_reductions(
+            reductions,
+            dependencies,
+            device_id=device_id,
+            sequence=sequence,
+            overlap=overlap,
+        )
+        insertions.setdefault(ready, []).extend(prefix)
+        block = insertions.setdefault(position, [])
         if prefix:
             dependencies = (*dependencies, *(task.task_id for task in prefix))
         identifier = component["task_id"]

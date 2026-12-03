@@ -12,9 +12,10 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from localmotion.memory import SpillPool
+from localmotion_client.config.plan_candidates import OptimizerOrdering
 from qualification.numerical.cases import build_case
 from qualification.numerical.model_case import ModelImplementation, NumericalCase
 from qualification.precision import dtype_overrides
@@ -35,7 +36,7 @@ class CaseRequest:
     data_geometry: list[dict[str, Any]] | None
     case_factory: str | None
     case_options: dict[str, Any]
-    optimizer_ordering: Literal["stage_interleaved", "tail"] = "stage_interleaved"
+    optimizer_ordering: OptimizerOrdering = "stage_interleaved"
     data_ordering: str | None = None
     steps: int = 5
     model_dtype: str | None = None

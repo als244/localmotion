@@ -1,12 +1,12 @@
 """Select an example traversal using only saved IR and call metadata."""
 
 from dataclasses import replace
-from typing import Literal
 
 from localmotion.artifacts.program import Program
 from localmotion.errors import PlanInfeasibleError
 from localmotion.ir import MemoryLocation, ResidencySpec
 from localmotion.step.ordering import StepDataOrdering
+from localmotion_client.config.plan_candidates import OptimizerOrdering
 
 from .communication import order_collectives
 from .identity import canonicalize_tasks
@@ -19,7 +19,7 @@ def bind_training(
     ordering: StepDataOrdering | None = None,
     *,
     accumulate: bool = False,
-    optimizer_ordering: Literal["stage_interleaved", "tail"] = "stage_interleaved",
+    optimizer_ordering: OptimizerOrdering = "stage_interleaved",
 ) -> Program:
     templates = program.bindings.get("training_templates")
     if templates is None:

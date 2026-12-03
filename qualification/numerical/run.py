@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from localmotion_client.config.plan_candidates import OPTIMIZER_ORDERINGS
 from qualification.device_defaults import (
     add_memory_budget_arguments,
     numerical_defaults,
@@ -85,7 +86,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--steps", type=int, default=5)
     parser.add_argument(
         "--optimizer-ordering",
-        choices=("stage_interleaved", "tail"),
+        choices=OPTIMIZER_ORDERINGS,
         default="stage_interleaved",
         help="place grouped optimizer stages as soon as their gradients are final",
     )

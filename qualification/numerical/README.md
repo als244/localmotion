@@ -62,7 +62,8 @@ config rather than on its own command line, and
 
 Optimizer updates are grouped by captured training stage and placed immediately
 after that stage's final-microbatch backward task by default. Pass
-`--optimizer-ordering tail` only for an explicit ordering comparison.
+`--optimizer-ordering stage_delayed` to overlap gradient collectives with
+the next backward stage, or `--optimizer-ordering tail` to update after backward.
 
 The planned arm uses four separate processes, shared with the performance gate:
 

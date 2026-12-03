@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Final
 
+from localmotion_client.config.plan_candidates import OPTIMIZER_ORDERINGS
 from qualification.device_defaults import add_memory_budget_arguments
 from qualification.numerical.cases import DEFAULT_DEVICE_BUDGETS
 from qualification.numerical.references import DEFAULT_REFERENCE_DIRECTORY
@@ -123,7 +124,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=20_260_811)
     parser.add_argument(
         "--optimizer-ordering",
-        choices=("stage_interleaved", "tail"),
+        choices=OPTIMIZER_ORDERINGS,
         default="stage_interleaved",
         help=(
             "group optimizer updates by stage and place them at their gradient frontier"

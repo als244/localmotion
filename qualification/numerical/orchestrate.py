@@ -11,8 +11,8 @@ import os
 import subprocess
 from argparse import Namespace
 from pathlib import Path
-from typing import Literal
 
+from localmotion_client.config.plan_candidates import OptimizerOrdering
 from qualification.numerical.model_case import ModelImplementation
 from qualification.pipeline.process import python_command
 from qualification.precision import dtype_arguments
@@ -32,7 +32,7 @@ def orchestrate(
     data_geometry_argument: str | None,
     case_factory: str | None,
     case_option_arguments: list[str],
-    optimizer_ordering: Literal["stage_interleaved", "tail"],
+    optimizer_ordering: OptimizerOrdering,
     data_ordering: str | None,
     steps: int,
     checkpoint_step: int,

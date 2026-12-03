@@ -1,4 +1,4 @@
-"""Optimizer reduction/update/publication stay in one ordered compute sequence."""
+"""Optimizer ordering, gradient ownership and cross-stream dependencies."""
 
 from itertools import pairwise
 
@@ -100,3 +100,85 @@ def test_reductions_stay_with_update_and_do_not_overlap_compute(ordering):
         "reduced",
     )  # Do not modify spillable local contributions.
     assert {t.task_id for t in block} <= {e["task_id"] for e in result.entrypoints}
+
+
+def test_delayed_update_overlaps_a_complete_backward_stage_with_replica_reductions():
+    compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
+    communication = ResourceSpec("cuda_0", ResourceKind.COMMUNICATION)
+    producer, second_write, next_a, next_b = (
+        "example_0001.stage_0002.save.backward",
+        "example_0000.stage_0002.save.backward",
+        "example_0001.stage_0001.save.backward",
+        "example_0000.stage_0001.save.backward",
+    )
+    sequence = TrainingSequence(
+        tasks=[
+            TaskSpec("invocation_start", compute, "control", requires_entrypoint=False),
+            TaskSpec(
+                producer, compute, "backward", outputs=("local",), phase="backward"
+            ),
+            TaskSpec(
+                second_write,
+                compute,
+                "backward",
+                inputs=("local",),
+                mutations=(MutationSpec("local"),),
+                phase="backward",
+            ),
+            TaskSpec(next_a, compute, "backward", phase="backward"),
+            TaskSpec(next_b, compute, "backward", phase="backward"),
+            TaskSpec(
+                "example_0000.stage_0000.save.backward",
+                compute,
+                "backward",
+                phase="backward",
+            ),
+        ]
+    )
+    component = {
+        "task_id": "update",
+        "profile_key": "adam",
+        "inputs": [
+            {"object_id": "weight", "leaf_index": 0},
+            {"object_id": "reduced", "leaf_index": 1},
+        ],
+        "mutations": ["weight"],
+        "host_inputs": [],
+        "replacements": [],
+        "reductions": [
+            {
+                "name": "weight",
+                "source": "local",
+                "stored": "reduced",
+                "padding": None,
+                "phases": [
+                    {"profile_key": "scatter", "operation": "reduce_scatter"},
+                    {"profile_key": "replica_sum", "operation": "all_reduce"},
+                ],
+            }
+        ],
+    }
+    result = place_optimizer(
+        sequence,
+        [component],
+        ordering="stage_delayed",
+        aliases={k: k for k in ("local", "weight", "reduced")},
+        device_id="cuda_0",
+    )
+    order_collectives(result)
+    scatter, replica_sum, following_a, following_b, update, final = result.tasks[3:]
+    assert (scatter.resource, replica_sum.resource) == (communication, communication)
+    assert scatter.inputs == ("local",) and scatter.outputs == ("reduced",)
+    assert {producer, second_write} <= set(scatter.dependencies)
+    assert replica_sum.inputs == ("reduced",) and replica_sum.mutations == (
+        MutationSpec("reduced"),
+    )
+    assert scatter.task_id in replica_sum.dependencies
+    assert [following_a.task_id, following_b.task_id, update.task_id] == [
+        next_a,
+        next_b,
+        "update",
+    ]
+    assert replica_sum.task_id in update.dependencies
+    assert scatter.task_id not in following_a.dependencies
+    assert following_b.resource == update.resource == final.resource == compute

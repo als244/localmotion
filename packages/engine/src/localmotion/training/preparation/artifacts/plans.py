@@ -20,6 +20,7 @@ from localmotion.training.preparation.capture.templates import (
     TemplateUse,
     instantiate_template,
 )
+from localmotion_client.config.plan_candidates import OPTIMIZER_ORDERINGS
 
 
 def validate_plan(
@@ -50,8 +51,8 @@ def validate_plan(
         optimizer_ordering = path.program.bindings.get(
             "optimizer_ordering", "stage_interleaved"
         )
-        if optimizer_ordering not in ("stage_interleaved", "tail") or (
-            optimizer_ordering == "tail" and use.kind != "step"
+        if optimizer_ordering not in OPTIMIZER_ORDERINGS or (
+            optimizer_ordering != "stage_interleaved" and use.kind != "step"
         ):
             raise ValueError("invalid optimizer ordering for the saved operation")
         expected = replace(
