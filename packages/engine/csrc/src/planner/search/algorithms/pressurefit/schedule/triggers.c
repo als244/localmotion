@@ -69,6 +69,9 @@ int localmotion_schedule_has_write_since(
 static int reload_compare_descending(const void *left_value, const void *right_value) {
     const Reload *left = left_value;
     const Reload *right = right_value;
+    if (left->deadline_ns != right->deadline_ns) {
+        return left->deadline_ns > right->deadline_ns ? -1 : 1;
+    }
     if (left->latest_trigger != right->latest_trigger) {
         return left->latest_trigger > right->latest_trigger ? -1 : 1;
     }
@@ -130,13 +133,6 @@ uint32_t localmotion_schedule_first_active_reload(
     return UINT32_MAX;
 }
 
-static uint64_t ideal_trigger_time(
-    const LocalMotionPressureFitResidencyProblem *problem,
-    uint32_t trigger
-) {
-    return problem->task_ideal_end_ns[trigger];
-}
-
 void localmotion_schedule_choose_latest_safe_triggers(
     const LocalMotionScheduleFacts *facts,
     Reload *reloads,
@@ -145,14 +141,11 @@ void localmotion_schedule_choose_latest_safe_triggers(
     const LocalMotionPressureFitResidencyProblem *problem = facts->problem->residency;
     for (uint32_t index = 0U; index < reload_count; ++index) {
         Reload *reload = &reloads[index];
-        const uint64_t deadline = ideal_trigger_time(
-            problem,
-            reload->latest_trigger
-        );
+        const uint64_t deadline = reload->deadline_ns;
         const uint64_t runtime = problem->fetch_runtime_ns[reload->alias];
         const uint64_t desired = deadline > runtime ? deadline - runtime : 0U;
         reload->trigger = localmotion_latest_safe_trigger(
-            problem->task_ideal_end_ns,
+            problem->task_finish_ns,
             reload->earliest_trigger,
             reload->latest_trigger,
             desired
@@ -183,7 +176,7 @@ void localmotion_schedule_choose_packed_triggers(
     for (uint32_t index = 0U; index < reload_count; ++index) {
         Reload *reload = &reloads[index];
         uint32_t device = problem->alias_device[reload->alias];
-        uint64_t deadline = ideal_trigger_time(problem, reload->latest_trigger);
+        uint64_t deadline = reload->deadline_ns;
         uint64_t finish = has_packed_start[device] != 0U &&
                 packed_start[device] < deadline
             ? packed_start[device]
@@ -191,12 +184,12 @@ void localmotion_schedule_choose_packed_triggers(
         uint64_t runtime = problem->fetch_runtime_ns[reload->alias];
         uint64_t desired = finish > runtime ? finish - runtime : 0U;
         reload->trigger = localmotion_latest_safe_trigger(
-            problem->task_ideal_end_ns,
+            problem->task_finish_ns,
             reload->earliest_trigger,
             reload->latest_trigger,
             desired
         );
-        uint64_t trigger_time = ideal_trigger_time(problem, reload->trigger);
+        uint64_t trigger_time = problem->task_finish_ns[reload->trigger];
         packed_start[device] = trigger_time > desired ? trigger_time : desired;
         has_packed_start[device] = 1U;
     }

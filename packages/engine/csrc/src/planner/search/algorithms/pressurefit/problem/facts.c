@@ -1,5 +1,6 @@
 /* What the program says about its tasks, aliases and boundaries. */
 #include "internal.h"
+#include "../../../../../common/task_lanes.h"
 
 int localmotion_problem_add_u64(uint64_t left, uint64_t right, uint64_t *result) {
     if (right > UINT64_MAX - left) {
@@ -28,6 +29,9 @@ int localmotion_problem_program_problem_valid(
         program->alias_size_bytes == NULL ||
         program->alias_retain_spill_copy == NULL ||
         program->task_device == NULL || program->task_runtime_ns == NULL ||
+        program->task_resource_kind == NULL || program->task_resource_lane == NULL ||
+        program->dependency_offsets == NULL ||
+        (program->dependency_count != 0U && program->dependencies == NULL) ||
         program->task_workspace_bytes == NULL ||
         program->input_offsets == NULL || program->output_offsets == NULL ||
         program->mutation_offsets == NULL ||
@@ -406,7 +410,9 @@ LocalMotionStatus localmotion_problem_derive_task_facts(
     PreparedProblem *prepared
 ) {
     uint32_t boundary_count = program->task_count + 1U;
-    if (validate_offsets(program->input_offsets, program->task_count,
+    if (validate_offsets(program->dependency_offsets, program->task_count,
+                         program->dependency_count) != 0 ||
+        validate_offsets(program->input_offsets, program->task_count,
                          program->input_count) != 0 ||
         validate_offsets(program->output_offsets, program->task_count,
                          program->output_count) != 0 ||
@@ -425,14 +431,31 @@ LocalMotionStatus localmotion_problem_derive_task_facts(
         prepared->device_capacity_bytes[device] =
             program->devices[device].capacity_bytes;
     }
-    uint64_t ideal_end = 0U;
+    uint64_t frontier = 0U;
     for (uint32_t task = 0U; task < program->task_count; ++task) {
-        uint32_t device = program->task_device[task];
+        const uint32_t device = program->task_device[task];
+        const uint32_t previous = localmotion_previous_on_task_lane(program, task);
+        uint64_t start = previous == UINT32_MAX ? 0U : prepared->task_finish_ns[previous];
+        for (uint32_t edge = program->dependency_offsets[task];
+             edge < program->dependency_offsets[task + 1U]; ++edge) {
+            const uint32_t predecessor = program->dependencies[edge];
+            if (predecessor >= task) {
+                return LOCALMOTION_STATUS_INVALID_ARGUMENT;
+            }
+            if (prepared->task_finish_ns[predecessor] > start) {
+                start = prepared->task_finish_ns[predecessor];
+            }
+        }
+        uint64_t finish;
         if (device >= program->device_count ||
-            localmotion_problem_add_u64(ideal_end, program->task_runtime_ns[task], &ideal_end) != 0) {
+            localmotion_problem_add_u64(start, program->task_runtime_ns[task], &finish) != 0) {
             return LOCALMOTION_STATUS_INVALID_ARGUMENT;
         }
-        prepared->task_ideal_end_ns[task] = ideal_end;
+        prepared->task_finish_ns[task] = finish;
+        /* Residency cuts score intervals between dispatch boundaries. Their
+         * clock must stay monotone even when independent tasks finish early. */
+        frontier = finish > frontier ? finish : frontier;
+        prepared->task_ideal_end_ns[task] = frontier;
         prepared->boundary_capacity_bytes[
             (uint64_t)device * boundary_count + task
         ] = program->task_workspace_bytes[task];

@@ -166,12 +166,14 @@ LocalMotionStatus localmotion_problem_reserve_resident_slice(
             first > 0U) {
             /* Consumed before it is produced, so fetched: as late as the
              * ideal timeline allows, which is where the emitter puts it. */
-            const uint64_t ideal_start = prepared->task_ideal_end_ns[first - 1U];
+            const uint64_t ideal_start = first < program->task_count
+                ? prepared->task_finish_ns[first] - program->task_runtime_ns[first]
+                : prepared->task_ideal_end_ns[first - 1U];
             const uint64_t transfer = prepared->fetch_runtime_ns[alias];
             const uint64_t target =
                 ideal_start > transfer ? ideal_start - transfer : 0U;
             prepared->fixed_fetch_trigger[alias] = localmotion_latest_safe_trigger(
-                prepared->task_ideal_end_ns, 0U, first - 1U, target
+                prepared->task_finish_ns, 0U, first - 1U, target
             );
         }
         uint64_t *slice =

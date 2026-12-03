@@ -30,6 +30,7 @@ int localmotion_problem_allocate_prepared_buffers(
         aliases,
         sizeof(*prepared->evict_runtime_ns)
     );
+    prepared->task_finish_ns = calloc(program->task_count, sizeof(*prepared->task_finish_ns));
     prepared->task_ideal_end_ns = calloc(
         program->task_count,
         sizeof(*prepared->task_ideal_end_ns)
@@ -64,7 +65,7 @@ int localmotion_problem_allocate_prepared_buffers(
         prepared->first_input_task == NULL ||
         prepared->fetch_runtime_ns == NULL ||
         prepared->evict_runtime_ns == NULL ||
-        prepared->task_ideal_end_ns == NULL ||
+        prepared->task_finish_ns == NULL || prepared->task_ideal_end_ns == NULL ||
         prepared->device_capacity_bytes == NULL ||
         prepared->boundary_capacity_bytes == NULL ||
         prepared->produced == NULL ||
@@ -92,6 +93,7 @@ void localmotion_problem_prepared_problem_destroy(PreparedProblem *prepared) {
     free(prepared->fetch_runtime_ns);
     free(prepared->evict_runtime_ns);
     free(prepared->task_ideal_end_ns);
+    free(prepared->task_finish_ns);
     free(prepared->device_capacity_bytes);
     free(prepared->boundary_capacity_bytes);
     localmotion_residency_destroy(&prepared->seed);

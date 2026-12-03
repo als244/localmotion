@@ -154,10 +154,16 @@ static int plan_span_reload(
         ) != 0) {
         return -2;
     }
+    const uint32_t consumer = latest + 1U;
+    const uint64_t deadline = consumer < facts->task_count
+        ? problem->task_finish_ns[consumer] -
+              facts->problem->context.simulation->task_runtime_ns[consumer]
+        : problem->task_ideal_end_ns[latest];
     emission->reloads[emission->reload_count] = (Reload){
         .alias = alias,
         .earliest_trigger = earliest,
         .latest_trigger = latest,
+        .deadline_ns = deadline,
         .entry_boundary = (uint32_t)start_boundary,
         .ordinal = emission->reload_count,
         .trigger = latest,

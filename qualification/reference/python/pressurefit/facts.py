@@ -37,6 +37,8 @@ class PlanningFacts:
     first_input_tasks: tuple[int, ...]
     object_capacity_by_device: dict[str, int]
     object_capacity_by_boundary: dict[str, tuple[int, ...]]
+    task_ideal_start_ns: tuple[int, ...]
+    task_finish_ns: tuple[int, ...]
     task_ideal_end_ns: tuple[int, ...]
 
     @property
@@ -110,7 +112,10 @@ def build_facts(
         if location is MemoryLocation.DEVICE and alias_number not in zero_aliases:
             anchor_sets[alias_number].add(-1)
 
-    ideal_time = 0
+    lane_finish = {}
+    finish_by_task: dict[str, int] = {}
+    ideal_start: list[int] = []
+    finish: list[int] = []
     ideal_end: list[int] = []
     for index, task in enumerate(tasks):
         input_aliases = {
@@ -151,8 +156,15 @@ def build_facts(
             if alias not in input_aliases and alias not in mutation_aliases
         )
         reservations.append(fresh_outputs)
-        ideal_time += profile_by_id[task.profile_id].runtime_ns
-        ideal_end.append(ideal_time)
+        start = max(
+            lane_finish.get(task.resource, 0),
+            max((finish_by_task[dep] for dep in task.dependencies), default=0),
+        )
+        end = start + profile_by_id[task.profile_id].runtime_ns
+        ideal_start.append(start)
+        finish.append(end)
+        lane_finish[task.resource] = finish_by_task[task.task_id] = end
+        ideal_end.append(max(ideal_end[-1], end) if ideal_end else end)
 
     for alias_id, location in final.items():
         alias_number = alias_index[alias_id]
@@ -231,6 +243,8 @@ def build_facts(
         object_capacity_by_boundary={
             device_id: tuple(values) for device_id, values in boundary_capacity.items()
         },
+        task_ideal_start_ns=tuple(ideal_start),
+        task_finish_ns=tuple(finish),
         task_ideal_end_ns=tuple(ideal_end),
     )
 

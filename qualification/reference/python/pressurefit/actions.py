@@ -113,10 +113,11 @@ def _transfer_runtime_ns(
     )
 
 
-def _ideal_trigger_time(facts: PlanningFacts, trigger: int) -> int:
-    if trigger < 0:
-        return 0
-    return facts.task_ideal_end_ns[trigger]
+def _fetch_deadline(facts: PlanningFacts, reload: Reload) -> int:
+    consumer = reload.latest_trigger + 1
+    if consumer == len(facts.tasks):
+        return facts.task_ideal_end_ns[-1]
+    return facts.task_ideal_start_ns[consumer]
 
 
 def _latest_trigger_at_or_before(
@@ -125,14 +126,14 @@ def _latest_trigger_at_or_before(
     latest: int,
     target_time_ns: int,
 ) -> int:
-    lower = max(earliest, 0)
-    insertion = bisect_right(
-        facts.task_ideal_end_ns,
-        target_time_ns,
-        lo=lower,
-        hi=latest + 1,
+    return next(
+        (
+            task
+            for task in range(latest, earliest, -1)
+            if facts.task_finish_ns[task] <= target_time_ns
+        ),
+        earliest,
     )
-    return max(earliest, insertion - 1)
 
 
 def _packed_triggers(
@@ -144,11 +145,15 @@ def _packed_triggers(
     packed_start: dict[str, int] = {}
     for reload in sorted(
         reloads,
-        key=lambda item: (item.latest_trigger, item.alias),
+        key=lambda item: (
+            _fetch_deadline(facts, item),
+            item.latest_trigger,
+            item.alias,
+        ),
         reverse=True,
     ):
         device_id = facts.alias_devices[reload.alias]
-        deadline = _ideal_trigger_time(facts, reload.latest_trigger)
+        deadline = _fetch_deadline(facts, reload)
         finish = min(deadline, packed_start.get(device_id, deadline))
         runtime = _transfer_runtime_ns(facts, config, reload.alias)
         desired_start = max(finish - runtime, 0)
@@ -163,9 +168,7 @@ def _packed_triggers(
         # interval may begin later than that boundary.  Preserve that residual
         # lane occupancy when placing the next job; otherwise two transfers
         # are incorrectly modeled as overlapping on the single FETCH lane.
-        packed_start[device_id] = max(
-            _ideal_trigger_time(facts, trigger), desired_start
-        )
+        packed_start[device_id] = max(facts.task_finish_ns[trigger], desired_start)
     return selected
 
 
@@ -188,7 +191,7 @@ def _latest_safe_triggers(
 
     selected: dict[Reload, int] = {}
     for reload in reloads:
-        deadline = _ideal_trigger_time(facts, reload.latest_trigger)
+        deadline = _fetch_deadline(facts, reload)
         runtime = _transfer_runtime_ns(facts, config, reload.alias)
         desired_start = max(deadline - runtime, 0)
         selected[reload] = _latest_trigger_at_or_before(

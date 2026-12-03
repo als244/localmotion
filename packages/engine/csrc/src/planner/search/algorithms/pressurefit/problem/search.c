@@ -76,6 +76,7 @@ static LocalMotionStatus prepare_problem(
         .fetch_runtime_ns = prepared->fetch_runtime_ns,
         .evict_runtime_ns = prepared->evict_runtime_ns,
         .task_ideal_end_ns = prepared->task_ideal_end_ns,
+        .task_finish_ns = prepared->task_finish_ns,
         .device_capacity_bytes = prepared->device_capacity_bytes,
         .boundary_capacity_bytes = prepared->boundary_capacity_bytes,
         .device_priority = source->device_priority,

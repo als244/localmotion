@@ -34,6 +34,7 @@ typedef struct PreparedProblem {
     uint32_t *first_input_task;
     uint64_t *fetch_runtime_ns;
     uint64_t *evict_runtime_ns;
+    uint64_t *task_finish_ns;
     uint64_t *task_ideal_end_ns;
     uint64_t *device_capacity_bytes;
     uint64_t *boundary_capacity_bytes;

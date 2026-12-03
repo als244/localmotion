@@ -40,6 +40,8 @@ typedef struct LocalMotionPressureFitResidencyProblem {
     const int8_t *final_location;
     const uint64_t *fetch_runtime_ns;
     const uint64_t *evict_runtime_ns;
+    /* Earliest finishes on the actual task lanes and their prefix maximum. */
+    const uint64_t *task_finish_ns;
     const uint64_t *task_ideal_end_ns;
     const uint64_t *device_capacity_bytes;
     /* Maximum task-object pressure at each [device][boundary] cell. */
@@ -213,16 +215,16 @@ static inline int localmotion_alias_may_cut(
  * target_ns, or earliest when none is: the trigger that starts a fetch as
  * late as the ideal timeline allows. */
 static inline uint32_t localmotion_latest_safe_trigger(
-    const uint64_t *task_ideal_end_ns,
+    const uint64_t *task_finish_ns,
     uint32_t earliest,
     uint32_t latest,
     uint64_t target_ns
 ) {
-    uint32_t insertion = earliest;
-    while (insertion <= latest && task_ideal_end_ns[insertion] <= target_ns) {
-        ++insertion;
+    /* A task issued later on another lane may finish earlier. */
+    while (latest > earliest && task_finish_ns[latest] > target_ns) {
+        --latest;
     }
-    return insertion == earliest ? earliest : insertion - 1U;
+    return latest;
 }
 
 /* The static home a resident lease takes: the first offset at or past the

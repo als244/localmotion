@@ -30,6 +30,7 @@ typedef struct Reload {
     uint32_t alias;
     uint32_t earliest_trigger;
     uint32_t latest_trigger;
+    uint64_t deadline_ns;
     uint32_t entry_boundary;
     uint32_t ordinal;
     uint32_t trigger;

@@ -183,14 +183,19 @@ spill memory requires an ordinary fetch. A zero-duration control task in
 generated training programs supplies an action boundary before the first
 computation; there is no free promotion of spill inputs to device memory.
 
-The heuristic clock uses profiled task runtimes $c_i$:
+For task $i$ with profiled runtime $c_i$, let $P_i$ contain its data and
+ordering dependencies and the previous task on its device stream. Before
+transfer stalls, its earliest start $S_i$ and finish $F_i$ are
 
 $$
-T_{-1}=0,\qquad T_i=\sum_{j=0}^{i}c_j.
+S_i=\max(\{F_j:j\in P_i\}\cup\{0\}),\qquad F_i=S_i+c_i.
 $$
 
-$T_i$ is the ideal end of task $i$, before transfer or capacity stalls. The
-estimated duration of a fetch of alias $a$ is
+On a single stream, these are the cumulative task times. Independent streams
+can finish tasks in a different order from submission. Residency scoring uses
+the largest finish seen through each dispatch boundary. Fetches use individual
+task finishes and their consumer's earliest start. The estimated duration of
+a fetch of alias $a$ is
 
 $$
 f_a=\left\lceil\frac{10^9s_a}{\max(B_{\mathrm{fetch,solo}},B_{\mathrm{fetch,concurrent}})}\right\rceil.
@@ -403,14 +408,16 @@ described above.
 Every rule chooses a trigger $k_r\in[E_r,L_r]$. This is an **enqueue boundary**,
 not an exact wire-start timestamp. The fetch lane is FIFO, and destination
 memory is reserved at the trigger even if the copy must wait behind others.
-The heuristic consumer deadline is $T_{L_r}$.
+The deadline $D_r$ is the earliest start of the task following $L_r$. A
+terminal fetch uses the largest task finish. An independent gradient
+collective can still be running when a backward task needs its inputs.
 
 Define the common helper
 
 $$
 \operatorname{Latest}(E,L,t)=
 \begin{cases}
-\max\{i\in[E,L]:T_i\leq t\},& \text{if this set is nonempty},\\
+\max\{i\in[E,L]:F_i\leq t\},& \text{if this set is nonempty},\\
 E,& \text{otherwise}.
 \end{cases}
 $$
@@ -432,7 +439,7 @@ occupancy, but usually exposes the transfer to its consumer.
 Each reload is considered independently:
 
 $$
-k_r=\operatorname{Latest}(E_r,L_r,\max(0,T_{L_r}-f_a)).
+k_r=\operatorname{Latest}(E_r,L_r,\max(0,D_r-f_a)).
 $$
 
 There is no accounting for another fetch occupying the lane. Two reloads can
@@ -440,17 +447,17 @@ each appear to meet a deadline and still queue behind each other.
 
 ### `packed-fifo`
 
-Process reloads in descending latest-trigger order, breaking ties by descending
-alias index, then ascending original emission ordinal. Pack a separate time
-cursor for each device's fetch lane:
+Process reloads from the latest deadline to the earliest. Break ties by
+descending latest trigger, descending alias index and ascending emission
+ordinal. Each device has a separate fetch cursor.
 
 ```text
 packed_start[device] = infinity
-for r in sort(reloads, key=(-latest_trigger, -alias, ordinal)):
-    finish  = min(T[L_r], packed_start[device(r)])
+for r in sort(reloads, key=(-deadline, -latest_trigger, -alias, ordinal)):
+    finish  = min(D_r, packed_start[device(r)])
     desired = max(0, finish - fetch_duration[r])
     k_r     = Latest(E_r, L_r, desired)
-    packed_start[device(r)] = max(T[k_r], desired)
+    packed_start[device(r)] = max(F[k_r], desired)
 ```
 
 The last line preserves a desired start lying between task boundaries; it
