@@ -599,12 +599,18 @@ class DaemonAssignments:
         scope = command.scope
         checkpoint_root = self._checkpoint_root
         stop_event = Event()
+        first_sequence = 1 if payload.get("sequenced_worker_stream") is True else None
 
         def run_downlink() -> None:
             buf = bytearray()
+            sequence = first_sequence
             try:
                 while not stop_event.is_set():
-                    chunk, eof = transport.stream_down(assignment, scope)
+                    chunk, eof = transport.stream_down(
+                        assignment, scope, sequence=sequence
+                    )
+                    if sequence is not None:
+                        sequence += 1
                     if chunk:
                         buf.extend(chunk)
                         while len(buf) >= _FRAME_PREFIX.size:
@@ -659,15 +665,22 @@ class DaemonAssignments:
 
         def run_uplink() -> None:
             pending = bytearray()
+            sequence = first_sequence
+            failed = False
             shard_tmp: Path | None = None
             shard_file: BinaryIO | None = None
             shard_digest: Any = None
 
             def flush_pending(*, eof: bool = False) -> None:
+                nonlocal sequence
                 if pending or eof:
                     data = bytes(pending)
                     pending.clear()
-                    transport.stream_up(assignment, scope, data, eof=eof)
+                    transport.stream_up(
+                        assignment, scope, data, eof=eof, sequence=sequence
+                    )
+                    if sequence is not None:
+                        sequence += 1
 
             def abort_shard() -> None:
                 nonlocal shard_tmp, shard_file, shard_digest
@@ -760,6 +773,7 @@ class DaemonAssignments:
                         pending.extend(body)
                         flush_pending()
             except Exception:
+                failed = True
                 if not stop_event.is_set():
                     _LOG.exception(
                         "Worker-to-controller relay failed for rank %d", rank
@@ -778,7 +792,12 @@ class DaemonAssignments:
                                 relpath=f"logs/worker-rank{rank}-{stream_name}.log",
                             )
                 with suppress(Exception):
-                    flush_pending(eof=True)
+                    if failed:
+                        # The last write may have been accepted. Close the stream
+                        # without publishing any additional worker bytes.
+                        transport.stream_up(assignment, scope, b"", eof=True)
+                    else:
+                        flush_pending(eof=True)
 
         downlink = Thread(
             target=run_downlink, name=f"worker-down-{assignment}", daemon=True

@@ -26,7 +26,7 @@ The training service: one endpoint that runs training on its own host, the
 node daemons that register further machines, and the records it keeps.
 
 - [Training composition](training.md): how preparation, worker startup and live commands use the engine.
-- [Service and node daemons](service/README.md): what the service, node daemons and workers each own; runs use the service's own host.
+- [Service and node daemons](service/README.md) describes how the controller, node daemons and workers share responsibility for local and multi-node runs.
 - [Node registration and control](service/nodes.md): how a node daemon joins, heartbeats, polls for claim and stop, returns receipts, leaves and reconciles.
 - [Assignments and recovery](service/execution.md): reserving the service host's resources, starting workers and recovering from failure.
 - [Durable service records](service-records.md): the persistent records beside live training state.

@@ -99,6 +99,7 @@ grant authority indefinitely.
 | Heartbeats stop | Expire the membership and drop the node from the inventory |
 | Membership lease expires | Fence the membership permanently; the node daemon releases its claims |
 | Node daemon dies | A restart takes its ownership locks and reconciles its predecessor before joining again |
+| A worker relay loses an HTTP response | Retry the same numbered chunk within the live assignment. Both endpoints preserve delivery order. |
 | A run's worker is lost | Fail the group, stop the other workers and preserve durable completed outcomes |
 | Controller restarts | Use a new incarnation; mark active runs stopped and reject old membership messages |
 | Cleanup fails | Record the run's outcome, keep resources unavailable and retain owners for a cleanup retry |

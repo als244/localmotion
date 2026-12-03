@@ -579,6 +579,7 @@ class DaemonWorkerNode:
                     "master_addr": self._rendezvous["master_addr"],
                     "master_port": self._rendezvous["master_port"],
                     "startup_files": tuple(startup_files),
+                    "sequenced_worker_stream": True,
                     "log_limit_bytes": self._log_limit,
                     "startup_timeout": startup_timeout,
                 }

@@ -1,5 +1,6 @@
 """Actual HTTP registration, bounded long polling and independent liveness."""
 
+import http.client
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from threading import Event, Thread, current_thread
@@ -9,6 +10,7 @@ import pytest
 
 from engine_tests.orchestration.test_node_registry import ACCESS, TOKEN, join_request
 from localmotion.orchestration.nodes.authentication import NodeTokens
+from localmotion.orchestration.nodes.exchange import NodeExchange
 from localmotion.orchestration.nodes.membership import Membership
 from localmotion.orchestration.nodes.protocol import HTTP_BYTES, Heartbeat
 from localmotion.orchestration.nodes.registry import NodeRegistry, NodeUnavailable
@@ -22,9 +24,9 @@ CLIENT_TOKEN = "client-test-" + "b" * 32
 
 
 @contextmanager
-def endpoint():
+def endpoint(*, lease_seconds=0.5):
     registry = NodeRegistry(
-        "server", heartbeat_seconds=0.05, lease_seconds=0.5, poll_seconds=0.4
+        "server", heartbeat_seconds=0.05, lease_seconds=lease_seconds, poll_seconds=0.4
     )
     memory = BufferBudget(HTTP_SCRATCH_BYTES, 1)
     connections = BufferBudget(HTTP_BYTES * 6, 6)
@@ -37,6 +39,7 @@ def endpoint():
         memory=memory,
         connections=connections,
         nodes=registry,
+        node_exchange=NodeExchange(),
         node_authentication=NodeTokens({TOKEN: ACCESS}),
         hardware=registry.inventory,
         request_timeout=3,
@@ -67,6 +70,58 @@ def test_node_credentials_have_no_client_privileges_and_client_cannot_join():
             transport.request("GET", "/v1/info")
         joined = NodeTransport(url, TOKEN).exchange("join", join_request())
         assert joined.scope.controller == "server"
+
+
+@pytest.mark.parametrize("direction", ["up", "down"])
+def test_lost_relay_response_delivers_each_update_and_reply_once(
+    monkeypatch, direction
+):
+    with endpoint(lease_seconds=10) as (registry, server, url):
+        node = NodeTransport(url, TOKEN)
+        scope = node.exchange("join", join_request()).scope
+        registry.submit(
+            "worker", "a", "claim", {"devices": {"gpu": 1}, "host_bytes": 1}
+        )
+        server.node_exchange.open_assignment("worker", "a")
+        relay = server.node_exchange.open_relay("worker", "a")
+        relay.write_down(b"execute update")
+        original = http.client.HTTPConnection.getresponse
+        attempts = 0
+
+        def lose_first_response(connection):
+            nonlocal attempts
+            attempts += 1
+            response = original(connection)
+            if attempts == 1:
+                assert response.status == 200
+                response.read()
+                response.close()
+                if direction == "up":
+                    assert relay.read_up(100, timeout=1) == b"update completed"
+                else:
+                    relay.write_down(b"next update")
+                    relay.close_down()
+                raise ConnectionResetError("response lost after delivery")
+            return response
+
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                http.client.HTTPConnection, "getresponse", lose_first_response
+            )
+            if direction == "up":
+                node.stream_up("a", scope, b"update completed", sequence=1)
+            else:
+                assert node.stream_down("a", scope, sequence=1) == (
+                    b"execute update",
+                    False,
+                )
+        assert attempts == 2
+        if direction == "up":
+            node.stream_up("a", scope, b"next result", sequence=2, eof=True)
+            assert relay.read_up(100, timeout=1) == b"next result"
+            assert relay.read_up(100, timeout=1) == b""
+        else:
+            assert node.stream_down("a", scope, sequence=2) == (b"next update", True)
 
 
 def test_lost_receipt_ack_is_deduplicated():

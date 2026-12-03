@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import http.client
+import logging
 import ssl
 from pathlib import Path
+from time import monotonic, sleep
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -17,9 +20,11 @@ from localmotion_client.protocol.service import (
     bearer_token,
 )
 
-from .exchange import CHUNK_BYTES, file_sha256
+from .exchange import CHUNK_BYTES, RELAY_DOWN_CHUNK_BYTES, file_sha256
 from .protocol import CODEC, CONTROL_BYTES, Acknowledged, NodeScope
 from .registry import NodeUnavailable
+
+_LOG = logging.getLogger(__name__)
 
 
 class NodeTransport:
@@ -230,39 +235,13 @@ class NodeTransport:
         assignment: str,
         scope: NodeScope,
         *,
+        sequence: int | None = None,
         timeout: float = 30,
     ) -> tuple[bytes, bool]:
-        """Long-poll for downlink worker stream bytes from the service."""
-        connection = self._connect(timeout=timeout)
-        try:
-            connection.request(
-                "GET",
-                f"/v1/nodes/assignments/{assignment}/stream/down",
-                headers={
-                    "Authorization": "Bearer " + self._token,
-                    "X-LocalMotion-Membership": scope.membership,
-                    "Content-Length": "0",
-                    "Connection": "close",
-                },
-            )
-            response = connection.getresponse()
-            if response.status != 200:
-                body = response.read(CONTROL_BYTES)
-                raise NodeUnavailable(
-                    f"node stream downlink rejected ({response.status}): "
-                    f"{body.decode('utf-8', errors='replace')[:256]}"
-                )
-            length_header = response.getheader("Content-Length")
-            if length_header is None or not length_header.isdecimal():
-                raise ValueError("stream downlink missing Content-Length")
-            expected = int(length_header)
-            data = response.read(expected) if expected else b""
-            if len(data) != expected:
-                raise OSError("incomplete stream downlink body")
-            eof = response.getheader("X-LocalMotion-EOF") == "1"
-            return data, eof
-        finally:
-            connection.close()
+        """Long-poll for the next chunk of controller-to-worker bytes."""
+        return self._stream_request(
+            assignment, scope, "down", sequence=sequence, timeout=timeout
+        )
 
     def stream_up(
         self,
@@ -270,31 +249,93 @@ class NodeTransport:
         scope: NodeScope,
         data: bytes,
         *,
+        sequence: int | None = None,
         eof: bool = False,
         timeout: float = 60,
     ) -> None:
-        """Push uplink worker stream bytes (and optional EOF) to the service."""
-        connection = self._connect(timeout=timeout)
-        try:
-            connection.request(
-                "POST",
-                f"/v1/nodes/assignments/{assignment}/stream/up",
-                body=data,
-                headers={
-                    "Authorization": "Bearer " + self._token,
-                    "X-LocalMotion-Membership": scope.membership,
-                    "X-LocalMotion-EOF": "1" if eof else "0",
-                    "Content-Type": "application/octet-stream",
-                    "Content-Length": str(len(data)),
-                    "Connection": "close",
-                },
-            )
-            response = connection.getresponse()
-            body = response.read(CONTROL_BYTES)
-            if response.status != 200:
-                raise NodeUnavailable(
-                    f"node stream uplink rejected ({response.status}): "
-                    f"{body.decode('utf-8', errors='replace')[:256]}"
+        """Wait for acknowledgment that the service accepted the worker bytes."""
+        self._stream_request(
+            assignment,
+            scope,
+            "up",
+            sequence=sequence,
+            timeout=timeout,
+            data=data,
+            eof=eof,
+        )
+
+    def _stream_request(
+        self,
+        assignment: str,
+        scope: NodeScope,
+        direction: Literal["down", "up"],
+        *,
+        sequence: int | None,
+        timeout: float,
+        data: bytes = b"",
+        eof: bool = False,
+    ) -> tuple[bytes, bool]:
+        path = f"/v1/nodes/assignments/{assignment}/stream/{direction}"
+        if sequence is not None:
+            path += f"/{sequence}"
+        headers = {
+            "Authorization": "Bearer " + self._token,
+            "X-LocalMotion-Membership": scope.membership,
+            "Content-Length": str(len(data)),
+            "Connection": "close",
+        }
+        if direction == "up":
+            headers["X-LocalMotion-EOF"] = "1" if eof else "0"
+            headers["Content-Type"] = "application/octet-stream"
+        deadline = monotonic() + timeout
+        for attempt in range(3):
+            connection = self._connect(timeout=max(0.001, deadline - monotonic()))
+            try:
+                connection.request(
+                    "POST" if direction == "up" else "GET",
+                    path,
+                    body=data if direction == "up" else None,
+                    headers=headers,
                 )
-        finally:
-            connection.close()
+                response = connection.getresponse()
+                if response.status != 200:
+                    error = response.read(CONTROL_BYTES)
+                    if response.status in (429, 503):
+                        raise TimeoutError("node stream is busy")
+                    raise NodeUnavailable(
+                        f"node stream {direction} rejected ({response.status}): "
+                        f"{error.decode('utf-8', errors='replace')[:256]}"
+                    )
+                length = response.getheader("Content-Length")
+                maximum = CONTROL_BYTES if direction == "up" else RELAY_DOWN_CHUNK_BYTES
+                if length is None or not length.isdecimal() or int(length) > maximum:
+                    raise ValueError("invalid worker stream response length")
+                body = response.read(int(length))
+                if len(body) != int(length):
+                    raise OSError("incomplete worker stream response")
+                if direction == "up":
+                    ack = CODEC.decode(body, max_bytes=CONTROL_BYTES)
+                    if ack != Acknowledged(scope, len(data)):
+                        raise NodeUnavailable("worker stream acknowledgment mismatch")
+                return body, response.getheader("X-LocalMotion-EOF") == "1"
+            except (OSError, http.client.HTTPException) as error:
+                # Only sequenced routes can recover when acceptance is unknown.
+                delay = 0.1 * (attempt + 1)
+                if (
+                    sequence is None
+                    or attempt == 2
+                    or monotonic() + delay >= deadline
+                    or isinstance(error, ssl.SSLCertVerificationError)
+                ):
+                    raise
+                _LOG.warning(
+                    "Retrying %s stream for %s at chunk %d after %s",
+                    direction,
+                    assignment,
+                    sequence,
+                    type(error).__name__,
+                )
+            finally:
+                connection.close()
+            sleep(delay)
+        raise AssertionError("stream attempt loop exhausted")

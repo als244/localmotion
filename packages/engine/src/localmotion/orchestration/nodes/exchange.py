@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from threading import Condition, RLock
+from threading import Condition, Lock, RLock
 from time import monotonic
 from typing import BinaryIO
 
@@ -17,6 +17,7 @@ from localmotion_client.protocol.requests import identifier
 
 CHUNK_BYTES = 64 << 10
 RELAY_BUFFER_BYTES = 16 << 20
+RELAY_DOWN_CHUNK_BYTES = 1 << 20
 RELAY_SYNC_BIT = 1 << 30
 ALLOWED_UPLOAD_PREFIXES = (
     "programs/",
@@ -100,6 +101,13 @@ class RelayChannel:
         self._closed_down = False
         self._closed_up = False
         self._fenced = False
+        # A retry can arrive while the original HTTP handler is still waiting.
+        self._down_request = Lock()
+        self._down_sequence = 0
+        self._down_reply = (b"", False)
+        self._up_request = Lock()
+        self._up_sequence = 0
+        self._up_fingerprint: tuple[bytes, bool] | None = None
 
     def write_down(self, data: bytes, *, timeout: float = 300) -> None:
         if not data:
@@ -122,9 +130,28 @@ class RelayChannel:
             self._cond.notify_all()
 
     def poll_down(
-        self, *, max_bytes: int = 1 << 20, timeout: float = 10.0
+        self,
+        *,
+        sequence: int | None = None,
+        max_bytes: int = RELAY_DOWN_CHUNK_BYTES,
+        timeout: float = 10.0,
     ) -> tuple[bytes, bool]:
-        """Return ``(chunk, eof)`` for the node daemon's outbound downlink poll."""
+        """The next poll acknowledges the previous chunk, including an empty poll."""
+        if sequence is None:
+            return self._poll_down(max_bytes, timeout)
+        with self._down_request:
+            with self._cond:
+                if self._fenced:
+                    return b"", True
+                if sequence == self._down_sequence and sequence > 0:
+                    return self._down_reply
+                if sequence != self._down_sequence + 1:
+                    raise ValueError("out-of-order worker downlink poll")
+            reply = self._poll_down(max_bytes, timeout)
+            self._down_sequence, self._down_reply = sequence, reply
+            return reply
+
+    def _poll_down(self, max_bytes: int, timeout: float) -> tuple[bytes, bool]:
         deadline = monotonic() + timeout
         with self._cond:
             while not self._down and not self._closed_down and not self._fenced:
@@ -132,7 +159,7 @@ class RelayChannel:
                 if remaining <= 0:
                     return b"", False
                 self._cond.wait(remaining)
-            if not self._down:
+            if self._fenced or not self._down:
                 return b"", True
             out = bytearray()
             while self._down and len(out) < max_bytes:
@@ -149,7 +176,33 @@ class RelayChannel:
             eof = not self._down and (self._closed_down or self._fenced)
             return bytes(out), eof
 
-    def push_up(self, data: bytes, *, eof: bool = False, timeout: float = 300) -> None:
+    def push_up(
+        self,
+        data: bytes,
+        *,
+        sequence: int | None = None,
+        eof: bool = False,
+        timeout: float = 300,
+    ) -> None:
+        """Append each sequenced chunk once, even if its acknowledgment is lost."""
+        if sequence is None:
+            self._push_up(data, eof, timeout)
+            return
+        fingerprint = hashlib.sha256(data).digest(), eof
+        with self._up_request:
+            with self._cond:
+                if self._fenced:
+                    raise BrokenPipeError("relay uplink is closed")
+                if sequence == self._up_sequence and sequence > 0:
+                    if fingerprint != self._up_fingerprint:
+                        raise ValueError("worker uplink replay changed its contents")
+                    return
+                if sequence != self._up_sequence + 1 or self._closed_up:
+                    raise ValueError("out-of-order worker uplink chunk")
+            self._push_up(data, eof, timeout)
+            self._up_sequence, self._up_fingerprint = sequence, fingerprint
+
+    def _push_up(self, data: bytes, eof: bool, timeout: float) -> None:
         deadline = monotonic() + timeout
         with self._cond:
             if data:

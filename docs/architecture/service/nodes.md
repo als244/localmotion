@@ -98,6 +98,14 @@ prefixes, and byte/file envelopes. When a node's lease expires or its membership
 is fenced, the registry immediately closes its relay channels so blocked worker
 reads fail without hanging.
 
+When the controller supports numbered worker streams, each direction has its
+own sequence starting at 1. The daemon retries a transient HTTPS failure using
+the same sequence. A repeated downlink poll receives the same bytes. A repeated
+uplink write acknowledges the bytes already accepted, even if the controller
+has since consumed them. The next sequence releases the previous receipt. If
+delivery remains uncertain, the run stops. Its history retains the records for
+all confirmed updates.
+
 Each command and receipt carries the membership scope and a sequence, and a
 command names its assignment. A command's payload is immutable. Late or
 incorrectly scoped messages are rejected.

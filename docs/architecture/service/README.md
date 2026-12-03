@@ -52,14 +52,14 @@ worker readiness and failure handling.
 
 ## Three kinds of traffic
 
-Node control messages carry membership, resource commands, assignment-scoped
-artifact exchange (`files`/`uploads`), and relayed worker control streams
-(`stream/down` and `stream/up`) over outbound HTTPS from each node daemon.
-Admitted artifact streams carry Plans, inputs, results and logs between client
-and service. Worker collectives exchange model state directly between a run's
-workers over each node's operator-supplied `worker_address`; neither the client
-nor the service relays collectives. Because node daemons initiate outbound
-HTTPS connections, the service never opens inbound connections to compute nodes.
+- **Client to service.** The training client submits updates and transfers Plans,
+  inputs, results and logs.
+- **Node daemon to service.** Each daemon opens outbound HTTPS connections for
+  membership, resource claims and file transfers. It also relays commands and
+  replies between the controller and each local worker's private socket. Each
+  worker stream has its own delivery sequence.
+- **Worker to worker.** NCCL exchanges tensors directly among the participating
+  GPU ranks, using the configured rendezvous address and collective groups.
 
 ## Source ownership
 

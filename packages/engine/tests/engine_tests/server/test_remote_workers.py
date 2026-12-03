@@ -21,6 +21,7 @@ from localmotion.orchestration.capture.progress import write_progress
 from localmotion.orchestration.nodes.exchange import (
     RELAY_SYNC_BIT,
     NodeExchange,
+    RelayChannel,
     UploadedFile,
 )
 from localmotion.orchestration.nodes.protocol import Join
@@ -237,6 +238,27 @@ def test_relay_channel_and_relayed_stream_framing_and_fencing() -> None:
     # Advancing clock past lease_seconds triggers expire_stale -> on_fence -> EOF.
     now[0] = 200.0
     assert stream.read(4) == b""
+
+
+def test_relay_sequences_reject_conflicting_replays_and_discard_fenced_data():
+    relay = RelayChannel()
+    relay.push_up(b"reply", sequence=1)
+    with pytest.raises(ValueError, match="changed"):
+        relay.push_up(b"other reply", sequence=1)
+    with pytest.raises(ValueError, match="changed"):
+        relay.push_up(b"reply", sequence=1, eof=True)
+    with pytest.raises(ValueError, match="out-of-order"):
+        relay.push_up(b"", sequence=3, eof=True)
+    assert relay.poll_down(sequence=1, timeout=0) == (b"", False)
+    relay.write_down(b"execute")
+    assert relay.poll_down(sequence=1, timeout=0) == (b"", False)
+    assert relay.poll_down(sequence=2, timeout=0) == (b"execute", False)
+    with pytest.raises(ValueError, match="out-of-order"):
+        relay.poll_down(sequence=1, timeout=0)
+    relay.close()
+    assert relay.poll_down(sequence=2) == (b"", True)
+    with pytest.raises(BrokenPipeError):
+        relay.push_up(b"reply", sequence=1)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA GPU")

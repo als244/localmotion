@@ -38,6 +38,15 @@ def _dispatch_assignment(
     # parts: ("assignments", <assignment>, "files", <file_id>)
     #     or ("assignments", <assignment>, "uploads", <slot_id>)
     #     or ("assignments", <assignment>, "stream", "down" | "up")
+    sequence = None
+    if len(parts) == 5 and parts[2] == "stream":
+        raw = parts[4]
+        if not (
+            0 < len(raw) <= 19 and raw.isascii() and raw.isdecimal() and int(raw) > 0
+        ):
+            raise ProtocolError("invalid worker stream sequence")
+        sequence = int(raw)
+        parts = parts[:4]
     if len(parts) != 4:
         raise KeyError("unknown node assignment route")
     _, assignment, kind, item_id = parts
@@ -47,7 +56,7 @@ def _dispatch_assignment(
         if item_id == "down" and handler.command == "GET":
             if body.length:
                 raise ProtocolError("stream poll has no body")
-            chunk, eof = relay.poll_down(timeout=10.0)
+            chunk, eof = relay.poll_down(sequence=sequence, timeout=10.0)
             handler.send_response(200)
             handler.send_header("Content-Type", "application/octet-stream")
             handler.send_header("Content-Length", str(len(chunk)))
@@ -69,7 +78,7 @@ def _dispatch_assignment(
                 if not count:
                     raise OSError("incomplete stream uplink body")
                 offset += count
-            relay.push_up(bytes(buf), eof=eof)
+            relay.push_up(bytes(buf), sequence=sequence, eof=eof)
             handler._reply(
                 Acknowledged(scope, len(buf)), codec=CODEC, max_bytes=CONTROL_BYTES
             )
