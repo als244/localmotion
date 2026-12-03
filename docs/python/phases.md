@@ -6,16 +6,15 @@ models and catalog models use the same training APIs.
 
 | Phase | Inputs | Outputs |
 | --- | --- | --- |
-| **Build** · `build_training` | Workload, candidate microbatch shapes and parallelism layouts | `build.lm` with compiled Programs for each candidate and rank |
+| **Build** · `build_training` | Workload, physical microbatch sizes and limits, parallelism layouts | `build.lm` with compiled Programs for each candidate and rank |
 | **Profile** · `ServiceClient.profile_training` | `build.lm` and target GPUs | `profile.lm` with finalized Programs, task timings, memory measurements and communication costs |
-| **Plan** · `plan_training` | `profile.lm`, GPU and spill memory budgets per worker, and any search options | `plans.lm` with runnable schedules and, on request, `plans.html` |
+| **Plan** · `plan_training` | `profile.lm`, global batch size, GPU and spill memory budgets per worker, and any search options | `plans.lm` with runnable schedules and, on request, `plans.html` |
 | **Execute** · `ServiceClient.create_training_client`, then `TrainingClient.step` | `plans.lm`, initial or restored model weights, and training batches | Loss and timing for each update, plus optional runtime traces |
 
 With default paths, `build_training` writes `build.lm`. `service.profile_training().result()`
 uploads local `build.lm`, downloads `profile.lm` and returns its path.
-`plan_training(report="plans.html", workers=8)` reads `profile.lm`, compares
-candidates on CPU and writes `plans.lm` plus a report. You can try new GPU and
-spill budgets with the same `profile.lm`.
+`plan_training(global_batch=batch, report="plans.html", workers=8)` reads `profile.lm`, compares
+candidates on CPU and writes `plans.lm` plus a report. Reuse both GPU phases when changing the global batch size or memory budgets.
 
 Follow [Qwen3-30B-A3B pretraining](../examples/qwen-pretraining.md) for a
 complete run. [Advanced Build](advanced/build/index.md) covers parallelism,

@@ -65,7 +65,7 @@ training = service.create_training_client(
 | `model` | Built-in or extension model, config/preset, and initial weights (`Weights.random(...)` or `Model.from_pretrained(...)`). |
 | `objective` | Loss to minimize (e.g., `cross_entropy`, `moe_balance`, or `Objective.sum(...)`). |
 | `optimizer` | Update rule and precision for gradients, moments, and master weights. Supply `lr` per update. |
-| `global_batch` | Limits for each submitted global batch, including scheduled padding. Packed text uses `token_capacity`, `max_sequence_length` and `max_sequences`. |
+| `global_batch` | Limits for each submitted update, including scheduled padding. In the separate-phase API this argument belongs to `plan_training`. Packed text uses `token_capacity`, `max_sequence_length` and `max_sequences`. |
 | `memory` | Execution and spill budgets in GiB **per worker**. |
 | `progress` | Stream preparation and worker-startup logs while waiting (silent by default). |
 

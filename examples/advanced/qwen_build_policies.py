@@ -5,7 +5,6 @@ from pathlib import Path
 
 from localmotion import build_training
 from localmotion_client import (
-    BatchConfig,
     BuildCandidates,
     Model,
     Objective,
@@ -20,6 +19,7 @@ from localmotion_client.text import text_build_candidates
 def stage_partitions():
     return BuildCandidates(
         microbatch_sizes=[131072],
+        microbatch_limits={"max_sequence_length": 131072, "max_sequences": 1},
         partitioning=[
             Policy("localmotion/partition@1", {"mode": "auto"}),
             Policy("localmotion/partition@1", {"mode": "whole"}),
@@ -30,6 +30,8 @@ def stage_partitions():
 def projection_chunks():
     return text_build_candidates(
         microbatch_tokens=[131072],
+        max_sequence_length=131072,
+        max_sequences_per_microbatch=1,
         projection_chunks=[0, 8192],
     )
 
@@ -37,6 +39,8 @@ def projection_chunks():
 def graph_pair_policies():
     return text_build_candidates(
         microbatch_tokens=[131072],
+        max_sequence_length=131072,
+        max_sequences_per_microbatch=1,
         retention=["cost-input", "cost-attention", "attention-input"],
     )
 
@@ -60,13 +64,6 @@ def main():
         ),
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
-        global_batch=BatchConfig(
-            limits={
-                "token_capacity": 131072,
-                "max_sequence_length": 131072,
-                "max_sequences": 1,
-            }
-        ),
     )
     output = args.output or Path(args.comparison) / "build.lm"
     build_training(output, workload, build_candidates=comparisons[args.comparison]())

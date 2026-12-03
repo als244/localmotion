@@ -24,6 +24,7 @@ build_training(
     "build.lm",
     workload,
     build_candidates=BuildCandidates(
+        microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128},
         microbatch_sizes=[65536],
         parallelism=[data_parallel(8), expert_parallel(8, experts=expert_weights)],
     ),

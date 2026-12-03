@@ -38,7 +38,7 @@ Offline service planning
 ------------------------
 
 Replan and compare exported service measurements on a CPU machine.
-``plan_training("profile.lm", "plans.lm", report="plans.html")`` writes an
+``plan_training("profile.lm", "plans.lm", global_batch=batch, report="plans.html")`` writes an
 executable bundle and its offline report.
 
 .. autoclass:: localmotion.PlanningInputs

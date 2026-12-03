@@ -19,13 +19,11 @@ python -m tools.datasets.prepare_text \
 
 ## Workload
 
-`TrainingSetup` describes a model, objective, optimizer and global batch
-limits. Build takes candidate microbatch sizes and parallelism layouts.
-Plan takes memory budgets.
+`TrainingSetup` describes the model, objective and optimizer. Build takes physical microbatch limits and parallelism layouts. Plan sets the global batch and memory budgets.
 
 ```python
 from localmotion_client import (
-    BatchConfig, Model, Objective, Optimizer, TrainingSetup, Weights,
+    Model, Objective, Optimizer, TrainingSetup, Weights,
 )
 
 workload = TrainingSetup(
@@ -37,9 +35,6 @@ workload = TrainingSetup(
     optimizer=Optimizer("adamw", precision={
         "gradient_dtype": "float32", "opt_state_dtype": "float32", "master_dtype": "float32",
     }),
-    global_batch=BatchConfig(limits={
-        "token_capacity": 2097152, "max_sequence_length": 4096, "max_sequences": 4096,
-    }),
 )
 ```
 
@@ -47,7 +42,8 @@ workload = TrainingSetup(
 | --- | --- |
 | Model | `Qwen3-30B-A3B`, random initialization |
 | Parallelism | 8-way DP (parameters ≥ 2 MiB sharded across workers; smaller ones replicated) |
-| Global batch limits | Up to 2,097,152 tokens and 4,096 sequences per update, with at most 4,096 target positions per sequence |
+| Microbatch limits at Build | Up to 128 sequences per input partition, each at most 4096 tokens |
+| Global batch limits at Plan | 2,097,152 tokens across eight input partitions, or 512 full 4096-token windows |
 | Precision | BF16 parameters; FP32 gradients, master weights, and Adam state |
 | Memory budgets | 20 GiB device / 96 GiB spill per worker (768 GiB total spill) |
 
@@ -69,6 +65,7 @@ from localmotion_client.parallelism import data_parallel
 build_training(
     "build.lm", workload,
     build_candidates=BuildCandidates(
+        microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128},
         microbatch_sizes=[8192, 16384, 32768, 65536],
         parallelism=[data_parallel(8)],
     ),
@@ -92,17 +89,18 @@ with local_client() as service:
 
 Eight CPU workers compare schedules using saved measurements. Each rank must
 fit within 20 GiB of GPU memory and 96 GiB of spill. Open `plans.html` to see
-which microbatch size won and inspect its predicted timeline. You can replan on
+which microbatch size won and inspect its predicted timeline. To plan for 1,048,576 tokens per update, change `token_capacity` and rerun only this phase. You can replan on
 a compatible LocalMotion revision with the Qwen workload package installed.
 Run `python -m examples.pretrain.qwen30b.plan`. [Planning script](../../examples/pretrain/qwen30b/plan.py)
 
 ```python
 from localmotion import plan_training
-from localmotion_client import Memory, PlanCandidates
+from localmotion_client import BatchConfig, Memory, PlanCandidates
 
 plan_training(
     "profile.lm",
     "plans.lm",
+    global_batch=BatchConfig(limits={"token_capacity": 2097152}),
     plan_candidates=PlanCandidates(memory=[Memory(device_gib=20, spill_gib=96)]),
     report="plans.html",
     workers=8,

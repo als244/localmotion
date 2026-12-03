@@ -37,8 +37,7 @@ production execution path.
 
 ## Preparation and startup
 
-Preparation captures candidate computations, measures their costs and constructs
-compatible Plans within the requested memory budgets. Homogeneous workers share
+Build captures physical microbatches and Profile measures their costs. Plan repeats those measured computations to meet the requested global batch within the memory budgets. Homogeneous workers share
 one complete Plan for each selected variant, with rank-specific tensor shards,
 inputs and communicator bindings supplied during startup.
 

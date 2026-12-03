@@ -81,10 +81,7 @@ and `moe_chunks` divide work inside the captured model while keeping the same
 logical sequence. The bounded output head, retention policy and ordering keep
 their normal defaults. The batch limits also allow shorter independent sequences
 to pack into the same 32K capacity; this corpus reader chooses fixed long windows.
-With this sequence bound, the default allows eight sequences per microbatch;
-`max_sequences` remains a separate global batch limit. Use
-`max_sequences_per_microbatch` in `text_build_candidates` for more packing headroom,
-and `validate_batch()` to check a batch against the prepared layouts.
+This combined client call allows eight sequences per update. In a standalone Build, pass `max_sequence_length` and `max_sequences_per_microbatch` to `text_build_candidates`. Plan can set a separate update-wide sequence limit. Use `validate_batch()` to check an actual batch against the saved layouts.
 
 Open `plans.html` before training to inspect predicted time and GPU/spill memory.
 The last step's `traces/runtime.html` shows measured execution alongside its prediction.

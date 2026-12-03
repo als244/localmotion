@@ -25,7 +25,6 @@ Define the Qwen workload, then choose the layouts and microbatch shapes to compi
 ```python
 from localmotion import build_training
 from localmotion_client import (
-    BatchConfig,
     BuildCandidates,
     Model,
     Objective,
@@ -53,22 +52,16 @@ workload = TrainingSetup(
             "master_dtype": "float32",
         },
     ),
-    global_batch=BatchConfig(
-        limits={
-            "token_capacity": 2097152,
-            "max_sequence_length": 4096,
-            "max_sequences": 4096,
-        },
-    ),
 )
 
-# Each candidate processes part of the same global batch on each rank.
+# Each size is a token capacity for one microbatch on each input partition.
 build_training(
     "build.lm",
     workload,
     build_candidates=BuildCandidates(
         parallelism=[data_parallel(8)],
         microbatch_sizes=[8192, 16384, 32768, 65536],
+        microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128},
     ),
 )
 ```
@@ -86,15 +79,16 @@ with ServiceClient("http://127.0.0.1:8000") as service:
 
 ### 3. Plan
 
-On CPU, use `profile.lm` and the GPU and spill budgets to solve for a verified schedule. For a full update, compare 32 × 8K, 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](examples/pretrain/qwen30b/plan.py)
+On CPU, choose a global batch size and GPU and spill budgets. Changing the update size reuses the same `profile.lm`. For a full update, compare 32 × 8K, 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](examples/pretrain/qwen30b/plan.py)
 
 ```python
 from localmotion import plan_training
-from localmotion_client import Memory, PlanCandidates
+from localmotion_client import BatchConfig, Memory, PlanCandidates
 
 plan_training(
     "profile.lm",
     "plans.lm",
+    global_batch=BatchConfig(limits={"token_capacity": 2097152}),
     plan_candidates=PlanCandidates(memory=[Memory(device_gib=20, spill_gib=96)]),
     report="plans.html",
     workers=8,

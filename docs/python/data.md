@@ -34,13 +34,13 @@ example = Datum(
 )
 ```
 
-Use `batch_limits` as the workload’s `global_batch`, pass `candidates` to `build_training`, and pass a list of examples to `training.step`. The standard stacked preset handles fixed-size independent tensors. For variable-length or grouped examples, the component can declare symbolic dimensions, grouping rules, physical buffers and an input adapter. The adapter maps packed fields into the tensors the model receives. [Runnable custom component](../../examples/extensions/custom_training) · [Writing extensions](advanced/writing-extensions.md) · [Input adapters](advanced/components.md#input-adapters)
+Pass `candidates` to `build_training`, supply `batch_limits` as `global_batch` to `plan_training`, and pass a list of examples to `training.step`. The standard stacked preset handles fixed-size independent tensors. For variable-length or grouped examples, the component can declare symbolic dimensions, grouping rules, physical buffers and an input adapter. The adapter maps packed fields into the tensors the model receives. [Runnable custom component](../../examples/extensions/custom_training) · [Writing extensions](advanced/writing-extensions.md) · [Input adapters](advanced/components.md#input-adapters)
 
 ## Prepare text for language models
 
 Tokenize the corpus with the model’s tokenizer. The Qwen pretraining example prepares FineWeb-Edu into token files ahead of training. The chat example also applies the model’s chat template and stores a mask identifying supervised tokens. Build and Profile can use representative inputs before the training corpus is ready. [Prepare FineWeb-Edu](../examples/qwen-pretraining.md#prepare-fineweb-edu) · [Prepare UltraChat](../examples/client-training.md#prepare-ultrachat)
 
-The text workload declares `token_capacity` for tokens across the global batch, `max_sequence_length` for one sequence, and `max_sequences` for the number of sequences. Its candidate microbatch sizes count token positions per input partition. Packing preserves sequence boundaries.
+The text workload declares `token_capacity` for tokens across the global batch, `max_sequence_length` for one sequence, and `max_sequences` for the number of sequences. Build specifies token positions per microbatch and sets `max_sequence_length` and `max_sequences` per physical microbatch. Plan sets total tokens per update and can also cap total sequences. Packing preserves sequence boundaries.
 
 - **`text_datum`** takes one tokenized sequence and creates one next-token example. Inputs use all but the last token and targets use all but the first. A supplied loss mask or weights follow the targets.
 - **`text_batch`** takes tokenized sequences and optional masks. It weights each supervised target by the reciprocal of the number of supervised targets in the entire batch. This gives a global token mean with the supplied summed cross-entropy objective. For SFT, pass `loss_masks=assistant_masks` with one boolean mask per original sequence. For custom token weights, use `text_datum(tokens, weights=...)`. For gradient accumulation, form and normalize the whole update first, then submit slices.
@@ -52,7 +52,7 @@ batch = text_batch([[10, 20, 30], [40, 50]])
 result = training.step(batch, optim={"lr": 1e-5}).result()
 ```
 
-The example loaders yield lists of `Datum` records. `DocumentBatches(directory, training=training)` uses the corpus’s end-of-document token to preserve natural sequence lengths. Each document’s end token is a target. Batches respect the workload’s `token_capacity` and `max_sequences`. The loader checks each batch with `training.validate_batch`. When whole sequences cannot fit the prepared buffers, it carries the remaining sequences into the next update and normalizes the accepted batch.
+The example loaders yield lists of `Datum` records. `DocumentBatches(directory, training=training)` uses the corpus’s end-of-document token to preserve natural sequence lengths. Each document’s end token is a target. Batches respect the saved plan’s `token_capacity` and `max_sequences`. The loader checks each batch with `training.validate_batch`. When whole sequences cannot fit the prepared buffers, it carries the remaining sequences into the next update and normalizes the accepted batch.
 
 Set `force_sequence_length=4096` for 4096 next-token positions per example. The loader reads 4097 tokens and advances by 4096, so adjacent windows share one boundary token. A window can include several documents with attention across their boundaries. The final incomplete window is discarded. The default `splice` policy can read a prepacked token stream without document metadata in this mode. [Qwen execution loop](../../examples/pretrain/qwen30b/execute.py)
 

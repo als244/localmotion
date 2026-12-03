@@ -7,7 +7,7 @@ scenario. All rates are absolute GiB/s. [CPU-only installation](../../install.md
 
 ```python
 from localmotion import load_plans, plan_training
-from localmotion_client import Memory, PlanCandidates, TransferRates
+from localmotion_client import BatchConfig, Memory, PlanCandidates, TransferRates
 
 candidates = PlanCandidates(
     memory=[Memory(device_gib=gib, spill_gib=96) for gib in (12, 16, 24)],
@@ -16,6 +16,7 @@ candidates = PlanCandidates(
 plan_training(
     "profile.lm",
     "plans.lm",
+    global_batch=BatchConfig(limits={"token_capacity": 2097152, "max_sequences": 4096}),
     plan_candidates=candidates,
     report="plans.html",
 )

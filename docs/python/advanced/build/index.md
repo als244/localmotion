@@ -19,6 +19,10 @@ Graph-pair policies <stage-policies>
 Trainable parameters and LoRA <trainable-parameters>
 ```
 
+## Physical microbatch limits
+
+`microbatch_sizes` uses the input preset’s unit, such as tokens or images per input partition. For packed text, set `microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128}` to compile attention for sequences up to 4096 tokens and reserve 128 sequence slots in each microbatch. Use `BuildCandidates.typical` for preset-specific profiling hints, such as a representative text sequence length. Fixed-shape stacked inputs need only the candidate sizes. Plan chooses how many measured microbatches form an update. [Data, batches and model inputs](../../data.md)
+
 ## Compare specific build cases
 
 For a workload that batches rows, this compares 128 rows with default stage

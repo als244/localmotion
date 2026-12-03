@@ -7,8 +7,9 @@ The same settings can create a training run through the client.
 Core run settings
 -----------------
 
-Every training run specifies its model, objective, optimizer, global batch
-limits, and per-worker memory budgets.
+Build describes the model, objective, optimizer and physical microbatches.
+Plan sets the global batch and per-worker memory budgets. A combined training
+client call can supply all of these settings together.
 
 .. autoclass:: localmotion_client.TrainingSetup
    :exclude-members: to_dict, from_dict

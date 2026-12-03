@@ -1,7 +1,6 @@
-"""Workload shared by the build and profiling jobs."""
+"""Qwen model, training objective and optimizer for Build."""
 
 from localmotion_client import (
-    BatchConfig,
     Model,
     Objective,
     Optimizer,
@@ -27,12 +26,5 @@ workload = TrainingSetup(
             "opt_state_dtype": "float32",
             "master_dtype": "float32",
         },
-    ),
-    global_batch=BatchConfig(
-        limits={
-            "token_capacity": 2097152,
-            "max_sequence_length": 4096,
-            "max_sequences": 4096,
-        }
     ),
 )

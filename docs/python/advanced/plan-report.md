@@ -2,7 +2,7 @@
 
 ## Compare planning candidates
 
-Write `plans.html` with `plan_training(report="plans.html")`. Open **Compare
+Write `plans.html` with `plan_training(global_batch=batch, report="plans.html")`. Open **Compare
 plans** for a table of full-update times and feasible schedules. The table
 groups rows by communication assumptions and memory budget. Filters appear for
 the settings that vary, including parallelism, stage policies, microbatch

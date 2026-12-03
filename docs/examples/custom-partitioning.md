@@ -16,6 +16,7 @@ from localmotion_client.preparation import Policy
 
 candidates = BuildCandidates(
     microbatch_sizes=[131072],
+    microbatch_limits={"max_sequence_length": 131072, "max_sequences": 1},
     partitioning=[
         Policy("localmotion/partition@1", {"mode": "auto"}),
         Policy("localmotion/partition@1", {"mode": "whole"}),

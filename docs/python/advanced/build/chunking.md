@@ -19,6 +19,8 @@ from localmotion_client.text import text_build_candidates
 
 candidates = text_build_candidates(
     microbatch_tokens=[131072],
+    max_sequence_length=131072,
+    max_sequences_per_microbatch=1,
     projection_chunks=[0, 8192],
 )
 ```
