@@ -184,7 +184,10 @@ int localmotion_candidate_place_plan(
         .offsets = place->offsets,
     };
     LocalMotionStatus place_status =
-        localmotion_place_lifetimes(&placement_problem, &placement_result);
+        localmotion_place_admitted_lifetimes(
+            &placement_problem, place->identities, problem->context.simulation,
+            &placement_result
+        );
     if (place_status != LOCALMOTION_STATUS_OK) {
         return -1;
     }

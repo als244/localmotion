@@ -3,9 +3,15 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
+import numpy as np
+
 from localmotion.planning.memory_search.admission.placement import (
     place_lifetimes as place,
 )
+from localmotion.planning.memory_search.admission.placement import (
+    place_record_array,
+)
+from localmotion.planning.memory_search.capi import CLeaseIdentity, CLeaseLifetime
 from qualification.reference.python.admission import place_lifetimes as place_reference
 
 
@@ -66,6 +72,49 @@ def test_disjoint_lifetimes_share_one_offset() -> None:
 
     assert offsets == (0, 0, 0)
     assert required == 1024
+
+
+def test_executable_placement_respects_dispatch_and_device_intervals() -> None:
+    # GPU time permits A/B reuse; dispatch still owns A when it reserves B.
+    # B/C overlap on the GPU alone. D can reuse an address on both axes.
+    gpu = [(0, 10), (10, 20), (15, 25), (25, 35)]
+    dispatch = [(1, 5), (3, 6), (6, 8), (8, 10)]
+    records = (CLeaseLifetime * 4)(*(CLeaseLifetime(512, 256, a, b) for a, b in gpu))
+    ids = (CLeaseIdentity * 4)(
+        *(CLeaseIdentity(i, a, b) for i, (a, b) in enumerate(dispatch))
+    )
+    offsets, required = place_record_array(records, 4, identities=ids)
+    a, b, c, d = offsets.tolist()
+    assert a != b and b != c and d == 0
+    assert required == 1024
+
+
+def test_two_interval_placement_matches_reference_with_resident_leases() -> None:
+    for seed in range(8):
+        rows = _lifetimes(seed, 90)
+        randomizer = random.Random(seed)
+        causal = [(i, i + randomizer.randint(1, 15)) for i in range(len(rows))]
+        mask = np.array([i % 7 == 0 for i in range(len(rows))])
+        records = (CLeaseLifetime * len(rows))(
+            *(
+                CLeaseLifetime(
+                    row.bytes,
+                    row.alignment,
+                    row.predicted_start_ns,
+                    row.predicted_end_ns,
+                )
+                for row in rows
+            )
+        )
+        ids = (CLeaseIdentity * len(rows))(
+            *(CLeaseIdentity(i, start, end) for i, (start, end) in enumerate(causal))
+        )
+        actual, size = place_record_array(records, len(rows), mask, identities=ids)
+        expected, reference_size = place_reference(
+            rows, mask.tolist(), causal_intervals=causal
+        )
+        assert tuple(actual.tolist()) == expected
+        assert size == reference_size
 
 
 def test_overlapping_lifetimes_stack() -> None:

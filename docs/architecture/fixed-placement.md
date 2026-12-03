@@ -11,23 +11,18 @@ resulting layout is used for.
 
 ## Input
 
-Four numbers per lease, and nothing else:
+Each lease supplies its size, alignment and predicted lifetime. For programs
+with independent task streams, admission also supplies its dispatch interval.
 
 | field | meaning |
 |---|---|
 | `bytes` | how much the lease occupies |
 | `alignment` | the offset must be a multiple of this |
 | `start_ns`, `end_ns` | when it is live, half-open |
+| `causal_start`, `causal_end` | positions of its reservation and retirement in the worker's dispatch order |
 
-The lifetime is half-open, so leases that merely touch are **not** live at the
-same moment and may share an address.
-
-Placement is not told which lease a record belongs to. Identity would only
-ever break a tie between records equal in every key, and the input index does
-that, so the layout depends on the records and the order they arrive in and on
-nothing else. Everything else a lease carries — what it is for, which task
-owns it, whether it is an output, and the causal boundaries below — belongs to
-the caller and never crosses into the placer.
+Intervals are half-open. Consecutive leases may share an address when their
+intervals are disjoint on both axes. Input order breaks ties in placement.
 
 ## Output
 
@@ -53,8 +48,11 @@ than that.
 
 ## The assignment
 
-Leases are placed one at a time, in a fixed order, each taking the lowest
-address that clears everything it overlaps in time.
+Leases are placed one at a time in a fixed order. Each takes the lowest
+aligned address that clears all overlapping leases. With independent task
+streams, the placer takes the union of ranges occupied in predicted time
+and in dispatch order. This prevents a later task from reserving an address
+while an earlier task still holds it.
 
 **Order:** largest first; among equal sizes, the one spanning the most distinct
 lifetime boundaries first; then earliest start; then lowest input index. The
@@ -160,12 +158,11 @@ up. Neither sum approaches the quadratic worst case, because the peak number of
 live leases is set by the working set rather than by the step's length: a
 longer step adds leases without adding overlap.
 
-## Timings choose the offsets; causality makes them safe
+## Address reuse across streams
 
-Placement decides two leases may share an address by looking at their
-*predicted* lifetimes. Those predictions come from a simulation and will not
-match a real run exactly. The assignment is still correct, and the reason is
-that predicted time is used for one job only.
+Simulation estimates when device work completes. The worker can enqueue more
+work while a collective is still running, so an estimate alone cannot authorize
+a write. The plan certifies each reuse and the worker enforces it on the GPU.
 
 Each lease carries a second pair of boundaries alongside its predicted
 lifetime: `causal_start` and `causal_end`, which are **positions in the
@@ -192,7 +189,7 @@ So the two roles are cleanly separated:
 
 | what | uses | if it is wrong |
 |---|---|---|
-| choosing an offset | predicted lifetimes | the layout is bigger or smaller than it needed to be |
+| choosing an offset | predicted lifetimes and, across task streams, dispatch intervals | the layout can occupy more bytes or wait longer on a shared address |
 | allowing a shared address | causal order | cannot be wrong; it is a property of the schedule |
 | honouring a shared address | published completions | cannot be wrong; the successor waits |
 

@@ -150,7 +150,13 @@ def measure_fixed_layout(
     aliases = layout.identity_records["alias"][:fixed].astype(np.int64)
     aliases[aliases == NO_INDEX] = len(setup.template.alias_ids)
     excluded = kept[aliases]
-    offsets, main_bytes = place_record_array(layout.leases.lifetimes, fixed, excluded)
+    offsets, main_bytes = place_record_array(
+        layout.leases.lifetimes,
+        fixed,
+        excluded,
+        identities=layout.leases.identities,
+        program=setup.template.program,
+    )
     fixed_slice_bytes = main_bytes
     lifetimes = layout.lifetime_records
     for index in np.flatnonzero(excluded).tolist():

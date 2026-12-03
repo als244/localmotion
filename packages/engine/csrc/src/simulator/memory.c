@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #include "internal.h"
+#include "../common/task_lanes.h"
 
 /* One successor-indexed list: `offsets` holds `count + 1` entries and
  * `predecessors` the edge index of every dependency whose successor
@@ -156,18 +157,7 @@ int localmotion_allocate_work(
     }
     for (uint32_t task = 0; task < program->task_count; ++task) {
         work->lane_successors[task] = LOCALMOTION_SIMULATOR_NO_INDEX;
-        uint32_t predecessor = LOCALMOTION_SIMULATOR_NO_INDEX;
-        for (uint32_t previous = task; previous > 0U; --previous) {
-            uint32_t candidate = previous - 1U;
-            if (program->task_device[candidate] == program->task_device[task] &&
-                program->task_resource_kind[candidate] ==
-                    program->task_resource_kind[task] &&
-                program->task_resource_lane[candidate] ==
-                    program->task_resource_lane[task]) {
-                predecessor = candidate;
-                break;
-            }
-        }
+        const uint32_t predecessor = localmotion_previous_on_task_lane(program, task);
         if (predecessor == LOCALMOTION_SIMULATOR_NO_INDEX) {
             work->lane_heads[task >> 6U] |= UINT64_C(1) << (task & 63U);
         } else {

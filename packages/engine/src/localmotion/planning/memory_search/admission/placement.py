@@ -1,9 +1,8 @@
 """Fixed-offset lease placement through the library.
 
-Placement needs four numbers per lease and nothing else, so that is the whole
-contract: `Lifetime` names them, and anything carrying them can be placed. The
-entry point never sees lease identity — offsets come back in input
-order, and the input index breaks every tie.
+Placement uses the size, alignment and predicted time interval of each lease.
+Executable schedules on independent task streams also supply dispatch
+intervals. Offsets come back in input order.
 """
 
 from __future__ import annotations
@@ -16,12 +15,14 @@ from typing import Protocol
 import numpy as np
 
 from localmotion.planning.memory_search.capi import (
+    CLeaseIdentity,
     CLeaseLifetime,
     CPlacementProblem,
     CPlacementResult,
     check_planner_status,
     planner_api,
 )
+from localmotion.simulator.capi import CProgram
 from localmotion.status import ABI_VERSION
 
 
@@ -70,6 +71,9 @@ def place_record_array(
     records: ctypes.Array[CLeaseLifetime],
     count: int,
     excluded: np.ndarray | None = None,
+    *,
+    identities: ctypes.Array[CLeaseIdentity] | None = None,
+    program: CProgram | None = None,
 ) -> tuple[np.ndarray, int]:
     """`place_records` with arrays in and out, for a caller holding many.
 
@@ -95,12 +99,13 @@ def place_record_array(
         required_bytes=0,
         offsets=offsets.ctypes.data_as(ctypes.POINTER(ctypes.c_uint64)),
     )
-    check_planner_status(
-        planner_api().localmotion_place_lifetimes(
-            ctypes.byref(problem), ctypes.byref(result)
-        ),
-        "lease placement",
+    status = planner_api().localmotion_place_admitted_lifetimes(
+        ctypes.byref(problem),
+        identities,
+        ctypes.byref(program) if program is not None else None,
+        ctypes.byref(result),
     )
+    check_planner_status(status, "lease placement")
     return offsets, int(result.required_bytes)
 
 

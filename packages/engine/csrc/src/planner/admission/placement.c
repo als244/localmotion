@@ -1,9 +1,9 @@
 /* Deterministic fixed-offset placement for one execution-pool slice.
  *
  * Leases are placed largest first, longest-lived first among equals, and each
- * takes the lowest offset that clears every lease it overlaps in time. Two
- * leases whose lifetimes are disjoint may share an offset, which is what makes
- * the slice smaller than the sum of the leases.
+ * takes the lowest offset that clears every overlapping lease. Executable
+ * schedules with independent task streams check both predicted device time
+ * and reservation-to-retirement order.
  *
  * Finding that offset needs only the UNION of the address ranges the
  * overlapping leases occupy, never the leases themselves. A packed layout's
@@ -14,6 +14,7 @@
  */
 
 #include <localmotion/planner.h>
+#include "../../common/task_lanes.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -152,8 +153,25 @@ static uint32_t time_axis_rank(const TimeAxis *axis, uint64_t value)
     return low;
 }
 
+/* Filtered lifetimes keep their source index in the admission identities. */
+static uint64_t endpoint(
+    const LocalMotionLeaseLifetime *lifetimes,
+    const LocalMotionLeaseIdentity *identities,
+    const uint32_t *sources, uint32_t record, int end
+)
+{
+    if (identities != NULL) {
+        const uint32_t source = sources != NULL ? sources[record] : record;
+        const LocalMotionLeaseIdentity *item = &identities[source];
+        return end ? item->causal_end : item->causal_start;
+    }
+    return end ? lifetimes[record].end_ns : lifetimes[record].start_ns;
+}
+
 static int time_axis_build(
     const LocalMotionPlacementProblem *context,
+    const LocalMotionLeaseIdentity *identities,
+    const uint32_t *sources,
     TimeAxis *axis
 )
 {
@@ -166,8 +184,10 @@ static int time_axis_build(
         return -1;
     }
     for (uint32_t index = 0U; index < count; ++index) {
-        axis->times[index * 2U] = context->lifetimes[index].start_ns;
-        axis->times[index * 2U + 1U] = context->lifetimes[index].end_ns;
+        axis->times[index * 2U] =
+            endpoint(context->lifetimes, identities, sources, index, 0);
+        axis->times[index * 2U + 1U] =
+            endpoint(context->lifetimes, identities, sources, index, 1);
     }
     qsort(axis->times, (size_t)count * 2U, sizeof(*axis->times), compare_time);
 
@@ -181,10 +201,10 @@ static int time_axis_build(
 
     /* Rank each endpoint once here rather than on every query below. */
     for (uint32_t index = 0U; index < count; ++index) {
-        axis->start_rank[index] =
-            time_axis_rank(axis, context->lifetimes[index].start_ns);
-        axis->end_rank[index] =
-            time_axis_rank(axis, context->lifetimes[index].end_ns);
+        const uint64_t start = endpoint(context->lifetimes, identities, sources, index, 0);
+        const uint64_t end = endpoint(context->lifetimes, identities, sources, index, 1);
+        axis->start_rank[index] = time_axis_rank(axis, start);
+        axis->end_rank[index] = time_axis_rank(axis, end);
     }
     return 0;
 }
@@ -226,10 +246,14 @@ static void occupancy_index_destroy(OccupancyIndex *index)
 static int occupancy_index_create(OccupancyIndex *index, uint32_t length)
 {
     index->length = length == 0U ? 1U : length;
-    index->node_count = index->length * 4U + 4U;
-    index->nodes = calloc(index->node_count, sizeof(*index->nodes));
-    index->subtree = calloc(index->node_count, sizeof(*index->subtree));
-    return index->nodes == NULL || index->subtree == NULL ? -1 : 0;
+    const uint32_t count = index->length * 4U + 4U;
+    index->nodes = calloc(count, sizeof(*index->nodes));
+    index->subtree = calloc(count, sizeof(*index->subtree));
+    if (index->nodes == NULL || index->subtree == NULL) {
+        return -1;
+    }
+    index->node_count = count;
+    return 0;
 }
 
 static int occupancy_index_insert(
@@ -476,8 +500,12 @@ static uint64_t lowest_fit(
 /* ------------------------------------------------------------------ entry */
 
 typedef struct {
-    TimeAxis axis;
+    TimeAxis endpoints;
     OccupancyIndex index;
+} PlacementAxis;
+
+typedef struct {
+    PlacementAxis axes[2];
     OrderKey *order;
     Gathered found;
     Head *heap;
@@ -486,8 +514,10 @@ typedef struct {
 
 static void placer_destroy(Placer *placer)
 {
-    time_axis_destroy(&placer->axis);
-    occupancy_index_destroy(&placer->index);
+    for (size_t i = 0; i < 2; ++i) {
+        time_axis_destroy(&placer->axes[i].endpoints);
+        occupancy_index_destroy(&placer->axes[i].index);
+    }
     free(placer->order);
     gathered_destroy(&placer->found);
     free(placer->heap);
@@ -514,6 +544,8 @@ static int placer_reserve_heap(Placer *placer)
 /* One region: every lease placed from offset zero, offsets in input order. */
 static LocalMotionStatus place_region(
     const LocalMotionLeaseLifetime *lifetimes,
+    const LocalMotionLeaseIdentity *identities,
+    const uint32_t *sources,
     uint32_t count,
     uint64_t *offsets,
     uint64_t *required_bytes
@@ -531,26 +563,35 @@ static LocalMotionStatus place_region(
     Placer placer;
     memset(&placer, 0, sizeof(placer));
     LocalMotionStatus status = LOCALMOTION_STATUS_INTERNAL_FAILURE;
-    if (time_axis_build(&context, &placer.axis) != 0 ||
-        occupancy_index_create(&placer.index, placer.axis.time_count) != 0) {
-        goto done;
+    const size_t axes = identities == NULL ? 1U : 2U;
+    for (size_t i = 0; i < axes; ++i) {
+        PlacementAxis *axis = &placer.axes[i];
+        const LocalMotionLeaseIdentity *dispatch = i == 0 ? NULL : identities;
+        if (time_axis_build(&context, dispatch, sources, &axis->endpoints) != 0 ||
+            occupancy_index_create(&axis->index, axis->endpoints.time_count) != 0) {
+            goto done;
+        }
     }
-    placer.order = placing_order(&context, &placer.axis);
+    placer.order = placing_order(&context, &placer.axes[0].endpoints);
     if (placer.order == NULL) {
         goto done;
     }
 
-    const uint32_t length = placer.index.length;
     for (uint32_t position = 0U; position < count; ++position) {
         const uint32_t lifetime = placer.order[position].lifetime;
-        const uint32_t start = placer.axis.start_rank[lifetime];
-        const uint32_t end = placer.axis.end_rank[lifetime];
         const LocalMotionLeaseLifetime record = lifetimes[lifetime];
 
         placer.found.count = 0U;
-        if (occupancy_index_collect(
-                &placer.index, 1U, 0U, length, start, end, &placer.found) != 0 ||
-            placer_reserve_heap(&placer) != 0) {
+        /* A range occupied on either axis is unavailable on both. */
+        for (size_t i = 0; i < axes; ++i) {
+            const PlacementAxis *axis = &placer.axes[i];
+            if (occupancy_index_collect(&axis->index, 1U, 0U, axis->index.length,
+                    axis->endpoints.start_rank[lifetime], axis->endpoints.end_rank[lifetime],
+                    &placer.found) != 0) {
+                goto done;
+            }
+        }
+        if (placer_reserve_heap(&placer) != 0) {
             goto done;
         }
         const uint64_t offset = lowest_fit(
@@ -560,10 +601,13 @@ static LocalMotionStatus place_region(
         if (offset + record.bytes > *required_bytes) {
             *required_bytes = offset + record.bytes;
         }
-        if (occupancy_index_insert(
-                &placer.index, 1U, 0U, length, start, end, offset, record.bytes
-            ) != 0) {
-            goto done;
+        for (size_t i = 0; i < axes; ++i) {
+            PlacementAxis *axis = &placer.axes[i];
+            if (occupancy_index_insert(&axis->index, 1U, 0U, axis->index.length,
+                    axis->endpoints.start_rank[lifetime], axis->endpoints.end_rank[lifetime],
+                    offset, record.bytes) != 0) {
+                goto done;
+            }
         }
     }
     status = LOCALMOTION_STATUS_OK;
@@ -591,8 +635,31 @@ static uint32_t gather(
     return count;
 }
 
-LocalMotionStatus localmotion_place_lifetimes(
+static int multiple_task_streams(const LocalMotionSimulationProgram *program)
+{
+    uint32_t first = LOCALMOTION_PLANNER_NO_INDEX;
+    for (uint32_t task = 0; task < program->task_count; ++task) {
+        /* An invocation-start marker owns no task storage or device work. */
+        if (task == 0U && program->task_runtime_ns[task] == 0 &&
+            program->task_workspace_bytes[task] == 0 &&
+            program->input_offsets[task] == program->input_offsets[task + 1] &&
+            program->output_offsets[task] == program->output_offsets[task + 1] &&
+            program->mutation_offsets[task] == program->mutation_offsets[task + 1]) {
+            continue;
+        }
+        if (first == LOCALMOTION_PLANNER_NO_INDEX) {
+            first = task;
+        } else if (!localmotion_same_task_lane(program, first, task)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+LocalMotionStatus localmotion_place_admitted_lifetimes(
     const LocalMotionPlacementProblem *context,
+    const LocalMotionLeaseIdentity *identities,
+    const LocalMotionSimulationProgram *program,
     LocalMotionPlacementResult *result
 )
 {
@@ -608,9 +675,22 @@ LocalMotionStatus localmotion_place_lifetimes(
     if (context->lifetimes == NULL || result->offsets == NULL) {
         return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
+    if (program != NULL && identities != NULL) {
+        if (program->abi_version != LOCALMOTION_ABI_VERSION ||
+            (program->task_count != 0U &&
+             (program->task_device == NULL || program->task_resource_kind == NULL ||
+              program->task_resource_lane == NULL || program->task_runtime_ns == NULL ||
+              program->task_workspace_bytes == NULL || program->input_offsets == NULL ||
+              program->output_offsets == NULL || program->mutation_offsets == NULL))) {
+            return LOCALMOTION_STATUS_INVALID_ARGUMENT;
+        }
+        if (!multiple_task_streams(program)) {
+            identities = NULL;
+        }
+    }
     if (context->excluded == NULL) {
         return place_region(
-            context->lifetimes, count, result->offsets, &result->required_bytes
+            context->lifetimes, identities, NULL, count, result->offsets, &result->required_bytes
         );
     }
 
@@ -624,7 +704,7 @@ LocalMotionStatus localmotion_place_lifetimes(
         goto done;
     }
     const uint32_t placed = gather(context, records, sources);
-    status = place_region(records, placed, offsets, &result->required_bytes);
+    status = place_region(records, identities, sources, placed, offsets, &result->required_bytes);
     if (status == LOCALMOTION_STATUS_OK) {
         for (uint32_t index = 0U; index < placed; ++index) {
             result->offsets[sources[index]] = offsets[index];
@@ -636,4 +716,11 @@ done:
     free(sources);
     free(offsets);
     return status;
+}
+
+LocalMotionStatus localmotion_place_lifetimes(
+    const LocalMotionPlacementProblem *context, LocalMotionPlacementResult *result
+)
+{
+    return localmotion_place_admitted_lifetimes(context, NULL, NULL, result);
 }

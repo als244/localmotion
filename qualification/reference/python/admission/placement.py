@@ -85,6 +85,8 @@ def _align_up(value: int, alignment: int) -> int:
 def place_lifetimes(
     items: Sequence[Lifetime],
     excluded: Sequence[bool] | None = None,
+    *,
+    causal_intervals: Sequence[tuple[int, int]] | None = None,
 ) -> tuple[tuple[int, ...], int]:
     """Return each lease's offset, in input order, and the bytes required.
 
@@ -96,7 +98,14 @@ def place_lifetimes(
         return (), 0
     if excluded is not None and any(excluded):
         kept = [source for source, skip in enumerate(excluded) if not skip]
-        placed, required = place_lifetimes([items[source] for source in kept])
+        placed, required = place_lifetimes(
+            [items[source] for source in kept],
+            causal_intervals=(
+                [causal_intervals[source] for source in kept]
+                if causal_intervals is not None
+                else None
+            ),
+        )
         offsets = [0] * len(items)
         for position, source in enumerate(kept):
             offsets[source] = placed[position]
@@ -120,12 +129,21 @@ def place_lifetimes(
         ),
     )
     required = 0
+    placed_ids: list[int] = []
     for interval_id in order:
-        occupied = sorted(
-            (offsets[other], offsets[other] + sizes[other])
-            for other in index.overlapping(
-                rank[starts[interval_id]], rank[ends[interval_id]]
+        conflicts = index.overlapping(
+            rank[starts[interval_id]], rank[ends[interval_id]]
+        )
+        if causal_intervals is not None:
+            begin, end = causal_intervals[interval_id]
+            conflicts.update(
+                other
+                for other in placed_ids
+                if begin < causal_intervals[other][1]
+                and causal_intervals[other][0] < end
             )
+        occupied = sorted(
+            (offsets[other], offsets[other] + sizes[other]) for other in conflicts
         )
         cursor = 0
         for left, right in occupied:
@@ -139,6 +157,8 @@ def place_lifetimes(
         offsets[interval_id] = offset
         required = max(required, offset + sizes[interval_id])
         index.add(rank[starts[interval_id]], rank[ends[interval_id]], interval_id)
+        if causal_intervals is not None:
+            placed_ids.append(interval_id)
     return tuple(offsets), required
 
 

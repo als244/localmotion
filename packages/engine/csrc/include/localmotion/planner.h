@@ -405,6 +405,17 @@ LOCALMOTION_API LocalMotionStatus localmotion_place_lifetimes(
     LocalMotionPlacementResult *result
 );
 
+/* For an executable layout, two leases conflict if they overlap in predicted
+ * device time or in dispatch allocation order. Identities use the same input
+ * order as lifetimes. A serial task program retains timing-only placement
+ * and its usual reuse certificate. With no program, check both intervals. */
+LOCALMOTION_API LocalMotionStatus localmotion_place_admitted_lifetimes(
+    const LocalMotionPlacementProblem *problem,
+    const LocalMotionLeaseIdentity *identities,
+    const LocalMotionSimulationProgram *program,
+    LocalMotionPlacementResult *result
+);
+
 #ifdef __cplusplus
 }
 #endif

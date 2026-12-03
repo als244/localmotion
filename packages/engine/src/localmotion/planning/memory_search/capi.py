@@ -310,6 +310,13 @@ def planner_api() -> ctypes.CDLL:
         ctypes.POINTER(CPlacementResult),
     ]
     library.localmotion_place_lifetimes.restype = ctypes.c_uint32
+    library.localmotion_place_admitted_lifetimes.argtypes = [
+        ctypes.POINTER(CPlacementProblem),
+        ctypes.POINTER(CLeaseIdentity),
+        ctypes.POINTER(CProgram),
+        ctypes.POINTER(CPlacementResult),
+    ]
+    library.localmotion_place_admitted_lifetimes.restype = ctypes.c_uint32
     library.localmotion_recover_layout_reuse.argtypes = [
         ctypes.POINTER(CLayoutReuseProblem),
         ctypes.POINTER(CLayoutReuseResult),
