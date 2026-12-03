@@ -8,7 +8,7 @@ import signal
 import struct
 from dataclasses import replace
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from time import monotonic, sleep
 from typing import BinaryIO, cast
 
@@ -386,28 +386,37 @@ def test_remote_daemon_training_checkpoint_trace_and_resume(
             assert step3.completed_updates == 3
             assert step3.loss is not None and np.isfinite(step3.loss)
 
-            # An unavailable output after a confirmed update fails that future.
-            # The queued successor must see the updated weights and counter.
+            # Lose the result after the next step has already been submitted.
             upload = NodeTransport.upload_file
             fail_next = True
+            successor_submitted = Event()
 
             def inject(transport, assignment, scope, slot_id, source, **kwargs):
                 nonlocal fail_next
                 if slot_id == "result" and fail_next:
                     fail_next = False
+                    assert successor_submitted.wait(30)
                     raise OSError("injected result upload failure")
                 return upload(transport, assignment, scope, slot_id, source, **kwargs)
 
             monkeypatch.setattr(NodeTransport, "upload_file", inject)
             fourth = resumed.step(batch)
-            fifth = resumed.step(batch)
+            try:
+                queued = resumed.step(batch)
+            finally:
+                successor_submitted.set()
             with pytest.raises(
                 TrainingRequestError, match="injected result upload"
             ) as error:
                 fourth.result(120)
             assert error.value.failure.completed_updates == 4
             assert error.value.failure.state_valid
-            assert fifth.result(120).completed_updates == 5
+            assert error.value.failure.execution_effect == "completed"
+            with pytest.raises(TrainingRequestError) as dependency:
+                queued.result(120)
+            assert dependency.value.failure.failed_dependencies == (fourth.request_id,)
+            assert dependency.value.failure.execution_effect == "not_started"
+            assert resumed.step(batch).result(120).completed_updates == 5
             resumed.close().result(60)
     finally:
         daemon.close()

@@ -14,17 +14,6 @@ from .recovery import RecoverableRequests
 from .state import OperationState
 
 
-def applied_compute(request: OperationRequest, failure: Failure | None) -> bool:
-    """A compute result can fail publication after its state transition is confirmed."""
-    return (
-        request.operation in ("step", "forward_backward", "optim_step", "forward")
-        and failure is not None
-        and failure.code == "publication_failed"
-        and failure.execution_effect == "completed"
-        and failure.state_valid
-    )
-
-
 class AcceptanceRecords(RecoverableRequests, Protocol):
     @property
     def last_sequence(self) -> int: ...
@@ -281,14 +270,12 @@ class AcceptanceOrder:
             prior = self._records.get(dependency)
             if prior is None or prior[0].identity.sequence >= request.identity.sequence:
                 invalid.append(dependency)
-            elif prior[1].state == "failed" and not applied_compute(
-                prior[0], prior[1].failure
-            ):
+            elif prior[1].state == "failed":
                 failed.append(dependency)
         if failed or invalid:
             return Rejection(
                 "dependency_failed" if failed else "invalid_dependency",
-                "Dependencies must name earlier requests with successful execution.",
+                "Dependencies must name earlier requests that have not failed.",
                 tuple(failed or invalid),
             )
         return None

@@ -200,7 +200,7 @@ def test_required_publication_failure_preserves_known_update_and_closes_host_out
         state = OperationState()
         dispatcher = RequestDispatcher(records, state, max_pending=2)
         submit(dispatcher, records, "a", 1)
-        submit(dispatcher, records, "b", 2, dependencies=("a",))
+        submit(dispatcher, records, "b", 2)
         work = HostWork()
         calls = []
 
@@ -224,13 +224,7 @@ def test_required_publication_failure_preserves_known_update_and_closes_host_out
             == state.boundary.completed_updates
             == 1
         )
-        assert records.get("b")[1].state == "accepted"
-        second = dispatcher.run("b", lambda _: HostWork(), publish, participates=True)
-        assert second.result.completed_updates == 2 and second.result.state_valid
-        # A later upload can also explicitly depend on the applied update.
-        submit(dispatcher, records, "c", 3, dependencies=("a",))
-        third = dispatcher.run("c", lambda _: HostWork(), publish, participates=True)
-        assert third.result.completed_updates == 3
+        assert records.get("b")[1].failure.failed_dependencies == ("a",)
         assert work.closed
         assert dispatcher.run("a", execute, publish, participates=True) == failed
         assert calls == ["a"]
