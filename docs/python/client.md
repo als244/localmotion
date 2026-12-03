@@ -88,7 +88,7 @@ Open `plans.html` in a browser to inspect all prepared variants, estimated step 
 
 ## Train and trace an update
 
-Prepare UltraChat using the Qwen tokenizer, then read the tokenized conversations on the client. This loop prints the loss after each update and captures the tenth update. [Prepare UltraChat](../examples/client-training.md#prepare-ultrachat)
+Prepare UltraChat using the Qwen tokenizer, then read the tokenized conversations on the client. Queue one batch ahead so upload and packing can overlap the current update. This loop prints each loss and traces the tenth update. [Prepare UltraChat](../examples/client-training.md#prepare-ultrachat)
 
 ```python
 from itertools import islice
@@ -101,18 +101,28 @@ data = ConversationBatches(
     tokens_per_step=65536,
     max_sequences=64,
 )
-for step, batch in enumerate(islice(data, 10), start=1):
-    result = training.step(batch, optim={"lr": 1e-5}, runtime_trace=(step == 10)).result()
+def report(result):
     print(result.completed_updates, result.loss)
-    if step == 10:
+    if result.traces:
         result.traces[0].download_report("traces/runtime.html").result()
+
+
+pending_step = None
+for step, batch in enumerate(islice(data, 10), start=1):
+    next_step = training.step(batch, optim={"lr": 1e-5}, runtime_trace=(step == 10))
+    if pending_step is not None:
+        report(pending_step.result())
+    pending_step = next_step
+
+if pending_step is not None:
+    report(pending_step.result())
 ```
 
 Distributed runs return one runtime report per traced worker. Open a report to compare measured and predicted compute, transfers and memory use. To measure the gap between two updates, use `Execution(profiler={"start_step": 2, "num_steps": 2, "ranks": [0]})` to capture updates 2 and 3 on global rank 0. Omit `ranks` to capture every GPU. Each selected rank records device metrics and timeline annotations for input staging, command waits and execution. [Plan report guide](advanced/plan-report.md) · [Execution profiler settings](advanced/service-client.md#runtime-tracing-and-profiler-captures)
 
 ## Runtime operations
 
-Every call returns a future. Submit the next `step()` before waiting on the current future to overlap batch upload and packing with GPU execution. A required result can fail publication after the weights have been updated. The failed future reports the confirmed update count, and already-queued dependent steps fail before execution. [Pipelined training example](../examples/qwen-pretraining.md#execute)
+Every call returns a future. A required result can fail publication after the weights have been updated. The failed future reports the confirmed update count, and already-queued dependent steps fail before execution. [Pipelined pretraining example](../examples/qwen-pretraining.md#execute)
 
 | Call | What it does |
 | --- | --- |
