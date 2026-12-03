@@ -20,8 +20,8 @@ the supplied workloads installed. The Slurm files target Della's H100 nodes.
 | Compare losses | `python compare.py` | `execution/comparison.json` |
 
 Wait for Profile before starting Plan. Once Plan finishes, either execution
-job can run. Each job starts a fresh service on the first allocated host
-and one GPU daemon on each host. Automatic placement keeps each eight-rank
+job can run. Each job starts a fresh service on its first host. A daemon on
+each host manages its eight GPUs. Automatic placement keeps each eight-rank
 replica together. [Rank placement across nodes](https://localmotion.readthedocs.io/en/latest/python/advanced/build/rank-placement.html)
 
 Each execution records 50 ordinary updates, a runtime trace on update 51 and
