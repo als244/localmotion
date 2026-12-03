@@ -248,16 +248,13 @@ class LocalCreationFactory:
         wait: bool,
     ) -> tuple[HardwareInventory, Selection, PlacementSelection]:
         inventory = self.startable()
-        cooperating_groups = (
-            None if layout.inputs is None else layout.inputs.partitions.groups
-        )
         selection = select_hardware(
             inventory,
             ranks=layout.world_size,
             device_bytes=device_bytes,
             resources=resources,
             worker_resources=worker_resources or None,
-            cooperating_groups=cooperating_groups,
+            layout=layout,
             wait=wait,
         )
         remote_ids = (

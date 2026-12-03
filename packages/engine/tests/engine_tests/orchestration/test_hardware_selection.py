@@ -7,6 +7,7 @@ import pytest
 from localmotion.orchestration.launch.admission import ResourcesUnavailable
 from localmotion.orchestration.nodes.selection import select_hardware
 from localmotion_client import Resources
+from localmotion_client.parallelism import data_parallel
 from localmotion_client.protocol.hardware import (
     HardwareDevice,
     HardwareInventory,
@@ -62,6 +63,30 @@ def test_preview_selection_keeps_hardware_class_when_availability_changes():
         choose(busy, large, resources=preview.resources)
     waiting = choose(busy, large, resources=preview.resources, wait=True)
     assert all(row.node == "small" for row in waiting.workers)
+
+
+def test_two_replicas_use_whole_nodes_or_available_fragmented_capacity():
+    layout = data_parallel(16, ranks_per_replica=8)
+    inventory = HardwareInventory(
+        [node("a", count=4), node("b", count=8), node("c", count=8)]
+    )
+
+    def assign(inventory, pins=None):
+        choice = select_hardware(
+            inventory, ranks=16, layout=layout, device_bytes=1, worker_resources=pins
+        )
+        return [w.node for w in choice.workers]
+
+    assert assign(inventory) == ["b"] * 8 + ["c"] * 8
+    fragmented = HardwareInventory(
+        [node("a", count=4), node("b", count=8), node("c", count=8, busy=(7,))]
+    )
+    nodes = assign(fragmented)
+    assert len(set(nodes[:8])) == 1 or len(set(nodes[8:])) == 1
+    interleaved = [
+        Resources(node=host, devices=[i]) for i in range(8) for host in ("b", "c")
+    ]
+    assert assign(inventory, interleaved) == ["b", "c"] * 8
 
 
 @pytest.mark.parametrize(

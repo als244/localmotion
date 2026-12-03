@@ -13,6 +13,7 @@ together.
 :maxdepth: 2
 
 Parallelism and ownership <parallelism>
+Rank placement across nodes <rank-placement>
 Stage partitioning <../../../examples/custom-partitioning>
 Axis chunking <chunking>
 Graph-pair policies <stage-policies>

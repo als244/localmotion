@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Thread
+from threading import Barrier, Thread
 from time import monotonic, sleep
 
 import pytest
@@ -211,6 +212,33 @@ def test_loopback_node_file_download_and_upload_routes(
             "asgn-xfer", scope, "f1", dest, expected_sha256=sha, max_bytes=size
         )
         assert got == size and dest.read_bytes() == src.read_bytes()
+
+        # Sibling rank grants reuse the same short file IDs. Both verified
+        # downloads must publish even if they finish at exactly the same time.
+        ready = Barrier(2, timeout=5)
+        rename = Path.replace
+
+        def publish(path, target):
+            if path.parent == tmp_path and path.name.startswith(".download-"):
+                ready.wait()
+            return rename(path, target)
+
+        with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=2) as pool:
+            patch.setattr(Path, "replace", publish)
+            transfers = [
+                pool.submit(
+                    transport.download_file,
+                    "asgn-xfer",
+                    scope,
+                    "f1",
+                    dest,
+                    expected_sha256=sha,
+                    max_bytes=size,
+                )
+                for _ in range(2)
+            ]
+            assert [f.result() for f in transfers] == [size, size]
+        assert dest.read_bytes() == src.read_bytes()
 
         # Checksum mismatch rejected.
         with pytest.raises(ValueError, match="checksum"):

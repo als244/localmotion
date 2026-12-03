@@ -68,6 +68,9 @@ accounts for the resulting storage and transfers on each rank.
 
 ## Groups, replicas and custom layouts
 
+For automatic replica placement and explicit per-rank GPU selection on a
+cluster, see [Rank placement across nodes](rank-placement.md).
+
 Two four-rank replicas can process eight independent input partitions. Rank
 0 and rank 4 store copies of the same quarter of each sharded parameter.
 

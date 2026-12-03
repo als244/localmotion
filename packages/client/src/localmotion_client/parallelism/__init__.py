@@ -82,6 +82,7 @@ def _data_inputs(
 def data_parallel(
     ranks: int,
     *,
+    ranks_per_replica: int | None = None,
     fields: Sequence[Sequence[str]] | None = None,
     outputs: Mapping[str, OutputPlacement | Mapping[str, Any]] | None = None,
     min_shard_bytes: int = MIN_SHARD_BYTES,
@@ -89,13 +90,17 @@ def data_parallel(
     """Declare data parallelism over ``ranks`` workers.
 
     Each worker trains on its own part of every batch. Weights, gradients and
-    optimizer state are sharded over the workers, except parameters whose
+    optimizer state are sharded within each replica, except parameters whose
     weight storage is under ``min_shard_bytes``, which every worker keeps whole.
 
     Parameters
     ----------
     ranks : int
-        Number of workers.
+        Total workers and independent input partitions.
+    ranks_per_replica : int, optional
+        Workers storing one complete copy of the model state. Defaults to
+        all workers. Must divide ``ranks``. Matching shards across replicas
+        synchronize their gradients before updating.
     fields : sequence of sequence of str, optional
         Input fields each worker receives, each as a path of keys such as
         ``("inputs", "tokens")``. By default they come from the model and
@@ -112,8 +117,14 @@ def data_parallel(
     Parallelism
         The parallelism declaration, passed as a run's ``parallelism`` setting.
     """
+    if type(ranks) is not int or ranks < 1:
+        raise ValueError("ranks must be a positive integer")
+    width = ranks if ranks_per_replica is None else ranks_per_replica
+    if type(width) is not int or width < 1 or ranks % width:
+        raise ValueError("ranks_per_replica must be a positive integer dividing ranks")
     return Parallelism.dp(
-        ranks_per_replica=ranks,
+        ranks_per_replica=width,
+        num_replicas=ranks // width,
         min_shard_bytes=min_shard_bytes,
         inputs=_data_inputs(ranks, fields=fields, outputs=outputs),
     )

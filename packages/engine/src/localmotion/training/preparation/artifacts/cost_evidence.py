@@ -50,33 +50,12 @@ def transfer_scenario(
                 setup=sample["setup"],
                 inplace=sample.get("inplace"),
             )
-            # A measured zero-byte collective gives the latency of the whole
-            # group. For one physical scope it also determines the per-hop delay.
-            timing = model
-            if (
-                len(ranks) > 1
-                and len(used) == 1
-                and sample.get("zero_duration_seconds") is not None
-            ):
-                scope = next(iter(used))
-                key = f"{scope}_latency_seconds"
-                if getattr(model, key) is None:
-                    hops = (len(ranks) - 1) * (
-                        2 if sample["operation"] == "all_reduce" else 1
-                    )
-                    timing = replace(
-                        model, **{key: sample["zero_duration_seconds"] / hops}
-                    )
-            edits = {
-                "duration_seconds": collective_cost(
-                    timing, tensor_bytes=sample["tensor_bytes"], **options
-                ).duration_seconds
-            }
-            if sample.get("zero_duration_seconds") is not None:
-                edits["zero_duration_seconds"] = collective_cost(
-                    timing, tensor_bytes=0, **options
-                ).duration_seconds
-            samples.append({**sample, **edits})
+            # zero_duration_seconds times a local GPU accumulator clear.
+            # Changing the link leaves that memory operation's cost intact.
+            duration = collective_cost(
+                model, tensor_bytes=sample["tensor_bytes"], **options
+            ).duration_seconds
+            samples.append({**sample, "duration_seconds": duration})
         effective = replace(effective, measurements=tuple(samples))
     communication_edits(original, effective)
     return effective
@@ -156,7 +135,7 @@ def communication_edits(
         raise ValueError("local planning changed collective measurement geometry")
     samples = {}
     for index, (a, b) in enumerate(zip(left, right, strict=True)):
-        delta = _edits(a, b, {"duration_seconds", "zero_duration_seconds"})
+        delta = _edits(a, b, {"duration_seconds"})
         if delta:
             samples[str(index)] = delta
     edits.pop("metadata", None)

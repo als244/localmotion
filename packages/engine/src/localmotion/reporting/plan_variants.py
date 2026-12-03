@@ -23,12 +23,14 @@ def _layout_labels(rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
     for key, record in layouts.items():
         layout = Parallelism.from_dict(record)
         floor = layout.default_parameter_storage.min_shard_bytes
-        ranks = layout.ranks_per_replica
-        if layout.inputs is None or layout.num_replicas != 1 or floor is None:
+        ranks = layout.world_size
+        if layout.inputs is None or floor is None:
             continue
         fields = [field.path for field in layout.inputs.fields]
         outputs = layout.inputs.outputs
         if layout.parameter_placements:
+            if layout.num_replicas != 1:
+                continue
             standard = expert_parallel(
                 ranks,
                 fields=fields,
@@ -39,9 +41,18 @@ def _layout_labels(rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
             name = f"Expert parallel (EP{ranks})"
         else:
             standard = data_parallel(
-                ranks, fields=fields, outputs=outputs, min_shard_bytes=floor
+                ranks,
+                ranks_per_replica=layout.ranks_per_replica,
+                fields=fields,
+                outputs=outputs,
+                min_shard_bytes=floor,
             )
             name = f"Data parallel (DP{ranks})"
+            if layout.num_replicas > 1:
+                name = (
+                    f"Data parallel ({layout.num_replicas} replicas "
+                    f"of {layout.ranks_per_replica} ranks)"
+                )
         if layout == standard:
             labels[key] = name
     return labels

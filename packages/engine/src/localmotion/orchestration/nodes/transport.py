@@ -7,6 +7,7 @@ import http.client
 import ssl
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from localmotion_client._records import Record, number
 from localmotion_client.protocol.codec import decode
@@ -131,7 +132,7 @@ class NodeTransport:
         """Stream a granted assignment file to ``destination`` with SHA-256 check."""
         destination.parent.mkdir(parents=True, exist_ok=True)
         connection = self._connect(timeout=timeout)
-        tmp = destination.parent / f".download-{file_id}.tmp"
+        tmp = destination.parent / f".download-{uuid4().hex}.tmp"
         try:
             connection.request(
                 "GET",

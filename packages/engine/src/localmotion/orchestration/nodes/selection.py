@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from localmotion_client import Resources
+from localmotion_client import Parallelism, Resources
 from localmotion_client._records import integer
 from localmotion_client.protocol.hardware import (
     HardwareDevice,
@@ -254,6 +254,7 @@ def select_hardware(
     resources: Resources | None = None,
     worker_resources: Sequence[Resources | None] | None = None,
     cooperating_groups: Sequence[Sequence[int]] | None = None,
+    layout: Parallelism | None = None,
     wait: bool = False,
 ) -> Selection:
     integer(ranks, "logical workers", minimum=1)
@@ -262,6 +263,19 @@ def select_hardware(
     if type(wait) is not bool:
         raise TypeError("resource waiting must be boolean")
     requested = Resources() if resources is None else resources
+    partitions = []
+    if layout is not None:
+        if layout.world_size != ranks:
+            raise ValueError("layout world size differs from logical worker count")
+        if 1 < layout.ranks_per_replica < ranks:
+            width = layout.ranks_per_replica
+            partitions.append(
+                tuple(tuple(range(i, i + width)) for i in range(0, ranks, width))
+            )
+        if layout.inputs is not None:
+            cooperating_groups = layout.inputs.partitions.groups
+    if cooperating_groups and any(len(group) > 1 for group in cooperating_groups):
+        partitions.append(cooperating_groups)
     if worker_resources:
         return _select_explicit_workers(
             inventory,
@@ -345,15 +359,14 @@ def select_hardware(
             subsets = [candidates] + [
                 [row for row in candidates if row[0].id == node.id] for node in nodes
             ]
+            if partitions and any(not device.available for _, device in candidates):
+                subsets.append([row for row in candidates if row[1].available])
             for subset in subsets:
                 if len(subset) >= ranks:
-                    if cooperating_groups:
-                        grouped = _group_order(
-                            subset, ranks, cooperating_groups, per_rank_bytes
-                        )
+                    for partition in partitions:
+                        grouped = _group_order(subset, ranks, partition, per_rank_bytes)
                         if grouped is not None:
                             choices.append(grouped)
-                            continue
                     ordered = sorted(
                         subset,
                         key=lambda row: (not row[1].available, row[0].id, row[1].index),
@@ -364,12 +377,14 @@ def select_hardware(
                 "logical worker count/budget cannot fit equivalent assigned GPUs"
             )
 
-        def _split_groups(rows: list[tuple[HardwareNode, HardwareDevice]]) -> int:
-            if not cooperating_groups:
-                return 0
-            return sum(
-                len({rows[rank][0].id for rank in group}) > 1
-                for group in cooperating_groups
+        def _split_groups(
+            rows: list[tuple[HardwareNode, HardwareDevice]],
+        ) -> tuple[int, ...]:
+            return tuple(
+                sum(
+                    len({rows[rank][0].id for rank in group}) - 1 for group in partition
+                )
+                for partition in partitions
             )
 
         selected = min(

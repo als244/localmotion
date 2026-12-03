@@ -12,8 +12,42 @@ import pytest
 from engine_tests.training.test_local_planning import measured as measured
 from localmotion import MemoryBudgets
 from localmotion.artifacts._values import plain
+from localmotion.communication.info import CommunicationInfo
+from localmotion.training.preparation.artifacts.cost_evidence import transfer_scenario
 from localmotion.training.preparation.offline import search as local_search
 from localmotion_client import Memory
+
+
+def test_network_scenario_preserves_gradient_clear_and_requires_real_link_latency():
+    topology = {"first": (0,), "second": (1,)}
+    sample = {
+        "operation": "reduce_scatter",
+        "ranks": (0, 1),
+        "tensor_bytes": 1 << 20,
+        "inplace": True,
+        "dtype": "torch.float32",
+        "setup": {"gpu": "same"},
+        "topology": topology,
+        "duration_seconds": 1e-3,
+        "zero_duration_seconds": 4.94e-4,
+    }
+    measured = CommunicationInfo(
+        fetch_bytes_per_second=1e9,
+        evict_bytes_per_second=1e9,
+        topology=topology,
+        measurements=(sample,),
+    )
+    rate = {"scale_out_bytes_per_second": 80 * 2**30}
+    with pytest.raises(ValueError, match="scale_out rate and latency"):
+        transfer_scenario(measured, rate)
+    updated = transfer_scenario(measured, {**rate, "scale_out_latency_seconds": 1e-6})
+    assert (
+        updated.measurements[0]["zero_duration_seconds"]
+        == sample["zero_duration_seconds"]
+    )
+    assert updated.measurements[0]["duration_seconds"] == pytest.approx(
+        1e-6 + (1 << 19) / rate["scale_out_bytes_per_second"]
+    )
 
 
 @pytest.mark.parametrize("measured", [1, 2], indirect=True)

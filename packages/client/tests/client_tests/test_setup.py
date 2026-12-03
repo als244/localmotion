@@ -75,6 +75,7 @@ def test_canonical_wire_preserves_operation_and_output_default_order():
     [
         Parallelism.dp(ranks_per_replica=2, num_replicas=2),
         data_parallel(4),
+        data_parallel(4, ranks_per_replica=2),
         data_parallel(
             2, fields=[("inputs", "tokens")], outputs={"pred": {"mode": "leader"}}
         ),
@@ -92,6 +93,18 @@ def test_build_candidates_roundtrip_parallelism_objects_and_reject_raw_dicts(
     assert TrainingSetup.from_dict(value.to_dict()) == value
     with pytest.raises(TypeError, match="Parallelism"):
         BuildCandidates(parallelism=[declaration.to_dict()])
+
+
+def test_dp_replica_width_repeats_storage_with_independent_rank_inputs():
+    flat = data_parallel(16)
+    layout = data_parallel(16, ranks_per_replica=8)
+    assert layout == Parallelism.dp(
+        ranks_per_replica=8, num_replicas=2, inputs=flat.inputs
+    )
+    assert layout.group("all_ranks").groups == (tuple(range(8)), tuple(range(8, 16)))
+    for invalid in (7, 17, 0, -1, True):
+        with pytest.raises(ValueError, match="ranks_per_replica"):
+            data_parallel(16, ranks_per_replica=invalid)
 
 
 def test_phase_keywords_preserve_saved_requests_and_stay_outside_the_workload():

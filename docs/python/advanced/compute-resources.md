@@ -112,6 +112,9 @@ and optimizer state additionally requires a checkpoint.
 
 ## Multi-node and heterogeneous workers
 
+For a worked two-node example using the same rank map in Profile and Execute,
+see [Rank placement across nodes](build/rank-placement.md).
+
 When multiple compute nodes are registered through [node daemons](deployment.md#multi-node-deployment-with-node-daemons),
 automatic selection chooses equivalent available GPUs and prefers keeping
 cooperating groups on one node when possible. Automatic selection refuses to

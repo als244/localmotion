@@ -269,7 +269,8 @@ class DaemonAssignments:
         ):
             raise ValueError("multi-worker phase requires master_addr and master_port")
 
-        job_dir = (self._work_root / "jobs" / job_id).resolve()
+        # Each rank stages its own inputs and publishes only its own outputs.
+        job_dir = (self._work_root / "jobs" / job_id / f"rank-{rank}").resolve()
         if not job_dir.is_relative_to(self._work_root):
             raise ValueError("invalid job directory")
         job_dir.mkdir(parents=True, exist_ok=True)

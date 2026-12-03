@@ -42,18 +42,13 @@ def select_devices(
             "settings with an automatic (zero) budget first"
         )
     ranks = setup.context.parallelism.world_size
-    cooperating_groups = (
-        None
-        if setup.context.parallelism.inputs is None
-        else setup.context.parallelism.inputs.partitions.groups
-    )
     selection = select_hardware(
         HardwareInventory((node_hardware(node, pool=pool),)),
         ranks=ranks,
         device_bytes=worker_device_request_bytes(setup.config, ranks),
         resources=resources,
         worker_resources=worker_resources or None,
-        cooperating_groups=cooperating_groups,
+        layout=setup.config.parallelism,
         wait=wait,
     )
     return tuple(worker.device.id for worker in selection.workers)
