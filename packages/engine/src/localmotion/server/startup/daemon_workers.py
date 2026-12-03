@@ -6,9 +6,10 @@ import errno
 import hashlib
 import io
 import json
+import logging
 import struct
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import AbstractContextManager, suppress
+from contextlib import AbstractContextManager, ExitStack, suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock, RLock
@@ -33,7 +34,11 @@ from localmotion.orchestration.launch.file_grants import (
 )
 from localmotion.orchestration.launch.file_grants import _key as _grant_key
 from localmotion.orchestration.launch.log_files import LogFiles
-from localmotion.orchestration.launch.publication import OutputFiles, _open_regular
+from localmotion.orchestration.launch.publication import (
+    OutputFiles,
+    _open_regular,
+    output_permit_path,
+)
 from localmotion.orchestration.launch.staging import COPY_BYTES, FileDelivery
 from localmotion.orchestration.nodes.exchange import (
     RELAY_SYNC_BIT,
@@ -42,11 +47,12 @@ from localmotion.orchestration.nodes.exchange import (
     UploadedFile,
 )
 from localmotion.orchestration.nodes.registry import NodeRegistry
+from localmotion.training.inputs.spool import SpooledFrame
 from localmotion.training.worker.binary import _BINARY
 from localmotion.training.worker.channel import write_message
 from localmotion.training.worker.launch import WorkerProcess
 from localmotion.training.worker.protocol import CODEC as WORKER_CODEC
-from localmotion.training.worker.protocol import WorkerCall, WorkerLaunch
+from localmotion.training.worker.protocol import WorkerCall, WorkerLaunch, ticket
 from localmotion.training.worker.requests import NodeFiles
 from localmotion.training.worker.resources import (
     WorkerHost,
@@ -67,6 +73,22 @@ from localmotion_client.protocol.requests import ArtifactRef
 from .daemon_execution import OrderedCommander
 
 _FRAME_PREFIX = struct.Struct("!I")
+
+
+def _worker_permits(root: Path, call: WorkerCall) -> list[dict[str, str]]:
+    current = ticket(call)
+    output_ids = [current.output_id("result")]
+    if call.request.runtime_trace:
+        output_ids.append(current.output_id("trace"))
+    permits = []
+    for artifact_id in output_ids:
+        path = output_permit_path(root, artifact_id)
+        try:
+            content = path.read_text("utf-8")
+        except FileNotFoundError:
+            continue
+        permits.append({"name": path.name, "content": content})
+    return permits
 
 
 class RelayedStream(io.RawIOBase):
@@ -162,7 +184,7 @@ class RelayedStream(io.RawIOBase):
                             _FRAME_PREFIX.pack(RELAY_SYNC_BIT | len(sync_bytes))
                             + sync_bytes
                         )
-                        self._relay.write_down(sync_frame)
+                        frame = sync_frame + frame
             self._relay.write_down(frame)
         return len(raw)
 
@@ -395,6 +417,7 @@ class DaemonWorkerNode:
         self._outputs: OutputFiles | None = None
         self._files: NodeFiles | None = None
         self._assignments: dict[int, str] = {}
+        self._prefetch_ranks: set[int] = set()
         self._relays: dict[int, RelayChannel] = {}
         self._streams: dict[int, RelayedStream] = {}
         self._processes: dict[int, WorkerProcess] = {}
@@ -580,6 +603,10 @@ class DaemonWorkerNode:
                     "master_port": self._rendezvous["master_port"],
                     "startup_files": tuple(startup_files),
                     "sequenced_worker_stream": True,
+                    "prefetch_group": launch.startup.scope.run_id,
+                    "prefetch_bytes": self._prepared[
+                        rank
+                    ].bindings.max_input_file_bytes,
                     "log_limit_bytes": self._log_limit,
                     "startup_timeout": startup_timeout,
                 }
@@ -626,6 +653,8 @@ class DaemonWorkerNode:
                             f"node {self._node_id} failed to start worker rank {rank}: "
                             f"{start_receipt.error}"
                         )
+                    if start_receipt.payload.get("input_prefetch") is True:
+                        self._prefetch_ranks.add(rank)
                 except BaseException:
                     if remote_capture is not None:
                         remote_capture.close()
@@ -636,12 +665,10 @@ class DaemonWorkerNode:
 
                 grants_root = self._grants.root
                 outputs_root = self._outputs.root
-                synced_permits: set[str] = set()
 
                 def make_sync_callback(
                     asgn_id: str = asgn,
                     fixed_keys: set[str] = startup_keys,
-                    known_permits: set[str] = synced_permits,
                     grants_dir: Path = grants_root,
                     outputs_dir: Path = outputs_root,
                 ) -> Callable[[WorkerCall], Mapping[str, Any] | None]:
@@ -677,18 +704,7 @@ class DaemonWorkerNode:
                                     "size_bytes": ref.size_bytes,
                                 }
                             )
-                        current_permits = {
-                            p.name: p for p in outputs_dir.glob("*.permit")
-                        }
-                        known_permits.intersection_update(current_permits)
-                        permits_sync: list[dict[str, str]] = []
-                        for name, p in sorted(current_permits.items()):
-                            if name in known_permits:
-                                continue
-                            permits_sync.append(
-                                {"name": name, "content": p.read_text("utf-8")}
-                            )
-                            known_permits.add(name)
+                        permits_sync = _worker_permits(outputs_dir, call)
                         if not files_sync and not permits_sync:
                             return None
                         return {"files": files_sync, "permits": permits_sync}
@@ -715,12 +731,70 @@ class DaemonWorkerNode:
 
             self._active()
             self._files = NodeFiles(
-                self._parent, self._disk, self._memory, self._grants, self._outputs
+                self._parent,
+                self._disk,
+                self._memory,
+                self._grants,
+                self._outputs,
+                prefetch=self._prefetch_inputs if self._prefetch_ranks else None,
             )
             self.launched = True
             return MappingProxyType(dict(self._processes))
         finally:
             self._busy.release()
+
+    def _prefetch_inputs(self, frames: Mapping[int, list[SpooledFrame]]) -> None:
+        """Wait for node-local copies while the preceding invocation owns the GPUs."""
+        with self._lock:
+            if self._stopping or self.closed:
+                return
+            assignments = {
+                rank: self._assignments[rank]
+                for rank in frames
+                if rank in self._prefetch_ranks
+            }
+        if not assignments:
+            return
+        try:
+            with ExitStack() as grants:
+                workers: dict[str, Value] = {}
+                for rank, assignment in assignments.items():
+                    files: list[Value] = []
+                    for frame in frames[rank]:
+                        ref = frame.reference
+                        grant = self._exchange.grant_path(
+                            self._node_id,
+                            assignment,
+                            "p" + ref.id,
+                            frame.path,
+                            sha256=ref.sha256,
+                            size_bytes=ref.size_bytes,
+                        )
+                        grants.callback(
+                            self._exchange.revoke_file, self._node_id, assignment, grant
+                        )
+                        files.append(
+                            {
+                                "file_id": grant.file_id,
+                                "key": _grant_key(ref),
+                                "sha256": ref.sha256,
+                                "size_bytes": ref.size_bytes,
+                            }
+                        )
+                    workers[assignment] = tuple(files)
+                receipt = self._commander.execute(
+                    self._node_id,
+                    next(iter(assignments.values())),
+                    "prefetch",
+                    {"workers": workers},
+                )
+                if receipt.error is not None:
+                    raise RuntimeError(receipt.error)
+        except (KeyError, ValueError, RuntimeError, OSError) as error:
+            # Dispatch still delivers and verifies every input before release.
+            logging.getLogger(__name__).info(
+                "Input prefetch on %s missed: %s", self._node_id, error
+            )
 
     def stop(self) -> None:
         """Close all relay channels and stop remote assignments on the daemon."""

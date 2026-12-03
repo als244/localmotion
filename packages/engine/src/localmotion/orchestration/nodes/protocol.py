@@ -119,7 +119,7 @@ class Command(Record):
         identifier(self.assignment, "assignment")
         # Dispatch is installed node daemon code. No shell command, module or callable
         # can be selected by a client or deserialized from this record.
-        if self.operation not in ("claim", "stop", "phase", "worker"):
+        if self.operation not in ("claim", "stop", "phase", "worker", "prefetch"):
             raise ValueError("unknown node operation")
         object.__setattr__(self, "payload", mapping(self.payload, "command payload"))
 

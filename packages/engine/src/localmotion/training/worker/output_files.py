@@ -40,7 +40,7 @@ class FileOutputs:
         assert call.command.candidate is not None
         frame = self.frames[call.command.candidate, call.plan]
         return OutputSpec(
-            "result." + ticket(call.command).call_sha256,
+            ticket(call.command).output_id("result"),
             frame.frame.size.wire,
             MEDIA_TYPE,
         )

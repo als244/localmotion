@@ -336,6 +336,13 @@ class NodeExchange:
             bucket.grants[file_id] = entry
         return entry
 
+    def revoke_file(self, node_id: str, assignment: str, grant: GrantedFile) -> None:
+        """End a transient download without touching a subsequently replaced grant."""
+        with self._lock:
+            bucket = self._buckets.get((node_id, assignment))
+            if bucket is not None and bucket.grants.get(grant.file_id) is grant:
+                del bucket.grants[grant.file_id]
+
     def grant_stream(
         self,
         node_id: str,

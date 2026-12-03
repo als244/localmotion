@@ -250,6 +250,7 @@ class LiveRun:
                 PreparedRequests(
                     self._family,
                     cache_root=self._root,
+                    prefetch=self._workers.prefetch,
                     checkpoint=CheckpointResolver(
                         self._artifacts,
                         session_id=self.identity.session_id,

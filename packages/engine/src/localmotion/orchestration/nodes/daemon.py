@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Event, RLock, Thread
 from typing import Any, BinaryIO
 from uuid import uuid4
@@ -39,6 +40,7 @@ from localmotion.training.worker.protocol import WorkerReply
 from localmotion_client._records import Value, integer, names, number, text
 from localmotion_client.protocol.captures import WINDOW_BYTES
 from localmotion_client.protocol.requests import identifier
+from localmotion_client.protocol.results import ArtifactIssue
 
 from .exchange import ALLOWED_UPLOAD_PREFIXES, RELAY_SYNC_BIT, file_sha256
 from .hardware import node_hardware
@@ -117,6 +119,8 @@ def _stage_worker_file(
     item: Mapping[str, object],
     files_dir: Path,
     checkpoint_root: Path | None,
+    *,
+    prefetched: Path | None = None,
 ) -> None:
     file_id = item.get("file_id")
     key = item.get("key")
@@ -133,6 +137,14 @@ def _stage_worker_file(
     ):
         raise ValueError("malformed worker file descriptor")
     dest = files_dir / key
+    if prefetched is not None:
+        cached = prefetched / f"{key}-{expected_sha}"
+        try:
+            if cached.stat().st_size == size_bytes:
+                cached.replace(dest)
+                return
+        except FileNotFoundError:
+            pass
     if dest.is_file() and file_sha256(dest) == (expected_sha, size_bytes):
         return
     if checkpoint_root is not None:
@@ -179,6 +191,48 @@ def _write_worker_permit(outputs_dir: Path, item: Mapping[str, object]) -> None:
         raise
 
 
+def _upload_worker_outputs(
+    transport: NodeTransport,
+    assignment: str,
+    scope: NodeScope,
+    outputs: Path,
+    reply: WorkerReply,
+) -> WorkerReply:
+    """Preserve the rank's confirmed execution effect across file-transfer errors."""
+    if reply.status != "completed" or reply.saved is not None:
+        return reply
+    completed = reply
+    for slot, ref in (("result", reply.result), ("trace", reply.trace)):
+        if ref is None:
+            continue
+        key = hashlib.sha256(ref.id.encode()).hexdigest()
+        data = outputs / f"{key}.data"
+        try:
+            transport.upload_file(
+                assignment, scope, slot, data, relpath=f"outputs/{key}.data"
+            )
+        except Exception as error:
+            message = f"Worker {slot} upload failed: {error}"[:1024]
+            if slot == "result":
+                completed = WorkerReply(
+                    reply.ticket,
+                    "failed",
+                    "completed",
+                    message=message,
+                    execution_seconds=reply.execution_seconds,
+                )
+            elif completed.status == "completed":
+                completed = replace(
+                    completed,
+                    trace=None,
+                    trace_issue=ArtifactIssue("runtime_trace_failed", message, ref.id),
+                )
+        finally:
+            data.unlink(missing_ok=True)
+            (outputs / f"{key}.permit").unlink(missing_ok=True)
+    return completed
+
+
 @dataclass(frozen=True)
 class _WorkerCapture:
     directory: Path
@@ -199,6 +253,8 @@ class _ManagedWorker:
     downlink: Thread
     uplink: Thread
     capture: _WorkerCapture | None = None
+    prefetch_group: str | None = None
+    prefetch_bytes: int = 0
 
 
 class DaemonAssignments:
@@ -471,6 +527,14 @@ class DaemonAssignments:
         if self._checkpoint_root is not None:
             self._checkpoint_root.mkdir(parents=True, exist_ok=True)
 
+        prefetch_group = payload.get("prefetch_group")
+        prefetch_bytes = integer(
+            payload.get("prefetch_bytes", 0), "input prefetch bytes"
+        )
+        if prefetch_group is not None:
+            prefetch_group = identifier(prefetch_group, "input prefetch group")
+            (worker_root / "prefetch").mkdir(exist_ok=True)
+
         startup_files = payload.get("startup_files", ())
         if not isinstance(startup_files, (list, tuple)):
             raise ValueError("worker startup_files must be a sequence")
@@ -641,6 +705,7 @@ class DaemonAssignments:
                                         file_item,
                                         files_dir,
                                         checkpoint_root,
+                                        prefetched=worker_root / "prefetch",
                                     )
                                 for permit_item in sync.get("permits", ()):
                                     _write_worker_permit(outputs_dir, permit_item)
@@ -749,26 +814,12 @@ class DaemonAssignments:
                         assert body is not None
                         record = WORKER_CODEC.decode(body)
                         if isinstance(record, WorkerReply):
-                            for slot_id, ref in (
-                                ("result", record.result),
-                                ("trace", record.trace),
-                            ):
-                                if ref is None:
-                                    continue
-                                key = hashlib.sha256(ref.id.encode()).hexdigest()
-                                data_path = outputs_dir / f"{key}.data"
-                                if data_path.is_file():
-                                    transport.upload_file(
-                                        assignment,
-                                        scope,
-                                        slot_id,
-                                        data_path,
-                                        relpath=f"outputs/{key}.data",
-                                    )
-                                    data_path.unlink(missing_ok=True)
-                                    (outputs_dir / f"{key}.permit").unlink(
-                                        missing_ok=True
-                                    )
+                            delivered = _upload_worker_outputs(
+                                transport, assignment, scope, outputs_dir, record
+                            )
+                            if delivered is not record:
+                                body = WORKER_CODEC.encode(delivered)
+                                prefix = _FRAME_PREFIX.pack(len(body))
                         pending.extend(prefix)
                         pending.extend(body)
                         flush_pending()
@@ -812,6 +863,8 @@ class DaemonAssignments:
             downlink=downlink,
             uplink=uplink,
             capture=capture_state,
+            prefetch_group=prefetch_group,
+            prefetch_bytes=prefetch_bytes,
         )
         with self._lock:
             if self.closed or assignment in self._stopped:
@@ -820,9 +873,59 @@ class DaemonAssignments:
             self._workers[assignment] = managed
         downlink.start()
         uplink.start()
-        return {"started": True}
+        return (
+            {"started": True, "input_prefetch": True}
+            if prefetch_group
+            else {"started": True}
+        )
+
+    def _prefetch_inputs(self, command: Command) -> Mapping[str, Value]:
+        entries = command.payload.get("workers")
+        if not isinstance(entries, Mapping) or command.assignment not in entries:
+            raise ValueError("input prefetch must name its assigned workers")
+        with self._lock:
+            anchor = self._workers[command.assignment]
+            workers = {assignment: self._workers[assignment] for assignment in entries}
+            if anchor.prefetch_group is None or any(
+                worker.prefetch_group != anchor.prefetch_group
+                for worker in workers.values()
+            ):
+                raise ValueError("input prefetch crosses run ownership")
+        assert self._transport is not None
+        for assignment, descriptions in entries.items():
+            worker = workers[assignment]
+            if not isinstance(descriptions, (list, tuple)):
+                raise ValueError("invalid input prefetch descriptors")
+            files: list[Mapping[str, object]] = []
+            size = 0
+            for description in descriptions:
+                if not isinstance(description, Mapping):
+                    raise ValueError("invalid input prefetch descriptor")
+                size += integer(description.get("size_bytes"), "input bytes")
+                files.append(description)
+            if size > worker.prefetch_bytes:
+                raise ValueError(
+                    "input prefetch exceeds the worker's prepared batch size"
+                )
+            directory = worker.worker_root / "prefetch"
+            # Only this command thread produces lookahead files. The downlink
+            # atomically takes completed files by identity and verified digest.
+            for old in directory.iterdir():
+                old.unlink(missing_ok=True)
+            with TemporaryDirectory(dir=directory) as name:
+                staging = Path(name)
+                for item in files:
+                    _stage_worker_file(
+                        self._transport, assignment, command.scope, item, staging, None
+                    )
+                for item in files:
+                    key, digest = str(item["key"]), str(item["sha256"])
+                    (staging / key).replace(directory / f"{key}-{digest}")
+        return {"prefetched": True}
 
     def handle(self, command: Command) -> Mapping[str, Value]:
+        if command.operation == "prefetch":
+            return self._prefetch_inputs(command)
         if command.operation == "claim":
             payload = command.payload
             allowed_keys = {"devices", "host_bytes", "reserve_rendezvous_port"}

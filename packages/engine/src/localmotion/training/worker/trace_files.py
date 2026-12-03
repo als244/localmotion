@@ -188,7 +188,7 @@ class TraceFiles:
             None
             if budget is None
             else OutputSpec(
-                "trace." + ticket(call.command).call_sha256,
+                ticket(call.command).output_id("trace"),
                 budget.file_bytes,
                 MEDIA_TYPE,
                 exact_size=False,

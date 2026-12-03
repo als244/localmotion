@@ -125,6 +125,21 @@ class WorkerBindings:
                 candidates[row.id] = row
         self._candidates = MappingProxyType(candidates)
 
+    @property
+    def max_input_file_bytes(self) -> int:
+        """Largest admitted batch of serialized input files for this rank."""
+        return max(
+            (
+                sum(
+                    binding.inputs.frame.size.wire
+                    for (_, rank), binding in candidate.source.layout.bindings.items()
+                    if rank == self.scope.rank
+                )
+                for candidate in self._candidates.values()
+            ),
+            default=0,
+        )
+
     def bind(
         self, command: WorkerCall, resolve: Callable[[ArtifactRef], Path]
     ) -> BoundWorkerCall:

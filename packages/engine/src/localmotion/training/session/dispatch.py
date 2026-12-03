@@ -18,7 +18,7 @@ from localmotion_client.protocol.results import (
     RequestStatus,
 )
 
-from .acceptance import AcceptanceOrder, AcceptanceRecords
+from .acceptance import AcceptanceOrder, AcceptanceRecords, applied_compute
 from .checkpoint import ResolvedCheckpoint
 from .state import OperationState, Transition
 
@@ -189,7 +189,10 @@ class RequestDispatcher:
         # An accepted predecessor can fail after this request was accepted.
         for dependency in request.dependencies:
             prior = self._records.get(dependency)
-            if prior is None or prior[1].state != "completed":
+            if prior is None or (
+                prior[1].state != "completed"
+                and not applied_compute(prior[0], prior[1].failure)
+            ):
                 return self.order.reject(
                     request_id,
                     code="dependency_failed",
@@ -346,7 +349,10 @@ class RequestDispatcher:
     def _failed(self, request: OperationRequest, failure: Failure) -> RequestStatus:
         try:
             status = self._records.fail(request.identity.request_id, failure)
-            self.order.fail_dependents(request.identity.request_id)
+            if applied_compute(request, failure):
+                self.order.advance()
+            else:
+                self.order.fail_dependents(request.identity.request_id)
             return status
         except BaseException:
             self._state.invalidate()

@@ -6,6 +6,7 @@ import json
 import os
 import signal
 import struct
+from dataclasses import replace
 from pathlib import Path
 from threading import Thread
 from time import monotonic, sleep
@@ -18,6 +19,7 @@ import torch
 from localmotion.orchestration.capture.files import CollectorLimits
 from localmotion.orchestration.capture.nsys import NsysCapture
 from localmotion.orchestration.capture.progress import write_progress
+from localmotion.orchestration.launch.publication import output_permit_path
 from localmotion.orchestration.nodes.exchange import (
     RELAY_SYNC_BIT,
     NodeExchange,
@@ -26,6 +28,7 @@ from localmotion.orchestration.nodes.exchange import (
 )
 from localmotion.orchestration.nodes.protocol import Join
 from localmotion.orchestration.nodes.registry import NodeRegistry
+from localmotion.orchestration.nodes.transport import NodeTransport
 from localmotion.server import (
     Allocation,
     BearerTokens,
@@ -34,11 +37,16 @@ from localmotion.server import (
     NodeTokens,
     Server,
 )
-from localmotion.server.startup.daemon_workers import RelayedStream, RemoteCapture
+from localmotion.server.startup.daemon_workers import (
+    RelayedStream,
+    RemoteCapture,
+    _worker_permits,
+)
 from localmotion.training.worker.channel import read_message, write_message
 from localmotion.training.worker.protocol import (
     WorkerCall,
     WorkerScope,
+    ticket,
 )
 from localmotion_client import (
     BatchConfig,
@@ -61,6 +69,7 @@ from localmotion_client.preparation import (
 from localmotion_client.protocol.captures import NsightWindow
 from localmotion_client.protocol.hardware import HardwareDevice, HardwareNode
 from localmotion_client.protocol.requests import OperationRequest, RequestIdentity
+from localmotion_client.results import TrainingRequestError
 
 CLIENT_TOKEN = "client-secret-" + "c" * 32
 NODE_TOKEN = "node-secret-" + "d" * 32
@@ -155,6 +164,23 @@ def test_node_exchange_prefix_roots_and_slot_reuse(tmp_path: Path) -> None:
         ex.prepare_upload(
             "n1", "asgn1", "result", relpath="outputs/../escape", content_length=10
         )
+
+
+def test_relay_only_sends_output_permits_owned_by_this_rank(tmp_path: Path) -> None:
+    scope = WorkerScope("run", "svc", "worker", 0)
+    request = OperationRequest(
+        RequestIdentity("r", "run", 1, "w", 1, "svc"), "step", runtime_trace=True
+    )
+    call = WorkerCall(scope, 1, request, "candidate", False, history_id="train")
+    other = replace(call, scope=replace(scope, rank=1))
+    expected = []
+    for owner in (call, other):
+        for kind in ("result", "trace"):
+            path = output_permit_path(tmp_path, ticket(owner).output_id(kind))
+            path.write_text(kind)
+            if owner is call:
+                expected.append({"name": path.name, "content": kind})
+    assert _worker_permits(tmp_path, call) == expected
 
 
 def test_relay_channel_and_relayed_stream_framing_and_fencing() -> None:
@@ -264,6 +290,7 @@ def test_relay_sequences_reject_conflicting_replays_and_discard_fenced_data():
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA GPU")
 def test_remote_daemon_training_checkpoint_trace_and_resume(
     tmp_path: Path,
+    monkeypatch,
 ) -> None:
     # Service runs as a controller-only coordinator; all work runs on NodeDaemon.
     server = Server(
@@ -358,6 +385,29 @@ def test_remote_daemon_training_checkpoint_trace_and_resume(
             step3 = resumed.step(batch).result(120)
             assert step3.completed_updates == 3
             assert step3.loss is not None and np.isfinite(step3.loss)
+
+            # An unavailable output after a confirmed update fails that future.
+            # The queued successor must see the updated weights and counter.
+            upload = NodeTransport.upload_file
+            fail_next = True
+
+            def inject(transport, assignment, scope, slot_id, source, **kwargs):
+                nonlocal fail_next
+                if slot_id == "result" and fail_next:
+                    fail_next = False
+                    raise OSError("injected result upload failure")
+                return upload(transport, assignment, scope, slot_id, source, **kwargs)
+
+            monkeypatch.setattr(NodeTransport, "upload_file", inject)
+            fourth = resumed.step(batch)
+            fifth = resumed.step(batch)
+            with pytest.raises(
+                TrainingRequestError, match="injected result upload"
+            ) as error:
+                fourth.result(120)
+            assert error.value.failure.completed_updates == 4
+            assert error.value.failure.state_valid
+            assert fifth.result(120).completed_updates == 5
             resumed.close().result(60)
     finally:
         daemon.close()

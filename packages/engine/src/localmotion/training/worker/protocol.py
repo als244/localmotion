@@ -330,6 +330,9 @@ class WorkerTicket(Record):
         ):
             raise ValueError("worker call digest must contain 64 lowercase hex digits")
 
+    def output_id(self, kind: Literal["result", "trace"]) -> str:
+        return f"{kind}.{self.call_sha256}"
+
 
 def ticket(command: WorkerCall) -> WorkerTicket:
     return WorkerTicket(

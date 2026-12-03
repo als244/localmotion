@@ -339,6 +339,11 @@ retain the verified loss and metrics alongside the confirmed execution effect an
 counters. Unavailable scalars stay absent, including a crash before the terminal
 record commits. Queries preserve the collected values and perform no averaging.
 
+Once every rank confirms an update, the next queued step can use the updated
+weights even if publishing the previous result fails. The earlier future
+reports the publication error and the confirmed update count. If a worker's
+execution outcome is unknown, the service stops the run.
+
 Pages contain `records`, a fixed journal boundary `through`, and an optional
 `next_cursor`. Follow `next_cursor` while keeping the same `through` to finish that
 snapshot. For a later live poll, start after the completed snapshot's `through`.

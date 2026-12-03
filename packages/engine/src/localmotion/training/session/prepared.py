@@ -132,7 +132,9 @@ class PreparedRequests:
         *,
         cache_root: Path,
         checkpoint: Callable[[OperationRequest], ResolvedCheckpoint] | None = None,
+        prefetch: Callable[[InputSpool], None] | None = None,
     ) -> None:
+        self._prefetch = prefetch
         self.prepared = prepared
         self.setup = prepared.inventory.layouts.setup
         self.cache_root = cache_root
@@ -288,6 +290,12 @@ class PreparedRequests:
                 budget,
                 root=self.cache_root,
             )
+            if self._prefetch is not None:
+                try:
+                    self._prefetch(spool)
+                except BaseException:
+                    spool.close()
+                    raise
             return PreparedCall(
                 request,
                 key,

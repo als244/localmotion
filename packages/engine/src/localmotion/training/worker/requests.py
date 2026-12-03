@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from threading import Lock, RLock
+from threading import Event, Lock, RLock
 from types import MappingProxyType
 from typing import BinaryIO, Self
 
@@ -22,6 +22,7 @@ from localmotion.orchestration.launch.publication import (
     OutputWriter,
 )
 from localmotion.orchestration.launch.staging import FileDelivery
+from localmotion.training.inputs.spool import InputSpool, SpooledFrame
 from localmotion.training.session.dispatch import ExecutionNotStarted
 from localmotion.training.session.prepared import PreparedCall
 from localmotion.training.session.state import Transition
@@ -51,6 +52,7 @@ class NodeFiles:
     memory: BufferBudget
     grants: FileGrants
     outputs: OutputFiles
+    prefetch: Callable[[Mapping[int, list[SpooledFrame]]], None] | None = None
 
 
 class WorkerRequests:
@@ -91,8 +93,22 @@ class WorkerRequests:
         # before creating them. Encoding itself remains serial and bounded.
         self._bytes = (4096 + 8 * MAX_METADATA_BYTES) * len(prepared)
         self._busy, self._owners_lock = Lock(), RLock()
+        self._executing = Event()
         self._owners: set[WorkerResults] = set()
         self.closed = False
+
+    def prefetch(self, spool: InputSpool) -> None:
+        """Deliver immutable files for an upcoming call while workers are busy."""
+        if not self._executing.is_set():
+            return
+        by_node: dict[NodeFiles, dict[int, list[SpooledFrame]]] = {}
+        for (_, rank), frame in spool.frames.items():
+            node = self.nodes[rank]
+            if node.prefetch is not None:
+                by_node.setdefault(node, {}).setdefault(rank, []).append(frame)
+        for node, frames in by_node.items():
+            assert node.prefetch is not None
+            node.prefetch(frames)
 
     def execute(self, call: PreparedCall, transition: Transition) -> WorkerResults:
         if not self._busy.acquire(blocking=False):
@@ -164,6 +180,7 @@ class WorkerRequests:
                     raise ExecutionNotStarted(str(error)) from error
                 raise
             try:
+                self._executing.set()
                 replies = (
                     self.group.run(commands)
                     if checkpoint is None
@@ -202,6 +219,7 @@ class WorkerRequests:
             result.ready = True
             return result
         finally:
+            self._executing.clear()
             self._busy.release()
 
     def _save(

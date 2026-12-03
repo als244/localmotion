@@ -60,9 +60,13 @@ class OutputSpec(Record):
 _CODEC = RecordCodec({"node.output": OutputSpec})
 
 
+def output_permit_path(root: Path, artifact_id: str) -> Path:
+    return root / (hashlib.sha256(artifact_id.encode()).hexdigest() + ".permit")
+
+
 def _paths(root: Path, spec: OutputSpec) -> tuple[Path, Path]:
-    key = hashlib.sha256(spec.id.encode()).hexdigest()
-    return root / (key + ".permit"), root / (key + ".data")
+    permit = output_permit_path(root, spec.id)
+    return permit, permit.with_suffix(".data")
 
 
 def _open_regular(path: Path) -> BinaryIO:
