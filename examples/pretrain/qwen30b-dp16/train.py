@@ -20,16 +20,15 @@ NSIGHT_STEPS = 2
 def main(layout):
     replicas = {"dp16": 1, "two-replicas": 2}[layout]
     bundle = PREPARATION / "plans.lm"
-    catalog = load_plans(bundle)
-    names = [
-        name
-        for name, plan in catalog.items()
+    schedules = [
+        (plan.estimated_step_seconds, name)
+        for name, plan in load_plans(bundle).items()
         if plan.settings["parallelism"]["num_replicas"] == replicas
         and plan.estimated_step_seconds is not None
-        and not plan.alternative
     ]
-    if len(names) != 1:
-        raise ValueError(f"Expected one full-update {layout} plan, found {names}")
+    if not schedules:
+        raise ValueError(f"No full-update {layout} plan in {bundle}")
+    _, plan_name = min(schedules)
     directory = EXECUTION / layout
     if (directory / "results.json").exists():
         raise FileExistsError("Choose a fresh output directory for a new training run")
@@ -44,7 +43,7 @@ def main(layout):
         )
         started = monotonic()
         training = client.create_training_client(
-            plans=bundle, plan_name=names[0], execution=capture, progress=True
+            plans=bundle, plan_name=plan_name, execution=capture, progress=True
         ).result()
         print(f"Training ready in {monotonic() - started:.1f}s", flush=True)
         try:

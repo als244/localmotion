@@ -19,8 +19,9 @@ the supplied workloads installed. The Slurm files target Della's H100 nodes.
 | Execute two replicas | `sbatch della/04-execute.sbatch two-replicas` | `execution/two-replicas/` |
 | Compare losses | `python compare.py` | `execution/comparison.json` |
 
-Wait for Profile before starting Plan. Once Plan finishes, either execution
-job can run. Each job starts a fresh service on its first host. A daemon on
+Wait for Profile before starting Plan. `save_alternatives=True` keeps both
+layouts runnable in `plans.lm`. Each execution job selects the fastest saved
+schedule for its layout and starts a fresh service on its first host. A daemon on
 each host manages its eight GPUs. Automatic placement keeps each eight-rank
 replica together. [Rank placement across nodes](https://localmotion.readthedocs.io/en/latest/python/advanced/build/rank-placement.html)
 
