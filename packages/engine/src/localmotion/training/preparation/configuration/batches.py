@@ -180,28 +180,29 @@ def resolve_update_batches(
             if _supports_maxima(schema, physical, target)
         ]
         options = [_full_count(schema, one, target) for one in rounds]
-        if unit is not None and any(options):
-            name = unit
-            if not any(
-                count * one.capacities(schema)[name] == limits[name]
-                for count, one in zip(options, rounds, strict=True)
-            ):
-                raise PlanInfeasibleError(
-                    f"no measured microbatch can fill global_batch "
-                    f"{name}={limits[name]} with whole rounds",
-                    kind="global_batch",
-                )
         if not any(options):
             raise PlanInfeasibleError(
                 "no measured microbatch fits the requested global_batch",
                 kind="global_batch",
             )
-        for name in caps:
-            if name not in limits:
-                limits[name] = max(
-                    n * sum(buf.max_datums for buf in one.buffers)
-                    for n, one in zip(options, rounds, strict=True)
-                )
+        full_rounds = [
+            (count, one)
+            for count, one in zip(options, rounds, strict=True)
+            if count
+            and (unit is None or count * one.capacities(schema)[unit] == limits[unit])
+        ]
+        if not full_rounds:
+            raise PlanInfeasibleError(
+                f"no measured microbatch can fill global_batch {limits} "
+                "with whole rounds",
+                kind="global_batch",
+            )
+        # A default record count must work for each shape being compared.
+        # Using the largest can charge every candidate for unused host staging.
+        for name in caps.keys() - limits.keys():
+            limits[name] = min(
+                n * sum(buf.max_datums for buf in one.buffers) for n, one in full_rounds
+            )
         resolved.append(BatchConfig(limits=limits))
         counts.update(n for n in options if n > 0)
     return tuple(resolved), tuple(sorted(counts))

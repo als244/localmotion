@@ -183,7 +183,7 @@ def test_packed_capture_limits_survive_update_sizing_and_artifact_roundtrip():
         inputs = template.binding.inputs
         assert inputs.layout.buffer.max_datums == 3
         assert inputs.layout.limits["max_sequence_length"] == 4
-    for tokens, slots, counts in ((16, 6, (1,)), (64, 24, (1, 2, 4))):
+    for tokens, slots, counts in ((16, 6, (1,)), (64, 12, (1, 2, 4))):
         target = BatchConfig(limits={"token_capacity": tokens})
         config = captured.with_global_batch(target)
         assert config.batches[0].limits == {
@@ -206,6 +206,11 @@ def test_packed_capture_limits_survive_update_sizing_and_artifact_roundtrip():
             ).config
             == config
         )
+    short_sequences = BatchConfig(limits={"token_capacity": 64, "max_sequences": 24})
+    assert (
+        captured.with_global_batch(short_sequences).batches[0].limits["max_sequences"]
+        == 24
+    )
     for limits in (
         {"token_capacity": 4},
         {"token_capacity": 17},

@@ -49,14 +49,26 @@ def test_qwen_dp8_demo_requests_eight_ranks_in_both_modes(
         path, config = build.call_args.args
         assert path == target
         candidates = build.call_args.kwargs["build_candidates"]
+        planning = {}
     else:
         build.assert_not_called()
         options = service.return_value.create_training_client.call_args.kwargs
         config, candidates = options["config"], options["build_candidates"]
+        planning = {"global_batch": options["global_batch"]}
+        assert options["global_batch"] == BatchConfig(
+            limits={"token_capacity": 2097152}
+        )
     assert config == replace(workload, memory=Memory(20, 96))
     setup = resolve_training(
-        load_registry(["localmotion-workloads"]), config, build_candidates=candidates
+        load_registry(["localmotion-workloads"]),
+        config,
+        build_candidates=candidates,
+        **planning,
     )
+    if build_only:
+        assert setup.config.batches == ()
+    else:
+        assert setup.config.batches[0].limits["token_capacity"] == 2097152
     layout = setup.context.parallelism
     assert replace(layout, inputs=None) == Parallelism.dp(ranks_per_replica=8)
     assert layout.inputs.partitions.groups == tuple((rank,) for rank in range(8))

@@ -10,7 +10,7 @@ from itertools import repeat
 from examples.data.text import TokenBatches
 from examples.pretrain.qwen30b.build import candidates
 from examples.pretrain.qwen30b.settings import workload
-from localmotion_client import SSH, Memory, ServiceClient
+from localmotion_client import SSH, BatchConfig, Memory, ServiceClient
 from localmotion_client.display import CommandTable
 from localmotion_client.text import text_batch_statistics
 
@@ -32,7 +32,10 @@ service = (
     else ServiceClient(ssh=SSH(options.host, options.port))
 )
 creation = service.create_training_client(
-    config=workload, build_candidates=candidates, progress=True
+    config=workload,
+    build_candidates=candidates,
+    global_batch=BatchConfig(limits={"token_capacity": 2097152}),
+    progress=True,
 )
 (options.output / "run.json").write_text(
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)

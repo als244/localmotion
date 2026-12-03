@@ -10,7 +10,7 @@ a new build and profile.
 
 For packed text, set `global_batch=BatchConfig(limits={"token_capacity": 1048576})` to plan a 1,048,576-token update. On eight independent input partitions, a measured 65,536-token microbatch runs twice per rank. At 2,097,152 tokens it runs four times. Ranks that share an input partition count its tokens once. Choose a token target that a measured microbatch can fill in whole rounds across the input partitions. Save each plan to its own path to keep both.
 
-Omitted per-sequence bounds come from Build. Plan derives a sequence-count bound from the measured packing slots unless you supply an update-wide `max_sequences`. Applications submit whole sequences that must fit the chosen layout. Older profiles retain their original global batch as a default and also accept an explicit new size.
+Omitted per-sequence bounds come from Build. For each full-update shape, Plan counts the available sequence slots across its microbatches and input partitions. The smallest of those counts is the default update-wide bound. Supply `max_sequences` explicitly when the workload needs a different limit. Applications submit whole sequences that must fit the chosen layout. Older profiles retain their original global batch as a default and also accept an explicit new size.
 
 ## Memory and scheduling
 

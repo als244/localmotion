@@ -55,7 +55,8 @@ def plan_training(
         Output file for the executable Plans, usually ``plans.lm``.
     global_batch : BatchConfig or sequence of BatchConfig, optional
         Update-wide capacities across all input partitions. Plan derives the
-        microbatch counts from the measured shapes. Older profiles can use
+        microbatch counts from measured shapes. Omitted record limits use the
+        capacity shared by all full-update shapes. Older profiles can use
         their originally declared batch when this argument is omitted.
     report : str or pathlib.Path, optional
         Output HTML file with the simulated schedules of all ranks,

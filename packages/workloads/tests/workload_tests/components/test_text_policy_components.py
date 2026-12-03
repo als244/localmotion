@@ -1,8 +1,10 @@
 """Source-pinned portable policies preserve existing packed-text choices."""
 
+import runpy
 import subprocess
 import sys
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 
@@ -12,7 +14,7 @@ from localmotion.training.preparation.configuration.layouts import prepare_layou
 from localmotion.training.preparation.configuration.policies import (
     materialize_build_options,
 )
-from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.setup import resolve_plan_setup, resolve_training
 from localmotion_client import BatchConfig, Memory, Objective
 from localmotion_client.preparation import (
     BuildCandidates,
@@ -261,9 +263,14 @@ def test_four_phase_qwen_example_compares_four_shapes_for_the_same_dp8_update():
     from examples.pretrain.qwen30b.build import candidates, workload
     from localmotion.training.preparation.configuration.layouts import prepare_layouts
 
-    setup = resolve_training(
-        load_registry(["localmotion-workloads"]), workload, build_candidates=candidates
-    )
+    registry = load_registry(["localmotion-workloads"])
+    captured = resolve_training(registry, workload, build_candidates=candidates)
+    assert captured.config.batches == ()
+    with patch("localmotion.plan_training") as plan:
+        runpy.run_module("examples.pretrain.qwen30b.plan", run_name="__main__")
+    target = plan.call_args.kwargs["global_batch"]
+    assert target == BatchConfig(limits={"token_capacity": 2097152})
+    setup = resolve_plan_setup(registry, captured.with_global_batch(target))
     layouts = prepare_layouts(setup)
     full_updates = {
         (
