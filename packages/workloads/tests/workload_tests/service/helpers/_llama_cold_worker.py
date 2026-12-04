@@ -24,13 +24,15 @@ def listener(**event):
         source = event["src"]
         kernel = f"{source.fn.module}.{source.name}"
         assert kernel in {
-            "mlops.kernels.rms_norm._forward_kernel",
-            "mlops.kernels.rms_norm._backward_kernel",
+            "mlops.kernels.rms_norm.fwd_rms_norm",
+            "mlops.kernels.short_rms_norm.fwd_rms_norm_head",
+            "mlops.kernels.rms_norm.bwd_rms_norm",
+            "mlops.kernels.short_rms_norm.bwd_rms_norm_head",
             "mlops.kernels.swiglu._forward_kernel",
             "mlops.kernels.swiglu._backward_kernel",
             "mlops.kernels.rope._rope_table_kernel",
             "mlops.kernels.embedding._segment_kernel",
-            "mlops.kernels.adamw._adamw_torch_kernel",
+            "mlops.kernels.adamw.fused_adamw",
             "mlops.kernels.objectives.head._kernel",
         }, kernel
         compiled.add(kernel)

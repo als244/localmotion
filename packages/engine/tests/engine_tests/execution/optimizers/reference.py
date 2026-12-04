@@ -118,5 +118,5 @@ def oracle(model, examples, optimizer_factory, *, master_dtype, gradient_dtype):
         hyperparams=[{}] * 3,
         accumulate=[False] * 3,
         restore=False,
-        lazy_kernels=["_adamw_torch_kernel"],
+        lazy_kernels=["fused_adamw"],
     )

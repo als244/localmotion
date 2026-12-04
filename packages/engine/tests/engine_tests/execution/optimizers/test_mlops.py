@@ -84,7 +84,7 @@ def test_mlops_adamw_cold_worker_matches_independent_torch_updates(tmp_path, dty
             restore=False,
             # Fixed BLOCK=1024 and launch geometry, no tuning or device scratch.
             # Cold compilation is permitted; changing the task is not.
-            lazy_kernels=["_adamw_torch_kernel"],
+            lazy_kernels=["fused_adamw"],
         ),
         tmp_path / "oracle.pt",
     )
