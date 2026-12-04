@@ -29,6 +29,7 @@ SONIC_CONTRACTS = {
         "moe_sonicmoe_fwd",
         "moe_sonicmoe_bwd",
         "moe_sonicmoe_prepare_fwd",
+        "moe_sonicmoe_prepare_activated_fwd",
         "moe_sonicmoe_prepare_bwd",
         "moe_sonicmoe_finish_fwd",
         "moe_sonicmoe_finish_bwd",

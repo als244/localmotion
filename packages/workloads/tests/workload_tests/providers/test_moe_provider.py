@@ -124,3 +124,44 @@ def test_provider_changes_invalidate_each_supplied_moe_component(provider, monke
     changed = True
     after = identities()
     assert all(before[family] != after[family] for family in FAMILIES)
+
+
+@pytest.mark.parametrize("budget", [0.0, 1.0])
+def test_sonicmoe_saves_or_replays_only_the_up_projection(budget):
+    import torch
+    from mlops.providers.sonicmoe import moe_composed
+    from torch._subclasses.fake_tensor import FakeTensorMode
+    from torch.fx.experimental.proxy_tensor import make_fx
+
+    from localmotion.pytorch.capture.aot import capture_graph_pair
+
+    def stage(*args):
+        return moe_composed.apply(*args, top_k=2, routing_mode="softmax_then_topk")[0]
+
+    with FakeTensorMode():
+        inputs = tuple(
+            torch.empty(shape, dtype=dtype, requires_grad=True)
+            for shape, dtype in (
+                ((32, 64), torch.bfloat16),
+                ((32, 64), torch.bfloat16),
+                ((8, 64), torch.float32),
+                ((8, 80, 64), torch.bfloat16),
+                ((8, 64, 40), torch.bfloat16),
+            )
+        )
+        pair = capture_graph_pair(
+            make_fx(stage)(*inputs),
+            inputs,
+            original_output=stage(*inputs),
+            memory_budget=budget,
+        )
+    ops = torch.ops.mlops
+    up = ops.moe_sonicmoe_prepare_activated_fwd.default
+    down = ops.moe_sonicmoe_finish_fwd.default
+    forward = [n.target for n in pair.forward.graph_module.graph.nodes]
+    backward = [n.target for n in pair.backward.graph_module.graph.nodes]
+    assert forward.count(up) == forward.count(down) == 1
+    assert backward.count(up) == int(budget == 0.0)
+    assert down not in backward
+    assert backward.count(ops.moe_sonicmoe_finish_bwd.default) == 1
+    assert backward.count(ops.moe_sonicmoe_prepare_bwd.default) == 1
