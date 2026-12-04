@@ -1,6 +1,7 @@
 """Worker-owned groups and transfers reconstructed from saved Plan descriptions."""
 
-from collections.abc import Mapping
+import logging
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 import torch
@@ -17,17 +18,42 @@ from localmotion.resources.description import resource_groups
 from .storage import ShardedTransfers
 from .warmup import warm_collectives
 
+_CTA_FIELDS = ("cta_policy", "min_ctas", "max_ctas")
+_TUNING_ENV = (
+    "NCCL_ALGO",
+    "NCCL_PROTO",
+    "NCCL_CTA_POLICY",
+    "NCCL_MIN_CTAS",
+    "NCCL_MAX_CTAS",
+)
 
-def backend_differs(backend: Mapping[str, Any], plan: Plan) -> bool:
-    """Whether the workers' backend setup differs from the one ``plan``'s
-    calibration recorded. A forward Plan may use a subset of a training Plan's
-    groups, and a Plan that issues no collectives was calibrated without a
-    backend, so no setup applies to it."""
+
+def _take_tuning(setup: dict[str, Any]) -> dict[str, Any]:
+    """Remove performance controls from an owned copy of a calibration record."""
+    env = setup.get("environment", {})
+    tuning = {name: env.pop(name) for name in _TUNING_ENV if name in env}
+    if not env:
+        setup.pop("environment", None)
+    for group, options in setup.get("groups", {}).items():
+        if options is None:  # A required communicator is missing.
+            continue
+        config = options.get("config", {})
+        for field in _CTA_FIELDS:
+            if field in config:
+                tuning[f"{field} in group {group}"] = config.pop(field)
+        if not config:
+            options.pop("config", None)
+    return tuning
+
+
+def _tuning_changes(backend: Mapping[str, Any], plan: Plan) -> set[str] | None:
+    """Return changed tuning settings, or None for an incompatible backend."""
     expected = plain(plan.communication_info.metadata.get("backend_setup", {}))
     if not expected and not any(
         len(request.ranks) > 1 for request in collective_requests(plan.program, None)
     ):
-        return False
+        return set()
+    # A forward Plan may use a subset of a training Plan's groups.
     observed = (
         {
             **backend,
@@ -39,7 +65,46 @@ def backend_differs(backend: Mapping[str, Any], plan: Plan) -> bool:
         if backend
         else {}
     )
-    return bool(observed != expected)
+    if observed == expected:
+        return set()
+    observed = plain(observed)
+    saved_tuning, live_tuning = _take_tuning(expected), _take_tuning(observed)
+    if observed != expected:
+        return None
+    return {
+        f"{key} (saved {saved_tuning.get(key, '<unset>')}, "
+        f"live {live_tuning.get(key, '<unset>')})"
+        for key in saved_tuning.keys() | live_tuning.keys()
+        if saved_tuning.get(key, "<unset>") != live_tuning.get(key, "<unset>")
+    }
+
+
+def check_backend_calibration(
+    backend: Mapping[str, Any], plans: Iterable[Plan], groups: GroupBindings
+) -> None:
+    changes: set[str] = set()
+    compatible = True
+    for plan in plans:
+        delta = _tuning_changes(backend, plan)
+        if delta is None:
+            compatible = False
+            break
+        changes.update(delta)
+    reports = groups.gather(changes if compatible else None)
+    incompatible = [rank for rank, report in enumerate(reports) if report is None]
+    if incompatible:
+        raise RuntimeError(
+            "communication backend differs from the saved calibration "
+            f"on workers {incompatible}"
+        )
+    if groups.logical_rank == 0:
+        differences = sorted(set().union(*reports))
+        if differences:
+            logging.getLogger(__name__).warning(
+                "Continuing with different NCCL tuning from the saved plan. %s. "
+                "Communication and overlap timings may differ.",
+                ", ".join(differences),
+            )
 
 
 class DistributedWorker:
@@ -113,10 +178,7 @@ class DistributedWorker:
         backend = shared_backend_setup(
             self.groups, self.requests, device_ordinal=device
         )
-        failure = None
-        if any(backend_differs(backend, plan) for plan in self.plans.values()):
-            failure = "communication backend differs from the saved calibration"
-        self.groups.check(failure)
+        check_backend_calibration(backend, self.plans.values(), self.groups)
         warm_collectives(self.requests, self.groups, torch.device("cuda", device))
         failure = None
         try:

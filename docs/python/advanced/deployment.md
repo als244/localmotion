@@ -208,6 +208,13 @@ When nodes communicate over a dedicated interconnect or point-to-point NIC, set
 `NCCL_SOCKET_IFNAME` and `GLOO_SOCKET_IFNAME` in the daemon's environment so
 worker collectives bind to that interface.
 
+To try different NCCL tuning with a saved plan, set `NCCL_CTA_POLICY`,
+`NCCL_MIN_CTAS`, `NCCL_MAX_CTAS`, `NCCL_ALGO` or `NCCL_PROTO` consistently
+on the participating daemons before starting workers. Rank 0 logs one startup
+warning with the saved and live values when they differ. The plan's predicted
+times use the original measurements. Measure communication and compute overlap
+again when choosing a schedule for the new settings.
+
 ### Multi-node Slurm recipe
 
 Save the Python examples above as `serve_multinode.py` and `run_node_daemon.py` on a shared filesystem. Start the controller in the background on the login node. Set `LOCALMOTION_URL` to its HTTPS endpoint using the name on its certificate. Supply the client credential and the two node credentials from the controller example in the submitting environment.
