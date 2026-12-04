@@ -7,10 +7,11 @@ source pin includes this file and the MLOps implementation closure; the Program
 also pins the Torch toolchain. Unknown implementations remain rejected.
 
 Embedding sorts a fixed number of indices and allocates a full declared table
-gradient, regardless of token frequency. RMSNorm allocates one output/statistic
-per row and ceil(rows/64)*width FP32 backward partials. SwiGLU and table RoPE use
-input-sized outputs and fixed-layout copies. Searchsorted's output and optional
-contiguous copies depend only on tensor extents/layout, not boundary values.
+gradient, regardless of token frequency. RMSNorm allocates an output tensor and
+one statistic per row. Its backward allocates one FP32 gain-gradient vector
+per row tile. The feature width determines the tile size. SwiGLU and table
+RoPE use input-sized outputs and fixed-layout copies. Searchsorted's output and
+optional contiguous copies depend only on tensor extents/layout, not boundary values.
 
 Native variable-length attention sizes output/LSE and backward scratch from
 total rows, heads, head width, maximum length and the *allocated* sequence slots.
