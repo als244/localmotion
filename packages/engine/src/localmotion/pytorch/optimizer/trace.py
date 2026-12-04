@@ -223,11 +223,13 @@ def _export_optimizer_graph(
 
     raw_step = inspect.unwrap(type(optimizer).step).__get__(optimizer, type(optimizer))
 
-    native = getattr(type(optimizer).step, "supports_step_inputs", False) is True
+    supports_step_inputs = (
+        getattr(type(optimizer).step, "supports_step_inputs", False) is True
+    )
     compute_weights = {
         master: copy
         for copy, master in written
-        if native and not is_wrapper(copy) and copy.is_contiguous()
+        if supports_step_inputs and not is_wrapper(copy) and copy.is_contiguous()
     }
     remaining = tuple(
         (copy, master) for copy, master in written if master not in compute_weights
