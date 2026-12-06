@@ -102,21 +102,28 @@ field, how they combine outputs, and which contribute to the loss.
 [Full declaration, selector and group rules](../../../reference/client/parallelism.rst)
 · [Input routing](../../data.md)
 
-### Node-local compute weights with a 16-rank optimizer
+(replicated-compute-weights)=
+## Replicated BF16 compute weights with sharded FP32 masters
 
-To train on two eight-GPU nodes, each node can keep a complete BF16 weight
-distributed over its eight ranks. The FP32 master, gradients and AdamW
-moments are sharded across all 16 ranks. Declare the order in which ranks own
-consecutive ranges of the master.
+These layouts use the Qwen pretraining workload's BF16 compute weights and
+FP32 AdamW masters, gradients and moments. Ranks 0–7 are on the first node
+and ranks 8–15 on the second. [Qwen pretraining walkthrough](../../../examples/qwen-pretraining.md)
+
+### Flat DP16 with a BF16 copy per node
+
+All 16 ranks contribute independent data. Each node holds a complete BF16
+weight, sharded across its eight GPUs. A single FP32 master is sharded across
+all 16 GPUs, together with its gradients and optimizer state.
 
 ```python
 from localmotion_client import Parallelism
 from localmotion_client.parallelism import ParameterStorage, data_parallel
 
 nodes = (tuple(range(8)), tuple(range(8, 16)))
-owners = tuple(rank for pair in zip(*nodes, strict=True) for rank in pair)
+# Consecutive master shards belong to corresponding ranks on opposite nodes.
+owners = (0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15)
 
-layout = Parallelism(
+flat_dp16 = Parallelism(
     ranks_per_replica=16,
     groups={"nodes": nodes, "owners": (owners,)},
     inputs=data_parallel(16).inputs,
@@ -137,12 +144,16 @@ forward fetch gathers within each node. A layout whose owner slices do not
 line up this way can gather the full updated weight within the optimizer
 group before each holder stores its range.
 
-### Two groups of eight expert-parallel ranks
+### Two EP8 groups with replicated BF16 experts
+
+Each group splits Qwen's 128 experts eight ways. Ranks 0 and 8 each retain
+all the BF16 weights for experts 0–15. Each owns half of the FP32 master,
+gradients and AdamW moments for those same experts.
 
 ```python
 from localmotion_client.parallelism import expert_parallel
 
-layout = expert_parallel(
+two_ep8 = expert_parallel(
     16,
     ranks_per_expert_group=8,
     experts=[
@@ -152,12 +163,15 @@ layout = expert_parallel(
 )
 ```
 
-With 128 experts, ranks 0 and 8 each compute with experts 0–15. Tokens are
-exchanged within each eight-rank group. Ranks 0 and 8 reduce-scatter their
-expert gradients between them, update disjoint halves of the master, and
-all-gather the two updated compute-weight halves. Each of the other seven
-pairs owns a different set of 16 experts. Dense and router parameters follow
-the helper's dense storage policy across all 16 ranks.
+Token exchange stays within each EP8 group. Ranks 0 and 8 reduce-scatter
+their expert gradients, update their master halves, then all-gather the
+updated BF16 halves **with each other**. The other seven rank pairs do the
+same for their own experts. Dense and router parameters keep their compute
+weights and gradients on every rank. Their masters and moments are sharded
+over all 16 ranks for tensors at or above `min_shard_bytes`.
+
+Pass `parallelism=[flat_dp16, two_ep8]` in `BuildCandidates` to build,
+measure and compare both layouts for the same workload.
 
 ## Matrix optimizer sharding
 

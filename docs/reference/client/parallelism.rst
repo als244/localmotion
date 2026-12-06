@@ -11,7 +11,9 @@ Most distributed runs use `data_parallel` or `expert_parallel`, which construct
 a `~localmotion_client.Parallelism` declaration. Supply one or more layouts
 in `~localmotion_client.BuildCandidates` when building training programs.
 See :doc:`the worked layouts <../../python/advanced/build/parallelism>`
-for ZeRO-style storage, replicas and matrix optimizer sharding.
+for ZeRO-style storage, replicas and matrix optimizer sharding. The
+:ref:`BF16 compute-weight examples <replicated-compute-weights>` cover flat
+DP16 and two EP8 groups.
 
 .. autofunction:: localmotion_client.parallelism.data_parallel
 
