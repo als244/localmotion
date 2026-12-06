@@ -192,21 +192,12 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
     assert all(len(rows) == 3 for rows in family.families.values())
     assert family.memory[0].execution_bytes <= 2 << 30
     assert family.memory[0].spill_bytes <= 64 << 20
-    assert {p.name for p in (tmp_path / "logs").glob("*.log")} == (
-        {
-            f"{phase}.{stream}.log"
-            for phase in ("build", "measure", "communicate", "plan")
-            for stream in ("stdout", "stderr")
-        }
-        if provider
-        else {
-            "build.log",
-            "measurement.log",
-            "communicate.log",
-            "plan.log",
-        }
-    )
-    for phase in ("build", "measure", "communicate", "plan"):
+    phases = ("build", "measure", "communicate", "plan")
+    suffixes = (".stdout.log", ".stderr.log") if provider else (".log",)
+    assert {p.name for p in (tmp_path / "logs").glob("*.log")} == {
+        f"{phase}{suffix}" for phase in phases for suffix in suffixes
+    }
+    for phase in phases:
         events = [
             json.loads(line)
             for line in (tmp_path / "logs" / f"{phase}-launcher.jsonl")

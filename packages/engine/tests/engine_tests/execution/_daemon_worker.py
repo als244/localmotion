@@ -798,11 +798,10 @@ def qualify_public_server():
                                 manifests.append(manifest)
                     after = page[-1].id
                 phases = sorted(m["phase"] for m in manifests if "phase" in m)
-                assert phases == (
-                    ["build", "communicate", "plan", "measure", "startup", "worker-0"]
-                    if mode == "fresh"
-                    else ["startup", "worker-0"]
-                )
+                expected = ["startup", "worker-0"]
+                if mode == "fresh":
+                    expected.extend(("build", "measure", "communicate", "plan"))
+                assert phases == sorted(expected), phases
                 receipts.append(
                     {
                         "mode": mode,
