@@ -3,7 +3,7 @@
 One measurement run can support several allocations. Copy `measurements.lm` to a
 machine with the CPU planner and the workload package installed. The example
 compares three GPU budgets using both the measured link and a named PCIe
-scenario. All rates are absolute GiB/s. [CPU-only installation](../../install.md#cpu-only-offline-planner-no-gpu)
+scenario. All rates are absolute GiB/s. [CPU planner installation](../../install.md#cpu-planner-and-service)
 
 ```python
 from localmotion import load_plans, plan_training

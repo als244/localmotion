@@ -171,7 +171,7 @@ Concrete configurations from the [runnable demos](examples/demos/README.md):
 
 ## Install
 
-On a **Linux compute node** with an NVIDIA driver and CUDA toolkit (`nvcc`):
+Run setup on a Linux compute node with an NVIDIA driver and the CUDA toolkit (`nvcc`).
 
 ```bash
 git clone https://github.com/als244/localmotion.git
@@ -180,14 +180,14 @@ cd localmotion
 source .venv/bin/activate
 ```
 
-The compute-node install includes the engine (`Server` and `NodeDaemon`), client, and offline planner. For a standalone **client-only** install (Linux/macOS, Python 3.12+ and NumPy only), an existing **Conda** environment, or the **CPU-only offline planner**, see the [installation guide](docs/install.md).
+Setup installs the engine, training service, client and CPU planner. For a separate client or planning host, or an existing Conda environment, see the [installation guide](docs/install.md).
 
 ## Documentation
 
 | Guide | What it covers |
 | --- | --- |
 | [Documentation (Read the Docs)](https://localmotion.readthedocs.io/en/latest/) | Hosted user guides and Python API reference |
-| [Installation](docs/install.md) | Compute-node, client-only, Conda, and CPU-only offline planner setup |
+| [Installation](docs/install.md) | GPU training, client and CPU planner setup |
 | [LocalMotion Pipeline](docs/python/phases.md) | Phase inputs, outputs and public APIs |
 | [Client guide](docs/python/client.md) | Connections, training runs, plans, validation, and checkpoints |
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |

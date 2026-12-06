@@ -15,8 +15,7 @@ assert step is not None
 assert step.summary.trace_complete
 ```
 
-Sort measured tasks by duration. Each record also contains its expected measurement
-cost and task identity, so no separate callable report is needed:
+Sort tasks by duration to compare measured time with the estimate for each task.
 
 ```python
 largest = sorted(

@@ -1,14 +1,14 @@
 # Installation
 
-Choose the installation that matches what you need on this machine:
+The compute-node installation includes the training service, client and CPU planner.
 
-| Install | Platform | What you need |
+<a id="prerequisites"></a>
+
+| Install | Platform | Requirements |
 | --- | --- | --- |
-| **Compute node & service** *(includes client & planner)* | Linux with NVIDIA GPU(s) | NVIDIA driver, CUDA toolkit (`nvcc`), Python 3.12 (installed by setup if absent) |
-| **Client only** | Linux or macOS | Python 3.12+ and NumPy only — no GPU or PyTorch required |
-| **CPU-only service / offline planner** | Linux or macOS | Python 3.12+, C/C++ compiler, and CMake 3.25+ — no GPU or PyTorch required |
-
-If you run the client, coordinating service, or offline planner on the compute node itself, the compute-node installation already includes all three. Native Windows is not supported (on Windows, use WSL2).
+| [Compute node](#gpu-training) | Linux or WSL2 | NVIDIA GPU and driver, CUDA toolkit with `nvcc` |
+| [Training client](#training-client) | Linux or macOS | Python 3.12+ (`pip` installs NumPy) |
+| [CPU planner](#cpu-planner-and-service) | Linux or macOS | Python 3.12+, C/C++ toolchain, CMake 3.25+ |
 
 ## Clone the repository
 
@@ -17,23 +17,22 @@ git clone https://github.com/als244/localmotion.git
 cd localmotion
 ```
 
-## Compute node & service
+<a id="compute-node-service"></a>
 
-`./scripts/setup.sh` sets up a complete compute-node environment: it creates `.venv` with Python 3.12 (via `uv`), installs PyTorch 2.13 for your GPU, compiles and installs the `localmotion` engine (`Server` and `NodeDaemon`), `localmotion-client`, and `localmotion-workloads` packages, installs the pinned `mlops` kernel library, and verifies the CUDA backend and PyTorch storage adapter.
+## GPU training
 
 ```bash
 ./scripts/setup.sh
 source .venv/bin/activate
 ```
 
-### Prerequisites
-
-- **Linux** with an **NVIDIA GPU** and driver installed.
-- **CUDA toolkit compiler (`nvcc`)** matching PyTorch's CUDA major version. PyTorch wheels ship the CUDA runtime but not `nvcc`. If `nvcc` is not on `PATH` or in `/usr/local/cuda*`, either install the system CUDA toolkit, install it into Conda (`conda install -c nvidia cuda-nvcc`), or set `CUDACXX=/path/to/nvcc` before running setup.
+Setup creates a Python 3.12 environment with PyTorch 2.13, the LocalMotion
+engine, client, workloads and MLOps kernels. It checks GPU access and the
+PyTorch storage adapter.
 
 ### Existing Conda or virtual environment
 
-Pass `--python` to install into an existing Python 3.12 environment instead of creating `.venv`:
+Use `--python` to select the interpreter in an existing Python 3.12 environment.
 
 ```bash
 ./scripts/setup.sh --python "$CONDA_PREFIX/bin/python"
@@ -41,17 +40,18 @@ Pass `--python` to install into an existing Python 3.12 environment instead of c
 
 ### Optional expert-parallel kernels
 
-For expert-parallel MoE workloads, install the optional `mlops` expert-parallel providers:
+For expert-parallel MoE workloads, choose `quack`, `te` or `both` with
+`--expert-parallel`.
 
 ```bash
-./scripts/setup.sh --expert-parallel quack   # or: te | both
+./scripts/setup.sh --expert-parallel quack
 ```
 
-> **Note on `mlops`:** If a sibling checkout exists at `../mlops`, setup installs from it directly (warning if it differs from the pinned revision); otherwise setup clones the pinned revision into `${XDG_CACHE_HOME:-$HOME/.cache}/localmotion/sources/`.
+<a id="client-only-no-gpu"></a>
 
-## Client only (no GPU)
+## Training client
 
-To connect to a LocalMotion service from another Linux or macOS machine (or a minimal environment without PyTorch), install only `localmotion-client` (which depends only on NumPy):
+Install `localmotion-client` to connect to an existing training service.
 
 ```bash
 python3 -m venv .venv
@@ -59,19 +59,27 @@ source .venv/bin/activate
 python -m pip install ./packages/client
 ```
 
-## CPU-only offline planner (no GPU)
+<a id="cpu-only-offline-planner-no-gpu"></a>
 
-To inspect saved `.lm` artifacts, render HTML reports, or run offline memory/bandwidth sweeps on Linux or macOS without PyTorch or a GPU:
+## CPU planner and service
+
+Install the CPU engine to plan from saved measurements, render reports or
+host the training service.
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install ./packages/client ./packages/engine \
     --config-setting cmake.define.LOCALMOTION_CPU_ONLY=ON
 ```
 
+For catalog workloads such as Qwen, also run `python -m pip install ./packages/workloads`.
+For a custom workload, install its component package.
+
 ## Next steps
 
-- Use [LocalMotion Pipeline](python/phases.md) with a custom workload
-  or follow the [four-phase Qwen pretraining example](examples/qwen-pretraining.md).
-- Start the service and follow the [client workflow](python/client.md#start-the-service).
-- Prepare datasets and try the [training examples](examples/client-training.md) or [standalone demos](../examples/demos/README.md).
-- For contributor CMake builds, CTest canaries, `pytest`, `ruff`, `mypy`, and Sphinx checks, see [Repository structure and validation](development/repository.md#validation).
+- [Qwen3-30B-A3B pretraining walkthrough](examples/qwen-pretraining.md)
+- [LocalMotion Pipeline for custom workloads](python/phases.md)
+- [Start a service and connect a training client](python/client.md#start-the-service)
+- [Prepare training data](examples/client-training.md) and [run the demos](../examples/demos/README.md)
+- [Contributor setup and validation](development/repository.md#validation)

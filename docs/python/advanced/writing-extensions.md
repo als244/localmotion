@@ -45,7 +45,7 @@ about its inputs, controls, outputs and source, such as `InputSchema` and
 
 In [`model.py`](../../../examples/extensions/custom_training/src/example_training/model.py),
 `Config` validates architecture settings and `create(config)` returns an ordinary
-PyTorch module. No required model base class or trainer adapter is involved:
+PyTorch module.
 
 ```python
 def create(config):

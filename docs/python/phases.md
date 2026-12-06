@@ -37,13 +37,13 @@ releases wrote `build.lm` and `profile.lm`. Pass their paths explicitly to
 
 ## Working with individual Programs
 
-| Phase | Public API | Result | Needs GPU? |
+| Phase | Public API | Result | Hardware |
 | --- | --- | --- | --- |
-| Build | `build_step` (or `build_forward` / `build_forward_backward`) | `Program`: captured calls and finalized task code | Yes |
-| Measure tasks | `measure_computation` → `apply_measurements` | `Measurements` → `MeasuredProgram`: measured tasks and memory | Measurement does; applying measurements is CPU-only |
-| Measure communication | `measure_communication`, optionally `measure_overlap` | `CommunicationInfo` and overlap measurements | Yes, with the required participants |
-| Plan | `plan_program` or `sweep_programs` | `Plan`: selected variants, schedule and memory layout | No |
-| Execute | `Executor` | `ExecutionResult` and optional checkpoints | Yes, in a fresh worker |
+| Build | `build_step` (or `build_forward` / `build_forward_backward`) | `Program` with captured calls and finalized task code | Representative GPU |
+| Measure tasks | `measure_computation` → `apply_measurements` | `Measurements` and a `MeasuredProgram` with measured task costs and memory | GPU for measurement, CPU to apply results |
+| Measure communication | `measure_communication`, optionally `measure_overlap` | `CommunicationInfo` and overlap measurements | GPU for local transfers, participating ranks for collectives |
+| Plan | `plan_program` or `sweep_programs` | `Plan` with selected variants, schedule and memory layout | CPU |
+| Execute | `Executor` | `ExecutionResult` and optional checkpoints | GPU in a fresh worker process |
 
 For separate gradient accumulation and optimizer steps in one `Executor`,
 call `backward_program(step)` and `optimizer_program(step)` on a `build_step`
@@ -73,9 +73,9 @@ localmotion.measure_communication(program=program).save("communication.lm")
 
 `num_examples=4` means four complete rank-local microbatch calls per update.
 If each input batch has 16 samples, the update has 64 samples per rank. The
-objective supplies the corresponding loss normalization. Build accepts CPU/meta
-model state but still uses a GPU to finalize code; there is no separate CPU-only
-prepare phase. Neither build nor compute measurement opens execution/spill pools.
+objective supplies the corresponding loss normalization. Build accepts model state on CPU or the PyTorch
+meta device and uses a GPU to finalize code. Execute allocates the device and
+spill pools.
 
 Plan on CPU, reusing those artifacts:
 

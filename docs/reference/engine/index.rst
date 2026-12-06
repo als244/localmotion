@@ -1,9 +1,8 @@
 Engine API
 ==========
 
-``localmotion`` compiles, measurements, plans, and executes PyTorch workloads
-within bounded device and spill memory budgets, and runs the training service
-that clients connect to.
+The ``localmotion`` engine builds, measures, plans and executes PyTorch workloads
+under device and spill memory budgets. It also runs the training service.
 
 The phase functions below operate on individual Programs. The
 :doc:`phase guide </python/phases>` also shows the distributed training
@@ -24,11 +23,11 @@ artifacts that carry all ranks between allocations.
    * - :doc:`measurement`
      - `measure_computation`, `apply_measurements`, `measure_communication`, `measure_overlap`, `measure_pool_memory`
      - `Measurements`, `MeasuredProgram`, `CommunicationInfo`, `PoolMemoryMeasurement`
-     - GPU (applying measurements is CPU-only)
+     - GPU for measurement, CPU to apply results
    * - :doc:`planning`
      - `~localmotion.plan_program`, `sweep_programs`
      - `Plan`, `SweepResult`
-     - CPU-only (no PyTorch)
+     - CPU
    * - :doc:`execution`
      - `Executor`, `~localmotion.save_checkpoint`, `~localmotion.load_checkpoint`
      - `ExecutionResult`

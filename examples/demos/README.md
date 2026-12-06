@@ -58,7 +58,7 @@ python -m examples.demos.saved_plan \
 
 ## Explore hypothetical budgets offline
 
-With exported server measurements (see [offline planning](../../docs/python/advanced/offline-sweeps.md)) and the [CPU-only planner](../../docs/install.md#cpu-only-offline-planner-no-gpu), compare budgets and transfer speeds on a laptop:
+With exported server measurements (see [offline planning](../../docs/python/advanced/offline-sweeps.md)) and the [CPU planner](../../docs/install.md#cpu-planner-and-service), compare budgets and transfer speeds on a laptop:
 
 ```bash
 python -m examples.demos.offline_sweep measurements.lm

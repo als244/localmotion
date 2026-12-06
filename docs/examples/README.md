@@ -26,7 +26,7 @@ The [catalog](../python/catalog.md) lists built-in models, optimizers and object
 These examples call the build, measure, plan and execute APIs directly:
 
 - [Forward-only execution](forward-only.md): prediction and evaluation Plans.
-- [Reusable planning](reusable-planning.md): plan saved measurements without a GPU.
+- [Replan on CPU from saved measurements](reusable-planning.md).
 - [Custom partitioning](custom-partitioning.md): control capture boundaries.
 - Compare the built-in [axis chunking](../python/advanced/build/chunking.md) and [graph-pair policies](../python/advanced/build/stage-policies.md) on Qwen3-30B-A3B with one 128K-token sequence.
 - [Diagnostics](diagnostics.md): compare simulated and measured timelines.

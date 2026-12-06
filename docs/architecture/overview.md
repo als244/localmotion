@@ -37,12 +37,12 @@ flowchart LR
 
 | Phase | Responsibility | Environment |
 |---|---|---|
-| Build | Capture, partition, differentiate, finalize implementations, and lower graph/storage structure. Preserve save/recompute alternatives and semantic source names. | PyTorch; a representative GPU when compilation or provider selection requires it. No execution pools. |
-| Measure | Record task timing, unresolved memory requirements and allocation behavior without changing task definitions. | GPU with the ordinary allocator and bounded allocation observation. No execution pools. |
-| Apply measurements | Validate coverage and compatibility; snapshot supplied costs and memory evidence. | CPU, without PyTorch or runtime setup. |
+| Build | Capture, partition, differentiate, finalize implementations, and lower graph/storage structure. Preserve save/recompute alternatives and semantic source names. | PyTorch and a representative GPU for compilation or provider selection. |
+| Measure | Record task timing, unresolved memory requirements and allocation behavior without changing task definitions. | GPU with the ordinary allocator and bounded allocation observation. |
+| Apply measurements | Validate coverage and compatibility, then record costs and memory measurements. | CPU. |
 | `measure_communication` | Optionally calibrate host copies and collectives independently of task measurement. | GPU; real process groups for collective probes. |
-| Plan/search | Choose traversal, optimizer ordering, task alternatives, residency and transfers under memory/communication constraints. Simulate and, when evidence permits, assign physical ranges. | CPU, without PyTorch or execution pools. |
-| Execute | Bind workers/resources, install the allocator, initialize bounded tensor chunks and dispatch the saved schedule. | Fresh GPU worker; real process groups for distributed plans. |
+| Plan/search | Choose traversal, optimizer ordering, task alternatives, residency and transfers under memory/communication constraints. Simulate and, when evidence permits, assign physical ranges. | CPU. |
+| Execute | Bind workers/resources, install the allocator, initialize bounded tensor chunks and dispatch the saved schedule. | GPU worker with device and spill pools. Distributed plans use process groups. |
 
 Ordinary DP compute tasks can be built and measured on one representative GPU
 without a process group. Communication costs come from `CommunicationInfo`:
