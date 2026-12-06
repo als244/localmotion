@@ -6,7 +6,7 @@ from torch import nn
 
 from engine_tests.execution._host_controls import host_control, read_host_control
 from engine_tests.execution.helpers import run_worker, save_plan
-from localmotion import build_forward, measure_program
+from localmotion import build_forward, measure_computation
 
 
 class Produce(nn.Module):
@@ -41,27 +41,29 @@ def test_host_outputs_across_tasks_and_cold_execution(tmp_path):
     with torch.device("meta"):
         template = Network()
     program = build_forward(template, example_args=(x,))
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
     tasks = {task.task_id: task for task in program.tasks}
     objects = {obj.object_id: obj for obj in program.objects}
     observed = 0
     for entry in program.bindings["entrypoints"]:
-        record = profiles.tasks[tasks[entry["task_id"]].profile_id]
+        record = measurements.tasks[tasks[entry["task_id"]].measurement_id]
         host = record.metadata["off_device_output_leaves"]
         for slot in entry["output_slots"]:
             if slot["leaf_index"] in host:
                 assert objects[slot["object_id"]].size_bytes == 0
                 observed += 1
     assert observed > 0
-    # A stage-only profile still resolves its controls through earlier producers.
-    subset = measure_program(
+    # A stage-only measurement still resolves its controls through earlier producers.
+    subset = measure_computation(
         program,
         stages=[len(program.bindings["entrypoints"]) - 1],
         warmup_seconds=0.001,
         measure_seconds=0.002,
     )
-    assert subset.tasks.keys() <= profiles.tasks.keys()
-    save_plan(program, tmp_path, profiles=profiles)
+    assert subset.tasks.keys() <= measurements.tasks.keys()
+    save_plan(program, tmp_path, measurements=measurements)
     expected = model(x)
     state = {"weight": model.weight.detach().clone()}
     torch.save(

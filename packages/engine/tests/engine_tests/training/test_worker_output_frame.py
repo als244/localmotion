@@ -57,7 +57,7 @@ def description(*, forward=False, dtype="float32", count=2):
             )
         groups.append(group)
     program = SimpleNamespace(
-        tasks=(SimpleNamespace(task_id="task", profile_id="compiled"),),
+        tasks=(SimpleNamespace(task_id="task", measurement_id="compiled"),),
         bindings={
             "kind": "forward" if forward else "step",
             "forward_templates": (),
@@ -156,7 +156,7 @@ def test_conflicting_writer_geometry_and_non_strided_outputs_fail():
     program, _ = description()
     second = deepcopy(program.bindings["manifests"]["compiled"])
     second["storage_contract"]["output_views"][0]["shape"] = (1,)
-    program.tasks += (SimpleNamespace(task_id="other", profile_id="other"),)
+    program.tasks += (SimpleNamespace(task_id="other", measurement_id="other"),)
     program.bindings["manifests"]["other"] = second
     program.bindings["entrypoints"].append(
         {

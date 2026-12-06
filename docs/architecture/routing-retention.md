@@ -81,7 +81,7 @@ per selected assignment. PressureFit chooses their residency and spill
 placement; they are not forced to stay on the device. Chunking slices the saved
 tensors using their declared output axes; expert-local permutations and offsets
 can be regenerated from the saved IDs. The final graphs expose their saved
-tensors normally to compilation, profiling, planning, physical admission and
+tensors normally to compilation, measurement, planning, physical admission and
 serialization.
 
 ---

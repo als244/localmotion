@@ -20,5 +20,5 @@ def exception_chain(error: BaseException) -> Iterator[BaseException]:
 
 
 def device_exhausted(error: BaseException) -> bool:
-    """Recognize a typed allocation failure through planning/profiling wrappers."""
+    """Recognize a typed allocation failure through planning/measurement wrappers."""
     return any(isinstance(link, OutOfMemoryError) for link in exception_chain(error))

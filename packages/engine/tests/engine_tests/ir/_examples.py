@@ -24,7 +24,7 @@ from localmotion.ir import (
     TaskAlternativeChoice,
     TaskAlternativeGroup,
     TaskAlternativeOption,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 
@@ -66,10 +66,10 @@ def representative_program() -> LocalMotionProgram:
             ),
             ObjectSpec("output", "output_storage", 0, 64, ObjectRole.OUTPUT),
         ),
-        profiles=(
-            TaskProfile("forward_profile", 10, 8, "forward_abi"),
-            TaskProfile("marker_profile", 0, 0, "marker_abi"),
-            TaskProfile("consume_profile", 12, 16, "consume_abi"),
+        measurements=(
+            TaskCost("forward_profile", 10, 8, "forward_abi"),
+            TaskCost("marker_profile", 0, 0, "marker_abi"),
+            TaskCost("consume_profile", 12, 16, "consume_abi"),
         ),
         tasks=(
             TaskSpec(
@@ -204,10 +204,10 @@ def write_back_program() -> LocalMotionProgram:
         objects=(
             ObjectSpec("state", "state_storage", 0, 128, ObjectRole.OPTIMIZER_STATE),
         ),
-        profiles=(
-            TaskProfile("update_profile", 100, 16, "update_abi"),
-            TaskProfile("spacer_profile", 300, 8, "spacer_abi"),
-            TaskProfile("consume_profile", 100, 16, "consume_abi"),
+        measurements=(
+            TaskCost("update_profile", 100, 16, "update_abi"),
+            TaskCost("spacer_profile", 300, 8, "spacer_abi"),
+            TaskCost("consume_profile", 100, 16, "consume_abi"),
         ),
         tasks=(
             TaskSpec(

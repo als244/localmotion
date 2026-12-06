@@ -112,7 +112,7 @@ def exported(
                 )
                 members[name] = replace(
                     plan,
-                    profiled_program=replace(plan.profiled_program, program=program),
+                    measured_program=replace(plan.measured_program, program=program),
                 )
             updated[rank] = members
         body = encode(config)

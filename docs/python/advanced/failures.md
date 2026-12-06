@@ -11,17 +11,17 @@ only saved artifacts. None of these phases constructs runtime pools.
 
 - `build_forward`, `build_forward_backward` and `build_step` report unsupported
   capture as `CaptureError` and task compilation/finalization as `CompilationError`.
-  A missing device implementation therefore fails during build, before profiling.
-- `measure_program` reports failed task measurement as `ProfilingError`, with
+  A missing device implementation therefore fails during build, before measurement.
+- `measure_computation` reports failed task measurement as `MeasurementError`, with
   the task's structural identity, kind and operators. Provider failures, including
   out-of-memory errors, remain attached as the original cause.
 - `plan_program` distinguishes infeasibility from an exhausted search. It does
-  not modify the supplied profiles, so callers can retry with different budgets.
+  not modify the supplied measurements, so callers can retry with different budgets.
 - A preparation failure does not publish a partial result. Provider resource
   scopes close on failure. Ordinary temporary tensors are released when their
   references, including any retained exception tracebacks, are released.
 
-A valid build/profile/plan can follow a recoverable failure in the same process.
+A valid build/measure/plan can follow a recoverable failure in the same process.
 Execution still starts in a fresh worker through `Executor`; a failed device
 context is not made reusable merely by catching an exception. Preparation does
 not transfer ownership of the caller's model tensors to an execution pool.
@@ -42,7 +42,7 @@ during planning. The runtime exceptions come from `localmotion.runtime`, except
 | Capture | `CaptureError` | Export, AOTAutograd, partitioning, or semantic-contract extraction cannot represent the requested fixed graph. |
 | One task in one phase | `TaskPhaseError` | Base class for the two failures that name the task they happened on. |
 | Compilation | `CompilationError` | A captured structural task cannot be compiled into the required executable contract. |
-| Profiling | `ProfilingError` | Isolated task timing, workspace measurement, or allocation-path validation fails. |
+| Measurement | `MeasurementError` | Isolated task timing, workspace measurement, or allocation-path validation fails. |
 | Physical admission | `AdmissionError` | Runtime pools cannot admit the selected execution plan. |
 | Plan feasibility | `PlanInfeasibleError` | No schedule satisfies a declared capacity or another planning constraint. |
 | Bounded search | `PlanSearchExhaustedError` | Search ended without finding a plan or proving infeasibility. |
@@ -53,7 +53,7 @@ during planning. The runtime exceptions come from `localmotion.runtime`, except
 | Planned execution | `RuntimeExecutionError` | The runtime, worker, or a task-specific execution contract rejected a runtime call. |
 
 `PlanningError` covers capture, compilation, measurement, admission, search
-and objective failures. `CompilationError` and `ProfilingError` share
+and objective failures. `CompilationError` and `MeasurementError` share
 `TaskPhaseError`; `PlanInfeasibleError` derives from `AdmissionError`.
 Runtime construction, input validation, store misses and execution failures are
 outside this hierarchy.
@@ -127,7 +127,7 @@ The runtime status names are:
 | `backend_failure` | The selected device or transfer backend failed. |
 | `worker_failure` | The C worker latched its first asynchronous failure. |
 | `closed` | Work targeted an owner that has already closed. |
-| `task_allocation_envelope_exceeded` | A request or task-local live total exceeded the admitted profiled envelope. |
+| `task_allocation_envelope_exceeded` | A request or task-local live total exceeded the admitted measured envelope. |
 | `task_allocation_contract_mismatch` | Allocation operation, order, geometry, or ownership differed from the admitted task contract. |
 
 `RuntimeFailureDiagnostics.is_allocator_oom` and

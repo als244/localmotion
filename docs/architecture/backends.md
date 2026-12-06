@@ -66,7 +66,7 @@ Each has its own page: [memory pools](memory-pools.md), [lanes](lanes.md),
   prepared: the worker brackets traced copies with them, and a caller timing
   its own work takes markers from the same pool, so a step and the transfers
   inside it are measured on one clock.
-- **Profiling** goes through the optional profiler entries. The runtime owns
+- **Measurement** goes through the optional profiler entries. The runtime owns
   the ranges and the flag that turns them on, so a frontend opens a range on
   the runtime rather than keeping a profiler of its own; a backend without one
   leaves the entries NULL and every range is a no-op.

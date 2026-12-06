@@ -158,7 +158,7 @@ def replay_primal(
     Each proposal preserves the outer storage contract and cannot increase any
     selected barrier's internal live span. Nonincreasing intermediate proposals
     are permitted so the last redirected consumer can release an old storage.
-    Physical cost and admission still require profiling the final composition.
+    Physical cost and admission still require measuring the final composition.
     """
     original = tuple(graph.graph.nodes)
     if analysis.order != original:

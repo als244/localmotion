@@ -114,7 +114,7 @@ Creation accepts raw setup keywords directly, or `config=preview.config`.
 The explicit initializer may select different random weights or another compatible
 pretrained/artifact source. The server rechecks the captured programs, schedules
 and resource limits, then retains a new immutable bundle recording that source;
-the original Plans remain available. This performs no build, profiling or search.
+the original Plans remain available. This performs no build, measurement or search.
 To resume, supply
 `service.create_training_client(plans=training.plans, checkpoint=checkpoint)`.
 The client reads the saved configuration as bounded metadata; it does not download
@@ -137,7 +137,7 @@ the existing worker logs as preparation runs. The same option on
 Each worker records UTC timestamps, rank/process identity, nested operation starts,
 completions, failures and elapsed host durations. Build output identifies candidate
 shapes and policies, CPU/compiler thread settings, graph capture, stage construction,
-task compilation and kernel finalization. Profiling shows task names, cache reuse,
+task compilation and kernel finalization. Measurement shows task names, cache reuse,
 measured GPU durations and workspace. Planning shows each layout and ordering,
 estimated execution time, retained variants and shared memory requirements,
 followed by validation and archive-writing phases. Operation durations are host
@@ -156,22 +156,22 @@ sequences. The preview exposes the resolved choices in
 `preview.config.preparation`. [Advanced Build](build/index.md) ·
 [Data, batches and model inputs](../data.md)
 
-To run Build and Profile together through the service, pass the resolved
-configuration from the preview. The service releases the GPUs when profiling
+To run Build and Measure together through the service, pass the resolved
+configuration from the preview. The service releases the GPUs when measurement
 finishes. This path can omit initial weights.
 
 ```python
 prepared = service.prepare_training(config=preview.config).result()
-prepared.export().result().download("profile.lm").result()
+prepared.export().result().download("measurements.lm").result()
 ```
 
 For separate allocations, build on the login machine and call
-`service.profile_training("build.lm", "profile.lm")` on the target GPUs.
+`service.measure_training("builds.lm", "measurements.lm")` on the target GPUs.
 The CPU planner accepts the resulting file from either workflow.
-[Four phases](../phases.md) · [Advanced Plan](planning.md)
+[LocalMotion Pipeline](../phases.md) · [Advanced Plan](planning.md)
 
 Passing `external_headroom_bytes=768 << 20` on the service call reserves additional GPU memory
-for each worker, using the existing profiler's headroom control. This reserve is
+for each worker during measurement. This reserve is
 included in fixed device overhead and the total device budget. Omission inherits
 the installed preset, then the engine default of 512 MiB; explicit zero is kept.
 The resolved setup records the value and its origin.
@@ -180,14 +180,14 @@ Pass `reuse=prepared.reuse` with the desired phase options
 to reuse compatible measured cases in a new preparation or training run. For
 example, change device/spill budgets or schedule counts and initialize training
 from the original captures. Exact capture identities select reusable builds;
-profiling controls and worker headroom must also match to reuse measurements. Communication and
+measurement controls and worker headroom must also match to reuse measurements. Communication and
 overlap additionally require the same complete capture inventory and physical
 assignment within the same service allocation. Changed cases are prepared through
 the ordinary phases. The new run records its source and copied file checksums;
 phase workers recheck target/toolchain compatibility before planning. Reuse requires
 a completed preparation owned by the authenticated caller.
 
-Use the CPU planner to produce executable plans from measured profiles and
+Use the CPU planner to produce executable plans from measured measurements and
 compare budgets or named transfer rates. [Offline planning example](offline-sweeps.md)
 
 ### Submitting a numeric proposal to the original service
@@ -199,7 +199,7 @@ schedules through the ordinary artifact and creation methods:
 from dataclasses import replace
 from localmotion import PlanningInputs
 
-inputs = PlanningInputs.load("profile.lm")
+inputs = PlanningInputs.load("measurements.lm")
 config = replace(
     preview.config,
     preparation=replace(preview.config.preparation, reuse=prepared.reuse),
@@ -210,8 +210,8 @@ uploaded = service.artifacts.upload("local-plans.lm", reference=reference).resul
 training = service.create_training_client(config=config, plans=uploaded).result()
 ```
 
-`inputs.sources[key].profiles` returns an editable copy. Pass edited copies as
-`profiles={key: costs}` and edited `CommunicationInfo` records as
+`inputs.sources[key].measurements` returns an editable copy. Pass edited copies as
+`measurements={key: costs}` and edited `CommunicationInfo` records as
 `communication={key: costs}` to `inputs.plan`. Changed task timing requires
 `metadata["duration_kind"] = "estimated"`; changed communication timing requires
 `metadata["timing_kind"] = "estimated"`. Resource-phase durations must still sum
@@ -219,7 +219,7 @@ to the task duration. Original files and measured memory facts stay unchanged.
 Use `candidates=[...]` to select exported alternatives explicitly; omitted
 candidates cannot be recovered through hidden preparation or search.
 
-The proposal contains numeric profiles and schedule metadata, with no executable
+The proposal contains numeric measurements and schedule metadata, with no executable
 binaries. The server obtains code from the authenticated preparation, checks
 Program identity, schedule replay, input coverage and joint memory admission,
 then publishes the ordinary executable Plan bundle in `training.plans`. Timing

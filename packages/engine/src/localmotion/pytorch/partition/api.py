@@ -53,7 +53,7 @@ def partition_export(
     one.
 
     The phase builders set ``derive_controls=False``: they preserve control
-    dependencies in Program and obtain profiling values from compiled producers.
+    dependencies in Program and obtain measurement values from compiled producers.
     This avoids executing model payloads during structural capture.
 
     ``template`` is a partition of another position of the same exported

@@ -31,8 +31,8 @@ from localmotion_client.preparation import (
     BuildCandidates,
     BuildCase,
     BuildOptions,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.payload_io import read_payload
 
@@ -282,7 +282,7 @@ def training_settings(options):
         planning=PlanningOptions(
             microbatch_counts=options.get("microbatch_counts", [1, 2])
         ),
-        profiling=ProfilingConfig(
+        measurement=MeasurementConfig(
             conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     )

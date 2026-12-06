@@ -146,7 +146,7 @@ def sink_readonly(
     Every candidate is checked at *all* selected memory barriers using complete
     internal storage lifetimes, including siblings of partial views. These
     barriers are not execution cuts or checkpoint retention choices. Semantic
-    nonincrease does not replace profiling and physical memory admission.
+    nonincrease does not replace measurement and physical memory admission.
     """
     original = tuple(graph.graph.nodes)
     if analysis.order != original:

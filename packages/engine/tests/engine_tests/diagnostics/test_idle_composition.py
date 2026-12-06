@@ -38,7 +38,7 @@ def _task(
         "semantic_name": f"stage_{ordinal}",
         "phase": "forward",
         "microbatch": 0,
-        "expected_profile_seconds": finished - started,
+        "expected_measurement_seconds": finished - started,
         "compute_reached_at_seconds": reached,
         "compute_started_at_seconds": started,
         "compute_finished_at_seconds": finished,

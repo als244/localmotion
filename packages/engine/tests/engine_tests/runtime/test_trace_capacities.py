@@ -36,12 +36,12 @@ def _contract(allocations: int) -> TaskAllocationContract:
 
 def test_each_kind_of_record_is_counted_where_it_can_occur() -> None:
     control = TaskSpec(
-        "task_000000", _COMPUTE, "profile_000000", requires_entrypoint=False
+        "task_000000", _COMPUTE, "measurement_000000", requires_entrypoint=False
     )
     task = TaskSpec(
         "task_000001",
         _COMPUTE,
-        "profile_000001",
+        "measurement_000001",
         inputs=("object_a", "object_b", "object_c"),
         mutations=(MutationSpec("object_b"),),
     )

@@ -8,6 +8,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
+
 from .intervals import ROLE_PRIORITY, ObjectFacts
 
 
@@ -108,10 +110,10 @@ class ProgramFacts:
     #: The executing tasks that regenerate a value rather than read a saved
     #: one: the tasks of every alternative the selection chose as ``recompute``.
     recompute_tasks: frozenset[str] = frozenset()
-    #: What regenerating costs, by the program's own profiles: for every
-    #: alternative chosen as ``recompute``, its tasks' profiled time less the
+    #: What regenerating costs, by the program's own measurements: for every
+    #: alternative chosen as ``recompute``, its tasks' measured time less the
     #: ``save`` option's. None if any selected recompute group lacks either
-    #: profile; an unavailable baseline must never be priced as zero.
+    #: measurement; an unavailable baseline must never be priced as zero.
     recompute_overhead_ns: int | None = 0
     #: The same, per task: each group's overhead on its backward task (the
     #: one that re-runs the forward), or its last task when it has none.
@@ -126,19 +128,19 @@ class ProgramFacts:
         chosen = {item["group_id"]: item["option_id"] for item in selections}
         tasks = {task["task_id"]: task for task in program["tasks"]}
         runtime = {
-            profile["profile_id"]: int(profile["runtime_ns"])
-            for profile in program.get("profiles", ())
-            if profile.get("runtime_ns") is not None
+            measurement[TASK_COST_ID]: int(measurement["runtime_ns"])
+            for measurement in program.get(TASK_COSTS, ())
+            if measurement.get("runtime_ns") is not None
         }
 
-        def profiled(task_ids: Iterable[str]) -> int | None:
+        def measured(task_ids: Iterable[str]) -> int | None:
             total = 0
             for task_id in task_ids:
                 task = tasks.get(task_id)
-                profile_id = None if task is None else task.get("profile_id")
-                if profile_id not in runtime:
+                measurement_id = None if task is None else task.get(TASK_COST_ID)
+                if measurement_id not in runtime:
                     return None
-                total += runtime[profile_id]
+                total += runtime[measurement_id]
             return total
 
         recompute: set[str] = set()
@@ -154,8 +156,8 @@ class ProgramFacts:
             }
             regenerating = list(options.get("recompute", ()))
             recompute.update(regenerating)
-            selected_ns = profiled(regenerating)
-            save_ns = profiled(options["save"]) if "save" in options else None
+            selected_ns = measured(regenerating)
+            save_ns = measured(options["save"]) if "save" in options else None
             extra = (
                 None
                 if selected_ns is None or save_ns is None

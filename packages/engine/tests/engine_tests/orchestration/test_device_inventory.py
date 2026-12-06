@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from localmotion.measurement import pool_identity
 from localmotion.orchestration.launch import device_inventory, device_probe
 from localmotion.orchestration.launch.device_inventory import (
     CODEC,
@@ -14,7 +15,6 @@ from localmotion.orchestration.launch.device_inventory import (
     DeviceObservation,
     probe_devices,
 )
-from localmotion.profiling import pool_identity
 
 GPU_A = "GPU-12345678-1111-2222-3333-444444444444"
 GPU_B = "GPU-87654321-1111-2222-3333-444444444444"

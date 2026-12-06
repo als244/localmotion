@@ -41,7 +41,7 @@ def materialize_gradient_outputs(
 
     Autograd may return a scalar expanded across a weight. The optimizer and
     later accumulation consume a full gradient tensor. Materialize that layout
-    inside the backward task, before its allocation profile is measured.
+    inside the backward task, before its allocation measurement is measured.
     A fused backward may also return slices of one larger gradient allocation.
     Each parameter gradient and activation cotangent has its own canonical
     lifetime, so shared outputs are materialized inside the measured task too.

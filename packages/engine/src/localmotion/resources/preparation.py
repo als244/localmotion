@@ -1,4 +1,4 @@
-"""Provider setup for build/profiling, using ordinary device allocations."""
+"""Provider setup for build/measurement, using ordinary device allocations."""
 
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager

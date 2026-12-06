@@ -547,18 +547,18 @@ async function renderView(signal, comparisonState, focusedPicker) {
       const both = saved ? saved.bidirectional : fromSummary("assumed_" + direction + "_concurrent_gbps");
       if (solo != null || both != null) copies.push([human(direction), fmtRate(solo), fmtRate(both)]);
     }
-    rateTable((rates?.copy_source === "profiled" ? "Profiled" : "Planned") + " spill bandwidth",
+    rateTable((rates?.copy_source === "measured" ? "Measured" : "Planned") + " spill bandwidth",
       ["Transfer", "Solo", "Fetch and evict together"], copies);
     const scopes = {scale_up: "Scale-up", scale_out: "Scale-out", mixed: "Scale-up + scale-out"};
-    rateTable("Profiled collective bandwidth", ["Scope", "Collective", "Ranks", "Payload", "Effective bandwidth"],
+    rateTable("Measured collective bandwidth", ["Scope", "Collective", "Ranks", "Payload", "Effective bandwidth"],
       (rates?.collectives || []).map(c => [scopes[c.scope], human(c.operation.replaceAll("_", "-")),
         c.ranks, fmtBytes(c.payload_bytes), fmtRate(c.min_bytes_per_second, c.max_bytes_per_second)]));
     rateTable("Planner link rates", ["Scope", "Bandwidth"],
       Object.entries(rates?.links || {}).map(([scope, value]) => [scopes[scope], fmtRate(value)]));
     if (rates?.collectives?.length) element("p",
-      "Collective rates use the largest profiled payload for each operation and group size. Each rate is the per-rank payload divided by the measured time.",
+      "Collective rates use the largest measured payload for each operation and group size. Each rate is the per-rank payload divided by the measured time.",
       details).className = "meta";
-    element("p", "Idle is the share of step time outside compute tasks. Recompute estimates extra compute time from paired executable profiles. Effective transfer rates use full object sizes and include collective and waiting time.", details).className = "meta";
+    element("p", "Idle is the share of step time outside compute tasks. Recompute estimates extra compute time from paired executable measurements. Effective transfer rates use full object sizes and include collective and waiting time.", details).className = "meta";
   }
 
   // --- the lanes: fetch, compute, evict -------------------------------------------
@@ -712,7 +712,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
         };
         for (const it of items) {
           if (kind === "compute" && it[4] > 0) {
-            // Visualize the profile-derived estimate; its position is not measured.
+            // Visualize the measurement-derived estimate; its position is not measured.
             const split = Math.min(it[1], it[0] + it[4]);
             paint(it[0], split, "recompute");
             paint(split, it[1], it[2]);
@@ -1090,17 +1090,17 @@ async function renderView(signal, comparisonState, focusedPicker) {
 
     const detail = make("details", null, null);
     if (ALTERNATIVES.forms.length) {
-      make("summary", "Executable profiles (" + ALTERNATIVES.forms.length + " forms)", detail);
+      make("summary", "Executable measurements (" + ALTERNATIVES.forms.length + " forms)", detail);
       detail.open = true;
     }
     __STAGE_CHOICES__
 
     if (ALTERNATIVES.forms.length) root.append(detail);
 
-    const columns = ["task", "profiled"].concat(traced ? ["measured"] : [], ["input", "output", "mutated", "workspace", "total"]);
-    // A task is named by what it does; hovering gives the profile key that
+    const columns = ["task", "isolated time"].concat(traced ? ["runtime median"] : [], ["input", "output", "mutated", "workspace", "total"]);
+    // A task is named by what it does; hovering gives the measurement key that
     // progress lines and errors print beside the same name.
-    const key = (row) => row.profile ? "profile " + row.profile.slice(0, 12) : "";
+    const key = (row) => row.measurement ? "measurement " + row.measurement.slice(0, 12) : "";
     const cells = (row) => [row.label || row.phase, ms(row.runtime_ns)].concat(
       traced ? [row.measured ? ms(row.measured.median_ns) : "—"] : [],
       [size(row.input_bytes), size(row.output_bytes), size(row.mutated_bytes), size(row.workspace_bytes), size(row.total_bytes)]);

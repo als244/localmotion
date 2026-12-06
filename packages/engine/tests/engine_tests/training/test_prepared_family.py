@@ -235,7 +235,7 @@ try:
 except ValueError as error:
     assert 'exactly the capture inventory' in str(error)
 else:
-    raise AssertionError('missing profiles accepted')
+    raise AssertionError('missing measurements accepted')
 """,
         ],
         capture_output=True,
@@ -278,16 +278,16 @@ def test_opaque_provider_collectives_require_matching_finalized_graphs():
                 objects=[],
                 resources={"provider": resource},
                 task_definitions=[
-                    SimpleNamespace(profile_key="opaque", compatibility_digest=code)
+                    SimpleNamespace(measurement_key="opaque", compatibility_digest=code)
                 ],
-                tasks=[SimpleNamespace(task_id="call", profile_id="opaque")],
+                tasks=[SimpleNamespace(task_id="call", measurement_id="opaque")],
             ),
             _costed_program=SimpleNamespace(
                 alias_groups=[],
                 selected_tasks=lambda _: [
                     SimpleNamespace(
                         task_id="call",
-                        profile_id="opaque.workspace_16",
+                        measurement_id="opaque.workspace_16",
                         phase="forward",
                     )
                 ],

@@ -1,7 +1,7 @@
 # Download and reuse saved Plans
 
 Saved Plans contain captured programs, measurements and selected schedules.
-Starting from compatible Plans skips build, profiling and planning. Model
+Starting from compatible Plans skips build, measurement and planning. Model
 initialization and worker startup still happen. A checkpoint is separate: it
 restores trained weights, optimizer state and progress.
 
@@ -18,7 +18,7 @@ plans.download("plans.lm").result()
 training = service.create_training_client(plans=plans, progress=True).result()
 ```
 
-`plan_training()` runs build, profiling and planning, then releases its temporary
+`plan_training()` runs build, measurement and planning, then releases its temporary
 resources. It publishes all prepared variants and their predicted HTML report
 without loading training weights or starting persistent training workers.
 Creation from those Plans initializes the workers without repeating preparation.

@@ -14,7 +14,7 @@ from localmotion.ir import (
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import GenericPlanningOptions
@@ -42,9 +42,9 @@ def test_same_trigger_fetches_follow_consumer_order_and_avoid_exposed_stall(rule
             ObjectSpec("later_value", "later", 0, 61),
             ObjectSpec("sooner_value", "sooner", 0, 61),
         ),
-        profiles=(
-            TaskProfile("control", 0, 0, "task_abi"),
-            TaskProfile("compute", 1_000, 0, "task_abi"),
+        measurements=(
+            TaskCost("control", 0, 0, "task_abi"),
+            TaskCost("compute", 1_000, 0, "task_abi"),
         ),
         tasks=(
             TaskSpec("setup", COMPUTE, "control"),

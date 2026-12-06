@@ -31,7 +31,7 @@ class GraphPairVariant:
     ``memory_budget`` labels the base cut: ``1.0`` for ``save``, ``0.0`` for
     ``recompute``. Each has an independent retention policy, so zero can retain
     selected operator results too. This label is not a memory measurement;
-    actual saved values and profiled allocations determine admission.
+    actual saved values and measured allocations determine admission.
     """
 
     option_id: str

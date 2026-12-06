@@ -1,4 +1,4 @@
-"""Reconcile a real invocation against its saved schedule and measured profiles."""
+"""Reconcile a real invocation against its saved schedule and measured measurements."""
 
 
 def check_trace(plan, trace):
@@ -16,7 +16,7 @@ def check_trace(plan, trace):
         "after_task",
         "action_queued",
     } <= {event.kind.name.lower() for event in runtime.events}
-    assert summary.profiled_task_seconds > 0 and summary.real_task_event_seconds > 0
+    assert summary.measured_task_seconds > 0 and summary.real_task_event_seconds > 0
     assert trace.allocator.live_allocations_before >= 0
     assert trace.allocator.live_allocations_after >= 0
 
@@ -33,7 +33,7 @@ def check_trace(plan, trace):
         expected = selected[row.execution_ordinal]
         assert row.execution_task_id == key == f"execution_{row.execution_ordinal:06d}"
         assert row.task_id == expected.task_id and row.semantic_name
-        assert row.expected_profile_seconds > 0
+        assert row.expected_measurement_seconds > 0
         assert row.simulated_finished_at_seconds >= row.simulated_started_at_seconds
         assert (
             row.compute_finished_at_seconds

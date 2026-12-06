@@ -21,7 +21,7 @@ RELAY_DOWN_CHUNK_BYTES = 1 << 20
 RELAY_SYNC_BIT = 1 << 30
 ALLOWED_UPLOAD_PREFIXES = (
     "programs/",
-    "profiled/",
+    "measured/",
     "calibrated/",
     "communication/",
     "failures/",

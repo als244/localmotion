@@ -58,18 +58,18 @@ class DevicePool:
         keeps its size and allocations beyond it fail.
     external_baseline : int, default 0
         Device memory the process is expected to hold outside the pool, in
-        bytes, such as the footprint profiling observed once it stopped
+        bytes, such as the footprint measurement observed once it stopped
         growing; allocations the pool serves are not part of it. The pool
         leaves room for the larger of this and what the process holds at
         open. Zero uses what it holds at open. At least zero and less than
         ``physical_capacity`` less ``external_headroom``.
     physical_limit : int, optional
         Device memory available to the process with the spill pool live, in
-        bytes, as `PoolMemoryProfile.physical_limit_bytes` measures it.
+        bytes, as `PoolMemoryMeasurement.physical_limit_bytes` measures it.
         Positive; None leaves ``physical_capacity`` as the limit.
     unattributed_reservation : int, default 0
         Device memory outside the process that the spill pool is measured to
-        take (`PoolMemoryProfile.global_reservation_bytes`), in bytes,
+        take (`PoolMemoryMeasurement.global_reservation_bytes`), in bytes,
         subtracted from what is available at open. Requires
         ``physical_limit``.
 
@@ -228,7 +228,7 @@ class SpillPool:
             raise ValueError("configured spill pools must define calibration_identity")
         return {}
 
-    def accepts_memory_profile_capacity(self, measured_capacity: int) -> bool:
+    def accepts_memory_measurement_capacity(self, measured_capacity: int) -> bool:
         """Return whether pool memory measured at a capacity applies to this pool.
 
         Configuration and implementation identity are checked separately.
@@ -274,7 +274,7 @@ class PinnedHostPool(SpillPool):
         If ``capacity`` is not positive.
     """
 
-    def accepts_memory_profile_capacity(self, measured_capacity: int) -> bool:
+    def accepts_memory_measurement_capacity(self, measured_capacity: int) -> bool:
         """Return whether pool memory measured at a capacity applies to this pool.
 
         The pool's lanes and fixed resources do not shrink with its capacity,

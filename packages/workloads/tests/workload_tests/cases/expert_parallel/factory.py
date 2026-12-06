@@ -32,7 +32,7 @@ def experiment(
 
     Expert slices are local; dense parameters and routers are replicas. The
     optimizer shards dense state, and reductions SUM each shared gradient once.
-    All resource participants are required during build finalization/profiling.
+    All resource participants are required during build finalization/measurement.
     """
     if model not in catalog.expert_parallel_names():
         raise ValueError(f"model must be one of {catalog.expert_parallel_names()}")

@@ -533,7 +533,7 @@ def _sizing_refusal(held: int, budget: int, headroom: int, floor: int = 0) -> st
             " than the device holds, so no device pool can be sized inside it."
         )
     floor_note = (
-        f"; the profiled external baseline reserves {format_bytes(reserved)}"
+        f"; the measured external baseline reserves {format_bytes(reserved)}"
         if floor > held
         else ""
     )

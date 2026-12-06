@@ -63,8 +63,8 @@ from localmotion_client import (
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.preparation import (
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.captures import ProfilerWindow
 from localmotion_client.protocol.hardware import HardwareDevice, HardwareNode
@@ -117,7 +117,7 @@ def _regression_settings() -> dict[str, object]:
         },
         "build_candidates": BuildCandidates(microbatch_sizes=[4]),
         "planning": PlanningOptions(microbatch_counts=[1, 2]),
-        "profiling": ProfilingConfig(
+        "measurement": MeasurementConfig(
             conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     }

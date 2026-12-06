@@ -5,11 +5,11 @@ import torch
 
 from engine_tests.execution._distributed_phases import (
     build,
-    profile,
+    measure,
     select_variants,
 )
 from engine_tests.offline._communication import estimated_communication
-from localmotion import MemoryBudgets, ProfiledProgram, plan_program
+from localmotion import MeasuredProgram, MemoryBudgets, plan_program
 from localmotion.artifacts.tensors import registration_name, shared_model_aliases
 from localmotion.execution.tensor_regions import tensor_regions
 
@@ -32,10 +32,10 @@ def test_distributed_variants_keep_terminal_save_and_recompute_earlier_stages(
     if not torch.cuda.is_available():
         pytest.skip("requires one representative GPU")
     build(tmp_path, kind, ownership)
-    profile(tmp_path)
-    profiled = ProfiledProgram.load(tmp_path / "profiled.lm")
+    measure(tmp_path)
+    measured = MeasuredProgram.load(tmp_path / "measured.lm")
     bindings = {
-        b["name"]: b for b in profiled.program.bindings.get("optimizer_bindings", ())
+        b["name"]: b for b in measured.program.bindings.get("optimizer_bindings", ())
     }
     if ownership in {"diagnostics", "fp16"}:
         counters = [b for name, b in bindings.items() if name.endswith(".step")]
@@ -54,16 +54,16 @@ def test_distributed_variants_keep_terminal_save_and_recompute_earlier_stages(
     if ownership == "matrix":
         assert bindings["optimizer.shared.weight.column_energy"]["shape"] == (7,)
         assert bindings["optimizer.shared.weight.velocity"]["shape"] == (5, 7)
-        assert not profiled.program.bindings["owned_parameter_views"]
+        assert not measured.program.bindings["owned_parameter_views"]
     if ownership == "fp16":
         assert bindings["layers.0.weight"]["dtype"] == "torch.float32"
         assert bindings["compute.layers.0.weight"]["dtype"] == "torch.float16"
     for variant in ("save", "recompute"):
-        selected = select_variants(profiled, variant)
+        selected = select_variants(measured, variant)
         result = plan_program(
             selected,
             memory_budgets=MemoryBudgets(
-                profiled.fixed_device_bytes + (32 << 20), 64 << 20
+                measured.fixed_device_bytes + (32 << 20), 64 << 20
             ),
             communication_info=estimated_communication(
                 selected.program, topology={"node": (0, 1)}
@@ -81,9 +81,9 @@ def test_frozen_fp8_shards_keep_physical_dtypes_and_shared_evaluation(tmp_path, 
     if not torch.cuda.is_available():
         pytest.skip("requires one representative GPU")
     build(tmp_path, "step", "fp8_cutoff" if cutoff else "fp8")
-    profile(tmp_path)
-    profiled = ProfiledProgram.load(tmp_path / "profiled.lm")
-    program = profiled.program
+    measure(tmp_path)
+    measured = MeasuredProgram.load(tmp_path / "measured.lm")
+    program = measured.program
     objects = {o.object_id: o for o in program.objects}
     entries = {
         registration_name(row): row["object_id"]
@@ -112,12 +112,12 @@ def test_frozen_fp8_shards_keep_physical_dtypes_and_shared_evaluation(tmp_path, 
             assert scale not in regions  # full local scale; no gather or padding
         else:
             assert regions[scale].length == 1 - rank
-    evaluation = ProfiledProgram.load(tmp_path / "evaluation-profiled.lm")
+    evaluation = MeasuredProgram.load(tmp_path / "evaluation-measured.lm")
     assert len(shared_model_aliases(program, evaluation.program)) == 3
     result = plan_program(
-        profiled,
+        measured,
         memory_budgets=MemoryBudgets(
-            profiled.fixed_device_bytes + (32 << 20), 64 << 20
+            measured.fixed_device_bytes + (32 << 20), 64 << 20
         ),
         communication_info=estimated_communication(program, topology={"node": (0, 1)}),
     )

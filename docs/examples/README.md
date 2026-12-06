@@ -1,7 +1,7 @@
 # Examples
 
 Start with [Qwen3-30B-A3B pretraining on eight GPUs](qwen-pretraining.md).
-Its four scripts build the workload, profile it on the training GPUs, plan on
+Its four scripts build the workload, measure it on the training GPUs, plan on
 CPU and execute a traced update from the saved plans.
 
 ## Training through the service
@@ -23,15 +23,15 @@ The [catalog](../python/catalog.md) lists built-in models, optimizers and object
 
 ## Direct engine examples
 
-These examples call the build, profile, plan and execute APIs directly:
+These examples call the build, measure, plan and execute APIs directly:
 
 - [Forward-only execution](forward-only.md): prediction and evaluation Plans.
-- [Reusable planning](reusable-planning.md): plan saved profiles without a GPU.
+- [Reusable planning](reusable-planning.md): plan saved measurements without a GPU.
 - [Custom partitioning](custom-partitioning.md): control capture boundaries.
 - Compare the built-in [axis chunking](../python/advanced/build/chunking.md) and [graph-pair policies](../python/advanced/build/stage-policies.md) on Qwen3-30B-A3B with one 128K-token sequence.
 - [Diagnostics](diagnostics.md): compare simulated and measured timelines.
 
-Build and profiling need a representative GPU. Artifact inspection, planning and
+Build and measurement need a representative GPU. Artifact inspection, planning and
 reports work on CPU. Direct execution uses rank-local inputs and creates Executor
 in a fresh worker before device allocations. The service manages those workers
 and input delivery for public-client applications.

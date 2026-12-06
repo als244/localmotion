@@ -87,7 +87,7 @@ def test_bfloat16_model_fp32_gradients_and_optional_masters_reach_actual_capture
         pass
 
     def capture(model, *, objective, example_args, optimizer, **options):
-        # Exercise real core captures, stopping before CUDA compilation/profiling.
+        # Exercise real core captures, stopping before CUDA compilation/measurement.
         assert options["grad_dtype"] == getattr(torch, gradient)
         assert options.get("master_dtype") == (
             None if master is None else getattr(torch, master)

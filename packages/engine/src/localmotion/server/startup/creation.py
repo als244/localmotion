@@ -149,7 +149,7 @@ class LocalCreation:
 
     def _progress(self, phase: str) -> None:
         self._active()
-        if phase not in ("build", "profile", "communicate", "plan"):
+        if phase not in ("build", "measure", "communicate", "plan"):
             raise ValueError("creation cannot launch an execution recipe phase")
         self._factory.storage.catalog.progress(
             self.identity, cast(CreationStage, phase)
@@ -212,8 +212,11 @@ class LocalCreation:
                 registry = load_registry(factory.packages)
                 setup = (
                     resolve_plan_setup(registry, creation.config)
-                    if creation.plans is not None
-                    and creation.plans.media_type != LOCAL_PLANS_MEDIA_TYPE
+                    if creation.build is not None
+                    or (
+                        creation.plans is not None
+                        and creation.plans.media_type != LOCAL_PLANS_MEDIA_TYPE
+                    )
                     else resolve_training(registry, config=creation.config)
                 )
             checkpoint, weights_source, weights = resolve_initialization(
@@ -413,7 +416,7 @@ class LocalCreation:
         ) -> None:
             def admitted(stage: str) -> None:
                 self._active()
-                if (stage == "profile" and layout_index == 0) or (
+                if (stage == "measure" and layout_index == 0) or (
                     stage == "communicate" and layout_index + 1 == layouts
                 ):
                     self._progress(stage)
@@ -422,7 +425,7 @@ class LocalCreation:
             runner = open_phases(admitted)
             if layouts > 1:
                 self._layout_phase = (runner, layout_index)
-                event(f"Profile layout {layout_index + 1}/{layouts}")
+                event(f"Measure layout {layout_index + 1}/{layouts}")
             self._phases = runner
             self._active()
             measure_job(
@@ -449,7 +452,7 @@ class LocalCreation:
             self._phases = None
             self._layout_phase = None
 
-        exported = root / "profile.lm"
+        exported = root / "measurements.lm"
         measured_layouts = False
         if creation.kind == "preparation" and creation.build is not None:
             with grouped_build(
@@ -463,17 +466,17 @@ class LocalCreation:
                             "supply either a saved build or reusable measurements"
                         )
                     from localmotion.training.preparation.prebuilt import (
-                        profile_layouts,
+                        measure_layouts,
                     )
 
                     self._publish_metadata(
-                        "profile-layouts",
+                        "measure-layouts",
                         {
                             **self.identity.to_dict(),
                             "count": len(collection.manifest["variants"]),
                         },
                     )
-                    profile_layouts(
+                    measure_layouts(
                         collection,
                         root,
                         PreparationJob(tuple(factory.packages), creation.config),

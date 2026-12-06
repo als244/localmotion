@@ -1,4 +1,4 @@
-"""Backend settings separate compiler artifacts and offline profiling records."""
+"""Backend settings separate compiler artifacts and offline measurement records."""
 
 import pytest
 import torch
@@ -10,7 +10,7 @@ from localmotion.build.lowering.catalog import CompiledTasks
 from localmotion.pytorch import numerics
 
 
-def test_reduction_setting_separates_aot_cache_and_profile_identity(
+def test_reduction_setting_separates_aot_cache_and_measurement_identity(
     monkeypatch, tmp_path
 ):
     monkeypatch.setenv("TORCHINDUCTOR_CACHE_DIR", str(tmp_path))
@@ -45,7 +45,9 @@ def test_reduction_setting_separates_aot_cache_and_profile_identity(
 
 
 @pytest.mark.parametrize("name", list(numerics._settings()))
-def test_every_recorded_setting_changes_compiled_and_profile_keys(monkeypatch, name):
+def test_every_recorded_setting_changes_compiled_and_measurement_keys(
+    monkeypatch, name
+):
     captured = artifact(Add(), (torch.randn(2, 3), torch.randn(2, 3)))
     original = compile_task(captured)
     values = numerics._settings()

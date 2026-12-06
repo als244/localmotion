@@ -100,7 +100,7 @@ class PlannedRequest:
     require_pressure: bool
     external_headroom_mib: int = 512
     reject_overbudget: bool = True
-    profiling_metadata: list[object] | None = None
+    measurement_metadata: list[object] | None = None
     detailed_artifacts: bool = False
     #: Where this case spills to. ``None`` means the pinned-host pool every
     #: local case uses; other gates supply SSD or remote storage.
@@ -113,16 +113,16 @@ class PlannedRequest:
 
 
 def workload_metadata_for(case: Any, supplied: list[object] | None) -> list[object]:
-    """Return explicit value-sensitive workload classes for task profiling.
+    """Return explicit value-sensitive workload classes for task measurement.
 
     The built-in qualification cases place packed sequence lengths in the third
     microbatch position.  Custom cases can provide an arbitrary JSON list with
-    ``--profiling-metadata`` instead of relying on that convenience.
+    ``--measurement-metadata`` instead of relying on that convenience.
     """
 
     if supplied is not None:
         if len(supplied) != len(case.microbatches):
-            raise ValueError("profiling metadata must have one entry per microbatch")
+            raise ValueError("measurement metadata must have one entry per microbatch")
         return supplied
     result: list[object] = []
     for microbatch in case.microbatches:

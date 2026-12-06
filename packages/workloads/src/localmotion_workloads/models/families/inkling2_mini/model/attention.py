@@ -118,19 +118,26 @@ class Attention(nn.Module):
                 window,
                 c.attention_kv_heads_per_chunk,
             )
-        profiles = (relative @ self.proj).transpose(1, 2)
+        measurements = (relative @ self.proj).transpose(1, 2)
         if c.use_fused_attention(q.shape[2]):
-            return relative_gqa_fused(q, k, v, profiles, sink, positions, window)
+            return relative_gqa_fused(q, k, v, measurements, sink, positions, window)
         if c.attention_query_chunk_size:
             return relative_gqa_query_blocks(
-                q, k, v, profiles, sink, positions, window, c.attention_query_chunk_size
+                q,
+                k,
+                v,
+                measurements,
+                sink,
+                positions,
+                window,
+                c.attention_query_chunk_size,
             )
         copies = c.n_heads // c.n_kv_heads
         scores = (
             q @ k.repeat_interleave(copies, dim=1).transpose(-1, -2)
         ) * c.head_dim**-0.5
         index = distance.clamp(0, self.extent - 1).expand(*scores.shape)
-        bias = profiles.gather(-1, index).masked_fill(
+        bias = measurements.gather(-1, index).masked_fill(
             (distance < 0) | (distance >= self.extent), 0
         )
         allowed = (distance >= 0) & (distance <= positions[:, None, :, None])

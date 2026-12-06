@@ -8,17 +8,19 @@ from pathlib import Path
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
-    measure_program,
+    apply_measurements,
+    measure_computation,
     plan_program,
 )
 
 
-def save_plan(program, directory, *, profiles=None):
-    if profiles is None:
-        profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+def save_plan(program, directory, *, measurements=None):
+    if measurements is None:
+        measurements = measure_computation(
+            program, warmup_seconds=0.001, measure_seconds=0.002
+        )
     plan = plan_program(
-        apply_profiles(program, profiles),
+        apply_measurements(program, measurements),
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(1e10, 1e10),
     )

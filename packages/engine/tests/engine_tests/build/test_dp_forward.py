@@ -9,16 +9,16 @@ import torch
 from torch import nn
 
 from localmotion import (
+    MeasuredProgram,
     Parallelism,
-    ProfiledProgram,
-    apply_profiles,
+    apply_measurements,
     build_forward,
-    measure_program,
+    measure_computation,
 )
 
 
 @pytest.mark.cuda
-def test_build_profile_locally_then_plan_sharded_forward_on_cpu(tmp_path, monkeypatch):
+def test_build_measure_locally_then_plan_sharded_forward_on_cpu(tmp_path, monkeypatch):
     if not torch.cuda.is_available():
         pytest.skip("requires representative GPU")
 
@@ -36,12 +36,14 @@ def test_build_profile_locally_then_plan_sharded_forward_on_cpu(tmp_path, monkey
     shards = program.bindings["weight_shards"]
     assert sorted(item["shard_bytes"] for item in shards.values()) == [4, 32]
     assert sorted(item["padded_bytes"] for item in shards.values()) == [32, 256]
-    profiles = measure_program(program, warmup_seconds=0.005, measure_seconds=0.01)
-    profiled = apply_profiles(program, profiles)
-    assert not profiled.estimated_memory
-    profiled.save(tmp_path / "profiled.lm")
+    measurements = measure_computation(
+        program, warmup_seconds=0.005, measure_seconds=0.01
+    )
+    measured = apply_measurements(program, measurements)
+    assert not measured.estimated_memory
+    measured.save(tmp_path / "measured.lm")
     assert (
-        ProfiledProgram.load(tmp_path / "profiled.lm").program.parallelism
+        MeasuredProgram.load(tmp_path / "measured.lm").program.parallelism
         == program.parallelism
     )
     code = """
@@ -52,13 +54,13 @@ class CPUOnly(importlib.abc.MetaPathFinder):
             or name.startswith('localmotion.runtime')):
             raise AssertionError('CPU planning imported ' + name)
 sys.meta_path.insert(0, CPUOnly())
-from localmotion import (ProfiledProgram, CommunicationInfo, MemoryBudgets,
+from localmotion import (MeasuredProgram, CommunicationInfo, MemoryBudgets,
                         plan_program, write_report)
 from engine_tests.offline._communication import estimated_communication
-profiled = ProfiledProgram.load(sys.argv[1])
-plan = plan_program(profiled,
-    memory_budgets=MemoryBudgets(profiled.fixed_device_bytes + (1 << 20), 1 << 20),
-    communication_info=estimated_communication(profiled.program, bandwidth=25e9,
+measured = MeasuredProgram.load(sys.argv[1])
+plan = plan_program(measured,
+    memory_budgets=MemoryBudgets(measured.fixed_device_bytes + (1 << 20), 1 << 20),
+    communication_info=estimated_communication(measured.program, bandwidth=25e9,
         topology={'node0': tuple(range(8))}, scale_up_bytes_per_second=300e9))
 assert plan.summary['logical_ranks'] == 8
 assert plan.summary['simulation_only']
@@ -78,7 +80,7 @@ print('single-GPU build/measurement and CPU-only sharded simulation passed')
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             code,
-            str(tmp_path / "profiled.lm"),
+            str(tmp_path / "measured.lm"),
             str(tmp_path / "plan.lm"),
             str(tmp_path / "report"),
         ],

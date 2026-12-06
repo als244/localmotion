@@ -20,7 +20,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
@@ -66,7 +66,7 @@ def test_fetch_deadline_follows_consumer_dependencies(rule, wait_for_reduction):
         devices=(DeviceSpec("gpu"),),
         alias_groups=(AliasGroupSpec("buffer", "gpu", 8),),
         objects=(ObjectSpec("input", "buffer", 0, 8),),
-        profiles=tuple(TaskProfile(str(n), n, 0, "abi") for n in (0, 20, 40, 100)),
+        measurements=tuple(TaskCost(str(n), n, 0, "abi") for n in (0, 20, 40, 100)),
         tasks=(
             TaskSpec("start", compute, "0"),
             TaskSpec("reduce_1", communication, "40"),

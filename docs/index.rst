@@ -3,7 +3,7 @@ LocalMotion
 
 **High-throughput large model, long-context training under strict memory budgets.**
 
-LocalMotion compiles PyTorch training steps, profiles compute, memory, and
+LocalMotion compiles PyTorch training steps, measures compute, memory, and
 communication costs, and solves for a verified execution plan that jointly
 optimizes **microbatch sizing, parallelism, recomputation, task ordering,
 and asynchronous collective communication and hierarchical data movement**.
@@ -11,10 +11,10 @@ and asynchronous collective communication and hierarchical data movement**.
 LocalMotion Pipeline
 --------------------
 
-Build, Profile, Plan and Execute work with a custom PyTorch model or one from the catalog.
+Build, Measure, Plan and Execute work with a custom PyTorch model or one from the catalog.
 
-- **Build.** Compile a training step for candidate input shapes and parallelism layouts. Save Programs for all ranks in ``build.lm``.
-- **Profile.** Measure candidates from ``build.lm`` on training GPUs. Save compute, memory and communication costs alongside finalized Programs in ``profile.lm``.
+- **Build.** Compile a training step for candidate input shapes and parallelism layouts. Save Programs for all ranks in ``builds.lm``.
+- **Measure.** Run candidates from ``builds.lm`` on the target GPUs. Save compute, memory and communication costs alongside finalized Programs in ``measurements.lm``.
 - **Plan.** Use those measurements to find a verified schedule within each worker’s GPU and spill budgets. CPU planning writes ``plans.lm`` and an optional ``plans.html`` report.
 - **Execute.** Load ``plans.lm``, initialize or restore model weights and submit training batches. Each update returns its loss. A traced update also produces a measured timeline.
 
@@ -40,7 +40,7 @@ use the :doc:`training client <python/client>`.
 
    Overview <python/phases>
    Build <reference/engine/build>
-   Profile <reference/engine/profiling>
+   Measure <reference/engine/measurement>
    Plan <reference/engine/planning>
    Execute <reference/engine/execution>
 

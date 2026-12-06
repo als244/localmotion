@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-#: The policy the representative values were generated under. A profile recorded
+#: The policy the representative values were generated under. A measurement recorded
 #: under another policy is not comparable with one recorded under this.
 REPRESENTATIVE_VALUE_POLICY = "localmotion.task-values/v7"
 
@@ -28,7 +28,7 @@ class TaskInputRole(StrEnum):
         A value the caller supplies.
     CONTROL : str
         Integer or boolean data that steers the computation, such as indices or
-        a mask; profiling needs its real value.
+        a mask; measurement needs its real value.
     STATISTIC : str
         Integer data from an earlier stage that the task uses only in
         arithmetic, never to steer the computation.

@@ -20,7 +20,7 @@ from ._values import encoded
 class Artifact:
     """A pipeline result that saves to one archive file.
 
-    `Program`, `Profiles`, `ProfiledProgram`, `PoolMemoryProfile`, `Plan`,
+    `Program`, `Measurements`, `MeasuredProgram`, `PoolMemoryMeasurement`, `Plan`,
     `SweepResult`, `CommunicationInfo` and `LocalPlans` are artifacts: `save`
     writes one and `load` reads it back. An archive is a ZIP file of data: a
     manifest, the metadata, and binary payloads such as task code, each
@@ -29,6 +29,7 @@ class Artifact:
     """
 
     artifact_kind: ClassVar[str]
+    _previous_kinds: ClassVar[tuple[str, ...]] = ()
     metadata_limit_bytes: ClassVar[int | None] = None
     payload_limit_bytes: ClassVar[int | None] = None
     shared_metadata: ClassVar[bool] = False
@@ -217,7 +218,7 @@ class Artifact:
                 manifest.get("format") != "localmotion.phase-artifact"
                 or type(version) is not int
                 or version not in (1, 2)
-                or manifest.get("kind") != cls.artifact_kind
+                or manifest.get("kind") not in (cls.artifact_kind, *cls._previous_kinds)
                 or manifest.get("payload") != metadata_name
                 or metadata_name
                 != ("artifact.bin" if version == 2 else "artifact.json")

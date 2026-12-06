@@ -37,7 +37,7 @@ def orchestrate(
     steps: int,
     checkpoint_step: int,
     require_pressure: bool,
-    profiling_metadata_argument: str | None,
+    measurement_metadata_argument: str | None,
     reference_directory: Path,
     regenerate_reference: bool,
     detailed_artifacts: bool,
@@ -84,8 +84,8 @@ def orchestrate(
         options.extend(("--data-geometry", data_geometry_argument))
     if data_ordering is not None:
         options.extend(("--data-ordering", data_ordering))
-    if profiling_metadata_argument is not None:
-        options.extend(("--profiling-metadata", profiling_metadata_argument))
+    if measurement_metadata_argument is not None:
+        options.extend(("--measurement-metadata", measurement_metadata_argument))
     if case_factory is not None:
         options.extend(("--case-factory", case_factory))
     for value in case_option_arguments:

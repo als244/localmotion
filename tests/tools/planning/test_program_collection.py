@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.tools.planning._fixtures import _fixture
-from tools.planning.corpus.artifacts import save_profiled_program
+from tools.planning.corpus.artifacts import save_measured_program
 from tools.planning.corpus.config import load_collection_config
 from tools.planning.corpus.controller import (
     ControllerOptions,
@@ -30,8 +30,8 @@ from tools.planning.corpus.resume import completed_artifact
 from tools.planning.corpus.settings import (
     CollectionConfig,
     GeometryAxes,
+    MeasurementSpec,
     ModelSpec,
-    ProfilingSpec,
 )
 
 _REPOSITORY = Path(__file__).resolve().parents[3]
@@ -54,7 +54,7 @@ def _config() -> CollectionConfig:
         max_attempts=2,
         geometry=GeometryAxes((1024,), (1024,), (1, 2)),
         models=(ModelSpec("mlops-llama", "llama3-8b", "mlops"),),
-        profiling=ProfilingSpec(),
+        measurement=MeasurementSpec(),
     )
 
 
@@ -92,7 +92,7 @@ def test_completed_artifact_is_validated_before_resume(tmp_path: Path) -> None:
     request = expand_program_requests(config)[0]
     paths = CollectionPaths.initialize(tmp_path, config)
     program = _fixture()
-    saved = save_profiled_program(
+    saved = save_measured_program(
         tmp_path,
         identity=ProgramCaseIdentity("llama3", "mlops", 1024, 1024, 1),
         program=program,
@@ -129,7 +129,7 @@ def test_completed_artifact_survives_dataset_relocation(tmp_path: Path) -> None:
     request = expand_program_requests(config)[0]
     original = tmp_path / "original"
     paths = CollectionPaths.initialize(original, config)
-    saved = save_profiled_program(
+    saved = save_measured_program(
         original,
         identity=ProgramCaseIdentity("llama3", "mlops", 1024, 1024, 1),
         program=_fixture(),

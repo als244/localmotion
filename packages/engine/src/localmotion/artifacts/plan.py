@@ -11,9 +11,10 @@ from localmotion.ir import LocalMotionProgram, MemorySchedule, TaskAlternativeCh
 from localmotion.serialization.sharing import shared_writer
 from localmotion.simulator import SimulationResult, TransferDirection
 
+from ._values import renamed_field
 from .archive import Artifact
-from .pool_memory import PoolMemoryProfile
-from .profiled_program import ProfiledProgram
+from .measured_program import MeasuredProgram
+from .pool_memory import PoolMemoryMeasurement
 from .program import Program
 
 if TYPE_CHECKING:
@@ -37,8 +38,8 @@ class Plan(Artifact):
 
     Attributes
     ----------
-    profiled_program : ProfiledProgram
-        The planned Program and its profiles.
+    measured_program : MeasuredProgram
+        The planned Program and its measurements.
     memory_budgets : MemoryBudgets
         The budgets it was planned within.
     communication_info : CommunicationInfo
@@ -56,7 +57,7 @@ class Plan(Artifact):
     memory_layout : FixedPhysicalLayout or None
         Each allocation's place in the execution pool, certified against the
         schedule; None when the memory evidence does not allow one.
-    pool_memory : PoolMemoryProfile or None
+    pool_memory : PoolMemoryMeasurement or None
         The spill pool memory measurement it was planned with.
     reserved_spill_bytes : int
         Spill held for persistent state the other operations of its run keep
@@ -64,7 +65,7 @@ class Plan(Artifact):
     """
 
     artifact_kind: ClassVar[str] = "plan"
-    profiled_program: ProfiledProgram
+    measured_program: MeasuredProgram
     memory_budgets: MemoryBudgets
     communication_info: CommunicationInfo
     schedule: MemorySchedule
@@ -75,7 +76,7 @@ class Plan(Artifact):
     memory_layout: FixedPhysicalLayout | None = None
     _admission_facts: AdmissionFacts | None = None
     _accumulation_plan: Plan | None = None
-    pool_memory: PoolMemoryProfile | None = None
+    pool_memory: PoolMemoryMeasurement | None = None
     reserved_spill_bytes: int = 0
 
     def __post_init__(self) -> None:
@@ -106,7 +107,7 @@ class Plan(Artifact):
                 or layout.facts_digest != facts.digest
             ):
                 raise ValueError("physical layout belongs to different plan inputs")
-            if self.profiled_program.estimated_memory:
+            if self.measured_program.estimated_memory:
                 raise ValueError("estimated memory cannot carry a physical layout")
             if (
                 layout.required_bytes + self.fixed_device_bytes
@@ -132,7 +133,7 @@ class Plan(Artifact):
     @property
     def program(self) -> Program:
         """The planned `Program`."""
-        return self.profiled_program.program
+        return self.measured_program.program
 
     @cached_property
     def _communication_memory(self) -> tuple[int, tuple[str, ...]]:
@@ -148,13 +149,13 @@ class Plan(Artifact):
         )
         reasons = list(overhead_reasons)
         for key, requests in task_collectives(self.program).items():
-            profile = self.profiled_program.task_profiles[key]
+            measurement = self.measured_program.task_measurements[key]
             _, task_reasons = collective_memory(
                 requests,
                 self.communication_info,
                 self.program.setup,
-                fallback_bytes=profile.workspace_bytes,
-                fallback_kind=profile.metadata.get("memory_kind", "estimated"),
+                fallback_bytes=measurement.workspace_bytes,
+                fallback_kind=measurement.metadata.get("memory_kind", "estimated"),
             )
             reasons.extend(task_reasons)
             if self.program.executables:
@@ -168,11 +169,11 @@ class Plan(Artifact):
     def fixed_device_bytes(self) -> int:
         """Device memory the worker needs outside the execution pool, in bytes.
 
-        The profiled overhead, communicators and collective workspaces, and
+        The measured overhead, communicators and collective workspaces, and
         the spill pool's measured process reservation.
         """
         return (
-            self.profiled_program.fixed_device_bytes
+            self.measured_program.fixed_device_bytes
             + self._communication_memory[0]
             + (
                 0
@@ -201,7 +202,7 @@ class Plan(Artifact):
         an absent memory layout, in this Plan or its accumulating schedule.
         """
         reasons = tuple(
-            f"estimated memory: {key}" for key in self.profiled_program.estimated_memory
+            f"estimated memory: {key}" for key in self.measured_program.estimated_memory
         )
         # Workspace totals support logical simulation. Do not fabricate allocator
         # lifetimes, physical placement or executable task payloads from totals.
@@ -296,7 +297,7 @@ class Plan(Artifact):
         )
 
         return {
-            "profiled_program": self.profiled_program.to_dict(),
+            "measured_program": self.measured_program.to_dict(),
             "pool_memory": None
             if self.pool_memory is None
             else self.pool_memory.to_dict(),
@@ -348,6 +349,7 @@ class Plan(Artifact):
         ValueError
             If a payload is missing, or the Plan is invalid.
         """
+        value = renamed_field(value, "profiled_program", "measured_program")
         from localmotion.artifacts.budgets import MemoryBudgets
         from localmotion.communication import CommunicationInfo
         from localmotion.planning.memory_search.admission import AdmissionFacts
@@ -358,7 +360,7 @@ class Plan(Artifact):
         )
 
         return cls(
-            ProfiledProgram.from_dict(value["profiled_program"], payloads=payloads),
+            MeasuredProgram.from_dict(value["measured_program"], payloads=payloads),
             MemoryBudgets(**value["memory_budgets"]),
             CommunicationInfo.from_dict(value["communication_info"]),
             MemorySchedule.from_dict(value["schedule"]),
@@ -388,6 +390,6 @@ class Plan(Artifact):
             ),
             None
             if value.get("pool_memory") is None
-            else PoolMemoryProfile.from_dict(value["pool_memory"]),
+            else PoolMemoryMeasurement.from_dict(value["pool_memory"]),
             value["reserved_spill_bytes"],
         )

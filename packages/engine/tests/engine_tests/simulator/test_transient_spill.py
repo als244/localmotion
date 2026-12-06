@@ -14,7 +14,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.simulator import SimulationConfig, simulate
@@ -35,7 +35,7 @@ def run(aliases, initial, actions, final, *, reads=()):
             for name, size, options in aliases
         ),
         tuple(ObjectSpec(name, name, 0, size) for name, size, _ in aliases),
-        (TaskProfile("empty", 0, 0, "v1"), TaskProfile("use", 10, 0, "v1")),
+        (TaskCost("empty", 0, 0, "v1"), TaskCost("use", 10, 0, "v1")),
         (
             TaskSpec("entry", ResourceSpec("gpu", ResourceKind.CONTROL), "empty"),
             TaskSpec(

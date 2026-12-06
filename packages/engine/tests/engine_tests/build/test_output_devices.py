@@ -15,6 +15,7 @@ from localmotion.ir import (
     ResourceSpec,
     TaskSpec,
 )
+from localmotion.schema import TASK_FORM_KEY
 
 
 def fixture():
@@ -26,12 +27,12 @@ def fixture():
     def form(name):
         return {
             "forward": {
-                "profile_key": "produce",
+                TASK_FORM_KEY: "produce",
                 "inputs": [],
                 "outputs": [slot(name)],
             },
             "backward": {
-                "profile_key": name + "_consume",
+                TASK_FORM_KEY: name + "_consume",
                 "inputs": [slot(name)],
                 "contributions": [],
             },
@@ -98,7 +99,7 @@ def test_unselected_form_cannot_conflict_with_selected_output_device():
     bindings = plain(original.bindings)
     alternate = bindings["training_templates"][0][0][1]["forward"]
     alternate.update(
-        profile_key="alternate", outputs=[{"leaf_index": 0, "object_id": "fresh"}]
+        measurement_key="alternate", outputs=[{"leaf_index": 0, "object_id": "fresh"}]
     )
     bindings["compiler_memory"]["alternate"] = {"off_device_output_leaves": []}
     with pytest.raises(CompilationError, match="conflicting output devices"):
@@ -118,7 +119,7 @@ def test_gradient_copy_devices_use_the_complete_entrypoint_slots(device):
     bindings["gradient_templates"] = [
         {
             "source": "fresh",
-            "padding": {"profile_key": "copy", "output": "add"},
+            "padding": {TASK_FORM_KEY: "copy", "output": "add"},
         }
     ]
     bindings["compiler_memory"]["copy"] = {"off_device_output_leaves": []}
@@ -164,7 +165,7 @@ def test_replicated_dp_step_finalizes_gradient_copy_kernels():
     import torch
     from torch import nn
 
-    from localmotion import Parallelism, build_step, measure_program
+    from localmotion import Parallelism, build_step, measure_computation
 
     if not torch.cuda.is_available():
         pytest.skip("requires one representative GPU")
@@ -187,9 +188,11 @@ def test_replicated_dp_step_finalizes_gradient_copy_kernels():
     )
     copies = [row["padding"] for row in program.bindings["gradient_templates"]]
     assert copies and all(copy is not None for copy in copies)
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
     for copy in copies:
-        assert copy["profile_key"] in profiles.tasks
-        assert not program.bindings["compiler_memory"][copy["profile_key"]][
+        assert copy[TASK_FORM_KEY] in measurements.tasks
+        assert not program.bindings["compiler_memory"][copy[TASK_FORM_KEY]][
             "off_device_output_leaves"
         ]

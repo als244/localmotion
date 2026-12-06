@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine_tests.offline._example import communication, options, profiled
+from engine_tests.offline._example import communication, options
+from engine_tests.offline._example import measured as example_program
 from localmotion import MemoryBudgets, Parallelism, plan_program
 from localmotion.communication.info import CommunicationInfo
 from localmotion.reporting import occupancy
@@ -49,7 +50,7 @@ def evidence(plan):
 
 def test_runtime_html_uses_measured_clocks_and_preserves_saved_plan_identity():
     plan = plan_program(
-        profiled(),
+        example_program(),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(),
         search_options=options(),
@@ -88,7 +89,7 @@ def test_runtime_html_uses_measured_clocks_and_preserves_saved_plan_identity():
         runtime_html(plan, evidence(plan), invocation=invocation, max_bytes=100)
 
 
-def test_bandwidth_uses_profiled_payloads_and_distinguishes_link_scopes():
+def test_bandwidth_uses_measured_payloads_and_distinguishes_link_scopes():
     topology = {"a": (0, 1), "b": (2, 3)}
 
     def sample(ranks, size, duration):
@@ -121,7 +122,7 @@ def test_bandwidth_uses_profiled_payloads_and_distinguishes_link_scopes():
         ),
     )
     details = bandwidth_details(info, 0)
-    assert details["copy_source"] == "profiled"
+    assert details["copy_source"] == "measured"
     assert details["copies"] == {
         "fetch": {"solo": 10e9, "bidirectional": None},
         "evict": {"solo": 12e9, "bidirectional": 9e9},
@@ -159,7 +160,7 @@ def test_bandwidth_uses_profiled_payloads_and_distinguishes_link_scopes():
 
 def test_each_view_states_its_own_tokens_over_its_own_time():
     plan = plan_program(
-        profiled(),
+        example_program(),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(),
         search_options=options(),
@@ -188,7 +189,7 @@ def test_each_view_states_its_own_tokens_over_its_own_time():
 
 def test_every_view_carries_its_plans_alternatives_and_the_trace_its_times():
     plan = plan_program(
-        profiled(),
+        example_program(),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(),
         search_options=options(),
@@ -240,7 +241,7 @@ def test_shared_plan_views_preserve_rank_measurements_and_token_counts(monkeypat
         "setup": {"device": "gpu"},
         "topology": topology,
     }
-    measured = profiled()
+    measured = example_program()
     program = replace(
         measured.program,
         parallelism=Parallelism(num_replicas=3),

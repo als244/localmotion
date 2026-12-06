@@ -17,7 +17,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.simulator import (
@@ -68,29 +68,29 @@ def _program() -> LocalMotionProgram:
                 ObjectRole.GRADIENT,
             ),
         ),
-        profiles=(
-            TaskProfile("trigger_profile", 10, 0, "trigger_abi"),
-            TaskProfile("head_profile", 10, 20, "head_abi"),
-            TaskProfile("optimizer_profile", 10, 0, "optimizer_abi"),
+        measurements=(
+            TaskCost("trigger_measurement", 10, 0, "trigger_abi"),
+            TaskCost("head_measurement", 10, 20, "head_abi"),
+            TaskCost("optimizer_measurement", 10, 0, "optimizer_abi"),
         ),
         tasks=(
             TaskSpec(
                 "earlier_transfer_trigger",
                 compute,
-                "trigger_profile",
+                "trigger_measurement",
                 inputs=("resident_parameter",),
             ),
             TaskSpec(
                 "future_optimizer_fetch_trigger",
                 compute,
-                "trigger_profile",
+                "trigger_measurement",
                 dependencies=("earlier_transfer_trigger",),
                 inputs=("resident_parameter",),
             ),
             TaskSpec(
                 "current_head_computation",
                 compute,
-                "head_profile",
+                "head_measurement",
                 dependencies=("future_optimizer_fetch_trigger",),
                 inputs=("resident_parameter",),
                 outputs=("gradient_output",),
@@ -98,7 +98,7 @@ def _program() -> LocalMotionProgram:
             TaskSpec(
                 "future_optimizer_update",
                 compute,
-                "optimizer_profile",
+                "optimizer_measurement",
                 dependencies=("current_head_computation",),
                 inputs=("future_state",),
             ),

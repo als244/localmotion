@@ -43,7 +43,7 @@ All three policies still run the attention backward kernel. Weights, stage
 inputs and temporary kernel workspace are accounted for separately.
 
 Run `python examples/advanced/qwen_build_policies.py retention` on a GPU to build all
-three candidates into `retention/build.lm`. The helper selects the registered
+three candidates into `retention/builds.lm`. The helper selects the registered
 `localmotion/text_retention@1` policy.
 [Runnable Qwen example](../../../../examples/advanced/qwen_build_policies.py)
 
@@ -59,10 +59,10 @@ such as top-k routing are retained by default. Both forms preserve random
 values needed by backward. For example, a recomputed dropout stage uses the
 same mask for its forward and backward passes.
 
-Profile measures both forms on hardware. Plan selects a form for each
+Measure times both forms on hardware. Plan selects a form for each
 eligible stage and microbatch, then schedules when retained values reside
 on the GPU or move to spill memory. To compare recompute fractions and tail
-saves for already profiled forms, reuse `profile.lm` with `plan_training`.
+saves for already measured forms, reuse `measurements.lm` with `plan_training`.
 [Advanced Plan](../planning.md#memory-and-scheduling)
 
 ## Implement `cost-attention` for Qwen

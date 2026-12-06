@@ -44,7 +44,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search.admission.layout.model import (
@@ -53,7 +53,12 @@ from localmotion.planning.memory_search.admission.layout.model import (
 )
 from localmotion.planning.serialization.simulation_result import simulation_result_value
 from localmotion.planning.training.order import traversal
-from localmotion.schema import ARTIFACT_VERSION, artifact_schema
+from localmotion.schema import (
+    ARTIFACT_VERSION,
+    TASK_COST_ID,
+    TASK_COSTS,
+    artifact_schema,
+)
 from localmotion.simulator import SimulationConfig, simulate
 from localmotion.step.ordering import StepDataOrdering
 
@@ -220,21 +225,21 @@ def _program() -> dict:
                 "persistence": "step",
             },
         ],
-        "profiles": [
+        TASK_COSTS: [
             {
-                "profile_id": "p_one",
+                TASK_COST_ID: "p_one",
                 "runtime_ns": 1_000_000_000,
                 "workspace_bytes": 0,
                 "compatibility_digest": "abi",
             },
             {
-                "profile_id": "p_save",
+                TASK_COST_ID: "p_save",
                 "runtime_ns": 2_000_000_000,
                 "workspace_bytes": 40 * MIB,
                 "compatibility_digest": "abi",
             },
             {
-                "profile_id": "p_recompute",
+                TASK_COST_ID: "p_recompute",
                 "runtime_ns": 2_500_000_000,
                 "workspace_bytes": 0,
                 "compatibility_digest": "abi",
@@ -250,7 +255,7 @@ def _program() -> dict:
                 "inputs": ["x", "w"],
                 "outputs": ["a"],
                 "mutations": [],
-                "profile_id": "p_one",
+                TASK_COST_ID: "p_one",
             },
             {
                 "task_id": "t2",
@@ -261,7 +266,7 @@ def _program() -> dict:
                 "inputs": ["a_view", "w"],
                 "outputs": ["b"],
                 "mutations": [],
-                "profile_id": "p_one",
+                TASK_COST_ID: "p_one",
             },
             {
                 "task_id": "t3",
@@ -272,7 +277,7 @@ def _program() -> dict:
                 "inputs": ["a", "b", "w"],
                 "outputs": ["g", "gb"],
                 "mutations": [],
-                "profile_id": "p_save",
+                TASK_COST_ID: "p_save",
             },
             {
                 "task_id": "t3r",
@@ -283,7 +288,7 @@ def _program() -> dict:
                 "inputs": ["a", "w"],
                 "outputs": ["b_again", "g"],
                 "mutations": [],
-                "profile_id": "p_recompute",
+                TASK_COST_ID: "p_recompute",
             },
             {
                 "task_id": "t4",
@@ -294,7 +299,7 @@ def _program() -> dict:
                 "inputs": ["g", "gb", "w"],
                 "outputs": [],
                 "mutations": [{"object_id": "w", "version_delta": 1}],
-                "profile_id": "p_one",
+                TASK_COST_ID: "p_one",
             },
         ],
         "task_alternative_groups": [
@@ -715,7 +720,7 @@ def test_the_spill_peak_is_the_simulators_when_an_evict_waits_for_its_lane() -> 
             ObjectSpec("b_obj", "b", 0, 1000, ObjectRole.ACTIVATION),
             ObjectSpec("c_obj", "c", 0, 500, ObjectRole.INPUT),
         ),
-        profiles=(TaskProfile("p", 10, 0, "abi"),),
+        measurements=(TaskCost("p", 10, 0, "abi"),),
         tasks=(
             TaskSpec("t1", compute, "p", outputs=("a_obj", "b_obj"), phase="forward"),
             TaskSpec(
@@ -893,9 +898,9 @@ def test_a_traced_step_places_each_lease_at_its_events_device_times() -> None:
 
 def test_the_unconstrained_step_is_the_floor_with_everything_resident() -> None:
     """Every alternative at its cheapest (save), the tasks back to back at
-    their profiles, the weight resident throughout, the input until t1 is
+    their measurements, the weight resident throughout, the input until t1 is
     done, a and b until t3 is done, the gradients until the optimizer is,
-    t3's profiled workspace while it runs; nothing spilled, nothing moved."""
+    t3's measured workspace while it runs; nothing spilled, nothing moved."""
 
     assert cheapest_selections(_program()) == [
         {"group_id": "stage_3", "option_id": "save"}
@@ -1153,7 +1158,7 @@ def test_blended_rates_follow_plan_overlap_on_both_clocks():
 
 
 @pytest.mark.parametrize(
-    "missing", ["save_option", "save_profile", "recompute_profile"]
+    "missing", ["save_option", "save_measurement", "recompute_measurement"]
 )
 def test_missing_pair_baseline_is_unknown_instead_of_full_pair_overhead(missing):
     from localmotion.diagnostics.occupancy import page_data
@@ -1164,9 +1169,9 @@ def test_missing_pair_baseline_is_unknown_instead_of_full_pair_overhead(missing)
         group["options"] = [o for o in group["options"] if o["option_id"] != "save"]
         program["tasks"] = [t for t in program["tasks"] if t["task_id"] != "t3"]
     else:
-        removed = "p_save" if missing == "save_profile" else "p_recompute"
-        program["profiles"] = [
-            p for p in program["profiles"] if p["profile_id"] != removed
+        removed = "p_save" if missing == "save_measurement" else "p_recompute"
+        program[TASK_COSTS] = [
+            p for p in program[TASK_COSTS] if p[TASK_COST_ID] != removed
         ]
     result = attribute(_selection("recompute"), program)
     assert result.facts.recompute_overhead_ns is None

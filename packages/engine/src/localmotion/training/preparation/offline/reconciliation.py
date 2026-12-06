@@ -5,21 +5,21 @@ from pathlib import Path
 from typing import Any
 
 from localmotion.artifacts._values import plain
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.communication.info import CommunicationInfo
-from localmotion.profiling.apply import apply_profiles
+from localmotion.measurement.apply import apply_measurements
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.cost_evidence import (
     communication_edits,
-    profile_edits,
+    measurement_edits,
 )
 from localmotion.training.preparation.capture.templates import TemplateInventory
 from localmotion.training.preparation.offline.plans import LocalPlans
 from localmotion.training.preparation.planning.identity import (
     candidate_identity,
     plan_identity,
-    validate_profile,
+    validate_measurement,
 )
 from localmotion.training.preparation.planning.records import (
     PlannedCandidate,
@@ -47,7 +47,7 @@ def reconcile_local_plans(
     No client executable bytes are loaded. Original captures supply all executable
     payloads. The returned bundle still requires service admission, including CPU
     re-derivation of every distinct proposed Program and schedule, before use.
-    This never invokes build/profile, per-Plan search, or a workload factory.
+    This never invokes build/measure, per-Plan search, or a workload factory.
     """
     if submitted.config != inventory.layouts.setup.config:
         raise ValueError("local Plans differ from the resolved configuration")
@@ -64,18 +64,20 @@ def reconcile_local_plans(
         key: PlanningRequest.from_dict(exported["requests"][key]) for key in needed
     }
     templates = {request.use.template for request in requests.values()}
-    if not templates <= submitted.profiles.keys() <= inventory.templates.keys():
-        raise ValueError("local Plans must contain their exported source profiles")
+    if not templates <= submitted.measurements.keys() <= inventory.templates.keys():
+        raise ValueError("local Plans must contain their exported source measurements")
     sources, communication, edits = {}, {}, {}
     payloads: dict[str, bytes] = {}
-    for key in submitted.profiles:
-        original = ProfiledProgram.load(root / "calibrated" / f"{key}.lm")
-        validate_profile(inventory, key, original)
+    for key in submitted.measurements:
+        original = MeasuredProgram.load(root / "calibrated" / f"{key}.lm")
+        validate_measurement(inventory, key, original)
         edits[key] = {
-            "tasks": profile_edits(original.profiles, submitted.profiles[key]),
+            "tasks": measurement_edits(
+                original.measurements, submitted.measurements[key]
+            ),
             "communication": {},
         }
-        sources[key] = apply_profiles(original.program, submitted.profiles[key])
+        sources[key] = apply_measurements(original.program, submitted.measurements[key])
         communication[key] = CommunicationInfo.load(
             root / "communication" / f"{key}.lm"
         )
@@ -101,8 +103,8 @@ def reconcile_local_plans(
             communication[key], plan.communication_info
         )
         plans.setdefault(request.rank, {})[name] = plan
-    if submitted.profiles.keys() != templates | plan_sources(plans):
-        raise ValueError("local Plans must contain exactly their source profiles")
+    if submitted.measurements.keys() != templates | plan_sources(plans):
+        raise ValueError("local Plans must contain exactly their source measurements")
     rows = []
     for family in inventory.families.values():
         for candidate in family:

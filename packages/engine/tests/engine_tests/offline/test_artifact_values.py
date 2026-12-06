@@ -8,7 +8,7 @@ import pytest
 
 from localmotion.artifacts._values import digest, encoded, freeze, plain
 
-from ._example import profiled
+from ._example import measured
 
 
 def test_canonical_bytes_match_for_owned_and_frozen_metadata():
@@ -34,7 +34,7 @@ def test_invalid_metadata_is_not_admitted_by_scalar_fast_paths(value):
 
 def test_program_hashes_preserve_canonical_json_and_own_their_metadata():
     original = {"nested": {"values": [False, 0, -0.0, 1.0, "é", None]}}
-    source = profiled()
+    source = measured()
     source = replace(
         source,
         program=replace(
@@ -45,9 +45,9 @@ def test_program_hashes_preserve_canonical_json_and_own_their_metadata():
         ),
         setup=original,
         metadata=original,
-        task_profiles={
+        task_measurements={
             key: replace(record, metadata=original)
-            for key, record in source.task_profiles.items()
+            for key, record in source.task_measurements.items()
         },
     )
     expected = [digest(artifact.to_dict()) for artifact in (source.program, source)]
@@ -55,7 +55,7 @@ def test_program_hashes_preserve_canonical_json_and_own_their_metadata():
     for artifact, identity in zip((source.program, source), expected, strict=True):
         assert artifact.digest == identity
         editable = artifact.to_dict()
-        metadata = editable.get("profiles", editable)
+        metadata = editable.get("measurements", editable)
         metadata["setup"]["nested"]["values"].append("public-copy mutation")
         assert artifact.digest == digest(artifact.to_dict()) == identity
     changed = replace(source, metadata={"nested": {"values": [True]}})

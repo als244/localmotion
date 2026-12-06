@@ -20,7 +20,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.simulator import SimulationConfig, simulate
@@ -36,10 +36,10 @@ def replay(copies, *, rates=(2 * G, G, 2 * G, G), latencies=(0, 0)):
     device_ids = sorted({device for _, _, _, device in copies})
     arrivals = sorted({ready for _, _, ready, _ in copies})
     tasks = []
-    profiles = []
+    measurements = []
     previous = 0
     for i, ready in enumerate(arrivals):
-        profiles.append(TaskProfile(f"p{i}", ready - previous, 0, f"abi{i}"))
+        measurements.append(TaskCost(f"p{i}", ready - previous, 0, f"abi{i}"))
         tasks.append(
             TaskSpec(
                 f"t{i}",
@@ -61,7 +61,7 @@ def replay(copies, *, rates=(2 * G, G, 2 * G, G), latencies=(0, 0)):
             for i, a in enumerate(aliases)
         ),
         tasks=tuple(tasks),
-        profiles=tuple(profiles),
+        measurements=tuple(measurements),
     )
     schedule = MemorySchedule(
         initial_residency=tuple(

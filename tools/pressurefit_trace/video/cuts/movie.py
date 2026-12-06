@@ -125,7 +125,7 @@ def render_movie(
                 key: task[key]
                 for key in (
                     "task_id",
-                    "profiled_duration_ns",
+                    "measured_duration_ns",
                     "save_backward_task_id",
                     "save_backward_duration_ns",
                     "recompute_extra_ns",

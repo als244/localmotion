@@ -311,7 +311,7 @@ class DaemonAssignments:
             raise ValueError("phase command requires an active claim")
         payload = command.payload
         phase_name = payload.get("phase")
-        if phase_name not in ("build", "profile", "communicate"):
+        if phase_name not in ("build", "measure", "communicate"):
             raise ValueError("unsupported remote preparation phase")
         job_id = payload.get("job_id")
         if not isinstance(job_id, str):

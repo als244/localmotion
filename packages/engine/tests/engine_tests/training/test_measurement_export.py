@@ -25,7 +25,7 @@ def measured(tmp_path, monkeypatch):
     root.mkdir()
     config = prepared.layouts.setup.config
     job.PreparationJob((), config).save(root / job.JOB_NAME)
-    for stage in ("programs", "profiled", "calibrated", "communication"):
+    for stage in ("programs", "measured", "calibrated", "communication"):
         (root / stage).mkdir()
         for key in prepared.templates:
             # Producer contents are opaque to this streaming export layer.

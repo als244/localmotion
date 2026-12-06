@@ -7,10 +7,10 @@ from dataclasses import replace
 
 import pytest
 
-from tests.tools.planning._profiled import measured
+from tests.tools.planning._measured import measured
 from tools.planning.corpus.artifacts import (
     load_program,
-    save_profiled_program,
+    save_measured_program,
 )
 from tools.planning.corpus.corpus import ProgramCaseIdentity
 from tools.planning.evaluation.source import discover_program_cases
@@ -20,17 +20,17 @@ def test_archive_is_atomic_immutable_and_relocatable(tmp_path):
     program = measured()
     identity = ProgramCaseIdentity("tiny", "pytorch", 64, 32, 2)
     metadata = {"seed": 17}
-    first = save_profiled_program(
+    first = save_measured_program(
         tmp_path, identity=identity, program=program, metadata=metadata
     )
     assert (
-        save_profiled_program(
+        save_measured_program(
             tmp_path, identity=identity, program=program, metadata=metadata
         )
         == first
     )
     with pytest.raises(FileExistsError, match="different evidence"):
-        save_profiled_program(
+        save_measured_program(
             tmp_path, identity=identity, program=program, metadata={"seed": 18}
         )
     assert not list(first.directory.parent.glob(".collect-*"))
@@ -39,7 +39,7 @@ def test_archive_is_atomic_immutable_and_relocatable(tmp_path):
     first.directory.rename(moved)
     saved, restored = load_program(moved)
     assert restored.digest == program.digest
-    assert saved.program_path.name == "profiled_program.lm"
+    assert saved.program_path.name == "measured_program.lm"
     with saved.program_path.open("ab") as stream:
         stream.write(b"corrupt")
     with pytest.raises(ValueError, match="artifact digest"):
@@ -47,7 +47,7 @@ def test_archive_is_atomic_immutable_and_relocatable(tmp_path):
 
 
 def test_saved_corpus_plans_without_build_torch_or_runtime(tmp_path):
-    saved = save_profiled_program(
+    saved = save_measured_program(
         tmp_path / "corpus",
         identity=ProgramCaseIdentity("tiny", "pytorch", 64, 32, 2),
         program=measured(),

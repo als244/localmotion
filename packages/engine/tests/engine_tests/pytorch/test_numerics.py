@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from localmotion import ProfilingOptions
+from localmotion import MeasurementOptions
 from localmotion.pytorch import numerics
 from localmotion.pytorch.executable import restore_executable
 
@@ -76,7 +76,7 @@ def test_mismatch_precedes_executable_loading(changed_settings):
         restore_executable(b"not executable", numerical_contracts=(changed_settings,))
 
 
-@pytest.mark.parametrize("phase", ["finalize", "profile", "cached_profile", "run"])
+@pytest.mark.parametrize("phase", ["finalize", "measure", "cached_measurement", "run"])
 def test_phase_rejects_configuration_changes_before_task_use(
     monkeypatch, changed_settings, phase
 ):
@@ -90,12 +90,16 @@ def test_phase_rejects_configuration_changes_before_task_use(
             lambda *args: nullcontext(SimpleNamespace(groups=None)),
         )
         invoke = partial(finalize.finalize_tasks, program, torch.device("cpu"))
-    elif phase in ("profile", "cached_profile"):
-        from localmotion.profiling.session import MeasurementSession
+    elif phase in ("measure", "cached_measurement"):
+        from localmotion.measurement.session import MeasurementSession
 
-        if phase == "profile":
+        if phase == "measure":
             invoke = partial(
-                MeasurementSession, program, torch.device("cpu"), {}, ProfilingOptions()
+                MeasurementSession,
+                program,
+                torch.device("cpu"),
+                {},
+                MeasurementOptions(),
             )
         else:
             session = MeasurementSession.__new__(MeasurementSession)

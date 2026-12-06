@@ -19,9 +19,9 @@ def _task_allocation_steps(
     *,
     persistent_aliases: set[str],
 ) -> tuple[TaskAllocationStep, ...]:
-    """Project one physical profile without making it a runtime contract.
+    """Project one physical measurement without making it a runtime contract.
 
-    The profiled order is used only by offline dynamic-pool admission.  Output
+    The measured order is used only by offline dynamic-pool admission.  Output
     leaves that do not become program objects are released at task completion;
     persistent output allocations remain live for ownership publication.
     """

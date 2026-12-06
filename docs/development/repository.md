@@ -16,7 +16,7 @@ localmotion/
 │   └── pyproject.toml    engine metadata and dependencies
 ├── packages/workloads/    optional models, objectives and registered setup hooks
 ├── examples/              runnable training workflows
-│   ├── pretrain/          separate build, profile, plan and execute scripts
+│   ├── pretrain/          separate build, measure, plan and execute scripts
 │   ├── demos/             short clients with explicit training settings
 │   ├── advanced/          build policies, offline planning and checkpoint resume
 │   ├── data/              shared token and conversation readers
@@ -86,7 +86,7 @@ Training-system comparisons live in the separate `localmotion_baselines` project
 
 ```text
 packages/engine/src/localmotion/
-├── artifacts/             portable Program, Profiles, ProfiledProgram and Plan archives
+├── artifacts/             portable Program, Measurements, MeasuredProgram and Plan archives
 ├── build/                 capture, compile and lower finalized task definitions
 │   ├── compilation/       package task code and physical storage contracts
 │   │   └── inductor/      version-specific lowering, aliases and allocation geometry
@@ -108,7 +108,7 @@ packages/engine/src/localmotion/
 ├── checkpoint/            streamed checkpoint format over Executor tensor access
 ├── parallelism/           logical groups, parameter storage and input placement
 ├── resources/             portable provider descriptions, setup and cleanup
-├── planning/              CPU-only profile binding, scheduling and physical layout
+├── planning/              CPU-only measurement binding, scheduling and physical layout
 │   ├── admission/         resolve saved memory evidence without a live pool
 │   ├── training/          bind example/update orderings and gradient completion
 │   ├── memory_search/     search schedules and device/spill residency
@@ -141,13 +141,13 @@ packages/engine/src/localmotion/
 │   ├── collection/        task/transfer joins, runtime evidence and timing summaries
 │   ├── transfer_phases/   event matching, lane regions and payload throughput
 │   └── occupancy/         pool attribution, clocks and timeline rendering
-├── profiling/             ordinary-allocator timing and memory measurement
+├── measurement/           ordinary-allocator timing and memory measurement
 │   └── observation/       allocator observations and lifetime decoding
 ├── task/                  one task's shape and provenance, framework-free
 │   ├── storage.py         the storage contract: roots, output views, mutations
 │   ├── allocations/      allocator events and the stable task contract
-│   ├── profiles.py        task timing, memory and allocation evidence
-│   ├── inputs.py          what a task argument is, and the value profiled for it
+│   ├── measurements.py    task timing, memory and allocation evidence
+│   ├── inputs.py          what a task argument is, and the value measured for it
 │   ├── slots.py           where a task's objects sit in its contract
 │   ├── layout.py          the compiled task's layout, and what a transition costs
 │   └── manifest.py        what a compiled task promises, and the digest of the
@@ -183,7 +183,7 @@ packages/engine/src/localmotion/
 │   └── preparation/       resolve setup and compose the existing phase APIs
 │       ├── configuration/ schemas, limits, policies and layout candidates
 │       ├── capture/       build bindings, templates and allocation checks
-│       ├── phases/        build/profile/communication/plan process jobs
+│       ├── phases/        build/measure/communication/plan process jobs
 │       ├── planning/      concurrent searches and compatible Plan families
 │       ├── artifacts/     saved bundles, measurements and validation
 │       └── offline/       local sweeps and submitted schedule reconciliation
@@ -248,8 +248,8 @@ one that covers what it touches.
 ## Tests
 
 The test tree mirrors the boundary under test, all the way down: a test for
-`packages/engine/src/localmotion/profiling/` lives in
-`packages/engine/tests/engine_tests/profiling/`.
+`packages/engine/src/localmotion/measurement/` lives in
+`packages/engine/tests/engine_tests/measurement/`.
 
 ```text
 tests/

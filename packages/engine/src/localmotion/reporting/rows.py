@@ -3,14 +3,14 @@
 from typing import Any
 
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.task_names import describe, profile_names, task_parts
+from localmotion.artifacts.task_names import describe, task_form_names, task_parts
 from localmotion.communication.task_costs import task_collective_cost, task_collectives
 
 
 def task_rows(plan: Plan) -> list[dict[str, Any]]:
     tasks = {item.task_id: item for item in plan.program.tasks}
-    definitions = {item.profile_key: item for item in plan.program.task_definitions}
-    names, parts = profile_names(plan.program), task_parts(plan.program)
+    definitions = {item.measurement_key: item for item in plan.program.task_definitions}
+    names, parts = task_form_names(plan.program), task_parts(plan.program)
     collectives = task_collectives(plan.program)
     costs = {
         key: task_collective_cost(requests, plan.communication_info, plan.program.setup)
@@ -19,10 +19,10 @@ def task_rows(plan: Plan) -> list[dict[str, Any]]:
     rows = []
     for interval in plan.timeline.task_intervals:
         task = tasks[interval.task_id]
-        definition = definitions[task.profile_id]
-        name = names[task.profile_id]
-        requests = collectives.get(task.profile_id)
-        cost = costs.get(task.profile_id)
+        definition = definitions[task.measurement_id]
+        name = names[task.measurement_id]
+        requests = collectives.get(task.measurement_id)
+        cost = costs.get(task.measurement_id)
         duration = (interval.end_ns - interval.start_ns) / 1e9
         rows.append(
             {
@@ -32,7 +32,7 @@ def task_rows(plan: Plan) -> list[dict[str, Any]]:
                     task.task_id, ""
                 ),
                 "covers": describe(parts[task.task_id]),
-                "profile_key": definition.profile_key,
+                "measurement_key": definition.measurement_key,
                 "phase": task.phase,
                 "resource": task.resource.kind.value,
                 "start_seconds": interval.start_ns / 1e9,

@@ -42,11 +42,11 @@ def test_avoided_vocabulary_stays_out_of_production_sources() -> None:
     """The words docs/development/naming.md tells us not to use."""
     avoided = re.compile(r"\bnative\b", re.IGNORECASE)
     # "native" is PyTorch's actual allocator backend, observed during the GPU
-    # profiling phase; it must not become a synonym for LocalMotion's C library.
+    # measurement phase; it must not become a synonym for LocalMotion's C library.
     allocator_sources = (
-        PYTHON_ROOT / "profiling",
+        PYTHON_ROOT / "measurement",
         PYTHON_ROOT / "communication",
-        C_ROOT / "adapter/pytorch/profiling",
+        C_ROOT / "adapter/pytorch/measurement",
     )
     offenders = [
         f"{path.relative_to(ROOT)}: {match}"

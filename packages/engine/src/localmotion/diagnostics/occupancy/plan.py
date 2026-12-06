@@ -9,6 +9,7 @@ from itertools import pairwise
 from typing import Any
 
 from localmotion.diagnostics.transfer_phases import transfer_phase_data
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
 
 from .clock import Clock, _busy_ns
 from .execution import LeaseClock, execution_occupancy, placement_rows, task_spans
@@ -64,16 +65,16 @@ class PlanOccupancy:
         if self.view == "traced":
             return "device clock (traced step)"
         if self.view == "unconstrained":
-            return "unconstrained: every object resident, tasks at their profiled floor"
+            return "unconstrained: every object resident, tasks at their measured floor"
         if self.view == "all_save":
             if self.facts.recompute_tasks:
                 return (
-                    "cheapest available profiles: includes recompute; "
+                    "cheapest available measurements: includes recompute; "
                     "this is not a measured all-save baseline"
                 )
             return (
                 "all save: every alternative at its cheapest, every object resident,"
-                " tasks at their profiled floor"
+                " tasks at their measured floor"
             )
         return "simulated clock"
 
@@ -166,15 +167,15 @@ def attribute(
 
 def cheapest_selections(program: Mapping[str, Any]) -> list[dict[str, str]]:
     """Every alternative group at its cheapest option by the program's
-    profiles -- the selection beneath the planner's compute floor -- in the
+    measurements -- the selection beneath the planner's compute floor -- in the
     form a stored plan records its ``selections``."""
 
     runtime = {
-        profile["profile_id"]: int(profile.get("runtime_ns", 0))
-        for profile in program.get("profiles", ())
+        measurement[TASK_COST_ID]: int(measurement.get("runtime_ns", 0))
+        for measurement in program.get(TASK_COSTS, ())
     }
     task_ns = {
-        task["task_id"]: runtime.get(str(task.get("profile_id")), 0)
+        task["task_id"]: runtime.get(str(task.get(TASK_COST_ID)), 0)
         for task in program["tasks"]
     }
     chosen: list[dict[str, str]] = []
@@ -196,9 +197,9 @@ def unconstrained(
 ) -> PlanOccupancy:
     """A plan's own floor: its alternatives as ``selections`` fixes them,
     with nothing else to plan around. Every task back to back at its
-    profiled time, every object resident from its production, or from the
+    measured time, every object resident from its production, or from the
     step's start for checkpoint state, to its last use, and each task's
-    profiled workspace while it runs. Nothing spills and the lanes are
+    measured workspace while it runs. Nothing spills and the lanes are
     empty; the execution pool's peak is what the plan would need to run
     this way."""
 
@@ -218,19 +219,20 @@ def _floor(
 ) -> PlanOccupancy:
     facts = ProgramFacts.build(program, selections)
     tasks = {task["task_id"]: task for task in program["tasks"]}
-    profiles = {
-        profile["profile_id"]: profile for profile in program.get("profiles", ())
+    measurements = {
+        measurement[TASK_COST_ID]: measurement
+        for measurement in program.get(TASK_COSTS, ())
     }
     task_start: dict[str, int] = {}
     task_end: dict[str, int] = {}
     intervals: list[Interval] = []
     now = 0
     for task_id in facts.task_order:
-        profile = profiles.get(str(tasks[task_id].get("profile_id")), {})
+        measurement = measurements.get(str(tasks[task_id].get(TASK_COST_ID)), {})
         task_start[task_id] = now
-        now += int(profile.get("runtime_ns", 0))
+        now += int(measurement.get("runtime_ns", 0))
         task_end[task_id] = now
-        scratch = int(profile.get("workspace_bytes", 0))
+        scratch = int(measurement.get("workspace_bytes", 0))
         if scratch > 0 and now > task_start[task_id]:
             intervals.append(
                 Interval(task_start[task_id], now, scratch, None, WORKSPACE, WORKSPACE)

@@ -47,20 +47,20 @@ failures. Its operator completion on the calling stream must cover private-strea
 work and buffer use. LocalMotion does not schedule those private streams. Backend
 setup must reproduce the saved task implementation without choosing new kernels.
 
-Build, profiling and execution each recreate resources for their own lifetime.
-Build records the factory source digest alongside its descriptions. Profiling
+Build, measurement and execution each recreate resources for their own lifetime.
+Build records the factory source digest alongside its descriptions. Measurement
 checks this digest before measurement. An executing Plan calls the installed
 factory with the saved options and groups and admits the resulting allocations
 against the measured budget. Setup uses ordinary allocations
-during build/profiling and precedes memory admission in Executor. Profiling counts
+during build/measurement and precedes memory admission in Executor. Measurement counts
 retained PyTorch-visible resource allocations as fixed device memory. Allocations
 outside PyTorch require the same external-headroom allowance as other libraries.
 
 Resource groups require caller-owned distributed rendezvous and a complete
 `rank_map` when ranks are reassigned. Pass that mapping to the builder and
-`measure_program`, as well as Executor. Model tasks that communicate must run
-on all participants during finalization/profiling; ordinary DP compute still
-needs only one representative GPU. Profiling coordinates iteration counts,
+`measure_computation`, as well as Executor. Model tasks that communicate must run
+on all participants during finalization/measurement; ordinary DP compute still
+needs only one representative GPU. Measurement coordinates iteration counts,
 requires symmetric allocation contracts, and retains maximum measured costs.
 Communication inside a model task is already included in that task's duration.
 No transfer or communication task lists those collectives, so workers meet on

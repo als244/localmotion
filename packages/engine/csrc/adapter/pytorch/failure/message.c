@@ -39,14 +39,14 @@ static void append_failure_task(
     size_t *offset,
     uint64_t task_id
 ) {
-    const uint64_t profiling_base = LOCALMOTION_PYTORCH_PROFILING_SCOPE_BASE;
-    if (task_id >= profiling_base) {
+    const uint64_t measurement_base = LOCALMOTION_PYTORCH_MEASUREMENT_SCOPE_BASE;
+    if (task_id >= measurement_base) {
         append_failure_message(
             destination,
             destination_bytes,
             offset,
-            "planning_task: structural_profile_%06llu\n",
-            (unsigned long long)(task_id - profiling_base)
+            "planning_task: structural_measurement_%06llu\n",
+            (unsigned long long)(task_id - measurement_base)
         );
         return;
     }

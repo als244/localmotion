@@ -5,7 +5,7 @@ from typing import Any
 
 from localmotion.artifacts._values import plain
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.task_names import profile_names, task_parts
+from localmotion.artifacts.task_names import task_form_names, task_parts
 from localmotion.communication.transfers import transfer_collectives
 from localmotion.diagnostics.occupancy import attribute
 from localmotion.diagnostics.occupancy.alternatives import alternatives_data
@@ -93,7 +93,7 @@ def occupancy_views(
                 record["operation"], record["tensor_bytes"], len(record["groups"][0])
             )
             for task in plan.program.tasks
-            if (record := collective_tasks.get(task.profile_id)) is not None
+            if (record := collective_tasks.get(task.measurement_id)) is not None
         },
     )
     common["alternatives"] = alternatives_data(
@@ -103,7 +103,7 @@ def occupancy_views(
             for choice in plan.selections
         ],
         positions=_positions(plan),
-        labels={key: name.task for key, name in profile_names(plan.program).items()},
+        labels={key: name.task for key, name in task_form_names(plan.program).items()},
         covers=task_parts(plan.program),
         measured_ns=_measured(diagnostics),
     )

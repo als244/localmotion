@@ -29,7 +29,7 @@ lookups from those declarations. See
 [adding a family](../../../../docs/development/workloads.md) for the source
 pattern and validation steps.
 
-The engine owns build/profile/plan/execute, worker startup, shared state and
+The engine owns build/measure/plan/execute, worker startup, shared state and
 checkpoint orchestration. Model integrations supply computation and declarations;
 they do not add another trainer. Shared process infrastructure lives in
 [`localmotion.orchestration`](../../../engine/src/localmotion/orchestration/README.md).

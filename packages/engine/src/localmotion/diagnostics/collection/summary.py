@@ -76,7 +76,7 @@ def build_step_summary(
     runtime: RuntimeTrace,
     lanes: dict[str, LaneRecords],
 ) -> StepTimingSummary:
-    profiled_task_seconds = sum(item.expected_profile_seconds for item in tasks)
+    measured_task_seconds = sum(item.expected_measurement_seconds for item in tasks)
     real_task_seconds = sum(_compute_duration(item) for item in tasks)
     selected = tuple(intervals[item.task_id] for item in tasks)
     simulated_start_ns = min(item.start_ns for item in selected)
@@ -103,14 +103,16 @@ def build_step_summary(
     phase_comparisons = tuple(
         PhaseTimingComparison(
             phase=phase,
-            profiled_task_seconds=sum(
-                item.expected_profile_seconds for item in tasks if item.phase == phase
+            measured_task_seconds=sum(
+                item.expected_measurement_seconds
+                for item in tasks
+                if item.phase == phase
             ),
             real_task_event_seconds=sum(
                 _compute_duration(item) for item in tasks if item.phase == phase
             ),
             delta_seconds=sum(
-                _compute_duration(item) - item.expected_profile_seconds
+                _compute_duration(item) - item.expected_measurement_seconds
                 for item in tasks
                 if item.phase == phase
             ),
@@ -136,9 +138,9 @@ def build_step_summary(
         cycle_seconds = seconds_between(timeline.origin, successor)
         exposed_tail_seconds = seconds_between(timeline.span_end, successor)
     return StepTimingSummary(
-        profiled_task_seconds=profiled_task_seconds,
+        measured_task_seconds=measured_task_seconds,
         real_task_event_seconds=real_task_seconds,
-        task_event_delta_seconds=real_task_seconds - profiled_task_seconds,
+        task_event_delta_seconds=real_task_seconds - measured_task_seconds,
         simulated_inter_task_idle_seconds=simulated_idle,
         real_inter_task_idle_seconds=real_idle,
         inter_task_idle_delta_seconds=real_idle - simulated_idle,

@@ -33,7 +33,7 @@ def public_tensor_geometry(program: Program) -> dict[str, Mapping[str, Any]]:
         task = tasks[entry["task_id"]]
         views = {
             view["leaf_index"]: view
-            for view in program.bindings["manifests"][task.profile_id][
+            for view in program.bindings["manifests"][task.measurement_id][
                 "storage_contract"
             ]["output_views"]
         }
@@ -121,7 +121,7 @@ def tensor_geometry(program: Program) -> dict[str, Mapping[str, Any]]:
     tasks = {task.task_id: task for task in program.tasks}
     for entry in program.bindings["entrypoints"]:
         description = program.bindings["task_inputs"][
-            tasks[entry["task_id"]].profile_id
+            tasks[entry["task_id"]].measurement_id
         ]
         geometry = dict(
             zip(

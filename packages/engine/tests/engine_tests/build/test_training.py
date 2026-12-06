@@ -73,12 +73,12 @@ def replay_training(
             if source["kind"] == "USER_INPUT":
                 objects[slot["object_id"]] = leaves[source["user_leaf"]]
     assert not program.bindings["fixed_inputs"]
-    profiles = {item.task_id: item.profile_id for item in program.tasks}
+    measurements = {item.task_id: item.measurement_id for item in program.tasks}
     functions = {}
     for entry in program.bindings["entrypoints"]:
         if entry["options"].get("variant", variant) != variant:
             continue
-        key = profiles[entry["task_id"]]
+        key = measurements[entry["task_id"]]
         if key not in functions:
             functions[key] = AOTCompiledArtifact.deserialize(program.executables[key])
         count = program.bindings["task_inputs"][key]["count"]
@@ -186,18 +186,20 @@ def _check_cpu_planning(directory, filename="training.lm"):
                 if any(name == part or name.startswith(part + '.') for part in blocked):
                     raise AssertionError('CPU planning imported ' + name)
         sys.meta_path.insert(0, NoExecutionImports())
-        from localmotion import (Program, Profiles, TaskProfile, MemoryBudgets,
-            CommunicationInfo, apply_profiles, plan_program, write_report, Plan)
+        from localmotion import (Program, Measurements, TaskMeasurement, MemoryBudgets,
+            CommunicationInfo, apply_measurements, plan_program, write_report, Plan)
         from localmotion.step.ordering import StepDataOrdering
         from localmotion.planning.memory_search import (
             GenericPlanningOptions, SearchOptions)
         p = Program.load(sys.argv[1])
-        profiles = Profiles(setup=dict(p.setup), fixed_device_bytes=0, tasks={
-            d.profile_key: TaskProfile(duration_seconds=0.001, workspace_bytes=max(
-                d.workspace_bytes or 0, p.bindings['compiler_memory'].get(
-                    d.profile_key, {}).get('known_workspace_bytes', 0)))
+        compiler_memory = p.bindings['compiler_memory']
+        measurements = Measurements(setup=dict(p.setup), fixed_device_bytes=0, tasks={
+            d.measurement_key: TaskMeasurement(
+                duration_seconds=0.001,
+                workspace_bytes=max(d.workspace_bytes or 0, compiler_memory.get(
+                    d.measurement_key, {}).get('known_workspace_bytes', 0)))
             for d in p.task_definitions})
-        pp = apply_profiles(p, profiles)
+        pp = apply_measurements(p, measurements)
         signatures = []
         for index, ordering in enumerate((StepDataOrdering.depth_first(2),
                 StepDataOrdering(1, 2), StepDataOrdering(1, 2, False, False))):

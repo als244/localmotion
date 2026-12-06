@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .abi import (
-    PROFILING_SCOPE_BASE,
+    MEASUREMENT_SCOPE_BASE,
     RUNTIME_OBJECT_SCOPE_ID,
     Allocation,
     LiveAllocation,
@@ -35,7 +35,7 @@ _NO_SCOPE = (1 << 64) - 1
 #: one.
 _SYNTHETIC_SCOPES: tuple[tuple[int, str], ...] = (
     (RUNTIME_OBJECT_SCOPE_ID, "runtime object"),
-    (PROFILING_SCOPE_BASE, "profiling scope"),
+    (MEASUREMENT_SCOPE_BASE, "measurement scope"),
 )
 
 
@@ -143,7 +143,7 @@ class PoolAllocation:
         ``"runtime-object"`` for the storage of an object the runtime owns,
         which no plan owns; ``"planned"`` when a plan owns it or an object is
         bound to it; ``"unscoped"`` when no scope made it; ``"op-internal"``
-        for workspace a profiling scope made; ``"workspace"`` for workspace a
+        for workspace a measurement scope made; ``"workspace"`` for workspace a
         task made.
         """
 
@@ -155,7 +155,7 @@ class PoolAllocation:
             return "planned"
         if self.origin_task_id is None:
             return "unscoped"
-        if self.origin_task_id >= PROFILING_SCOPE_BASE:
+        if self.origin_task_id >= MEASUREMENT_SCOPE_BASE:
             # Workspace a probe left behind is provider or custom-operation
             # state the library keeps for itself, not anything the task owns.
             return "op-internal"
@@ -166,7 +166,7 @@ class PoolAllocation:
         """The plan and scope that made it, as text such as ``"plan 3 task 12"``.
 
         A synthetic scope is named rather than numbered, as in
-        ``"profiling scope #2"``, ``"initial actions"`` or
+        ``"measurement scope #2"``, ``"initial actions"`` or
         ``"runtime object"``. Without a plan the plan part is left out;
         without a scope the scope part reads ``"no scope"``.
         """

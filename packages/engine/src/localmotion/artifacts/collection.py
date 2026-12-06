@@ -244,8 +244,11 @@ def variant_collection(archive: zipfile.ZipFile, phase: str) -> PhaseCollection 
         return None
     collection = PhaseCollection(archive, kind=VARIANTS_FORMAT, max_files=4097)
     rows = manifest.get("variants")
+    saved_phase = manifest.get("phase")
+    if saved_phase == "profile":  # Before this phase was named Measure.
+        saved_phase = "measure"
     if (
-        manifest.get("phase") != phase
+        saved_phase != phase
         or not isinstance(rows, list)
         or not 1 <= len(rows) <= (4096 if phase == "plans" else 256)
         or any(

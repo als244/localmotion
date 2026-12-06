@@ -51,12 +51,12 @@ def test_workspace_uses_live_peak_and_excludes_promoted_outputs() -> None:
         _event(4, 3, AllocationEventKind.PROMOTED, 32),
         _event(5, 2, AllocationEventKind.LOGICAL_FREED, 96),
     )
-    profile = summarize_task_workspace(events, task_id=7)
-    assert profile.peak_requested_bytes == 96
-    assert profile.peak_charged_bytes == 96
-    assert profile.peak_extent_bytes == (96,)
-    assert profile.promoted_allocation_ids == (3,)
-    assert profile.output_allocation_ids == ()
+    measurement = summarize_task_workspace(events, task_id=7)
+    assert measurement.peak_requested_bytes == 96
+    assert measurement.peak_charged_bytes == 96
+    assert measurement.peak_extent_bytes == (96,)
+    assert measurement.promoted_allocation_ids == (3,)
+    assert measurement.output_allocation_ids == ()
 
 
 def test_workspace_excludes_outputs_resolved_after_task_execution() -> None:
@@ -66,19 +66,19 @@ def test_workspace_excludes_outputs_resolved_after_task_execution() -> None:
         _event(2, 11, AllocationEventKind.LOGICAL_FREED, 64),
         _event(3, 10, AllocationEventKind.LOGICAL_FREED, 128),
     )
-    profile = summarize_task_workspace(
+    measurement = summarize_task_workspace(
         events, task_id=7, output_allocation_views={10: ((0, 0),)}
     )
-    assert profile.peak_charged_bytes == 64
-    assert profile.output_allocation_ids == (10,)
-    assert profile.allocation_trace[0].output_leaf_indices == (0,)
-    assert tuple(item.allocation_ordinal for item in profile.allocation_trace) == (
+    assert measurement.peak_charged_bytes == 64
+    assert measurement.output_allocation_ids == (10,)
+    assert measurement.allocation_trace[0].output_leaf_indices == (0,)
+    assert tuple(item.allocation_ordinal for item in measurement.allocation_trace) == (
         0,
         1,
         1,
     )
     assert tuple(
-        item.allocation_ordinal for item in profile.allocation_contract_trace
+        item.allocation_ordinal for item in measurement.allocation_contract_trace
     ) == (
         0,
         1,
@@ -93,12 +93,12 @@ def test_workspace_classifies_unbound_live_allocation_as_persistent() -> None:
         _event(1, 11, AllocationEventKind.CREATED, 32),
         _event(2, 10, AllocationEventKind.LOGICAL_FREED, 128),
     )
-    profile = summarize_task_workspace(events, task_id=7)
-    assert profile.peak_requested_bytes == 128
-    assert profile.peak_charged_bytes == 128
-    assert profile.persistent_allocation_ids == (11,)
-    assert profile.persistent_extent_bytes == (32,)
-    assert all(event.allocation_ordinal == 0 for event in profile.allocation_trace)
+    measurement = summarize_task_workspace(events, task_id=7)
+    assert measurement.peak_requested_bytes == 128
+    assert measurement.peak_charged_bytes == 128
+    assert measurement.persistent_allocation_ids == (11,)
+    assert measurement.persistent_extent_bytes == (32,)
+    assert all(event.allocation_ordinal == 0 for event in measurement.allocation_trace)
 
 
 def test_workspace_keeps_persistent_growth_in_runtime_callback_only() -> None:
@@ -110,17 +110,19 @@ def test_workspace_keeps_persistent_growth_in_runtime_callback_only() -> None:
         _event(4, 12, AllocationEventKind.LOGICAL_FREED, 96),
     )
 
-    profile = summarize_task_workspace(events, task_id=7)
+    measurement = summarize_task_workspace(events, task_id=7)
 
-    assert profile.persistent_allocation_ids == (11,)
-    assert tuple(event.allocation_ordinal for event in profile.allocation_trace) == (
+    assert measurement.persistent_allocation_ids == (11,)
+    assert tuple(
+        event.allocation_ordinal for event in measurement.allocation_trace
+    ) == (
         0,
         0,
         2,
         2,
     )
     assert tuple(
-        event.allocation_ordinal for event in profile.allocation_contract_trace
+        event.allocation_ordinal for event in measurement.allocation_contract_trace
     ) == (0, 1, 0, 2, 2)
 
 
@@ -139,9 +141,9 @@ def test_trace_identifies_same_stream_cached_extent_reuse() -> None:
         _event(2, 2, AllocationEventKind.CREATED, 64, slab_offset=128),
         _event(3, 2, AllocationEventKind.LOGICAL_FREED, 64, slab_offset=128),
     )
-    profile = summarize_task_workspace(events, task_id=7)
-    assert profile.allocation_trace[2].reuses_ordinal == 0
-    assert profile.allocation_trace[2].charged_bytes == 64
+    measurement = summarize_task_workspace(events, task_id=7)
+    assert measurement.allocation_trace[2].reuses_ordinal == 0
+    assert measurement.allocation_trace[2].charged_bytes == 64
 
 
 def test_trace_treats_a_split_cached_extent_as_an_ordinary_suballocation() -> None:
@@ -159,9 +161,9 @@ def test_trace_treats_a_split_cached_extent_as_an_ordinary_suballocation() -> No
         ),
         _event(4, 2, AllocationEventKind.LOGICAL_FREED, 48, slab_offset=128),
     )
-    profile = summarize_task_workspace(events, task_id=7)
-    assert profile.allocation_trace[2].reuses_ordinal is None
-    assert profile.allocation_trace[2].charged_bytes == 48
+    measurement = summarize_task_workspace(events, task_id=7)
+    assert measurement.allocation_trace[2].reuses_ordinal is None
+    assert measurement.allocation_trace[2].charged_bytes == 48
 
 
 def test_physical_release_breaks_cached_extent_reuse() -> None:
@@ -171,12 +173,12 @@ def test_physical_release_breaks_cached_extent_reuse() -> None:
         _event(2, 1, AllocationEventKind.RELEASED, 64, slab_offset=128),
         _event(3, 2, AllocationEventKind.CREATED, 64, slab_offset=128),
     )
-    profile = summarize_task_workspace(
+    measurement = summarize_task_workspace(
         events,
         task_id=7,
         output_allocation_views={2: ((0, 0),)},
     )
-    assert profile.allocation_trace[2].reuses_ordinal is None
+    assert measurement.allocation_trace[2].reuses_ordinal is None
 
 
 class _ReadFunction:

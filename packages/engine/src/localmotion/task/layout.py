@@ -21,7 +21,7 @@ from localmotion.task.allocations.events import (
 from localmotion.task.manifest import ExecutableRootAllocation
 
 from .geometry import TaskStorageGeometry
-from .profiles import TaskMeasurement, TaskOutputInputBinding
+from .measurements import TaskObservation, TaskOutputInputBinding
 from .storage import (
     OutputView,
     StorageRoot,
@@ -143,7 +143,7 @@ class CompiledTaskLayout:
     ) -> int:
         """Return the incremental live-set peak caused by transient outputs.
 
-        Isolated profiling excludes every returned allocation from anonymous
+        Isolated measurement excludes every returned allocation from anonymous
         workspace.  Some returned objects are nevertheless transient during
         real execution: gradient contributions are accumulated into existing
         objects, and functional mutations overlap the old object generation.
@@ -242,7 +242,7 @@ def _allocation_live_set_peak(
 
 def reconcile_compiled_task_layout(
     contract: TaskStorageContract,
-    measurement: TaskMeasurement,
+    measurement: TaskObservation,
     *,
     root_allocations: tuple[ExecutableRootAllocation, ...] | None = None,
 ) -> CompiledTaskLayout:
@@ -274,7 +274,7 @@ def reconcile_compiled_task_layout(
 
 def _index_physical_observations(
     contract: TaskStorageContract,
-    measurement: TaskMeasurement,
+    measurement: TaskObservation,
     root_allocations: tuple[ExecutableRootAllocation, ...] | None,
 ) -> _PhysicalObservations:
     if root_allocations is not None and tuple(
@@ -387,7 +387,7 @@ def _reconcile_fresh_root(
     builder: _LayoutBuilder,
 ) -> None:
     # An empty view can keep its nonempty allocation alive. Preserve
-    # its compiler-declared extent when profiling observes that storage.
+    # its compiler-declared extent when measurement observes that storage.
     backed_views = tuple(
         view
         for view in views
@@ -488,7 +488,7 @@ def _resolve_fresh_allocation(
     )
     if event.requested_bytes != requested:
         raise CaptureError(
-            "allocator profile disagrees with the compiler's output extent: "
+            "allocator measurement disagrees with the compiler's output extent: "
             f"root={root.root_id}, compiler={requested}, "
             f"observed={event.requested_bytes}"
         )
@@ -576,7 +576,7 @@ def _append_fresh_output_views(
 
 def _finish_compiled_layout(
     contract: TaskStorageContract,
-    measurement: TaskMeasurement,
+    measurement: TaskObservation,
     builder: _LayoutBuilder,
 ) -> CompiledTaskLayout:
     output_views = tuple(sorted(builder.output_views, key=lambda item: item.leaf_index))

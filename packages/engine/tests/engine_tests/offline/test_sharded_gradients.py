@@ -3,12 +3,12 @@
 from dataclasses import replace
 
 from localmotion import (
+    Measurements,
     MemoryBudgets,
     Parallelism,
-    Profiles,
     Program,
-    TaskProfile,
-    apply_profiles,
+    TaskMeasurement,
+    apply_measurements,
     plan_program,
 )
 from localmotion.artifacts import TaskDefinition
@@ -80,8 +80,8 @@ def test_capacity_forces_early_reduction_and_shard_only_spill(tmp_path):
             },
         },
     )
-    profiles = Profiles(
-        tasks={"local": TaskProfile(1e-6, workspace_bytes=0)},
+    measurements = Measurements(
+        tasks={"local": TaskMeasurement(1e-6, workspace_bytes=0)},
         fixed_device_bytes=0,
         setup=source.setup,
     )
@@ -97,7 +97,7 @@ def test_capacity_forces_early_reduction_and_shard_only_spill(tmp_path):
         ),
     )
     result = plan_program(
-        apply_profiles(source, profiles),
+        apply_measurements(source, measurements),
         memory_budgets=MemoryBudgets(128, 64),
         communication_info=info,
         search_options=options(),

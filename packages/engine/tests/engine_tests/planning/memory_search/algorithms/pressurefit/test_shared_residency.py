@@ -12,7 +12,7 @@ from localmotion.ir import (
     ResourceKind,
     ResourceSpec,
     SharedResidencyPolicy,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.admission.facts import build_admission_facts
@@ -45,12 +45,12 @@ def _program() -> LocalMotionProgram:
             ObjectSpec("shared", "shared_storage", 0, 64),
             ObjectSpec("output", "output_storage", 0, 32),
         ),
-        profiles=(TaskProfile("profile", 10, 0, "task_contract"),),
+        measurements=(TaskCost("measure", 10, 0, "task_contract"),),
         tasks=(
             TaskSpec(
                 "task",
                 ResourceSpec("device_0", ResourceKind.COMPUTE),
-                "profile",
+                "measure",
                 inputs=("shared",),
                 outputs=("output",),
             ),

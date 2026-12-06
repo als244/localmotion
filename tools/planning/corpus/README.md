@@ -1,7 +1,7 @@
 # Program collection
 
-Collect reusable `ProfiledProgram` archives with `build_step` →
-`measure_program` → `apply_profiles`. Models are constructed on `meta`;
+Collect reusable `MeasuredProgram` archives with `build_step` →
+`measure_computation` → `apply_measurements`. Models are constructed on `meta`;
 measurement uses the ordinary PyTorch allocator. Collection does not create
 execution/spill pools, run planning, or initialize full model weights.
 
@@ -23,7 +23,7 @@ The version-2 JSON configuration has three sections:
 - `geometry`: token counts, sequence lengths and accumulation counts. Packed
   sequence lengths are passed as actual model inputs; one shape can describe
   multiple examples without fixing their execution order.
-- `profiling`: CUDA device, warmup/measurement seconds and external headroom bytes.
+- `measurement`: CUDA device, warmup/measurement seconds and external headroom bytes.
 
 The shipped matrix contains 168 cases. It requires a compatible GPU and
 providers. Collection configuration carries no pool budgets, build-store modes
@@ -33,7 +33,7 @@ or optimizer ordering. Compiler caches use their normal external paths.
 <output>/
 ├── cases/<provider-model>/<geometry>/<digest>/
 │   ├── manifest.json          identity, provenance and checksum
-│   └── profiled_program.lm   Program, task code, timings and memory evidence
+│   └── measured_program.lm   Program, task code, timings and memory evidence
 └── _collections/<name>-<config-digest>/
     ├── config.json
     ├── collection.log
@@ -42,7 +42,7 @@ or optimizer ordering. Compiler caches use their normal external paths.
 ```
 
 Archives are self-contained and published atomically. They can be loaded with
-`ProfiledProgram.load(path)` and passed to the public planning APIs. The
+`MeasuredProgram.load(path)` and passed to the public planning APIs. The
 [planning evaluator](../evaluation/README.md) also reads them directly and
 supplies budgets and transfer rates on CPU. Existing JSON corpora remain
 readable; they are not rewritten. The collector targets one GPU.

@@ -107,7 +107,7 @@ Checks count complete backing allocations, including sibling views. They also
 protect gradient casts, literal scaling, negation and layout changes before
 chunk reduction, so moving work cannot silently change accumulation precision.
 Semantic backing counts exclude external inputs, opaque workspace and allocator
-overhead; only complete-task profiling establishes physical admission.
+overhead; only complete-task measurement establishes physical admission.
 
 Resolved choices, used semantic versions and copy origins enter executable
 identity. Callbacks run during build, including after structural reuse, and are
@@ -163,7 +163,7 @@ Full boundaries, saved values and shared gradients are planner objects.
 PressureFit chooses their placement and transfers. Internal chunks are neither
 microbatches nor separately scheduled or spillable tasks.
 
-## Reuse, profiling and saved execution
+## Reuse, measurement and saved execution
 
 Build-local caches reuse axis transforms, split templates and observed storage
 facts after lifetime choices, gradient routing and partition assignments have
@@ -179,9 +179,9 @@ sizes, mappings, semantic versions, child storage and kernel identities.
 Creator and accumulator children remain distinct. Only invoked full/tail forms
 are finalized and saved, recursively for nested regions.
 
-Profile the **complete parent task**. Its time and allocation evidence include
+Measure the **complete parent task**. Its time and allocation evidence include
 copies, loops, assembly, full roots and opaque provider workspace. Reusing child
-code does not permit reusing a different parent's profile. Changed inner sizes
+code does not permit reusing a different parent's measurement. Changed inner sizes
 require measuring the resulting parent before planning and admission.
 
 A saved Plan needs neither model nor policy callbacks nor compiler caches.
@@ -204,7 +204,7 @@ wrapped tensor components and arbitrary mutation protocols need additional
 support.
 
 Chunking cannot shrink full boundaries, retained activations, weights or private
-workspace inside an unsplit operation. Build finalization and profiling run
+workspace inside an unsplit operation. Build finalization and measurement run
 without a Plan, so placement cannot spill between their internal child calls.
 A complete task that does not fit is refused; it is not silently replaced by an
 unmeasured implementation.

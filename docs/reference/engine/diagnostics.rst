@@ -2,7 +2,7 @@ Diagnostics and errors
 ======================
 
 Offline HTML reports of planned work, traced runtime measurements, and the
-typed exceptions raised by build, profiling, planning, and admission phases.
+typed exceptions raised by build, measurement, planning, and admission phases.
 (Live runtime failures raise `RuntimeExecutionError`.)
 
 Reports and traced steps
@@ -31,7 +31,7 @@ Phase errors
 .. autoexception:: localmotion.errors.CompilationError
    :show-inheritance:
 
-.. autoexception:: localmotion.errors.ProfilingError
+.. autoexception:: localmotion.errors.MeasurementError
    :show-inheritance:
 
 .. autoexception:: localmotion.errors.AdmissionError

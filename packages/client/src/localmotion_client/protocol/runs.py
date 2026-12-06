@@ -17,12 +17,12 @@ type RunState = Literal[
     "preparing", "ready", "prepared", "planned", "failed", "stopped", "closed"
 ]
 type CreationStage = Literal[
-    "queued", "build", "profile", "communicate", "plan", "converting", "initializing"
+    "queued", "build", "measure", "communicate", "plan", "converting", "initializing"
 ]
 CREATION_STAGES = (
     "queued",
     "build",
-    "profile",
+    "measure",
     "communicate",
     "plan",
     "converting",
@@ -70,7 +70,7 @@ class RunInfo(Record):
         ``"failed"``, ``"stopped"`` or ``"closed"``.
     stage : str or None, default "queued"
         While preparing, the current creation stage: ``"queued"``,
-        ``"build"``, ``"profile"``, ``"communicate"``, ``"plan"``,
+        ``"build"``, ``"measure"``, ``"communicate"``, ``"plan"``,
         ``"converting"`` or ``"initializing"``. None in any other state.
     name : str, optional
         A name the creator gave the run.

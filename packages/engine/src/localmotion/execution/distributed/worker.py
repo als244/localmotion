@@ -151,7 +151,7 @@ class DistributedWorker:
             failure = str(error)
         self.groups = GroupBindings(
             # Ranks agree on what their Plans exchange; what each built,
-            # profiled or budgeted is its own.
+            # measured or budgeted is its own.
             identity=digest(
                 {
                     name: agreement_digest(plan.program)

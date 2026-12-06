@@ -23,7 +23,7 @@ class TaskAllocationOperation(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class TaskAllocationEvent:
-    """One allocation or free a task made, as profiling observed it.
+    """One allocation or free a task made, as measurement observed it.
 
     Allocations are numbered by ordinal in the order the task makes them, so
     the record holds no process identity or address.

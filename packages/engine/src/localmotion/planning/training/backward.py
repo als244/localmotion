@@ -6,6 +6,7 @@ from localmotion.artifacts._values import plain
 from localmotion.artifacts.program import Program
 from localmotion.artifacts.tensors import tensor_geometry
 from localmotion.ir import MemoryLocation, Persistence, ResidencySpec
+from localmotion.schema import TASK_FORM_KEY
 
 from ..example_storage import references
 from .bind import bind_training
@@ -19,7 +20,7 @@ def backward_program(step: Program) -> Program:
     of the step and its model state, and keeps the gradients in spill after
     each run; the optimizer state, controls, reductions and publications
     belong to `optimizer_program`'s result. Nothing is captured or compiled,
-    so the step's profiles apply. Its Plan is admitted in one `Executor` with
+    so the step's measurements apply. Its Plan is admitted in one `Executor` with
     the optimizer Plan.
 
     Parameters
@@ -116,7 +117,7 @@ def backward_program(step: Program) -> Program:
         alias = objects[object_id].alias_group_id
         final[alias] = ResidencySpec(alias, MemoryLocation.SPILL)
     control = next(
-        (task for task in step.tasks if task.profile_id == "invocation_start"), None
+        (task for task in step.tasks if task.measurement_id == "invocation_start"), None
     )
     if control is None:
         raise ValueError("complete-step Program has no invocation-start task")
@@ -145,8 +146,8 @@ def backward_program(step: Program) -> Program:
     result = bind_training(intermediate)
     # Fresh one-example tasks do not mention the additive forms needed by later
     # contributions/count expansion. Retain every captured training variant.
-    profiles = {control.profile_id} | {
-        form[phase]["profile_key"]
+    measurements = {control.measurement_id} | {
+        form[phase][TASK_FORM_KEY]
         for example in saved["training_templates"]
         for stage in example
         for form in stage
@@ -156,15 +157,19 @@ def backward_program(step: Program) -> Program:
     return replace(
         result,
         task_definitions=tuple(
-            item for item in result.task_definitions if item.profile_key in profiles
+            item
+            for item in result.task_definitions
+            if item.measurement_key in measurements
         ),
         executables={
-            key: value for key, value in result.executables.items() if key in profiles
+            key: value
+            for key, value in result.executables.items()
+            if key in measurements
         },
         bindings={
             **result.bindings,
             "collective_tasks": {
-                key: value for key, value in collectives.items() if key in profiles
+                key: value for key, value in collectives.items() if key in measurements
             },
         },
     )

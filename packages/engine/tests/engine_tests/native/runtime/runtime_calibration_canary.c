@@ -36,26 +36,26 @@ int main(void) {
         fprintf(stderr, "all-route calibration failed\n");
         return 3;
     }
-    LocalMotionTransferProfile profiles[4] = {0};
+    LocalMotionTransferProfile measurements[4] = {0};
     uint32_t count = 0U;
     uint64_t generation = 0U;
     if (localmotion_runtime_transfer_profiles(
-            runtime, profiles, 4U, &count, &generation
+            runtime, measurements, 4U, &count, &generation
         ) != LOCALMOTION_STATUS_OK || count != 4U || generation != 1U) {
         fprintf(stderr, "invalid first matrix snapshot\n");
         return 4;
     }
     for (uint32_t index = 0U; index < count; ++index) {
-        if (!profiles[index].available || !profiles[index].calibrated ||
-            profiles[index].generation != generation ||
-            (profiles[index].source_pool_id !=
-                 profiles[index].destination_pool_id &&
-             (profiles[index].bandwidth_bytes_per_second == 0U ||
-              profiles[index].solo_bandwidth_bytes_per_second == 0U ||
-              profiles[index].concurrent_bandwidth_bytes_per_second == 0U ||
-              profiles[index].calibration_mode !=
+        if (!measurements[index].available || !measurements[index].calibrated ||
+            measurements[index].generation != generation ||
+            (measurements[index].source_pool_id !=
+                 measurements[index].destination_pool_id &&
+             (measurements[index].bandwidth_bytes_per_second == 0U ||
+              measurements[index].solo_bandwidth_bytes_per_second == 0U ||
+              measurements[index].concurrent_bandwidth_bytes_per_second == 0U ||
+              measurements[index].calibration_mode !=
                   LOCALMOTION_TRANSFER_CALIBRATION_BIDIRECTIONAL ||
-              profiles[index].concurrent_route_count != 2U))) {
+              measurements[index].concurrent_route_count != 2U))) {
             fprintf(stderr, "invalid matrix cell %u\n", index);
             return 5;
         }
@@ -68,20 +68,20 @@ int main(void) {
             runtime, &calibration, &selected, 1U
         ) != LOCALMOTION_STATUS_OK ||
         localmotion_runtime_transfer_profiles(
-            runtime, profiles, 4U, &count, &generation
+            runtime, measurements, 4U, &count, &generation
         ) != LOCALMOTION_STATUS_OK || generation != 2U) {
         fprintf(stderr, "selected-route recalibration failed\n");
         return 6;
     }
     const uint32_t selected_index =
         selected.source_pool_id * 2U + selected.destination_pool_id;
-    if (profiles[selected_index].calibration_mode !=
+    if (measurements[selected_index].calibration_mode !=
             LOCALMOTION_TRANSFER_CALIBRATION_SOLO ||
-        profiles[selected_index].concurrent_route_count != 1U ||
-        profiles[selected_index].concurrent_bandwidth_bytes_per_second != 0U ||
-        profiles[selected_index].bandwidth_bytes_per_second !=
-            profiles[selected_index].solo_bandwidth_bytes_per_second) {
-        fprintf(stderr, "selected route did not publish a solo profile\n");
+        measurements[selected_index].concurrent_route_count != 1U ||
+        measurements[selected_index].concurrent_bandwidth_bytes_per_second != 0U ||
+        measurements[selected_index].bandwidth_bytes_per_second !=
+            measurements[selected_index].solo_bandwidth_bytes_per_second) {
+        fprintf(stderr, "selected route did not publish a solo measurement\n");
         return 7;
     }
     localmotion_runtime_destroy(runtime);

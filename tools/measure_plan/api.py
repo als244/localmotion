@@ -93,7 +93,7 @@ def run(
     Launch distributed workers with torchrun and
     localmotion.orchestration.launch.rank_device; each process must see its
     assigned GPU as cuda:0. WORLD_SIZE must match the Plan.
-    No model construction, build, profiling, planning, evaluation, checkpoints,
+    No model construction, build, measurement, planning, evaluation, checkpoints,
     or startup diagnostic runs are added here. By default the final real update
     collects a runtime trace on every rank. Warmup and traced updates still
     train, but are excluded from the reported steady median. Trace files are

@@ -38,9 +38,9 @@ multi-replica layouts.
 Advanced: raw parallelism declaration
 -------------------------------------
 
-`Parallelism.to_dict <localmotion_client.Parallelism.to_dict>` serializes a
+``Parallelism.to_dict`` serializes a
 `~localmotion_client.Parallelism` into a dict of plain values, and
-`Parallelism.from_dict <localmotion_client.Parallelism.from_dict>` parses a
+``Parallelism.from_dict`` parses a
 dict of this form back into a `~localmotion_client.Parallelism` for a build
 candidate. Parsing refuses a dict that breaks any structural
 rule below, and the server checks the rules that involve the model's parameters

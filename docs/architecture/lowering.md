@@ -2,7 +2,7 @@
 
 The public builders produce an untimed `Program`. Capture identifies logical
 values; compilation establishes executable storage geometry; lowering binds
-those facts to cross-task objects and dependencies. Profiling and planning are
+those facts to cross-task objects and dependencies. Measurement and planning are
 separate phases.
 
 ```text
@@ -11,8 +11,8 @@ Export / AOT graphs + save/recompute alternatives
     → compiled code + physical storage and visible workspace
     → untimed Program with reusable stage templates
 
-Program + measured or explicit profiles → ProfiledProgram
-ProfiledProgram + budgets + communication → Plan
+Program + measured or supplied task costs → MeasuredProgram
+MeasuredProgram + budgets + communication → Plan
 ```
 
 ## Semantic contracts
@@ -82,7 +82,7 @@ Build uses compiler geometry and observed output placement to exclude host-only
 leaves from device storage. Such values still have identities and dependencies;
 they simply require no device residency or transfer.
 
-`measure_program` runs finalized tasks with the ordinary device allocator and
+`measure_computation` runs finalized tasks with the ordinary device allocator and
 supplies missing memory evidence and durations. Its inputs preserve aliases and
 geometry. Supported floating-point inputs are prepared automatically; unknown
 controls require a caller override or their recorded producer. Backward uses

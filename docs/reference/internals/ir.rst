@@ -7,7 +7,7 @@ can be planned, simulated and admitted with no model and no device.
 
 - A `LocalMotionProgram` holds the objects (`ObjectSpec`), the storage they
   occupy (`AliasGroupSpec`), the tasks that read and write them (`TaskSpec`,
-  costed by `~localmotion.ir.TaskProfile`), and the alternative task sequences
+  costed by `~localmotion.ir.TaskCost`), and the alternative task sequences
   planning chooses between (`TaskAlternativeGroup`).
 - A `MemorySchedule` says where each storage starts, which `MemoryAction`
   moves it at each task boundary, and where it ends; an `ExecutionPlan` binds
@@ -42,7 +42,7 @@ can be planned, simulated and admitted with no model and no device.
 
 .. autoclass:: localmotion.ir.TaskSpec
 
-.. autoclass:: localmotion.ir.TaskProfile
+.. autoclass:: localmotion.ir.TaskCost
 
 .. autoclass:: localmotion.ir.TaskResourcePhase
 

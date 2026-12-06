@@ -52,7 +52,9 @@ def test_names_do_not_affect_schedule_geometry_or_makespan() -> None:
     program = exact_capacity_program()
     renamed = replace(
         program,
-        profiles=(replace(program.profiles[0], compatibility_digest="other_abi"),),
+        measurements=(
+            replace(program.measurements[0], compatibility_digest="other_abi"),
+        ),
     )
     initial, final = exact_capacity_residency()
 

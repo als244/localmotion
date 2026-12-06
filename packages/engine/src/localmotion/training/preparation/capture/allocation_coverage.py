@@ -1,7 +1,7 @@
 """CPU verification of all-value allocation guarantees for prepared captures.
 
 Compiler geometry plus source-owned opaque-call guarantees establish invariance.
-Measured profiles still supply actual bytes/alias traces, and the existing runtime
+Measured measurements still supply actual bytes/alias traces, and the existing runtime
 admission engine still binds those traces to the complete operation family.
 """
 
@@ -68,14 +68,16 @@ def allocation_coverage(template: CaptureTemplate, program: Program) -> dict[str
             contracts[name] = contract
 
     collective = set(program.bindings.get("collective_tasks", {}))
-    called = {task.profile_id for task in program.tasks if task.requires_entrypoint}
+    called = {task.measurement_id for task in program.tasks if task.requires_entrypoint}
     control = {
-        task.profile_id for task in program.tasks if not task.requires_entrypoint
+        task.measurement_id for task in program.tasks if not task.requires_entrypoint
     } - called
     # Saved additive-gradient forms may not occur in the fresh task graph.
     # Every compiled definition needs coverage, including those derivatives.
     compute = (
-        {item.profile_key for item in program.task_definitions} - collective - control
+        {item.measurement_key for item in program.task_definitions}
+        - collective
+        - control
     )
     if compute != program.executables.keys():
         raise ValueError("allocation coverage requires every exact compiled task")

@@ -1,8 +1,8 @@
 # Full-model performance qualification
 
-The runner builds, profiles, plans and executes in separate processes. The last
+The runner builds, measurements, plans and executes in separate processes. The last
 worker loads an executable Plan and exact initialization data; it never constructs
-the model, compiles tasks, profiles them, or calibrates communication.
+the model, compiles tasks, measures them, or calibrates communication.
 
 The cells use sequence length 1,024 and 65,536 tokens per update:
 
@@ -37,8 +37,8 @@ calls the same `matrix.run.main` entry; there is no second matrix implementation
 | Process | Input | Output |
 |---|---|---|
 | `prepare.py` | Manifest and seed | `program.lm`, exact CPU `inputs.pt` |
-| `qualification.pipeline.profile` | Program | `profiles.lm`, `profiled.lm`, `communication.lm` |
-| `qualification.pipeline.plan` | ProfiledProgram, communication information, budgets | `plan.lm`, `summary.json` |
+| `qualification.pipeline.measure` | Program | `measurements.lm`, `measured.lm`, `communication.lm` |
+| `qualification.pipeline.plan` | MeasuredProgram, communication information, budgets | `plan.lm`, `summary.json` |
 | `execute.py` | Plan and initialization values | Timing samples, runtime evidence, verdict |
 
 `<result>.phases/` retains the archives, request, settings, and `phases.json`.

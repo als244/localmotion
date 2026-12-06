@@ -16,7 +16,7 @@ class HostValues:
         self.last_read = {
             object_id: task.task_id for task in tasks for object_id in task.inputs
         }
-        keys = {task.task_id: task.profile_id for task in plan.program.tasks}
+        keys = {task.task_id: task.measurement_id for task in plan.program.tasks}
         for entry in plan.program.bindings["entrypoints"]:
             if entry["task_id"] not in keys:
                 continue

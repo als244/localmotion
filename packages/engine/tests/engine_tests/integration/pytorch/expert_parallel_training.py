@@ -13,7 +13,7 @@ import subprocess
 from fractions import Fraction
 from pathlib import Path
 
-from localmotion import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
+from localmotion import CommunicationInfo, MeasuredProgram, MemoryBudgets, plan_program
 from localmotion.orchestration.launch.processes import worker_command
 from localmotion.planning.memory_search import SearchOptions
 from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
@@ -62,7 +62,7 @@ def main():
         },
     }
     (root / "request.json").write_text(json.dumps(request) + "\n")
-    for phase in ("build", "profile", "communicate"):
+    for phase in ("build", "measure", "communicate"):
         command = worker_command(
             "engine_tests.execution.expert_parallel.preparation",
             [root, phase],
@@ -77,9 +77,9 @@ def main():
                 check=True,
                 timeout=600,
             )
-    profiled = ProfiledProgram.load(root / "profiled/candidate-0000.lm")
+    measured = MeasuredProgram.load(root / "measured/candidate-0000.lm")
     plan = plan_program(
-        profiled,
+        measured,
         memory_budgets=MemoryBudgets(8 << 30, 2 << 30),
         communication_info=CommunicationInfo.load(root / "communication.lm"),
         ordering=StepDataOrdering(depth=2, breadth=2),

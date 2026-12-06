@@ -12,14 +12,14 @@ the supplied workloads installed. The Slurm files target Della's H100 nodes.
 
 | Phase | Command | Output under `artifacts/` |
 | --- | --- | --- |
-| Build on the head-node GPU | `bash della/01-build.sh` | `preperation/build.lm` |
-| Profile on two GPU nodes | `sbatch della/02-profile.sbatch` | `preperation/profile.lm` |
+| Build on the head-node GPU | `bash della/01-build.sh` | `preperation/builds.lm` |
+| Measure on two GPU nodes | `sbatch della/02-measure.sbatch` | `preperation/measurements.lm` |
 | Plan on the head-node CPUs | `bash della/03-plan.sh` | `preperation/plans.lm` and `preperation/plans.html` |
 | Execute flat DP16 | `sbatch della/04-execute.sbatch dp16` | `execution/dp16/` |
 | Execute two replicas | `sbatch della/04-execute.sbatch two-replicas` | `execution/two-replicas/` |
 | Compare losses | `python compare.py` | `execution/comparison.json` |
 
-Wait for Profile before starting Plan. `save_alternatives=True` keeps both
+Wait for Measure before starting Plan. `save_alternatives=True` keeps both
 layouts runnable in `plans.lm`. Each execution job selects the fastest saved
 schedule for its layout and starts a fresh service on its first host. A daemon on
 each host manages its eight GPUs. Automatic placement keeps each eight-rank

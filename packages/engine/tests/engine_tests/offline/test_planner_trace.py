@@ -5,7 +5,7 @@ from dataclasses import replace
 from localmotion import MemoryBudgets, plan_program
 from localmotion.diagnostics.pressurefit_trace import PressureFitTrace, read_manifest
 
-from ._example import communication, options, profiled
+from ._example import communication, measured, options
 
 
 def test_cpu_plan_records_requested_search_and_preserves_selection(tmp_path):
@@ -15,9 +15,9 @@ def test_cpu_plan_records_requested_search_and_preserves_selection(tmp_path):
         memory_budgets=MemoryBudgets(200, 64),
         communication_info=communication(),
     )
-    original = plan_program(profiled(), search_options=search, **arguments)
+    original = plan_program(measured(), search_options=search, **arguments)
     traced = plan_program(
-        profiled(),
+        measured(),
         search_options=replace(search, trace_directory=str(tmp_path)),
         **arguments,
     )

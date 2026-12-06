@@ -8,7 +8,7 @@ from localmotion.resources.inventory import resource_inventory
 
 if TYPE_CHECKING:
     from localmotion.artifacts.plan import Plan
-    from localmotion.artifacts.pool_memory import PoolMemoryProfile
+    from localmotion.artifacts.pool_memory import PoolMemoryMeasurement
     from localmotion.communication import CommunicationInfo
     from localmotion.communication.requests import CollectiveRequest
 
@@ -61,11 +61,11 @@ def _communicator_coverage(
 def external_baseline(plans: Sequence["Plan"]) -> int:
     """Maximum measured process-external footprint, excluding in-arena state.
 
-    A legacy profile without this component retains observed-baseline startup.
+    A legacy measurement without this component retains observed-baseline startup.
     Missing decomposition is not a new memory measurement.
     """
     return max(
-        (p.profiled_program.metadata.get("external_device_bytes") or 0 for p in plans),
+        (p.measured_program.metadata.get("external_device_bytes") or 0 for p in plans),
         default=0,
     )
 
@@ -131,8 +131,8 @@ def shared_fixed_overhead(plans: Sequence["Plan"]) -> int:
     scratch = 0
     communicator = communicator_reservation(plans)
     for plan in plans:
-        profile = plan.profiled_program
-        margin = profile.metadata.get("external_headroom_bytes") or 0
+        measurement = plan.measured_program
+        margin = measurement.metadata.get("external_headroom_bytes") or 0
         communication = plan._communication_memory[0]
         fixed = (
             (plan.communication_info.fixed_device_bytes or 0) if communication else 0
@@ -153,7 +153,7 @@ def shared_fixed_overhead(plans: Sequence["Plan"]) -> int:
 
 
 def retained_reservation(plans: Sequence["Plan"]) -> int:
-    """Bound the union loaded at startup, not the largest individual profile.
+    """Bound the union loaded at startup, not the largest individual measurement.
 
     Identical complete resource/stream/preparation inventories can share their
     maximum measured bytes. Partially overlapping inventories are additive, a
@@ -164,11 +164,11 @@ def retained_reservation(plans: Sequence["Plan"]) -> int:
     shared: dict[tuple[str, str], int] = {}
     private = 0
     for plan in plans:
-        program, profile = plan.program, plan.profiled_program
-        metadata = profile.metadata
+        program, measurement = plan.program, plan.measured_program
+        metadata = measurement.metadata
         external = metadata.get("external_device_bytes") or 0
         margin = metadata.get("external_headroom_bytes") or 0
-        remaining = profile.fixed_device_bytes - external - margin
+        remaining = measurement.fixed_device_bytes - external - margin
         if remaining < 0:
             raise ValueError("external baseline and headroom exceed fixed overhead")
         for kind, field, identity in (
@@ -209,20 +209,20 @@ def retained_reservation(plans: Sequence["Plan"]) -> int:
     return private + sum(shared.values())
 
 
-def shared_pool_memory(plans: Sequence["Plan"]) -> "PoolMemoryProfile | None":
+def shared_pool_memory(plans: Sequence["Plan"]) -> "PoolMemoryMeasurement | None":
     """One identical observation record for all invocation paths of a worker.
 
     Refuse mixing uncalibrated and calibrated Plans. Replanning with one shared
     calibration is cheap and avoids inventing a composite acquisition history.
     """
-    profiles = [p.pool_memory for p in plans]
-    if not profiles:
+    measurements = [p.pool_memory for p in plans]
+    if not measurements:
         return None
-    if any(p != profiles[0] for p in profiles):
+    if any(p != measurements[0] for p in measurements):
         raise ValueError("shared Plans require identical pool memory evidence")
-    return profiles[0]
+    return measurements[0]
 
 
 def pool_process_reservation(plans: Sequence["Plan"]) -> int:
-    profile = shared_pool_memory(plans)
-    return 0 if profile is None else profile.process_reservation_bytes
+    measurement = shared_pool_memory(plans)
+    return 0 if measurement is None else measurement.process_reservation_bytes

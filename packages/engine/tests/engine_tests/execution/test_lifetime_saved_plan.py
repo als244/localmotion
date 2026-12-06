@@ -84,7 +84,7 @@ class NormalizedPackedNetwork(RegionNetwork):
         pytest.param(True, True, True, marks=pytest.mark.slow),
     ],
 )
-def test_public_lifetimes_profile_plan_and_train_without_serializing_selector(
+def test_public_lifetimes_measure_plan_and_train_without_serializing_selector(
     tmp_path, lora, retain_sequence, compact_views, replay_work=False
 ):
     if not torch.cuda.is_available():
@@ -202,9 +202,9 @@ def test_public_lifetimes_profile_plan_and_train_without_serializing_selector(
 
 @pytest.mark.cuda
 @pytest.mark.parametrize("lora,retain_sequence", [(False, False), (True, True)])
-def test_public_replay_and_compaction_profile_plan_and_train_cold(
+def test_public_replay_and_compaction_measurement_plan_and_train_cold(
     tmp_path, lora, retain_sequence
 ):
-    test_public_lifetimes_profile_plan_and_train_without_serializing_selector(
+    test_public_lifetimes_measure_plan_and_train_without_serializing_selector(
         tmp_path, lora, retain_sequence, compact_views=True, replay_work=True
     )

@@ -22,7 +22,7 @@ from localmotion_client import (
     TransferRates,
 )
 from localmotion_client.parallelism import data_parallel
-from localmotion_client.preparation import ProfilingConfig
+from localmotion_client.preparation import MeasurementConfig
 from localmotion_client.text import text_batch
 from workload_tests.components.test_moe_components import settings
 
@@ -38,7 +38,7 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
         operations={"step": ["metrics"]},
     )
     build = build_training(
-        tmp_path / "build.lm",
+        tmp_path / "builds.lm",
         workload,
         build_candidates=BuildCandidates(
             microbatch_sizes=[8],
@@ -46,24 +46,24 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
             parallelism=[data_parallel(1), data_parallel(1, min_shard_bytes=0)],
         ),
     )
-    profile = tmp_path / "profile.lm"
+    measurement = tmp_path / "measurements.lm"
     token = "test-plan-variants" * 2
     with Server(
-        service_root=tmp_path / "profile-service",
+        service_root=tmp_path / "measurement-service",
         authentication=BearerTokens({token: "owner"}),
     ) as server:
         server.start(port=0)
         with ServiceClient(
             f"http://127.0.0.1:{server.address[1]}", token=token
         ) as service:
-            service.profile_training(
+            service.measure_training(
                 build,
-                profile,
-                profiling=ProfilingConfig(
+                measurement,
+                measurement=MeasurementConfig(
                     conditioning_seconds=0.001, measurement_seconds=0.003
                 ),
             ).result(300)
-    for path, phase in ((build, "build"), (profile, "profile")):
+    for path, phase in ((build, "build"), (measurement, "measure")):
         with zipfile.ZipFile(path) as archive:
             assert len(variant_collection(archive, phase).manifest["variants"]) == 2
 
@@ -89,7 +89,7 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
         ]
     )
     archive = plan_training(
-        profile,
+        measurement,
         tmp_path / "plans.lm",
         global_batch=BatchConfig(limits={"token_capacity": 16, "max_sequences": 2}),
         plan_candidates=cases,

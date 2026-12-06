@@ -19,6 +19,7 @@ from localmotion.artifacts.state_inventory import program_state
 from localmotion.artifacts.tensors import tensor_geometry
 from localmotion.ir import MemoryLocation, Persistence
 from localmotion.planning.training.bind import bind_training
+from localmotion.schema import TASK_FORM_KEY
 
 
 @pytest.mark.parametrize("reduction", [False, True])
@@ -63,19 +64,19 @@ def test_derivation_keeps_all_backward_forms_and_producer_gradients(
         program_state(result).shared_aliases(program_state(optimizer))["gradient"]
         == "gradient"
     )
-    original_profiles = {
-        d.profile_key
+    original_measurements = {
+        d.measurement_key
         for d in source.task_definitions
-        if d.profile_key.startswith(("input", "backward"))
+        if d.measurement_key.startswith(("input", "backward"))
     }
-    assert {d.profile_key for d in result.task_definitions} == original_profiles | {
-        "invocation_start"
-    }
+    assert {
+        d.measurement_key for d in result.task_definitions
+    } == original_measurements | {"invocation_start"}
     # Both first-write and additive forms remain available after pruning.
     fresh = instantiate_examples(result, [0])
     accumulated = bind_training(fresh, accumulate=True)
     assert {
-        task.profile_id for task in accumulated.tasks if task.phase == "backward"
+        task.measurement_id for task in accumulated.tasks if task.phase == "backward"
     } == {"backward0.True"}
     assert any(r.alias_group_id == "gradient" for r in accumulated.initial_residency)
     result.save(tmp_path / "backward.lm")
@@ -154,9 +155,11 @@ def test_saved_backward_identity_is_independent_of_python_hash_seed(tmp_path):
                     inputs.append(
                         {"leaf_index": len(inputs), "object_id": "gradient.second"}
                     )
-                    profile = bindings["task_inputs"][form["backward"]["profile_key"]]
-                    profile["tensor_positions"].append(len(inputs) - 1)
-                    profile["tensor_geometry"].append(
+                    measurement = bindings["task_inputs"][
+                        form["backward"][TASK_FORM_KEY]
+                    ]
+                    measurement["tensor_positions"].append(len(inputs) - 1)
+                    measurement["tensor_geometry"].append(
                         tensor_geometry(source)["gradient"]
                     )
     source = replace(

@@ -4,10 +4,11 @@ import pytest
 import torch
 from torch import nn
 
-from localmotion import Parallelism, build_step, measure_program
+from localmotion import Parallelism, build_step, measure_computation
 from localmotion.artifacts.tasks import stage_jobs
 from localmotion.pytorch.executable import restore_executable
 from localmotion.pytorch.task_inputs import prepare_inputs
+from localmotion.schema import TASK_FORM_KEY
 
 
 class MutableBuffers(nn.Module):
@@ -29,7 +30,7 @@ def test_replaced_buffers_stay_whole_while_parameters_are_sharded(monkeypatch):
         pytest.skip("requires one representative GPU")
 
     def forbidden(*args, **kwargs):
-        raise AssertionError("local build/profiling must not create process groups")
+        raise AssertionError("local build/measurement must not create process groups")
 
     monkeypatch.setattr(torch.distributed, "init_process_group", forbidden)
     monkeypatch.setattr(torch.distributed, "new_group", forbidden)
@@ -44,13 +45,15 @@ def test_replaced_buffers_stay_whole_while_parameters_are_sharded(monkeypatch):
         partition="whole",
         parallelism=Parallelism.dp(ranks_per_replica=2, min_shard_bytes=0),
     )
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-    assert profiles.tasks
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
+    assert measurements.tasks
     checked = set()
     for job in stage_jobs(program, None):
         if "forward" not in job:
             continue
-        key = job["forward"]["profile_key"]
+        key = job["forward"][TASK_FORM_KEY]
         function = restore_executable(
             program.executables[key],
             dependencies=program.bindings["operator_dependencies"].get(key, ()),

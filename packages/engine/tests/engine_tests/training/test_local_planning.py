@@ -15,17 +15,18 @@ from engine_tests.training.test_allocation_coverage import certify, compiler_fix
 from engine_tests.training.test_measurement_reuse import REUSE
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
-from localmotion import Profiles, TaskProfile, apply_profiles, plan_training
+from localmotion import Measurements, TaskMeasurement, apply_measurements, plan_training
 from localmotion.artifacts._values import plain
 from localmotion.errors import PlanInfeasibleError
 from localmotion.parallelism import InputFieldPlacement, InputPlacement, Parallelism
+from localmotion.schema import MEASUREMENT_SCENARIO
 from localmotion.task.allocations.contract import TaskAllocationContract
 from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
 from localmotion.task.layout import reconcile_compiled_task_layout
-from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.measurements import TaskObservation
 from localmotion.task.storage import (
     OutputView,
     StorageRoot,
@@ -37,7 +38,7 @@ from localmotion.training.preparation import setup
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.cost_evidence import (
     communication_edits,
-    profile_edits,
+    measurement_edits,
 )
 from localmotion.training.preparation.artifacts.measurement_export import (
     export_measurements,
@@ -99,7 +100,7 @@ def measured(tmp_path, monkeypatch, request):
             0, TaskAllocationOperation.ALLOCATE, 16, 16, (0, 1), (0, 0)
         ),
     )
-    measurement = TaskMeasurement(
+    measurement = TaskObservation(
         1000, 0, 0, (), (1000,), "static fixture", allocation_trace=trace
     )
     memory = {
@@ -129,7 +130,7 @@ def measured(tmp_path, monkeypatch, request):
                     }
                 },
                 "preparation_template": template.signature(),
-                "profiling_scenario": template.signature()["scenario"],
+                MEASUREMENT_SCENARIO: template.signature()["scenario"],
                 "compiler_memory": {
                     "input": compiler_fixture(template).bindings["compiler_memory"][
                         "update_impl"
@@ -146,15 +147,15 @@ def measured(tmp_path, monkeypatch, request):
                 parallelism=inv.layouts.setup.context.parallelism,
             ),
         )
-        source = apply_profiles(
+        source = apply_measurements(
             program,
-            Profiles(
+            Measurements(
                 tasks={
-                    d.profile_key: TaskProfile(
-                        1e-6 if d.profile_key == "input" else 0,
+                    d.measurement_key: TaskMeasurement(
+                        1e-6 if d.measurement_key == "input" else 0,
                         0,
                         metadata=memory
-                        if d.profile_key == "input"
+                        if d.measurement_key == "input"
                         else {
                             "memory_kind": "static",
                             "duration_kind": "measured",
@@ -166,9 +167,9 @@ def measured(tmp_path, monkeypatch, request):
                 metadata={
                     "memory_kind": "static",
                     "preparation_template": key,
-                    "profiling_scenario": template.signature()["scenario"],
-                    "profiling_options": (
-                        inv.layouts.setup.config.preparation.profiling.to_dict()
+                    "measurement_scenario": template.signature()["scenario"],
+                    "measurement_options": (
+                        inv.layouts.setup.config.preparation.measurement.to_dict()
                     ),
                     "external_headroom_bytes": (
                         inv.layouts.setup.config.preparation.external_headroom_bytes
@@ -177,7 +178,7 @@ def measured(tmp_path, monkeypatch, request):
             ),
         )
         program.save(root / "programs" / f"{key}.lm")
-        for stage in ("profiled", "calibrated"):
+        for stage in ("measured", "calibrated"):
             source.save(root / stage / f"{key}.lm")
         communication().save(root / "communication" / f"{key}.lm")
     path = export_measurements(
@@ -211,7 +212,7 @@ def test_executable_replan_preserves_measured_sources_across_revisions(
     )
     monkeypatch.setattr(executable, "load_registry", lambda _: registry)
     monkeypatch.chdir(tmp_path)
-    archive.rename("profile.lm")
+    archive.rename("measurements.lm")
     destination = plan_training(report="plans.html", workers=1)
     assert destination == tmp_path / "plans.lm"
     assert (tmp_path / "plans.html").is_file()
@@ -224,7 +225,7 @@ def test_executable_replan_preserves_measured_sources_across_revisions(
 
 
 @pytest.mark.parametrize("measured", [2], indirect=True)
-def test_legacy_profile_replans_multiple_batches_on_the_original_rank_programs(
+def test_legacy_measurement_replans_multiple_batches_on_the_original_rank_programs(
     measured, monkeypatch, tmp_path
 ):
     _, archive, inputs, _ = measured
@@ -269,14 +270,14 @@ def test_executable_replan_rejects_incompatible_installed_capture(
     assert not destination.exists()
 
 
-def changed_profiles(inputs):
-    result = {key: source.profiles for key, source in inputs.sources.items()}
-    for profiles in result.values():
-        profile = profiles.tasks["input"]
-        profiles.tasks["input"] = replace(
-            profile,
-            duration_seconds=profile.duration_seconds * 3,
-            metadata={**profile.metadata, "duration_kind": "estimated"},
+def changed_measurements(inputs):
+    result = {key: source.measurements for key, source in inputs.sources.items()}
+    for measurements in result.values():
+        measurement = measurements.tasks["input"]
+        measurements.tasks["input"] = replace(
+            measurement,
+            duration_seconds=measurement.duration_seconds * 3,
+            metadata={**measurement.metadata, "duration_kind": "estimated"},
         )
     return result
 
@@ -320,7 +321,7 @@ def test_local_cpu_plans_roundtrip_and_reconcile_original_memory_without_binarie
 ):
     root, _, inputs, target = measured
     config = target.layouts.setup.config
-    profiles = changed_profiles(inputs)
+    measurements = changed_measurements(inputs)
     comm = {
         key: replace(
             value,
@@ -329,13 +330,16 @@ def test_local_cpu_plans_roundtrip_and_reconcile_original_memory_without_binarie
         )
         for key, value in inputs.communication.items()
     }
-    proposal = inputs.plan(config=config, profiles=profiles, communication=comm)
+    proposal = inputs.plan(config=config, measurements=measurements, communication=comm)
     ref = proposal.write(tmp_path / "local.lm")
     with zipfile.ZipFile(tmp_path / "local.lm") as archive:
         assert set(archive.namelist()) == {"manifest.json", "artifact.bin"}
         assert not json.loads(archive.read("manifest.json"))["blobs"]
     assert ref.media_type == "application/vnd.localmotion.local-plans+zip"
     restored = LocalPlans.load(tmp_path / "local.lm")
+    previous = proposal.to_dict()
+    previous["profiles"] = previous.pop("measurements")
+    assert LocalPlans.from_dict(previous).to_dict() == restored.to_dict()
     bundle, edits = reconcile_local_plans(restored, root, target)
     assert edits and all(
         row["tasks"] and row["communication"] for row in edits.values()
@@ -351,9 +355,9 @@ def test_local_cpu_plans_roundtrip_and_reconcile_original_memory_without_binarie
     for key, source in bundle.sources.items():
         assert source.program.digest == inputs.sources[key].program.digest
         assert source.fixed_device_bytes == inputs.sources[key].fixed_device_bytes
-        assert source.task_profiles["input"].duration_seconds == 3e-6
+        assert source.task_measurements["input"].duration_seconds == 3e-6
     assert all(
-        source.task_profiles["input"].duration_seconds == 1e-6
+        source.task_measurements["input"].duration_seconds == 1e-6
         for source in inputs.sources.values()
     )
 
@@ -396,11 +400,11 @@ def test_local_shared_plans_decode_and_validate_once_without_sharing_mutable_val
         for key, row in restored.plans.items()
         if key != name and row is restored.plans[name]
     )
-    changed = value["plans"][name]["profiled_program"]["program"]
-    original = value["plans"][duplicate]["profiled_program"]["program"]["name"]
+    changed = value["plans"][name]["measured_program"]["program"]
+    original = value["plans"][duplicate]["measured_program"]["program"]["name"]
     changed["name"] = "changed rank-local computation"
-    assert value["plans"][duplicate]["profiled_program"]["program"]["name"] == original
-    assert restored.plans[name]["profiled_program"]["program"]["name"] == original
+    assert value["plans"][duplicate]["measured_program"]["program"]["name"] == original
+    assert restored.plans[name]["measured_program"]["program"]["name"] == original
     damaged, _ = reconcile_local_plans(LocalPlans.from_dict(value), root, target)
     with pytest.raises(ValueError, match="source operation"):
         damaged.recheck(installed())
@@ -427,23 +431,23 @@ def test_server_rejects_tampered_local_proposals_before_worker_admission(
     root, _, inputs, target = measured
     proposal = inputs.plan(config=target.layouts.setup.config)
     value = proposal.to_dict()
-    key = next(iter(value["profiles"]))
-    profile = value["profiles"][key]
+    key = next(iter(value["measurements"]))
+    measurement = value["measurements"][key]
     plan = next(iter(value["plans"].values()))
     if damage == "workspace":
-        profile["tasks"]["input"]["workspace_bytes"] += 1
+        measurement["tasks"]["input"]["workspace_bytes"] += 1
     elif damage == "provenance":
-        profile["tasks"]["input"]["metadata"]["memory_kind"] = "estimated"
+        measurement["tasks"]["input"]["metadata"]["memory_kind"] = "estimated"
     elif damage == "fixed":
-        profile["fixed_device_bytes"] += 1
+        measurement["fixed_device_bytes"] += 1
     elif damage == "kind":
-        profile["tasks"]["input"]["duration_seconds"] *= 2
+        measurement["tasks"]["input"]["duration_seconds"] *= 2
     elif damage == "task":
-        profile["tasks"]["input"]["compatibility_digest"] = "changed"
+        measurement["tasks"]["input"]["compatibility_digest"] = "changed"
     elif damage == "code":
-        plan["profiled_program"]["program"]["executables"]["input"] = "a" * 64
+        plan["measured_program"]["program"]["executables"]["input"] = "a" * 64
     elif damage == "pool":
-        plan["profiled_program"]["program"]["alias_groups"][0]["size_bytes"] *= 2
+        plan["measured_program"]["program"]["alias_groups"][0]["size_bytes"] *= 2
     elif damage == "schedule":
         plan["timeline"]["makespan_ns"] += 1
     elif damage == "candidate":
@@ -484,11 +488,11 @@ assert proposal.candidates
 def test_local_cost_changes_cannot_relabel_memory_or_collective_geometry(measured):
     _, _, inputs, target = measured
     key = next(iter(inputs.sources))
-    source = inputs.sources[key].profiles
+    source = inputs.sources[key].measurements
     altered = source.merge()
     altered.setup["device"] = "another"
     with pytest.raises(ValueError, match="setup"):
-        profile_edits(source, altered)
+        measurement_edits(source, altered)
     original = inputs.communication[key]
     with pytest.raises(ValueError, match="evidence"):
         communication_edits(original, replace(original, topology={"other": (0,)}))

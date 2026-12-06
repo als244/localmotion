@@ -2,7 +2,7 @@
 
 A step repeats its stages: identical layers share one compiled form, and each
 microbatch runs every stage again. Alternatives are therefore grouped by form,
-the tasks' profiles option by option, and each form is described once with the
+the tasks' measurements option by option, and each form is described once with the
 count of occurrences that chose each option.
 
 A form is a kind of stage, lettered in the order the program first reaches it,
@@ -17,6 +17,8 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from statistics import median
 from typing import Any
+
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
 
 from .facts import _mutated
 
@@ -80,11 +82,11 @@ def alternatives_data(
 
     ``forms`` holds one entry per distinct alternative group: its lettered
     ``kind``, how many occurrences share it, how many chose each option, and
-    each option's tasks with profiled time and sizes. ``map`` places every
+    each option's tasks with measured time and sizes. ``map`` places every
     occurrence on a grid when ``positions`` gives each group a ``(column,
     row)``, such as its microbatch and stage. ``single`` lists the tasks
-    outside every group, by phase and profile. ``labels`` says what a
-    profile's tasks do; ``measured_ns`` gives the durations a trace observed
+    outside every group, by phase and measurement. ``labels`` says what a
+    measurement's tasks do; ``measured_ns`` gives the durations a trace observed
     for a task, and is summarised over the occurrences that ran.
 
     ``covers`` gives the parts of the model each task reaches, by task id:
@@ -95,8 +97,8 @@ def alternatives_data(
     occurs.
 
     A task's sizes are the device bytes its inputs, outputs and mutated objects
-    reach. Its total is the bytes all three reach together plus its profiled
-    workspace: what must be resident for the task to run. A profile without a
+    reach. Its total is the bytes all three reach together plus its measured
+    workspace: what must be resident for the task to run. A measurement without a
     workspace leaves the total unknown rather than smaller.
     """
 
@@ -106,7 +108,7 @@ def alternatives_data(
     chosen = {item["group_id"]: item["option_id"] for item in selections}
     tasks = {task["task_id"]: task for task in program["tasks"]}
     objects = {item["object_id"]: item for item in program["objects"]}
-    profiles = {item["profile_id"]: item for item in program.get("profiles", ())}
+    measurements = {item[TASK_COST_ID]: item for item in program.get(TASK_COSTS, ())}
     alias_size = {
         group["alias_group_id"]: int(group["size_bytes"])
         for group in program["alias_groups"]
@@ -116,14 +118,14 @@ def alternatives_data(
         inputs = tuple(task.get("inputs", ()))
         outputs = tuple(task.get("outputs", ()))
         mutated = _mutated(task)
-        profile = profiles.get(task["profile_id"], {})
-        workspace = profile.get("workspace_bytes")
+        measurement = measurements.get(task[TASK_COST_ID], {})
+        workspace = measurement.get("workspace_bytes")
         reach = _extent({*inputs, *outputs, *mutated}, objects)
         return {
             "phase": str(task.get("phase")),
-            "profile": task["profile_id"],
-            "label": labels.get(task["profile_id"], ""),
-            "runtime_ns": profile.get("runtime_ns"),
+            "measurement": task[TASK_COST_ID],
+            "label": labels.get(task[TASK_COST_ID], ""),
+            "runtime_ns": measurement.get("runtime_ns"),
             "input_bytes": _extent(inputs, objects),
             "output_bytes": _extent(outputs, objects),
             "mutated_bytes": _extent(mutated, objects),
@@ -151,7 +153,7 @@ def alternatives_data(
             (
                 option["option_id"],
                 tuple(
-                    (str(tasks[task_id].get("phase")), tasks[task_id]["profile_id"])
+                    (str(tasks[task_id].get("phase")), tasks[task_id][TASK_COST_ID])
                     for task_id in option["active_task_ids"]
                 ),
             )
@@ -193,7 +195,7 @@ def alternatives_data(
                 form["options"], described, retained, strict=True
             )
         ):
-            # Equal profiles normally mean equal shapes; say so when they do not.
+            # Equal measurements normally mean equal shapes; say so when they do not.
             form["sizes_vary"] = True
         form["instances"] += 1
         form_of[group["group_id"]] = form["index"]
@@ -254,7 +256,7 @@ def alternatives_data(
     for task in program["tasks"]:
         if task["task_id"] in grouped:
             continue
-        form_key = (str(task.get("phase")), task["profile_id"])
+        form_key = (str(task.get("phase")), task[TASK_COST_ID])
         if form_key not in single:
             single[form_key] = {"count": 0, "covers": [], **describe(task)}
         single[form_key]["count"] += 1

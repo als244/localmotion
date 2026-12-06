@@ -5,17 +5,17 @@ import json
 from pathlib import Path
 
 from localmotion import (
-    ProfiledProgram,
+    MeasuredProgram,
     Program,
-    apply_profiles,
+    apply_measurements,
     build_step,
     measure_communication,
+    measure_computation,
     measure_overlap,
-    measure_program,
 )
 from localmotion.orchestration.communication import communication_probes
 from localmotion.orchestration.launch.workers import workers
-from localmotion.orchestration.profiling import profiling_options
+from localmotion.orchestration.measurement import measurement_options
 
 
 def read(path):
@@ -51,9 +51,9 @@ def run(root, phase):
                 program.save(root / "programs" / filename)
             return
         program = Program.load(root / "programs" / filename)
-        timing = profiling_options(request)
-        if phase == "profile":
-            profiles = measure_program(
+        timing = measurement_options(request)
+        if phase == "measure":
+            measurements = measure_computation(
                 program,
                 device="cuda:0",
                 rank_map=group.rank_map,
@@ -61,7 +61,9 @@ def run(root, phase):
                 options=timing,
             )
             if group.rank == 0:
-                apply_profiles(program, profiles).save(root / "profiled" / filename)
+                apply_measurements(program, measurements).save(
+                    root / "measured" / filename
+                )
             return
         probe, collectives = communication_probes((program,))
         communication = measure_communication(
@@ -71,21 +73,21 @@ def run(root, phase):
             device="cuda:0",
             options=timing,
         )
-        profiled = ProfiledProgram.load(root / "profiled" / filename)
+        measured = MeasuredProgram.load(root / "measured" / filename)
         overlap = measure_overlap(
-            profiled, communication, device="cuda:0", rank_map=group.rank_map
+            measured, communication, device="cuda:0", rank_map=group.rank_map
         )
         if group.rank == 0:
             communication.save(root / "communication.lm")
-            apply_profiles(program, profiled.profiles.merge(overlap)).save(
-                root / "profiled" / filename
+            apply_measurements(program, measured.measurements.merge(overlap)).save(
+                root / "measured" / filename
             )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("phase", choices=("build", "profile", "communicate"))
+    parser.add_argument("phase", choices=("build", "measure", "communicate"))
     args = parser.parse_args()
     run(args.root, args.phase)
 

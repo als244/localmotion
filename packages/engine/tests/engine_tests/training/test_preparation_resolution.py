@@ -187,7 +187,7 @@ def test_worker_headroom_resolves_without_changing_task_timing_policy(
     assert decode(encode(resolved)) == resolved
     assert resolved.external_headroom_bytes == expected
     assert resolved.origins["external_headroom_bytes"] == origin
-    assert resolved.origins["profiling"] == "engine_default"
+    assert resolved.origins["measurement"] == "engine_default"
 
 
 def test_builtin_preserves_coverage_for_each_explicit_batch_option():

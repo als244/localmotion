@@ -96,5 +96,5 @@ with Executor(
         assert losses == json.loads((directory / "losses.json").read_text())[1:]
 
 assert "localmotion.build" not in sys.modules
-assert "localmotion.profiling.measure" not in sys.modules
+assert "localmotion.measurement.computation" not in sys.modules
 print(f"Qualified partial saved training {mode}", flush=True)

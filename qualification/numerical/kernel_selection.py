@@ -1,7 +1,7 @@
 """One measured external-kernel selection shared by both numerical arms.
 
 Only warm-up may tune. Reference execution and build captures pin the recorded
-choices; profile/execute replay the choices already packaged by build. This
+choices; measurement/execute replay the choices already packaged by build. This
 controls external autotuners, not every Inductor fusion or vendor BLAS heuristic.
 Provider-specific configuration remains outside the LocalMotion engine.
 """

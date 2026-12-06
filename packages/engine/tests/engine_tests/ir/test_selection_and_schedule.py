@@ -16,7 +16,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
     ValidationError,
 )
@@ -72,7 +72,7 @@ def _retained_spill_output_program() -> LocalMotionProgram:
             AliasGroupSpec("state_storage", "cuda_0", 64, retain_spill_copy=True),
         ),
         objects=(ObjectSpec("state", "state_storage", 0, 64),),
-        profiles=(TaskProfile("update_profile", 10, 0, "update_abi"),),
+        measurements=(TaskCost("update_profile", 10, 0, "update_abi"),),
         tasks=(
             TaskSpec(
                 "update",

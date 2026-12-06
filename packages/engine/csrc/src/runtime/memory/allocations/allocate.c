@@ -231,7 +231,7 @@ LocalMotionStatus localmotion_memory_pool_allocate(
     /*
      * Keep large, short-lived framework values at the high end of an
      * unsealed pool while small persistent allocations grow from the low end.  A
-     * provider cache retained by an isolated profiling task then occupies a
+     * provider cache retained by an isolated measurement task then occupies a
      * compact prefix instead of pinning a tiny range behind a multi-gigabyte
      * representative input.  Fixed-layout allocations bypass this policy.
      */

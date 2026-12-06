@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from localmotion.artifacts.component_layouts import attach_component_layouts
 from localmotion.artifacts.program import Program
+from localmotion.schema import MEASUREMENT_SCENARIO
 from localmotion.training.components.registry import Registry
 from localmotion.training.preparation.capture.allocation_coverage import (
     allocation_coverage,
@@ -108,7 +109,7 @@ def build_template(
         bindings={
             **program.bindings,
             "preparation_template": template.signature(),
-            "profiling_scenario": template.signature()["scenario"],
+            MEASUREMENT_SCENARIO: template.signature()["scenario"],
         },
     )
     program = replace(

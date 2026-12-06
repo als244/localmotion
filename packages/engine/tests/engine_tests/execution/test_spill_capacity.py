@@ -34,7 +34,7 @@ def test_explicit_pool_is_preserved_and_must_cover_the_whole_worker():
 
 def test_only_declared_backends_reuse_larger_capacity_memory_evidence():
     pinned, extension = PinnedHostPool(100), SpillPool(100)
-    assert pinned.accepts_memory_profile_capacity(1000)
-    assert not extension.accepts_memory_profile_capacity(1000)
-    assert extension.accepts_memory_profile_capacity(100)
-    assert not pinned.accepts_memory_profile_capacity(99)
+    assert pinned.accepts_memory_measurement_capacity(1000)
+    assert not extension.accepts_memory_measurement_capacity(1000)
+    assert extension.accepts_memory_measurement_capacity(100)
+    assert not pinned.accepts_memory_measurement_capacity(99)

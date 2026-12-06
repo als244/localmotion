@@ -11,10 +11,10 @@ from engine_tests.execution.helpers import run_worker
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
+    apply_measurements,
     build_forward,
     instantiate_examples,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 
@@ -68,19 +68,21 @@ def test_saved_forward_counts_in_cold_worker(tmp_path, preserve):
     if preserve:
         assert not any(task.mutations for task in source.tasks)
     source = replace(source, bindings={**source.bindings, "operation_mode": "training"})
-    profile = measure_program(source, warmup_seconds=0.001, measure_seconds=0.002)
+    measurement = measure_computation(
+        source, warmup_seconds=0.001, measure_seconds=0.002
+    )
     count = instantiate_examples(source, [0, 0, 0])
     repeated = instantiate_examples(count, [2, 0])
     for name, program in (("count", count), ("single", source), ("repeated", repeated)):
         assert program.executables == source.executables
         plan = plan_program(
-            apply_profiles(program, profile),
+            apply_measurements(program, measurement),
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )
         plan.save(tmp_path / f"{name}.lm")
     source.save(tmp_path / "source.lm")
-    profile.save(tmp_path / "profiles.lm")
+    measurement.save(tmp_path / "measurements.lm")
     model = CountedOutputs()
     with torch.no_grad():
         model.weight.copy_(torch.arange(16).reshape(4, 4) / 32)

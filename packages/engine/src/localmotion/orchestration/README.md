@@ -9,7 +9,7 @@ choose a training or measurement protocol, or interpret workload configuration.
 | Module | Responsibility |
 | --- | --- |
 | `launch/processes` | Fresh Python / single-node torchrun command construction |
-| `launch/rank_device` | Shared ordinary/profiled script/module wrapper that isolates the assigned GPU while preserving both global and local rank identities |
+| `launch/rank_device` | Shared ordinary/measured script/module wrapper that isolates the assigned GPU while preserving both global and local rank identities |
 | `launch/workers` | Host Gloo rendezvous, launcher-to-logical rank mapping and small result gathers |
 | `launch/staging` | Quota-bound node-local artifact delivery, complete size/checksum checks and consumer ownership |
 | `launch/supervision` | Fresh owned process groups, non-reaping exit observation, bounded logs and orderly/forced shutdown |
@@ -54,7 +54,7 @@ independent single-worker attempts only.
 
 Callers keep their own policies:
 
-- `localmotion.training.preparation` composes the public build/profile/plan phases
+- `localmotion.training.preparation` composes the public build/measure/plan phases
   from registered workload components. The service owns subsequent execution;
   model, input, objective and initialization hooks stay with their components.
 - `tools/planning` owns measurement corpora and planner comparisons.

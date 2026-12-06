@@ -15,6 +15,7 @@ from localmotion.parallelism import (
     OutputPlacement,
     Parallelism,
 )
+from localmotion.schema import MEASUREMENT_SCENARIO
 from localmotion.training.components import (
     PreparationComponent,
     RepresentativePattern,
@@ -183,7 +184,7 @@ def test_saved_template_identity_is_checked_before_cpu_derivation(tmp_path):
         bindings={
             **original.bindings,
             "preparation_template": template.signature(),
-            "profiling_scenario": template.signature()["scenario"],
+            MEASUREMENT_SCENARIO: template.signature()["scenario"],
         },
     )
     backward = instantiate_template(template, use.main, program)
@@ -195,8 +196,8 @@ def test_saved_template_identity_is_checked_before_cpu_derivation(tmp_path):
         backward.bindings["gradient_geometry"]
         == optimizer.bindings["gradient_geometry"]
     )
-    assert {d.profile_key for d in backward.task_definitions} <= {
-        d.profile_key for d in program.task_definitions
+    assert {d.measurement_key for d in backward.task_definitions} <= {
+        d.measurement_key for d in program.task_definitions
     }
     for bad_use, bad_program in (
         (use.main, original),

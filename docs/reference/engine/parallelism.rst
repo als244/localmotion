@@ -5,8 +5,8 @@ Declare how a model's parameters, gradients, and optimizer state are owned
 across ranks (`~localmotion_client.Parallelism`), and how each batch's inputs,
 loss, and outputs divide among them (`InputPlacement`).
 
-`Parallelism.to_dict <localmotion_client.Parallelism.to_dict>` and
-`Parallelism.from_dict <localmotion_client.Parallelism.from_dict>` convert to
+``Parallelism.to_dict`` and
+``Parallelism.from_dict`` convert to
 and from the plain dict form described in
 :ref:`the parallelism declaration <parallelism-declaration>`. Gradients are
 summed across replicas (never averaged), so each rank's objective returns its

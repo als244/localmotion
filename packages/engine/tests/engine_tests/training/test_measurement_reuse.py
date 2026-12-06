@@ -41,7 +41,7 @@ def reference(body):
 
 
 @pytest.fixture
-def exported(measured, tmp_path):  # noqa: F811 - shared pytest fixture
+def exported(measured, tmp_path):
     root, inv = measured
     path = export_measurements(
         root,
@@ -81,6 +81,48 @@ def stage(exported, root, inv, **overrides):
     )
 
 
+@pytest.mark.parametrize("duplicate", [False, True])
+def test_legacy_stage_names_preserve_files_and_reject_ambiguous_exports(
+    exported, tmp_path, duplicate
+):
+    original, body, _ = exported
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    manifest = json.loads(members["manifest.json"])
+    for key, capture in manifest["captures"].items():
+        names = capture["files"]
+        current = names["measured"]
+        previous = f"profiled/{key}.lm"
+        names["profiled"] = previous
+        for index in ("files", "parts"):
+            manifest[index][previous] = manifest[index][current]
+            if not duplicate:
+                del manifest[index][current]
+        if not duplicate:
+            del names["measured"]
+    members["manifest.json"] = json.dumps(manifest).encode()
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    legacy = output.getvalue()
+    root = tmp_path / "target"
+    inv = target(original, root)
+    source = (original, legacy, reference(legacy))
+    if duplicate:
+        with pytest.raises(ValueError, match="duplicated"):
+            stage(source, root, inv)
+        assert not (root / REUSE_NAME).exists()
+        return
+    receipt = stage(source, root, inv)
+    assert receipt["calibration_reused"]
+    for key in inv.templates:
+        path = f"measured/{key}.lm"
+        checksum = hashlib.sha256((root / path).read_bytes()).hexdigest()
+        assert checksum == manifest["files"][f"profiled/{key}.lm"]["sha256"]
+        assert receipt["files"][path]["sha256"] == checksum
+
+
 def test_budget_changes_reuse_all_measured_cases_with_original_bytes(
     exported, tmp_path
 ):
@@ -109,7 +151,7 @@ def test_budget_changes_reuse_all_measured_cases_with_original_bytes(
             assert json.load(member) == receipt
 
 
-@pytest.mark.parametrize("change", ["profiling", "headroom", "placement", "subset"])
+@pytest.mark.parametrize("change", ["measurement", "headroom", "placement", "subset"])
 def test_changed_policy_or_assignment_only_reuses_compatible_phases(
     exported, tmp_path, change
 ):
@@ -118,9 +160,9 @@ def test_changed_policy_or_assignment_only_reuses_compatible_phases(
 
     def changed(config):
         prep = config.preparation
-        if change == "profiling":
+        if change == "measurement":
             prep = replace(
-                prep, profiling=replace(prep.profiling, measurement_seconds=0.5)
+                prep, measurement=replace(prep.measurement, measurement_seconds=0.5)
             )
         if change == "headroom":
             prep = replace(prep, external_headroom_bytes=768 << 20)
@@ -138,8 +180,8 @@ def test_changed_policy_or_assignment_only_reuses_compatible_phases(
     assert not receipt["calibration_reused"]
     assert {name.split("/")[0] for name in receipt["files"]} == (
         {"programs"}
-        if change in {"profiling", "headroom"}
-        else {"programs", "profiled"}
+        if change in {"measurement", "headroom"}
+        else {"programs", "measured"}
     )
     assert {
         name.split("/")[1].removesuffix(".lm") for name in receipt["files"]

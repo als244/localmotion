@@ -90,7 +90,7 @@ class PartitionedExport:
     repeated_groups: tuple[str, ...]
     user_output_indices: tuple[int, ...]
     #: The authentic integer and boolean stage outputs the partition derived
-    #: for profiling, keyed by producer stage and output index. A partition
+    #: for measurement, keyed by producer stage and output index. A partition
     #: of the same exported program at another position may be handed these
     #: instead of deriving its own.
     control_values: Mapping[tuple[int, int], torch.Tensor] = field(

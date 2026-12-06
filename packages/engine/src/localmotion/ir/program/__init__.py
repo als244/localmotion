@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 
-from localmotion.schema import artifact_schema
+from localmotion.schema import TASK_COSTS, artifact_schema
 from localmotion.serialization.sharing import read_record, shared_writer
 
 from ..serialization import (
@@ -48,7 +48,7 @@ from .specs import (
     MutationSpec,
     ObjectSpec,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from .timing import TaskOverlapCost, TaskResourcePhase
@@ -73,7 +73,7 @@ class LocalMotionProgram:
         The storages objects occupy.
     objects : tuple of ObjectSpec
         The values tasks read and write.
-    profiles : tuple of TaskProfile
+    measurements : tuple of TaskCost
         The measurements tasks refer to.
     tasks : tuple of TaskSpec
         The tasks, in execution order.
@@ -93,14 +93,16 @@ class LocalMotionProgram:
     devices: tuple[DeviceSpec, ...]
     alias_groups: tuple[AliasGroupSpec, ...]
     objects: tuple[ObjectSpec, ...]
-    profiles: tuple[TaskProfile, ...]
+    measurements: tuple[TaskCost, ...]
     tasks: tuple[TaskSpec, ...]
     task_alternative_groups: tuple[TaskAlternativeGroup, ...] = ()
 
     def __post_init__(self) -> None:
         require_shapes(self)
-        require_tuple(self.profiles, "program.profiles")
-        identities = index_identities(self, tuple(p.profile_id for p in self.profiles))
+        require_tuple(self.measurements, "program.measurements")
+        identities = index_identities(
+            self, tuple(p.measurement_id for p in self.measurements)
+        )
         check_alias_groups(self, identities)
         check_objects(self, identities)
         exclusive_pairs = check_alternative_groups(self, identities)
@@ -144,7 +146,7 @@ class LocalMotionProgram:
             "alias_groups": [group.to_dict() for group in self.alias_groups],
             "devices": [device.to_dict() for device in self.devices],
             "objects": [item.to_dict() for item in self.objects],
-            "profiles": [profile.to_dict() for profile in self.profiles],
+            TASK_COSTS: [measurement.to_dict() for measurement in self.measurements],
             "task_alternative_groups": [
                 group.to_dict() for group in self.task_alternative_groups
             ],
@@ -194,7 +196,7 @@ class LocalMotionProgram:
         devices = records("devices")
         aliases = records("alias_groups")
         objects = records("objects")
-        profiles = records("profiles")
+        measurements = records(TASK_COSTS)
         tasks = records("tasks")
         groups = records("task_alternative_groups")
         return cls(
@@ -212,9 +214,9 @@ class LocalMotionProgram:
                 read_record(ObjectSpec.from_value, item, f"program.objects[{index}]")
                 for index, item in enumerate(objects)
             ),
-            profiles=tuple(
-                read_record(TaskProfile.from_value, item, f"program.profiles[{index}]")
-                for index, item in enumerate(profiles)
+            measurements=tuple(
+                read_record(TaskCost.from_value, item, f"program.measurements[{index}]")
+                for index, item in enumerate(measurements)
             ),
             tasks=tuple(
                 read_record(TaskSpec.from_value, item, f"program.tasks[{index}]")
@@ -371,8 +373,8 @@ __all__ = [
     "TaskAlternativeChoice",
     "TaskAlternativeGroup",
     "TaskAlternativeOption",
+    "TaskCost",
     "TaskOverlapCost",
-    "TaskProfile",
     "TaskResourcePhase",
     "TaskSpec",
     "TransferPhase",

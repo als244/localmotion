@@ -26,7 +26,7 @@ def arguments(
             "--build-only",
             type=Path,
             nargs="?",
-            const=Path("build.lm"),
+            const=Path("builds.lm"),
             metavar="PATH",
             help="build all ranks on one GPU and save to a new .lm file or directory",
         )

@@ -1,1 +1,1 @@
-"""CPU-only collection from saved phase profiles; video rendering lives in video/."""
+"""Collect saved measurements on CPU. Video rendering lives in video/."""

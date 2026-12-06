@@ -53,7 +53,7 @@ The objective combines token cross-entropy with an MoE load-balancing loss.
 ## Build
 
 On one GPU, capture each candidate microbatch size once for equivalent ranks.
-`build.lm` contains Programs for all eight ranks. Build and Profile use
+`builds.lm` contains Programs for all eight ranks. Build and Measure use
 matching workload sources, LocalMotion sources, compute capability and toolchain.
 Run `python -m examples.pretrain.qwen30b.build`. [Build script](../../examples/pretrain/qwen30b/build.py)
 
@@ -63,7 +63,7 @@ from localmotion_client import BuildCandidates
 from localmotion_client.parallelism import data_parallel
 
 build_training(
-    "build.lm", workload,
+    "builds.lm", workload,
     build_candidates=BuildCandidates(
         microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128},
         microbatch_sizes=[8192, 16384, 32768, 65536],
@@ -72,17 +72,17 @@ build_training(
 )
 ```
 
-## Profile
+## Measure
 
-`profile_training` uploads `build.lm` to a service on eight GPUs. Once task
-and transfer measurements finish, the client downloads `profile.lm` and returns its path.
-Run `python -m examples.pretrain.qwen30b.profile`. [Profiling script](../../examples/pretrain/qwen30b/profile.py)
+`measure_training` uploads `builds.lm` to a service on eight GPUs. Once task
+and transfer measurements finish, the client downloads `measurements.lm` and returns its path.
+Run `python -m examples.pretrain.qwen30b.measure`. [Measurement script](../../examples/pretrain/qwen30b/measure.py)
 
 ```python
 from examples.pretrain.qwen30b.service import local_client
 
 with local_client() as service:
-    profile = service.profile_training("build.lm", "profile.lm", progress=True).result()
+    service.measure_training("builds.lm", "measurements.lm", progress=True).result()
 ```
 
 ## Plan
@@ -98,7 +98,7 @@ from localmotion import plan_training
 from localmotion_client import BatchConfig, Memory, PlanCandidates
 
 plan_training(
-    "profile.lm",
+    "measurements.lm",
     "plans.lm",
     global_batch=BatchConfig(limits={"token_capacity": 2097152}),
     plan_candidates=PlanCandidates(memory=[Memory(device_gib=20, spill_gib=96)]),

@@ -58,7 +58,7 @@ class WorkerExecution:
 
     def prepare(self, call: BoundWorkerCall) -> BoundWorkerCall:
         if self._capture is not None and call.command.history_id is None:
-            raise ValueError("Profiled calls require their coordinator history")
+            raise ValueError("Measured calls require their coordinator history")
         if call.command.request.runtime_trace:
             if self._traces is None or self._diagnostics is None:
                 raise ValueError("worker has no admitted trace publication")

@@ -1,4 +1,4 @@
-"""Measure a selected spill backend independently of task profiling."""
+"""Measure a selected spill backend independently of task measurement."""
 
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -8,7 +8,7 @@ from typing import Any
 import torch
 
 from localmotion.memory import SpillPool
-from localmotion.task.profiling import ProfilingOptions
+from localmotion.task.measurement_options import MeasurementOptions
 
 from .binding.groups import GroupBindings
 from .info import CommunicationInfo
@@ -20,7 +20,7 @@ def measure_spill(
     *,
     device: torch.device,
     sizes: tuple[int, ...],
-    options: ProfilingOptions,
+    options: MeasurementOptions,
     bindings: GroupBindings | None,
 ) -> CommunicationInfo:
     with ExitStack() as cleanup:

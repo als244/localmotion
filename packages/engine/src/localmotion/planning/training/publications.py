@@ -2,9 +2,10 @@
 
 from dataclasses import replace
 
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.program import Program
 from localmotion.ir import MemoryLocation, ObjectRole
+from localmotion.schema import TASK_FORM_KEY
 
 
 def _terminal_shard_gathers(program: Program) -> set[str]:
@@ -28,7 +29,7 @@ def _terminal_shard_gathers(program: Program) -> set[str]:
             weight = storage.get(alias)
             view = views.get(source.object_id)
             form = program.bindings.get("collective_tasks", {}).get(
-                publication["profile_key"], {}
+                publication[TASK_FORM_KEY], {}
             )
             if (
                 weight
@@ -45,7 +46,7 @@ def _terminal_shard_gathers(program: Program) -> set[str]:
                 and destination.size_bytes == weight["padded_bytes"]
             ):
                 name = f"{component['task_id']}.publish.{publication['name']}"
-                candidates[name] = (source, destination, publication["profile_key"])
+                candidates[name] = (source, destination, publication[TASK_FORM_KEY])
 
     if not candidates:
         return set()
@@ -56,10 +57,10 @@ def _terminal_shard_gathers(program: Program) -> set[str]:
     for task in reversed(program.tasks):
         candidate = candidates.get(names.get(task.task_id))
         if candidate and task.phase == "weight_communication":
-            source, destination, profile_key = candidate
+            source, destination, measurement_key = candidate
             if (
                 source.alias_group_id not in later_accesses
-                and task.profile_id == profile_key
+                and task.measurement_id == measurement_key
                 and task.inputs == (source.object_id, destination.object_id)
                 and not task.outputs
                 and tuple(m.object_id for m in task.mutations)
@@ -78,11 +79,11 @@ def _terminal_shard_gathers(program: Program) -> set[str]:
     return redundant
 
 
-def elide_weight_gathers(profiled: ProfiledProgram) -> ProfiledProgram:
-    program = profiled.program
+def elide_weight_gathers(measured: MeasuredProgram) -> MeasuredProgram:
+    program = measured.program
     redundant = _terminal_shard_gathers(program)
     if not redundant:
-        return profiled
+        return measured
 
     # Keep all ordering edges through removed tasks, including the issue order
     # across collective groups. Program.tasks is already in traversal order.
@@ -105,8 +106,8 @@ def elide_weight_gathers(profiled: ProfiledProgram) -> ProfiledProgram:
 
     names = program.bindings["task_names"]
     removed_names = {names[t] for t in redundant}
-    inactive = {t.profile_id for t in program.tasks if t.task_id in redundant} - {
-        t.profile_id for t in tasks
+    inactive = {t.measurement_id for t in program.tasks if t.task_id in redundant} - {
+        t.measurement_id for t in tasks
     }
     bindings = dict(program.bindings)
     bindings["optimizer_templates"] = [
@@ -132,13 +133,13 @@ def elide_weight_gathers(profiled: ProfiledProgram) -> ProfiledProgram:
         tasks=tuple(tasks),
         bindings=bindings,
         task_definitions=tuple(
-            d for d in program.task_definitions if d.profile_key not in inactive
+            d for d in program.task_definitions if d.measurement_key not in inactive
         ),
     )
     return replace(
-        profiled,
+        measured,
         program=bound,
-        task_profiles={
-            k: v for k, v in profiled.task_profiles.items() if k not in inactive
+        task_measurements={
+            k: v for k, v in measured.task_measurements.items() if k not in inactive
         },
     )

@@ -1,6 +1,6 @@
 """Allocation-free FP32 norm reductions into Executor-owned bounded buffers.
 
-These eager diagnostic launches are not captured, profiled or stored as tasks.
+These eager diagnostic launches are not captured, measured or stored as tasks.
 The first kernel uses at most 256 partial sums, independent of tensor size.
 """
 

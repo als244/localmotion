@@ -36,7 +36,7 @@ def test_qwen_dp8_demo_requests_eight_ranks_in_both_modes(
     monkeypatch.setattr("localmotion.build_training", build)
     monkeypatch.setattr("localmotion_client.ServiceClient", service)
     monkeypatch.setattr("examples.data.text.TokenBatches", Mock())
-    target = tmp_path / "build.lm"
+    target = tmp_path / "builds.lm"
     args = ["demo", "--output", str(tmp_path), "--url", "http://127.0.0.1:8000"]
     if build_only:
         args += ["--build-only", str(target)]

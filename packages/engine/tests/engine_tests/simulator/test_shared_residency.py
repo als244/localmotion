@@ -13,7 +13,7 @@ from localmotion.ir import (
     ResourceKind,
     ResourceSpec,
     SharedResidencyPolicy,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
     shared_residency_footprint,
 )
@@ -41,12 +41,12 @@ def _shared_input_program(*, output_bytes: int) -> LocalMotionProgram:
             ObjectSpec("shared", "shared_storage", 0, 64),
             ObjectSpec("output", "output_storage", 0, output_bytes),
         ),
-        profiles=(TaskProfile("task_profile", 10, 0, "task_contract"),),
+        measurements=(TaskCost("task_measurement", 10, 0, "task_contract"),),
         tasks=(
             TaskSpec(
                 "task",
                 ResourceSpec("device_0", ResourceKind.COMPUTE),
-                "task_profile",
+                "task_measurement",
                 inputs=("shared",),
                 outputs=("output",),
             ),

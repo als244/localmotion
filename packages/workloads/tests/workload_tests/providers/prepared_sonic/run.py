@@ -70,7 +70,7 @@ def run_phase(directory, phase, *, timeout, cpu=False):
     )
     if phase == "build" and os.environ.get("LOCALMOTION_SONIC_BUILD_CACHE"):
         # An explicitly supplied ordinary Quack build cache is optional. Cold
-        # profile/execute/resume still start with unrelated empty caches and
+        # measure/execute/resume still start with unrelated empty caches and
         # reject all external compilation/tuning. Never reuse a saved Program.
         environment["QUACK_CACHE_DIR"] = os.environ["LOCALMOTION_SONIC_BUILD_CACHE"]
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -147,7 +147,7 @@ def run_case(directory, case):
     for phase, timeout, cpu in (
         ("prepare", 60, True),
         ("build", 600, False),
-        ("profile", 180, False),
+        ("measure", 180, False),
         ("plan", 60, True),
         ("execute", 180, False),
         ("resume", 180, False),
@@ -163,8 +163,8 @@ def run_case(directory, case):
         for name in (
             "reference.pt",
             "program.lm",
-            "profiles.lm",
-            "profiled.lm",
+            "measurements.lm",
+            "measured.lm",
             "communication.lm",
             "plan.lm",
         ):

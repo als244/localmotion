@@ -37,7 +37,7 @@ device's when a traced step's diagnostics are given; a selection without a
 `simulation_result` is refused, and so is an object whose role `categorize`
 has no category for. `unconstrained(program, selections)` and
 `all_save(program)` return the two floors: every task back to back at its
-profiled time, every object resident and each task's profiled workspace while
+measured time, every object resident and each task's measured workspace while
 it runs, with nothing spilled and no transfers. `clock_label` names a view's
 clock; an `all_save` view whose cheapest alternatives include a recompute says
 that it is not a measured all-save baseline.
@@ -73,7 +73,7 @@ layout needs with every lease at its fixed offset). `at`, `peaks_by` and
 | `tokens_per_second_per_gpu` | Global token rate divided by the participating GPU count, displayed as **Tokens/s/GPU**. |
 | `execution_peak_gib`, `spill_peak_gib` | Each pool's peak by the walk. |
 | `idle_percent` | The share of the step outside scheduled or measured compute task intervals. Each measured interval includes kernel-launch gaps between its two device events. |
-| `recompute_percent` | The plan's regeneration overhead, what its recompute alternatives cost beyond their `save` options by the program's profiles, as a share of the span; `None` when a profile is missing. |
+| `recompute_percent` | The plan's regeneration overhead, what its recompute alternatives cost beyond their `save` options by the program's measurements, as a share of the span; `None` when a measurement is missing. |
 | `fetch_utilization_percent`, `evict_utilization_percent` | The share of the span the lane is busy, over the union of its intervals. |
 | `fetch_gib`, `evict_gib` | Full execution-object bytes the lane served. |
 | `fetch_host_gib`, `evict_host_gib` | Host-copy payload the lane moved. |
@@ -100,7 +100,7 @@ seconds, and on a traced view `collectives` and `transfer_phases`.
 `alternatives_data(program, selections, positions=None, labels=None,
 covers=None, measured_ns=None)` describes every alternative group of a
 program, chosen or not, for a page's task view. A step repeats its stages, so
-groups whose options activate the same profiles in the same phases are one
+groups whose options activate the same measurements in the same phases are one
 *form*, described once. A form is a kind of stage and is compiled once for
 every stage of its kind; a stage is one place in the model. A form therefore
 cannot say where a stage is: the caller gives the parts of the model each task
@@ -110,31 +110,31 @@ reaches, by task id, as `covers`.
 | --- | --- |
 | `options` | The option ids the program's groups offer, in first-seen order. |
 | `forms` | One entry per form: `index`, `kind` (a letter, `A`, `B`, ... `Z`, `AA`, in the order the program first reaches the form, so a letter belongs to one program and is not an identity across programs), `covers` (every part of the model the form's occurrences cover), `instances` (groups sharing the form), `sizes_vary` (an occurrence's sizes differ from the first, which is the one described) and `options`. |
-| `forms[].options` | Per option: `option`, `chosen` (occurrences that selected it), `tasks`, `runtime_ns` (the tasks' profiled time, `None` if any is unprofiled), and `retained_groups` and `retained_bytes`, the alias groups the option holds across the group's boundary. |
-| `tasks` rows | `phase`, `profile` (the task's profile id), `label` (what `labels` says the profile's tasks do, else empty), `runtime_ns` and `workspace_bytes` from the task's profile, `input_bytes`, `output_bytes`, `mutated_bytes`, `total_bytes` and `measured`. |
+| `forms[].options` | Per option: `option`, `chosen` (occurrences that selected it), `tasks`, `runtime_ns` (the tasks' measured time, `None` if any is unmeasured), and `retained_groups` and `retained_bytes`, the alias groups the option holds across the group's boundary. |
+| `tasks` rows | `phase`, `measurement` (the task's measurement id), `label` (what `labels` says the measurement's tasks do, else empty), `runtime_ns` and `workspace_bytes` from the task's measurement, `input_bytes`, `output_bytes`, `mutated_bytes`, `total_bytes` and `measured`. |
 | `map` | When `positions` gives every group a `(column, row)`: `columns`, and per row its `cells`, each `[chosen option, form index]` or `None` where no group sits, and its `covers`. `None` when any group has no position. |
-| `single` | The tasks outside every group, one row per phase and profile, with `count`, `covers` and the same columns. |
+| `single` | The tasks outside every group, one row per phase and measurement, with `count`, `covers` and the same columns. |
 | `covers` | Parts of the model, in the order first met, each `[path, number]` as the caller gave them: a module's path and, for a numbered member of a repeated part, its number (`["layers", 3]`, `["embedding", None]`). Empty without the `covers` argument, and for tasks it places nowhere. |
 
 A size is the device storage a set of objects reaches, each alias group's
 spans merged, so two views of one allocation count once. `total_bytes` is what
-a task's inputs, outputs and mutated objects reach together plus its profiled
-workspace, the storage that must be resident for it to run; without a profiled
+a task's inputs, outputs and mutated objects reach together plus its measured
+workspace, the storage that must be resident for it to run; without a measured
 workspace it is `None`, never the smaller number. `measured` summarises the
 durations `measured_ns` holds for a task over the occurrences that selected its
 option (`count`, `median_ns`, `min_ns`, `max_ns`); an option nothing selected
 never ran and has none. A saved Plan's report attaches this as each view's
 `alternatives`, with a group's microbatch and stage as its position, and with
-`labels` and `covers` from the Plan's program: what each profile's tasks do
+`labels` and `covers` from the Plan's program: what each measurement's tasks do
 (`forward`, `backward (accumulating)`, `all_gather`) and the parameters and
 buffers each task reads or changes. Progress lines and task errors name a task
-from the same source, beside the profile key a row carries as `profile`.
+from the same source, beside the measurement key a row carries as `measurement`.
 
 ## Reading the numbers
 
 - The execution pool has three peaks. The walk's sums the live leases as if
   they packed perfectly. The reported one is the simulation's device peak,
-  object bytes plus each running task's profiled workspace, where the layout
+  object bytes plus each running task's measured workspace, where the layout
   leases a task's allocations one by one. `required_bytes` is the peak with
   every lease at its fixed offset, at or above the walk's.
 - The spill walk applies the simulator's rules, so on the simulated view its
@@ -169,9 +169,9 @@ from the same source, beside the profile key a row carries as `profile`.
   their trigger task's end. The execution pool's leases sit at the device
   times of the events that open and close them, and `interpolated_leases`
   counts the instants placed between task boundaries instead.
-- `overhead_ns` is a recompute alternative's profiled time beyond its `save`
+- `overhead_ns` is a recompute alternative's measured time beyond its `save`
   option's, carried by its backward task (its last task when it has none):
-  zero for other tasks, `None` when either profile is missing, and never a
+  zero for other tasks, `None` when either measurement is missing, and never a
   measured kernel boundary.
 - A slot with no executing occupant counts as `unattributed`, and a task's
   workspace lease as `task workspace`.
@@ -179,4 +179,4 @@ from the same source, beside the profile key a row carries as `profile`.
 The shared execution timeline powers training plan reports and runtime traces.
 The [report guide](../../../../../../docs/python/advanced/occupancy.md) describes
 the stage and microbatch dividers, transfer bandwidths, memory plots and executable
-profiles.
+measurements.

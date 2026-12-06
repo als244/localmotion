@@ -90,7 +90,7 @@ LOCALMOTION_API void localmotion_profiler_range_end(
 
 /*
  * Planning-only allocation of reusable trace buffers. Calling this does not
- * enable tracing. Growth is rejected while a trace or allocation-profile
+ * enable tracing. Growth is rejected while a trace or allocation-measurement
  * session is active; no trace buffer grows from a runtime hot path.
  */
 LOCALMOTION_API LocalMotionStatus localmotion_trace_prepare(

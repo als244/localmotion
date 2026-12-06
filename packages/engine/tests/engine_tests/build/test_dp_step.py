@@ -14,9 +14,9 @@ from engine_tests.build._shard_loading import check_shard_loading
 from localmotion import (
     MemoryBudgets,
     Parallelism,
-    apply_profiles,
+    apply_measurements,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.artifacts.tensors import tensor_geometry
@@ -25,6 +25,7 @@ from localmotion.ir import ResourceKind
 from localmotion.parallelism.views import owned_view_offsets
 from localmotion.planning.training.operations import optimizer_program
 from localmotion.pytorch.executable import restore_executable
+from localmotion.schema import TASK_FORM_KEY
 
 
 @pytest.mark.cuda
@@ -59,8 +60,10 @@ def test_step_build_measure_plan_and_local_owned_updates(
     assert all(parameter.is_meta for parameter in model.parameters())
     assert program.bindings["distributed_training_lowered"] == "step"
     check_shard_loading(program)
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-    profiled = apply_profiles(program, profiles)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
+    measured = apply_measurements(program, measurements)
     from engine_tests.offline._communication import estimated_communication
 
     info = estimated_communication(
@@ -70,8 +73,8 @@ def test_step_build_measure_plan_and_local_owned_updates(
     derived = optimizer_program(program)
     check_shard_loading(derived)
     derived_plan = plan_program(
-        apply_profiles(derived, profiles),
-        memory_budgets=MemoryBudgets(profiled.fixed_device_bytes + (8 << 20), 8 << 20),
+        apply_measurements(derived, measurements),
+        memory_budgets=MemoryBudgets(measured.fixed_device_bytes + (8 << 20), 8 << 20),
         communication_info=info,
     )
     _check_completion(derived_plan)
@@ -84,9 +87,9 @@ def test_step_build_measure_plan_and_local_owned_updates(
     }
     for ordering in ("tail", "stage_interleaved"):
         plan = plan_program(
-            profiled,
+            measured,
             memory_budgets=MemoryBudgets(
-                profiled.fixed_device_bytes + (8 << 20), 8 << 20
+                measured.fixed_device_bytes + (8 << 20), 8 << 20
             ),
             communication_info=info,
             optimizer_ordering=ordering,
@@ -96,18 +99,18 @@ def test_step_build_measure_plan_and_local_owned_updates(
         _check_completion(plan)
 
     def alignment_copy(*args, **kwargs):
-        raise AssertionError("saved optimizer inserted an unprofiled alignment copy")
+        raise AssertionError("saved optimizer inserted an unmeasured alignment copy")
 
     monkeypatch.setattr("torch._inductor.utils.clone_preserve_strides", alignment_copy)
     _check_local_math(program, master_dtype)
     if master_dtype is not None:
-        profiled.save(tmp_path / "profiled.lm")
+        measured.save(tmp_path / "measured.lm")
         result = subprocess.run(
             [
                 sys.executable,
                 *(["-S"] if sys.flags.no_site else []),
                 str(Path(__file__).with_name("_cpu_plan_step.py")),
-                str(tmp_path / "profiled.lm"),
+                str(tmp_path / "measured.lm"),
                 str(tmp_path),
             ],
             env={**os.environ, "CUDA_VISIBLE_DEVICES": ""},
@@ -130,7 +133,7 @@ def _check_completion(plan):
         entry["task_id"]: entry for entry in plan.program.bindings["entrypoints"]
     }
     for task in tasks:
-        if task.profile_id in plan.program.bindings["collective_tasks"]:
+        if task.measurement_id in plan.program.bindings["collective_tasks"]:
             entry = entries[task.task_id]
             assert (
                 tuple(slot["object_id"] for slot in entry["input_slots"]) == task.inputs
@@ -225,7 +228,7 @@ def _check_local_math(program, master_dtype):
                 )
         ranks.append((values, full_weights))
     functions = {
-        row["profile_key"]: restore_executable(program.executables[row["profile_key"]])
+        row[TASK_FORM_KEY]: restore_executable(program.executables[row[TASK_FORM_KEY]])
         for row in program.bindings["optimizer_templates"]
     }
     names_by_object = {
@@ -260,7 +263,7 @@ def _check_local_math(program, master_dtype):
                     }
                 )
                 with torch.no_grad():
-                    functions[component["profile_key"]](
+                    functions[component[TASK_FORM_KEY]](
                         *(arguments[index] for index in range(len(arguments)))
                     )
         # Emulate publication only; distributed transport is tested separately.

@@ -9,9 +9,9 @@ from .preparation import (
     BuildCandidates,
     BuildCase,
     BuildOptions,
+    MeasurementConfig,
     PlanningOptions,
     Policy,
-    ProfilingConfig,
 )
 from .resources import Resources, WorkerSettings
 
@@ -22,6 +22,7 @@ __all__ = [
     "BuildOptions",
     "Execution",
     "LoRA",
+    "MeasurementConfig",
     "Memory",
     "Model",
     "Objective",
@@ -31,7 +32,6 @@ __all__ = [
     "PlanCase",
     "PlanningOptions",
     "Policy",
-    "ProfilingConfig",
     "Resources",
     "TransferRates",
     "Weights",

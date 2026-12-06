@@ -1,9 +1,9 @@
-"""A problem answers about a spill pool larger than the one it was profiled with.
+"""A problem answers about a spill pool larger than the one it was measured with.
 
 Planning and running are different questions. Nothing a problem measured
 depends on how large the spill pool was -- it holds what was evicted, and the
-task profiles, the transfer calibration and the layout are unmoved by its
-size -- so a problem profiled against a small pool answers honestly about a
+task measurements, the transfer calibration and the layout are unmoved by its
+size -- so a problem measured against a small pool answers honestly about a
 large one. That is what a sweep over spill budgets, or over a machine nobody
 owns yet, is asking.
 
@@ -20,7 +20,7 @@ from localmotion.errors import PlanInfeasibleError
 from localmotion.ir import shared_residency_footprint
 
 
-def test_a_spill_budget_above_the_profiled_pool_is_planned() -> None:
+def test_a_spill_budget_above_the_measured_pool_is_planned() -> None:
     problem = _pressurefit_program()
     beyond = problem.maximum_spill_budget_bytes * 4
 

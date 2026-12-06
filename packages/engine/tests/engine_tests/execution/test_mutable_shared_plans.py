@@ -13,13 +13,13 @@ from torch import nn
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
+    apply_measurements,
     backward_program,
     build_forward,
     build_forward_backward,
     build_step,
     instantiate_examples,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.planning.training.operations import optimizer_program
@@ -109,9 +109,11 @@ def test_mutable_operation_families_in_cold_worker(tmp_path):
         partition="whole",
     )
     for name, program in programs.items():
-        profile = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+        measurement = measure_computation(
+            program, warmup_seconds=0.001, measure_seconds=0.002
+        )
         plan = plan_program(
-            apply_profiles(program, profile),
+            apply_measurements(program, measurement),
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )
@@ -126,7 +128,7 @@ def test_mutable_operation_families_in_cold_worker(tmp_path):
             derived = instantiate_examples(program, indices)
             assert derived.executables == program.executables
             plan_program(
-                apply_profiles(derived, profile),
+                apply_measurements(derived, measurement),
                 memory_budgets=plan.memory_budgets,
                 communication_info=plan.communication_info,
             ).save(tmp_path / f"{variant}.lm")
@@ -137,7 +139,7 @@ def test_mutable_operation_families_in_cold_worker(tmp_path):
                 ("derived_count", instantiate_examples(backward, [0, 0])),
             ):
                 plan_program(
-                    apply_profiles(repeated, profile),
+                    apply_measurements(repeated, measurement),
                     memory_budgets=plan.memory_budgets,
                     communication_info=plan.communication_info,
                 ).save(tmp_path / f"{variant}.lm")
@@ -147,7 +149,7 @@ def test_mutable_operation_families_in_cold_worker(tmp_path):
                 program.executables[k] == v for k, v in derived.executables.items()
             )
             plan_program(
-                apply_profiles(derived, profile),
+                apply_measurements(derived, measurement),
                 memory_budgets=plan.memory_budgets,
                 communication_info=plan.communication_info,
             ).save(tmp_path / "optim.lm")

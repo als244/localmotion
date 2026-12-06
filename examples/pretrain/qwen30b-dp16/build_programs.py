@@ -8,7 +8,7 @@ from localmotion_client.parallelism import data_parallel
 
 if __name__ == "__main__":
     build_training(
-        PREPARATION / "build.lm",
+        PREPARATION / "builds.lm",
         workload(),
         build_candidates=BuildCandidates(
             microbatch_sizes=[65536],

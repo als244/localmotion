@@ -1,14 +1,14 @@
 # The planning problem
 
-The public `plan_program(profiled_program, memory_budgets=...,
+The public `plan_program(measured_program, memory_budgets=...,
 communication_info=...)` binds an ordering, costs communication and searches for
 a schedule entirely on CPU. Its result is a saved, inspectable `Plan`.
-The same `ProfiledProgram` can be reused across budgets and communication
+The same `MeasuredProgram` can be reused across budgets and communication
 assumptions without model construction, measurement or execution pools.
 
 ## Inputs and accounting
 
-- `ProfiledProgram` supplies task durations, memory evidence, dependencies and
+- `MeasuredProgram` supplies task durations, memory evidence, dependencies and
   residency boundaries.
 - `MemoryBudgets` supplies the total per-rank device allowance and separate spill
   capacity. Fixed device overhead and communication overhead reduce the capacity
@@ -35,7 +35,7 @@ facts and budget limits. It is separate from both the selected schedule and
 search policy.
 
 [Program collection](../../tools/planning/corpus/README.md) saves
-`ProfiledProgram` archives. The evaluator derives a problem from the archive and
+`MeasuredProgram` archives. The evaluator derives a problem from the archive and
 the requested sweep. Collection does not bind budgets or communication costs.
 
 | Field | Meaning |
@@ -50,7 +50,7 @@ the requested sweep. Collection does not bind budgets or communication costs.
 | `fixed_execution_bytes` | Device overhead outside scheduled storage |
 | `object_reserve_bytes`, `dynamic_scratch_reserve_bytes` | Additional explicit reservations |
 
-For a `ProfiledProgram` archive, the evaluator derives the diagnostic execution
+For a `MeasuredProgram` archive, the evaluator derives the diagnostic execution
 limit from its sweep; collection imposes no pool-size ceiling. JSON serialization
 is documented in the [planning format reference](../python/advanced/planning-json.md).
 

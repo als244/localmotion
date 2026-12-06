@@ -14,7 +14,7 @@ from localmotion.memory import PinnedHostPool, SpillPool
 from localmotion.parallelism.agreement import agreement_digest
 from localmotion.pytorch.accelerator import resolve_device
 from localmotion.pytorch.toolchain import build_setup
-from localmotion.task.profiling import ProfilingOptions, resolve_options
+from localmotion.task.measurement_options import MeasurementOptions, resolve_options
 
 from .aggregation import combine_host
 from .binding.backend import shared_backend_setup
@@ -35,7 +35,7 @@ def measure_communication(
     collectives: Sequence[Mapping[str, Any]] | None = None,
     device: str | torch.device = "cuda",
     sizes_bytes: Sequence[int] = (1024, 1 << 20, 16 << 20, 64 << 20),
-    options: ProfilingOptions | None = None,
+    options: MeasurementOptions | None = None,
     warmup_seconds: float | None = None,
     measure_seconds: float | None = None,
     spill: SpillPool | None = None,
@@ -75,8 +75,8 @@ def measure_communication(
     sizes_bytes : sequence of int, default (1024, 1 << 20, 16 << 20, 64 << 20)
         Copy sizes, in bytes, from which latency and rate are fitted; at
         least two distinct positive sizes.
-    options : ProfilingOptions, optional
-        Timing bounds. By default ``ProfilingOptions()``.
+    options : MeasurementOptions, optional
+        Timing bounds. By default ``MeasurementOptions()``.
     warmup_seconds : float, optional
         Shortcut for ``conditioning_seconds`` of ``options``; not with
         ``options``.
@@ -107,7 +107,7 @@ def measure_communication(
         If PyTorch's native allocator is not in use.
     TypeError
         If ``numa_binding`` is not a bool, ``spill`` is not a `SpillPool`, or
-        ``options`` is not `ProfilingOptions`.
+        ``options`` is not `MeasurementOptions`.
     """
     coordinated = program is not None or collectives is not None or rank_map is not None
     distributed = coordinated and dist.is_initialized() and dist.get_world_size() > 1
@@ -173,7 +173,7 @@ def measure_communication(
                 "program": None if program is None else agreement_digest(program),
                 "requests": [item.to_dict() for item in requests],
                 "sizes": sizes,
-                "profiling_options": options.to_dict(),
+                "measurement_options": options.to_dict(),
                 "spill_kind": "pinned_host" if spill is None else spill.kind_name,
             }
         )
@@ -249,7 +249,7 @@ def measure_communication(
                 **result.metadata,
                 **memory_metadata,
                 "backend_setup": backend,
-                "profiling_options": options.to_dict(),
+                "measurement_options": options.to_dict(),
             },
         )
     finally:

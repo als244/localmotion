@@ -4,20 +4,20 @@ from dataclasses import replace
 
 import pytest
 
-from localmotion import MemoryBudgets, SweepResult, apply_profiles, sweep_programs
+from localmotion import MemoryBudgets, SweepResult, apply_measurements, sweep_programs
 from localmotion.errors import PlanSearchExhaustedError
 
-from ._example import communication, options, profiled, profiles, program
+from ._example import communication, measured, measurements, options, program
 
 
 def test_sweep_keeps_each_plan_and_failure_across_archive_roundtrip(tmp_path):
-    costs = profiles()
+    costs = measurements()
     costs.tasks["update_impl"] = replace(
         costs.tasks["update_impl"], duration_seconds=5e-6
     )
     budgets = (MemoryBudgets(99, 64), MemoryBudgets(100, 64), MemoryBudgets(200, 64))
     result = sweep_programs(
-        {"slow": apply_profiles(program(), costs), "fast": profiled()},
+        {"slow": apply_measurements(program(), costs), "fast": measured()},
         memory_budgets=budgets,
         communication_info=communication(),
         search_options=options(),
@@ -49,7 +49,7 @@ def test_sweep_keeps_each_plan_and_failure_across_archive_roundtrip(tmp_path):
 
 def test_sweep_uses_supplied_communication_for_each_case():
     result = sweep_programs(
-        {"a": profiled(), "b": profiled()},
+        {"a": measured(), "b": measured()},
         memory_budgets=[MemoryBudgets(100, 64), MemoryBudgets(200, 64)],
         communication_info=communication(2e-6),
         search_options=options(),
@@ -76,7 +76,7 @@ def test_search_exhaustion_is_retained_without_hiding_programming_errors(monkeyp
         communication_info=communication(),
         search_options=options(),
     )
-    result = sweep_programs({"limited": profiled(), "next": profiled()}, **kwargs)
+    result = sweep_programs({"limited": measured(), "next": measured()}, **kwargs)
     assert result.cases[0].failure["type"] == "PlanSearchExhaustedError"
     assert result.cases[0].failure["diagnostics"] == ("limit",)
     assert result.cases[1].plan is not None
@@ -86,4 +86,4 @@ def test_search_exhaustion_is_retained_without_hiding_programming_errors(monkeyp
 
     monkeypatch.setattr(sweep, "plan_program", broken)
     with pytest.raises(RuntimeError, match="invalid task definition"):
-        sweep_programs({"broken": profiled()}, **kwargs)
+        sweep_programs({"broken": measured()}, **kwargs)

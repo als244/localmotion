@@ -6,8 +6,8 @@ from typing import Any
 
 import torch
 
-from localmotion.profiling.timing import collect_timing_samples, condition_task
-from localmotion.task.profiling import ProfilingOptions
+from localmotion.measurement.timing import collect_timing_samples, condition_task
+from localmotion.task.measurement_options import MeasurementOptions
 
 from .binding.groups import GroupBindings
 from .copies import CopyProbe
@@ -19,7 +19,7 @@ def _measure(
     probe: CopyProbe,
     size: int,
     directions: tuple[int, ...],
-    options: ProfilingOptions,
+    options: MeasurementOptions,
     bindings: GroupBindings | None,
 ) -> list[dict[str, Any]]:
     samples: list[tuple[int, ...]] = []
@@ -53,7 +53,7 @@ def measure_host_copies(
     *,
     device: torch.device,
     sizes: tuple[int, ...],
-    options: ProfilingOptions,
+    options: MeasurementOptions,
     bindings: GroupBindings | None = None,
 ) -> CommunicationInfo:
     """Fit local host-copy rates, with coordinated repetitions when distributed."""

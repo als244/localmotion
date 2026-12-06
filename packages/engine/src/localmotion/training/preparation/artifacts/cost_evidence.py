@@ -5,7 +5,7 @@ from dataclasses import replace
 from typing import Any
 
 from localmotion.artifacts._values import plain
-from localmotion.artifacts.profiles import Profiles
+from localmotion.artifacts.measurements import Measurements
 from localmotion.communication.info import CommunicationInfo
 
 
@@ -77,7 +77,7 @@ def _edits(
     }
 
 
-def profile_edits(original: Profiles, changed: Profiles) -> dict[str, Any]:
+def measurement_edits(original: Measurements, changed: Measurements) -> dict[str, Any]:
     before, after = original.to_dict(), changed.to_dict()
     tasks, values = before.pop("tasks"), after.pop("tasks")
     if before != after or tasks.keys() != values.keys():

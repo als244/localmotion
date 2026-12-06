@@ -15,10 +15,10 @@ from engine_tests.execution.test_chunked_saved_plan import _verify_saved
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
+    apply_measurements,
     build_forward_backward,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.pytorch.trainable import select_trainable
@@ -156,9 +156,11 @@ def test_saved_updates_and_cold_resume_match_independent_eager_loop(tmp_path):
         example_kwargs=examples[0][0][1],
         num_examples=2,
     )
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
     plan = plan_program(
-        apply_profiles(program, profiles),
+        apply_measurements(program, measurements),
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(
             fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10

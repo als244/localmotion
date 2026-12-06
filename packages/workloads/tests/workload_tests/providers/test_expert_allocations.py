@@ -1,4 +1,4 @@
-"""Exact EP allocation scope and provider metadata, before distributed profiling."""
+"""Exact EP allocation scope and provider metadata, before distributed measurement."""
 
 import pytest
 import torch

@@ -196,7 +196,7 @@ class PreparedWorker:
             if not capture_settings.includes(self.startup.scope.rank):
                 capture_settings = None
         if (capture_settings is None) != (capture_progress is None):
-            raise ValueError("Profiled worker requires its admitted progress file")
+            raise ValueError("Measured worker requires its admitted progress file")
         with phase("Import execution runtime"):
             from localmotion.execution.executor import Executor
 

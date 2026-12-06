@@ -16,7 +16,7 @@ def reuse_compiled_tasks(program: Program, canonical: Program) -> Program:
     preparation. Equivalent full captures use one complete frozen implementation,
     including provider tuning, with rank-local staging metadata. Otherwise only
     tasks with identical provider/ABI contracts may reuse an Inductor winner.
-    Profiling still measures every physical worker.
+    Measurement still measures every physical worker.
     """
     if (
         {"id", "binding"} <= program.bindings.get("preparation_template", {}).keys()
@@ -47,10 +47,10 @@ def reuse_compiled_tasks(program: Program, canonical: Program) -> Program:
         "compiled_device_index"
     ) != canonical.bindings.get("compiled_device_index"):
         return program
-    definitions = {row.profile_key: row for row in canonical.task_definitions}
+    definitions = {row.measurement_key: row for row in canonical.task_definitions}
     selected = {}
     for row in program.task_definitions:
-        key = row.profile_key
+        key = row.measurement_key
         other = definitions.get(key)
         if (
             other is None
@@ -86,9 +86,10 @@ def reuse_compiled_tasks(program: Program, canonical: Program) -> Program:
         },
         task_definitions=tuple(
             replace(
-                row, compatibility_digest=selected[row.profile_key].compatibility_digest
+                row,
+                compatibility_digest=selected[row.measurement_key].compatibility_digest,
             )
-            if row.profile_key in selected
+            if row.measurement_key in selected
             else row
             for row in program.task_definitions
         ),
@@ -97,7 +98,7 @@ def reuse_compiled_tasks(program: Program, canonical: Program) -> Program:
 
 
 def _identity(program: Program, definition: TaskDefinition) -> dict[str, Any] | None:
-    key = definition.profile_key
+    key = definition.measurement_key
     identity = plain(program.bindings.get("finalized_tasks", {}).get(key))
     if identity is None:
         return None

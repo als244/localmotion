@@ -62,17 +62,17 @@ def _quantile_text(values: Sequence[float]) -> str:
 
 
 def _calibration(cell: Mapping[str, Any]) -> dict[str, tuple[float, float, float]]:
-    profiles: dict[str, tuple[float, float, float]] = {}
-    for profile in cell["runtime_transfer_capabilities"]["profiles"]:
-        if profile["calibration_mode"] == "identity":
+    measurements: dict[str, tuple[float, float, float]] = {}
+    for measurement in cell["runtime_transfer_capabilities"]["measurements"]:
+        if measurement["calibration_mode"] == "identity":
             continue
-        direction = "fetch" if profile["source"] == "spill" else "evict"
-        profiles[direction] = (
-            profile["solo_bandwidth_bytes_per_second"] / 1e9,
-            profile["concurrent_bandwidth_bytes_per_second"] / 1e9,
-            profile["bandwidth_bytes_per_second"] / 1e9,
+        direction = "fetch" if measurement["source"] == "spill" else "evict"
+        measurements[direction] = (
+            measurement["solo_bandwidth_bytes_per_second"] / 1e9,
+            measurement["concurrent_bandwidth_bytes_per_second"] / 1e9,
+            measurement["bandwidth_bytes_per_second"] / 1e9,
         )
-    return profiles
+    return measurements
 
 
 def _milliseconds(value: float | None) -> str:
@@ -188,7 +188,7 @@ def _print_step(cell: Mapping[str, Any], diagnostics: Mapping[str, Any]) -> None
         "  task duration delta by phase: "
         + ", ".join(
             f"{phase} {item['delta_seconds']:+.3f} s"
-            f" ({100 * item['delta_seconds'] / max(item['profiled_task_seconds'], 1e-9):+.1f}%)"  # noqa: E501
+            f" ({100 * item['delta_seconds'] / max(item['measured_task_seconds'], 1e-9):+.1f}%)"  # noqa: E501
             for phase, item in phases.items()
         )
     )

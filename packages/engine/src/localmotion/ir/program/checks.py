@@ -45,7 +45,7 @@ class Identities:
     device_ids: Mapping[str, int]
     alias_ids: Mapping[str, int]
     object_ids: Mapping[str, int]
-    profile_ids: Mapping[str, int]
+    measurement_ids: Mapping[str, int]
     task_ids: Mapping[str, int]
     group_ids: Mapping[str, int]
     alias_by_id: Mapping[str, Any]
@@ -67,7 +67,7 @@ def require_shapes(program: ProgramStructure) -> None:
 
 
 def index_identities(
-    program: ProgramStructure, profile_keys: tuple[str, ...]
+    program: ProgramStructure, measurement_keys: tuple[str, ...]
 ) -> Identities:
     """Index every id, refusing duplicates, and keep the two lookups checks need."""
 
@@ -81,7 +81,7 @@ def index_identities(
     object_ids = index_unique(
         (item.object_id for item in program.objects), "program.objects"
     )
-    profile_ids = index_unique(profile_keys, "program.task_definitions")
+    measurement_ids = index_unique(measurement_keys, "program.task_definitions")
     task_ids = index_unique((task.task_id for task in program.tasks), "program.tasks")
     group_ids = index_unique(
         (group.group_id for group in program.task_alternative_groups),
@@ -95,7 +95,7 @@ def index_identities(
         device_ids=device_ids,
         alias_ids=alias_ids,
         object_ids=object_ids,
-        profile_ids=profile_ids,
+        measurement_ids=measurement_ids,
         task_ids=task_ids,
         group_ids=group_ids,
         alias_by_id=alias_by_id,
@@ -214,9 +214,9 @@ def check_tasks(
             f"unknown device {task.resource.device_id!r}",
         )
         require(
-            task.profile_id in ids.profile_ids,
-            f"{path}.profile_id",
-            f"unknown profile {task.profile_id!r}",
+            task.measurement_id in ids.measurement_ids,
+            f"{path}.measurement_id",
+            f"unknown measurement {task.measurement_id!r}",
         )
         for dependency in task.dependencies:
             require(

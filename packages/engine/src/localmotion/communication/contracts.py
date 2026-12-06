@@ -7,7 +7,7 @@ from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
-from localmotion.task.profiles import TaskMeasurement, TaskOutputInputBinding
+from localmotion.task.measurements import TaskObservation, TaskOutputInputBinding
 
 from .collectives import matching_measurements
 from .info import CommunicationInfo
@@ -17,7 +17,7 @@ from .task_costs import task_collective_cost, task_collectives
 
 def collective_measurement(
     program: Program, key: str, info: CommunicationInfo
-) -> TaskMeasurement:
+) -> TaskObservation:
     """Every participant must support the same saved physical task layout.
 
     A workspace total is insufficient: placement and runtime admission need the
@@ -70,7 +70,7 @@ def collective_measurement(
         )
     )
     duration = task_collective_cost(requests, info, program.setup).duration_seconds
-    return TaskMeasurement(
+    return TaskObservation(
         runtime_ns=round(duration * 1e9),
         workspace_requested_bytes=baseline["workspace_bytes"],
         workspace_charged_bytes=baseline["workspace_bytes"],

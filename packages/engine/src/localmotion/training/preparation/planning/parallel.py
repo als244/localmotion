@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from localmotion.artifacts.budgets import MemoryBudgets
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import Progress, event, phase
 from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
+from localmotion.measurement.apply import apply_measurements
 from localmotion.planning.memory_search.algorithm import SearchOptions
 from localmotion.planning.plan import plan_program
-from localmotion.profiling.apply import apply_profiles
 from localmotion.training.preparation.capture.templates import (
     TemplateInventory,
     instantiate_program,
@@ -30,7 +30,7 @@ from localmotion.training.preparation.planning.requests import (
 )
 from localmotion.training.preparation.planning.reservations import spill_reservations
 from localmotion.training.preparation.planning.sharing import (
-    profile_outliers,
+    measurement_outliers,
     representative_sources,
     representative_use,
 )
@@ -41,12 +41,12 @@ SearchResult = Plan | PlanInfeasibleError | PlanSearchExhaustedError
 
 
 @lru_cache(maxsize=1)
-def _measurements(root: str, key: str) -> tuple[ProfiledProgram, CommunicationInfo]:
+def _measurements(root: str, key: str) -> tuple[MeasuredProgram, CommunicationInfo]:
     # A process retains at most one immutable capture. Variants of that capture
     # reuse it; large Program trees never cross the multiprocessing pipe.
     directory = Path(root)
     return (
-        ProfiledProgram.load(directory / "calibrated" / f"{key}.lm"),
+        MeasuredProgram.load(directory / "calibrated" / f"{key}.lm"),
         CommunicationInfo.load(directory / "communication" / f"{key}.lm"),
     )
 
@@ -82,7 +82,7 @@ def _search(
                 )
             program = instantiate_program(request.use, source.program)
             plan = plan_program(
-                apply_profiles(program, source.profiles),
+                apply_measurements(program, source.measurements),
                 memory_budgets=budgets,
                 communication_info=communication,
                 search_options=search,
@@ -113,7 +113,7 @@ def parallel_search(
     root: Path,
     inventory: TemplateInventory,
     *,
-    sources: Mapping[str, ProfiledProgram] | None = None,
+    sources: Mapping[str, MeasuredProgram] | None = None,
     communication: Mapping[str, CommunicationInfo] | None = None,
     max_processes: int = 8,
     max_plan_attempts: int = 16384,
@@ -131,7 +131,7 @@ def parallel_search(
     }
     if sources is None:
         sources = {
-            key: ProfiledProgram.load(root / "calibrated" / f"{key}.lm")
+            key: MeasuredProgram.load(root / "calibrated" / f"{key}.lm")
             for key in inventory.templates
         }
     reservations = spill_reservations(
@@ -164,7 +164,7 @@ def search_requests(
     root: Path,
     config: ResolvedTraining,
     requests: Mapping[str, PlanningRequest],
-    sources: Mapping[str, ProfiledProgram],
+    sources: Mapping[str, MeasuredProgram],
     communication: Mapping[str, CommunicationInfo],
     *,
     max_processes: int = 8,
@@ -178,9 +178,9 @@ def search_requests(
     largest.
     """
     representatives = representative_sources(sources, communication=communication)
-    for outlier in profile_outliers(sources, representatives):
+    for outlier in measurement_outliers(sources, representatives):
         event(
-            f"Profile outlier: worker {outlier.rank} measured "
+            f"Measure outlier: worker {outlier.rank} measured "
             f"{outlier.member_seconds * 1e3:.2f} ms vs representative worker "
             f"{outlier.representative_rank} "
             f"({outlier.representative_seconds * 1e3:.2f} ms, "

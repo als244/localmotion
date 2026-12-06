@@ -49,6 +49,6 @@ def build_program(request: ProgramRequest) -> Program:
         optimizer=optimizer,
         example_args=args,
         num_examples=request.accumulation_rounds,
-        target=request.profiling.device,
+        target=request.measurement.device,
         **manifest.dtypes.plan_arguments(),
     )

@@ -1,8 +1,8 @@
 """Run one test with fresh Inductor and Triton caches, removed afterwards.
 
 This covers direct compiler calls and PyTorch work outside LocalMotion planning.
-Build uses this compiler cache root; profiling restores its finalized code.
-Tests save Programs, Profiles and Plans in temporary directories. Neither layer
+Build uses this compiler cache root; measurement restores its finalized code.
+Tests save Programs, Measurements and Plans in temporary directories. Neither layer
 should read a user's persistent cache or another test's artifacts.
 
     python isolated_cache.py <command> [argument ...]

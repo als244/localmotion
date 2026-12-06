@@ -3,7 +3,7 @@
 Reusing unfinalized ``Program`` artifacts skips repeated ``torch.export``,
 stage differentiation, optimizer capture, and Inductor compilation across runs
 with matching model/engine/workload sources, numerical contracts, and target
-hardware setup. GPU kernel finalization still runs in ``profile``.
+hardware setup. GPU kernel finalization still runs in ``measurement``.
 """
 
 from __future__ import annotations

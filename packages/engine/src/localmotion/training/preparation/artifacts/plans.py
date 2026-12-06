@@ -3,8 +3,9 @@
 from dataclasses import replace
 
 from localmotion.artifacts.budgets import MemoryBudgets
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.measurement.apply import apply_measurements
 from localmotion.planning.admission.program import program_admission
 from localmotion.planning.costs import simulation_inputs
 from localmotion.planning.memory_search.admission.layout.dependencies import (
@@ -12,7 +13,6 @@ from localmotion.planning.memory_search.admission.layout.dependencies import (
 )
 from localmotion.planning.training.bind import bind_training
 from localmotion.planning.training.publications import elide_weight_gathers
-from localmotion.profiling.apply import apply_profiles
 from localmotion.simulator import SimulationAdmission, simulate
 from localmotion.step.ordering import StepDataOrdering
 from localmotion.training.preparation.capture.templates import (
@@ -27,7 +27,7 @@ def validate_plan(
     inventory: TemplateInventory,
     use: TemplateUse,
     ordering: StepDataOrdering | None,
-    source: ProfiledProgram,
+    source: MeasuredProgram,
     plan: Plan,
 ) -> None:
     """Re-derive saved IR and replay its schedule; never search or compile."""
@@ -37,7 +37,7 @@ def validate_plan(
     program = instantiate_template(
         inventory.templates[use.template], use, source.program
     )
-    profiled = apply_profiles(program, source.profiles)
+    measured = apply_measurements(program, source.measurements)
     ordering = ordering if use.kind in ("step", "forward_backward") else None
     rank = inventory.templates[use.template].binding.logical_rank
     worker_memory = setup.config.worker_memory(rank)
@@ -56,7 +56,7 @@ def validate_plan(
         ):
             raise ValueError("invalid optimizer ordering for the saved operation")
         expected = replace(
-            profiled,
+            measured,
             program=bind_training(
                 program,
                 ordering,
@@ -66,9 +66,9 @@ def validate_plan(
         )
         # Older saved Plans publish the full weights. Both traversals must be
         # reproducible from the original measured Program before admission.
-        if path.profiled_program.digest != expected.digest:
+        if path.measured_program.digest != expected.digest:
             expected = elide_weight_gathers(expected)
-        if path.profiled_program.digest != expected.digest:
+        if path.measured_program.digest != expected.digest:
             raise ValueError(
                 "saved Plan differs from its source operation/count/ordering"
             )
@@ -94,7 +94,7 @@ def validate_plan(
             path.reserved_spill_bytes,
         )
         if costed.digest != path._costed_program.digest:
-            raise ValueError("saved Plan costed program differs from its profiles")
+            raise ValueError("saved Plan costed program differs from its measurements")
         facts = program_admission(
             expected,
             costed,

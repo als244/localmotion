@@ -19,7 +19,7 @@ from localmotion.ir import (
     LocalMotionProgram,
     TaskAlternativeGroup,
     TaskAlternativeOption,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
@@ -424,8 +424,8 @@ def _placeable_program() -> LocalMotionProgram:
         devices=(DEVICE,),
         alias_groups=(),
         objects=(),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
-        tasks=(TaskSpec("task", COMPUTE, "profile"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
+        tasks=(TaskSpec("task", COMPUTE, "measure"),),
     )
 
 
@@ -654,10 +654,10 @@ def _alternatives_program() -> LocalMotionProgram:
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("kept", "cuda_0", 64),),
         objects=(),
-        profiles=(
-            TaskProfile("fixed", 5, 0, "abi"),
-            TaskProfile("cheap", 10, 0, "abi"),
-            TaskProfile("dear", 20, 0, "abi"),
+        measurements=(
+            TaskCost("fixed", 5, 0, "abi"),
+            TaskCost("cheap", 10, 0, "abi"),
+            TaskCost("dear", 20, 0, "abi"),
         ),
         tasks=(
             TaskSpec("first", COMPUTE, "fixed"),

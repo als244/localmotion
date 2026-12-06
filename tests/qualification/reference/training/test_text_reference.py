@@ -49,7 +49,7 @@ import importlib.abc
 import sys
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        for name in ('localmotion.build', 'localmotion.profiling.measure',
+        for name in ('localmotion.build', 'localmotion.measurement.computation',
                      'localmotion.execution'):
             if fullname == name or fullname.startswith(name + '.'):
                 raise AssertionError('reference imported ' + fullname)

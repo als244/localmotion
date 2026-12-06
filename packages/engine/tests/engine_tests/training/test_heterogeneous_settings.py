@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from localmotion.artifacts.profiles import TaskProfile
+from localmotion.artifacts.measurements import TaskMeasurement
 from localmotion.communication.info import CommunicationInfo
 from localmotion.orchestration.nodes.selection import (
     HardwareSelectionError,
@@ -27,7 +27,7 @@ from localmotion.server.startup.memory import (
 )
 from localmotion.training.components import load_registry
 from localmotion.training.components.preparation import scale_microbatch_sizes
-from localmotion.training.preparation.planning.sharing import profile_outliers
+from localmotion.training.preparation.planning.sharing import measurement_outliers
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import (
     BatchConfig,
@@ -339,7 +339,7 @@ def test_combine_host_prices_each_hardware_class_separately(tmp_path: Path) -> N
     assert r0["per_rank"] == 2 and r1["per_rank"] == 2
 
 
-def test_profile_outliers_flags_slow_equivalent_member() -> None:
+def test_measurement_outliers_flags_slow_equivalent_member() -> None:
     def _make_source(rank: int, duration: float) -> object:
         prog = SimpleNamespace(
             bindings={
@@ -351,8 +351,8 @@ def test_profile_outliers_flags_slow_equivalent_member() -> None:
         )
         return SimpleNamespace(
             program=prog,
-            task_profiles={
-                "task_a": TaskProfile(
+            task_measurements={
+                "task_a": TaskMeasurement(
                     duration_seconds=duration,
                     workspace_bytes=0,
                     metadata={"duration_kind": "measured"},
@@ -363,7 +363,7 @@ def test_profile_outliers_flags_slow_equivalent_member() -> None:
     s0 = _make_source(0, 0.010)
     s1 = _make_source(1, 0.0105)  # +5% -> within 10% tolerance
     s2 = _make_source(2, 0.013)  # +30% -> outlier
-    outliers = profile_outliers(
+    outliers = measurement_outliers(
         {"t0": s0, "t1": s1, "t2": s2},
         {"t0": "t0", "t1": "t0", "t2": "t0"},
         tolerance=0.10,

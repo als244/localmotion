@@ -37,7 +37,7 @@ from a filename or video duration.
 {
   "schema": 1,
   "title": "Example videos",
-  "notes": ["Saved simulation using measured task profiles."],
+  "notes": ["Saved simulation using measured task costs."],
   "entries": [{
     "id": "example-16-measured",
     "model": "Example model",

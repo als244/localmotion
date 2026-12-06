@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from localmotion import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
+from localmotion import CommunicationInfo, MeasuredProgram, MemoryBudgets, plan_program
 from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
 from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
 from localmotion.step import StepDataOrdering
@@ -15,7 +15,7 @@ def run(directory: Path) -> None:
     ordering = settings.get("data_ordering")
     try:
         plan = plan_program(
-            ProfiledProgram.load(directory / "profiled.lm"),
+            MeasuredProgram.load(directory / "measured.lm"),
             memory_budgets=MemoryBudgets(
                 settings["execution_bytes"], settings["spill_bytes"]
             ),

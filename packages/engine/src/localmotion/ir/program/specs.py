@@ -1,10 +1,10 @@
-"""What a program is made of: devices, alias groups, objects, profiles, tasks."""
+"""What a program is made of: devices, alias groups, objects, measurements, tasks."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from localmotion.schema import artifact_schema
+from localmotion.schema import TASK_COST_ID, artifact_schema
 from localmotion.serialization.sharing import shared_writer
 
 from ..serialization import (
@@ -458,15 +458,15 @@ class ObjectSpec:
 
 
 @dataclass(frozen=True, slots=True)
-class TaskProfile:
+class TaskCost:
     """One task measurement, which tasks refer to by ID.
 
-    Several tasks may share a profile.
+    Several tasks may share a measurement.
 
     Parameters
     ----------
-    profile_id : str
-        The profile's identity, unique in the program.
+    measurement_id : str
+        The measurement's identity, unique in the program.
     runtime_ns : int
         How long the task runs alone, in nanoseconds.
     workspace_bytes : int
@@ -490,7 +490,7 @@ class TaskProfile:
         overlap samples share a class and size.
     """
 
-    profile_id: str
+    measurement_id: str
     runtime_ns: int
     workspace_bytes: int
     compatibility_digest: str
@@ -498,15 +498,17 @@ class TaskProfile:
     overlap_costs: tuple[TaskOverlapCost, ...] = ()
 
     def __post_init__(self) -> None:
-        require_identifier(self.profile_id, "profile.profile_id")
-        require_non_negative(self.runtime_ns, "profile.runtime_ns")
-        require_non_negative(self.workspace_bytes, "profile.workspace_bytes")
-        require_identifier(self.compatibility_digest, "profile.compatibility_digest")
+        require_identifier(self.measurement_id, "measurement.measurement_id")
+        require_non_negative(self.runtime_ns, "measurement.runtime_ns")
+        require_non_negative(self.workspace_bytes, "measurement.workspace_bytes")
+        require_identifier(
+            self.compatibility_digest, "measurement.compatibility_digest"
+        )
         validate_task_timing(self.runtime_ns, self.resource_phases, self.overlap_costs)
 
     @shared_writer
     def to_dict(self) -> dict[str, JsonValue]:
-        """Return the profile as JSON values.
+        """Return the measurement as JSON values.
 
         Returns
         -------
@@ -515,7 +517,7 @@ class TaskProfile:
         """
         return {
             "compatibility_digest": self.compatibility_digest,
-            "profile_id": self.profile_id,
+            TASK_COST_ID: self.measurement_id,
             "runtime_ns": self.runtime_ns,
             "workspace_bytes": self.workspace_bytes,
             "resource_phases": [item.to_dict() for item in self.resource_phases],
@@ -523,7 +525,7 @@ class TaskProfile:
         }
 
     @classmethod
-    def from_value(cls, value: object, path: str) -> TaskProfile:
+    def from_value(cls, value: object, path: str) -> TaskCost:
         """Read a record from its `to_dict` form.
 
         Parameters
@@ -532,12 +534,12 @@ class TaskProfile:
             The decoded JSON value.
         path : str
             Where the value sits in its document, such as
-            ``"program.profiles[0]"``.
+            ``"program.measurements[0]"``.
             Error paths start with it.
 
         Returns
         -------
-        TaskProfile
+        TaskCost
             The record.
 
         Raises
@@ -547,8 +549,8 @@ class TaskProfile:
         """
         data = expect_mapping(value, path)
         return cls(
-            profile_id=expect_string(
-                field(data, "profile_id", path), f"{path}.profile_id"
+            measurement_id=expect_string(
+                field(data, TASK_COST_ID, path), f"{path}.measurement_id"
             ),
             runtime_ns=expect_integer(
                 field(data, "runtime_ns", path), f"{path}.runtime_ns"
@@ -662,8 +664,8 @@ class TaskSpec:
         The task's identity, unique in the program.
     resource : ResourceSpec
         The queue the task runs on.
-    profile_id : str
-        The `TaskProfile` that costs the task.
+    measurement_id : str
+        The `TaskCost` that costs the task.
     dependencies : tuple of str, default ()
         Earlier tasks this one waits for: the producers of what it reads, the
         earlier writers of what it updates, and any ordering the frontend adds.
@@ -689,7 +691,7 @@ class TaskSpec:
 
     task_id: str
     resource: ResourceSpec
-    profile_id: str
+    measurement_id: str
     dependencies: tuple[str, ...] = ()
     inputs: tuple[str, ...] = ()
     outputs: tuple[str, ...] = ()
@@ -702,7 +704,7 @@ class TaskSpec:
         require(
             isinstance(self.resource, ResourceSpec), "task.resource", "invalid resource"
         )
-        require_identifier(self.profile_id, "task.profile_id")
+        require_identifier(self.measurement_id, "task.measurement_id")
         require_tuple(self.dependencies, "task.dependencies")
         require_tuple(self.inputs, "task.inputs")
         require_tuple(self.outputs, "task.outputs")
@@ -736,7 +738,7 @@ class TaskSpec:
             "mutations": [mutation.to_dict() for mutation in self.mutations],
             "outputs": string_list(self.outputs),
             "phase": self.phase,
-            "profile_id": self.profile_id,
+            TASK_COST_ID: self.measurement_id,
             "requires_entrypoint": self.requires_entrypoint,
             "resource": self.resource.to_dict(),
             "task_id": self.task_id,
@@ -777,8 +779,8 @@ class TaskSpec:
             resource=ResourceSpec.from_value(
                 field(data, "resource", path), f"{path}.resource"
             ),
-            profile_id=expect_string(
-                field(data, "profile_id", path), f"{path}.profile_id"
+            measurement_id=expect_string(
+                field(data, TASK_COST_ID, path), f"{path}.measurement_id"
             ),
             dependencies=tuple(
                 expect_string(item, f"{path}.dependencies[{index}]")

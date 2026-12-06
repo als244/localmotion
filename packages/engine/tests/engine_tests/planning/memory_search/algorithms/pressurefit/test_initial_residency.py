@@ -18,7 +18,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
@@ -37,9 +37,9 @@ def _program() -> LocalMotionProgram:
             ObjectSpec("view", "value", 20, 30),
             ObjectSpec("empty", "empty", 0, 0),
         ),
-        profiles=(
-            TaskProfile("control", 0, 0, "control"),
-            TaskProfile("work", 1000, 0, "abi"),
+        measurements=(
+            TaskCost("control", 0, 0, "control"),
+            TaskCost("work", 1000, 0, "abi"),
         ),
         tasks=(
             TaskSpec(

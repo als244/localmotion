@@ -11,14 +11,14 @@ LocalMotionStatus localmotion_pytorch_allocation_scope_begin(
     if (localmotion_pytorch_task_range_active()) {
         return LOCALMOTION_STATUS_INVALID_STATE;
     }
-    const uint64_t profiling_base = LOCALMOTION_PYTORCH_PROFILING_SCOPE_BASE;
+    const uint64_t measurement_base = LOCALMOTION_PYTORCH_MEASUREMENT_SCOPE_BASE;
     char range_name[192];
     (void)snprintf(
         range_name,
         sizeof(range_name),
-        "localmotion.pytorch.profiling.allocation_scope_%06llu",
+        "localmotion.pytorch.measurement.allocation_scope_%06llu",
         (unsigned long long)(
-            scope_id >= profiling_base ? scope_id - profiling_base : scope_id
+            scope_id >= measurement_base ? scope_id - measurement_base : scope_id
         )
     );
     localmotion_pytorch_task_range_begin(range_name, NULL);

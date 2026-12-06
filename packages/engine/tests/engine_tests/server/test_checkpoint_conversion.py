@@ -21,7 +21,7 @@ from engine_tests.checkpoint.test_conversion import (
     adam,
     family,
 )
-from engine_tests.offline._example import communication, options, profiled
+from engine_tests.offline._example import communication, measured, options
 from engine_tests.server.test_artifacts import reference, store
 from engine_tests.server.test_checkpoint_restore import configuration
 from engine_tests.server.test_checkpoints import stream_rank
@@ -62,7 +62,7 @@ from localmotion_client.protocol.requests import ArtifactRef
 
 def bundle(config, count, dim, master, *, missing_default=False, frozen=False):
     base = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(),
         search_options=options(),
@@ -85,7 +85,7 @@ def bundle(config, count, dim, master, *, missing_default=False, frozen=False):
             )
         saved = replace(
             base,
-            profiled_program=replace(base.profiled_program, program=program),
+            measured_program=replace(base.measured_program, program=program),
             _costed_program=replace(
                 base._costed_program,
                 devices=program.devices,

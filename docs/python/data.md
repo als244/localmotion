@@ -38,7 +38,7 @@ Pass `candidates` to `build_training`, supply `batch_limits` as `global_batch` t
 
 ## Prepare text for language models
 
-Tokenize the corpus with the model’s tokenizer. The Qwen pretraining example prepares FineWeb-Edu into token files ahead of training. The chat example also applies the model’s chat template and stores a mask identifying supervised tokens. Build and Profile can use representative inputs before the training corpus is ready. [Prepare FineWeb-Edu](../examples/qwen-pretraining.md#prepare-fineweb-edu) · [Prepare UltraChat](../examples/client-training.md#prepare-ultrachat)
+Tokenize the corpus with the model’s tokenizer. The Qwen pretraining example prepares FineWeb-Edu into token files ahead of training. The chat example also applies the model’s chat template and stores a mask identifying supervised tokens. Build and Measure can use representative inputs before the training corpus is ready. [Prepare FineWeb-Edu](../examples/qwen-pretraining.md#prepare-fineweb-edu) · [Prepare UltraChat](../examples/client-training.md#prepare-ultrachat)
 
 The text workload declares `token_capacity` for tokens across the global batch, `max_sequence_length` for one sequence, and `max_sequences` for the number of sequences. Build specifies token positions per microbatch and sets `max_sequence_length` and `max_sequences` per physical microbatch. Plan sets total tokens per update and can also cap total sequences. Packing preserves sequence boundaries.
 

@@ -57,7 +57,7 @@ class IndexedProgram:
 
     Attributes
     ----------
-    device_ids, alias_group_ids, object_ids, profile_ids, task_ids : tuple of str
+    device_ids, alias_group_ids, object_ids, measurement_ids, task_ids : tuple of str
         Each record's identity, in program order.
     task_alternative_group_ids : tuple of str
         Each alternative group's identity.
@@ -80,18 +80,18 @@ class IndexedProgram:
     object_role, object_persistence : tuple of int
         Each object's role and persistence, as the member's position in
         `ObjectRole` or `Persistence`.
-    profile_runtime_ns, profile_workspace_bytes : tuple of int
-        Each profile's duration and workspace.
-    profile_compatibility_digests : tuple of str
-        Each profile's contract identity.
+    measurement_runtime_ns, measurement_workspace_bytes : tuple of int
+        Each measurement's duration and workspace.
+    measurement_compatibility_digests : tuple of str
+        Each measurement's contract identity.
     task_device : tuple of int
         Each task's device.
     task_resource_kind : tuple of int
         Each task's resource kind: 0 compute, 1 communication, 2 control.
     task_resource_lane : tuple of int
         Each task's lane.
-    task_profile : tuple of int
-        Each task's profile.
+    task_measurement : tuple of int
+        Each task's measurement.
     task_phases : tuple of str
         Each task's phase label.
     task_requires_entrypoint : tuple of bool
@@ -115,7 +115,7 @@ class IndexedProgram:
     device_ids: tuple[str, ...]
     alias_group_ids: tuple[str, ...]
     object_ids: tuple[str, ...]
-    profile_ids: tuple[str, ...]
+    measurement_ids: tuple[str, ...]
     task_ids: tuple[str, ...]
     task_alternative_group_ids: tuple[str, ...]
     task_alternative_option_ids: tuple[str, ...]
@@ -129,13 +129,13 @@ class IndexedProgram:
     object_size_bytes: tuple[int, ...]
     object_role: tuple[int, ...]
     object_persistence: tuple[int, ...]
-    profile_runtime_ns: tuple[int, ...]
-    profile_workspace_bytes: tuple[int, ...]
-    profile_compatibility_digests: tuple[str, ...]
+    measurement_runtime_ns: tuple[int, ...]
+    measurement_workspace_bytes: tuple[int, ...]
+    measurement_compatibility_digests: tuple[str, ...]
     task_device: tuple[int, ...]
     task_resource_kind: tuple[int, ...]
     task_resource_lane: tuple[int, ...]
-    task_profile: tuple[int, ...]
+    task_measurement: tuple[int, ...]
     task_phases: tuple[str, ...]
     task_requires_entrypoint: tuple[bool, ...]
     dependency_offsets: tuple[int, ...]
@@ -287,7 +287,7 @@ def index_program(program: LocalMotionProgram) -> IndexedProgram:
     device_ids = tuple(item.device_id for item in program.devices)
     alias_ids = tuple(item.alias_group_id for item in program.alias_groups)
     object_ids = tuple(item.object_id for item in program.objects)
-    profile_ids = tuple(item.profile_id for item in program.profiles)
+    measurement_ids = tuple(item.measurement_id for item in program.measurements)
     task_ids = tuple(item.task_id for item in program.tasks)
     group_ids = tuple(item.group_id for item in program.task_alternative_groups)
     options = tuple(
@@ -297,7 +297,7 @@ def index_program(program: LocalMotionProgram) -> IndexedProgram:
     device_index = {value: index for index, value in enumerate(device_ids)}
     alias_index = {value: index for index, value in enumerate(alias_ids)}
     object_index = {value: index for index, value in enumerate(object_ids)}
-    profile_index = {value: index for index, value in enumerate(profile_ids)}
+    measurement_index = {value: index for index, value in enumerate(measurement_ids)}
     task_index = {value: index for index, value in enumerate(task_ids)}
     dependency_offsets, dependencies = _flatten_strings(
         tuple(task.dependencies for task in program.tasks), task_index
@@ -327,7 +327,7 @@ def index_program(program: LocalMotionProgram) -> IndexedProgram:
         device_ids=device_ids,
         alias_group_ids=alias_ids,
         object_ids=object_ids,
-        profile_ids=profile_ids,
+        measurement_ids=measurement_ids,
         task_ids=task_ids,
         task_alternative_group_ids=group_ids,
         task_alternative_option_ids=option_ids,
@@ -354,12 +354,12 @@ def index_program(program: LocalMotionProgram) -> IndexedProgram:
         object_persistence=tuple(
             PERSISTENCE_CODE[item.persistence] for item in program.objects
         ),
-        profile_runtime_ns=tuple(item.runtime_ns for item in program.profiles),
-        profile_workspace_bytes=tuple(
-            item.workspace_bytes for item in program.profiles
+        measurement_runtime_ns=tuple(item.runtime_ns for item in program.measurements),
+        measurement_workspace_bytes=tuple(
+            item.workspace_bytes for item in program.measurements
         ),
-        profile_compatibility_digests=tuple(
-            item.compatibility_digest for item in program.profiles
+        measurement_compatibility_digests=tuple(
+            item.compatibility_digest for item in program.measurements
         ),
         task_device=tuple(
             device_index[task.resource.device_id] for task in program.tasks
@@ -368,7 +368,9 @@ def index_program(program: LocalMotionProgram) -> IndexedProgram:
             RESOURCE_KIND_CODE[task.resource.kind] for task in program.tasks
         ),
         task_resource_lane=tuple(task.resource.lane for task in program.tasks),
-        task_profile=tuple(profile_index[task.profile_id] for task in program.tasks),
+        task_measurement=tuple(
+            measurement_index[task.measurement_id] for task in program.tasks
+        ),
         task_phases=tuple(task.phase for task in program.tasks),
         task_requires_entrypoint=tuple(
             task.requires_entrypoint for task in program.tasks

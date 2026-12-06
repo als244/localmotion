@@ -61,7 +61,7 @@ python -m examples.demos.saved_plan \
 With exported server measurements (see [offline planning](../../docs/python/advanced/offline-sweeps.md)) and the [CPU-only planner](../../docs/install.md#cpu-only-offline-planner-no-gpu), compare budgets and transfer speeds on a laptop:
 
 ```bash
-python -m examples.demos.offline_sweep profile.lm
+python -m examples.demos.offline_sweep measurements.lm
 ```
 
 [offline_sweep.py](../advanced/offline_sweep.py) compares three memory budgets under measured and custom transfer rates. It writes `plans.lm` and a self-contained `plans.html` with the timings, timelines and memory for each case.

@@ -18,8 +18,8 @@ def summarize(
     Seconds are the step's span on this view's clock; idle is the share of
     it with nothing computing; recompute is the plan's regeneration overhead
     -- what its recompute alternatives cost beyond their save alternatives,
-    by the program's profiles, the number the planner reports -- as a share
-    of the span (unknown without save profiles). A lane's utilisation is the
+    by the program's measurements, the number the planner reports -- as a share
+    of the span (unknown without save measurements). A lane's utilisation is the
     share of the span it is busy. Its effective rate counts full execution
     object bytes over complete transfer time, including collective phases.
     Host-copy bytes are reported separately; neither is fabric bandwidth.

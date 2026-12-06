@@ -1,4 +1,4 @@
-"""Nested execution follows the saved build/profile/plan/execute contract."""
+"""Nested execution follows the saved build/measure/plan/execute contract."""
 
 import pytest
 import torch

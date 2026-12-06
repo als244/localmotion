@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from engine_tests.offline._example import communication, options, profiled
+from engine_tests.offline._example import communication, measured, options
 from engine_tests.training.test_allocation_coverage import certify, compiler_fixture
 from engine_tests.training.test_preparation_templates import inventory
 from engine_tests.training.test_setup_resolution import installed
@@ -57,21 +57,21 @@ def make_bundle(monkeypatch, **settings):
     # This static CPU fixture admits a 100-byte device and has no CUDA overhead.
     settings = {**settings, "external_headroom_bytes": 0}
     prepared = inventory(**settings)
-    base = profiled()
-    profiling = prepared.layouts.setup.config.preparation.profiling.to_dict()
+    base = measured()
+    measurement = prepared.layouts.setup.config.preparation.measurement.to_dict()
     sources = {
         key: replace(
             base,
             program=certify(template, compiler_fixture(template)),
-            task_profiles={
+            task_measurements={
                 key: replace(p, metadata={"memory_kind": "static"})
-                for key, p in base.task_profiles.items()
+                for key, p in base.task_measurements.items()
             },
             metadata={
                 "memory_kind": "static",
                 "preparation_template": key,
-                "profiling_scenario": template.signature()["scenario"],
-                "profiling_options": profiling,
+                "measurement_scenario": template.signature()["scenario"],
+                "measurement_options": measurement,
                 "external_headroom_bytes": (
                     prepared.layouts.setup.config.preparation.external_headroom_bytes
                 ),
@@ -419,7 +419,7 @@ def test_bundle_rechecks_source_scenarios_and_rejects_unreferenced_artifacts(
     key = next(iter(bundle.sources))
     sources = dict(bundle.sources)
     sources[key] = replace(
-        sources[key], metadata={**sources[key].metadata, "profiling_scenario": {}}
+        sources[key], metadata={**sources[key].metadata, "measurement_scenario": {}}
     )
     with pytest.raises(ValueError, match="policy/scenario"):
         replace(bundle, sources=sources).recheck(installed())

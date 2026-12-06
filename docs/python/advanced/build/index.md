@@ -2,7 +2,7 @@
 
 Build captures the workload for each candidate microbatch shape and rank
 layout. Its stage boundaries, chunking and graph-pair policies determine which
-executables Profile can measure and which schedules Plan can consider.
+executables Measure can measure and which schedules Plan can consider.
 
 Choose trainable parameters on `Model`. Choose layouts and compilation options
 with `BuildCandidates`. A single choice fixes a setting. Independent lists
@@ -22,7 +22,7 @@ Trainable parameters and LoRA <trainable-parameters>
 
 ## Physical microbatch limits
 
-`microbatch_sizes` uses the input preset’s unit, such as tokens or images per input partition. For packed text, set `microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128}` to compile attention for sequences up to 4096 tokens and reserve 128 sequence slots in each microbatch. Use `BuildCandidates.typical` for preset-specific profiling hints, such as a representative text sequence length. Fixed-shape stacked inputs need only the candidate sizes. Plan chooses how many measured microbatches form an update. [Data, batches and model inputs](../../data.md)
+`microbatch_sizes` uses the input preset’s unit, such as tokens or images per input partition. For packed text, set `microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128}` to compile attention for sequences up to 4096 tokens and reserve 128 sequence slots in each microbatch. Use `BuildCandidates.typical` for preset-specific measurement hints, such as a representative text sequence length. Fixed-shape stacked inputs need only the candidate sizes. Plan chooses how many measured microbatches form an update. [Data, batches and model inputs](../../data.md)
 
 ## Compare specific build cases
 

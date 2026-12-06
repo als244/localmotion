@@ -171,7 +171,7 @@ Likewise, an axis rule does not authorize scheduling an opaque operation earlier
 replaying it an extra time, or compacting its inputs. Those permissions belong to
 the separate [execution-lifetime controls](../../reference/engine/frontend.rst).
 
-## How the declarations enter build, profile, plan and execute
+## How the declarations enter build, measure, plan and execute
 
 1. **Build:** capture full checkpoint graphs and their SAVE/RECOMPUTE derivatives.
    Resolve retention and execution policies, propagate domains, then transform
@@ -182,7 +182,7 @@ the separate [execution-lifetime controls](../../reference/engine/frontend.rst).
    aliases and child contracts participate in executable identity. Structurally
    equivalent forms can share compilation. Change contract versions when their
    meaning changes; do not use versions to hide an incompatible implementation.
-3. **Profile:** measure the complete composed task, including input copies,
+3. **Measure:** measure the complete composed task, including input copies,
    assembly, loop overhead and internal provider allocations. A child-kernel
    timing or a rule declaration cannot certify the parent memory peak. Reuse
    measurements only through the normal compatibility checks.

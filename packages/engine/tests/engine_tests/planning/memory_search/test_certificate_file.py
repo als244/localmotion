@@ -18,7 +18,7 @@ from localmotion.ir import (
     MemorySchedule,
     ObjectSpec,
     ResidencySpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import (
@@ -103,17 +103,17 @@ def _case(scratch_bytes: int) -> tuple[ProgramPlanResult, FixedLayoutAdmission]:
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 64, retain_spill_copy=True),),
         objects=(ObjectSpec("state_object", "state", 0, 64),),
-        profiles=(
-            TaskProfile("profile", 10, 0, "abi"),
-            TaskProfile("scratch", 10, scratch_bytes, "abi"),
+        measurements=(
+            TaskCost("measure", 10, 0, "abi"),
+            TaskCost("scratch", 10, scratch_bytes, "abi"),
         ),
         tasks=(
-            TaskSpec("produce", COMPUTE, "profile", inputs=("state_object",)),
+            TaskSpec("produce", COMPUTE, "measure", inputs=("state_object",)),
             TaskSpec("trigger", COMPUTE, "scratch", dependencies=("produce",)),
             TaskSpec(
                 "consume",
                 COMPUTE,
-                "profile",
+                "measure",
                 dependencies=("trigger",),
                 inputs=("state_object",),
             ),

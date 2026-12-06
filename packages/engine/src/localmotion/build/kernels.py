@@ -3,7 +3,7 @@
 Standalone compilation normally launches each kernel with unrelated random
 buffers. That is unsafe for indexing through derived controls such as cumulative
 sequence lengths. Compile without those launches, then tune the complete task
-before build returns. Profiling and execution load the frozen result.
+before build returns. Measurement and execution load the frozen result.
 """
 
 from collections.abc import Callable, Iterator

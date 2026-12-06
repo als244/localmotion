@@ -262,16 +262,17 @@ def record_plan_trace(
                         "traced winner differs at the requested capacity"
                     )
             tasks_by_id = {task.task_id: task for task in result.program.tasks}
-            profiles = {
-                profile.profile_id: profile for profile in result.program.profiles
+            measurements = {
+                measurement.measurement_id: measurement
+                for measurement in result.program.measurements
             }
             tasks = [
                 {
                     "task_id": task_id,
                     "phase": tasks_by_id[task_id].phase,
-                    "profile_id": tasks_by_id[task_id].profile_id,
-                    "profiled_duration_ns": profiles[
-                        tasks_by_id[task_id].profile_id
+                    "measurement_id": tasks_by_id[task_id].measurement_id,
+                    "measured_duration_ns": measurements[
+                        tasks_by_id[task_id].measurement_id
                     ].runtime_ns,
                     "plan_ready_ns": intervals[task_id].ready_ns
                     if task_id in intervals

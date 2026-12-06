@@ -9,7 +9,13 @@ from typing import Any
 
 from localmotion_workloads.models import catalog
 
-from .settings import _SCHEMA, CollectionConfig, GeometryAxes, ModelSpec, ProfilingSpec
+from .settings import (
+    _SCHEMA,
+    CollectionConfig,
+    GeometryAxes,
+    MeasurementSpec,
+    ModelSpec,
+)
 
 _SIZE_PATTERN = re.compile(r"^([1-9][0-9]*)(B|KiB|MiB|GiB|TiB)$")
 _SIZE_MULTIPLIERS = {
@@ -40,7 +46,7 @@ def load_collection_config(path: Path) -> CollectionConfig:
             "max_attempts",
             "geometry",
             "models",
-            "profiling",
+            "measurement",
         },
         "config",
     )
@@ -51,7 +57,7 @@ def load_collection_config(path: Path) -> CollectionConfig:
     models = tuple(
         _model(item, f"config.models[{index}]") for index, item in enumerate(models_raw)
     )
-    profiling = _profiling(data.get("profiling"), "config.profiling")
+    measurement = _measurement(data.get("measurement"), "config.measurement")
     return CollectionConfig(
         name=_string(data.get("name"), "config.name"),
         seed=_integer(data.get("seed"), "config.seed"),
@@ -64,7 +70,7 @@ def load_collection_config(path: Path) -> CollectionConfig:
         max_attempts=_integer(data.get("max_attempts"), "config.max_attempts"),
         geometry=geometry,
         models=models,
-        profiling=profiling,
+        measurement=measurement,
     )
 
 
@@ -130,14 +136,14 @@ def _model(value: object, path: str) -> ModelSpec:
     )
 
 
-def _profiling(value: object, path: str) -> ProfilingSpec:
+def _measurement(value: object, path: str) -> MeasurementSpec:
     data = _object(value, path)
     _keys(
         data,
         {"device", "warmup_seconds", "measure_seconds", "external_headroom_bytes"},
         path,
     )
-    return ProfilingSpec(
+    return MeasurementSpec(
         device=_string(data.get("device"), f"{path}.device"),
         warmup_seconds=_seconds(data.get("warmup_seconds"), f"{path}.warmup_seconds"),
         measure_seconds=_seconds(

@@ -20,7 +20,7 @@
 - `execution_XXXXXX` is the primary chronological task identity; semantic task
   name and canonical IR task ID are separate fields.
 - `communication_info` supplies topology, transfer rates and measured timings
-  to planning and simulation; compute measurements belong to `Profiles`.
+  to planning and simulation; compute measurements belong to `Measurements`.
 - `export_bypass_key` is the caller's label for the code a build is made from
   (model, objective, optimizer); the store validates and keeps it, and files
   nothing under it.

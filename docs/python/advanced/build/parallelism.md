@@ -3,7 +3,7 @@
 Put rank layouts in `BuildCandidates.parallelism`. Each layout declares which
 weights each rank computes with, where weights, gradients and optimizer state
 live, and how each global batch reaches the ranks. Build captures the rank
-programs, Profile measures them on the target GPUs, and Plan compares the
+programs, Measure records their costs on the target GPUs, and Plan compares the
 cost of a complete update.
 
 ## Data and expert parallelism
@@ -21,7 +21,7 @@ expert_weights = [
     "blocks.*.moe.experts.down_weight",
 ]
 build_training(
-    "build.lm",
+    "builds.lm",
     workload,
     build_candidates=BuildCandidates(
         microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128},

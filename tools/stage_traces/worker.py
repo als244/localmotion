@@ -190,7 +190,7 @@ def trace(args):
         "artifact": str(args.artifact),
         "workload": payload["workload"],
         "samples": samples,
-        "profiled": args.capture,
+        "measured": args.capture,
         "timing_note": "CUDA events under Nsight; diagnostic, not sweep throughput",
         "device": str(torch.cuda.get_device_properties(0)),
         "device_identity": {

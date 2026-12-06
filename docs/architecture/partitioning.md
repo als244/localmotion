@@ -2,7 +2,7 @@
 
 Partitioning divides a captured forward computation into ordered **stages**.
 It is a PyTorch frontend operation, before backward construction, compilation,
-profiling, and memory planning. It has the same contract for every model.
+measurement, and memory planning. It has the same contract for every model.
 
 ## Terms and responsibilities
 
@@ -91,10 +91,10 @@ rebinding occurrence-specific values and provenance.
 
 Integer and boolean controls used for indexing or unknown operations need
 values from their actual producers or the caller. Fixed-shape arithmetic-only
-statistics may use generated profiling representatives after all downstream
+statistics may use generated measurement representatives after all downstream
 uses pass a restricted ATen check. This does not alter runtime values or dtypes.
 Public builders replay the required compiled producers during finalization and
-[profiling](../reference/engine/profiling.rst); they do not run the whole
+[measurement](../reference/engine/measurement.rst); they do not run the whole
 model during partitioning to obtain them. Compatible later microbatches reuse
 representatives after checking geometry.
 
@@ -136,7 +136,7 @@ workload PartitionPolicy
   -> build_forward / build_forward_backward / build_step(partition=...)
   -> FX stage partitioning
   -> Program with compiled tasks and save/recompute variants
-  -> separate measurement, profile application and planning
+  -> separate measurement, measurement application and planning
 ```
 
 Planning chooses among the resulting variants. Comparing different partitions

@@ -1,4 +1,4 @@
-"""One persisted Program/profile pair trains in fresh workers at two budgets."""
+"""One persisted Program/measurement pair trains in fresh workers at two budgets."""
 
 import copy
 import os
@@ -11,7 +11,7 @@ import pytest
 import torch
 
 from engine_tests.execution._replanned_model import fixture
-from localmotion import apply_profiles, build_step, measure_program
+from localmotion import apply_measurements, build_step, measure_computation
 
 
 def child(arguments, **options):
@@ -27,7 +27,7 @@ def child(arguments, **options):
 
 @pytest.mark.cuda
 @pytest.mark.parametrize("kind", ["linear", "embedding", "llama"])
-def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
+def test_saved_measurements_replan_offline_and_train_without_model(tmp_path, kind):
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
     model, objective, oracle = fixture(kind)
@@ -42,8 +42,10 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
         example_kwargs=kwargs,
         num_examples=len(oracle["calls"]),
     )
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-    apply_profiles(program, profiles).save(tmp_path / "profiled.lm")
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
+    apply_measurements(program, measurements).save(tmp_path / "measured.lm")
     child(
         [
             "-c",
@@ -56,7 +58,7 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
                 def find_spec(self, fullname, path=None, target=None):
                     if fullname == "torch" or any(
                         fullname == key or fullname.startswith(key + ".") for key in (
-                            "localmotion.build", "localmotion.profiling.measure",
+                            "localmotion.build", "localmotion.measurement.computation",
                             "localmotion.execution", "localmotion.runtime",
                         )
                     ):
@@ -64,27 +66,27 @@ def test_saved_profiles_replan_offline_and_train_without_model(tmp_path, kind):
 
             sys.meta_path.insert(0, Block())
             from localmotion import (
-                CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program,
+                CommunicationInfo, MemoryBudgets, MeasuredProgram, plan_program,
             )
             directory = Path(sys.argv[1])
-            profiled = ProfiledProgram.load(directory / "profiled.lm")
-            original = (directory / "profiled.lm").read_bytes()
+            measured = MeasuredProgram.load(directory / "measured.lm")
+            original = (directory / "measured.lm").read_bytes()
             for gib in (2, 3):
                 plan = plan_program(
-                    profiled, memory_budgets=MemoryBudgets(gib << 30, 64 << 20),
+                    measured, memory_budgets=MemoryBudgets(gib << 30, 64 << 20),
                     communication_info=CommunicationInfo(1e10, 1e10),
                 )
                 assert not plan.simulation_only_reasons
                 assert plan.memory_layout is not None
                 # Planning materializes traversal, changing the Program digest;
                 # selected executable code and build identity must be unchanged.
-                assert plan.program.executables == profiled.program.executables
-                assert plan.program.setup == profiled.program.setup
+                assert plan.program.executables == measured.program.executables
+                assert plan.program.setup == measured.program.setup
                 assert plan.fixed_device_bytes > 0
                 required = plan.memory_layout.required_bytes + plan.fixed_device_bytes
                 assert required <= gib << 30
                 plan.save(directory / f"plan-{gib}.lm")
-            assert (directory / "profiled.lm").read_bytes() == original
+            assert (directory / "measured.lm").read_bytes() == original
         """),
             str(tmp_path),
         ],

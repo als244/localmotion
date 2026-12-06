@@ -27,7 +27,7 @@ class PreparationFailure(Artifact):
     metadata_limit_bytes: ClassVar[int | None] = 1 << 20
     payload_limit_bytes: ClassVar[int | None] = 0
     template: str
-    phase: Literal["build", "profile"]
+    phase: Literal["build", "measure"]
     reason: str
 
     def __post_init__(self) -> None:
@@ -37,8 +37,8 @@ class PreparationFailure(Artifact):
             or any(c not in "0123456789abcdef" for c in self.template)
         ):
             raise ValueError("preparation failure requires an exact template identity")
-        if self.phase not in ("build", "profile"):
-            raise ValueError("recoverable preparation failure must name build/profile")
+        if self.phase not in ("build", "measure"):
+            raise ValueError("recoverable preparation failure must name build/measure")
         text(self.reason, "preparation failure reason")
 
     def to_dict(self) -> dict[str, Any]:
@@ -60,7 +60,12 @@ class PreparationFailure(Artifact):
             or value["version"] != 1
         ):
             raise ValueError("unsupported preparation failure record")
-        return cls(value["template"], value["phase"], value["reason"])
+        phase = value["phase"]
+        return cls(
+            value["template"],
+            "measure" if phase == "profile" else phase,
+            value["reason"],
+        )
 
 
 def prune_failed_templates(
@@ -68,7 +73,7 @@ def prune_failed_templates(
 ) -> tuple[TemplateInventory, tuple[PlanRejection, ...]]:
     """Remove complete candidate dependencies, then re-prove every capability.
 
-    Callers supply only recorded recoverable build/profile failures. Unexpected
+    Callers supply only recorded recoverable build/measure failures. Unexpected
     exceptions abort their phase and never become a candidate rejection here.
     """
     if failures.keys() - inventory.templates.keys() or any(

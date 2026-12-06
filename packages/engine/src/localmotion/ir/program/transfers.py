@@ -51,7 +51,7 @@ class TransferPhase:
         one boundary. Timed work only, and at most one phase per recipe.
     timing_class : str, optional
         The class of timed work, which selects a task's `TaskOverlapCost`
-        samples. Timed work only; None, or a class no profile measured, overlaps
+        samples. Timed work only; None, or a class no measurement measured, overlaps
         at full rate.
 
     Raises

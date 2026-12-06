@@ -136,7 +136,7 @@ def _case_identity(
             "case_options": request.case.case_options,
             "optimizer_ordering": request.case.optimizer_ordering,
             "data_ordering": request.case.data_ordering,
-            "profiling_metadata": run.workload_metadata,
+            "measurement_metadata": run.workload_metadata,
         },
         "device_budget_bytes": request.device_budget,
         "tolerances": {

@@ -113,7 +113,7 @@ numbers named for those roles would belong to the plan, not here.
 
 Communication calibration is an optional phase before planning. It measures the
 selected spill backend using temporary pools and saves `CommunicationInfo`;
-callers can also supply rates directly. Model/task profiling uses the ordinary
+callers can also supply rates directly. Model/task measurement uses the ordinary
 framework allocator and needs no runtime pool.
 
 A fresh execution worker installs the allocator, creates its pools and admits

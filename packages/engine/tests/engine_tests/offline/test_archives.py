@@ -9,15 +9,15 @@ from pathlib import Path
 import pytest
 
 from localmotion import (
+    Measurements,
     MemoryBudgets,
     Plan,
-    Profiles,
     plan_program,
     sweep_programs,
     write_report,
 )
 
-from ._example import communication, options, profiled, profiles, program
+from ._example import communication, measured, measurements, options, program
 
 
 def test_immutable_program_reuses_identity_but_replacement_recomputes(monkeypatch):
@@ -41,19 +41,19 @@ def test_immutable_program_reuses_identity_but_replacement_recomputes(monkeypatc
 
 def test_phase_artifacts_are_self_contained_single_archives(tmp_path):
     plan = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(),
         search_options=options(),
     )
     sweep = sweep_programs(
-        {"update": profiled()},
+        {"update": measured()},
         memory_budgets=[MemoryBudgets(100, 64)],
         communication_info=communication(),
         search_options=options(),
     )
     for index, artifact in enumerate(
-        (program(), profiles(), profiled(), plan, sweep, communication())
+        (program(), measurements(), measured(), plan, sweep, communication())
     ):
         path = tmp_path / str(index)
         artifact.save(path)
@@ -128,11 +128,41 @@ def test_save_syncs_the_file_and_then_its_directory(tmp_path, monkeypatch):
     assert type(program()).load(path).to_dict() == program().to_dict()
 
 
+@pytest.mark.parametrize(
+    ("source", "previous_kind"),
+    [(measurements, "profiles"), (measured, "profiled_program")],
+)
+def test_previous_measurement_archives_load_with_original_checksums(
+    tmp_path, source, previous_kind
+):
+    artifact = source()
+    path = tmp_path / "original.lm"
+    artifact.save(path)
+    with zipfile.ZipFile(path) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        record = json.loads(archive.read("artifact.json"))
+    if previous_kind == "profiled_program":
+        record["profiles"] = record.pop("measurements")
+    data = json.dumps(record).encode()
+    manifest.update(kind=previous_kind, sha256=hashlib.sha256(data).hexdigest())
+
+    def write(content):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("manifest.json", json.dumps(manifest))
+            archive.writestr("artifact.json", content)
+
+    write(data)
+    assert type(artifact).load(path).to_dict() == artifact.to_dict()
+    write(data + b" ")
+    with pytest.raises(ValueError, match="checksum"):
+        type(artifact).load(path)
+
+
 def test_archive_rejects_wrong_kind_and_corrupt_payload(tmp_path):
     path = tmp_path / "program.lm"
     program().save(path)
     with pytest.raises(ValueError, match="unsupported archive"):
-        Profiles.load(path)
+        Measurements.load(path)
     with zipfile.ZipFile(path) as archive:
         manifest = archive.read("manifest.json")
     with zipfile.ZipFile(path, "w") as archive:
@@ -143,7 +173,7 @@ def test_archive_rejects_wrong_kind_and_corrupt_payload(tmp_path):
 
 
 def test_nested_payloads_are_packed_once_and_checked(tmp_path):
-    source = profiled()
+    source = measured()
     source = replace(
         source,
         program=replace(source.program, executables={"one": b"code", "two": b"code"}),
@@ -173,7 +203,7 @@ def test_nested_payloads_are_packed_once_and_checked(tmp_path):
 
 def test_report_from_restored_plan_has_numeric_rows_and_figures(tmp_path):
     plan = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(2e-6),
         search_options=options(),

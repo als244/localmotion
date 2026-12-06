@@ -9,7 +9,7 @@ typedef struct LocalMotionTaskScope {
     LocalMotionMemoryPool *allocation_pool;
     /* The plan this scope belongs to. A task scope takes it from the task's
      * plan; an allocation scope is told it, because those run before the plan
-     * they profile for exists. */
+     * they measurement for exists. */
     uint64_t plan_id;
     uint64_t task_id;
     const LocalMotionTaskRecord *task;

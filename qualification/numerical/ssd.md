@@ -2,7 +2,7 @@
 
 `numerical_ssd` uses the numerical matrix's cases, compiled references, tolerances,
 checkpoint replay and physical-budget checks. Only the planned arm's spill
-backend changes. It uses the same build/profile/plan/fresh-worker pipeline as
+backend changes. It uses the same build/measure/plan/fresh-worker pipeline as
 pinned-host execution; references do not depend on the spill backend.
 
 ```bash
@@ -19,7 +19,7 @@ wins. `--ssd-chunk-mib` and `--ssd-queue-depth` tune the bounded staging pipelin
 
 The saved settings retain the SSD configuration. Communication measurement
 calibrates that backend with bounded probes; Executor opens its own temporary
-spill file and closes it after the case. Build and task profiling do not open the
+spill file and closes it after the case. Build and task measurement do not open the
 SSD backend. Initialization/checkpoint export use the ordinary bounded tensor
 interfaces. Results, Plans and reference checkpoints remain separate from the
 spill file and are retained.

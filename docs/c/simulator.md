@@ -49,8 +49,8 @@ Its collective phases precede actions triggered by its completion; departures
 precede fetches within a boundary. A waiting collective is not active compute.
 
 `transfer_overlap_categories` maps each timed transfer phase to a measured
-category, or `NO_INDEX` for unmodeled work. `task_overlap_profiles` selects a
-row from the two `overlap_profile_count * overlap_category_count` rate tables.
+category, or `NO_INDEX` for unmodeled work. `task_overlap_measurements` selects a
+row from the two `overlap_measurement_count * overlap_category_count` rate tables.
 Each rate is a finite fraction of isolated progress in `(0, 1]`. During an
 overlap lasting `dt`, remaining isolated work decreases by `rate * dt`.
 Outside overlap the rate returns to one. Completion times are recalculated
@@ -58,7 +58,7 @@ when either participant starts or stops; queued work does not consume progress.
 Rates do not scale workspace, payload size, or copy-lane bandwidth.
 
 The Python projection interpolates measured message sizes before entering C;
-the C search reuses compact per-profile tables across all candidates. With
+the C search reuses compact per-measurement tables across all candidates. With
 multiple simultaneous modeled transfers or compute lanes, the evaluator uses
 the minimum applicable pair rate. This is a pairwise approximation, not a
 calibrated model of arbitrary multiway interference. Task phases on different

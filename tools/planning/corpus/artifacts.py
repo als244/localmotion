@@ -8,7 +8,7 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
 from tools._serialization import atomic_json, json_mapping, read_mapping
 
 from .corpus import (
@@ -20,11 +20,11 @@ from .corpus import (
 )
 
 
-def save_profiled_program(
+def save_measured_program(
     root: Path,
     *,
     identity: ProgramCaseIdentity,
-    program: ProfiledProgram,
+    program: MeasuredProgram,
     metadata: Mapping[str, object] | None = None,
 ) -> SavedProgramCase:
     """Publish one self-contained phase result; retries cannot replace evidence."""
@@ -48,7 +48,7 @@ def save_profiled_program(
                 "schema": CASE_SCHEMA,
                 "identity": identity.to_dict(),
                 "metadata": metadata,
-                "profiled_program": {
+                "measured_program": {
                     "path": PROGRAM_FILENAME,
                     "program_digest": program.digest,
                     "artifact_sha256": checksum,
@@ -76,21 +76,21 @@ def save_profiled_program(
     return saved
 
 
-def load_program(path: Path) -> tuple[SavedProgramCase, ProfiledProgram]:
+def load_program(path: Path) -> tuple[SavedProgramCase, MeasuredProgram]:
     """Validate a phase archive without loading CUDA or a model."""
     directory = path if path.is_dir() else path.parent
     manifest = read_mapping(directory / "manifest.json", "case manifest")
     if manifest.get("schema") != CASE_SCHEMA:
         raise ValueError("case manifest has an unsupported schema")
-    artifact = manifest["profiled_program"]
+    artifact = manifest["measured_program"]
     if artifact["path"] != PROGRAM_FILENAME:
-        raise ValueError("unsupported profiled-program filename")
+        raise ValueError("unsupported measured-program filename")
     archive = directory / PROGRAM_FILENAME
     if _checksum(archive) != artifact["artifact_sha256"]:
-        raise ValueError("saved ProfiledProgram artifact digest does not match")
-    program = ProfiledProgram.load(archive)
+        raise ValueError("saved MeasuredProgram artifact digest does not match")
+    program = MeasuredProgram.load(archive)
     if program.digest != artifact["program_digest"]:
-        raise ValueError("saved ProfiledProgram content digest does not match")
+        raise ValueError("saved MeasuredProgram content digest does not match")
     return SavedProgramCase(
         directory.resolve(),
         ProgramCaseIdentity.from_value(manifest["identity"]),

@@ -168,7 +168,7 @@ def test_task_allocation_contract_retains_bounded_provider_allocation() -> None:
 
 
 def test_task_allocation_contract_specializes_returned_output_ownership() -> None:
-    profiled = TaskAllocationContract.capture(
+    measured = TaskAllocationContract.capture(
         (
             TaskAllocationEvent(
                 0,
@@ -181,12 +181,12 @@ def test_task_allocation_contract_specializes_returned_output_ownership() -> Non
             TaskAllocationEvent(0, TaskAllocationOperation.FREE, 64, 64),
         )
     )
-    assert not profiled.steps[0].persistent_after_task
-    assert len(profiled.steps) == 2
+    assert not measured.steps[0].persistent_after_task
+    assert len(measured.steps) == 2
 
-    retained = profiled.for_retained_output_leaves((1,))
+    retained = measured.for_retained_output_leaves((1,))
 
     assert len(retained.steps) == 1
     assert retained.steps[0].persistent_after_task
     assert retained.steps[0].output_leaf_indices == (0, 1)
-    assert retained.compatibility_digest != profiled.compatibility_digest
+    assert retained.compatibility_digest != measured.compatibility_digest

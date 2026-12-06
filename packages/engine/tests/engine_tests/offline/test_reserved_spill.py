@@ -5,12 +5,12 @@ import pytest
 from localmotion import MemoryBudgets, Plan, plan_program
 from localmotion.errors import PlanInfeasibleError
 
-from ._example import communication, options, profiled
+from ._example import communication, measured, options
 
 
 def planned(spill, reserved):
     return plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(100, spill),
         communication_info=communication(),
         search_options=options(),

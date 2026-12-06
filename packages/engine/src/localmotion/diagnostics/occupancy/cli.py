@@ -42,7 +42,7 @@ def _parser() -> argparse.ArgumentParser:
         "--unconstrained",
         action="store_true",
         help="also the plan's own floor: its alternatives as it fixed them, with"
-        " nothing else to plan around -- tasks back to back at their profiled"
+        " nothing else to plan around -- tasks back to back at their measured"
         " floor, every object resident, nothing spilled",
     )
     parser.add_argument(

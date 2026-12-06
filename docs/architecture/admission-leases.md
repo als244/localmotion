@@ -265,14 +265,14 @@ unresolved.
 
 Beside the two dynamic cases sits memory outside the pool. Pool creation
 reserves the larger of the observed cold process baseline and the mature
-process-external footprint from the saved profile, then adds
+process-external footprint from the saved measurement, then adds
 `external_headroom_bytes`. The measured external component is distinct from
 retained framework and provider allocations served inside the pool; passing all
 fixed overhead as an external floor would charge those allocations twice. Named
 Plans share the maximum external floor, not the sum.
 
-Low-level callers set the profiled footprint as `DevicePool.external_baseline`.
-At its default, zero, and for a profile without a separate external
+Low-level callers set the measured footprint as `DevicePool.external_baseline`.
+At its default, zero, and for a measurement without a separate external
 observation, the pool is sized from the observed baseline alone. The observed
 baseline and the reserved baseline are both reported. Raw external-growth
 statistics measure growth from the observed baseline; their allowance includes
@@ -286,7 +286,7 @@ The pool-sizing partition (enforcement does not change it):
 
 ```text
 device budget
-|-- reserved_baseline_bytes  max(observed baseline, profiled external footprint)
+|-- reserved_baseline_bytes  max(observed baseline, measured external footprint)
 |-- external_headroom_bytes  allowance for memory outside the pool
 `-- allocation pool
     |-- fixed_execution_bytes  persistent allocations and fixed runtime reserves

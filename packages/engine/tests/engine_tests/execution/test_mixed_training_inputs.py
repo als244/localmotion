@@ -14,9 +14,9 @@ from engine_tests.execution._oracle import optimizer_values
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
+    apply_measurements,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.step import StepDataOrdering
@@ -109,9 +109,11 @@ def test_mixed_calls_keep_weights_metrics_and_group_controls(tmp_path, breadth):
         partition="whole",
     )
     assert all(parameter.is_meta for parameter in template.parameters())
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
     plan = plan_program(
-        apply_profiles(program, profiles),
+        apply_measurements(program, measurements),
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(1e10, 1e10),
         ordering=StepDataOrdering(2 // breadth, breadth, pair_loss=False),

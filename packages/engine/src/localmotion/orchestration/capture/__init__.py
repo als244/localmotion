@@ -1,1 +1,1 @@
-"""External profiling launch and training capture boundaries."""
+"""External measurement launch and training capture boundaries."""

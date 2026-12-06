@@ -1,28 +1,28 @@
-"""Cold startup consumes the external profile component without in-pool costs."""
+"""Cold startup consumes the external measurement component without in-pool costs."""
 
 from types import SimpleNamespace
 
 import pytest
 
-from engine_tests.offline._example import profiles, program
-from localmotion import ProfiledProgram, apply_profiles
+from engine_tests.offline._example import measurements, program
+from localmotion import MeasuredProgram, apply_measurements
 from localmotion.execution.resources import worker_external_baseline
 from localmotion.memory import DevicePool, device
 
 
-def test_saved_profile_external_component_is_reserved_once_for_named_plans():
-    data = profiles()
+def test_saved_measurement_external_component_is_reserved_once_for_named_plans():
+    data = measurements()
     data.fixed_device_bytes = 20
     data.metadata.update(
         external_device_bytes=8,
         retained_device_bytes=7,
         external_headroom_bytes=5,
     )
-    original = apply_profiles(program(), data)
-    restored = ProfiledProgram.from_dict(original.to_dict())
-    first = SimpleNamespace(profiled_program=restored)
+    original = apply_measurements(program(), data)
+    restored = MeasuredProgram.from_dict(original.to_dict())
+    first = SimpleNamespace(measured_program=restored)
     second = SimpleNamespace(
-        profiled_program=SimpleNamespace(
+        measured_program=SimpleNamespace(
             metadata={
                 "external_device_bytes": 11,
                 "retained_device_bytes": 1000,
@@ -36,9 +36,9 @@ def test_saved_profile_external_component_is_reserved_once_for_named_plans():
     assert (
         worker_external_baseline(
             [
-                SimpleNamespace(profiled_program=SimpleNamespace(metadata={})),
+                SimpleNamespace(measured_program=SimpleNamespace(metadata={})),
                 SimpleNamespace(
-                    profiled_program=SimpleNamespace(
+                    measured_program=SimpleNamespace(
                         metadata={"external_device_bytes": None}
                     )
                 ),
@@ -49,18 +49,18 @@ def test_saved_profile_external_component_is_reserved_once_for_named_plans():
 
 
 @pytest.mark.parametrize("value", [-1, True, 1.5, 21])
-def test_external_profile_component_must_be_valid_and_fit_overhead(value):
-    data = profiles()
+def test_external_measurement_component_must_be_valid_and_fit_overhead(value):
+    data = measurements()
     data.metadata["external_device_bytes"] = value
     with pytest.raises(ValueError):
-        apply_profiles(program(), data)
+        apply_measurements(program(), data)
 
 
-def test_external_profile_and_headroom_must_fit_together():
-    data = profiles()
+def test_external_measurement_and_headroom_must_fit_together():
+    data = measurements()
     data.metadata.update(external_device_bytes=16, external_headroom_bytes=5)
     with pytest.raises(ValueError, match="baseline and headroom"):
-        apply_profiles(program(), data)
+        apply_measurements(program(), data)
 
 
 @pytest.mark.parametrize("value", [-1, True, 1.5, 901])

@@ -571,8 +571,8 @@ def stage_timings(
                 "stage_index": stage,
                 "microbatch": microbatch,
                 "task_ids": [member["task_id"] for member in members],
-                "profiled_duration_ns": sum(
-                    int(member["profiled_duration_ns"]) for member in members
+                "measured_duration_ns": sum(
+                    int(member["measured_duration_ns"]) for member in members
                 ),
                 "plan_duration_ns": sum(
                     int(member["plan_duration_ns"]) for member in members

@@ -73,7 +73,7 @@ def measured_layouts(
     source: Path, scratch: Path
 ) -> Iterator[tuple[str, PlanningInputs]]:
     with zipfile.ZipFile(source) as archive:
-        grouped = variant_collection(archive, "profile")
+        grouped = variant_collection(archive, "measure")
         if grouped is None:
             yield "default", PlanningInputs.load(source)
             return

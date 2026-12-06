@@ -1,4 +1,4 @@
-"""Fresh-worker numerical execution of a saved Plan; never build or profile."""
+"""Fresh-worker numerical execution of a saved Plan; never build or measurement."""
 
 import json
 from dataclasses import dataclass
@@ -51,7 +51,7 @@ def run_planned_case(request: PlannedRequest, directory: Path) -> PlannedRun:
     inputs = load_inputs(directory)
     metadata = json.loads((directory / "case.json").read_text())
     recorded = json.loads((directory / "phases.json").read_text())
-    phases = {key: recorded[key] for key in ("build", "profile", "plan")}
+    phases = {key: recorded[key] for key in ("build", "measure", "plan")}
     losses, timings, compute, summaries, diagnostics, statuses = [], [], [], [], [], []
     checkpoint_path = directory / "checkpoint.lm"
     with (

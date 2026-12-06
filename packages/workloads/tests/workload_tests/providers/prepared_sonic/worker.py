@@ -12,7 +12,7 @@ def main():
         choices=(
             "prepare",
             "build",
-            "profile",
+            "measure",
             "plan",
             "execute",
             "resume",

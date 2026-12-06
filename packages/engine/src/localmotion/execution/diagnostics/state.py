@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import torch
 
 from localmotion.pytorch._rng import preserve_rng
+from localmotion.schema import TASK_FORM_KEY
 
 if TYPE_CHECKING:
     from localmotion.execution import Executor
@@ -43,7 +44,7 @@ def buffer_aliases(path: ExecutionPath, controls: Mapping[str, Any]) -> set[str]
     # Publishing unchanged optimizer-owned shards only restores their model
     # representation. It is covered by the optimizer's explicit zero-LR promise.
     publications = {
-        (item["profile_key"], item["destination"])
+        (item[TASK_FORM_KEY], item["destination"])
         for component in path.plan.program.bindings.get("optimizer_templates", ())
         for item in component.get("publications", ())
     }
@@ -54,7 +55,7 @@ def buffer_aliases(path: ExecutionPath, controls: Mapping[str, Any]) -> set[str]
         for mutation in bound.task.mutations
         if not (
             bound.task.phase == "weight_communication"
-            and (bound.task.profile_id, mutation.object_id) in publications
+            and (bound.task.measurement_id, mutation.object_id) in publications
         )
     }
     registrations = path.plan.program.bindings["registrations"]

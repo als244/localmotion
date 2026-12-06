@@ -163,7 +163,7 @@ class TaskAllocationContractStep:
 class TaskAllocationContract:
     """What one task allocates and frees, in order, with no addresses.
 
-    Ordinary profiling requires repeated runs of a task to agree on it.
+    Ordinary measurement requires repeated runs of a task to agree on it.
     `TaskAllocationContract.capture` builds one from an observed trace.
 
     Parameters
@@ -254,7 +254,7 @@ class TaskAllocationContract:
     ) -> TaskAllocationContract:
         """Return the contract one execution task follows.
 
-        Profiling frees every output after inspecting its storage; execution keeps
+        Measurement frees every output after inspecting its storage; execution keeps
         only the outputs the selected program declares. Keeping any output keeps
         its whole allocation alive, so that allocation's frees are dropped and it
         outlives the task. Outputs stored in inputs make no allocation and are

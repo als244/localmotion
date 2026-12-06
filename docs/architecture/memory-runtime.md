@@ -90,7 +90,7 @@ Two cases remain dynamic by design:
 - terminal caller-owned outputs use dynamic leases so they may outlive a
   later invocation.
 
-Ordinary profiling requires stable allocation requests and models their complete
+Ordinary measurement requires stable allocation requests and models their complete
 lifetimes. The low-level planner also accepts an explicit
 `dynamic_scratch_reserve_bytes` allowance; it does not replace those measured
 allocations or make unresolved memory safe to execute.
@@ -276,7 +276,7 @@ timing, and overflow handling.
 
 Pool sizing starts from `physical_capacity`, or from less when `physical_limit`
 is set, and subtracts the larger of the process's device memory at open and
-`external_baseline` (the profiled external footprint), then
+`external_baseline` (the measured external footprint), then
 `external_headroom` (default 512 MiB). Zero headroom reserves no external
 allowance.
 `reject_overbudget=False` independently selects reporting of external and

@@ -2,7 +2,7 @@ Frontend
 ========
 
 PyTorch capture policies and runtime frontend bindings. Each policy shapes what
-a builder captures, builds, and profiles; planning then chooses among the
+a builder captures, builds, and measurements; planning then chooses among the
 measured variants and where saved tensors reside.
 
 Runtime and invocation

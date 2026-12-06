@@ -1,4 +1,4 @@
-"""Collection commands: saved profiles, CPU search, decisions and packed export."""
+"""Collection commands: saved measurements, CPU search, decisions and packed export."""
 
 import argparse
 from pathlib import Path
@@ -12,10 +12,10 @@ from .record import trace
 
 def add_commands(modes):
     dumping = modes.add_parser(
-        "dump", help="Export ProfiledProgram archives as diagnostic planner inputs"
+        "dump", help="Export MeasuredProgram archives as diagnostic planner inputs"
     )
     dumping.add_argument(
-        "inputs", type=Path, nargs="+", help="ProfiledProgram archives"
+        "inputs", type=Path, nargs="+", help="MeasuredProgram archives"
     )
     dumping.add_argument("--communication", type=Path, required=True)
     dumping.add_argument("--output", type=Path, required=True)
@@ -51,7 +51,7 @@ def add_commands(modes):
         type=transfer_bandwidths,
         help="Override decimal GB/s: FETCH,EVICT or "
         "FETCH_SOLO,FETCH_CONCURRENT,EVICT_SOLO,EVICT_CONCURRENT; "
-        "retain captured task profiles and transfer latencies",
+        "retain captured task measurements and transfer latencies",
     )
     planning.add_argument("--workers", type=int, default=0)
     planning.set_defaults(run=plan)

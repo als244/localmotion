@@ -7,7 +7,7 @@ import torch
 from torch import nn
 
 from engine_tests.execution.helpers import run_worker, save_plan
-from localmotion import build_forward, measure_program
+from localmotion import build_forward, measure_computation
 
 
 class Stateful(nn.Module):
@@ -32,9 +32,11 @@ def test_saved_buffer_replacement_preserves_state_and_workspace(tmp_path):
     )
     (task,) = [task for task in program.tasks if task.requires_entrypoint]
     assert len(task.mutations) == 1
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-    record = profiles.tasks[task.profile_id]
-    storage = program.bindings["manifests"][task.profile_id]["storage_contract"]
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
+    record = measurements.tasks[task.measurement_id]
+    storage = program.bindings["manifests"][task.measurement_id]["storage_contract"]
     (mutation,) = storage["mutations"]
     leaf = mutation["replacement_output_leaf"]
     assert leaf is not None
@@ -46,13 +48,13 @@ def test_saved_buffer_replacement_preserves_state_and_workspace(tmp_path):
     layout = record.metadata["compiled_layout"]
     assert layout["roots"][root]["requested_bytes"] == model.running.nbytes
     assert record.metadata["allocation_contract"]
-    plan = save_plan(program, tmp_path, profiles=profiles)
+    plan = save_plan(program, tmp_path, measurements=measurements)
     costed = plan._costed_program
     compiled = next(item for item in costed.tasks if item.task_id == task.task_id)
     workspace = next(
         p.workspace_bytes
-        for p in costed.profiles
-        if p.profile_id == compiled.profile_id
+        for p in costed.measurements
+        if p.measurement_id == compiled.measurement_id
     )
     assert workspace == record.workspace_bytes + model.running.nbytes
     expected = []

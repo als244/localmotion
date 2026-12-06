@@ -19,7 +19,7 @@ def test_training_failure_prunes_every_dependent_operation_without_lowering_capa
         for key, t in prepared.templates.items()
         if t.kind == "step" and t.binding.inputs.layout.buffer.max_datums == 4
     )
-    failure = PreparationFailure(key, "profile", "device exhausted")
+    failure = PreparationFailure(key, "measure", "device exhausted")
     path = tmp_path / "failure.lm"
     failure.save(path)
     assert PreparationFailure.load(path) == failure
@@ -27,7 +27,7 @@ def test_training_failure_prunes_every_dependent_operation_without_lowering_capa
     assert actual.layouts.setup is prepared.layouts.setup
     assert len(actual.layouts.coverage) == len(prepared.layouts.coverage) == 3
     assert {row.operation.operation for row in rejected} == {"step", "forward_backward"}
-    assert all(row.stage == "profile" and not row.search_exhausted for row in rejected)
+    assert all(row.stage == "measure" and not row.search_exhausted for row in rejected)
     assert key not in actual.templates
     for (operation, batch), proof in actual.layouts.coverage.items():
         assert proof.config == prepared.layouts.setup.config.batches[batch]

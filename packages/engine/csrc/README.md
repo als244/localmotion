@@ -70,7 +70,7 @@ csrc/
     ├── failure/           what a failed call latches, and the report it makes
     ├── tasks/             the task boundary a planned task runs between,
     │                      the thread's task range, and the scopes outside one
-    ├── profiling/         allocator observation, collective intervals and
+    ├── measurement/         allocator observation, collective intervals and
     │                      spill-route calibration for the measurement phases
     ├── telemetry/         collective tracing under an armed runtime trace
     └── storage/           validated CPU views and sharded transfer callbacks

@@ -66,7 +66,7 @@ def test_actual_fp16_regions_and_dp(tmp_path, name):
     run_phase(tmp_path, "preflight", cpu=True)
     run_phase(tmp_path, "reference")
     run_phase(tmp_path, "build")
-    run_phase(tmp_path, "profile")
+    run_phase(tmp_path, "measure")
     run_phase(tmp_path, "communicate", distributed=True)
     run_phase(tmp_path, "plan", cpu=True)
     run_phase(tmp_path, "execute", distributed=True)

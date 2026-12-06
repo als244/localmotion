@@ -74,7 +74,7 @@ def _diagnostics() -> StepDiagnostics:
         events=(),
     )
     summary = StepTimingSummary(
-        profiled_task_seconds=1.0,
+        measured_task_seconds=1.0,
         real_task_event_seconds=1.0,
         task_event_delta_seconds=0.0,
         simulated_inter_task_idle_seconds=0.0,

@@ -50,7 +50,7 @@ def open_worker(
     physical_limit = None
     global_reservation = 0
     if plan.pool_memory is not None:
-        from localmotion.profiling.pool_identity import (
+        from localmotion.measurement.pool_identity import (
             deployment_identity,
             pool_configuration,
         )
@@ -60,7 +60,7 @@ def open_worker(
         measured = plain(evidence.pool)
         configuration.pop("capacity")
         measured_capacity = measured.pop("capacity")
-        if configuration != measured or not spill.accepts_memory_profile_capacity(
+        if configuration != measured or not spill.accepts_memory_measurement_capacity(
             measured_capacity
         ):
             raise ValueError("pool memory configuration differs from this worker")

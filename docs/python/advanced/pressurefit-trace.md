@@ -3,7 +3,7 @@
 PressureFit can record every cut in selected candidates, including the base
 reduction and later repairs. Tracing is off by default. The recording is a
 single-device, deterministic rerun after the ordinary planning API obtains
-its answer. The public phase API reads existing ProfiledPrograms and runs
+its answer. The public phase API reads existing MeasuredPrograms and runs
 entirely on CPU; no allocator, model, or process group is required.
 
 The fixed ascending key is `E, writeback, -slack, -size`, then alias, start,
@@ -12,11 +12,11 @@ clamped eviction and fetch delays. Transfer strategies omit `E`. See the
 [formulas and policy definitions](../../architecture/pressurefit.md).
 
 ```python
-from localmotion import CommunicationInfo, MemoryBudgets, ProfiledProgram, plan_program
+from localmotion import CommunicationInfo, MemoryBudgets, MeasuredProgram, plan_program
 from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
 
 answer = plan_program(
-    ProfiledProgram.load("measured.lm"),
+    MeasuredProgram.load("measured.lm"),
     memory_budgets=MemoryBudgets(execution_bytes=16 << 30, spill_bytes=112 << 30),
     communication_info=CommunicationInfo.load("communication.lm"),
     search_options=SearchOptions(
@@ -97,8 +97,8 @@ values. It explains the local greedy decision, not a global optimality claim.
 
 ## Semantic labels and positions
 
-Each candidate's `tasks` records `profiled_duration_ns` from the selected
-profile. For candidates with an answer, it also records `plan_ready_ns`,
+Each candidate's `tasks` records `measured_duration_ns` from the selected
+measurement. For candidates with an answer, it also records `plan_ready_ns`,
 `plan_start_ns`, `plan_end_ns`, `plan_duration_ns` and `plan_stall_ns` from
 simulating that candidate's returned schedule at the requested capacity.
 These plan-time fields are `None` when the candidate has no answer.
@@ -106,7 +106,7 @@ These plan-time fields are `None` when the candidate has no answer.
 makespan when the search evaluated the schedule under a refined capacity.
 These are simulated times, not runtime measurements or times of cut events.
 
-The saved input program also retains unselected alternative task profiles.
+The saved input program also retains unselected alternative task measurements.
 The generic renderer matches the save/recompute backward tasks within each
 alternative group and shades a lime prefix of length
 `max(0, recompute_backward_ns - save_backward_ns)`. Task-index views use the
@@ -117,7 +117,7 @@ when a unique pair is unavailable. This applies to any model exposing those
 alternatives and does not require model-specific task names.
 
 The analyzer also derives each selected task's `required_memory`: input,
-output, and mutated-object counts and their unique alias bytes, plus profiled
+output, and mutated-object counts and their unique alias bytes, plus measured
 workspace. Its total unions the three alias sets before adding workspace;
 shared views and in-place mutations do not double count. The video decision
 panel displays this breakdown for the task immediately after its boundary.
@@ -127,11 +127,11 @@ the same program digest, workload/geometry/ordering labels, and physical and
 usable planning budgets. Those annotations identify the winning configuration
 in the video; they do not alter the program or plan. See the
 [tool guide](../../../tools/pressurefit_trace/README.md) for physical-budget
-overrides and recovery from capacity failures during geometry profiling.
+overrides and recovery from capacity failures during geometry measurement.
 
 When semantic stage metadata is available, `read_manifest` adds `stages`
 grouped by `(phase, stage_index, microbatch)`. Each group retains its `task_ids`,
-summed `profiled_duration_ns` and `plan_duration_ns`, earliest `plan_start_ns`,
+summed `measured_duration_ns` and `plan_duration_ns`, earliest `plan_start_ns`,
 latest `plan_end_ns`, and `plan_span_ns` (end minus start). Summed compute
 duration and elapsed span have different meanings; a span can include gaps.
 
@@ -156,14 +156,14 @@ Subsequent pressure operations identify their alias through the associated
 cut; repair pressure remains a separate component. The binary trace does not
 carry these facts, and a context without them still supports exact
 total-pressure replay.
-The visualization joins task workspace from the captured program's profiles.
+The visualization joins task workspace from the captured program's measurements.
 It adds workspace as a separate stack layer beneath a flat planning budget,
 preserving the recorded excess at each boundary. The default view also includes
 resident reservations by role, including aliases hidden by the drawing filters.
 Optimizer-state rows are retained even when they have only a required-use
 interval, subject to the size threshold. Their pressure counts only the current
 device residency and reservations, not all optimizer storage across the model.
-Candidate `tasks` retain phase/profile IDs and individual plan timings.
+Candidate `tasks` retain phase/measurement IDs and individual plan timings.
 The reader derives `boundaries` with both `after`
 and `before` tasks; timing records are stored only once per task.
 Never join through the unresolved program's task position. An alias index maps
@@ -213,7 +213,7 @@ distinct from the per-boundary capacity after workspace/residency accounting.
 
 For source-tree capture, analysis, and animation commands, see the
 [PressureFit trace tools](../../../tools/pressurefit_trace/README.md). The tools
-provide profiled-time and equal-width task-index views, semantic object labels,
+provide measured-time and equal-width task-index views, semantic object labels,
 per-cut pressure replay, and explanation pauses comparing the selected cut with
 recorded alternatives.
 

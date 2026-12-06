@@ -209,7 +209,7 @@ static int ledger(void) {
     return 0;
 }
 
-/* Profiling is the runtime's, and best-effort: the mock supplies no profiler,
+/* Measurement is the runtime's, and best-effort: the mock supplies no profiler,
    so turning annotations on succeeds and every range stays empty. */
 static int profiler(LocalMotionRuntime *runtime) {
     REQUIRE(
@@ -427,7 +427,7 @@ static int shard_locations(LocalMotionRuntime *runtime) {
 
 /* Allocation scopes outside any task, ended and aborted. */
 static int scopes(LocalMotionRuntime *runtime) {
-    const uint64_t scope_id = LOCALMOTION_PYTORCH_PROFILING_SCOPE_BASE | 3U;
+    const uint64_t scope_id = LOCALMOTION_PYTORCH_MEASUREMENT_SCOPE_BASE | 3U;
     /* A scope names a plan that exists, so this opens one to name. */
     uint64_t plan_id = 0U;
     REQUIRE(
@@ -640,7 +640,7 @@ static int placement_and_acquisition(LocalMotionRuntime *runtime) {
     return 0;
 }
 
-/* Transfer calibration through the adapter, and the profiles it leaves. */
+/* Transfer calibration through the adapter, and the measurements it leaves. */
 static int calibration(LocalMotionRuntime *runtime) {
     const LocalMotionTransferRouteKey keys[2] = {
         {.source_pool_id = SPILL_POOL, .destination_pool_id = DEVICE_POOL},
@@ -660,7 +660,7 @@ static int calibration(LocalMotionRuntime *runtime) {
         ) == LOCALMOTION_STATUS_OK,
         "transfer calibration failed"
     );
-    /* The runtime keeps one profile per ordered pool pair: a 2 x 2 matrix,
+    /* The runtime keeps one measurement per ordered pool pair: a 2 x 2 matrix,
      * indexed source * pool_count + destination. */
     uint32_t count = 0U;
     uint64_t generation = 0U;
@@ -669,18 +669,18 @@ static int calibration(LocalMotionRuntime *runtime) {
             runtime, NULL, 0U, &count, &generation
         ) == LOCALMOTION_STATUS_OK &&
             count == 4U,
-        "the profile count is not the pool-pair matrix"
+        "the measurement count is not the pool-pair matrix"
     );
-    LocalMotionTransferProfile profiles[4] = {{0}};
+    LocalMotionTransferProfile measurements[4] = {{0}};
     REQUIRE(
         localmotion_runtime_transfer_profiles(
-            runtime, profiles, 4U, &count, &generation
+            runtime, measurements, 4U, &count, &generation
         ) == LOCALMOTION_STATUS_OK &&
             count == 4U && generation == 1U,
-        "the profiles are unreadable after one calibration"
+        "the measurements are unreadable after one calibration"
     );
-    const LocalMotionTransferProfile *fetch = &profiles[SPILL_POOL * 2 + DEVICE_POOL];
-    const LocalMotionTransferProfile *evict = &profiles[DEVICE_POOL * 2 + SPILL_POOL];
+    const LocalMotionTransferProfile *fetch = &measurements[SPILL_POOL * 2 + DEVICE_POOL];
+    const LocalMotionTransferProfile *evict = &measurements[DEVICE_POOL * 2 + SPILL_POOL];
     REQUIRE(
         fetch->calibrated && evict->calibrated &&
             fetch->bandwidth_bytes_per_second != 0U &&

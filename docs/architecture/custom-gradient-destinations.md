@@ -115,11 +115,11 @@ callback state during a build.
 The replacement call, arguments and version enter the graph's compatibility
 digest. Change the version when the supported mapping changes. Mutation records
 and aliases pass through normal `GraphArtifact` capture and cached restoration.
-Actual kernel workspace still needs normal compilation, profiling and physical
+Actual kernel workspace still needs normal compilation, measurement and physical
 admission: a mutation schema does not prove that a provider avoids an internal
 temporary. Chunked providers also need `OperatorRule` axis/reduction descriptions
 for both their fresh and accumulating overloads. Final replacement graphs enter
-ordinary structural compilation and profiling; saved Programs and Plans carry
+ordinary structural compilation and measurement; saved Programs and Plans carry
 the operator registration dependency and implementation digest. Rule callbacks
 are not needed by the saved executor. Each real provider's fused kernels and
 distributed behavior require qualification in addition to generic rewrite tests.
@@ -132,7 +132,7 @@ and any eligibility checks. A caller-side adapter constructs
 `OperatorRule` output axes and reductions for the fresh and accumulating
 overloads when the caller selects chunked execution.
 
-The compiler checks destination ownership, rewrites the graph and profiles the
+The compiler checks destination ownership, rewrites the graph and measures the
 complete task. It does not select rules by library or model name, infer an
 opaque kernel's internal allocation behavior, or change dispatch. Keep examples
 for individual libraries in their integration guides. The generic

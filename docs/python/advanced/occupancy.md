@@ -158,7 +158,7 @@ are read against one time axis.
 - **Step summary.** The measured or predicted step time, token throughput, peak GPU
   and spill memory, idle time, lane utilization, transfer volumes and effective versus
   planned rates are all visible. **Recompute** is estimated extra compute time
-  from selected recompute profiles, as a percentage of the step.
+  from selected recompute measurements, as a percentage of the step.
 - **Execution timeline.** Fetch, compute and evict share one time axis. Triangles above the Compute bar
   mark stage changes. Ticks below it mark microbatch changes
   in execution order. Bar gaps show time outside compute tasks. Hover for the stage and microbatch.
@@ -192,7 +192,7 @@ differ for that rank, even when both plans have the same totals.
 Both saved plans and runtime traces list every stage's available alternatives.
 Stages that compile to the same tasks share a *kind*, lettered in the order
 the step reaches them. Each kind is one
-card under **Executable profiles**, titled with its letter and model location,
+card under **Executable measurements**, titled with its letter and model location,
 with how many occurrences chose each alternative. The map above the cards
 shows each stage's model location, the choice in each microbatch, and its kind with the
 number of stages of that kind and, when they are elsewhere too, which.
@@ -202,11 +202,11 @@ selected each option. Hover for the counts or use **Expand stages** to see
 them individually. For numbered blocks the location label omits modules shared across blocks. Hover
 over the location or card title for all modules referenced by the tasks'
 registered parameters and buffers. Select a choice in the map to open its
-executable profiles. A model
+executable measurements. A model
 whose layers each compile differently has one kind per stage. A card sets a
 kind's alternatives side by side, the selected one
 outlined: each task by what it does, where `(accumulating)` marks a backward
-that adds into gradients already there, with its profiled time, the device
+that adds into gradients already there, with its measured time, the device
 bytes its inputs, outputs and
 mutated objects reach, its workspace, and their total, then the pair's time
 and what the alternative holds between its forward and its backward. On a
@@ -224,9 +224,9 @@ visible block rather than a hairline at any zoom.
 ## The floors
 
 A floor is the step with nothing to plan around: every task back to back at
-its profiled time, every object resident from its production, or from the
+its measured time, every object resident from its production, or from the
 step's start for checkpoint state, to its last use, and each task's
-profiled workspace while it runs. Nothing spills, the lanes are empty, and
+measured workspace while it runs. Nothing spills, the lanes are empty, and
 the execution pool's peak is what the step would need to run this way: the
 contrast a budgeted plan's page is read against. Two floors differ in
 whose alternatives they are taken at.
@@ -234,7 +234,7 @@ whose alternatives they are taken at.
 - **`--unconstrained`**, the plan's own: its alternatives as the plan fixed
   them, recomputation included, so the compute is what that plan does.
 - **`--all-save`**, the program's: every alternative at its cheapest option
-  by the profiles, which for a save-or-recompute choice is `save`. This is
+  by the measurements, which for a save-or-recompute choice is `save`. This is
   the compute floor the planner reports as the unconstrained step and the
   figures draw as the ceiling.
 

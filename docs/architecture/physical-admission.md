@@ -182,14 +182,14 @@ shared by candidate evaluation and layout construction. Each
 - mutation-replacement aliases;
 - zero-copy storage handoffs;
 - the complete ordered allocation/free trace observed for that executable
-  profile.
+  measurement.
 
 Allocation steps contain charged bytes, an allocation ordinal, optional output
 ownership, and any same-task ordinal reuse. They contain no observed pointer
 and no planned offset.
 
 There is no synthetic physical sequence. Creating an executable set of facts
-requires an explicit trace for every structural profile, including an
+requires an explicit trace for every structural measurement, including an
 explicitly empty trace for a task that performs no allocation. Workspace
 extents are computed from the trace after persistent outputs and replacements
 are identified; returned but unretained values therefore remain anonymous
@@ -417,7 +417,7 @@ layout's completion dependencies instead.
 ### Dynamic scratch
 
 The lower-level allocation contract can describe optional anonymous operations
-that may be inserted or omitted at runtime. Public `measure_program` requires a
+that may be inserted or omitted at runtime. Public `measure_computation` requires a
 stable warmed allocation path and does not infer optional operations from
 inconsistent observations. They receive no fixed offset. Instead they
 use the ordinary dynamic range allocator outside the fixed slice and are
@@ -495,7 +495,7 @@ startup observation among those calibrations. Separately measured training and
 evaluation timings do not require duplicate communicator storage. If no single
 calibration covers the union, or its memory evidence is incomplete, distinct
 records remain additive. Startup is excluded from the per-path communication
-remainder so it is not counted twice. Profile overhead
+remainder so it is not counted twice. Measure overhead
 without a component breakdown stays undivided; admission does not
 invent a measured split. Spill is charged with persistent state once, beside
 the largest transient spill peak among the Plans. A spill lease is persistent
@@ -519,7 +519,7 @@ and requires an empty execution layout before placing values into it. The plan
 that owns the slice closes after the plans sharing it. `plan_slices()` reports
 the actual layouts and their shared owner.
 
-Build, profiling and planning happen before worker setup. They do not use runtime
+Build, measurement and planning happen before worker setup. They do not use runtime
 pools or borrow admitted slices. The worker only binds the saved layouts, storage
 contracts and executable payloads, then checks physical capacity. Communication
 calibration is a separate phase; worker setup does not repeat it.

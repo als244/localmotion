@@ -137,9 +137,9 @@ timing, not object sizes, sharded spill payloads, or copy bandwidth. Missing
 samples retain isolated timing. Task phases, rates, and message sizes are
 serialized with the program and affect every candidate's simulation.
 
-These fields arrive on task profiles. A custom caller can measure and supply
+These fields arrive on task measurements. A custom caller can measure and supply
 them. Among the public phases, the optional `measure_overlap` measures overlap
-costs, and service preparation runs it before saving calibrated profiles. A
+costs, and service preparation runs it before saving calibrated measurements. A
 program keeps isolated timing when that phase is skipped; `measure_overlap`
 returns an empty overlay for a Program with no sharded collective transfers or
 with model-owned communication resources. A collective task takes its timing
@@ -182,13 +182,13 @@ never selected by production configuration or a diagnostic flag.
 
 ## Fidelity
 
-Plan profiles predict task compute spans; transfer calibration predicts copy
+Plan measurements predict task compute spans; transfer calibration predicts copy
 duration; the scheduler predicts readiness and lane overlap. Runtime tracing
 can compare, execution by execution and transfer by transfer:
 
 - simulated and real start time;
 - simulated and real duration;
-- profiled and real task-event duration;
+- measured and real task-event duration;
 - simulated and real inter-task gaps;
 - simulated and real selected-task span.
 

@@ -133,9 +133,9 @@ own cache formats, source checks, launchers and binary validation. LocalMotion
 stores their opaque manifests and uses the generic
 [preparation lifecycle](../python/advanced/operator-preparation.md).
 
-Saved profiling/execution loads those implementations without tuning or compiling
+Saved measurement/execution loads those implementations without tuning or compiling
 them. Missing or incompatible sources, schemas, specializations or binaries are
-refused. Each changed composition still needs complete-task profiling and memory
+refused. Each changed composition still needs complete-task measurement and memory
 admission; prepared children do not establish the parent's memory peak.
 
 `cache_root` controls build intermediates. Its default is

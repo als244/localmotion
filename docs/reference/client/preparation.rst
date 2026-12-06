@@ -1,14 +1,14 @@
-Build, profile and plan settings
+Build, measure and plan settings
 ================================
 
-Optional controls for how the service builds, profiles, and plans candidate
+Optional controls for how the service builds, measurements, and plans candidate
 layouts before training begins.
 
 Phase options
 -------------
 
 `~localmotion.build_training` accepts candidate microbatch sizes and policies.
-`ServiceClient.profile_training` accepts GPU timing settings.
+`ServiceClient.measure_training` accepts GPU timing settings.
 `~localmotion.plan_training` takes the execution budgets and CPU search options.
 The combined training client accepts the corresponding phase keywords.
 
@@ -20,7 +20,7 @@ The combined training client accepts the corresponding phase keywords.
 
 .. autoclass:: localmotion_client.preparation.Policy
 
-.. autoclass:: localmotion_client.preparation.ProfilingConfig
+.. autoclass:: localmotion_client.preparation.MeasurementConfig
 
 .. autoclass:: localmotion_client.preparation.PlanningOptions
 

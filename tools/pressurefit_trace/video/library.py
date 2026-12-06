@@ -46,7 +46,7 @@ FACT_KEYS = (
     "reductions",
     "cuts_per_reduction",
     "answer_cuts",
-    "profiled_compute_seconds",
+    "measured_compute_seconds",
 )
 
 
@@ -210,8 +210,8 @@ def finish_record(spec, base, root, cache):
         and 0 <= reduction < len(cuts)
     ):
         row["answer_cuts"] = cuts[reduction]
-    if "profiled_compute_seconds" in row and "compute_seconds" not in row:
-        row["compute_seconds"] = row["profiled_compute_seconds"]
+    if "measured_compute_seconds" in row and "compute_seconds" not in row:
+        row["compute_seconds"] = row["measured_compute_seconds"]
     page_dir = output_path(root, row["directory"])
     row["page"] = href(page_dir / "index.html", root)
     row["readme"] = href(page_dir / "README.md", root)

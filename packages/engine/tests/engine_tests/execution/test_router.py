@@ -4,7 +4,7 @@ import pytest
 import torch
 
 from engine_tests.execution.helpers import run_worker, save_plan
-from localmotion import Parallelism, build_step, measure_program
+from localmotion import Parallelism, build_step, measure_computation
 
 
 @pytest.mark.cuda
@@ -55,7 +55,7 @@ def test_packed_router_training_from_saved_plan(tmp_path, ranks):
             if item["operation"] == "all_gather"
         ]
         assert gathers and all(item["dtype"] == "torch.bfloat16" for item in gathers)
-        measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+        measure_computation(program, warmup_seconds=0.001, measure_seconds=0.002)
         return  # Distinct-device execution is covered by the EP integration case.
     save_plan(program, tmp_path)
     payload = torch.arange(48, dtype=torch.bfloat16).reshape(3, 16) / 64

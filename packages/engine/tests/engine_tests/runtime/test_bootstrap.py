@@ -244,7 +244,7 @@ def test_runtime_signatures_are_configured_together() -> None:
     library = _RuntimeLibrary()
     configure_runtime_library(library)
 
-    # Profiling is the runtime's: the adapter keeps no profiler of its own, so
+    # Measurement is the runtime's: the adapter keeps no profiler of its own, so
     # these are declared here and take the runtime handle.
     assert library.localmotion_profiler_range_begin.argtypes == [
         ctypes.c_size_t,

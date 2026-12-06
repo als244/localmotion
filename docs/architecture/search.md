@@ -79,7 +79,7 @@ expand alternatives. None of that reaches the planner.
 
 ## What a search may not decide
 
-- **The program.** Tasks, objects, profiles and alternatives are given.
+- **The program.** Tasks, objects, measurements and alternatives are given.
 - **The boundaries.** Where the program starts and ends is the caller's.
 - **The machine.** Capacity is not a knob a search may turn.
 - **What the answer costs.** The simulator prices a schedule; a search
@@ -119,7 +119,7 @@ passed [physical admission](physical-admission.md), not only the simulator.
 
 ## Where it plugs in
 
-`localmotion.plan_program(profiled_program, search_options=..., ...)` is the public
+`localmotion.plan_program(measured_program, search_options=..., ...)` is the public
 entry point, and
 `SearchOptions.algorithm` is where a search goes. It is the search itself, not
 a name to look up: an instance holding its own options. `None` runs the one
@@ -132,15 +132,15 @@ used, which is the whole test of whether the seam is real. Defining it does
 record its `name`, which is how a plan read back from an archive can be
 given the search that made it.
 
-`sweep_programs` calls `plan_program` for each supplied ProfiledProgram and
+`sweep_programs` calls `plan_program` for each supplied MeasuredProgram and
 memory budget, retaining successful Plans and failure diagnostics. Both APIs are
 CPU-only: they neither build nor measure tasks. They take `memory_budgets` and
-`communication_info` separately from the profiled computation. Neither keeps a
+`communication_info` separately from the measured computation. Neither keeps a
 plan store or hands one budget's plan to the next: the plan key, stored answers
 and incumbent replay above belong to `localmotion.planning.memory_search.plan_program`, which
 plans a `LocalMotionPlanningProblem` against an artifact store and takes the
 plan to beat as `incumbent`. `localmotion.plan_program` admits its winner only
-when the profiles carry allocation evidence and the Program carries executables;
+when the measurements carry allocation evidence and the Program carries executables;
 otherwise it returns a simulation-only Plan, whose `simulation_only_reasons`
 say what is missing. See the [phase API guide](../python/phases.md) for the
 complete workflow.

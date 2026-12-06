@@ -85,7 +85,7 @@ def test_measurement_completion_is_terminal_and_survives_restart(tmp_path):
             create(records)
         with pytest.raises(ValueError, match="measurement"):
             records.prepared(IDENTITY, export)
-        for phase in ("build", "profile", "communicate"):
+        for phase in ("build", "measure", "communicate"):
             records.progress(IDENTITY, phase)
         with pytest.raises(ValueError, match="cannot plan"):
             records.progress(IDENTITY, "plan")
@@ -235,7 +235,7 @@ def test_creation_progress_cannot_restart_and_readiness_requires_initialization(
         create(records)
         with pytest.raises(ValueError, match="initialization"):
             records.ready(IDENTITY, plans=PLANS, initial_history_id="history")
-        records.progress(IDENTITY, "profile")
+        records.progress(IDENTITY, "measure")
         with pytest.raises(ValueError, match="backward"):
             records.progress(IDENTITY, "build")
         # Reused compatible artifacts may skip phases; they cannot restart one.

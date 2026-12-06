@@ -1,6 +1,6 @@
 # Client workflow
 
-Fine-tune Qwen3.5-9B on UltraChat with the training client. The service builds, profiles and plans the run, then starts the workers. The Python client supplies batches, reads losses and saves checkpoints. A remote client needs Python 3.12+, NumPy and `localmotion-client`.
+Fine-tune Qwen3.5-9B on UltraChat with the training client. The service builds, measurements and plans the run, then starts the workers. The Python client supplies batches, reads losses and saves checkpoints. A remote client needs Python 3.12+, NumPy and `localmotion-client`.
 
 ## Start the service
 
@@ -73,7 +73,7 @@ To share one workload definition with a separate build job, put the same named
 fields in a `TrainingSetup` and pass it as `config=workload`. See the
 [Qwen pretraining walkthrough](../examples/qwen-pretraining.md).
 
-Do this once before the training loop. The server builds, profiles, plans, initializes weights, and starts workers; `.result()` returns the ready `TrainingClient`. See the [catalog](catalog.md) for built-in models, LoRA, freezing, and objectives.
+Do this once before the training loop. The server builds, measurements, plans, initializes weights, and starts workers; `.result()` returns the ready `TrainingClient`. See the [catalog](catalog.md) for built-in models, LoRA, freezing, and objectives.
 
 ## Inspect the plan
 

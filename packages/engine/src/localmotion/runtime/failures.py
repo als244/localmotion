@@ -438,7 +438,7 @@ def wait_allocator_idle(
 
     Returns None once the runtime is idle. Callers raise their own error
     rather than sharing one, because the phases that drain -- installing,
-    profiling, planning -- report failure in their own terms. What they do
+    measurement, planning -- report failure in their own terms. What they do
     share is the description, since the counters that explain a runtime that
     will not settle are the same wherever it happens. The drain is the neutral
     runtime's; the adapter library is only asked for those counters.

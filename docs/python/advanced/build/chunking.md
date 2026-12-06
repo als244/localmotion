@@ -26,10 +26,10 @@ candidates = text_build_candidates(
 ```
 
 `0` is the default and uses the full microbatch. With `8192`, each eligible
-projection runs **16 times with the same weights**. Profile measures the
+projection runs **16 times with the same weights**. Measure records the
 complete task for each candidate so Plan can weigh the workspace savings
 against the cost of the additional calls. Run
-`python examples/advanced/qwen_build_policies.py chunking` to write `chunking/build.lm`.
+`python examples/advanced/qwen_build_policies.py chunking` to write `chunking/builds.lm`.
 [Runnable Qwen example](../../../../examples/advanced/qwen_build_policies.py)
 
 (how-chunk-regions-work)=
@@ -63,7 +63,7 @@ One block’s query projection has a `[4096, 2048]` BF16 weight (16 MiB).
 For 131072 tokens, its `[131072, 4096]` output is **1 GiB**. An 8192-row
 call produces **64 MiB** using the same 16 MiB weight. The next region still
 needs the full query for attention. These sizes describe individual tensors.
-Profile measures peak workspace with all live tensors present.
+Measure records peak workspace with all live tensors present.
 [Qwen model dimensions](../../../../packages/workloads/src/localmotion_workloads/models/families/qwen/qwen3moe/config.py)
 
 Expert computation has a separate `moe_chunks` setting. The Qwen example

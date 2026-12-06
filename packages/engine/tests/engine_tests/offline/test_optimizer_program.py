@@ -14,6 +14,7 @@ from localmotion.artifacts.state_inventory import program_state
 from localmotion.artifacts.tasks import stage_jobs
 from localmotion.ir import AliasGroupSpec, ObjectSpec
 from localmotion.planning.training.operations import optimizer_program
+from localmotion.schema import TASK_FORM_KEY
 
 
 def step_program(*, reduction=False):
@@ -30,12 +31,12 @@ def step_program(*, reduction=False):
                 "source": "gradient",
                 "stored": "reduced",
                 "padding": None,
-                "phases": [{"profile_key": "reduce", "operation": "reduce_scatter"}],
+                "phases": [{TASK_FORM_KEY: "reduce", "operation": "reduce_scatter"}],
             }
         ]
     component = {
         "task_id": "update",
-        "profile_key": "optimizer",
+        TASK_FORM_KEY: "optimizer",
         "inputs": [
             {"leaf_index": i, "object_id": obj}
             for i, obj in enumerate(("master", "moment", gradient))

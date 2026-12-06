@@ -6,7 +6,7 @@ partitioner separately proves arithmetic-only integer statistics; those do not
 require producer execution and are excluded from this propagation.
 This module evaluates the producer dependency slices needed to construct such
 a value from caller-supplied roots, and nothing else: a stage the value does
-not depend on is never executed to manufacture a profiling input.
+not depend on is never executed to manufacture a measurement input.
 
 What a value depends on is not always another control value.  A model that
 selects which tokens to attend to computes that selection from the
@@ -14,7 +14,7 @@ activations of the layer that produces it, so the slice that computes an
 integer needs a float the stage before it produced. Discover those dependencies
 backwards, then evaluate them in stage order. Only the current slice's inputs
 are restored to their captured devices. Host snapshots are released at last use,
-except for the control values returned to profiling. This also supports long
+except for the control values returned to measurement. This also supports long
 stage chains without depending on Python's recursion limit.
 
 **Each slice input uses its captured device.** A root may be a pool-backed

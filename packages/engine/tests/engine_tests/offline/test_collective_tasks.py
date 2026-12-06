@@ -6,14 +6,14 @@ import pytest
 
 from localmotion import (
     CommunicationInfo,
+    MeasuredProgram,
+    Measurements,
     MemoryBudgets,
     Parallelism,
     Plan,
-    ProfiledProgram,
-    Profiles,
     Program,
-    TaskProfile,
-    apply_profiles,
+    TaskMeasurement,
+    apply_measurements,
     plan_program,
     write_report,
 )
@@ -119,16 +119,16 @@ def collective_program(workspace=None):
     )
 
 
-def compute_profiles():
-    return Profiles(
+def compute_measurements():
+    return Measurements(
         setup={"hardware": "fixture"},
         fixed_device_bytes=0,
         metadata={"memory_kind": "static"},
         tasks={
-            "begin": TaskProfile(0),
-            "projection": TaskProfile(2e-6),
-            "tail": TaskProfile(20e-6),
-            "consume": TaskProfile(3e-6),
+            "begin": TaskMeasurement(0),
+            "projection": TaskMeasurement(2e-6),
+            "tail": TaskMeasurement(20e-6),
+            "consume": TaskMeasurement(3e-6),
         },
     )
 
@@ -156,32 +156,32 @@ def communication(duration):
 
 def test_collective_memory_can_be_deferred_to_communication_info():
     source = collective_program()
-    profiles = compute_profiles()
-    deferred = apply_profiles(source, profiles)
-    assert deferred.task_profiles["reduce"].workspace_bytes is None
+    measurements = compute_measurements()
+    deferred = apply_measurements(source, measurements)
+    assert deferred.task_measurements["reduce"].workspace_bytes is None
     with pytest.raises(ValueError, match="incomplete communication memory"):
         deferred._costed_ir(communication(1e-6))
-    profiles.tasks["reduce"] = TaskProfile(workspace_bytes=8)
-    result = apply_profiles(source, profiles)
-    assert result.task_profiles["reduce"].duration_seconds is None
+    measurements.tasks["reduce"] = TaskMeasurement(workspace_bytes=8)
+    result = apply_measurements(source, measurements)
+    assert result.task_measurements["reduce"].duration_seconds is None
     assert "reduce" in result.estimated_memory
     with pytest.raises(ValueError, match="require CommunicationInfo"):
         result._costed_ir()
-    profiles.tasks["reduce"] = TaskProfile(1e-6, 8)
+    measurements.tasks["reduce"] = TaskMeasurement(1e-6, 8)
     with pytest.raises(ValueError, match="through CommunicationInfo"):
-        apply_profiles(source, profiles)
+        apply_measurements(source, measurements)
 
 
 def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path):
     source = collective_program(workspace=8)
-    profiled = apply_profiles(source, compute_profiles())
-    profiled.save(tmp_path / "profiled.lm")
-    profiled = ProfiledProgram.load(tmp_path / "profiled.lm")
-    assert profiled.task_profiles["reduce"].duration_seconds is None
+    measured = apply_measurements(source, compute_measurements())
+    measured.save(tmp_path / "measured.lm")
+    measured = MeasuredProgram.load(tmp_path / "measured.lm")
+    assert measured.task_measurements["reduce"].duration_seconds is None
     assert collective_requests(source, None)[0].ranks == (1, 0)
     results = [
         plan_program(
-            profiled,
+            measured,
             memory_budgets=MemoryBudgets(256, 1024),
             communication_info=communication(duration),
             search_options=options(),
@@ -189,16 +189,20 @@ def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path)
         for duration in (10e-6, 40e-6)
     ]
     for result, duration in zip(results, (10e-6, 40e-6), strict=True):
-        profiles = {row.profile_id: row for row in result._costed_program.profiles}
-        assert profiles["reduce"].runtime_ns == round(duration * 1e9)
-        assert profiles["reduce"].workspace_bytes == 8
-        assert profiles["reduce"].resource_phases[0].resource == "sharded_collectives"
+        measurements = {
+            row.measurement_id: row for row in result._costed_program.measurements
+        }
+        assert measurements["reduce"].runtime_ns == round(duration * 1e9)
+        assert measurements["reduce"].workspace_bytes == 8
+        assert (
+            measurements["reduce"].resource_phases[0].resource == "sharded_collectives"
+        )
         intervals = {row.task_id: row for row in result.timeline.task_intervals}
         assert intervals["reduce"].start_ns >= intervals["projection"].end_ns
         assert intervals["consume"].start_ns >= intervals["reduce"].end_ns
         assert intervals["consume"].start_ns >= intervals["tail"].end_ns
         # Inputs, output and scratch of an in-flight reduction all consume GPU
-        # capacity; changing its timing changes the simulation without profiling.
+        # capacity; changing its timing changes the simulation without measurement.
         assert intervals["reduce"].start_ns < intervals["tail"].end_ns
         assert intervals["tail"].start_ns < intervals["reduce"].end_ns
         assert result.summary["execution_peak_bytes"] == 64 + 32 + 16 + 8
@@ -260,7 +264,7 @@ def test_inplace_weight_publication_waits_for_update_without_duplicate_full_stor
         scale_up_latency_seconds=0,
     )
     plan = plan_program(
-        apply_profiles(source, compute_profiles()),
+        apply_measurements(source, compute_measurements()),
         memory_budgets=MemoryBudgets(256, 1024),
         communication_info=info,
         search_options=options(),

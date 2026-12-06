@@ -3,14 +3,14 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Literal
+from typing import Any, Literal, Self
 
 from .._records import Record, Value, integer, mapping, record, text
 from ..config.batch import BatchConfig
 from ..config.preparation import (
     BuildCase,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
     positive_choices,
 )
 from .components import ComponentSource
@@ -22,7 +22,7 @@ PREPARATION_MEDIA_TYPE = "application/vnd.localmotion.operator_preparation+zip"
 class CaptureGeometry(Record):
     """Inputs to the installed buffer and representative-data hooks at capture.
 
-    Older profiles ran these hooks with their original batch scenarios and
+    Older measurements ran these hooks with their original batch scenarios and
     counts. Keep those exact inputs when composing a different update on CPU.
     A new standalone Build captures one round across the input partitions.
     """
@@ -67,8 +67,8 @@ class ResolvedPreparation(Record):
     cases : sequence of BuildCase
         Every build case, each with its ``partition``, ``chunking`` and
         ``graph_pair_policy`` chosen.
-    profiling : ProfilingConfig
-        Profiling settings.
+    measurement : MeasurementConfig
+        Measurement settings.
     planning : PlanningOptions
         Planning settings, with ``microbatch_counts``, ``search`` and
         ``workers`` set.
@@ -87,18 +87,31 @@ class ResolvedPreparation(Record):
     preset: str
     source: ComponentSource
     cases: Sequence[BuildCase]
-    profiling: ProfilingConfig
+    measurement: MeasurementConfig
     planning: PlanningOptions
     origins: Mapping[str, Literal["explicit", "preset", "engine_default"]]
     reuse: Mapping[str, Value] = field(default_factory=dict)
     external_headroom_bytes: int = 512 << 20
+
+    @classmethod
+    def from_dict(cls, value: Mapping[str, Any]) -> Self:
+        if isinstance(value, Mapping) and "profiling" in value:
+            value = dict(value)
+            if "measurement" in value:
+                raise ValueError("duplicate measurement configuration")
+            value["measurement"] = value.pop("profiling")
+            origins = dict(value.get("origins", {}))
+            if "profiling" in origins:
+                origins["measurement"] = origins.pop("profiling")
+                value["origins"] = origins
+        return super().from_dict(value)
 
     def __post_init__(self) -> None:
         text(self.preset, "preset")
         integer(self.external_headroom_bytes, "external_headroom_bytes")
         for name, kind in (
             ("source", ComponentSource),
-            ("profiling", ProfilingConfig),
+            ("measurement", MeasurementConfig),
             ("planning", PlanningOptions),
         ):
             object.__setattr__(self, name, record(kind, getattr(self, name), name))

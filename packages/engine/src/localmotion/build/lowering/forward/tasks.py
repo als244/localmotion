@@ -59,7 +59,7 @@ class _ForwardTaskEmitter:
         self.physical = physical
         self.device_id = device_id
         self.tasks: list[TaskSpec] = [
-            invocation_start(physical.control_profile_id, device_id)
+            invocation_start(physical.control_measurement_id, device_id)
         ]
         self.entrypoints: list[TaskEntrypoint] = []
         self.executables: dict[str, GraphArtifact] = {}
@@ -103,7 +103,7 @@ class _ForwardTaskEmitter:
             self.artifacts,
             self.physical.contracts,
             self.physical.layouts,
-            self.physical.profile_ids,
+            self.physical.measurement_ids,
             strict=True,
         )
 
@@ -114,7 +114,7 @@ class _ForwardTaskEmitter:
         artifact: GraphArtifact,
         contract: TaskStorageContract,
         layout: TaskStorageGeometry,
-        profile_id: str,
+        measurement_id: str,
     ) -> None:
         input_slots = self._stage_inputs(stage, artifact)
         input_objects = tuple(dict.fromkeys(slot.object_id for slot in input_slots))
@@ -136,7 +136,7 @@ class _ForwardTaskEmitter:
         self.stage_outputs.append(
             {slot.leaf_index: slot.object_id for slot in output_slots}
         )
-        task = self._task(index, profile_id, input_objects, outputs, resolver)
+        task = self._task(index, measurement_id, input_objects, outputs, resolver)
         self.tasks.append(task)
         for object_id in outputs:
             self.object_producers.setdefault(object_id, task.task_id)
@@ -170,7 +170,7 @@ class _ForwardTaskEmitter:
     def _task(
         self,
         index: int,
-        profile_id: str,
+        measurement_id: str,
         inputs: tuple[str, ...],
         outputs: tuple[str, ...],
         resolver: TaskBindingResolver,
@@ -189,7 +189,7 @@ class _ForwardTaskEmitter:
         return TaskSpec(
             task_id,
             ResourceSpec(self.device_id, ResourceKind.COMPUTE),
-            profile_id,
+            measurement_id,
             dependencies=tuple(dict.fromkeys(dependencies)),
             inputs=inputs,
             outputs=outputs,
@@ -258,13 +258,13 @@ def _bind_forward_outputs(
 __all__ = ["emit_forward_tasks"]
 
 
-def invocation_start(profile_id: str, device_id: str) -> TaskSpec:
+def invocation_start(measurement_id: str, device_id: str) -> TaskSpec:
     """An ordinary control task that can trigger fetches before computation."""
 
     return TaskSpec(
         "task_000000",
         ResourceSpec(device_id, ResourceKind.CONTROL),
-        profile_id,
+        measurement_id,
         requires_entrypoint=False,
         phase="control",
     )

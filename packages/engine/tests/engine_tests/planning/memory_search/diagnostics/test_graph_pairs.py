@@ -19,11 +19,11 @@ def test_the_cost_table_reads_every_option_and_the_floor_off_the_program() -> No
     program = recomputation_program(recompute_workspace_bytes=1)
     dearer = replace(
         program,
-        profiles=tuple(
+        measurements=tuple(
             replace(item, runtime_ns=150)
-            if item.profile_id == "recompute_profile"
+            if item.measurement_id == "recompute_measurement"
             else item
-            for item in program.profiles
+            for item in program.measurements
         ),
     )
     costs = AlternativeCosts.from_program(dearer)
@@ -46,7 +46,7 @@ def test_one_outcome_per_resolved_program_derived_without_simulating() -> None:
     assert outcome.selection_id == "fixture"
     assert (outcome.group_count, outcome.recompute_groups) == (1, 0)
     assert outcome.makespan_seconds == result.simulation.makespan_ns / 1e9
-    # save and recompute share one profile in the representative program
+    # save and recompute share one measurement in the representative program
     assert outcome.selected_compute_seconds == outcome.unconstrained_seconds
     assert outcome.recomputation_overhead_seconds == 0.0
     assert outcome.waiting_seconds == (

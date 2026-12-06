@@ -242,7 +242,7 @@ that an already initialized base is correct.
 
 ## Library memory and pool tools
 
-Profiles distinguish retained provider setup allocations from per-task workspace.
+Measurements distinguish retained provider setup allocations from per-task workspace.
 The former contributes to fixed memory; the latter belongs to the task allocation
 contract. Memory outside the framework allocator is covered by external headroom.
 A process-global cache must not retain a task-scoped allocation after its Plan

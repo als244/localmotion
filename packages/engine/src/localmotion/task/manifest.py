@@ -91,7 +91,7 @@ class ExecutableTaskManifest:
         }
 
     def to_dict(self) -> dict[str, object]:
-        """Serialize the compiler-owned storage contract for a profile sidecar."""
+        """Serialize the compiler-owned storage contract for a measurement sidecar."""
 
         if self.optimized_storage_contract is None:
             raise ValueError("compiled task manifest has no optimized contract")

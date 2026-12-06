@@ -16,9 +16,9 @@ from localmotion_client import (
 from localmotion_client.preparation import (
     BuildCase,
     BuildOptions,
+    MeasurementConfig,
     PlanningOptions,
     Policy,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.components import (
@@ -57,7 +57,7 @@ def resolved():
                     ),
                 )
             ],
-            ProfilingConfig(),
+            MeasurementConfig(),
             PlanningOptions(microbatch_counts=[1], search={}, workers=0),
             {},
         ),

@@ -24,7 +24,7 @@ _AUTOMATIC_MEMORY = Memory(0, 0)
 
 @dataclass(frozen=True)
 class TrainingSetup(Record):
-    """Workload settings shared by build, profiling and training.
+    """Workload settings shared by build, measurement and training.
 
     Pass it to `~localmotion.build_training` or as ``config`` to
     `ServiceClient.create_training_client`. The installed workload supplies

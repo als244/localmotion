@@ -64,7 +64,7 @@ class Executor:
     external_headroom_bytes : int, optional
         Device memory reserved outside the execution pool for what libraries
         allocate lazily, in bytes. By default the headroom the Plans
-        were profiled with, or 512 MiB when unrecorded; more than that is
+        were measured with, or 512 MiB when unrecorded; more than that is
         refused.
     parameter_norms : bool, default False
         Collect each parameter's weight and gradient norms during runs of a

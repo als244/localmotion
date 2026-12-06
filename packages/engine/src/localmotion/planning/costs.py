@@ -1,8 +1,8 @@
 """Convert explicit capacities and host costs to the existing simulator IR."""
 
 from localmotion.artifacts.budgets import MemoryBudgets
-from localmotion.artifacts.pool_memory import PoolMemoryProfile
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
+from localmotion.artifacts.pool_memory import PoolMemoryMeasurement
 from localmotion.communication import CommunicationInfo
 from localmotion.communication.memory import communication_overhead
 from localmotion.errors import PlanInfeasibleError
@@ -13,10 +13,10 @@ from .transfers import communication_transfers
 
 
 def simulation_inputs(
-    profiled: ProfiledProgram,
+    measured: MeasuredProgram,
     budgets: MemoryBudgets,
     communication: CommunicationInfo,
-    pool_memory: PoolMemoryProfile | None = None,
+    pool_memory: PoolMemoryMeasurement | None = None,
     reserved_spill_bytes: int = 0,
 ) -> tuple[LocalMotionProgram, SimulationConfig]:
     if (
@@ -26,14 +26,14 @@ def simulation_inputs(
         raise ValueError(
             "reserved_spill_bytes must be an int from 0 to the spill budget"
         )
-    program = profiled._costed_ir(communication)
-    spec = profiled.program.parallelism
+    program = measured._costed_ir(communication)
+    spec = measured.program.parallelism
     world_size = 1 if spec is None else spec.world_size
     if pool_memory is not None:
         pool_memory.validate_program(
             budgets.spill_bytes,
             world_size,
-            gpu=profiled.program.setup.get("gpu"),
+            gpu=measured.program.setup.get("gpu"),
             spill_kind=communication.metadata.get("spill_kind"),
         )
     if len(program.devices) != 1:
@@ -42,15 +42,15 @@ def simulation_inputs(
         )
     if world_size > 1 and (
         not (
-            profiled.program.bindings.get("kind") == "forward"
+            measured.program.bindings.get("kind") == "forward"
             or (
-                profiled.program.bindings.get("kind")
+                measured.program.bindings.get("kind")
                 in {"forward_backward", "step", "optim_step"}
-                and profiled.program.bindings.get("distributed_training_lowered")
+                and measured.program.bindings.get("distributed_training_lowered")
                 in {"gradients", "step"}
             )
         )
-        or "weight_shards" not in profiled.program.bindings
+        or "weight_shards" not in measured.program.bindings
     ):
         raise NotImplementedError(
             "distributed training transfer lowering is not implemented"
@@ -66,9 +66,9 @@ def simulation_inputs(
         rank for group in communication.topology.values() for rank in group
     ) != list(range(world_size)):
         raise ValueError("topology must contain exactly the declared logical ranks")
-    communication_bytes, _ = communication_overhead(profiled.program, communication)
+    communication_bytes, _ = communication_overhead(measured.program, communication)
     fixed_bytes = (
-        profiled.fixed_device_bytes
+        measured.fixed_device_bytes
         + communication_bytes
         + (0 if pool_memory is None else pool_memory.process_reservation_bytes)
     )
@@ -87,8 +87,8 @@ def simulation_inputs(
         )
 
     # Explicit phases charge both search and exact simulation. Copy and
-    # collective volumes remain distinct; none of this changes task profiling.
-    program = communication_transfers(profiled.program, program, communication)
+    # collective volumes remain distinct; none of this changes task measurement.
+    program = communication_transfers(measured.program, program, communication)
     rates = {}
     for direction in ("fetch", "evict"):
         rate = getattr(communication, f"{direction}_bytes_per_second")

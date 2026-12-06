@@ -97,6 +97,17 @@ def _plain(value: Any) -> Any:
     return value
 
 
+def renamed_field(value: dict[str, Any], previous: str, current: str) -> dict[str, Any]:
+    """Read a former top-level artifact field without modifying shared metadata."""
+    if previous not in value:
+        return value
+    if current in value:
+        raise ValueError(f"duplicate {current} field")
+    updated = value.copy()
+    updated[current] = updated.pop(previous)
+    return updated
+
+
 def encoded(value: Any) -> bytes:
     return json.dumps(
         value,

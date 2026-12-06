@@ -1,7 +1,7 @@
 # Measure a saved Plan
 
 `run` measures an existing `build_step` Plan through `Executor`. It does not
-build, profile or search. For training applications, use the
+build, measure or search. For training applications, use the
 [public client](../../docs/python/client.md).
 
 Supply a bounded initializer and an input source from your workload:

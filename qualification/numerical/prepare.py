@@ -82,7 +82,7 @@ def run(directory: Path) -> None:
             {
                 "input_digest": digest,
                 "workload_metadata": workload_metadata_for(
-                    case, request.profiling_metadata
+                    case, request.measurement_metadata
                 ),
                 "kernel_selection_digest": kernel_selection.selection_digest(selection),
             },

@@ -8,15 +8,15 @@ from functools import partial
 from types import MappingProxyType
 
 from localmotion.artifacts.budgets import MemoryBudgets
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.pool_memory import PoolMemoryProfile
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.pool_memory import PoolMemoryMeasurement
 from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import event, phase
 from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
+from localmotion.measurement.apply import apply_measurements
 from localmotion.planning.memory_search.algorithm import SearchOptions
 from localmotion.planning.plan import _plan_program, plan_program
-from localmotion.profiling.apply import apply_profiles
 from localmotion.step.ordering import StepDataOrdering
 from localmotion.training.preparation.capture.templates import (
     TemplateInventory,
@@ -34,7 +34,7 @@ from localmotion.training.preparation.planning.identity import (
     candidate_identity,
     execution_names,
     plan_identity,
-    validate_profile,
+    validate_measurement,
 )
 from localmotion.training.preparation.planning.records import (
     PlannedCandidate,
@@ -57,7 +57,7 @@ from localmotion_client.config.plan_candidates import OptimizerOrdering
 
 def plan_family(
     inventory: TemplateInventory,
-    profiled: Mapping[str, ProfiledProgram],
+    measured: Mapping[str, MeasuredProgram],
     communication: Mapping[str, CommunicationInfo],
     *,
     search_workers: int | None = None,
@@ -65,7 +65,7 @@ def plan_family(
     optimizer_ordering: OptimizerOrdering | None = None,
     data_orderings: Sequence[tuple[int, int]] | None = None,
     alternatives: ScheduleAlternatives | None = None,
-    pool_memory: Mapping[int, PoolMemoryProfile] | None = None,
+    pool_memory: Mapping[int, PoolMemoryMeasurement] | None = None,
     max_plan_attempts: int = 16384,
     max_family_attempts: int = 4096,
     prior_rejections: Sequence[PlanRejection] = (),
@@ -75,26 +75,26 @@ def plan_family(
 ) -> PreparedPlans:
     """Admit all requested capabilities, preserving coverage after known failures.
 
-    This never builds or profiles missing forms, lowers capacity, substitutes a
-    simulation-only Plan, or constructs an execution worker. Saved profiles and
+    This never builds or measurements missing forms, lowers capacity, substitutes a
+    simulation-only Plan, or constructs an execution worker. Saved measurements and
     communication evidence are required for the exact capture inventory.
     """
     integer(max_plan_attempts, "max_plan_attempts", minimum=1)
     integer(max_family_attempts, "max_family_attempts", minimum=1)
     if (
-        profiled.keys() != inventory.templates.keys()
+        measured.keys() != inventory.templates.keys()
         or communication.keys() != inventory.templates.keys()
     ):
         raise ValueError(
-            "provide profiles and communication for exactly the capture inventory"
+            "provide measurements and communication for exactly the capture inventory"
         )
     setup = inventory.layouts.setup
     ranks = set(range(setup.context.parallelism.world_size))
     if pool_memory is not None and pool_memory.keys() != ranks:
         raise ValueError("pool memory evidence must name every logical worker")
     for key in inventory.templates:
-        validate_profile(inventory, key, profiled[key])
-    representatives = representative_sources(profiled, pool_memory, communication)
+        validate_measurement(inventory, key, measured[key])
+    representatives = representative_sources(measured, pool_memory, communication)
     candidates = [row for rows in inventory.families.values() for row in rows]
     allowed = None if data_orderings is None else set(data_orderings)
     traversals = [
@@ -200,7 +200,7 @@ def plan_family(
                 key: instantiate_template(
                     inventory.templates[request.use.template],
                     request.use,
-                    profiled[request.use.template].program,
+                    measured[request.use.template].program,
                 )
                 for key, request in requests.items()
             },
@@ -244,7 +244,7 @@ def plan_family(
                         required_bytes=reserved,
                         capacity_bytes=budgets.spill_bytes,
                     )
-                source = profiled[use.template]
+                source = measured[use.template]
                 program = instantiate_template(template, use, source.program)
                 with phase(f"Worker {rank} · {use.kind} · {use.count} microbatches"):
                     choices: dict[str, Plan] = {}
@@ -254,7 +254,7 @@ def plan_family(
                         else plan_program
                     )
                     result = search_plan(
-                        apply_profiles(program, source.profiles),
+                        apply_measurements(program, source.measurements),
                         memory_budgets=budgets,
                         communication_info=communication[use.template],
                         pool_memory=None

@@ -77,7 +77,7 @@ The daemon accepts five commands.
 
 - `claim` reserves host memory and memory on the named devices. Rank 0 can
   also request a TCP port for rendezvous.
-- `phase` downloads preparation inputs, runs `build`, `profile`, or `communicate`
+- `phase` downloads preparation inputs, runs `build`, `measurement`, or `communicate`
   on the claimed device, and uploads verified outputs and logs.
 - `worker` launches the installed `localmotion.training.worker.bootstrap` process
   with its startup files. The daemon opens two persistent connections for this

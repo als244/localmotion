@@ -9,14 +9,14 @@ from localmotion import (
     MemoryBudgets,
     Parallelism,
     Plan,
-    apply_profiles,
+    apply_measurements,
     plan_program,
 )
 from localmotion.planning.shared import _spill_bytes
 from localmotion.reporting.rows import transfer_rows
 from localmotion.simulator import TransferDirection
 
-from ._example import options, profiles, program
+from ._example import measurements, options, program
 
 
 def forward():
@@ -47,9 +47,9 @@ def forward():
 
 
 def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path):
-    profile = profiles()
-    profile.setup = {"gpu": "fixture"}
-    profiled = apply_profiles(forward(), profile)
+    measurement = measurements()
+    measurement.setup = {"gpu": "fixture"}
+    measured = apply_measurements(forward(), measurement)
     info = CommunicationInfo(
         64e6,
         64e6,
@@ -71,7 +71,7 @@ def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path)
         ),
     )
     result = plan_program(
-        profiled,
+        measured,
         memory_budgets=MemoryBudgets(100, 16),
         communication_info=info,
         search_options=options(),
@@ -113,7 +113,7 @@ def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path)
     assert _spill_bytes([("", result), ("second", loaded)], shared) == 16
 
     # A calibrated collective replaces only that phase, never its host copy.
-    measured = replace(
+    calibrated = replace(
         info,
         measurements=(
             {
@@ -130,9 +130,9 @@ def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path)
         ),
     )
     faster = plan_program(
-        profiled,
+        measured,
         memory_budgets=result.memory_budgets,
-        communication_info=measured,
+        communication_info=calibrated,
         search_options=options(),
     )
     assert faster.timeline.makespan_ns == result.timeline.makespan_ns - 2000
@@ -145,7 +145,7 @@ def test_unlowered_distributed_training_cannot_be_planned_as_local():
     )
     with pytest.raises(NotImplementedError, match="distributed training transfer"):
         plan_program(
-            apply_profiles(value, profiles()),
+            apply_measurements(value, measurements()),
             memory_budgets=MemoryBudgets(100, 64),
             communication_info=CommunicationInfo(64e6, 64e6),
         )

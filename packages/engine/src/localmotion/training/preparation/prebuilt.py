@@ -41,7 +41,7 @@ from localmotion_client.protocol.training import ResolvedTraining
 
 
 def build_training(
-    directory: str | Path = "build.lm",
+    directory: str | Path = "builds.lm",
     settings: TrainingSetup | ResolvedTraining | None = None,
     *,
     build_candidates: BuildCandidates | None = None,
@@ -53,13 +53,13 @@ def build_training(
     The settings describe the eventual training world. Each logical rank gets
     its own exact templates and ownership. Ranks with equivalent capture inputs
     share one compilation on cuda:0. The destination appears only when every
-    Program has been saved. Pass the result to `ServiceClient.profile_training`
-    on the target allocation with the same installed sources, CUDA capability
-    and toolchain. Profiling finalizes kernels and measures them on those GPUs.
+    Program has been saved. Pass the result to `ServiceClient.measure_training`
+    on the target allocation with compatible workload components, device capability
+    and compiler toolchain. Measure finalizes and times kernels on those GPUs.
 
     Parameters
     ----------
-    directory : str or pathlib.Path, default "build.lm"
+    directory : str or pathlib.Path, default "builds.lm"
         New destination. A path ending in ``.lm`` writes one portable file
         containing the build manifest and all rank Programs. Other paths
         publish the same contents as a directory.
@@ -68,7 +68,7 @@ def build_training(
     build_candidates : BuildCandidates, optional
         Input shapes and policies to compile for comparison during planning.
     packages : sequence of str, optional
-        Installed workload distributions, as on the profiling service.
+        Installed workload distributions, as on the measurement service.
     **setup
         Supply the fields of `TrainingSetup` directly to describe a workload
         by keyword. Supply ``model`` and ``objective``. Set physical input bounds
@@ -104,7 +104,9 @@ def build_training(
         _build_layout(destination, choices[0], registry, packages)
     else:
         if destination.suffix != ".lm":
-            raise ValueError("multiple layouts require a portable build.lm destination")
+            raise ValueError(
+                "multiple layouts require a portable builds.lm destination"
+            )
         destination.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=destination.parent) as temporary:
             root = Path(temporary)
@@ -120,8 +122,8 @@ def build_training(
                     root / "variants" / f"{index}.lm", choice, registry, packages
                 )
                 variants.append({"name": name})
-            write_variants(root / "build.lm", "build", root, variants)
-            destination.hardlink_to(root / "build.lm")
+            write_variants(root / "builds.lm", "build", root, variants)
+            destination.hardlink_to(root / "builds.lm")
     return destination
 
 
@@ -157,7 +159,7 @@ def _build_layout(
             ).save(programs / f"{key}.lm")
         PreparationJob(tuple(packages), resolved.config).save(stage / PREBUILT_NAME)
         if destination.suffix == ".lm":
-            bundle = Path(temporary) / "build.lm"
+            bundle = Path(temporary) / "builds.lm"
             with zipfile.ZipFile(bundle, "x") as archive:
                 names = [
                     PREBUILT_NAME,
@@ -242,7 +244,7 @@ def _built_job(
 
 
 def read_build_config(source: Path) -> ResolvedTraining:
-    """Size a profiling allocation from embedded workloads without loading Programs."""
+    """Size the measurement allocation without loading the embedded Programs."""
     size = source.stat().st_size
     # An exported job contains only its bounded metadata and ZIP framing.
     from localmotion_client.protocol.codec import MAX_METADATA_BYTES
@@ -270,7 +272,7 @@ def read_build_config(source: Path) -> ResolvedTraining:
 def target_build_settings(
     built: ResolvedTraining, requested: ResolvedTraining
 ) -> ResolvedTraining:
-    """Apply target memory sizes and explicit profiling settings to one layout."""
+    """Apply target memory sizes and explicit measurement settings to one layout."""
 
     def memory(original: Memory, target: Memory) -> Memory:
         return Memory(
@@ -281,18 +283,18 @@ def target_build_settings(
     def phase(
         original: ResolvedPreparation, target: ResolvedPreparation
     ) -> ResolvedPreparation:
-        if target.origins.get("profiling") != "explicit":
+        if target.origins.get("measurement") != "explicit":
             return original
         return replace(
             original,
-            profiling=target.profiling,
-            origins={**original.origins, "profiling": "explicit"},
+            measurement=target.measurement,
+            origins={**original.origins, "measurement": "explicit"},
         )
 
     if built.parallelism.world_size > requested.parallelism.world_size or len(
         built.workers
     ) > len(requested.workers):
-        raise ValueError("build layout exceeds the number of profiling workers")
+        raise ValueError("build layout exceeds the number of measurement workers")
     workers = []
     for original, target in zip(
         built.workers, requested.workers[: len(built.workers)], strict=True
@@ -312,7 +314,7 @@ def target_build_settings(
     shared = phase(built.preparation, requested.preparation)
     origins = dict(built.origins)
     if shared != built.preparation:
-        origins["preparation.profiling"] = "explicit"
+        origins["preparation.measurement"] = "explicit"
     for name in ("device_gib", "spill_gib"):
         if getattr(built.memory, name) == 0 and getattr(requested.memory, name) > 0:
             origins[f"memory.{name}"] = "engine_default"
@@ -333,7 +335,7 @@ def stage_prebuilt(
     max_disk_bytes: int,
     max_files: int,
 ) -> None:
-    """Give a fresh job private copies. Profiling finalizes these files in place."""
+    """Give a fresh job private copies. Measurement finalizes these files in place."""
     if root.exists():
         raise FileExistsError(root)
     with (
@@ -348,7 +350,7 @@ def stage_prebuilt(
             raise ValueError(
                 "prebuilt Programs belong to different packages or settings"
             )
-        _, inventory = requested.resolve()
+        _, inventory = requested.resolve(prebuilt=True)
         # Job directory, programs directory, both manifests and the job lock.
         count = len(inventory.templates) + 5
         if count > max_files:
@@ -403,7 +405,7 @@ def stage_prebuilt(
         stage.rename(root)
 
 
-def profile_layouts(
+def measure_layouts(
     collection: PhaseCollection,
     root: Path,
     requested: PreparationJob,
@@ -412,7 +414,7 @@ def profile_layouts(
     max_disk_bytes: int,
     max_files: int,
 ) -> Path:
-    """Measure one layout at a time, then publish their profiles together."""
+    """Measure one layout at a time, then publish their measurements together."""
     from localmotion_client.protocol.codec import MAX_METADATA_BYTES
 
     members = root / "variants"
@@ -442,10 +444,10 @@ def profile_layouts(
         remaining_bytes -= 4096 + destination.stat().st_size
         remaining_files -= 1
         shutil.rmtree(job_root)
-    output = root / "profile.lm"
+    output = root / "measurements.lm"
     write_variants(
         output,
-        "profile",
+        "measure",
         root,
         [{"name": r["name"]} for r in rows],
         max_bytes=remaining_bytes,

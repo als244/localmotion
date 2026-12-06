@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE
-from localmotion.ir import LocalMotionProgram, MemorySchedule, TaskProfile, TaskSpec
+from localmotion.ir import LocalMotionProgram, MemorySchedule, TaskCost, TaskSpec
 from localmotion.planning.memory_search import (
     AdmissionFacts,
     CandidateDiagnostic,
@@ -30,8 +30,8 @@ def _selection(
         devices=(DEVICE,),
         alias_groups=(),
         objects=(),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
-        tasks=(TaskSpec("task", COMPUTE, "profile"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
+        tasks=(TaskSpec("task", COMPUTE, "measure"),),
     )
     schedule = MemorySchedule((), (), ())
     simulation = simulate(program, schedule, config=config)

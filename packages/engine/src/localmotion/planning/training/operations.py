@@ -41,8 +41,8 @@ def optimizer_program(step: Program) -> Program:
     The result runs the step's captured updates, gradient reductions and
     weight publications on the gradients already stored, in the step's
     gradient layout, and takes no examples. Nothing is captured or compiled
-    and every task keeps its profile key, so
-    ``apply_profiles(result, step_profiles)`` reuses the step's measurements.
+    and every task keeps its measurement key, so
+    ``apply_measurements(result, step_measurements)`` reuses the step's measurements.
     The update consumes the gradients: they are not kept after it. Admit its
     Plan in one `Executor` with the backward Plans that produce the gradients;
     the Executor runs it only while their gradients are held.
@@ -91,7 +91,7 @@ def optimizer_program(step: Program) -> Program:
     )
     order_collectives(sequence)
     names = canonicalize_tasks(sequence)
-    profiles = {task.profile_id for task in sequence.tasks}
+    measurements = {task.measurement_id for task in sequence.tasks}
     bindings = plain(step.bindings)
     for key in (
         "training_templates",
@@ -124,7 +124,7 @@ def optimizer_program(step: Program) -> Program:
         collective_tasks={
             key: value
             for key, value in bindings.get("collective_tasks", {}).items()
-            if key in profiles
+            if key in measurements
         },
     )
     state = (
@@ -193,10 +193,10 @@ def optimizer_program(step: Program) -> Program:
         tasks=tuple(sequence.tasks),
         task_alternative_groups=(),
         task_definitions=tuple(
-            d for d in step.task_definitions if d.profile_key in profiles
+            d for d in step.task_definitions if d.measurement_key in measurements
         ),
         executables={
-            key: value for key, value in step.executables.items() if key in profiles
+            key: value for key, value in step.executables.items() if key in measurements
         },
         sources={
             key: value for key, value in step.sources.items() if key in kept_aliases

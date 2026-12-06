@@ -23,7 +23,7 @@ def worker_external_baseline(plans: Sequence[Plan]) -> int:
 
 def worker_headroom(plans: Sequence[Plan], requested: int | None) -> int:
     reservations = [
-        p.profiled_program.metadata.get("external_headroom_bytes") for p in plans
+        p.measured_program.metadata.get("external_headroom_bytes") for p in plans
     ]
     reserved = max(value if value is not None else 512 << 20 for value in reservations)
     if requested is None:
@@ -31,7 +31,7 @@ def worker_headroom(plans: Sequence[Plan], requested: int | None) -> int:
     elif all(value is not None for value in reservations) and requested > reserved:
         raise ValueError(
             "Executor external_headroom_bytes exceeds the Plan reservation; "
-            "replan with profiles that include the requested headroom"
+            "replan with measurements that include the requested headroom"
         )
     return requested + communicator_reservation(plans) + pool_process_reservation(plans)
 
@@ -58,7 +58,7 @@ def worker_streams(plans: Sequence[Plan], device: int) -> ResourceStreams:
     streams.initialize_blas(
         task.resource
         for task, plan in selected
-        if task.profile_id in plan.program.executables
+        if task.measurement_id in plan.program.executables
     )
     return streams
 

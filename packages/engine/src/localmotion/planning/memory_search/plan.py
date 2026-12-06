@@ -103,7 +103,7 @@ def plan_program(
     a refusal, the refusal is raised again. Otherwise the search runs, its
     answer is held to ``incumbent``, its fixed layout is certified, and the
     result is stored as the mode allows. No capture, compilation or
-    profiling is needed, so one problem serves a frontier of budgets and
+    measurement is needed, so one problem serves a frontier of budgets and
     bandwidths.
 
     Parameters

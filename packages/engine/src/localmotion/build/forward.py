@@ -1,4 +1,4 @@
-"""Public forward builder: model call to a persistent unprofiled Program."""
+"""Public forward builder: model call to a persistent unmeasured Program."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def build_forward(
     The call is captured, split into stages, and each task's code finalized
     on one representative GPU of the target. The model's parameters may be on
     the CPU, the meta device or the target; build does not change them, and
-    the Program holds none of their values. Nothing is profiled, no pools are
+    the Program holds none of their values. Nothing is measured, no pools are
     opened and no persistent state is initialized; planning the result needs
     no GPU.
 
@@ -95,7 +95,7 @@ def build_forward(
     finalize : bool, default True
         When ``True``, run GPU kernel finalization and external operator
         preparation before returning. Set ``False`` to defer GPU finalization
-        to the profiling phase.
+        to the measurement phase.
 
     Returns
     -------

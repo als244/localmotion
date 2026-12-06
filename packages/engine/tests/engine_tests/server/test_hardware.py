@@ -160,7 +160,7 @@ def test_plan_then_create_keeps_selection_outside_portable_plans(tmp_path, monke
         ).result(10)
         training.close().result(5)
         until(lambda: ctx.jobs.used == (0, 0))
-        assert ctx.phases == ["build", "profile", "communicate", "plan"]
+        assert ctx.phases == ["build", "measure", "communicate", "plan"]
 
 
 def test_automatic_budgets_are_sized_on_the_selected_workers_and_recorded(

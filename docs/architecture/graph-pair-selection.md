@@ -3,7 +3,7 @@
 Graph-pair selection constructs the finite set of complete program task
 selections a [search](search.md) evaluates. It consumes the occurrence-level
 options produced by [graph-pair construction](graph-pair-construction.md), but
-does not capture, compile, or profile graphs. It is also separate from the
+does not capture, compile, or measurement graphs. It is also separate from the
 search itself: selection decides **which executable task alternative is
 active**, while the search decides **where the resulting objects reside and
 when they move**.
@@ -15,7 +15,7 @@ selections to plan, and in what order, is then the search's own judgement --
 
 The common PyTorch training case gives each differentiated stage occurrence a
 `save` graph pair and a `recompute` graph pair. Structurally equivalent
-occurrences share graph construction and profiling, but remain separate
+occurrences share graph construction and measurement, but remain separate
 program choices because their lifetimes and surrounding pressure differ. The
 framework-neutral IR is more general: a `TaskAlternativeGroup` may expose any
 finite set of mutually exclusive `TaskAlternativeOption` values, and Programs
@@ -102,7 +102,7 @@ Selection consumes only immutable program facts:
 
 - ordered `TaskAlternativeGroup` values;
 - each option's `option_id`, active task IDs, and retained alias IDs;
-- task-profile runtimes and alias sizes;
+- task-measurement runtimes and alias sizes;
 - the selected task dependency graph and task phases.
 
 It returns a tuple of complete `TaskAlternativeChoice` tuples. Each complete
@@ -189,7 +189,7 @@ The traversal uses task phases and task order, without model, operator or stage
 names. It ignores forced groups, including the paired loss, and refuses
 interleaved or unlabelled sweeps when nonzero tails are requested. Counts
 saturate at each pass's eligible length; complete selections are deduplicated. Small
-products remain exhaustive. No build or profiling work is added by this control.
+products remain exhaustive. No build or measurement work is added by this control.
 
 Shares are exact fractions in $[0, 1]$, sorted and deduplicated, and the count
 a share selects is rounded half up, so two shares of a small group count can
@@ -215,7 +215,7 @@ constructs and deduplicates:
 - the first option in every group;
 - the last option in every group;
 - the minimum-retained-bytes option in every group;
-- the minimum-profiled-runtime option in every group;
+- the minimum-measured-runtime option in every group;
 - five within-group retained-memory quantiles at 0%, 25%, 50%, 75%, and 100%.
 
 Retained bytes break ties with runtime and option order; runtime breaks ties
@@ -276,7 +276,7 @@ Resolutions(program, shares, tail_save_counts):
                 resolutions.append(save_or_recompute_each_group(chosen, saved))
         return stable_deduplicate(resolutions)
 
-    costs = retained_bytes_and_profiled_runtime(program, groups)
+    costs = retained_bytes_and_measured_runtime(program, groups)
     raw = [
         first_option_per_group,
         last_option_per_group,
@@ -303,7 +303,7 @@ That limitation belongs here, not inside the search. Selection alone decides
 which resolutions exist; the program, residency, action, simulation and runtime
 contracts do not depend on how they were chosen.
 
-Graph-pair construction and profiling are described in the dedicated
+Graph-pair construction and measurement are described in the dedicated
 [graph-pair construction](graph-pair-construction.md) page. The IR
 representation is described in [Intermediate representation](ir.md).
 

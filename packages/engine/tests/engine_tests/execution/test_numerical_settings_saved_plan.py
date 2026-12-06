@@ -7,7 +7,7 @@ from engine_tests.build.test_training import objective
 from engine_tests.execution.test_chunked_saved_plan import _verify_saved
 from engine_tests.execution.test_region_saved_plan import RegionNetwork
 from engine_tests.pytorch.chunking.test_regions import RegionChunks
-from localmotion import measure_program
+from localmotion import measure_computation
 from localmotion.build import build_step
 from localmotion.pytorch import ChunkRegions
 from localmotion.pytorch.partition import IsolateOperations
@@ -45,6 +45,6 @@ def test_alternate_numeric_configuration_nested_training_and_mismatch_refusal(
     )
     matmul.allow_bf16_reduced_precision_reduction = True
     with pytest.raises(RuntimeError, match="allow_bf16_reduced_precision_reduction"):
-        measure_program(program, warmup_seconds=0, measure_seconds=0.001)
+        measure_computation(program, warmup_seconds=0, measure_seconds=0.001)
     matmul.allow_bf16_reduced_precision_reduction = False
     _verify_saved(program, model, examples, "step", tmp_path, bf16_reduction=False)

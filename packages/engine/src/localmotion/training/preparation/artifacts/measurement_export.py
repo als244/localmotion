@@ -20,7 +20,7 @@ from localmotion.training.preparation.phases.job import JOB_NAME, load_job
 from localmotion.training.preparation.planning.requests import planning_requests
 from localmotion_client._records import integer
 
-_STAGES = ("programs", "profiled", "calibrated", "communication", "failures")
+_STAGES = ("programs", "measured", "calibrated", "communication", "failures")
 _COPY_BYTES = 64 << 10
 
 

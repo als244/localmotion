@@ -229,9 +229,9 @@ class LocalMotionPlanningProblem:
         The device budget the problem was built under, in bytes. Positive.
     maximum_execution_budget_bytes : int
         The largest device budget it may be planned under, in bytes: the
-        pool its tasks were profiled in. At least the source budget.
+        pool its tasks were measured in. At least the source budget.
     maximum_spill_budget_bytes : int
-        The spill pool it was profiled against, in bytes, kept as a record;
+        The spill pool it was measured against, in bytes, kept as a record;
         a larger spill budget may still be planned. At least the spill
         capacity.
     fixed_execution_bytes : int
@@ -376,19 +376,19 @@ class LocalMotionPlanningProblem:
             )
         if execution_budget > self.maximum_execution_budget_bytes:
             raise ValueError(
-                "execution budget exceeds the runtime pool used for profiling: "
+                "execution budget exceeds the runtime pool used for measurement: "
                 f"requested={execution_budget}, "
                 f"maximum={self.maximum_execution_budget_bytes}"
             )
         # No ceiling on the spill budget. Nothing measured depends on how
         # large the spill pool was: it holds what was evicted, and a task's
-        # profile, a transfer's calibration and the layout are all unmoved by
+        # measurement, a transfer's calibration and the layout are all unmoved by
         # its size. The budget reaches one place, the simulator's spill
         # capacity below, so asking this problem about a larger spill pool is
         # a question it can answer honestly. What a *run* needs is a different
         # matter, and the runtime checks it against the pool it actually has
         # when a plan is made through one. `maximum_spill_budget_bytes` stays
-        # as the record of the pool this problem was profiled against.
+        # as the record of the pool this problem was measured against.
         shared = shared_residency_footprint(self.program)
         shared_execution = shared.for_device(self.admission_facts.device_id)
         pool_capacity = execution_budget - self.fixed_execution_bytes - shared_execution

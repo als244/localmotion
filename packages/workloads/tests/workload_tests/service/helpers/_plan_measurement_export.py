@@ -24,17 +24,17 @@ sys.meta_path.insert(0, Block())
 
 from localmotion import (  # noqa: E402
     CommunicationInfo,
+    MeasuredProgram,
     MemoryBudgets,
     Plan,
-    ProfiledProgram,
-    apply_profiles,
+    apply_measurements,
     plan_program,
     write_report,
 )
 from localmotion.planning.memory_search import SearchOptions  # noqa: E402
 
 root = Path(sys.argv[1])
-with zipfile.ZipFile(root / "profile.lm") as archive:
+with zipfile.ZipFile(root / "measurements.lm") as archive:
     manifest = json.loads(archive.read("manifest.json"))
     for name, expected in manifest["files"].items():
         assert not Path(name).is_absolute() and ".." not in Path(name).parts
@@ -47,7 +47,7 @@ with zipfile.ZipFile(root / "profile.lm") as archive:
 rows = []
 for key, capture in manifest["captures"].items():
     paths = capture["files"]
-    measured = ProfiledProgram.load(root / "original" / paths["calibrated"])
+    measured = MeasuredProgram.load(root / "original" / paths["calibrated"])
     communication = CommunicationInfo.load(root / "original" / paths["communication"])
     original_digest = measured.digest
     controls = dict(
@@ -57,19 +57,21 @@ for key, capture in manifest["captures"].items():
     )
     planned = plan_program(measured, **controls)
     assert not planned.simulation_only_reasons
-    profiles = measured.profiles
-    for name, profile in profiles.tasks.items():
-        if profile.duration_seconds is not None:
-            profiles.tasks[name] = replace(
-                profile,
-                duration_seconds=profile.duration_seconds * 2,
-                metadata={**profile.metadata, "timing_kind": "hypothetical"},
+    measurements = measured.measurements
+    for name, measurement in measurements.tasks.items():
+        if measurement.duration_seconds is not None:
+            measurements.tasks[name] = replace(
+                measurement,
+                duration_seconds=measurement.duration_seconds * 2,
+                metadata={**measurement.metadata, "timing_kind": "hypothetical"},
             )
-    changed = plan_program(apply_profiles(measured.program, profiles), **controls)
+    changed = plan_program(
+        apply_measurements(measured.program, measurements), **controls
+    )
     assert measured.digest == original_digest
     assert changed.timeline.makespan_ns >= planned.timeline.makespan_ns
     assert not changed.simulation_only_reasons
-    assert changed.profiled_program.fixed_device_bytes == measured.fixed_device_bytes
+    assert changed.measured_program.fixed_device_bytes == measured.fixed_device_bytes
     changed.save(root / "plans" / f"{key}.lm")
     assert Plan.load(root / "plans" / f"{key}.lm").to_dict() == changed.to_dict()
     rows.append(

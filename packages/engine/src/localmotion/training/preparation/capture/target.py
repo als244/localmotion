@@ -6,7 +6,7 @@ from localmotion.artifacts.program import Program, is_finalized
 
 
 def check_target(program: Program, *, for_finalization: bool = False) -> Program:
-    """Bind a compatible unfinalized capture to its profiling GPU."""
+    """Bind a compatible unfinalized capture to its measurement GPU."""
     import torch
 
     from localmotion.artifacts._values import plain

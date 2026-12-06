@@ -149,7 +149,7 @@ choosing an output's geometry through shape padding.
 
 Outgoing activation gradients are normalized to the canonical format of their
 corresponding forward input, including channels-last where applicable. Any
-conversion is inside the backward graph before compilation and profiling.
+conversion is inside the backward graph before compilation and measurement.
 Parameter gradients may retain independent dense transposed storage; they do
 not need activation-boundary normalization.
 
@@ -235,7 +235,7 @@ callbacks that capture the emitted forward and backward FX graphs as
 `GraphArtifact` values. Capture takes the variants to configure, both by
 default, and the public builders configure both. Asked for one alone, it gives
 the program no alternative at that boundary: nothing is captured, compiled or
-profiled for a choice nobody can make. A stage no later forward stage reads
+measured for a choice nobody can make. A stage no later forward stage reads
 keeps `save` whatever was asked, because [selection forces a forward sink to
 it](graph-pair-selection.md). The variants built are part of an entry's key in
 the store.
@@ -281,7 +281,7 @@ rules. Paired with the default RECOMPUTE policy, this offers per-stage
 selection between retaining only those selected operator results and replaying
 them. The budget label `1.0` does not override the explicit SAVE policy. Inputs,
 effects and backward-required auxiliary outputs still constrain the cut, and
-both resulting tasks need their own compatible profiling evidence.
+both resulting tasks need their own compatible measurement evidence.
 
 What is expensive is decided by arithmetic intensity, in
 `localmotion.pytorch.capture.retention`. Below a device's ridge point an
@@ -345,7 +345,7 @@ preserve ordered-effect results. An explicit rule requesting replay of a random
 or ordered operation fails capture. The inputs-only
 fast path needs no added replay annotations. This preserves the partitioner's
 handling of auxiliary outputs and backward dependencies. The endpoint label remains zero; actual tensors and
-profiles, not that label, determine memory use and admission.
+measurements, not that label, determine memory use and admission.
 
 Search can compare two Programs with the same save policy and different
 recompute policies. Each Program exposes its own measured variants to
@@ -388,11 +388,11 @@ The reference and every alternative must preserve the same public stage
 boundary. Variants may differ in saved internal roots, forward/backward graph
 code, runtimes, workspace, allocation paths, and mutation transition bytes.
 
-## Compilation and profiling
+## Compilation and measurement
 
 Build compiles each unique graph-pair variant, fixes its implementation and
 storage layout, and lowers the occurrences into an untimed `Program`.
-`measure_program` restores those finalized tasks and measures them with the
+`measure_computation` restores those finalized tasks and measures them with the
 ordinary device allocator. It does not create execution or spill pools.
 
 **Backward inputs come from the corresponding forward.** Measurement prepares
@@ -400,16 +400,16 @@ forward inputs, runs that forward, and passes its actual saved tensors and alias
 to backward. Only missing tangents and other supported inputs are synthesized;
 callers can override task inputs. Forward replay is outside the backward timing.
 One pair's temporary inputs and saved values are released before the next pair,
-so profiling does not retain snapshots for the whole model.
+so measurement does not retain snapshots for the whole model.
 
 For each unique task, measurement records event timings, workspace, output/input
 aliases and an allocation contract. Three warmed observations must agree on
 allocation requests and aliases; retained anonymous allocations are rejected.
-First-use allocations are recorded separately. Applying the resulting `Profiles`
-produces a `ProfiledProgram`; execution still performs physical admission.
+First-use allocations are recorded separately. Applying the resulting `Measurements`
+produces a `MeasuredProgram`; execution still performs physical admission.
 
 Both save and recompute alternatives are measured. Identical finalized task
-contracts share a profile; different implementations, shapes or layouts do not.
+contracts share a measurement; different implementations, shapes or layouts do not.
 
 ## Lowering into program alternatives
 
@@ -435,7 +435,7 @@ Structural deduplication and occurrence-level choice both survive into the
 program and the report: the task-alternative groups carry the exact
 occurrence-level task and retained-alias identities that graph-pair selection
 fixes, and the plan report keeps every legal variant beside the one each
-occurrence ran, with structural profiles stored once and referenced rather than
+occurrence ran, with structural measurements stored once and referenced rather than
 copied per occurrence. See [unique stages and graph
 pairs](../python/advanced/plan-report.md#unique-stages-and-graph-pairs) for how to read
 that evidence.
@@ -494,9 +494,9 @@ LowerOccurrence(stage):
         options.append(TaskAlternativeOption(variant.name, [forward, backward], retained))
     return TaskAlternativeGroup(stage.occurrence_id, options)
 
-# Separate measurement and profile application; build is not repeated.
-profiles = measure_program(program)
-profiled_program = apply_profiles(program, profiles)
+# Separate measurement and measurement application; build is not repeated.
+measurements = measure_computation(program)
+measured_program = apply_measurements(program, measurements)
 ```
 
 ## Fail-closed conditions
@@ -509,7 +509,7 @@ Construction rejects a stage when:
   semantics;
 - alias or mutation relationships cannot be normalized;
 - a cached task's structural key or serialized artifact is invalid;
-- one variant cannot compile or produce a valid physical profile.
+- one variant cannot compile or produce a valid physical measurement.
 
 There is no model-family branch and no fallback that infers semantic identity
 from allocator pointers or FakeTensor storage identity.
@@ -530,7 +530,7 @@ from allocator pointers or FakeTensor storage identity.
 | `localmotion.pytorch.graph_pairs.serialization` | Value-free records of cached graph pairs. |
 | `localmotion.pytorch.graph_pairs.rebind` | Occurrence rebinding of a structural entry. |
 | `localmotion.build` | Finalize each unique forward/backward artifact in a Program. |
-| `localmotion.profiling` | Measure saved task implementations with the ordinary allocator. |
+| `localmotion.measurement` | Measure saved task implementations with the ordinary allocator. |
 | `localmotion.build.lowering.training` | Bind all variants to canonical objects and save stage templates. |
 
 ---

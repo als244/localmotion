@@ -22,8 +22,8 @@ from localmotion_client import (
 )
 from localmotion_client.preparation import (
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 from workload_tests.service.helpers._text_service_client import close
 
@@ -76,7 +76,7 @@ def qualify(client, options):
         },
         build_candidates=BuildCandidates(microbatch_sizes=[32]),
         planning=PlanningOptions(microbatch_counts=[1], workers=2),
-        profiling=ProfilingConfig(
+        measurement=MeasurementConfig(
             conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     ).result(600)

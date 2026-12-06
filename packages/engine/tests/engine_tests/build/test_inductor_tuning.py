@@ -30,7 +30,7 @@ class NormalizeGradient(nn.Module):
 
 
 @pytest.mark.cuda
-def test_dependent_indices_finalize_before_profile_and_cold_execution(
+def test_dependent_indices_finalize_before_measurement_and_cold_execution(
     tmp_path, monkeypatch
 ):
     if not torch.cuda.is_available():

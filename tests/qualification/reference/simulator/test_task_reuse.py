@@ -16,7 +16,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.simulator import (
@@ -37,9 +37,9 @@ def _fixture(duration):
         devices=(DeviceSpec("gpu"),),
         alias_groups=(AliasGroupSpec("fetched", "gpu", 16),),
         objects=(ObjectSpec("input", "fetched", 0, 16),),
-        profiles=(
-            TaskProfile("slow", duration, 32, "a"),
-            TaskProfile("fast", 10, 0, "b"),
+        measurements=(
+            TaskCost("slow", duration, 32, "a"),
+            TaskCost("fast", 10, 0, "b"),
         ),
         tasks=(
             TaskSpec("communication", comm, "slow"),

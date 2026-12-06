@@ -55,7 +55,7 @@ class _EnabledRange(AbstractContextManager[None]):
 
 
 def profile_range_begin(bridge: RuntimeBridge, name: str) -> int:
-    """Open one optional backend-backed profiling range."""
+    """Open one optional backend-backed measurement range."""
 
     return int(
         bridge.runtime_library.localmotion_profiler_range_begin(

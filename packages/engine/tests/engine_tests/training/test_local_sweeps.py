@@ -88,7 +88,7 @@ def test_sweep_replans_each_point_and_preserves_inputs(measured):
     }
     for key, source in inputs.sources.items():
         recorded = result.measurements["captures"][key]
-        assert recorded["profiled_program"] == source.digest
+        assert recorded["measured_program"] == source.digest
         assert plain(recorded["communication"]) == before[key][1]
 
 

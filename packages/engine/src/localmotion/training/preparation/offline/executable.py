@@ -26,7 +26,7 @@ from localmotion_client.protocol.training import ResolvedTraining, map_phase_set
 
 
 def plan_training(
-    measurements: str | Path = "profile.lm",
+    measurements: str | Path = "measurements.lm",
     destination: str | Path = "plans.lm",
     *,
     global_batch: BatchConfig | Sequence[BatchConfig] | None = None,
@@ -48,15 +48,15 @@ def plan_training(
 
     Parameters
     ----------
-    measurements : str or pathlib.Path, default "profile.lm"
+    measurements : str or pathlib.Path, default "measurements.lm"
         Original measurement export from `PreparationHandle.export`, such
-        as ``profile.lm``. The file uses the standard ZIP container format.
+        as ``measurements.lm``. The file uses the standard ZIP container format.
     destination : str or pathlib.Path, default "plans.lm"
         Output file for the executable Plans, usually ``plans.lm``.
     global_batch : BatchConfig or sequence of BatchConfig, optional
         Update-wide capacities across all input partitions. Plan derives the
         microbatch counts from measured shapes. Omitted record limits use the
-        capacity shared by all full-update shapes. Older profiles can use
+        capacity shared by all full-update shapes. Older measurements can use
         their originally declared batch when this argument is omitted.
     report : str or pathlib.Path, optional
         Output HTML file with the simulated schedules of all ranks,
@@ -153,13 +153,15 @@ def plan_case(
         config = map_phase_settings(config, options)
     setup = resolve_plan_setup(registry, config)
     original = capture_inventory(prepare_layouts(setup))
-    profiles = inputs.sources
+    measurements = inputs.sources
     communication = inputs.communication
     failures = inputs.failures
     if setup.capture_setup is not None:
         # A smaller update may exclude some measured shapes entirely.
         required = original.templates.keys()
-        profiles = {key: value for key, value in profiles.items() if key in required}
+        measurements = {
+            key: value for key, value in measurements.items() if key in required
+        }
         communication = {
             key: value for key, value in communication.items() if key in required
         }
@@ -173,7 +175,7 @@ def plan_case(
         }
     return plan_family(
         inventory,
-        profiles,
+        measurements,
         communication,
         prior_rejections=rejected,
         search_workers=workers,
@@ -193,7 +195,7 @@ def for_global_batch(
     if global_batch is None:
         if not config.batches:
             raise ValueError(
-                "plan_training requires global_batch for this microbatch profile"
+                "plan_training requires global_batch for this microbatch measurement"
             )
         return inputs
     captured = resolve_plan_setup(registry, config)

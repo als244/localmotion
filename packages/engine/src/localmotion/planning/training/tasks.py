@@ -12,6 +12,7 @@ from localmotion.ir import (
     TaskAlternativeOption,
     TaskSpec,
 )
+from localmotion.schema import TASK_FORM_KEY
 from localmotion.step.ordering import StepDataOrdering
 
 from .order import task_id, traversal
@@ -164,7 +165,7 @@ class _Assembler:
                 TaskSpec(
                     identifier,
                     self.resource,
-                    spec["profile_key"],
+                    spec[TASK_FORM_KEY],
                     dependencies=dependencies,
                     inputs=inputs,
                     outputs=outputs,

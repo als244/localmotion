@@ -89,7 +89,7 @@ def test_plans_and_reports_wait_for_cleanup_without_training_state(
                 rejoined.get_training_client(future.run_id).result(5)
             with pytest.raises(ValueError, match="not a preparation job"):
                 rejoined.get_preparation(future.run_id).result(5)
-        assert ctx.phases == ["build", "profile", "communicate", "plan"]
+        assert ctx.phases == ["build", "measure", "communicate", "plan"]
         assert len(ctx.owners) == 1 and not ctx.jobs.failures()
 
 
@@ -121,7 +121,7 @@ def test_training_from_planned_artifact_skips_all_preparation(tmp_path, monkeypa
         assert training.plans.reference == plans.reference
         training.close().result(5)
         until(lambda: ctx.jobs.used == (0, 0))
-        assert ctx.phases == ["build", "profile", "communicate", "plan"]
+        assert ctx.phases == ["build", "measure", "communicate", "plan"]
         assert len(ctx.owners) == 2 and not ctx.jobs.failures()
 
 

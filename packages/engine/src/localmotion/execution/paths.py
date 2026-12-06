@@ -62,7 +62,11 @@ def plan_numerical_contracts(plan: Plan) -> tuple[str, ...]:
     }
     return program_numerical_contracts(
         plan.program,
-        {task.profile_id for task in plan.program.tasks if task.task_id in selected},
+        {
+            task.measurement_id
+            for task in plan.program.tasks
+            if task.task_id in selected
+        },
     )
 
 

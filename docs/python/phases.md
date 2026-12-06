@@ -6,14 +6,14 @@ models and catalog models use the same training APIs.
 
 | Phase | Inputs | Outputs |
 | --- | --- | --- |
-| **Build** · `build_training` | Workload, physical microbatch sizes and limits, parallelism layouts | `build.lm` with compiled Programs for each candidate and rank |
-| **Profile** · `ServiceClient.profile_training` | `build.lm` and target GPUs | `profile.lm` with finalized Programs, task timings, memory measurements and communication costs |
-| **Plan** · `plan_training` | `profile.lm`, global batch size, GPU and spill memory budgets per worker, and any search options | `plans.lm` with runnable schedules and, on request, `plans.html` |
+| **Build** · `build_training` | Workload, physical microbatch sizes and limits, parallelism layouts | `builds.lm` with compiled Programs for each candidate and rank |
+| **Measure** · `ServiceClient.measure_training` | `builds.lm` and target GPUs | `measurements.lm` with finalized Programs, task timings, memory measurements and communication costs |
+| **Plan** · `plan_training` | `measurements.lm`, global batch size, GPU and spill memory budgets per worker, and any search options | `plans.lm` with runnable schedules and, on request, `plans.html` |
 | **Execute** · `ServiceClient.create_training_client`, then `TrainingClient.step` | `plans.lm`, initial or restored model weights, and training batches | Loss and timing for each update, plus optional runtime traces |
 
-With default paths, `build_training` writes `build.lm`. `service.profile_training().result()`
-uploads local `build.lm`, downloads `profile.lm` and returns its path.
-`plan_training(global_batch=batch, report="plans.html", workers=8)` reads `profile.lm`, compares
+With default paths, `build_training` writes `builds.lm`. `service.measure_training().result()`
+uploads local `builds.lm`, downloads `measurements.lm` and returns its path.
+`plan_training(global_batch=batch, report="plans.html", workers=8)` reads `measurements.lm`, compares
 candidates on CPU and writes `plans.lm` plus a report. Reuse both GPU phases when changing the global batch size or memory budgets.
 
 Follow [Qwen3-30B-A3B pretraining](../examples/qwen-pretraining.md) for a
@@ -27,10 +27,12 @@ see [Writing extensions](advanced/writing-extensions.md).
 
 ## Saved artifacts
 
-`build.lm` and `profile.lm` each contain all ranks and candidates. Both archives
+`builds.lm` and `measurements.lm` each contain all ranks and candidates. Both archives
 store identical parts once and verify reconstructed files by SHA-256.
 `plans.lm` stores selected plans, shared metadata and one copy of each distinct
-executable. You can move artifacts between machines as phases finish.
+executable. You can move artifacts between machines as phases finish. Earlier
+releases wrote `build.lm` and `profile.lm`. Pass their paths explicitly to
+`service.measure_training` or `plan_training` to reuse those artifacts.
 [Deployment requirements](advanced/deployment.md#hardware-for-each-phase)
 
 ## Working with individual Programs
@@ -38,15 +40,15 @@ executable. You can move artifacts between machines as phases finish.
 | Phase | Public API | Result | Needs GPU? |
 | --- | --- | --- | --- |
 | Build | `build_step` (or `build_forward` / `build_forward_backward`) | `Program`: captured calls and finalized task code | Yes |
-| Profile tasks | `measure_program` → `apply_profiles` | `Profiles` → `ProfiledProgram`: measured tasks and memory | Measurement does; applying profiles is CPU-only |
-| Measure communication | `measure_communication`, optionally `measure_overlap` | `CommunicationInfo` and overlap profiles | Yes, with the required participants |
+| Measure tasks | `measure_computation` → `apply_measurements` | `Measurements` → `MeasuredProgram`: measured tasks and memory | Measurement does; applying measurements is CPU-only |
+| Measure communication | `measure_communication`, optionally `measure_overlap` | `CommunicationInfo` and overlap measurements | Yes, with the required participants |
 | Plan | `plan_program` or `sweep_programs` | `Plan`: selected variants, schedule and memory layout | No |
 | Execute | `Executor` | `ExecutionResult` and optional checkpoints | Yes, in a fresh worker |
 
 For separate gradient accumulation and optimizer steps in one `Executor`,
 call `backward_program(step)` and `optimizer_program(step)` on a `build_step`
-`Program`. Both reuse its compiled tasks and profile keys. Apply existing
-measurements on CPU with `apply_profiles(derived, step_profiles)`.
+`Program`. Both reuse its compiled tasks and measurement keys. Apply existing
+measurements on CPU with `apply_measurements(derived, step_measurements)`.
 
 Each artifact can be saved and loaded independently. A Plan includes task code
 and planning evidence; model values come from initialization or a checkpoint.
@@ -64,8 +66,8 @@ program = localmotion.build_step(
     model, optimizer=optimizer, objective=objective,
     example_args=(inputs, targets), num_examples=4,
 )
-profiles = localmotion.measure_program(program)
-localmotion.apply_profiles(program, profiles).save("profiled.lm")
+measurements = localmotion.measure_computation(program)
+localmotion.apply_measurements(program, measurements).save("measured.lm")
 localmotion.measure_communication(program=program).save("communication.lm")
 ```
 
@@ -73,13 +75,13 @@ localmotion.measure_communication(program=program).save("communication.lm")
 If each input batch has 16 samples, the update has 64 samples per rank. The
 objective supplies the corresponding loss normalization. Build accepts CPU/meta
 model state but still uses a GPU to finalize code; there is no separate CPU-only
-prepare phase. Neither build nor compute profiling opens execution/spill pools.
+prepare phase. Neither build nor compute measurement opens execution/spill pools.
 
 Plan on CPU, reusing those artifacts:
 
 ```python
 plan = localmotion.plan_program(
-    localmotion.ProfiledProgram.load("profiled.lm"),
+    localmotion.MeasuredProgram.load("measured.lm"),
     memory_budgets=localmotion.MemoryBudgets(execution_bytes=24 << 30, spill_bytes=128 << 30),
     communication_info=localmotion.CommunicationInfo.load("communication.lm"),
 )

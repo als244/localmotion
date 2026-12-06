@@ -5,11 +5,12 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from localmotion.artifacts._values import digest, plain
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.pool_memory import PoolMemoryProfile
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.pool_memory import PoolMemoryMeasurement
 from localmotion.artifacts.program import Program
 from localmotion.communication.info import CommunicationInfo
+from localmotion.schema import TASK_FORM_KEY
 from localmotion.training.preparation.capture.templates import TemplateUse
 
 
@@ -37,7 +38,7 @@ def _ownership(value: Mapping[str, Any]) -> dict[str, Any]:
 def computation_identity(program: Program) -> str:
     """Compare source computation and hardware, independently of tuning winners.
 
-    All ranks execute the representative's complete binary/profile/Plan, never a
+    All ranks execute the representative's complete binary/measurement/Plan, never a
     schedule paired with a different local implementation. The pre-finalization
     task digest binds the graph, ABI, compiler and providers. Other physical IR,
     runtime bindings, model declarations and hardware must also match. Distinct
@@ -52,7 +53,7 @@ def computation_identity(program: Program) -> str:
         bindings["training_operation"] = _ownership(bindings["training_operation"])
     finalized = program.bindings.get("finalized_tasks", {})
     for row in value["task_definitions"]:
-        key = row["profile_key"]
+        key = row[TASK_FORM_KEY]
         if key in finalized:
             identity = finalized[key]
             if digest(identity) != row["compatibility_digest"] or identity[
@@ -81,8 +82,8 @@ def computation_identity(program: Program) -> str:
 
 
 def representative_sources(
-    sources: Mapping[str, ProfiledProgram],
-    pool_memory: Mapping[int, PoolMemoryProfile | None] | None = None,
+    sources: Mapping[str, MeasuredProgram],
+    pool_memory: Mapping[int, PoolMemoryMeasurement | None] | None = None,
     communication: Mapping[str, CommunicationInfo] | None = None,
 ) -> dict[str, str]:
     """Map equivalent captures to one deterministic, measured implementation.
@@ -112,13 +113,13 @@ def representative_sources(
         # Ordinary measurement noise is not; use the representative's evidence.
         estimated = any(
             task.metadata.get("duration_kind") == "estimated"
-            for task in source.task_profiles.values()
+            for task in source.task_measurements.values()
         )
         comm = None if communication is None else communication[key]
         identity = (
             computation_identity(source.program),
             None if pool is None else digest(pool.to_dict()),
-            digest(source.profiles.to_dict()) if estimated else None,
+            digest(source.measurements.to_dict()) if estimated else None,
             digest(comm.to_dict())
             if comm is not None and comm.metadata.get("timing_kind") == "estimated"
             else None,
@@ -134,7 +135,7 @@ def representative_use(
 
 
 @dataclass(frozen=True)
-class ProfileOutlier:
+class MeasurementOutlier:
     """An equivalent worker whose measured compute time exceeds its representative."""
 
     rank: int
@@ -146,22 +147,22 @@ class ProfileOutlier:
     ratio: float
 
 
-def _measured_compute_seconds(source: ProfiledProgram) -> dict[str, float]:
+def _measured_compute_seconds(source: MeasuredProgram) -> dict[str, float]:
     return {
-        key: float(profile.duration_seconds)
-        for key, profile in source.task_profiles.items()
-        if profile.duration_seconds is not None
-        and profile.duration_seconds > 0
-        and profile.metadata.get("duration_kind") != "estimated"
+        key: float(measurement.duration_seconds)
+        for key, measurement in source.task_measurements.items()
+        if measurement.duration_seconds is not None
+        and measurement.duration_seconds > 0
+        and measurement.metadata.get("duration_kind") != "estimated"
     }
 
 
-def profile_outliers(
-    sources: Mapping[str, ProfiledProgram],
+def measurement_outliers(
+    sources: Mapping[str, MeasuredProgram],
     representatives: Mapping[str, str],
     *,
     tolerance: float = 0.10,
-) -> tuple[ProfileOutlier, ...]:
+) -> tuple[MeasurementOutlier, ...]:
     """Compare equivalent members' compute durations against their representative.
 
     The representative's measurements stay authoritative for planning. Any
@@ -172,7 +173,7 @@ def profile_outliers(
     if tolerance <= 0:
         raise ValueError("outlier tolerance must be positive")
     totals_by_key: dict[str, dict[str, float]] = {}
-    outliers: list[ProfileOutlier] = []
+    outliers: list[MeasurementOutlier] = []
     for key, rep_key in sorted(representatives.items()):
         if key == rep_key or key not in sources or rep_key not in sources:
             continue
@@ -202,7 +203,7 @@ def profile_outliers(
                 ]
             )
             outliers.append(
-                ProfileOutlier(
+                MeasurementOutlier(
                     rank=member_rank,
                     template=key,
                     representative_rank=rep_rank,

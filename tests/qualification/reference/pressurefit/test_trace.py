@@ -120,9 +120,11 @@ def test_every_policy_replays_without_changing_its_answer(tmp_path, layers, capa
         assert candidate["resolution_recompute_fraction"] == "0"
         assert len(candidate["boundaries"]) == len(trace.initial)
         assert len(candidate["aliases"]) == len(trace.alias_sizes)
-        profiles = {p.profile_id: p.runtime_ns for p in result.program.profiles}
+        measurements = {
+            p.measurement_id: p.runtime_ns for p in result.program.measurements
+        }
         for task in candidate["tasks"]:
-            assert task["profiled_duration_ns"] == profiles[task["profile_id"]]
+            assert task["measured_duration_ns"] == measurements[task["measurement_id"]]
             if task["plan_start_ns"] is not None:
                 assert (
                     task["plan_duration_ns"]
@@ -400,7 +402,7 @@ def test_long_stream_keeps_more_cuts_than_aliases(tmp_path):
                 TaskSpec(
                     f"t{i}",
                     COMPUTE,
-                    "forward_profile",
+                    "forward_measurement",
                     inputs=(f"o{i % 3}",),
                     dependencies=((f"t{i - 1}" if i else "start"),),
                 )
@@ -473,14 +475,14 @@ def test_stage_timing_distinguishes_compute_from_elapsed_span():
     tasks = [
         {
             "task_id": "first",
-            "profiled_duration_ns": 10,
+            "measured_duration_ns": 10,
             "plan_duration_ns": 10,
             "plan_start_ns": 5,
             "plan_end_ns": 15,
         },
         {
             "task_id": "second",
-            "profiled_duration_ns": 20,
+            "measured_duration_ns": 20,
             "plan_duration_ns": 20,
             "plan_start_ns": 25,
             "plan_end_ns": 45,
@@ -492,5 +494,5 @@ def test_stage_timing_distinguishes_compute_from_elapsed_span():
     }
     (stage,) = stage_timings(tasks, metadata)
     assert stage["task_ids"] == ["first", "second"]
-    assert stage["profiled_duration_ns"] == stage["plan_duration_ns"] == 30
+    assert stage["measured_duration_ns"] == stage["plan_duration_ns"] == 30
     assert stage["plan_span_ns"] == 40

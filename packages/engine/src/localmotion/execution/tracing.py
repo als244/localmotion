@@ -31,15 +31,16 @@ class InvocationTrace:
                 plan.schedule.actions,
             ),
         )
-        profiles = {
-            profile.profile_id: profile for profile in plan._costed_program.profiles
+        measurements = {
+            measurement.measurement_id: measurement
+            for measurement in plan._costed_program.measurements
         }
         names = plan.program.bindings.get("task_names", {})
         self.description = TracedInvocation(
             tasks=tuple(
                 TracedTask(
                     bound.entry,
-                    profiles[bound.task.profile_id].runtime_ns / 1e9,
+                    measurements[bound.task.measurement_id].runtime_ns / 1e9,
                     ordinal,
                     names.get(bound.entry.task_id, bound.entry.task_id),
                 )

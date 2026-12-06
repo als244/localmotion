@@ -1,4 +1,4 @@
-"""Storage extents and offsets needed to bind outputs, without profiling."""
+"""Storage extents and offsets needed to bind outputs, without measurement."""
 
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ For phase inputs and outputs, see [LocalMotion Pipeline](../phases.md).
 | Phase | Guide |
 | --- | --- |
 | Build | [Parallelism and ownership](build/parallelism.md), [stage partitioning](../../examples/custom-partitioning.md), [axis chunking](build/chunking.md), [graph-pair policies](build/stage-policies.md), [trainable parameters and LoRA](build/trainable-parameters.md) |
-| Profile | [Compute, memory and communication measurements](../../reference/engine/profiling.rst) |
+| Measure | [Compute, memory and communication measurements](../../reference/engine/measurement.rst) |
 | Plan | [Budgets, communication scenarios, recomputation, task ordering and named plans](planning.md) |
 | Execute | [Data and input routing](../data.md), [saved plans](saved-plans.md), [runtime tracing](step-diagnostics.md) |
 
@@ -34,7 +34,7 @@ Precision, long sequences and the planner's choices.
 | Train long sequences with explicit computation chunks | [Long-context LoRA](long-context.md) |
 | Compare memory budgets and hypothetical transfer speeds on a laptop | [Offline sweeps](offline-sweeps.md) |
 | Separate checkpoint regions from execution chunks | [Partitioning example](../../examples/custom-partitioning.md), [build policies](../../reference/engine/frontend.rst) |
-| Replan saved profiles across budgets and search choices | [Reusable planning](../../examples/reusable-planning.md), [planning API](../../reference/engine/planning.rst) |
+| Replan saved measurements across budgets and search choices | [Reusable planning](../../examples/reusable-planning.md), [planning API](../../reference/engine/planning.rst) |
 | Measure an executable saved Plan | [Plan measurement](../../../tools/measure_plan/README.md) |
 
 ## Inspect artifacts and execution

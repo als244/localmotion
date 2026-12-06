@@ -26,10 +26,10 @@ from localmotion.training.preparation.offline.inputs import PlanningInputs  # no
 from localmotion_client.protocol.training import ResolvedTraining  # noqa: E402
 
 root = Path(sys.argv[1])
-inputs = PlanningInputs.load(root / "profile.lm")
+inputs = PlanningInputs.load(root / "measurements.lm")
 config = ResolvedTraining.from_dict(json.loads((root / "config.json").read_text()))
-profiles = {key: source.profiles for key, source in inputs.sources.items()}
-for costs in profiles.values():
+measurements = {key: source.measurements for key, source in inputs.sources.items()}
+for costs in measurements.values():
     for name, record in costs.tasks.items():
         if record.duration_seconds:
             costs.tasks[name] = replace(
@@ -59,7 +59,10 @@ candidates = [
     if all(inputs.requests[name].use.count == 1 for name in members)
 ]
 proposal = inputs.plan(
-    config=config, profiles=profiles, communication=communication, candidates=candidates
+    config=config,
+    measurements=measurements,
+    communication=communication,
+    candidates=candidates,
 )
 reference = proposal.write(root / "local-plans.lm")
 (root / "proposal.json").write_text(
@@ -68,7 +71,7 @@ reference = proposal.write(root / "local-plans.lm")
             "reference": reference.to_dict(),
             "candidates": len(proposal.candidates),
             "plans": len(proposal.plans),
-            "profiles": len(proposal.profiles),
+            "measurements": len(proposal.measurements),
             "framework_free": True,
         }
     )

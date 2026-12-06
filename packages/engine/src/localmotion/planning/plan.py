@@ -8,9 +8,9 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from localmotion.artifacts.budgets import MemoryBudgets
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.pool_memory import PoolMemoryProfile
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.pool_memory import PoolMemoryMeasurement
 from localmotion.communication import CommunicationInfo
 from localmotion.communication.memory import communication_overhead
 from localmotion.errors import PlanInfeasibleError
@@ -28,17 +28,17 @@ if TYPE_CHECKING:
 
 
 def plan_program(
-    program: ProfiledProgram,
+    program: MeasuredProgram,
     *,
     memory_budgets: MemoryBudgets,
     communication_info: CommunicationInfo,
-    pool_memory: PoolMemoryProfile | None = None,
+    pool_memory: PoolMemoryMeasurement | None = None,
     search_options: SearchOptions | None = None,
     ordering: StepDataOrdering | None = None,
     optimizer_ordering: OptimizerOrdering | None = None,
     reserved_spill_bytes: int = 0,
 ) -> Plan:
-    """Choose a Plan for a profiled Program within memory budgets.
+    """Choose a Plan for a measured Program within memory budgets.
 
     The search chooses each stage's save or recompute form, where each object
     resides and when it moves, and then places every allocation in a fixed
@@ -47,14 +47,14 @@ def plan_program(
 
     Parameters
     ----------
-    program : ProfiledProgram
-        The Program and its profiles, from `apply_profiles`.
+    program : MeasuredProgram
+        The Program and its measurements, from `apply_measurements`.
     memory_budgets : MemoryBudgets
         The worker's budgets. The device budget covers the fixed overhead as
         well as the execution pool.
     communication_info : CommunicationInfo
         Transfer and collective costs.
-    pool_memory : PoolMemoryProfile, optional
+    pool_memory : PoolMemoryMeasurement, optional
         Measured spill pool memory for each of the Program's logical ranks,
         at the spill budget's capacity. It caps the device budget at the
         memory observed available, and adds the pool's process memory to the
@@ -90,7 +90,7 @@ def plan_program(
         If the bounded search stops without a Plan or a proof that none
         exists.
     TypeError
-        If ``program`` is not a `ProfiledProgram`, or ``search_options`` or
+        If ``program`` is not a `MeasuredProgram`, or ``search_options`` or
         ``ordering`` has another type.
     ValueError
         If ``ordering`` is given for a Program without training examples,
@@ -111,11 +111,11 @@ def plan_program(
 
 
 def _plan_program(
-    program: ProfiledProgram,
+    program: MeasuredProgram,
     *,
     memory_budgets: MemoryBudgets,
     communication_info: CommunicationInfo,
-    pool_memory: PoolMemoryProfile | None = None,
+    pool_memory: PoolMemoryMeasurement | None = None,
     search_options: SearchOptions | None = None,
     ordering: StepDataOrdering | None = None,
     optimizer_ordering: OptimizerOrdering | None = None,
@@ -125,9 +125,9 @@ def _plan_program(
     """Admit the winner and, on request, the other resolved graph-pair choices."""
     from localmotion.planning.memory_search.algorithm import SearchOptions
 
-    if not isinstance(program, ProfiledProgram):
+    if not isinstance(program, MeasuredProgram):
         raise TypeError(
-            "plan_program requires a ProfiledProgram; call apply_profiles first"
+            "plan_program requires a MeasuredProgram; call apply_measurements first"
         )
     if search_options is not None and not isinstance(search_options, SearchOptions):
         raise TypeError("search_options must be SearchOptions")
@@ -172,12 +172,12 @@ def _plan_program(
 
 
 def _plan_bound(
-    program: ProfiledProgram,
+    program: MeasuredProgram,
     *,
     memory_budgets: MemoryBudgets,
     communication_info: CommunicationInfo,
     options: SearchOptions,
-    pool_memory: PoolMemoryProfile | None = None,
+    pool_memory: PoolMemoryMeasurement | None = None,
     reserved_spill_bytes: int = 0,
     alternatives: dict[str, Plan] | None = None,
 ) -> Plan:

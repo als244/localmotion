@@ -45,9 +45,9 @@ class PlanningFacts:
     def last_boundary(self) -> int:
         return len(self.tasks) - 1
 
-    def profile_workspace(self, task: TaskSpec) -> int:
-        profiles = {item.profile_id: item for item in self.program.profiles}
-        return profiles[task.profile_id].workspace_bytes
+    def measurement_workspace(self, task: TaskSpec) -> int:
+        measurements = {item.measurement_id: item for item in self.program.measurements}
+        return measurements[task.measurement_id].workspace_bytes
 
 
 def _residency_map(
@@ -98,7 +98,9 @@ def build_facts(
     object_alias = {
         item.object_id: alias_index[item.alias_group_id] for item in program.objects
     }
-    profile_by_id = {profile.profile_id: profile for profile in program.profiles}
+    measurement_by_id = {
+        measurement.measurement_id: measurement for measurement in program.measurements
+    }
     anchor_sets: list[set[int]] = [set() for _ in aliases]
     accesses: list[set[tuple[int, int]]] = [set() for _ in aliases]
     productions: list[set[int]] = [set() for _ in aliases]
@@ -160,7 +162,7 @@ def build_facts(
             lane_finish.get(task.resource, 0),
             max((finish_by_task[dep] for dep in task.dependencies), default=0),
         )
-        end = start + profile_by_id[task.profile_id].runtime_ns
+        end = start + measurement_by_id[task.measurement_id].runtime_ns
         ideal_start.append(start)
         finish.append(end)
         lane_finish[task.resource] = finish_by_task[task.task_id] = end
@@ -195,7 +197,7 @@ def build_facts(
         for device_id, device in configured.items()
     }
     for task_index_, task in enumerate(tasks):
-        workspace = profile_by_id[task.profile_id].workspace_bytes
+        workspace = measurement_by_id[task.measurement_id].workspace_bytes
         device_id = task.resource.device_id
         capacity = object_capacity[device_id]
         if workspace > capacity:

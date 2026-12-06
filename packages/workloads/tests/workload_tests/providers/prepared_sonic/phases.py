@@ -1,4 +1,4 @@
-"""Fresh-process public build/profile/plan/execute with unchanged oracle bounds."""
+"""Fresh-process public build/measure/plan/execute with unchanged oracle bounds."""
 
 import copy
 import hashlib
@@ -170,16 +170,23 @@ def build(directory, case):
     )
 
 
-def profile(directory, case):
+def measure(directory, case):
 
-    from localmotion import CommunicationInfo, Program, apply_profiles, measure_program
+    from localmotion import (
+        CommunicationInfo,
+        Program,
+        apply_measurements,
+        measure_computation,
+    )
     from workload_tests.providers.prepared_sonic.guards import forbid_provider_tuning
 
     program = Program.load(directory / "program.lm")
     forbid_provider_tuning(program.setup["capability"])
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(directory / "profiles.lm")
-    apply_profiles(program, profiles).save(directory / "profiled.lm")
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.003
+    )
+    measurements.save(directory / "measurements.lm")
+    apply_measurements(program, measurements).save(directory / "measured.lm")
     CommunicationInfo(fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10).save(
         directory / "communication.lm"
     )

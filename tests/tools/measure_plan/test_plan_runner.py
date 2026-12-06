@@ -307,9 +307,9 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(
     from localmotion import (
         CommunicationInfo,
         MemoryBudgets,
-        apply_profiles,
+        apply_measurements,
         build_step,
-        measure_program,
+        measure_computation,
         plan_program,
     )
 
@@ -358,16 +358,16 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(
         example_kwargs=examples[0][0][1],
         num_examples=microbatches,
     )
-    profiled = apply_profiles(
+    measured = apply_measurements(
         program,
-        measure_program(
+        measure_computation(
             program,
             warmup_seconds=0.001,
             measure_seconds=0.002,
         ),
     )
     plan = plan_program(
-        profiled,
+        measured,
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(
             fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10
@@ -396,7 +396,7 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(
         ],
     )
     if profiler is not None:
-        command = profiler.rank_command(command, output_dir=output / "profiling")
+        command = profiler.rank_command(command, output_dir=output / "measurement")
     child = subprocess.run(command, capture_output=True, text=True, timeout=300)
     assert child.returncode == 0, child.stdout + child.stderr
     result = json.loads((output / "result.json").read_text())
@@ -443,9 +443,9 @@ def test_real_saved_plan_benchmark_matches_eager_without_preparation(
     if profiler is not None:
         from localmotion.orchestration.capture.worker import reports
 
-        captures = reports(output / "profiling", ranks=1)
+        captures = reports(output / "measurement", ranks=1)
         assert len(captures) == 1
-        capture = output / "profiling" / captures[0]["report_path"]
+        capture = output / "measurement" / captures[0]["report_path"]
         database = capture.with_suffix(".sqlite")
         exported = subprocess.run(
             [

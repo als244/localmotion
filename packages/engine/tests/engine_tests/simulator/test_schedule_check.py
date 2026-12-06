@@ -25,7 +25,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.ir.program import MutationSpec, SharedResidencyPolicy
@@ -94,7 +94,7 @@ def _program(rng: random.Random) -> LocalMotionProgram:
             TaskSpec(
                 task_id,
                 ResourceSpec("device_0", ResourceKind.COMPUTE),
-                "profile",
+                "measure",
                 dependencies=tuple(sorted(dependencies)),
                 inputs=inputs,
                 outputs=(output,) if output else (),
@@ -107,7 +107,7 @@ def _program(rng: random.Random) -> LocalMotionProgram:
         devices=(DeviceSpec("device_0"),),
         alias_groups=tuple(groups),
         objects=tuple(objects),
-        profiles=(TaskProfile("profile", 10, 0, "contract"),),
+        measurements=(TaskCost("measure", 10, 0, "contract"),),
         tasks=tuple(tasks),
     )
 

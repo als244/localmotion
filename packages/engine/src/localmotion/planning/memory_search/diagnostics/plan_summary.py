@@ -72,7 +72,7 @@ class PlanSummary:
         that unplaced plan's. When the plan to beat won, ``incumbent`` with its
         outcome instead.
     task_contention_seconds : float
-        Time inside task intervals above their profiled runtimes, in
+        Time inside task intervals above their measured runtimes, in
         seconds: interference and waits for shared resources.
     device_peak_bytes : int
         Peak device use in the simulation, in bytes, without the runtime's
@@ -117,7 +117,7 @@ class PlanSummary:
     selected_candidate: Mapping[str, object] = field(
         default_factory=lambda: MappingProxyType({})
     )
-    #: Extra time inside task intervals above their isolated profiles:
+    #: Extra time inside task intervals above their isolated measurements:
     #: compute/transfer interference and waiting for shared resources.
     task_contention_seconds: float = 0.0
     #: Logical live device bytes in simulation, excluding runtime fixed costs.

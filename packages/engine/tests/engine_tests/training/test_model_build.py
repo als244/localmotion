@@ -12,6 +12,7 @@ from engine_tests.training.test_setup_resolution import arguments, installed
 from localmotion.operator_preparation import OperatorPreparation
 from localmotion.parallelism import GroupRef
 from localmotion.resources import Resource
+from localmotion.schema import MEASUREMENT_SCENARIO
 from localmotion.training.components import ComponentLayout, ModelBuild
 from localmotion.training.preparation.capture.templates import (
     capture_inventory,
@@ -130,7 +131,7 @@ def test_template_validates_declared_providers_before_and_after_finalization():
     bindings = {
         "kind": template.kind,
         "preparation_template": signature,
-        "profiling_scenario": signature["scenario"],
+        MEASUREMENT_SCENARIO: signature["scenario"],
     }
     finalized = replace(
         program(), bindings=bindings, resources=template.model_build.resources

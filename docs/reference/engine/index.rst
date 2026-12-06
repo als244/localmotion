@@ -1,7 +1,7 @@
 Engine API
 ==========
 
-``localmotion`` compiles, profiles, plans, and executes PyTorch workloads
+``localmotion`` compiles, measurements, plans, and executes PyTorch workloads
 within bounded device and spill memory budgets, and runs the training service
 that clients connect to.
 
@@ -21,10 +21,10 @@ artifacts that carry all ranks between allocations.
      - `build_step`, `build_forward_backward`, `build_forward`
      - `Program`
      - Representative GPU
-   * - :doc:`profiling`
-     - `measure_program`, `apply_profiles`, `measure_communication`, `measure_overlap`, `measure_pool_memory`
-     - `Profiles`, `ProfiledProgram`, `CommunicationInfo`, `PoolMemoryProfile`
-     - GPU (applying profiles is CPU-only)
+   * - :doc:`measurement`
+     - `measure_computation`, `apply_measurements`, `measure_communication`, `measure_overlap`, `measure_pool_memory`
+     - `Measurements`, `MeasuredProgram`, `CommunicationInfo`, `PoolMemoryMeasurement`
+     - GPU (applying measurements is CPU-only)
    * - :doc:`planning`
      - `~localmotion.plan_program`, `sweep_programs`
      - `Plan`, `SweepResult`

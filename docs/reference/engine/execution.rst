@@ -4,7 +4,7 @@ Execution and checkpoints
 Run a verified `Plan` in a fresh worker process and save or load checkpoints.
 An `Executor` installs the bounded device allocator for the life of the
 process; after `Executor.close` or a failure, start a new process. The spill
-pool must match the one measured during profiling.
+pool must match the one measured during measurement.
 
 Executor and results
 --------------------

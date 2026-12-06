@@ -34,10 +34,10 @@ def completed_artifact(
     if case.program_digest != raw.get("program_digest"):
         raise ValueError(f"saved program digest changed for {request.case_id}")
     if program.digest != raw.get("program_digest"):
-        raise ValueError(f"ProfiledProgram content changed for {request.case_id}")
+        raise ValueError(f"MeasuredProgram content changed for {request.case_id}")
     if case.artifact_digest != raw.get("artifact_digest"):
         raise ValueError(
-            f"ProfiledProgram artifact digest changed for {request.case_id}"
+            f"MeasuredProgram artifact digest changed for {request.case_id}"
         )
     normalized = portable_artifact(
         paths,

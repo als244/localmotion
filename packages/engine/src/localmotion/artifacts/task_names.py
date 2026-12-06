@@ -2,7 +2,7 @@
 
 A compiled task is shared by every stage that needs it, so the task alone
 cannot say where it is. The parts of the model a task covers are the
-registered parameters and buffers its own objects reach, and a profile's are
+registered parameters and buffers its own objects reach, and a measurement's are
 those of every task or saved form that uses it. Progress lines, task errors,
 report rows and the report's task view all place a task through this module.
 """
@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+
+from localmotion.schema import TASK_FORM_KEY
 
 if TYPE_CHECKING:
     from .program import Program
@@ -23,13 +25,13 @@ DASH, DOTS, SEPARATOR = chr(0x2013), chr(0x2026), f" {chr(0xB7)} "
 
 
 @dataclass(frozen=True)
-class ProfileName:
-    """What a profile's tasks do, which alternative they belong to, and where.
+class TaskFormName:
+    """What a measurement's tasks do, which alternative they belong to, and where.
 
     ``task`` is a stage task's phase, with ``(accumulating)`` on a backward
     that adds into gradients already there, or another task's operation.
     ``variant`` is a stage task's alternative and empty otherwise. ``parts``
-    is every part of the model the profile's tasks and saved forms cover.
+    is every part of the model the measurement's tasks and saved forms cover.
     """
 
     task: str
@@ -122,18 +124,18 @@ def task_parts(program: Program) -> dict[str, tuple[Part, ...]]:
     return result
 
 
-def profile_names(program: Program) -> dict[str, ProfileName]:
-    """A name for each profile key of a program.
+def task_form_names(program: Program) -> dict[str, TaskFormName]:
+    """A name for each measurement key of a program.
 
     A stage's task is named by its phase and its alternative, and placed where
     all of its stage's tasks are, so a backward that reads no parameter itself
     is still placed. Any other task is named by its operation -- its
     definition's name, or its phase when the definition has none -- and placed
-    by what its own tasks cover. A saved form names profiles that no task of this
+    by what its own tasks cover. A saved form names measurements that no task of this
     program runs, such as the accumulating backward of a program with one
-    example, so a profile has one name on every program built from its forms.
+    example, so a measurement has one name on every program built from its forms.
 
-    A name is not an identity: two profiles can share one, and the profile key
+    A name is not an identity: two measurements can share one, and the measurement key
     tells them apart.
     """
     stored = _stored(program)
@@ -142,9 +144,9 @@ def profile_names(program: Program) -> dict[str, ProfileName]:
     names: dict[str, tuple[str, str]] = {}
     places: dict[str, dict[Part, None]] = {}
 
-    def use(profile: str, task: str, variant: str, where: Iterable[Part]) -> None:
-        names.setdefault(profile, (task, variant))
-        places.setdefault(profile, {}).update(dict.fromkeys(where))
+    def use(measurement: str, task: str, variant: str, where: Iterable[Part]) -> None:
+        names.setdefault(measurement, (task, variant))
+        places.setdefault(measurement, {}).update(dict.fromkeys(where))
 
     for inventory in program.bindings.get("training_templates", ()):
         for forms in inventory:
@@ -156,10 +158,10 @@ def profile_names(program: Program) -> dict[str, ProfileName]:
             for form in forms:
                 variant = form["variant"] if "backward" in form else ""
                 adds = " (accumulating)" if form["accumulates"] else ""
-                use(form["forward"]["profile_key"], "forward", variant, stage)
+                use(form["forward"][TASK_FORM_KEY], "forward", variant, stage)
                 if "backward" in form:
                     use(
-                        form["backward"]["profile_key"],
+                        form["backward"][TASK_FORM_KEY],
                         f"backward{adds}",
                         variant,
                         stage,
@@ -176,34 +178,38 @@ def profile_names(program: Program) -> dict[str, ProfileName]:
             stage.update(dict.fromkeys(covers[task.task_id]))
         for option_id, task in active:
             grouped.add(task.task_id)
-            use(task.profile_id, task.phase, option_id, stage)
+            use(task.measurement_id, task.phase, option_id, stage)
     operations = {
-        item.profile_key: item.name for item in program.task_definitions if item.name
+        item.measurement_key: item.name
+        for item in program.task_definitions
+        if item.name
     }
     for task in program.tasks:
         if task.task_id not in grouped:
-            operation = operations.get(task.profile_id) or task.phase
-            use(task.profile_id, operation, "", covers[task.task_id])
+            operation = operations.get(task.measurement_id) or task.phase
+            use(task.measurement_id, operation, "", covers[task.task_id])
     for item in program.task_definitions:
-        use(item.profile_key, operations.get(item.profile_key) or "task", "", ())
+        use(
+            item.measurement_key, operations.get(item.measurement_key) or "task", "", ()
+        )
     return {
-        profile: ProfileName(task, variant, tuple(places[profile]))
-        for profile, (task, variant) in names.items()
+        measurement: TaskFormName(task, variant, tuple(places[measurement]))
+        for measurement, (task, variant) in names.items()
     }
 
 
-def profile_labels(program: Program) -> dict[str, str]:
-    """A line-sized name for each profile key of a program: its `ProfileName`
+def measurement_labels(program: Program) -> dict[str, str]:
+    """A line-sized name for each measurement key of a program: its `TaskFormName`
     in one line."""
-    return {key: name.label for key, name in profile_names(program).items()}
+    return {key: name.label for key, name in task_form_names(program).items()}
 
 
 __all__ = [
     "Part",
-    "ProfileName",
+    "TaskFormName",
     "describe",
+    "measurement_labels",
     "part",
-    "profile_labels",
-    "profile_names",
+    "task_form_names",
     "task_parts",
 ]

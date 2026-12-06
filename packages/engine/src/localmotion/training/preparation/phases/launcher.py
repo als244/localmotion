@@ -83,7 +83,7 @@ def run_phases(
             ranks
             if phase in {"communicate", "execute"}
             else preparation_ranks
-            if phase in {"build", "profile"}
+            if phase in {"build", "measure"}
             else 1
         )
         command = worker_command(f"{package}.{phase}", [root], ranks=workers)

@@ -29,6 +29,7 @@ from localmotion.planning.memory_search.algorithms.pressurefit.options import (
 from localmotion.planning.memory_search.algorithms.pressurefit.tracing import (
     record_plan_trace,
 )
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
 from tools.pressurefit_trace.collect.budgets import execution_budget
 from tools.pressurefit_trace.data import (
     Trajectory,
@@ -47,14 +48,14 @@ from tools.pressurefit_trace.pressure import PressureComposition
 def test_recompute_prefix_uses_matching_alternative(saved_ns, recompute_ns, prefix_ns):
     program = {
         "tasks": [
-            {"task_id": "f", "phase": "forward", "profile_id": "f"},
-            {"task_id": "saved", "phase": "backward", "profile_id": "save"},
-            {"task_id": "chosen", "phase": "backward", "profile_id": "recompute"},
+            {"task_id": "f", "phase": "forward", TASK_COST_ID: "f"},
+            {"task_id": "saved", "phase": "backward", TASK_COST_ID: "save"},
+            {"task_id": "chosen", "phase": "backward", TASK_COST_ID: "recompute"},
         ],
-        "profiles": [
-            {"profile_id": "f", "runtime_ns": 40},
-            {"profile_id": "save", "runtime_ns": saved_ns},
-            {"profile_id": "recompute", "runtime_ns": recompute_ns},
+        TASK_COSTS: [
+            {TASK_COST_ID: "f", "runtime_ns": 40},
+            {TASK_COST_ID: "save", "runtime_ns": saved_ns},
+            {TASK_COST_ID: "recompute", "runtime_ns": recompute_ns},
         ],
         "task_alternative_groups": [
             {
@@ -67,11 +68,11 @@ def test_recompute_prefix_uses_matching_alternative(saved_ns, recompute_ns, pref
         ],
     }
     tasks = [
-        {"task_id": "f", "phase": "forward", "profiled_duration_ns": 40},
+        {"task_id": "f", "phase": "forward", "measured_duration_ns": 40},
         {
             "task_id": "chosen",
             "phase": "backward",
-            "profiled_duration_ns": recompute_ns,
+            "measured_duration_ns": recompute_ns,
         },
     ]
     annotate_recompute(tasks, program)
@@ -127,9 +128,9 @@ def record_data(
     if workspace:
         program = replace(
             program,
-            profiles=tuple(
+            measurements=tuple(
                 replace(p, workspace_bytes=16 * i)
-                for i, p in enumerate(program.profiles)
+                for i, p in enumerate(program.measurements)
             ),
         )
     result = algorithm(
@@ -332,7 +333,7 @@ def test_flat_budget_and_workspace_preserve_every_boundary_excess(
 
 
 @pytest.mark.parametrize("axis", ["compute", "task"])
-def test_next_use_reports_task_boundary_and_profiled_time_on_both_axes(data, axis):
+def test_next_use_reports_task_boundary_and_measured_time_on_both_axes(data, axis):
     data.select_axis(axis)
     row = data.trace.reductions[0].cuts[0]
     assert data.aliases[int(row[4])]["alias_id"] == "W_0"

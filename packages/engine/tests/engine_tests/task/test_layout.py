@@ -12,15 +12,15 @@ from localmotion.task.allocations.events import (
 )
 from localmotion.task.layout import reconcile_compiled_task_layout
 from localmotion.task.manifest import ExecutableRootAllocation
-from localmotion.task.profiles import TaskMeasurement, TaskOutputInputBinding
+from localmotion.task.measurements import TaskObservation, TaskOutputInputBinding
 
 
 def _measurement(
     *events: TaskAllocationEvent,
     workspace: int = 0,
     output_input_bindings: tuple[TaskOutputInputBinding, ...] = (),
-) -> TaskMeasurement:
-    return TaskMeasurement(
+) -> TaskObservation:
+    return TaskObservation(
         runtime_ns=100,
         workspace_requested_bytes=workspace,
         workspace_charged_bytes=workspace,
@@ -98,7 +98,7 @@ def test_transient_outputs_charge_their_actual_live_set_peak() -> None:
     assert layout.additional_workspace_for_outputs((0, 1)) == 1024
 
 
-def test_allocator_profile_cannot_redefine_compiler_output_extent() -> None:
+def test_allocator_measurement_cannot_redefine_compiler_output_extent() -> None:
     def function(value: torch.Tensor) -> torch.Tensor:
         return torch.sin(value)
 

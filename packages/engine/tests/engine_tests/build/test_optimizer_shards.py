@@ -11,14 +11,14 @@ from localmotion.build.optimizer import capture_update
 from localmotion.build.optimizer_parameters import local_optimizer_parameters
 from localmotion.build.parallelism import model_parallelism
 from localmotion.build.training_capture import capture_training_model
-from localmotion.profiling.task import measure_task
+from localmotion.measurement.task import measure_task
 from localmotion.pytorch.executable import restore_executable
 from localmotion.pytorch.optimizer.sandbox import (
     copy_optimizer_to_meta,
     optimizer_parameters,
 )
 from localmotion.pytorch.representations import is_wrapper
-from localmotion.task.profiling import ProfilingOptions
+from localmotion.task.measurement_options import MeasurementOptions
 
 
 def owned_parameters(model, optimizer, *, master_dtype):
@@ -207,7 +207,9 @@ def test_one_compiled_local_update_matches_full_adam_over_four_owned_shards(
         tuple(states[0][binding.name].clone() for binding in update.captured.bindings),
         compiled.manifest.to_dict(),
         device=torch.device("cuda", 0),
-        options=ProfilingOptions(conditioning_seconds=0.005, measurement_seconds=0.01),
+        options=MeasurementOptions(
+            conditioning_seconds=0.005, measurement_seconds=0.01
+        ),
     )
     assert measured.duration_seconds > 0
     assert measured.metadata["memory_kind"] == "measured"

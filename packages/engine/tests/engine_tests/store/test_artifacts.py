@@ -18,7 +18,7 @@ def test_planning_cache_has_stable_human_readable_layout(tmp_path: Path) -> None
     assert cache.build == root / "build"
     assert cache.planning == root / "planning"
     assert cache.graph_pairs == root / "build" / "graph_pairs"
-    assert cache.task_profiles == root / "profiling" / "tasks"
+    assert cache.task_measurements == root / "measurement" / "tasks"
 
     assert cache.programs_archive == root / "planning" / "programs"
     assert cache.plan_requests == root / "planning" / "requests"
@@ -29,7 +29,7 @@ def test_planning_cache_has_stable_human_readable_layout(tmp_path: Path) -> None
 
     digest = "a" * 64
     cache.record(
-        category="profiling",
+        category="measurement",
         kind="task_measurement",
         digest=digest,
         path=tmp_path / "measurement.json",
@@ -37,7 +37,7 @@ def test_planning_cache_has_stable_human_readable_layout(tmp_path: Path) -> None
         schema="test/v1",
     )
     cache.record(
-        category="profiling",
+        category="measurement",
         kind="task_measurement",
         digest=digest,
         path=tmp_path / "measurement.json",

@@ -80,7 +80,7 @@ def gradient_spill_evidence(plan):
     return paths
 
 
-def constrain_gradient_memory(profiled, communication, baseline, directory):
+def constrain_gradient_memory(measured, communication, baseline, directory):
     """Use measured physical admission, retaining every refusal and exact winner."""
     baseline.save(directory / "unconstrained-plan.lm")
     capacity_kib = (
@@ -96,7 +96,7 @@ def constrain_gradient_memory(profiled, communication, baseline, directory):
     for kib in capacities:
         try:
             selected = plan_program(
-                profiled,
+                measured,
                 memory_budgets=MemoryBudgets(
                     baseline.fixed_device_bytes + kib * 1024, 64 << 20
                 ),

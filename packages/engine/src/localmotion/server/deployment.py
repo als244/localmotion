@@ -110,7 +110,7 @@ class ServerLimits:
             transfer_bytes=64 << 20,
             publication_bytes=64 << 20,
             log_bytes=64 << 20,
-            # Workers whose programs differ keep one profiling-cache entry per
+            # Workers whose programs differ keep one measurement-cache entry per
             # worker and task, so the count grows with both.
             max_preparation_files=1 << 16,
         )

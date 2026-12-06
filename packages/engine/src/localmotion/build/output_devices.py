@@ -13,6 +13,7 @@ from localmotion.artifacts._values import plain
 from localmotion.artifacts.program import Program
 from localmotion.artifacts.tasks import stage_jobs
 from localmotion.errors import CompilationError
+from localmotion.schema import TASK_FORM_KEY
 
 
 def resolve_output_devices(
@@ -81,7 +82,7 @@ def _calls(
     tasks = {task.task_id: task for task in program.tasks}
     for entry in program.bindings["entrypoints"]:
         yield (
-            tasks[entry["task_id"]].profile_id,
+            tasks[entry["task_id"]].measurement_id,
             entry["input_slots"],
             (
                 *entry["output_slots"],
@@ -90,13 +91,13 @@ def _calls(
         )
     for job in stage_jobs(program, None):
         # Gradient padding/copy calls already have complete slots in entrypoints.
-        # Their compact templates contain only a profile key and output object;
+        # Their compact templates contain only a measurement key and output object;
         # unlike alternative training forms, they add no unselected call here.
         for phase in ("forward", "backward", "optimizer"):
             if phase in job:
                 component = job[phase]
                 yield (
-                    component["profile_key"],
+                    component[TASK_FORM_KEY],
                     component["inputs"],
                     (
                         *component.get("outputs", ()),

@@ -66,7 +66,11 @@ autodoc_preserve_defaults = True
 # Every `name` reference must resolve; the build needs no network.
 nitpicky = True
 autodoc_class_signature = "mixed"
-autodoc_default_options = {"members": True}
+_RECORD_HELPERS = ("as_dict", "from_dict", "from_value", "to_dict")
+autodoc_default_options = {
+    "members": True,
+    "exclude-members": ",".join(_RECORD_HELPERS),
+}
 add_module_names = False
 # `name` in a docstring links to that documented object.
 default_role = "py:obj"
@@ -144,10 +148,10 @@ RETURNED_ONLY = {
         "CapacityViolation",
         "SimulationResult",
         "Program",
-        "ProfiledProgram",
+        "MeasuredProgram",
         "Plan",
         "SavedPlan",
-        "PoolMemoryProfile",
+        "PoolMemoryMeasurement",
         "SweepResult",
         "SweepCase",
         "TensorChunk",
@@ -471,6 +475,8 @@ def _resolve_short_name(app, env, node, contnode):
     if node.get("refdomain") != "py":
         return None
     parts = node["reftarget"].lstrip("~.").split(".")
+    if parts[-1] in _RECORD_HELPERS:
+        return contnode
     objects = env.get_domain("py").objects
     package = (node.get("py:module") or "").split(".", 1)[0] or None
     found = None

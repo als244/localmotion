@@ -18,7 +18,7 @@ holds. Add `--details` to include them. Explicit `--actions`, `--tasks` or
 
 The tools accept any single-device `AnnotatedProgramPlan` JSON. They do not
 contain workload names, model-specific rules, or experiment paths. Everything
-runs on the CPU; no profiling or training run is needed. NumPy and Matplotlib
+runs on the CPU; no measurement or training run is needed. NumPy and Matplotlib
 are project dependencies. MP4 rendering additionally requires `ffmpeg`.
 
 Run from a development checkout with the `localmotion` environment active:
@@ -44,7 +44,7 @@ Semantic annotations are optional, but recommended for real programs. Supply
 the capture's `program_XXXX.semantics.json` or a trace's
 `semantic_labels.json`. Its program digest must match. Without annotations,
 task/object IDs remain usable; the renderer never guesses a layer or microbatch
-from an opaque ID. Recompute prefixes use the paired backward profiles from
+from an opaque ID. Recompute prefixes use the paired backward measurements from
 the program itself.
 
 Optional `--metadata` takes a JSON object with `ordering`, `geometry`,
@@ -221,7 +221,7 @@ Role colors match the cut-trajectory renderer, including violet optimizer
 state and pink **Task workspace**. Lime marks recomputation within backward.
 
 Compute hatching shows recorded ready-to-start waiting. Recompute prefixes
-use `max(0, recompute_backward - save_backward)` and are a profile-derived
+use `max(0, recompute_backward - save_backward)` and are a measurement-derived
 duration decomposition, not a separately timed kernel. All tasks and transfers
 use one simulated clock; these movies are explicitly labeled simulated.
 

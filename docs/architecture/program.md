@@ -29,8 +29,8 @@ A `LocalMotionProgram` contains immutable logical facts:
 - `ObjectSpec` values and alias groups;
 - `TaskSpec` values in execution order, each on a compute, communication or
   control queue;
-- `TaskProfile` timing and memory measurements, which tasks reference by
-  `profile_id`;
+- `TaskMeasurement` timing and memory measurements, which tasks reference by
+  `measurement_id`;
 - mutations and persistence;
 - task alternatives, as `TaskAlternativeGroup` values.
 

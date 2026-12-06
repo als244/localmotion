@@ -1,4 +1,4 @@
-"""Cold diagnostic worker: no model, build, profiling or compilation imports."""
+"""Cold diagnostic worker: no model, build, measurement or compilation imports."""
 
 import json
 import sys

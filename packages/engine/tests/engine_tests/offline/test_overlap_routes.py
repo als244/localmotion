@@ -1,10 +1,15 @@
-"""Route identity, traffic coordinates and profile overlays stay CPU-only."""
+"""Route identity, traffic coordinates and measurement overlays stay CPU-only."""
 
 import math
 from dataclasses import replace
 from itertools import pairwise
 
-from localmotion import CommunicationInfo, Profiles, TaskProfile, apply_profiles
+from localmotion import (
+    CommunicationInfo,
+    Measurements,
+    TaskMeasurement,
+    apply_measurements,
+)
 from localmotion.communication.overlap import (
     MAX_ROUTE_SIZES,
     overlap_routes,
@@ -14,7 +19,7 @@ from localmotion.communication.overlap import (
 from localmotion.communication.requests import CollectiveRequest
 from localmotion.ir import TaskOverlapCost
 
-from ._example import profiles, program
+from ._example import measurements, program
 
 
 def test_route_identity_tracks_configuration_but_not_message_size():
@@ -43,34 +48,34 @@ def test_route_identity_tracks_configuration_but_not_message_size():
 
 
 def test_overlap_overlay_preserves_measured_timing_memory_and_round_trips(tmp_path):
-    source = profiles()
+    source = measurements()
     source.tasks["update_impl"] = replace(
         source.tasks["update_impl"],
         metadata={"duration_kind": "measured", "memory_kind": "measured"},
     )
     baseline = source.tasks["update_impl"]
     cost = TaskOverlapCost("collective_test", 128, 0.75, 0.8)
-    overlay = Profiles(
+    overlay = Measurements(
         setup=source.setup,
         tasks={
-            "update_impl": TaskProfile(
+            "update_impl": TaskMeasurement(
                 overlap_costs=(cost,),
                 metadata={"overlap_calibration": {"status": "measured"}},
             )
         },
     )
     overlay.save(tmp_path / "overlap.lm")
-    merged = source.merge(Profiles.load(tmp_path / "overlap.lm"))
+    merged = source.merge(Measurements.load(tmp_path / "overlap.lm"))
     record = merged.tasks["update_impl"]
     assert record.duration_seconds == baseline.duration_seconds
     assert record.workspace_bytes == baseline.workspace_bytes
     assert record.metadata["duration_kind"] == baseline.metadata["duration_kind"]
     assert record.metadata["memory_kind"] == baseline.metadata["memory_kind"]
     assert source.tasks["update_impl"].overlap_costs is None
-    costed = apply_profiles(program(), merged)._compute_profiles()
-    assert next(p for p in costed if p.profile_id == "update_impl").overlap_costs == (
-        cost,
-    )
+    costed = apply_measurements(program(), merged)._compute_measurements()
+    assert next(
+        p for p in costed if p.measurement_id == "update_impl"
+    ).overlap_costs == (cost,)
 
 
 def test_representative_routes_use_actual_sizes_and_planner_traffic_units():

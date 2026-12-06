@@ -1,10 +1,10 @@
 # Planning evaluation
 
-This harness **plans**. It reads saved `ProfiledProgram` archives from
+This harness **plans**. It reads saved `MeasuredProgram` archives from
 [program collection](../corpus/README.md), and runs
 graph-pair selection, the search, simulation, and physical admission over a
 grid of budgets and transfer bandwidths. It constructs no model, captures no
-graph, compiles no task, and profiles no kernel, so it takes no build
+graph, compiles no task, and measurements no kernel, so it takes no build
 arguments beyond `--corpus-dir`, the path the corpus lives at.
 
 It needs no GPU. The task costs it plans against were measured when the

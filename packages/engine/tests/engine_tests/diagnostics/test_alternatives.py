@@ -2,13 +2,14 @@
 
 from localmotion.diagnostics.occupancy.alternatives import _kind, alternatives_data
 from localmotion.planning.training.order import coordinates, task_id
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
 
 
-def task(name, phase, profile, inputs=(), outputs=(), mutations=()):
+def task(name, phase, measurement, inputs=(), outputs=(), mutations=()):
     return {
         "task_id": name,
         "phase": phase,
-        "profile_id": profile,
+        TASK_COST_ID: measurement,
         "inputs": list(inputs),
         "outputs": list(outputs),
         "mutations": [{"object_id": value} for value in mutations],
@@ -54,12 +55,16 @@ def program(microbatches=2):
             {"alias_group_id": alias, "size_bytes": size}
             for alias, size in (("a", 150), ("b", 40), ("c", 8), ("d", 30))
         ],
-        "profiles": [
-            {"profile_id": "save-f", "runtime_ns": 10, "workspace_bytes": 5},
-            {"profile_id": "save-b", "runtime_ns": 20, "workspace_bytes": 7},
-            {"profile_id": "recompute-f", "runtime_ns": 11, "workspace_bytes": None},
-            {"profile_id": "recompute-b", "runtime_ns": None, "workspace_bytes": 9},
-            {"profile_id": "adam", "runtime_ns": 3, "workspace_bytes": 0},
+        TASK_COSTS: [
+            {TASK_COST_ID: "save-f", "runtime_ns": 10, "workspace_bytes": 5},
+            {TASK_COST_ID: "save-b", "runtime_ns": 20, "workspace_bytes": 7},
+            {
+                TASK_COST_ID: "recompute-f",
+                "runtime_ns": 11,
+                "workspace_bytes": None,
+            },
+            {TASK_COST_ID: "recompute-b", "runtime_ns": None, "workspace_bytes": 9},
+            {TASK_COST_ID: "adam", "runtime_ns": 3, "workspace_bytes": 0},
         ],
         "task_alternative_groups": groups,
     }
@@ -132,11 +137,11 @@ def test_measured_time_covers_only_the_occurrences_that_ran():
     assert (single["input_bytes"], single["mutated_bytes"]) == (30, 100)
 
 
-def test_different_profiles_are_different_kinds_lettered_in_step_order():
+def test_different_measurements_are_different_kinds_lettered_in_step_order():
     described = program()
-    described["tasks"][4]["profile_id"] = "save-f-first"
-    described["profiles"].append(
-        {"profile_id": "save-f-first", "runtime_ns": 1, "workspace_bytes": 0}
+    described["tasks"][4][TASK_COST_ID] = "save-f-first"
+    described[TASK_COSTS].append(
+        {TASK_COST_ID: "save-f-first", "runtime_ns": 1, "workspace_bytes": 0}
     )
     data = alternatives_data(
         described, chosen("save", "save"), labels={"adam": "update"}
@@ -151,11 +156,11 @@ def test_different_profiles_are_different_kinds_lettered_in_step_order():
         "ZZ",
         "AAA",
     ]
-    # A label says what a profile's tasks do; a row also carries its profile.
+    # A label says what a measurement's tasks do; a row also carries its measurement.
     assert [row["label"] for row in data["single"]] == ["update"]
-    assert [row["profile"] for row in data["single"]] == ["adam"]
+    assert [row["measurement"] for row in data["single"]] == ["adam"]
     assert first["options"][0]["tasks"][0]["label"] == ""
-    assert first["options"][0]["tasks"][0]["profile"] == "save-f"
+    assert first["options"][0]["tasks"][0]["measurement"] == "save-f"
 
 
 def test_a_stage_covers_what_its_own_tasks_reach():

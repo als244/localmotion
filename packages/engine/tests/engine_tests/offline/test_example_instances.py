@@ -21,6 +21,7 @@ from localmotion.ir import (
     TaskSpec,
 )
 from localmotion.planning.training.bind import bind_training
+from localmotion.schema import TASK_FORM_KEY
 from localmotion_client.parallelism import data_parallel
 
 
@@ -50,8 +51,8 @@ def captured(*, reduction=False):
                     "saved_aliases": [f"activation{index}"],
                     "forward": {
                         # Deliberately equal an object ID: identity remapping must
-                        # not mistake a compiled profile key for storage.
-                        "profile_key": f"input{index}",
+                        # not mistake a compiled measurement key for storage.
+                        TASK_FORM_KEY: f"input{index}",
                         "inputs": [
                             {"leaf_index": i, "object_id": name}
                             for i, name in enumerate(
@@ -73,7 +74,7 @@ def captured(*, reduction=False):
                         "public_outputs": [0],
                     },
                     "backward": {
-                        "profile_key": backward,
+                        TASK_FORM_KEY: backward,
                         "inputs": [
                             {"leaf_index": i, "object_id": name}
                             for i, name in enumerate(inputs)
@@ -89,7 +90,7 @@ def captured(*, reduction=False):
         for form in stages:
             for phase in ("forward", "backward"):
                 slots = form[phase]["inputs"]
-                task_inputs[form[phase]["profile_key"]] = {
+                task_inputs[form[phase][TASK_FORM_KEY]] = {
                     "tensor_positions": [slot["leaf_index"] for slot in slots],
                     "tensor_geometry": [
                         {
@@ -201,7 +202,7 @@ def test_private_storage_repeats_while_state_and_compiled_forms_stay_shared(
             == source.bindings["input_signatures"][index]
         )
         form = result.bindings["training_templates"][position][0][0]
-        assert form["forward"]["profile_key"] == f"input{index}"
+        assert form["forward"][TASK_FORM_KEY] == f"input{index}"
         handoff = form["forward"]["handoffs"][0]
         assert handoff["source_object_id"] == root
         activation = form["forward"]["outputs"][0]["object_id"]

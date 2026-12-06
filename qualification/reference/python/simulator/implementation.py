@@ -115,8 +115,9 @@ class _Simulator:
         self.tasks = program.selected_tasks(selections)
         self.task_by_id = {task.task_id: task for task in self.tasks}
         self.task_order = {task.task_id: index for index, task in enumerate(self.tasks)}
-        self.profile_by_id = {
-            profile.profile_id: profile for profile in program.profiles
+        self.measurement_by_id = {
+            measurement.measurement_id: measurement
+            for measurement in program.measurements
         }
         self.alias_by_id = {item.alias_group_id: item for item in program.alias_groups}
         self.object_alias = {
@@ -514,7 +515,7 @@ class _Simulator:
             if missing:
                 wait.reasons.add("input-residency")
                 continue
-            profile = self.profile_by_id[task.profile_id]
+            measurement = self.measurement_by_id[task.measurement_id]
             output_aliases = self._task_output_aliases(task)
             new_output_bytes = sum(
                 self.alias_state[alias_id].size_bytes
@@ -522,7 +523,7 @@ class _Simulator:
                 if not self.alias_state[alias_id].device_allocated
             )
             device_id = task.resource.device_id
-            logical_requested = new_output_bytes + profile.workspace_bytes
+            logical_requested = new_output_bytes + measurement.workspace_bytes
             physical_delta = self._task_start_delta(task, logical_requested)
             used = self.device_physical_bytes[device_id]
             requested = max(physical_delta, 0)
@@ -539,16 +540,16 @@ class _Simulator:
                 state.evict_pending = False
                 state.write_back_pending = False
                 state.spill_ready = False
-            self.device_workspace_bytes[device_id] += profile.workspace_bytes
+            self.device_workspace_bytes[device_id] += measurement.workspace_bytes
             self._apply_physical_delta(device_id, physical_delta)
             start = self.now_ns
-            end = start + profile.runtime_ns
+            end = start + measurement.runtime_ns
             active = _ActiveTask(
                 task=task,
                 ready_ns=wait.ready_ns,
                 start_ns=start,
                 end_ns=end,
-                workspace_bytes=profile.workspace_bytes,
+                workspace_bytes=measurement.workspace_bytes,
                 output_aliases=output_aliases,
                 stall_reasons=tuple(sorted(wait.reasons)),
             )
@@ -1099,9 +1100,9 @@ class _Simulator:
                     alias_group_ids=missing,
                     location=f"device:{task.resource.device_id}",
                 )
-            profile = self.profile_by_id[task.profile_id]
+            measurement = self.measurement_by_id[task.measurement_id]
             output_aliases = self._task_output_aliases(task)
-            logical_requested = profile.workspace_bytes + sum(
+            logical_requested = measurement.workspace_bytes + sum(
                 self.alias_state[alias_id].size_bytes
                 for alias_id in output_aliases
                 if not self.alias_state[alias_id].device_allocated

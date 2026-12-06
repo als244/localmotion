@@ -4,7 +4,7 @@ from localmotion.planning.workspace import transient_output_workspace
 from localmotion.task.allocations.events import TaskAllocationEvent as Event
 from localmotion.task.allocations.events import TaskAllocationOperation as Op
 
-from ._example import profiled
+from ._example import measured
 
 
 def test_temporary_output_extents_are_deduplicated():
@@ -52,7 +52,7 @@ def test_observed_lifetimes_do_not_double_count_peak_workspace():
 def test_repeated_task_costs_keep_distinct_output_selections(monkeypatch):
     from localmotion.planning import workspace
 
-    source = profiled()
+    source = measured()
     begin, update, end = source.program.tasks
     second = replace(update, task_id="second", dependencies=("update",))
     third = replace(update, task_id="third", dependencies=("second",))
@@ -65,10 +65,10 @@ def test_repeated_task_costs_keep_distinct_output_selections(monkeypatch):
                 "transient_outputs": {"update": [0], "second": [1], "third": [0]}
             },
         ),
-        task_profiles={
-            **source.task_profiles,
+        task_measurements={
+            **source.task_measurements,
             "update_impl": replace(
-                source.task_profiles["update_impl"],
+                source.task_measurements["update_impl"],
                 metadata={
                     "allocation_trace": [
                         Event(0, Op.ALLOCATE, 128, 128, (0,), (0,)).to_dict(),
@@ -87,8 +87,12 @@ def test_repeated_task_costs_keep_distinct_output_selections(monkeypatch):
 
     monkeypatch.setattr(workspace, "transient_output_workspace", counted)
     costed = source._costed_ir()
-    profiles = {profile.profile_id: profile for profile in costed.profiles}
-    assert [profiles[task.profile_id].workspace_bytes for task in costed.tasks] == [
+    measurements = {
+        measurement.measurement_id: measurement for measurement in costed.measurements
+    }
+    assert [
+        measurements[task.measurement_id].workspace_bytes for task in costed.tasks
+    ] == [
         0,
         144,
         272,
@@ -100,14 +104,14 @@ def test_repeated_task_costs_keep_distinct_output_selections(monkeypatch):
     # A later derivation has its own evidence, not a process-global cache.
     changed = replace(
         source,
-        task_profiles={
-            **source.task_profiles,
+        task_measurements={
+            **source.task_measurements,
             "update_impl": replace(
-                source.task_profiles["update_impl"], workspace_bytes=32
+                source.task_measurements["update_impl"], workspace_bytes=32
             ),
         },
     )._costed_ir()
-    assert {p.profile_id: p.workspace_bytes for p in changed.profiles}[
+    assert {p.measurement_id: p.workspace_bytes for p in changed.measurements}[
         "update_impl.workspace_128"
     ] == 160
     assert calls == [(0,), (1,)]

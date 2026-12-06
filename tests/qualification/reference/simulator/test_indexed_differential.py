@@ -36,7 +36,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.libraries import localmotion_library_path
@@ -146,12 +146,12 @@ def test_large_integer_transfer_runtime_does_not_overflow() -> None:
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("storage", "cuda_0", size),),
         objects=(ObjectSpec("object", "storage", 0, size),),
-        profiles=(TaskProfile("trigger_profile", 0, 0, "trigger_abi"),),
+        measurements=(TaskCost("trigger_measurement", 0, 0, "trigger_abi"),),
         tasks=(
             TaskSpec(
                 "trigger",
                 resource,
-                "trigger_profile",
+                "trigger_measurement",
                 requires_entrypoint=False,
             ),
         ),
@@ -217,9 +217,9 @@ def test_random_linear_programs_match(
         )
         for index, size in enumerate(sizes)
     )
-    profiles = tuple(
-        TaskProfile(
-            f"profile_{index}",
+    measurements = tuple(
+        TaskCost(
+            f"measurement_{index}",
             runtimes[index],
             workspaces[index],
             f"abi_{index}",
@@ -230,7 +230,7 @@ def test_random_linear_programs_match(
         TaskSpec(
             f"task_{index}",
             resource,
-            f"profile_{index}",
+            f"measurement_{index}",
             dependencies=(() if index == 0 else (f"task_{index - 1}",)),
             outputs=(f"object_{index}",),
         )
@@ -240,7 +240,7 @@ def test_random_linear_programs_match(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=aliases,
         objects=objects,
-        profiles=profiles,
+        measurements=measurements,
         tasks=tasks,
     )
     schedule = MemorySchedule(

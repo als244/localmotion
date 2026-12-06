@@ -8,7 +8,7 @@ and offsets therefore have fixed extents even for empty slots. MLOps disables
 FLA's tensor cache so replay does not retain index allocations.
 
 Registration pins the provider implementation. These contracts cover allocation
-behavior; profiling and joint admission still supply sizes and physical placement.
+behavior; measurement and joint admission still supply sizes and physical placement.
 """
 
 CONTRACT_ID = "localmotion/moe-fixed-provider-allocation@1"

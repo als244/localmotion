@@ -10,7 +10,7 @@ for name in (
     "mlops",
     "localmotion_workloads",
     "localmotion.build",
-    "localmotion.profiling.measure",
+    "localmotion.measurement.computation",
     "localmotion.planning.plan",
 ):
     sys.modules[name] = None
@@ -39,8 +39,8 @@ for replacement, expected in (
     (
         replace(
             backward,
-            profiled_program=replace(
-                backward.profiled_program,
+            measured_program=replace(
+                backward.measured_program,
                 program=replace(backward.program, name="changed saved graph"),
             ),
         ),

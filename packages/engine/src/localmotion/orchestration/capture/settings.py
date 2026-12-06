@@ -17,7 +17,7 @@ class ProfilerSettings:
     ``rank_command`` runs inside the distributed launcher, before CUDA imports,
     to isolate one GPU and start one collector per rank. The worker uses the
     existing cudaProfilerApi boundaries and independent ``profiler_annotations``
-    toggle. ``output_dir=None`` defaults to the benchmark run's profiling folder;
+    toggle. ``output_dir=None`` defaults to the benchmark run's measurement folder;
     custom launchers supply their common output directory to ``rank_command``.
     Hardware metrics require permission on the selected devices.
     """

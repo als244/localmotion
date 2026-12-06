@@ -9,6 +9,7 @@ from torch.utils._pytree import tree_flatten
 from localmotion.artifacts.program import Program
 from localmotion.artifacts.tasks import stage_jobs
 from localmotion.errors import CaptureError
+from localmotion.schema import TASK_FORM_KEY
 
 from .accelerator import is_accelerator
 from .task_inputs import prepare_inputs
@@ -17,7 +18,7 @@ from .task_inputs import prepare_inputs
 class ControlInputs:
     """Replay only producers needed for missing integer/boolean task inputs.
 
-    Ordinary parameters/activations use the shared profiling-input policy. Control
+    Ordinary parameters/activations use the shared measurement-input policy. Control
     tensors come from real operator execution, never invented indices. No model
     payload or generated control array is embedded in the saved Program. Each
     request retains only its dependency slice, with CPU snapshots between tasks.
@@ -48,7 +49,7 @@ class ControlInputs:
         supplied: Sequence[Any] | None = None,
         values: Mapping[str, Any] | None = None,
     ) -> tuple[Any, ...]:
-        key = component["profile_key"]
+        key = component[TASK_FORM_KEY]
         if supplied is None:
             supplied = self.inputs.get(key)
         if supplied is not None:
@@ -70,7 +71,7 @@ class ControlInputs:
             if producer is None:
                 continue  # The ordinary input helper reports missing caller data.
             arguments = self.prepare(producer, invoke)
-            leaves, _ = tree_flatten(invoke(producer["profile_key"], arguments))
+            leaves, _ = tree_flatten(invoke(producer[TASK_FORM_KEY], arguments))
             leaf = next(
                 item["leaf_index"]
                 for item in producer["outputs"]

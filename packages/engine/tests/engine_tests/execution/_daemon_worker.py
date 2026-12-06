@@ -799,7 +799,7 @@ def qualify_public_server():
                     after = page[-1].id
                 phases = sorted(m["phase"] for m in manifests if "phase" in m)
                 assert phases == (
-                    ["build", "communicate", "plan", "profile", "startup", "worker-0"]
+                    ["build", "communicate", "plan", "measure", "startup", "worker-0"]
                     if mode == "fresh"
                     else ["startup", "worker-0"]
                 )

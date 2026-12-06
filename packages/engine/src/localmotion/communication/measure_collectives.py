@@ -7,8 +7,8 @@ from typing import Any
 import torch
 
 from localmotion.diagnostics.progress import event, phase
-from localmotion.profiling.timing import collect_timing_samples, condition_task
-from localmotion.task.profiling import ProfilingOptions
+from localmotion.measurement.timing import collect_timing_samples, condition_task
+from localmotion.task.measurement_options import MeasurementOptions
 
 from .binding.groups import GroupBindings
 from .memory_measurement import measure_memory
@@ -21,7 +21,7 @@ def measure_collectives(
     *,
     device: torch.device,
     setup: Mapping[str, Any],
-    options: ProfilingOptions,
+    options: MeasurementOptions,
     bindings: GroupBindings | None,
     backend_setup: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], ...]:
@@ -65,7 +65,7 @@ def measure_collectives(
 def _measure(
     request: CollectiveRequest,
     device: torch.device,
-    options: ProfilingOptions,
+    options: MeasurementOptions,
     bindings: GroupBindings,
 ) -> dict[str, Any]:
     active = bindings.logical_rank in request.ranks

@@ -58,8 +58,8 @@ LOCALMOTION_PYTORCH_API LocalMotionStatus localmotion_pytorch_spill_probe_measur
 LOCALMOTION_PYTORCH_API void localmotion_pytorch_spill_probe_destroy(void *handle);
 
 /* The id range for work that is not a planned task: allocation scope ids at
-   or above the profiling scope base, which the failure report decodes. */
-#define LOCALMOTION_PYTORCH_PROFILING_SCOPE_BASE (UINT64_C(1) << 62)
+   or above the measurement scope base, which the failure report decodes. */
+#define LOCALMOTION_PYTORCH_MEASUREMENT_SCOPE_BASE (UINT64_C(1) << 62)
 
 /* ------------------------------------------------------------------------
  * Vocabulary and descriptions
@@ -296,7 +296,7 @@ LOCALMOTION_PYTORCH_API void localmotion_pytorch_backend_record_stream(
     void *stream
 );
 
-/* Read-only exact pointer lookup used to classify profiled task outputs. */
+/* Read-only exact pointer lookup used to classify measured task outputs. */
 LOCALMOTION_PYTORCH_API LocalMotionStatus
 localmotion_pytorch_allocation_for_pointer(
     uint64_t address,
@@ -341,7 +341,7 @@ localmotion_pytorch_release_caller_allocation(
  * Task boundaries and allocation scopes
  *
  * The two calls every planned task runs between, the abort, and the
- * scopes profiling opens outside a task.
+ * scopes measurement opens outside a task.
  */
 
 LOCALMOTION_PYTORCH_API LocalMotionStatus

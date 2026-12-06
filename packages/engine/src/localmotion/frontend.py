@@ -1,6 +1,6 @@
 """What the neutral side needs a framework frontend to do for it.
 
-LocalMotion's runtime, planning, profiling and diagnostics are framework-neutral
+LocalMotion's runtime, planning, measurement and diagnostics are framework-neutral
 and reach a framework only through `RuntimeFrontend`. PyTorch is one
 implementation of it, in :mod:`localmotion.pytorch.frontend`; nothing here
 imports it, or any framework, so reading this module is the whole answer to what

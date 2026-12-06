@@ -144,7 +144,7 @@ order may differ if the same identities and geometry are released exactly once.
 Frees cannot move across an allocation, and unresolved frees block both the next
 invariant allocation and task completion.
 
-Work outside a task can use an explicit allocation scope, as isolated profiling
+Work outside a task can use an explicit allocation scope, as isolated measurement
 does before a Plan exists. The caller reserves a
 [Plan identity](plan-identity.md#the-id) and associates the scope with it.
 Unscoped allocations instead take the dynamic, unattributed path. Failed scopes
@@ -211,7 +211,7 @@ module.
 Captured location describes where a value is used, not where a template was
 initialized. An opaque optimizer can start with CPU/meta templates while its
 spillable state has fake device geometry; CPU counters remain CPU bindings.
-[Profiling](../reference/engine/profiling.rst) materializes authentic
+[Measurement](../reference/engine/measurement.rst) materializes authentic
 control producers on each value's captured device. Generated representatives
 for proven arithmetic-only statistics do not change runtime values.
 

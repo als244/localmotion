@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from tools.planning.geometry import DataGeometry
 
-from .settings import CollectionConfig, ModelSpec, ProfilingSpec
+from .settings import CollectionConfig, MeasurementSpec, ModelSpec
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,7 +21,7 @@ class ProgramRequest:
     tokens_per_microbatch: int
     sequence_length: int
     accumulation_rounds: int
-    profiling: ProfilingSpec
+    measurement: MeasurementSpec
     seed: int
 
     @property
@@ -61,7 +61,7 @@ class ProgramRequest:
                 "accumulation_rounds": self.accumulation_rounds,
                 "tokens_per_step": self.tokens_per_step,
             },
-            "profiling": self.profiling.to_dict(),
+            "measurement": self.measurement.to_dict(),
             "seed": self.seed,
         }
 
@@ -103,7 +103,7 @@ def _model_requests(
             tokens_per_microbatch=tokens,
             sequence_length=sequence_length,
             accumulation_rounds=accumulation_rounds,
-            profiling=config.profiling,
+            measurement=config.measurement,
             seed=model_seed,
         )
         for tokens in axes.tokens_per_microbatch

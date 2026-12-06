@@ -4,11 +4,11 @@ from types import SimpleNamespace
 
 from localmotion.artifacts import TaskDefinition
 from localmotion.artifacts.task_names import (
-    ProfileName,
+    TaskFormName,
     describe,
+    measurement_labels,
     part,
-    profile_labels,
-    profile_names,
+    task_form_names,
     task_parts,
 )
 from localmotion.ir import (
@@ -20,15 +20,16 @@ from localmotion.ir import (
     TaskAlternativeOption,
     TaskSpec,
 )
+from localmotion.schema import TASK_FORM_KEY
 
 DASH, DOTS, DOT = chr(0x2013), chr(0x2026), f" {chr(0xB7)} "
 
 
-def task(name, profile, phase, inputs=(), mutations=()):
+def task(name, measurement, phase, inputs=(), mutations=()):
     return TaskSpec(
         name,
         ResourceSpec("rank0", ResourceKind.COMPUTE),
-        profile,
+        measurement,
         inputs=tuple(inputs),
         mutations=tuple(MutationSpec(item) for item in mutations),
         phase=phase,
@@ -36,7 +37,7 @@ def task(name, profile, phase, inputs=(), mutations=()):
 
 
 def program(*, registered=True, saved_forms=False):
-    """Three stages over three layers. Every forward shares a profile; the
+    """Three stages over three layers. Every forward shares a measurement; the
     first stage also reads the embedding and has a backward of its own.
     saved_forms adds the second stage's saved forms, whose accumulating
     backward no task of this program runs."""
@@ -75,10 +76,10 @@ def program(*, registered=True, saved_forms=False):
         task("update", "adam", "optimizer", ["activation"], ["weight1"]),
         task("begin", "boundary", "control"),
     ]
-    profiles = dict.fromkeys(item.profile_id for item in tasks)
+    measurements = dict.fromkeys(item.measurement_id for item in tasks)
     bindings = {"registrations": registrations} if registered else {}
     if saved_forms:
-        profiles["save-backward-adding"] = None
+        measurements["save-backward-adding"] = None
         bindings["training_templates"] = [
             [
                 [
@@ -86,11 +87,11 @@ def program(*, registered=True, saved_forms=False):
                         "variant": "save",
                         "accumulates": adds,
                         "forward": {
-                            "profile_key": "save-forward",
+                            TASK_FORM_KEY: "save-forward",
                             "inputs": [{"object_id": "weight1"}],
                         },
                         "backward": {
-                            "profile_key": "save-backward" + "-adding" * adds,
+                            TASK_FORM_KEY: "save-backward" + "-adding" * adds,
                             "inputs": [{"object_id": "activation"}],
                         },
                     }
@@ -110,7 +111,7 @@ def program(*, registered=True, saved_forms=False):
             named.get(key, TaskDefinition(key, "v1", 0, "", ("model.layers.0",)))
             if key != "boundary"
             else TaskDefinition(key, "v1", 0)
-            for key in profiles
+            for key in measurements
         ),
         bindings=bindings,
     )
@@ -142,10 +143,10 @@ def test_a_task_covers_the_registered_storage_it_touches():
     assert set(task_parts(program(registered=False)).values()) == {()}
 
 
-def test_a_profile_is_named_by_what_it_does_and_where_its_stages_are():
-    names = profile_names(program())
+def test_a_measurement_is_named_by_what_it_does_and_where_its_stages_are():
+    names = task_form_names(program())
     # The forward is compiled once for every stage.
-    assert names["save-forward"] == ProfileName(
+    assert names["save-forward"] == TaskFormName(
         "forward",
         "save",
         (("layers", 0), ("embedding", None), ("layers", 1), ("layers", 2)),
@@ -158,28 +159,30 @@ def test_a_profile_is_named_by_what_it_does_and_where_its_stages_are():
     assert names["save-backward"].label == f"save backward{DOT}layers 1{DASH}2"
     # Outside every alternative: a task by its definition's name, and one
     # whose definition has none by its phase.
-    assert names["gather"] == ProfileName(
+    assert names["gather"] == TaskFormName(
         "all_gather", "", (("layers", 0), ("layers", 1), ("layers", 2))
     )
     assert names["adam"].label == f"optimizer{DOT}layer 1"
     assert names["boundary"].label == "control"
-    assert profile_labels(program()) == {key: name.label for key, name in names.items()}
+    assert measurement_labels(program()) == {
+        key: name.label for key, name in names.items()
+    }
 
 
-def test_a_saved_form_names_a_profile_no_task_runs():
-    names = profile_names(program(saved_forms=True))
-    assert names["save-backward-adding"] == ProfileName(
+def test_a_saved_form_names_a_measurement_no_task_runs():
+    names = task_form_names(program(saved_forms=True))
+    assert names["save-backward-adding"] == TaskFormName(
         "backward (accumulating)", "save", (("layers", 1),)
     )
     assert names["save-backward-adding"].label == (
         f"save backward (accumulating){DOT}layer 1"
     )
-    # A profile keeps one name whether a task or only a saved form uses it.
-    plain = profile_names(program())
+    # A measurement keeps one name whether a task or only a saved form uses it.
+    plain = task_form_names(program())
     assert all(names[key].label == name.label for key, name in plain.items())
 
 
-def test_without_registrations_a_profile_keeps_what_it_does():
-    labels = profile_labels(program(registered=False))
+def test_without_registrations_a_measurement_keeps_what_it_does():
+    labels = measurement_labels(program(registered=False))
     assert labels["save-backward"] == "save backward"
     assert labels["gather"] == "all_gather"

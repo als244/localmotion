@@ -34,7 +34,11 @@ from localmotion.server.startup.memory import (
 from localmotion.server.startup.model_sources import local_model_source
 from localmotion.server.storage import ServiceStorage
 from localmotion.training.components import load_registry
-from localmotion.training.preparation.setup import ResolvedSetup, resolve_training
+from localmotion.training.preparation.setup import (
+    ResolvedSetup,
+    resolve_plan_setup,
+    resolve_training,
+)
 from localmotion.training.worker.resources import WorkerHost
 from localmotion_client import Execution, Model, Parallelism, Resources
 from localmotion_client._records import integer, names, number, text
@@ -79,7 +83,7 @@ class LocalCreationLimits:
         Bytes kept of each output stream of each phase or worker process;
         the rest is dropped.
     max_preparation_files : int
-        Entries a preparation's working directory may hold, profiling cache
+        Entries a preparation's working directory may hold, measurement cache
         included. Workers whose programs differ keep one cache entry per
         worker and task.
     profiler : CollectorLimits, default CollectorLimits()
@@ -422,10 +426,13 @@ class LocalCreationFactory:
         with checksum_cache(self.cache / "source-digests"):
             settings = request.config if request.config is not None else request.setup
             assert settings is not None
-            setup = resolve_training(
-                load_registry(self.packages),
-                local_model_source(settings, self.model_root),
-            )
+            registry = load_registry(self.packages)
+            if request.prebuilt and request.config is not None:
+                setup = resolve_plan_setup(registry, request.config)
+            else:
+                setup = resolve_training(
+                    registry, local_model_source(settings, self.model_root)
+                )
         inventory, selection, _ = self._select(
             setup,
             resources=request.resources,

@@ -1,4 +1,4 @@
-"""Installed operation bindings through real build/profile/plan/cold execution."""
+"""Installed operation bindings through real build/measure/plan/cold execution."""
 
 import json
 import os
@@ -14,7 +14,7 @@ from engine_tests.fixtures import external_component
 from engine_tests.fixtures.component_operations import components, example
 from engine_tests.fixtures.installed_component import install
 from engine_tests.training.test_setup_resolution import arguments
-from localmotion import ProfiledProgram, Program
+from localmotion import MeasuredProgram, Program
 from localmotion.artifacts.tensors import TensorChunk
 from localmotion.orchestration.launch.admission import NodeAdmission
 from localmotion.orchestration.launch.host_arena import HostArena
@@ -33,8 +33,8 @@ from localmotion_client import Memory
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.preparation import (
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.operations import OperationKey
 
@@ -72,7 +72,7 @@ def prepare_owned(root, setup):
             launch=launch,
         )
         assert not node.used.devices and node.used.host_bytes == 1 << 20
-        assert set(launch.logs) == {"build", "profile", "communicate", "plan"}
+        assert set(launch.logs) == {"build", "measure", "communicate", "plan"}
         for phase, logs in launch.logs.items():
             references = logs.references()
             facts[phase] = {name: ref.to_dict() for name, ref in references.items()}
@@ -138,7 +138,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
         },
         build_candidates=BuildCandidates(microbatch_sizes=[2, 4]),
         planning=PlanningOptions(microbatch_counts=[1, 2]),
-        profiling=ProfilingConfig(
+        measurement=MeasurementConfig(
             conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     )
@@ -178,15 +178,15 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
                 == "fixture/shape-fixed-scale@1"
                 for task in proof["tasks"].values()
             )
-        profiled = ProfiledProgram.load(tmp_path / "profiled" / f"{key}.lm")
-        assert profiled.profiles.metadata["preparation_template"] == key
+        measured = MeasuredProgram.load(tmp_path / "measured" / f"{key}.lm")
+        assert measured.measurements.metadata["preparation_template"] == key
         assert (
-            profiled.profiles.metadata["profiling_scenario"]
+            measured.measurements.metadata["measurement_scenario"]
             == template.signature()["scenario"]
         )
         if provider:
             assert program.resources == template.model_build.resources
-            assert profiled.metadata["provider_resource_bytes"] >= 1 << 20
+            assert measured.metadata["provider_resource_bytes"] >= 1 << 20
             assert template.model_build.config["capacity"] == 4
     assert len(family.coverage) == 3 and len(family.plans[0]) == 11
     assert all(len(rows) == 3 for rows in family.families.values())
@@ -195,18 +195,18 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
     assert {p.name for p in (tmp_path / "logs").glob("*.log")} == (
         {
             f"{phase}.{stream}.log"
-            for phase in ("build", "profile", "communicate", "plan")
+            for phase in ("build", "measure", "communicate", "plan")
             for stream in ("stdout", "stderr")
         }
         if provider
         else {
             "build.log",
-            "profile.log",
+            "measurement.log",
             "communicate.log",
             "plan.log",
         }
     )
-    for phase in ("build", "profile", "communicate", "plan"):
+    for phase in ("build", "measure", "communicate", "plan"):
         events = [
             json.loads(line)
             for line in (tmp_path / "logs" / f"{phase}-launcher.jsonl")
@@ -445,7 +445,7 @@ def test_component_bound_operations_in_cold_worker(tmp_path, monkeypatch, provid
         by_process = {}
         for event in events:
             by_process.setdefault(event["pid"], []).append(event["event"])
-        # Build/profile use temporary owners; all 14 worker Plans share one owner.
+        # Build/measure use temporary owners; all 14 worker Plans share one owner.
         assert len(by_process) >= 3
         assert all(
             rows == ["open", "close"] * (len(rows) // 2) for rows in by_process.values()

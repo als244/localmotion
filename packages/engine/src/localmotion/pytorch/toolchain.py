@@ -1,4 +1,4 @@
-"""Relevant build and target identity shared by build, profiling and execution."""
+"""Relevant build and target identity shared by build, measurement and execution."""
 
 from typing import Any
 

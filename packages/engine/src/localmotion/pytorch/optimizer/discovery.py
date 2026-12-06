@@ -219,7 +219,7 @@ def _seed_discovery_gradients(
         # State discovery depends on gradient presence and geometry, not its
         # numerical payload.  Cloning the caller's real gradient here would
         # both allocate its bytes and cross from CPU to the fake CUDA device.
-        # Representative profiling values are collected independently from
+        # Representative measurement values are collected independently from
         # the caller before this storage-free sandbox is stepped.
         sandbox.grad = torch.ones_like(sandbox)
 

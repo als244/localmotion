@@ -13,8 +13,8 @@ from typing import Any, BinaryIO, ClassVar
 
 from localmotion.artifacts._values import digest, freeze, plain
 from localmotion.artifacts.archive import Artifact, _json_object
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.plan import Plan
-from localmotion.artifacts.profiled_program import ProfiledProgram
 from localmotion.serialization.sharing import share
 from localmotion.training.components.registry import Registry
 from localmotion.training.preparation.artifacts.manifest import manifest
@@ -36,7 +36,7 @@ class TrainingBundle(Artifact):
 
     Raw loading verifies the archive and decodes CPU artifacts. Rechecking also
     requires the declared component sources and their runtime contracts. Neither path
-    constructs a model, initializes weights, profiles, or searches for a Plan.
+    constructs a model, initializes weights, measurements, or searches for a Plan.
     """
 
     artifact_kind: ClassVar[str] = "training_bundle"
@@ -45,7 +45,7 @@ class TrainingBundle(Artifact):
     metadata_limit_bytes: ClassVar[int | None] = _PLAN_METADATA_LIMIT
     payload_limit_bytes: ClassVar[int | None] = 8 << 30
     config: ResolvedTraining
-    sources: Mapping[str, ProfiledProgram]
+    sources: Mapping[str, MeasuredProgram]
     plans: Mapping[int, Mapping[str, Plan]]
     metadata: Mapping[str, Any]
 
@@ -54,8 +54,8 @@ class TrainingBundle(Artifact):
             raise TypeError("bundle config must be ResolvedTraining")
         for key, source in self.sources.items():
             _identity(key)
-            if not isinstance(source, ProfiledProgram):
-                raise TypeError("bundle sources must be ProfiledPrograms")
+            if not isinstance(source, MeasuredProgram):
+                raise TypeError("bundle sources must be MeasuredPrograms")
         for rank, plans in self.plans.items():
             integer(rank, "logical rank")
             for key, plan in plans.items():
@@ -77,12 +77,12 @@ class TrainingBundle(Artifact):
 
     @classmethod
     def from_prepared(
-        cls, prepared: PreparedPlans, sources: Mapping[str, ProfiledProgram]
+        cls, prepared: PreparedPlans, sources: Mapping[str, MeasuredProgram]
     ) -> TrainingBundle:
         """Retain only the captures needed by the admitted capability family."""
         if sources.keys() != prepared.inventory.templates.keys():
             raise ValueError(
-                "provide source profiles for exactly the capture inventory"
+                "provide source measurements for exactly the capture inventory"
             )
         needed = {
             use.template
@@ -113,7 +113,7 @@ class TrainingBundle(Artifact):
 
     @property
     def topology(self) -> Mapping[str, tuple[int, ...]]:
-        """Profiled host membership shared by the distributed schedules."""
+        """Measured host membership shared by the distributed schedules."""
         for schedules in self.plans.values():
             for plan in schedules.values():
                 return plan.communication_info.topology
@@ -182,7 +182,7 @@ class TrainingBundle(Artifact):
             key = _identity(row["id"])
             if key in sources:
                 raise ValueError("duplicate bundle source")
-            sources[key] = ProfiledProgram.from_dict(row["value"], payloads=payloads)
+            sources[key] = MeasuredProgram.from_dict(row["value"], payloads=payloads)
         plans: dict[int, dict[str, Plan]] = {}
         for row in value["plans"]:
             _entry(row, {"rank", "id", "value"}, checksums=checksums)

@@ -48,11 +48,11 @@ gradients, retention, state and the optimizer.
 
 ## Planning and admission
 
-How a profiled Program becomes a Plan: search, selection, simulation and
+How a measured Program becomes a Plan: search, selection, simulation and
 physical placement.
 
 - [The planning problem](planning-problem.md): what `plan_program` is given and what it answers.
-- [The planning pipeline](planning-pipeline.md): from a ProfiledProgram to a saved Plan.
+- [The planning pipeline](planning-pipeline.md): from a MeasuredProgram to a saved Plan.
 - [Plan search](search.md): the contract between the planner and a search.
 - [Graph-pair selection](graph-pair-selection.md): which complete task selections a search evaluates.
 - [PressureFit](pressurefit.md): the search that ships.

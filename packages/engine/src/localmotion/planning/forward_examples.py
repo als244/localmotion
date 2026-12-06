@@ -223,7 +223,7 @@ def instantiate_forward(program: Program, template_indices: Sequence[int]) -> Pr
         bindings["example_root_sources"][0],
     )
     if "collective_tasks" in bindings:
-        active = {task.profile_id for task in tasks}
+        active = {task.measurement_id for task in tasks}
         bindings["collective_tasks"] = {
             key: value
             for key, value in bindings["collective_tasks"].items()

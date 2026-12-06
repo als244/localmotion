@@ -155,12 +155,12 @@ typedef struct LocalMotionSimulationProgram {
     uint32_t task_phase_count;
     const uint32_t *task_phase_offsets;
     const LocalMotionTaskResourcePhase *task_phases;
-    /* Pre-interpolated paired progress rates, indexed profile*category_count+c.
+    /* Pre-interpolated paired progress rates, indexed measurement*category_count+c.
        A NO_INDEX transfer category is unmodeled. Rates are finite in (0,1].
        Zero categories disables overlap accounting and needs no pointers. */
     uint32_t overlap_category_count;
-    uint32_t overlap_profile_count;
-    const uint32_t *task_overlap_profiles;
+    uint32_t overlap_measurement_count;
+    const uint32_t *task_overlap_measurements;
     const uint32_t *transfer_overlap_categories;
     const double *task_overlap_rates;
     const double *transfer_overlap_rates;

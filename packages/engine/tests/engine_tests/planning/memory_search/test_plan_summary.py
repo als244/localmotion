@@ -46,7 +46,7 @@ def test_summary_parts_identify_to_the_simulated_step() -> None:
     )
     assert abs(reassembled - summary.simulated_step_seconds) < 1e-12
     assert summary.task_alternative_group_count == len(SAVE_SELECTION)
-    # Save and recompute share one profile in the representative program, so
+    # Save and recompute share one measurement in the representative program, so
     # the chosen option is never strictly costlier than the cheapest.
     assert summary.recomputing_group_count == 0
     assert summary.recomputation_overhead_seconds == 0.0
@@ -61,7 +61,7 @@ def test_contention_inside_a_task_is_not_reported_as_idle() -> None:
     baseline = summarize_selected_plan(result)
     *earlier, last = result.simulation.task_intervals
     # Shared-resource contention extends the final task without changing
-    # its input-readiness wait or the isolated profile's work.
+    # its input-readiness wait or the isolated measurement's work.
     simulation = replace(
         result.simulation,
         task_intervals=(*earlier, replace(last, end_ns=last.end_ns + 100)),

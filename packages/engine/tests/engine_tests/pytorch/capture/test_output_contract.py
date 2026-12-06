@@ -298,5 +298,5 @@ def test_semantic_extraction_has_no_compiler_profiler_or_allocator_dependency() 
     assert "torch._inductor" not in source
     assert "._telemetry" not in source
     assert ".compiler" not in source
-    assert ".profiling" not in source
+    assert ".measurement" not in source
     assert ".runtime" not in source

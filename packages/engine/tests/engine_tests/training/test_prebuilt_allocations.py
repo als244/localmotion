@@ -1,4 +1,4 @@
-"""A one-device producer and a separate full-world profiling job."""
+"""A one-device producer and a separate full-world measurement job."""
 
 from dataclasses import replace
 from zipfile import ZipFile
@@ -168,7 +168,7 @@ def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeyp
         assert built.bindings["training_operation"]["buffer"] == rank
         assert built.bindings["training_operation"]["optimizer"] == "fixture"
     saved = job.PreparationJob.load(source / job.PREBUILT_NAME)
-    target = tmp_path / "profile"
+    target = tmp_path / "measure"
     limits = {"max_disk_bytes": 16 << 20, "max_files": 64}
     incompatible = replace(saved, config=replace(saved.config, memory=Memory(1, 1)))
     with pytest.raises(ValueError, match="different packages or settings"):
@@ -189,7 +189,7 @@ def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeyp
     job.measure_job(target, packages=(), config=saved.config)
     assert len(launches) == 1
     assert launches[0]["ranks"] == launches[0]["preparation_ranks"] == 8
-    assert launches[0]["phases"] == ("profile", "communicate")
+    assert launches[0]["phases"] == ("measure", "communicate")
     # Finalization on the consumer changes only its private copy.
     source_bytes = files[0].read_bytes()
     staged = target / "programs" / files[0].name
@@ -198,7 +198,7 @@ def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeyp
     assert files[0].read_bytes() == source_bytes
 
 
-def test_portable_build_file_stages_every_rank_for_profiling(tmp_path, monkeypatch):
+def test_portable_build_file_stages_every_rank_for_measurement(tmp_path, monkeypatch):
     settings = dp_settings()
     templates, ranks = fake_compiler(monkeypatch, installed(), settings)
     monkeypatch.chdir(tmp_path)
@@ -209,7 +209,7 @@ def test_portable_build_file_stages_every_rank_for_profiling(tmp_path, monkeypat
         packages=(),
     )
     settings["build_candidates"] = build_candidates
-    assert source == tmp_path / "build.lm"
+    assert source == tmp_path / "builds.lm"
     assert source.is_file() and ranks == [0]
     with pytest.raises(FileExistsError):
         prebuild_training(source, packages=(), **settings)
@@ -220,7 +220,7 @@ def test_portable_build_file_stages_every_rank_for_profiling(tmp_path, monkeypat
     )
     assert service.prebuilt_directory == source
     limits = {"max_disk_bytes": 16 << 20, "max_files": 64}
-    target = tmp_path / "profile"
+    target = tmp_path / "measure"
     with ZipFile(source) as archive:
         members = {f"programs/{t.id}.lm" for t in templates.values()}
         logical = PhaseCollection(archive, kind=BUILD_FORMAT, max_files=64)
@@ -237,7 +237,7 @@ def test_portable_build_file_stages_every_rank_for_profiling(tmp_path, monkeypat
             )
         assert not target.exists()
         prebuilt.stage_prebuilt(source, target, saved, **limits)
-        legacy = tmp_path / "older-build.lm"
+        legacy = tmp_path / "older-builds.lm"
         with ZipFile(legacy, "x") as flat:
             for member in logical.files:
                 with logical.open(member) as content:
@@ -248,7 +248,7 @@ def test_portable_build_file_stages_every_rank_for_profiling(tmp_path, monkeypat
     launches = []
     monkeypatch.setattr(job, "run_phases", lambda *a, **kw: launches.append(kw))
     job.measure_job(target, packages=(), config=saved.config)
-    assert launches[0]["phases"] == ("profile", "communicate")
+    assert launches[0]["phases"] == ("measure", "communicate")
     assert launches[0]["preparation_ranks"] == 8
 
     with ZipFile(source, "a") as archive:

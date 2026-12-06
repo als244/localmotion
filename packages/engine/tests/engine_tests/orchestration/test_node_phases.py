@@ -367,7 +367,7 @@ def test_existing_phase_driver_uses_owned_launches_and_stops_after_failure(
         commands.append(module)
         code = (
             "import sys; print('diagnostic', file=sys.stderr); sys.exit(7)"
-            if module.endswith("profile")
+            if module.endswith("measure")
             else "pass"
         )
         return [sys.executable, "-c", code]
@@ -377,19 +377,19 @@ def test_existing_phase_driver_uses_owned_launches_and_stops_after_failure(
         HostArena(node, 1 << 20, 10) as arena,
         runner(node, arena, disk, tmp_path) as launch,
     ):
-        with pytest.raises(RuntimeError, match="profile failed with status 7") as error:
+        with pytest.raises(RuntimeError, match="measure failed with status 7") as error:
             run_phases(
                 "installed",
                 tmp_path,
                 "all",
-                phases=("build", "profile", "plan"),
+                phases=("build", "measure", "plan"),
                 launch=launch,
             )
         assert "diagnostic" in str(error.value)
-        assert commands == ["installed.build", "installed.profile"]
+        assert commands == ["installed.build", "installed.measure"]
         rows = [
             json.loads(line)
-            for line in (tmp_path / "logs/profile-launcher.jsonl")
+            for line in (tmp_path / "logs/measure-launcher.jsonl")
             .read_text()
             .splitlines()
         ]

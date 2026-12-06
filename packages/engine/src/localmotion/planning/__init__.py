@@ -1,4 +1,4 @@
-"""CPU-only planning from complete profile artifacts."""
+"""CPU-only planning from complete measurement artifacts."""
 
 from importlib import import_module
 from typing import Any

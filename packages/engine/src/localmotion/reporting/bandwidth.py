@@ -65,7 +65,7 @@ def bandwidth_details(info: CommunicationInfo, rank: int | None) -> dict[str, An
 
     return {
         "copies": copies,
-        "copy_source": "profiled" if observed_copies and not estimated else "planned",
+        "copy_source": "measured" if observed_copies and not estimated else "planned",
         "links": links,
         "collectives": [
             {

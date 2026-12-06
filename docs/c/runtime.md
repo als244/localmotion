@@ -389,7 +389,7 @@ a dedicated boundary:
 Allocation scopes do not resolve task records, publish object mutations,
 decode actions, or enter the task API. They let qualification compare the
 execution allocator's allocation and retirement behavior with a measurement
-under the ordinary device allocator. Public `measure_program` uses the
+under the ordinary device allocator. Public `measure_computation` uses the
 ordinary device allocator and does not require a runtime or its pools.
 
 Execution-allocator telemetry uses:

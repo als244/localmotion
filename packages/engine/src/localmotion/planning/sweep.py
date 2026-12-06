@@ -1,4 +1,4 @@
-"""An optional loop over supplied Programs and budgets; no build or profiling."""
+"""An optional loop over supplied Programs and budgets; no build or measurement."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from localmotion.artifacts.budgets import MemoryBudgets
-from localmotion.artifacts.pool_memory import PoolMemoryProfile
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
+from localmotion.artifacts.pool_memory import PoolMemoryMeasurement
 from localmotion.artifacts.sweep import SweepCase, SweepResult
 from localmotion.communication import CommunicationInfo
 from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
@@ -19,11 +19,11 @@ if TYPE_CHECKING:
 
 
 def sweep_programs(
-    programs: Mapping[str, ProfiledProgram],
+    programs: Mapping[str, MeasuredProgram],
     *,
     memory_budgets: Sequence[MemoryBudgets],
     communication_info: CommunicationInfo,
-    pool_memory: PoolMemoryProfile | None = None,
+    pool_memory: PoolMemoryMeasurement | None = None,
     search_options: SearchOptions | None = None,
 ) -> SweepResult:
     """Plan every candidate Program within every budget.
@@ -34,13 +34,13 @@ def sweep_programs(
 
     Parameters
     ----------
-    programs : mapping of str to ProfiledProgram
+    programs : mapping of str to MeasuredProgram
         The candidates, by name.
     memory_budgets : sequence of MemoryBudgets
         The budgets to plan each candidate within.
     communication_info : CommunicationInfo
         Transfer and collective costs, for every case.
-    pool_memory : PoolMemoryProfile, optional
+    pool_memory : PoolMemoryMeasurement, optional
         Measured spill pool memory, for every case.
     search_options : SearchOptions, optional
         Search settings, for every case.

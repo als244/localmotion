@@ -2,20 +2,20 @@
 
 Plan compares complete updates for the same global batch. It reads the
 compiled programs, timings, memory evidence and measured transfer rates in
-`profile.lm`. Change the global batch, budgets, communication assumptions, scheduling or
+`measurements.lm`. Change the global batch, budgets, communication assumptions, scheduling or
 recomputation on CPU. A new model, rank layout or computation policy needs
-a new build and profile.
+a new build and measure.
 
 ## Reuse measurements for a different global batch
 
 For packed text, set `global_batch=BatchConfig(limits={"token_capacity": 1048576})` to plan a 1,048,576-token update. On eight independent input partitions, a measured 65,536-token microbatch runs twice per rank. At 2,097,152 tokens it runs four times. Ranks that share an input partition count its tokens once. Choose a token target that a measured microbatch can fill in whole rounds across the input partitions. Save each plan to its own path to keep both.
 
-Omitted per-sequence bounds come from Build. For each full-update shape, Plan counts the available sequence slots across its microbatches and input partitions. The smallest of those counts is the default update-wide bound. Supply `max_sequences` explicitly when the workload needs a different limit. Applications submit whole sequences that must fit the chosen layout. Older profiles retain their original global batch as a default and also accept an explicit new size.
+Omitted per-sequence bounds come from Build. For each full-update shape, Plan counts the available sequence slots across its microbatches and input partitions. The smallest of those counts is the default update-wide bound. Supply `max_sequences` explicitly when the workload needs a different limit. Applications submit whole sequences that must fit the chosen layout. Older measurements retain their original global batch as a default and also accept an explicit new size.
 
 ## Memory and scheduling
 
 Use independent lists when every combination is meaningful. Each memory
-budget applies per worker. Within each budget, Plan compares the profiled
+budget applies per worker. Within each budget, Plan compares the measured
 layouts, microbatch shapes and allowed schedules. The HTML report includes
 the choices and estimated full-update time.
 
@@ -24,7 +24,7 @@ from localmotion import plan_training
 from localmotion_client import BatchConfig, Memory, PlanCandidates
 
 plan_training(
-    "profile.lm",
+    "measurements.lm",
     "plans.lm",
     global_batch=BatchConfig(limits={"token_capacity": 2097152, "max_sequences": 4096}),
     plan_candidates=PlanCandidates(
@@ -98,10 +98,10 @@ plan_training(
 )
 ```
 
-Bandwidth uses absolute GiB/s and latency uses seconds. Profile measures
+Bandwidth uses absolute GiB/s and latency uses seconds. Measure records
 collective completion for each group and message size. To model a different
 network, supply bandwidth and latency for each link scope the collective
-crosses if the profile lacks those rates. For example, a two-node ring with
+crosses if the measurement lacks those rates. For example, a two-node ring with
 local peers can need both `scale_up_*` and `scale_out_*`. Clearing a gradient
 buffer uses its measured GPU time in every network scenario.
 

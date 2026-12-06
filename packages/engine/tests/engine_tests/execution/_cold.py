@@ -13,7 +13,7 @@ class _BlockPreparation(importlib.abc.MetaPathFinder):
         self.names = (
             "localmotion.build",
             "localmotion.store",
-            "localmotion.profiling.measure",
+            "localmotion.measurement.computation",
             "localmotion.planning.plan",
             "localmotion.pytorch.capture",
             *extra,

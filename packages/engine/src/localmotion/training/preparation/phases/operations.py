@@ -1,4 +1,4 @@
-"""Resolved component jobs use the ordinary build/profile/calibrate/plan APIs."""
+"""Resolved component jobs use the ordinary build/measure/calibrate/plan APIs."""
 
 import io
 import json
@@ -12,7 +12,7 @@ from functools import partial
 from pathlib import Path
 from threading import Event, Lock
 
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.program import Program, is_finalized
 from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import event, logged_phase, phase
@@ -32,7 +32,7 @@ from localmotion.training.preparation.phases.artifacts import (
     admitted_inventory,
     attempt,
     calibration_at,
-    profile_at,
+    measurement_at,
     program_at,
     reused,
 )
@@ -284,7 +284,7 @@ def _share_finalized_program(
     program: Program,
     group: Workers,
 ) -> Program:
-    """Adopt rank 0's frozen kernels across equivalent ranks before profiling."""
+    """Adopt rank 0's frozen kernels across equivalent ranks before measurement."""
     program_path = root / "programs" / f"{key}.lm"
     canonical_path = root / "programs" / f"{canonical_key}.lm"
     group.gather(None)  # All rank artifacts must exist before reuse.
@@ -321,28 +321,28 @@ def _share_finalized_program(
     return updated
 
 
-@logged_phase("Profile")
-def profile(directory: str | Path) -> None:
-    from localmotion import TaskProfileCache
-    from localmotion.training.preparation.phases.profile import (
+@logged_phase("Measure")
+def measure(directory: str | Path) -> None:
+    from localmotion import TaskMeasurementCache
+    from localmotion.training.preparation.phases.measure import (
         finalize_template_program,
-        profile_template,
+        measure_template,
     )
 
     root, _, original = load_job(directory)
     inventory, _ = admitted_inventory(root, original)
     with workers(inventory.layouts.setup.context.parallelism.world_size) as group:
-        cache = TaskProfileCache(root / "cache")
+        cache = TaskMeasurementCache(root / "cache")
         groups = capture_groups(inventory)
         for index, peers in enumerate(groups, 1):
             key = peers[group.logical_rank]
-            path = root / "profiled" / f"{key}.lm"
+            path = root / "measured" / f"{key}.lm"
 
             def measure(
                 *, key: str = key, path: Path = path, canonical_key: str = peers[0]
             ) -> None:
                 if (
-                    reused(path, group, partial(profile_at, root, inventory, key))
+                    reused(path, group, partial(measurement_at, root, inventory, key))
                     is None
                 ):
                     program_path = root / "programs" / f"{key}.lm"
@@ -358,29 +358,29 @@ def profile(directory: str | Path) -> None:
                         program = _share_finalized_program(
                             root, inventory, key, canonical_key, program, group
                         )
-                    profiled = profile_template(
+                    measured = measure_template(
                         inventory, key, program, rank_map=group.rank_map, cache=cache
                     )
                     with phase("Save task measurements"):
-                        profiled.save(path)
+                        measured.save(path)
 
             template = inventory.templates[key]
             with phase(candidate_title(template, index, len(groups))) as result:
                 describe_candidate(inventory, template)
-                result.rejected = not attempt(root, key, "profile", measure, group)
+                result.rejected = not attempt(root, key, "measure", measure, group)
     admitted_inventory(root, original)
 
 
 @logged_phase("Communication measurement")
 def communicate(directory: str | Path) -> None:
     from localmotion import (
-        OverlapProfileCache,
-        apply_profiles,
+        OverlapMeasurementCache,
+        apply_measurements,
         measure_communication,
         measure_overlap,
     )
     from localmotion.orchestration.communication import communication_probes
-    from localmotion.task.profiling import ProfilingOptions
+    from localmotion.task.measurement_options import MeasurementOptions
 
     root, _, original = load_job(directory)
     inventory, _ = admitted_inventory(root, original)
@@ -418,25 +418,25 @@ def communicate(directory: str | Path) -> None:
                 program=program,
                 collectives=collectives,
                 rank_map=group.rank_map,
-                options=ProfilingOptions.from_dict(
-                    inventory.layouts.setup.config.preparation.profiling.to_dict()
+                options=MeasurementOptions.from_dict(
+                    inventory.layouts.setup.config.preparation.measurement.to_dict()
                 ),
             )
-        cache = OverlapProfileCache(root / "cache")
+        cache = OverlapMeasurementCache(root / "cache")
         for index, peers in enumerate(groups, 1):
             key = peers[group.logical_rank]
             template = inventory.templates[key]
             with phase(candidate_title(template, index, len(groups))):
                 describe_candidate(inventory, template)
                 with phase("Load task measurements"):
-                    profiled = profile_at(root, inventory, key)
+                    measured = measurement_at(root, inventory, key)
                 with phase("Measure compute and collective overlap"):
                     overlap = measure_overlap(
-                        profiled, communication, rank_map=group.rank_map, cache=cache
+                        measured, communication, rank_map=group.rank_map, cache=cache
                     )
                 with phase("Save calibrated measurements"):
-                    apply_profiles(
-                        profiled.program, profiled.profiles.merge(overlap)
+                    apply_measurements(
+                        measured.program, measured.measurements.merge(overlap)
                     ).save(root / "calibrated" / f"{key}.lm")
                     communication.save(root / "communication" / f"{key}.lm")
 
@@ -450,7 +450,7 @@ def plan(directory: str | Path) -> None:
     inventory, rejected = admitted_inventory(root, original)
     with phase("Load measured programs and communication"):
         measured = {
-            key: ProfiledProgram.load(root / "calibrated" / f"{key}.lm")
+            key: MeasuredProgram.load(root / "calibrated" / f"{key}.lm")
             for key in inventory.templates
         }
         communication = {

@@ -33,7 +33,7 @@ def capture_forward_stage_artifacts(
 
     Partitioning itself stops at :class:`Stage`. This conversion belongs to
     graph capture because it adds the geometry-dependent task contract consumed by
-    compilation and profiling.
+    compilation and measurement.
     """
 
     return capture_forward_stages(partitioned.stages)

@@ -21,7 +21,7 @@ from localmotion.training.preparation.capture.templates import (
 from localmotion.training.preparation.planning.identity import (
     candidate_identity,
     execution_names,
-    validate_profile,
+    validate_measurement,
 )
 from localmotion.training.preparation.planning.records import (
     PlannedCandidate,
@@ -101,7 +101,7 @@ def recheck_bundle(
     """Validate uploaded/prepared artifacts before the controller admits them."""
     result = bind_bundle(bundle, inventory)
     for source_key, source in bundle.sources.items():
-        validate_profile(inventory, source_key, source)
+        validate_measurement(inventory, source_key, source)
     pools = {
         rank: next(iter(plans.values())).pool_memory
         for rank, plans in bundle.plans.items()
@@ -212,7 +212,9 @@ def bind_bundle(bundle: TrainingBundle, inventory: TemplateInventory) -> Prepare
         if use is not None
     } | plan_sources(bundle.plans)
     if bundle.sources.keys() != needed_sources:
-        raise ValueError("bundle must contain exactly the referenced source profiles")
+        raise ValueError(
+            "bundle must contain exactly the referenced source measurements"
+        )
     needed_plans: dict[int, set[str]] = {}
     for row in rows:
         for rank, worker in row.source.workers.items():

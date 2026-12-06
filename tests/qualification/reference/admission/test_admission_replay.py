@@ -16,7 +16,7 @@ from localmotion.ir import (
     ObjectSpec,
     ResidencySpec,
     SharedResidencyPolicy,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import (
@@ -46,7 +46,7 @@ def _program(
         devices=(DEVICE,),
         alias_groups=alias_groups,
         objects=objects,
-        profiles=(TaskProfile("profile", runtime_ns, workspace_bytes, "abi"),),
+        measurements=(TaskCost("measure", runtime_ns, workspace_bytes, "abi"),),
         tasks=tasks,
     )
 
@@ -118,7 +118,7 @@ def test_admission_replay_reserves_workspace_for_complete_task_interval() -> Non
             TaskSpec(
                 "forward",
                 COMPUTE,
-                "profile",
+                "measure",
                 inputs=("input_object",),
                 outputs=("output_object",),
             ),
@@ -176,7 +176,7 @@ def test_admission_replay_treats_shared_input_as_externally_resident() -> None:
             TaskSpec(
                 "forward",
                 COMPUTE,
-                "profile",
+                "measure",
                 inputs=("shared_object",),
                 outputs=("output_object",),
             ),
@@ -210,7 +210,7 @@ def test_task_local_reuse_preserves_one_physical_lease(sizes) -> None:
     program = _program(
         (),
         (),
-        (TaskSpec("task", COMPUTE, "profile"),),
+        (TaskSpec("task", COMPUTE, "measure"),),
         workspace_bytes=32,
     )
     schedule = MemorySchedule((), (), ())
@@ -271,7 +271,7 @@ def test_after_task_fetch_reserves_task_released_range_causally() -> None:
             TaskSpec(
                 "boundary",
                 COMPUTE,
-                "profile",
+                "measure",
                 inputs=("released_object",),
             ),
         ),
@@ -316,12 +316,12 @@ def test_admission_replay_emits_causal_eviction_to_fetch_dependency() -> None:
         (AliasGroupSpec("state", "cuda_0", 96, retain_spill_copy=True),),
         (ObjectSpec("state_object", "state", 0, 96),),
         (
-            TaskSpec("produce", COMPUTE, "profile", inputs=("state_object",)),
-            TaskSpec("trigger", COMPUTE, "profile", dependencies=("produce",)),
+            TaskSpec("produce", COMPUTE, "measure", inputs=("state_object",)),
+            TaskSpec("trigger", COMPUTE, "measure", dependencies=("produce",)),
             TaskSpec(
                 "consume",
                 COMPUTE,
-                "profile",
+                "measure",
                 dependencies=("trigger",),
                 inputs=("state_object",),
             ),
@@ -369,7 +369,7 @@ def test_admission_replay_replaces_mutation_without_double_charging() -> None:
             TaskSpec(
                 "update",
                 COMPUTE,
-                "profile",
+                "measure",
                 inputs=("weight_object",),
                 mutations=(MutationSpec("weight_object"),),
             ),
@@ -431,7 +431,7 @@ def test_admission_replay_handoff_changes_owner_without_allocating() -> None:
             TaskSpec(
                 "backward",
                 COMPUTE,
-                "profile",
+                "measure",
                 inputs=("residual_object",),
                 outputs=("gradient_object",),
             ),
@@ -472,11 +472,11 @@ def test_admission_replay_physical_decisions_ignore_task_timing() -> None:
     base = _program(
         (AliasGroupSpec("state", "cuda_0", 64),),
         (ObjectSpec("state_object", "state", 0, 64),),
-        (TaskSpec("task", COMPUTE, "profile", inputs=("state_object",)),),
+        (TaskSpec("task", COMPUTE, "measure", inputs=("state_object",)),),
     )
     slower = replace(
         base,
-        profiles=(replace(base.profiles[0], runtime_ns=1_000_000),),
+        measurements=(replace(base.measurements[0], runtime_ns=1_000_000),),
     )
     schedule = MemorySchedule(
         (ResidencySpec("state", MemoryLocation.DEVICE),),

@@ -1,4 +1,4 @@
-"""The static, unprofiled result of building one concrete computation."""
+"""The static, unmeasured result of building one concrete computation."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from localmotion.ir.program.checks import (
     require_shapes,
 )
 from localmotion.parallelism import Parallelism
+from localmotion.schema import TASK_FORM_KEY
 from localmotion.serialization.sharing import (
     read_record,
     shared_writer,
@@ -45,11 +46,11 @@ class TaskDefinition:
 
     Parameters
     ----------
-    profile_key : str
-        The form's key: tasks name it, and profiles are looked up by it.
+    measurement_key : str
+        The form's key: tasks name it, and measurements are looked up by it.
         Nonempty.
     compatibility_digest : str
-        Identity of the form's finalized implementation. A profile measured
+        Identity of the form's finalized implementation. A measurement measured
         for another implementation does not apply. Nonempty.
     workspace_bytes : int, optional
         Temporary memory the build knows the form needs, in bytes. None means
@@ -65,14 +66,19 @@ class TaskDefinition:
         If a key is empty, or ``workspace_bytes`` is not a nonnegative integer.
     """
 
-    profile_key: str
+    measurement_key: str
     compatibility_digest: str
     workspace_bytes: int | None = None
     name: str = ""
     module_paths: tuple[str, ...] = ()
 
+    def _wire_record(self) -> dict[str, Any]:
+        fields = asdict(self)
+        fields[TASK_FORM_KEY] = fields.pop("measurement_key")
+        return fields
+
     def __post_init__(self) -> None:
-        if not self.profile_key or not self.compatibility_digest:
+        if not self.measurement_key or not self.compatibility_digest:
             raise ValueError("task key and compatibility digest must be nonempty")
         if self.workspace_bytes is not None:
             nonnegative_int(self.workspace_bytes, "workspace_bytes")
@@ -86,8 +92,8 @@ class Program(Artifact):
     `build_step`, `build_forward_backward` and `build_forward` return one, as
     do `optimizer_program`, `backward_program` and `instantiate_examples`;
     ``Program.load`` reads a saved one. It holds no costs or pools and names no
-    real device: `measure_program` profiles its tasks and `apply_profiles`
-    attaches the profiles. Profile keys name task forms; task IDs name their
+    real device: `measure_computation` measures its tasks and `apply_measurements`
+    attaches the measurements. Measurement keys name task forms; task IDs name their
     occurrences. It is read-only.
 
     Attributes
@@ -101,7 +107,7 @@ class Program(Artifact):
     tasks : tuple of TaskSpec
         The tasks of one invocation.
     task_definitions : tuple of TaskDefinition
-        The task forms, one per profile key.
+        The task forms, one per measurement key.
     initial_residency : tuple of ResidencySpec
         Where storage is when an invocation starts.
     final_residency : tuple of ResidencySpec
@@ -112,12 +118,12 @@ class Program(Artifact):
     name : str
         A readable name, such as the model's class name.
     setup : mapping
-        The device and software builds its code was finalized for. Profiles
+        The device and software builds its code was finalized for. Measurements
         and execution must match it.
     sources : mapping of str to sequence of str
         Model names, such as parameter and input names, by storage ID.
     executables : mapping of str to bytes
-        Finalized task code, by profile key.
+        Finalized task code, by measurement key.
     bindings : mapping
         How inputs, outputs, model state and controls map onto objects, with
         the build's other metadata. ``bindings["kind"]`` is ``"step"``,
@@ -163,7 +169,7 @@ class Program(Artifact):
         if not isinstance(self.task_definitions, tuple):
             raise TypeError("task_definitions must be a tuple")
         identities = index_identities(
-            self, tuple(item.profile_key for item in self.task_definitions)
+            self, tuple(item.measurement_key for item in self.task_definitions)
         )
         check_alias_groups(self, identities)
         check_objects(self, identities)
@@ -230,7 +236,7 @@ class Program(Artifact):
                     "task_alternative_groups",
                 )
             },
-            "task_definitions": [asdict(item) for item in self.task_definitions],
+            "task_definitions": [item._wire_record() for item in self.task_definitions],
             "name": self.name,
             "setup": plain(self.setup) if copy_metadata else self.setup,
             "sources": plain(self.sources) if copy_metadata else self.sources,
@@ -304,7 +310,11 @@ class Program(Artifact):
                 for index, item in enumerate(data[name])
             )
         data["task_definitions"] = tuple(
-            TaskDefinition(**item) for item in data["task_definitions"]
+            TaskDefinition(
+                measurement_key=item[TASK_FORM_KEY],
+                **{k: v for k, v in item.items() if k != TASK_FORM_KEY},
+            )
+            for item in data["task_definitions"]
         )
         try:
             data["executables"] = {
@@ -329,9 +339,9 @@ def is_finalized(program: Program) -> bool:
 
 
 def require_finalized(program: Program) -> None:
-    """Reject unfinalized Programs before profiling or execution."""
+    """Reject unfinalized Programs before measurement or execution."""
     if not is_finalized(program):
         raise ValueError(
             "Program has unfinalized tasks and must be finalized before "
-            "profiling or execution"
+            "measurement or execution"
         )

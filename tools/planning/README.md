@@ -2,7 +2,7 @@
 
 These tools measure the planner across a reproducible corpus of workloads.
 
-- [Corpus collection](corpus/README.md) builds and profiles programs on a GPU.
+- [Corpus collection](corpus/README.md) builds and measurements programs on a GPU.
 - [Evaluation](evaluation/README.md) reuses that corpus to compare planner settings,
   memory budgets and transfer assumptions on CPU.
 - `cases/` contains the model specifications shared with performance qualification.

@@ -1,6 +1,6 @@
 # LocalMotion engine
 
-Build, profile, plan and execute model computations within an explicit memory
+Build, measure, plan and execute model computations within an explicit memory
 budget. The Python package is `localmotion`; its public phase APIs and native
 planner/runtime are installed together.
 

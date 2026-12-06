@@ -69,7 +69,7 @@ def compute_record(
         simulated_ready_at_seconds=interval.ready_ns / 1e9,
         simulated_started_at_seconds=simulated_start,
         simulated_finished_at_seconds=simulated_end,
-        expected_profile_seconds=task.expected_profile_seconds,
+        expected_measurement_seconds=task.expected_measurement_seconds,
         compute_reached_at_seconds=item.reached,
         compute_started_at_seconds=item.started,
         compute_finished_at_seconds=item.finished,

@@ -53,7 +53,7 @@ def new_plan(runtime):
         alias_groups=(),
         objects=(),
         tasks=(),
-        profiles=(),
+        measurements=(),
     )
     bridge = RuntimeBridge(
         runtime,

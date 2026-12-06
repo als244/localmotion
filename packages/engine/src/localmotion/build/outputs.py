@@ -1,4 +1,4 @@
-"""Give returned input/state views an owned, profiled snapshot at the boundary."""
+"""Give returned input/state views an owned, measured snapshot at the boundary."""
 
 from collections.abc import Callable
 from dataclasses import replace

@@ -57,7 +57,7 @@ the spans or constrain the triggers, so it can invoke these policies again.
 
 PressureFit consumes a [program](program.md), declared initial and final
 residency, machine capacities and bandwidths, and `SearchOptions`. Task facts
-include inputs, outputs, mutations, dependencies, profiled runtimes, and
+include inputs, outputs, mutations, dependencies, measured runtimes, and
 workspace. Alias facts include sizes, access/write histories, and whether a
 spill copy may be retained. Names and framework-specific metadata do not
 affect the search.
@@ -183,7 +183,7 @@ spill memory requires an ordinary fetch. A zero-duration control task in
 generated training programs supplies an action boundary before the first
 computation; there is no free promotion of spill inputs to device memory.
 
-For task $i$ with profiled runtime $c_i$, let $P_i$ contain its data and
+For task $i$ with measured runtime $c_i$, let $P_i$ contain its data and
 ordering dependencies and the previous task on its device stream. Before
 transfer stalls, its earliest start $S_i$ and finish $F_i$ are
 
@@ -665,7 +665,7 @@ request more candidates without changing the selected plan or its cache key. Eac
 - the seed and every cut, with enough pressure updates to replay the spans;
 - winning and rejected cut rankings, and the top three over-budget boundaries;
 - links between reductions, emitted-plan steps, and the kept answer;
-- task profile durations and the returned plan's task timings;
+- task measurement durations and the returned plan's task timings;
 - alias members and optional semantic object/task labels for later analysis.
 
 Semantic names such as forward stage, microbatch, parameter path, or activation

@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from localmotion.ir import MutationSpec, ResourceKind, ResourceSpec, TaskSpec
+from localmotion.schema import TASK_FORM_KEY
 from localmotion_client.config.plan_candidates import (
     OPTIMIZER_ORDERINGS,
     OptimizerOrdering,
@@ -109,7 +110,7 @@ def place_optimizer(
         task = TaskSpec(
             identifier,
             ResourceSpec(device_id, ResourceKind.COMPUTE),
-            component["profile_key"],
+            component[TASK_FORM_KEY],
             dependencies=dependencies,
             inputs=inputs,
             mutations=tuple(MutationSpec(value) for value in component["mutations"]),
@@ -124,7 +125,7 @@ def place_optimizer(
                 TaskSpec(
                     publish_id,
                     ResourceSpec(device_id, ResourceKind.COMPUTE),
-                    publication["profile_key"],
+                    publication[TASK_FORM_KEY],
                     dependencies=(previous,),
                     inputs=(publication["source"], destination),
                     mutations=(MutationSpec(destination),),

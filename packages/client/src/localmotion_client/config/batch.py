@@ -20,7 +20,7 @@ class BatchConfig(Record):
         the whole batch across all workers and includes scheduled padding
         for capacities marked as scheduled.
     typical : mapping, default {}
-        Workload-specific hints for the representative data used in profiling.
+        Workload-specific hints for the representative data used in measurement.
         For separate phases, supply hints in ``BuildCandidates.typical``.
         Fixed-shape stacked inputs need no hints.
     """

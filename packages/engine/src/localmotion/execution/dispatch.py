@@ -126,7 +126,7 @@ def _run(
             if bound.entry.task_id == trace.last:
                 trace.timing.record_compute_end(stream)
     # A returned input alias is an in-place update. Extra eager reductions would
-    # be unprofiled work, so refuse those until build packages that computation.
+    # be unmeasured work, so refuse those until build packages that computation.
     for slot in entry.options.contribution_slots:
         alias = state.aliases[slot.object_id]
         value = leaves[slot.leaf_index]

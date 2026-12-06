@@ -77,7 +77,7 @@ class TaskResourcePhase:
             The decoded JSON value.
         path : str
             Where the value sits in its document, such as
-            ``"program.profiles[0].resource_phases[0]"``.
+            ``"program.measurements[0].resource_phases[0]"``.
             Error paths start with it.
 
         Returns
@@ -171,7 +171,7 @@ class TaskOverlapCost:
             The decoded JSON value.
         path : str
             Where the value sits in its document, such as
-            ``"program.profiles[0].overlap_costs[0]"``.
+            ``"program.measurements[0].overlap_costs[0]"``.
             Error paths start with it.
 
         Returns
@@ -207,26 +207,26 @@ def validate_task_timing(
     resource_phases: tuple[TaskResourcePhase, ...],
     overlap_costs: tuple[TaskOverlapCost, ...],
 ) -> None:
-    """Shared validation for neutral profiles and frontend measurements."""
+    """Shared validation for neutral measurements and frontend measurements."""
     for name, values, kind in (
         ("resource_phases", resource_phases, TaskResourcePhase),
         ("overlap_costs", overlap_costs, TaskOverlapCost),
     ):
-        require_tuple(values, f"profile.{name}")
+        require_tuple(values, f"measurement.{name}")
         require(
             all(isinstance(item, kind) for item in values),
-            f"profile.{name}",
+            f"measurement.{name}",
             "invalid timing measurement",
         )
     require(
         not resource_phases
         or sum(item.duration_ns for item in resource_phases) == runtime_ns,
-        "profile.resource_phases",
+        "measurement.resource_phases",
         "phase durations must sum to runtime_ns",
     )
     keys = [(item.timing_class, item.bytes) for item in overlap_costs]
     require(
         len(keys) == len(set(keys)),
-        "profile.overlap_costs",
+        "measurement.overlap_costs",
         "duplicate timing class and message size",
     )

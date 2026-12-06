@@ -68,13 +68,13 @@ def _collectives(
                 for rank in group:
                     plan = actual[rank]
                     definitions = {
-                        d.profile_key: d.compatibility_digest
+                        d.measurement_key: d.compatibility_digest
                         for d in plan.program.task_definitions
                     }
-                    # Costing may append workspace suffixes to profile IDs.
+                    # Costing may append workspace suffixes to measurement IDs.
                     # Compare the original finalized form, not a cost-only ID.
                     originals = {
-                        task.task_id: task.profile_id for task in plan.program.tasks
+                        task.task_id: task.measurement_id for task in plan.program.tasks
                     }
                     sequences.append(
                         (

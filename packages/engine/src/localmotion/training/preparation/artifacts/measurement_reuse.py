@@ -19,7 +19,7 @@ from localmotion_client.protocol.training import ResolvedTraining
 
 REUSE_NAME = "reused.json"
 METADATA_BYTES = 16 << 20
-_STAGES = ("programs", "profiled", "calibrated", "communication")
+_STAGES = ("programs", "measured", "calibrated", "communication")
 
 
 def require_staged_reuse(root: Path, config: ResolvedTraining) -> None:
@@ -51,8 +51,8 @@ def stage_measurements(
     """Copy original compatible files; phase workers still validate their target.
 
     The service must authenticate a completed preparation record before passing
-    this stream. An uploaded archive is not sufficient provenance. Build/profile
-    reuse follows exact capture identities and profiling controls. Calibration
+    this stream. An uploaded archive is not sufficient provenance. Build/measure
+    reuse follows exact capture identities and measurement controls. Calibration
     additionally requires the same complete inventory and physical assignment.
     The caller owns a fresh directory containing only its new preparation job,
     and the whole host/disk envelope through cleanup.
@@ -73,11 +73,12 @@ def stage_measurements(
         files = PhaseCollection(archive, kind=MEASUREMENT_FORMAT, max_files=max_files)
         selected, calibration = _select(files, inventory, context)
         requested = inventory.layouts.setup.config
+        descriptions = {dest: files.files[src] for dest, src in selected.items()}
         receipt = {
             "version": 1,
             "configuration": digest(requested.to_dict()),
             "source": reference.to_dict(),
-            "files": selected,
+            "files": descriptions,
             "calibration_reused": calibration,
         }
         body = encoded(receipt)
@@ -94,16 +95,16 @@ def stage_measurements(
         directories = {Path(name).parent for name in selected}
         count = len(existing) + len(selected) + len(directories) + 1
         used = 4096 * count + sum(path.stat().st_size for path in existing)
-        used += len(body) + sum(row["size_bytes"] for row in selected.values())
+        used += len(body) + sum(row["size_bytes"] for row in descriptions.values())
         if count > max_files or used > max_disk_bytes:
             raise ValueError(
                 "measurement reuse exceeds the preparation storage envelope"
             )
-        for name in selected:
+        for name, member in selected.items():
             target = root / name
             target.parent.mkdir(exist_ok=True)
-            with files.open(name) as stream, target.open("xb") as destination:
-                files.verify(name, stream, destination)
+            with files.open(member) as stream, target.open("xb") as destination:
+                files.verify(member, stream, destination)
         # This completion marker is written only after every selected file agrees.
         with (root / REUSE_NAME).open("xb") as destination:
             destination.write(body)
@@ -114,7 +115,7 @@ def _select(
     files: PhaseCollection,
     inventory: TemplateInventory,
     context: Mapping[str, Any],
-) -> tuple[dict[str, Any], bool]:
+) -> tuple[dict[str, str], bool]:
     manifest = files.manifest
     original = ResolvedTraining.from_dict(manifest["configuration"])
     descriptions, captures = manifest["files"], manifest["captures"]
@@ -127,28 +128,45 @@ def _select(
     common = inventory.templates.keys() & captures.keys()
     if not common:
         raise ValueError("measurement export has no compatible requested captures")
-    profiles = (
-        original.preparation.profiling == requested.preparation.profiling
+    measurements = (
+        original.preparation.measurement == requested.preparation.measurement
         and original.preparation.external_headroom_bytes
         == requested.preparation.external_headroom_bytes
     )
+    # Older collections stored measured Programs under the stage name "profiled".
+    # Validate the original path before staging the bytes under their current name.
+    by_capture: dict[str, dict[str, str]] = {}
+    for key in common:
+        stages = {}
+        for original_stage, path in captures[key]["files"].items():
+            stage = "measured" if original_stage == "profiled" else original_stage
+            if stage not in _STAGES:
+                continue
+            if (
+                stage in stages
+                or path != f"{original_stage}/{key}.lm"
+                or path not in descriptions
+            ):
+                raise ValueError(
+                    "measurement file is outside its declared capture or duplicated"
+                )
+            stages[stage] = path
+        by_capture[key] = stages
     calibration = (
-        profiles
+        measurements
         and inventory.templates.keys() == captures.keys()
         and dict(context) == manifest.get("context")
-        and all(set(_STAGES) <= captures[key]["files"].keys() for key in common)
+        and all(set(_STAGES) <= stages.keys() for stages in by_capture.values())
     )
-    stages = _STAGES if calibration else _STAGES[:2] if profiles else _STAGES[:1]
+    reusable = _STAGES if calibration else _STAGES[:2] if measurements else _STAGES[:1]
     selected = {}
     for key in sorted(common):
-        for stage in stages:
-            path = captures[key]["files"].get(stage)
+        for stage in reusable:
+            path = by_capture[key].get(stage)
             if path is None:
                 # Retry failed cases; retain their old diagnostics in the source.
                 continue
-            if path != f"{stage}/{key}.lm" or path not in descriptions:
-                raise ValueError("measurement file is outside its declared capture")
-            selected[path] = descriptions[path]
+            selected[f"{stage}/{key}.lm"] = path
     if not selected:
         raise ValueError("measurement export has no completed compatible files")
     return selected, calibration

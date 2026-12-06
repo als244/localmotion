@@ -29,7 +29,7 @@ python -m tools.pressurefit_trace.video render "$TRACE" --reduction all \
 python -m tools.pressurefit_trace.video render "$TRACE" --reduction answer \
     --output runs/example/winning_reduction.mp4
 
-# Equal-width tasks instead of widths proportional to profiled duration.
+# Equal-width tasks instead of widths proportional to measured duration.
 python -m tools.pressurefit_trace.video render "$TRACE" --axis task \
     --output runs/example/trajectory_tasks.mp4
 
@@ -89,7 +89,7 @@ and automatic example-selection options apply only to `render`.
 | Argument | Default | Meaning |
 | --- | --- | --- |
 | `--title` | Recorded workload | Override the workload label, for example to distinguish measured bandwidth from a simulated bandwidth assumption. |
-| `--axis compute` / `--axis task` | `compute` | Cumulative profiled seconds, or equal-width tasks with task indices. Changes drawing coordinates only. |
+| `--axis compute` / `--axis task` | `compute` | Cumulative measured seconds, or equal-width tasks with task indices. Changes drawing coordinates only. |
 | `--pressure-scale` | `adaptive` | Shrink the pressure y-axis as cuts approach the budget, keeping zero and the flat budget line visible. `fixed` retains one scale. |
 | `--pressure-view` | `total` | Include the fixed resident pool by role. `reducer` omits it from both usage and budget. Both views include task workspace as a separate layer beneath a flat budget; boundary excess and decisions are identical. |
 | `--details` | off | Add the teaching sequence with explanation cards and slow examples. |
@@ -181,7 +181,7 @@ intervening decision for one frame instead of batching those passages.
 - The chosen row says **Release** (a spill copy is available) or **Evict**
   (writeback is needed), becoming **Released** or **Evicted** after the cut.
   It names the release/eviction boundary and the next task's semantic name and
-  starting boundary. The duration is profiled compute from that release/eviction
+  starting boundary. The duration is measured compute from that release/eviction
   boundary until the next task begins; the selected pressure boundary may lie
   inside this gap. The release/eviction label marks the start of removed
   residency, not a simulated transfer completion timestamp.
@@ -247,7 +247,7 @@ intervening decision for one frame instead of batching those passages.
   identifies `Cut X (Boundary Y)` and colors the selected object's name by its
   role, matching the timeline and pressure legend.
 - The decision panel breaks down the task immediately after the selected
-  boundary into inputs, outputs, mutated objects, and profiled workspace.
+  boundary into inputs, outputs, mutated objects, and measured workspace.
   Parentheses count distinct declared objects; bytes count their unique full
   storage aliases, matching the planner's allocation unit. Categories may
   overlap. The total unions all three object/alias sets before adding workspace,
@@ -267,23 +267,23 @@ intervening decision for one frame instead of batching those passages.
   remain readable with `--pressure-view reducer`; missing composition is shown
   as **Unattributed**, preserving exact totals. Record the candidate again to
   obtain its role breakdown and resident reservations.
-- The compute axis uses summed profiled task durations, not the emitted plan's
+- The compute axis uses summed measured task durations, not the emitted plan's
   wall-clock start times. A task-index view uses the same state and pressure.
   Neither view invents fetch/eviction timestamps from a cut's score.
 - A selected recompute backward task starts with a **lime R segment**, labeled
   with the same stage and microbatch as its backward segment, for example
   `R16 · mb14` and `B16 · mb14`. Its
-  length is the profiled recompute-backward duration minus the save-backward
+  length is the measured recompute-backward duration minus the save-backward
   duration from the same task-alternative group. The remaining task stays in
   the backward color. On the task-index axis the lime segment occupies the
   same fraction of the equal-width task. This is a duration decomposition,
   not a separately traced kernel. The signed difference and both source task
-  profiles remain in the analysis/storyboard; a negative profiling difference
+  measurements remain in the analysis/storyboard; a negative measurement difference
   draws no lime segment. Ambiguous or missing save/recompute pairs stay
   unshaded instead of borrowing a duration from another stage.
 - Release/eviction labels describe the reducer's proposed residency cut.
   Execution timing requires the emitted schedule for that candidate step;
-  neither the cut score nor a profiled compute gap is a transfer timestamp.
+  neither the cut score nor a measured compute gap is a transfer timestamp.
 - Every reduction resets to the seed. Capacity and extra-pressure refinements
   carry over as recorded. A reduction ending analytically infeasible is labeled
   as such; it is not described as a fit.

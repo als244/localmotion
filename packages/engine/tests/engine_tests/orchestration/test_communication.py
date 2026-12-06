@@ -1,4 +1,4 @@
-"""Candidate composition retains exact probe geometry and independent profiles."""
+"""Candidate composition retains exact probe geometry and independent measurements."""
 
 from dataclasses import replace
 

@@ -10,11 +10,11 @@ from localmotion import (
     Parallelism,
     ParameterStorage,
     Sharded,
-    apply_profiles,
+    apply_measurements,
     build_forward,
     build_forward_backward,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.artifacts.tensors import shared_model_aliases
@@ -53,7 +53,7 @@ def parallelism(mode):
 
 @pytest.mark.cuda
 @pytest.mark.parametrize("mode", ["replicated", "local_experts", "cutoff"])
-def test_mixed_ownership_builds_and_profiles_without_groups(
+def test_mixed_ownership_builds_and_measurements_without_groups(
     tmp_path, monkeypatch, mode
 ):
     if not torch.cuda.is_available():
@@ -98,14 +98,16 @@ def test_mixed_ownership_builds_and_profiles_without_groups(
         assert [p["operation"] for p in completions["local"]["phases"]] == [
             "all_reduce"
         ]
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-    profiled = apply_profiles(program, profiles)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
+    measured = apply_measurements(program, measurements)
     info = estimated_communication(program, topology={"node0": (0, 1)})
     for ordering in ("tail", "stage_interleaved"):
         plan = plan_program(
-            profiled,
+            measured,
             memory_budgets=MemoryBudgets(
-                profiled.fixed_device_bytes + (8 << 20), 8 << 20
+                measured.fixed_device_bytes + (8 << 20), 8 << 20
             ),
             communication_info=info,
             optimizer_ordering=ordering,
@@ -113,7 +115,7 @@ def test_mixed_ownership_builds_and_profiles_without_groups(
         assert plan.simulation_only_reasons
         plan.save(tmp_path / f"{ordering}.lm")
     program.save(tmp_path / "program.lm")
-    profiled.save(tmp_path / "profiled.lm")
+    measured.save(tmp_path / "measured.lm")
 
     # Sharded optimizer publication pads the 35-element dense weight. All
     # builders must derive the same storage, even when no update is captured.

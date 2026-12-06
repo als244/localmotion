@@ -24,7 +24,7 @@ def test_identical_executable_with_different_zip_headers_is_stored_once(tmp_path
         with ZipFile(tmp_path / name, "w") as inner:
             inner.writestr("artifact.json", name)
             inner.writestr(info, payload, compress_type=ZIP_DEFLATED)
-    packed = tmp_path / "build.lm"
+    packed = tmp_path / "builds.lm"
     with ZipFile(packed, "x") as archive:
         write_collection(
             archive, tmp_path, names, {"format": MEASUREMENT_FORMAT, "version": 2}

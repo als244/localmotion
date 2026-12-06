@@ -49,7 +49,7 @@
       "head_scratch_bytes": null
     }
   ],
-  "profiling": {
+  "measurement": {
     "device": "cuda:0",
     "warmup_seconds": 0.05,
     "measure_seconds": 0.18,

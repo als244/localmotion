@@ -24,10 +24,10 @@ takes an id, then names it in the `LocalMotionPlanDescription` it creates the
 plan from.
 
 The id is taken before creation rather than returned by it because the caller
-needs it earlier. Allocation scopes — profiling probes, which run under the plan
+needs it earlier. Allocation scopes — measurement probes, which run under the plan
 but outside any of its tasks — name the plan they are measuring for, and the
 runtime has no task there to read a plan from. One number therefore spans the
-whole period a plan owns, the profiling that precedes its tasks included.
+whole period a plan owns, the measurement that precedes its tasks included.
 
 Creation enforces that an id is used once: an id the runtime did not issue is
 refused, and so is one some plan has already been created with, whether that
@@ -53,7 +53,7 @@ thread's scope there would attribute the bytes to the wrong task.
 the pool reads as:
 
     plan 7 task 1112                   a task of plan 7 made it
-    plan 7 profiling scope #40         a probe for plan 7 made it
+    plan 7 measurement scope #40         a probe for plan 7 made it
     runtime object                     the runtime holds it for a named object
     no scope                           no scope was open: nothing a plan made
 
@@ -118,7 +118,7 @@ of being inferred from where the offsets fall.
 
 **Cleanup.** A plan closing can ask which ranges its own scopes made, which is
 exactly the set it is entitled to release: everything its tasks and its
-profiling probes allocated, and nothing a sibling plan or a provider did.
+measurement probes allocated, and nothing a sibling plan or a provider did.
 Without the id it would have to guess from task ids that a sibling plan may also
 be using, and would have no way to tell its own probe's leftovers from a
 provider's workspace.

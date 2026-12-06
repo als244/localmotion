@@ -43,12 +43,12 @@ scripts work through either connection.
 ## Hardware for each phase
 
 Build can capture every logical rank on the same device. Its compute capability
-and toolchain must match those used for profiling. Profile measures compute and
+and toolchain must match those used for measurement. Measure records compute, memory, and
 communication on the target GPU topology. Plan needs CPU workers and a
 compatible workload package. Execute needs GPUs that satisfy a saved plan's
 memory and topology requirements.
 
-Phases can share a working directory or transfer `build.lm`, `profile.lm` and
+Phases can share a working directory or transfer `builds.lm`, `measurements.lm` and
 `plans.lm` as each file becomes available. For a complete example, see
 [Qwen3-30B-A3B pretraining](../../examples/qwen-pretraining.md).
 
@@ -79,7 +79,7 @@ chunks, one exchange each.
 
 `ServerLimits.creation` holds one creation's envelopes. Its
 `max_preparation_files`, 65,536 by default, bounds the entries of a
-preparation's working directory, profiling cache included: workers whose
+preparation's working directory, measurement cache included: workers whose
 programs differ keep one cache entry per worker and task, so the count grows
 with both. A preparation beyond an envelope fails with the envelope named, and
 its directory is removed without being published.
@@ -244,7 +244,7 @@ srun --ntasks-per-node=1 bash -c '
 
 Use `ServiceClient(os.environ["LOCALMOTION_URL"], ssl_context=tls)` from the application,
 where `tls = ssl.create_default_context(cafile="/etc/localmotion/ca.crt")`.
-The controller can stay running between profiling and execution allocations.
+The controller can stay running between measurement and execution allocations.
 The single-node Qwen example starts a local service inside each GPU job. [Qwen pretraining](../../examples/qwen-pretraining.md)
 
 The two-node Qwen example also runs the controller inside the allocation, on the

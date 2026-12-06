@@ -19,7 +19,7 @@ from localmotion.training.preparation.capture.templates import (
 )
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.phases.launcher import run_phases
-from localmotion.training.preparation.setup import resolve_training
+from localmotion.training.preparation.setup import resolve_plan_setup, resolve_training
 from localmotion_client._records import names
 from localmotion_client.protocol.training import ResolvedTraining
 
@@ -68,9 +68,13 @@ class PreparationJob(Artifact):
         ):
             raise ValueError("host_limit_bytes must be a nonnegative int or None")
 
-    def resolve(self) -> tuple[Registry, TemplateInventory]:
+    def resolve(self, *, prebuilt: bool = False) -> tuple[Registry, TemplateInventory]:
         registry = load_registry(self.packages)
-        setup = resolve_training(registry, config=self.config)
+        setup = (
+            resolve_plan_setup(registry, self.config)
+            if prebuilt
+            else resolve_training(registry, config=self.config)
+        )
         return registry, capture_inventory(prepare_layouts(setup))
 
     def to_dict(self) -> dict[str, Any]:
@@ -123,7 +127,7 @@ def prepare_job(
         config=config,
         environment=environment,
         launch=launch,
-        phases=("build", "profile", "communicate", "plan"),
+        phases=("build", "measure", "communicate", "plan"),
         host_limit_bytes=host_limit_bytes,
     ) as (root, _):
         bundle = TrainingBundle.load(root / BUNDLE_NAME)
@@ -143,7 +147,7 @@ def measure_job(
     """Run the same preparation through measurement, without planning or workers.
 
     The directory retains every requested build case and its measured artifacts
-    or recoverable rejection. Explicit invocation may reuse exact build/profile
+    or recoverable rejection. Explicit invocation may reuse exact build/measure
     files; communication measurement runs on the assigned target workers.
     """
     with _run_job(
@@ -152,7 +156,7 @@ def measure_job(
         config=config,
         environment=environment,
         launch=launch,
-        phases=("build", "profile", "communicate"),
+        phases=("build", "measure", "communicate"),
     ) as (root, _):
         return root
 
@@ -175,7 +179,7 @@ def _run_job(
     root = Path(directory).resolve()
     require_staged_reuse(root, config)
     requested = PreparationJob(tuple(packages), config, host_limit_bytes)
-    registry, inventory = requested.resolve()
+    registry, inventory = requested.resolve(prebuilt=(root / PREBUILT_NAME).is_file())
     created = False
     try:
         root.mkdir(parents=True)
@@ -221,5 +225,5 @@ def load_job(directory: str | Path) -> tuple[Path, Registry, TemplateInventory]:
     root = Path(directory)
     job = PreparationJob.load(root / JOB_NAME)
     require_staged_reuse(root, job.config)
-    registry, inventory = job.resolve()
+    registry, inventory = job.resolve(prebuilt=(root / PREBUILT_NAME).is_file())
     return root, registry, inventory

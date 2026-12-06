@@ -18,7 +18,7 @@ class Network(nn.Module):
 
 
 @pytest.mark.cuda
-def test_build_and_profile_preserve_rng_and_cold_execution_replays_it(tmp_path):
+def test_build_and_measurement_preserve_rng_and_cold_execution_replays_it(tmp_path):
     torch.manual_seed(1009)
     model, x = Network(), torch.ones(3, 8)
     torch.cuda.init()

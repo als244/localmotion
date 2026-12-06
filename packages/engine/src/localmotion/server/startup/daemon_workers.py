@@ -381,7 +381,7 @@ class DaemonWorkerNode:
         if any(settings != self._capture_settings for settings in captures):
             raise ValueError("node workers disagree on profiler settings")
         if (self._capture_settings is None) != (capture_limits is None):
-            raise ValueError("profiled workers require explicit collector allowances")
+            raise ValueError("measured workers require explicit collector allowances")
         self._capture_limits = capture_limits
         self._launches = {
             rank: WorkerLaunch(

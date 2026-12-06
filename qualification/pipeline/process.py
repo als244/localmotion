@@ -39,6 +39,6 @@ def run_phase(
         print(f"{phase}: {status} in {phases[phase]:.3f}s", flush=True)
 
 
-def profile_and_plan(directory: Path) -> None:
-    run_phase(directory, "profile", "qualification.pipeline.profile", directory)
+def measure_and_plan(directory: Path) -> None:
+    run_phase(directory, "measure", "qualification.pipeline.measure", directory)
     run_phase(directory, "plan", "qualification.pipeline.plan", directory, cpu=True)

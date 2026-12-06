@@ -13,7 +13,7 @@ LOG_CHUNK_BYTES = 16 << 10
 MAX_LOG_STREAMS = 2048
 LOG_STREAMS = tuple(
     f"{phase}.{stream}"
-    for phase in ("startup", "build", "profile", "communicate", "plan", "converting")
+    for phase in ("startup", "build", "measure", "communicate", "plan", "converting")
     for stream in ("stdout", "stderr")
 )
 
@@ -22,7 +22,7 @@ def log_stream(name: str) -> bool:
     return isinstance(name, str) and (
         name in LOG_STREAMS
         or re.fullmatch(
-            r"(worker|profile-layout|communicate-layout)-(0|[1-9][0-9]{0,5})\.(stdout|stderr)",
+            r"(worker|measurement-layout|communicate-layout)-(0|[1-9][0-9]{0,5})\.(stdout|stderr)",
             name,
         )
         is not None

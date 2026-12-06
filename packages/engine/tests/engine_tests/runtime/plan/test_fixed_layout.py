@@ -14,7 +14,7 @@ from localmotion.ir import (
     MemorySchedule,
     ObjectSpec,
     ResidencySpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import (
@@ -46,8 +46,8 @@ def test_rank_local_temporary_uses_certified_slot_without_enlarging_it():
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("alias_000000", "cuda_0", 8),),
         objects=(ObjectSpec("object_000000", "alias_000000", 0, 8),),
-        profiles=(TaskProfile("profile", 10, 16, "abi"),),
-        tasks=(TaskSpec("task_000000", COMPUTE, "profile", inputs=("object_000000",)),),
+        measurements=(TaskCost("measure", 10, 16, "abi"),),
+        tasks=(TaskSpec("task_000000", COMPUTE, "measure", inputs=("object_000000",)),),
     )
     resident = (ResidencySpec("alias_000000", MemoryLocation.DEVICE),)
     schedule = MemorySchedule(
@@ -151,19 +151,19 @@ def test_fixed_layout_reuses_completed_eviction_without_changing_makespan() -> N
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 64, retain_spill_copy=True),),
         objects=(ObjectSpec("state_object", "state", 0, 64),),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
-            TaskSpec("produce", COMPUTE, "profile", inputs=("state_object",)),
+            TaskSpec("produce", COMPUTE, "measure", inputs=("state_object",)),
             TaskSpec(
                 "trigger",
                 COMPUTE,
-                "profile",
+                "measure",
                 dependencies=("produce",),
             ),
             TaskSpec(
                 "consume",
                 COMPUTE,
-                "profile",
+                "measure",
                 dependencies=("trigger",),
                 inputs=("state_object",),
             ),
@@ -219,12 +219,12 @@ def test_fixed_layout_gives_resident_leases_static_homes_after_the_assignment() 
             ObjectSpec("big_object", "big", 0, 64),
             ObjectSpec("small_object", "small", 0, 8),
         ),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "consume",
                 COMPUTE,
-                "profile",
+                "measure",
                 inputs=("big_object", "small_object"),
             ),
         ),
@@ -278,8 +278,8 @@ def test_fixed_layout_maps_same_task_allocator_reuse_to_one_lease(sizes) -> None
         devices=(DEVICE,),
         alias_groups=(),
         objects=(),
-        profiles=(TaskProfile("profile", 10, 32, "abi"),),
-        tasks=(TaskSpec("task", COMPUTE, "profile"),),
+        measurements=(TaskCost("measure", 10, 32, "abi"),),
+        tasks=(TaskSpec("task", COMPUTE, "measure"),),
     )
     schedule = MemorySchedule((), (), ())
     config = SimulationConfig.single_device(
@@ -338,12 +338,12 @@ def test_fixed_layout_keeps_caller_owned_output_outside_reusable_slice() -> None
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("alias_000000", "cuda_0", 8),),
         objects=(ObjectSpec("object_000000", "alias_000000", 0, 8),),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "task_000000",
                 COMPUTE,
-                "profile",
+                "measure",
                 outputs=("object_000000",),
             ),
         ),
@@ -428,18 +428,18 @@ def test_fixed_layout_keeps_only_final_fetched_output_lease_dynamic() -> None:
             ),
         ),
         objects=(ObjectSpec("object_000000", "alias_000000", 0, 8),),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "task_000000",
                 COMPUTE,
-                "profile",
+                "measure",
                 outputs=("object_000000",),
             ),
             TaskSpec(
                 "task_000001",
                 COMPUTE,
-                "profile",
+                "measure",
                 dependencies=("task_000000",),
             ),
         ),
@@ -542,24 +542,24 @@ def test_fixed_layout_projects_eviction_reuse_to_indexed_runtime_ids() -> None:
             ),
         ),
         objects=(ObjectSpec("object_000000", "alias_000000", 0, 64),),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "task_000000",
                 COMPUTE,
-                "profile",
+                "measure",
                 inputs=("object_000000",),
             ),
             TaskSpec(
                 "task_000001",
                 COMPUTE,
-                "profile",
+                "measure",
                 dependencies=("task_000000",),
             ),
             TaskSpec(
                 "task_000002",
                 COMPUTE,
-                "profile",
+                "measure",
                 dependencies=("task_000001",),
                 inputs=("object_000000",),
             ),

@@ -1,4 +1,4 @@
-"""Saved-plan worker cannot import its model, capture, profile or plan again."""
+"""Saved-plan worker cannot import its model, capture, measurement or plan again."""
 
 import sys
 from pathlib import Path

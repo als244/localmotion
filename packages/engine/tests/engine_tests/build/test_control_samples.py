@@ -1,4 +1,4 @@
-"""Long authentic controls survive the standalone build/profile boundary."""
+"""Long authentic controls survive the standalone build/measure boundary."""
 
 import pytest
 import torch

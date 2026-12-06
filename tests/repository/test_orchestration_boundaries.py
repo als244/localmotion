@@ -79,7 +79,7 @@ for module in ('phases.launcher', 'phases.plan', 'planning.parallel', 'phases.jo
 block.blocked = {'benchmarks', 'qualification'}
 for module in ('localmotion.training.preparation.phases.launcher',
                'localmotion.training.preparation.phases.build',
-               'localmotion.training.preparation.phases.profile',
+               'localmotion.training.preparation.phases.measure',
                'localmotion.training.preparation.phases.communicate',
                'localmotion.training.preparation.phases.job'):
     importlib.import_module(module)

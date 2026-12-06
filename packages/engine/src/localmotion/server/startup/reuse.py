@@ -61,9 +61,7 @@ def stage_preparation_reuse(
     """Stage an operator's prebuild or this authenticated owner's measurements."""
     reuse = config.preparation.reuse
     if build is not None and reuse:
-        raise ValueError(
-            "profiling a build and reusing a measurement are separate inputs"
-        )
+        raise ValueError("a request cannot supply both a build and saved measurements")
     if not reuse:
         source_path = (
             nullcontext(prebuilt_directory)

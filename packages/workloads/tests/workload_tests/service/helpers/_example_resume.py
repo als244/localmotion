@@ -5,7 +5,7 @@ from threading import Event
 from time import monotonic
 
 from examples.advanced.checkpoint_resume import resume_training, save_progress, update
-from localmotion_client.preparation import ProfilingConfig
+from localmotion_client.preparation import MeasurementConfig
 from localmotion_client.schedules import WarmupCosine
 
 
@@ -83,7 +83,7 @@ def run_continuation(service, root, request, source, *, pieces, validation=None)
 
     training = service.create_training_client(
         **request,
-        profiling=ProfilingConfig(
+        measurement=MeasurementConfig(
             conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     ).result()

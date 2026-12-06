@@ -29,8 +29,8 @@ def capture(operation):
     return SimpleNamespace(
         objects=[SimpleNamespace(object_id="weights", alias_group_id="weights")],
         tasks=[
-            SimpleNamespace(task_id="transfer", profile_id=key),
-            SimpleNamespace(task_id="optimizer", profile_id="compiled"),
+            SimpleNamespace(task_id="transfer", measurement_id=key),
+            SimpleNamespace(task_id="optimizer", measurement_id="compiled"),
         ],
         bindings={
             "collective_tasks": collectives,

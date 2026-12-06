@@ -27,7 +27,7 @@ flowchart TB
 | Client | Own data, inspect hardware/Plans, submit training commands and read results |
 | Service | Authenticate clients/nodes, maintain inventory, select devices, run CPU planning, coordinate preparation and own ordered runs and durable outcomes |
 | Node daemon | Register an operator-assigned machine, keep its membership alive, reserve/release local resources, run preparation phases and host persistent workers on command |
-| Worker | Run build/profile/communicate phases or the Executor using its assigned logical rank |
+| Worker | Run build/measure/communicate phases or the Executor using its assigned logical rank |
 
 On its own host the service applies `NodeAdmission`, the same admission a node
 daemon wraps, directly. Installed models and objectives, packing and optimizer

@@ -19,8 +19,11 @@ class TrainingDescription(Record):
     config: ResolvedTraining | None = None
     resources: Resources | None = None
     worker_resources: Sequence[Resources | None] = ()
+    prebuilt: bool = False
 
     def __post_init__(self) -> None:
+        if type(self.prebuilt) is not bool or (self.prebuilt and self.config is None):
+            raise ValueError("a saved build requires its resolved configuration")
         if (self.setup is None) == (self.config is None):
             raise ValueError("description requires setup or resolved configuration")
         for name, kind in (

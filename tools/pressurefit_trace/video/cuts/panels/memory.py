@@ -55,7 +55,7 @@ def draw_memory(self, view, rid, count, pressure, capacity):
         )
     self.pressure.set_ylabel("GiB", fontsize=9, labelpad=4)
     self.pressure.set_xlabel(
-        "Task index" if d.axis == "task" else "Profiled compute time (s)",
+        "Task index" if d.axis == "task" else "Measured compute time (s)",
         fontsize=9,
     )
     self.pressure.grid(axis="y", alpha=0.07)

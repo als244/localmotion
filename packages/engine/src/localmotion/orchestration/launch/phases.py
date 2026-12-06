@@ -17,7 +17,7 @@ from .host_arena import HostPartition
 from .log_files import LogFiles
 from .supervision import LogStatus
 
-PHASES = ("build", "profile", "communicate", "plan", "execute")
+PHASES = ("build", "measure", "communicate", "plan", "execute")
 
 
 @dataclass(frozen=True)

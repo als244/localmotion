@@ -5,6 +5,7 @@ from typing import Any
 
 from localmotion.build.optimizer import BuiltOptimizer
 from localmotion.pytorch.capture.artifacts import GraphArtifact
+from localmotion.schema import TASK_FORM_KEY
 
 from ..catalog import CompiledTasks
 from .records import GradientBinding, OptimizerObjectBinding, TrainingObjects
@@ -33,7 +34,7 @@ def optimizer_templates(
         components.append(
             {
                 "task_id": f"optimizer_{index:04d}",
-                "profile_key": key,
+                TASK_FORM_KEY: key,
                 "inputs": [
                     {"leaf_index": position, "object_id": names[name]}
                     for position, name in enumerate(component.binding_names)

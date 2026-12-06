@@ -7,7 +7,7 @@ which of those are worth the search's time.
 
 It does that in two steps, and both live here because neither is useful
 without the other. First the alternatives are **costed** against the
-program's own alias sizes and profiles, which is what says whether a group
+program's own alias sizes and measurements, which is what says whether a group
 is a real decision at all: a forward sink has to keep its value, and two
 options retaining the same bytes are one plan spelled twice. Then a
 **share** of the groups that remain is chosen to recompute, distributed
@@ -416,7 +416,7 @@ class CostedOption:
     retained_bytes : int
         Bytes of the alias groups the option keeps rather than recomputing.
     runtime_ns : int
-        Profiled runtime of every task the option activates, in
+        Measured runtime of every task the option activates, in
         nanoseconds.
     """
 
@@ -488,7 +488,7 @@ class CostedGroup:
         )
 
     def fastest_index(self) -> int:
-        """Find the option with the least profiled runtime.
+        """Find the option with the least measured runtime.
 
         Returns
         -------
@@ -523,7 +523,7 @@ class CostedAlternatives:
 
     @classmethod
     def from_program(cls, program: LocalMotionProgram) -> Self:
-        """Cost every option against the program's alias sizes and profiles.
+        """Cost every option against the program's alias sizes and measurements.
 
         Parameters
         ----------
@@ -545,7 +545,10 @@ class CostedAlternatives:
         alias_bytes = {
             alias.alias_group_id: alias.size_bytes for alias in program.alias_groups
         }
-        profiles = {profile.profile_id: profile for profile in program.profiles}
+        measurements = {
+            measurement.measurement_id: measurement
+            for measurement in program.measurements
+        }
         tasks = {task.task_id: task for task in program.tasks}
         structural = _forward_sink_saves(program)
         groups: list[CostedGroup] = []
@@ -558,7 +561,7 @@ class CostedAlternatives:
                         for alias_id in option.retained_alias_group_ids
                     ),
                     runtime_ns=sum(
-                        profiles[tasks[task_id].profile_id].runtime_ns
+                        measurements[tasks[task_id].measurement_id].runtime_ns
                         for task_id in option.active_task_ids
                     ),
                 )

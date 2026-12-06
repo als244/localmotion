@@ -101,7 +101,7 @@ training = service.create_training_client(
 ).result()
 ```
 
-Planning uses temporary GPU processes for build/profiling, then releases them.
+Planning uses temporary GPU processes for build/measurement, then releases them.
 The HTML report contains predicted timelines and memory usage. Training creation
 reuses those Plans and initializes the model without repeating preparation.
 
@@ -112,7 +112,7 @@ and optimizer state additionally requires a checkpoint.
 
 ## Multi-node and heterogeneous workers
 
-For a worked two-node example using the same rank map in Profile and Execute,
+For a worked two-node example using the same rank map in Measure and Execute,
 see [Rank placement across nodes](build/rank-placement.md).
 
 When multiple compute nodes are registered through [node daemons](deployment.md#multi-node-deployment-with-node-daemons),

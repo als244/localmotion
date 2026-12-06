@@ -1,15 +1,15 @@
-"""Build and profile one case using the ordinary allocator, then save its archive."""
+"""Build and measure one case with the ordinary allocator and save its archive."""
 
 import argparse
 import time
 import traceback
 from pathlib import Path
 
-from localmotion import apply_profiles, measure_program
+from localmotion import apply_measurements, measure_computation
 from tools._serialization import atomic_json
 from tools.planning.journals import utc_now
 
-from .artifacts import save_profiled_program
+from .artifacts import save_measured_program
 from .config import load_collection_config
 from .corpus import ProgramCaseIdentity
 from .matrix import ProgramRequest, select_program_request
@@ -21,11 +21,11 @@ def collect_program(request: ProgramRequest, *, output_root: Path) -> dict[str, 
     print(f"PROGRAM START case={request.case_id} utc={started_at}", flush=True)
     print("PROGRAM PHASE build start", flush=True)
     program = build_program(request)
-    print("PROGRAM PHASE build complete; profile start", flush=True)
-    profiles = measure_program(program, **request.profiling.to_dict())
-    profiled = apply_profiles(program, profiles)
-    print("PROGRAM PHASE profile complete; save start", flush=True)
-    saved = save_profiled_program(
+    print("PROGRAM PHASE build complete; measurement start", flush=True)
+    measurements = measure_computation(program, **request.measurement.to_dict())
+    measured = apply_measurements(program, measurements)
+    print("PROGRAM PHASE measurement complete; save start", flush=True)
+    saved = save_measured_program(
         output_root,
         identity=ProgramCaseIdentity(
             request.model.family,
@@ -34,7 +34,7 @@ def collect_program(request: ProgramRequest, *, output_root: Path) -> dict[str, 
             request.sequence_length,
             request.accumulation_rounds,
         ),
-        program=profiled,
+        program=measured,
         metadata=request.to_dict(),
     )
     elapsed = time.perf_counter() - started
@@ -57,8 +57,8 @@ def collect_program(request: ProgramRequest, *, output_root: Path) -> dict[str, 
             "artifact_digest": saved.artifact_digest,
         },
         "program_summary": {
-            "unique_profile_count": len(profiled.task_profiles),
-            "fixed_device_bytes": profiled.fixed_device_bytes,
+            "unique_measurement_count": len(measured.task_measurements),
+            "fixed_device_bytes": measured.fixed_device_bytes,
         },
     }
 

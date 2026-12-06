@@ -57,10 +57,10 @@ static int validate_timing(const LocalMotionSimulationProgram *program) {
         }
     }
     if (program->overlap_category_count == 0U) return 1;
-    if (!require_pointer(program->task_overlap_profiles, program->task_count) ||
+    if (!require_pointer(program->task_overlap_measurements, program->task_count) ||
         !require_pointer(program->transfer_overlap_categories, program->transfer_phase_count) ||
-        !require_pointer(program->task_overlap_rates, program->overlap_profile_count) ||
-        !require_pointer(program->transfer_overlap_rates, program->overlap_profile_count)) return 0;
+        !require_pointer(program->task_overlap_rates, program->overlap_measurement_count) ||
+        !require_pointer(program->transfer_overlap_rates, program->overlap_measurement_count)) return 0;
     for (uint32_t index = 0; index < program->transfer_phase_count; ++index) {
         uint32_t category = program->transfer_overlap_categories[index];
         if (category != LOCALMOTION_SIMULATOR_NO_INDEX &&
@@ -68,9 +68,9 @@ static int validate_timing(const LocalMotionSimulationProgram *program) {
              program->transfer_phases[index].kind != LOCALMOTION_TRANSFER_PHASE_TIMED)) return 0;
     }
     for (uint32_t task = 0; task < program->task_count; ++task) {
-        if (program->task_overlap_profiles[task] >= program->overlap_profile_count) return 0;
+        if (program->task_overlap_measurements[task] >= program->overlap_measurement_count) return 0;
     }
-    uint64_t count = (uint64_t)program->overlap_profile_count * program->overlap_category_count;
+    uint64_t count = (uint64_t)program->overlap_measurement_count * program->overlap_category_count;
     if (count > SIZE_MAX / sizeof(double)) return 0;
     for (uint64_t index = 0; index < count; ++index) {
         double task = program->task_overlap_rates[index];

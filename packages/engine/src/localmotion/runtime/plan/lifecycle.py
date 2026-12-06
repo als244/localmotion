@@ -32,7 +32,7 @@ def begin_plan(
     spill: str,
     execution_device: object | None,
 ) -> PlanMemory:
-    """Bind pool routes without profiling, calibrating, or borrowing other arenas."""
+    """Bind pool routes without measurement, calibrating, or borrowing other arenas."""
 
     with runtime._lock:
         runtime._require_open()

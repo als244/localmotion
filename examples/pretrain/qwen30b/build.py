@@ -14,4 +14,4 @@ candidates = BuildCandidates(
 if __name__ == "__main__":
     from localmotion import build_training
 
-    build_training("build.lm", workload, build_candidates=candidates)
+    build_training("builds.lm", workload, build_candidates=candidates)

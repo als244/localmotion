@@ -18,11 +18,11 @@ def test_summary_components_include_entry_and_terminal_once(contention_ns: int) 
     tasks = (
         replace(
             _task(1, reached=0.01, started=0.05, finished=0.16),
-            expected_profile_seconds=0.1,
+            expected_measurement_seconds=0.1,
         ),
         replace(
             _task(2, reached=0.17, started=0.20, finished=0.43),
-            expected_profile_seconds=0.2,
+            expected_measurement_seconds=0.2,
         ),
     )
     intervals = {

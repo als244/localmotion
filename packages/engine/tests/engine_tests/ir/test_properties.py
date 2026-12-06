@@ -14,7 +14,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
     index_program,
 )
@@ -53,8 +53,8 @@ def test_linear_programs_round_trip_with_stable_plan_indexs(
         )
         for index, alias in enumerate(aliases)
     )
-    profiles = tuple(
-        TaskProfile(f"profile_{index}", runtime, index, f"abi_{index}")
+    measurements = tuple(
+        TaskCost(f"measurement_{index}", runtime, index, f"abi_{index}")
         for index, runtime in enumerate(runtimes)
     )
     resource = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
@@ -62,7 +62,7 @@ def test_linear_programs_round_trip_with_stable_plan_indexs(
         TaskSpec(
             f"task_{index}",
             resource,
-            profiles[index].profile_id,
+            measurements[index].measurement_id,
             dependencies=(() if index == 0 else (f"task_{index - 1}",)),
             inputs=((objects[0].object_id,) if index == 0 else ()),
             outputs=(() if index == 0 else (objects[index].object_id,)),
@@ -73,7 +73,7 @@ def test_linear_programs_round_trip_with_stable_plan_indexs(
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=aliases,
         objects=objects,
-        profiles=profiles,
+        measurements=measurements,
         tasks=tasks,
     )
     schedule = MemorySchedule(

@@ -120,7 +120,9 @@ def captured_forward():
 
 
 @pytest.mark.parametrize("count", [1, 3])
-def test_repeat_forward_preserves_state_profiles_alias_views_and_order(count, tmp_path):
+def test_repeat_forward_preserves_state_measurements_alias_views_and_order(
+    count, tmp_path
+):
     source = captured_forward()
     assert single_forward(source.bindings)
     result = instantiate_examples(source, [0] * count)
@@ -144,7 +146,7 @@ def test_repeat_forward_preserves_state_profiles_alias_views_and_order(count, tm
             () if index == 0 else (result.tasks[2 * index - 1].task_id,)
         )
         assert compute.dependencies == (control.task_id,)
-        assert compute.profile_id == "input"
+        assert compute.measurement_id == "input"
         assert compute.inputs[:2] == ("weight", "counter")
         assert compute.mutations == (MutationSpec("counter"),)
         output, view, absent, literal = result.bindings["public_outputs"][index]

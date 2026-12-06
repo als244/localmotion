@@ -1,6 +1,6 @@
 # Rank placement across nodes
 
-Build declares logical ranks and how they share model state. Profile assigns
+Build declares logical ranks and how they share model state. Measure assigns
 each rank to a GPU and measures the collectives on that arrangement. When you
 start training from a saved plan, Execute needs the same grouping of ranks by
 host. The hostnames and GPU IDs can change between allocations.
@@ -38,14 +38,14 @@ contribute to one optimizer update. [Parallelism and ownership](parallelism.md)
 
 ## Let the service place ranks
 
-Start one node daemon per compute node in the same pool. Profile and Execute
+Start one node daemon per compute node in the same pool. Measure and Execute
 select from the GPUs those daemons register. With two available eight-GPU
 nodes, automatic placement keeps each eight-rank replica together. With
 fragmented capacity it prefers available GPUs, so a replica can span nodes.
 On a host with 16 free GPUs, both replicas can share that host. Select nodes
 explicitly when the experiment requires one replica per physical node.
 
-Profile records the participating logical ranks, their host grouping, the
+Measure records the participating logical ranks, their host grouping, the
 message size and the measured collective duration. A 16-rank all-gather that
 crosses nodes is measured on all 16 GPUs. Named link rates in Plan let you
 compare assumptions about another interconnect. [Named cases and transfer rates](../planning.md#named-cases-and-transfer-rates)
@@ -56,7 +56,7 @@ print(hardware.summary())
 ```
 
 The inventory lists the registered node IDs and each node's assigned GPUs.
-Pass `progress=True` to Profile or Execute to see the chosen node and GPU
+Pass `progress=True` to Measure or Execute to see the chosen node and GPU
 for each rank. To execute both layouts, pass `save_alternatives=True` to
 `plan_training`. Inspect the saved names and use `plan_name` at execution
 to select a layout. [Inspect or execute a saved plan](../planning.md#inspect-or-execute-a-saved-plan)
@@ -71,7 +71,7 @@ for name, plan in load_plans("plans.lm").items():
 
 For two node-local replicas, one entry contains ranks 0–7 and the other
 contains ranks 8–15. Labels such as `node0` identify hosts within the
-profile and are portable across allocations. Build and CPU Plan can run on
+measurement and are portable across allocations. Build and CPU Plan can run on
 the head node. Older plan catalogs expose the grouping through
 `plan.for_rank(0).communication_info.topology`.
 [Multi-node deployment](../deployment.md#multi-node-deployment-with-node-daemons)
@@ -91,8 +91,8 @@ placement = [
     for device in range(8)
 ]
 
-service.profile_training(
-    "build.lm", "profile.lm", worker_resources=placement,
+service.measure_training(
+    "builds.lm", "measurements.lm", worker_resources=placement,
 ).result()
 
 # After CPU planning, use the node IDs in the execution allocation.
@@ -102,8 +102,8 @@ training = service.create_training_client(
 ```
 
 For a topology experiment, reverse the two loops to put even ranks on one
-node and odd ranks on the other. Profile that mapping and execute its saved
-plan with the same grouping. Automatic selection can reproduce the profiled
+node and odd ranks on the other. Measure that mapping and execute its saved
+plan with the same grouping. Automatic selection can reproduce the measured
 grouping on different hosts. Explicit pins must fit that grouping. To pin a
 rank to a node while allowing any GPU on that node, use
 `Resources(node="node-0")`. An entry of `None` leaves that rank open.

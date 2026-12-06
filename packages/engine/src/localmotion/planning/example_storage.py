@@ -40,7 +40,7 @@ def references(value: Any, identities: set[str], *, key: str = "") -> set[str]:
 def remap(
     value: Any, objects: Mapping[str, str], aliases: Mapping[str, str], *, key: str = ""
 ) -> Any:
-    """Rewrite only documented identity fields, never profile keys or literals."""
+    """Rewrite only documented identity fields, never measurement keys or literals."""
     if isinstance(value, Mapping):
         return {
             name: remap(child, objects, aliases, key=name)

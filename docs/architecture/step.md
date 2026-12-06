@@ -1,13 +1,13 @@
 # Step structure and ordering
 
 `build_step` produces a `Program` containing fixed task implementations, tensor
-structure and save/recompute alternatives. `measure_program` supplies reusable
-`Profiles`; `apply_profiles` produces a `ProfiledProgram`. None of these phases
+structure and save/recompute alternatives. `measure_computation` supplies reusable
+`Measurements`; `apply_measurements` produces a `MeasuredProgram`. None of these phases
 requires execution pools or a planning memory budget.
 
 ```text
-build_step → Program → measure_program → Profiles
-                 └── apply_profiles ──→ ProfiledProgram
+build_step → Program → measure_computation → Measurements
+                 └── apply_measurements ──→ MeasuredProgram
                                            │
                   ordering, budgets, communication_info
                                            ↓
@@ -16,7 +16,7 @@ build_step → Program → measure_program → Profiles
 
 The public [phase API](../python/phases.md) defines the artifacts and their
 save/load boundaries. [Program collection](../../tools/planning/corpus/README.md)
-stops at a saved `ProfiledProgram`; [planning evaluation](../../tools/planning/evaluation/README.md)
+stops at a saved `MeasuredProgram`; [planning evaluation](../../tools/planning/evaluation/README.md)
 consumes it without importing a model or framework.
 
 ## Planning-time ordering

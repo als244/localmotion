@@ -15,7 +15,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import AdmissionFacts, TaskAdmissionSpec
@@ -62,24 +62,24 @@ def _program() -> LocalMotionProgram:
                 ObjectRole.ACTIVATION,
             ),
         ),
-        profiles=(TaskProfile("trigger_profile", 10, 0, "trigger_abi"),),
+        measurements=(TaskCost("trigger_measurement", 10, 0, "trigger_abi"),),
         tasks=(
             TaskSpec(
                 "eviction_trigger",
                 compute,
-                "trigger_profile",
+                "trigger_measurement",
                 inputs=("old_activation",),
             ),
             TaskSpec(
                 "fetch_trigger",
                 compute,
-                "trigger_profile",
+                "trigger_measurement",
                 dependencies=("eviction_trigger",),
             ),
             TaskSpec(
                 "consumer",
                 compute,
-                "trigger_profile",
+                "trigger_measurement",
                 dependencies=("fetch_trigger",),
                 inputs=("next_activation",),
             ),

@@ -1,7 +1,7 @@
 Training settings
 =================
 
-Declare a workload once to use it across the build and profiling allocations.
+Declare a workload once to use it across the build and measurement allocations.
 The same settings can create a training run through the client.
 
 Core run settings

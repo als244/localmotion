@@ -8,7 +8,7 @@ The trace-visible MoE provider splits the same operations into prepare/finish
 regions, with the same assignment, expert-bank and tile-prefix extents.
 
 These guarantees pin provider Python and extension code through registration.
-They do not replace profiling or joint admission, or cover a different provider.
+They do not replace measurement or joint admission, or cover a different provider.
 In particular, SonicMoE/EP paths require their own contracts and qualification.
 """
 

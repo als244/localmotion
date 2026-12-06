@@ -63,7 +63,7 @@ def test_public_measurement_exports_all_cases_to_cpu_planning(tmp_path, reuse):
     if reuse == "local":
         assert receipt["local_planning"]["framework_free"]
         assert receipt["native_saved_plan_resume"]
-    destination = tmp_path / "profile.lm"
+    destination = tmp_path / "measurements.lm"
     if host := os.environ.get("LOCALMOTION_DEMO_CLIENT_HOST"):
         copied = subprocess.run(
             ["scp", f"{host}:{receipt['archive']}", str(destination)],
@@ -100,6 +100,7 @@ def test_public_measurement_exports_all_cases_to_cpu_planning(tmp_path, reuse):
 @pytest.mark.slow
 def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypatch):
     import math
+    from dataclasses import replace
 
     import numpy as np
     import torch
@@ -107,6 +108,7 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
     from localmotion import PlanningInputs, build_training, load_plans, plan_training
     from localmotion.planning.memory_search.algorithm import SearchOptions
     from localmotion.server import BearerTokens, Server
+    from localmotion.training.preparation import setup
     from localmotion.training.preparation.phases import job
     from localmotion_client import (
         BatchConfig,
@@ -121,7 +123,7 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
         TrainingSetup,
         Weights,
     )
-    from localmotion_client.preparation import ProfilingConfig
+    from localmotion_client.preparation import MeasurementConfig
 
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
@@ -134,9 +136,20 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
             precision={"gradient_dtype": "float32", "opt_state_dtype": "float32"},
         ),
     )
-    build_training(
-        "build.lm", workload, build_candidates=BuildCandidates(microbatch_sizes=[4, 8])
-    )
+    # A compatible installation can measure the captured Programs across commits.
+    engine, client = setup.setup_sources()
+    with monkeypatch.context() as capture:
+        capture.setattr(
+            setup,
+            "setup_sources",
+            lambda: (
+                replace(engine, digest="a" * 64),
+                replace(client, digest="b" * 64),
+            ),
+        )
+        build_training(
+            settings=workload, build_candidates=BuildCandidates(microbatch_sizes=[4, 8])
+        )
     launches = []
     run_phases = job.run_phases
 
@@ -146,9 +159,9 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
 
     monkeypatch.setattr(job, "run_phases", observe)
     auth = BearerTokens({"t" * 32: "trainer"})
-    timing = ProfilingConfig(conditioning_seconds=0.001, measurement_seconds=0.002)
+    timing = MeasurementConfig(conditioning_seconds=0.001, measurement_seconds=0.002)
     with Server(
-        service_root=tmp_path / "profile-service", authentication=auth
+        service_root=tmp_path / "measurement-service", authentication=auth
     ) as server:
         server.start(port=0)
         with ServiceClient(
@@ -157,13 +170,13 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
             max_connections=1,
             max_pending_requests=1,
         ) as service:
-            assert service.profile_training(profiling=timing).result(300) == Path(
-                "profile.lm"
+            assert service.measure_training(measurement=timing).result(300) == Path(
+                "measurements.lm"
             )
-    assert launches == [("profile", "communicate")]
+    assert launches == [("measure", "communicate")]
     measured = PlanningInputs.load()
     assert measured.config.batches == ()
-    assert measured.config.preparation.profiling == timing
+    assert measured.config.preparation.measurement == timing
     assert {case.microbatch_size for case in measured.config.preparation.cases} == {
         4,
         8,
@@ -241,4 +254,4 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
                 finally:
                     training.close().result(60)
     assert losses[0] == pytest.approx(losses[1], rel=1e-5, abs=1e-5)
-    assert launches == [("profile", "communicate")]
+    assert launches == [("measure", "communicate")]

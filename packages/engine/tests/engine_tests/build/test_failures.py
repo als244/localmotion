@@ -13,16 +13,16 @@ from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     Program,
-    apply_profiles,
+    apply_measurements,
     build_forward,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.errors import (
     CaptureError,
     CompilationError,
+    MeasurementError,
     PlanInfeasibleError,
-    ProfilingError,
 )
 from localmotion.runtime.bootstrap import installed_runtime
 
@@ -57,20 +57,22 @@ def build_failures(inputs):
     assert isinstance(caught.value.__cause__, RuntimeError)
 
 
-def profile_failure(tmp_path, inputs):
+def measurement_failure(tmp_path, inputs):
     program = build_forward(models.Opaque(), example_args=(inputs,))
     program.save(tmp_path / "program.lm")
     program = Program.load(tmp_path / "program.lm")
     options = dict(warmup_seconds=0.001, measure_seconds=0.002)
-    models.profiling_failure = True
+    models.measurement_failure = True
     try:
-        with pytest.raises(ProfilingError, match="injected provider") as caught:
-            measure_program(program, **options)
+        with pytest.raises(MeasurementError, match="injected provider") as caught:
+            measure_computation(program, **options)
         check_task_error(caught.value, "localmotion_phase_failure.opaque")
         assert isinstance(caught.value.__cause__, torch.OutOfMemoryError)
     finally:
-        models.profiling_failure = False
-    assert apply_profiles(program, measure_program(program, **options)).task_profiles
+        models.measurement_failure = False
+    assert apply_measurements(
+        program, measure_computation(program, **options)
+    ).task_measurements
 
 
 @pytest.mark.cuda
@@ -80,24 +82,25 @@ def test_phase_failures_leave_preparation_reusable(tmp_path):
         pytest.skip("requires a representative GPU")
     inputs = torch.randn(2, 64)
     build_failures(inputs)
-    profile_failure(tmp_path, inputs)
+    measurement_failure(tmp_path, inputs)
     gc.collect()  # Release caught tracebacks before testing recovery.
     assert installed_runtime() is None
     assert torch.cuda.memory.get_allocator_backend() == "native"
 
     model = nn.Linear(64, 64)
     program = build_forward(model, example_args=(inputs,))
-    profiled = apply_profiles(
-        program, measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measured = apply_measurements(
+        program,
+        measure_computation(program, warmup_seconds=0.001, measure_seconds=0.002),
     )
     communication = CommunicationInfo(1e10, 1e10)
     for budget in (
         MemoryBudgets(2 << 30, 1),
-        MemoryBudgets(profiled.fixed_device_bytes + 1024, 64 << 20),
+        MemoryBudgets(measured.fixed_device_bytes + 1024, 64 << 20),
     ):
         with pytest.raises(PlanInfeasibleError) as caught:
             plan_program(
-                profiled, memory_budgets=budget, communication_info=communication
+                measured, memory_budgets=budget, communication_info=communication
             )
         assert caught.value.kind
         if budget.spill_bytes == 1:
@@ -106,7 +109,7 @@ def test_phase_failures_leave_preparation_reusable(tmp_path):
             assert caught.value.kind in {"required_capacity", "analytic_capacity"}
 
     plan = plan_program(
-        profiled,
+        measured,
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=communication,
     )

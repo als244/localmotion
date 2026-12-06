@@ -16,8 +16,8 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
+    TaskCost,
     TaskOverlapCost,
-    TaskProfile,
     TaskResourcePhase,
     TaskSpec,
     TransferPhase,
@@ -69,9 +69,9 @@ def case(
         ),
         (ObjectSpec("weight", "weight", 0, 100),),
         (
-            TaskProfile("zero", 0, 0, "control"),
-            TaskProfile("compute", task_ns, 0, "test", task_phases, costs),
-            TaskProfile("use", compute_after, 0, "test", overlap_costs=costs),
+            TaskCost("zero", 0, 0, "control"),
+            TaskCost("compute", task_ns, 0, "test", task_phases, costs),
+            TaskCost("use", compute_after, 0, "test", overlap_costs=costs),
         ),
         (
             TaskSpec("entry", ResourceSpec("gpu", ResourceKind.CONTROL), "zero"),
@@ -164,7 +164,8 @@ def test_measurements_round_trip_and_change_program_identity():
     program, _, _ = case()
     assert LocalMotionProgram.from_json(program.to_json()) == program
     without = replace(
-        program, profiles=tuple(replace(p, overlap_costs=()) for p in program.profiles)
+        program,
+        measurements=tuple(replace(p, overlap_costs=()) for p in program.measurements),
     )
     assert program.digest != without.digest
 
@@ -177,7 +178,7 @@ def test_invalid_progress_rates_are_refused(rate):
 
 def test_phase_duration_must_match_task():
     with pytest.raises(ValidationError):
-        TaskProfile("p", 100, 0, "abi", (TaskResourcePhase(101),))
+        TaskCost("p", 100, 0, "abi", (TaskResourcePhase(101),))
 
 
 def test_log_size_interpolation_and_endpoint_clamping():

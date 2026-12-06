@@ -11,10 +11,11 @@ import torch
 from localmotion.artifacts._values import digest
 from localmotion.artifacts.program import TaskDefinition
 from localmotion.build import finalize
-from localmotion.profiling import session
+from localmotion.measurement import session
+from localmotion.schema import TASK_FORM_KEY
 
 
-@pytest.mark.parametrize("phase", ["finalize", "profile"])
+@pytest.mark.parametrize("phase", ["finalize", "measure"])
 def test_forward_only_roots_are_dead_when_backward_preparation_starts(
     monkeypatch, phase
 ):
@@ -69,12 +70,12 @@ def test_forward_only_roots_are_dead_when_backward_preparation_starts(
         return {"object_id": name, "leaf_index": index}
 
     forward = {
-        "profile_key": "forward",
+        TASK_FORM_KEY: "forward",
         "inputs": (slot("unused", 0), slot("needed", 1)),
         "outputs": (slot("result", 0), slot("saved", 1)),
     }
     backward = {
-        "profile_key": "backward",
+        TASK_FORM_KEY: "backward",
         "inputs": (slot("needed", 0), slot("saved", 1)),
     }
     monkeypatch.setattr(
@@ -85,7 +86,7 @@ def test_forward_only_roots_are_dead_when_backward_preparation_starts(
     monkeypatch.setattr(finalize, "ControlInputs", Controls)
     monkeypatch.setattr(
         finalize,
-        "profile_labels",
+        "measurement_labels",
         lambda program: {"forward": "forward", "backward": "backward"},
     )
 
@@ -113,12 +114,12 @@ def test_forward_only_roots_are_dead_when_backward_preparation_starts(
     if phase == "finalize":
         built = finalize._finalize_tasks(Program(), torch.device("cpu"))
         for definition in built.task_definitions:
-            identity = built.bindings["finalized_tasks"][definition.profile_key]
+            identity = built.bindings["finalized_tasks"][definition.measurement_key]
             assert digest(identity) == definition.compatibility_digest
-            assert identity["task"] == definition.profile_key[0] * 64
+            assert identity["task"] == definition.measurement_key[0] * 64
             assert identity["inductor_kernels"] == {}
             assert identity["output_devices"] == (
-                ("cpu", "cpu") if definition.profile_key == "forward" else ("cpu",)
+                ("cpu", "cpu") if definition.measurement_key == "forward" else ("cpu",)
             )
     else:
         monkeypatch.setattr(session, "prepare_inputs", prepare)
@@ -127,7 +128,7 @@ def test_forward_only_roots_are_dead_when_backward_preparation_starts(
         instance = SimpleNamespace(
             program=Program(),
             device=torch.device("cpu"),
-            profiles=SimpleNamespace(tasks={}),
+            measurements=SimpleNamespace(tasks={}),
             controls=Controls(),
             inputs={},
             streams={"forward": SimpleNamespace(synchronize=lambda: None)},
@@ -145,7 +146,7 @@ def test_forward_only_roots_are_dead_when_backward_preparation_starts(
 def test_deferred_finalization_marks_program_and_blocks_measurement_until_finalized():
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
-    from localmotion import build_step, measure_program
+    from localmotion import build_step, measure_computation
     from localmotion.build.finalize import finalize_tasks, is_finalized
 
     model = torch.nn.Sequential(torch.nn.Linear(8, 8), torch.nn.ReLU())
@@ -164,12 +165,14 @@ def test_deferred_finalization_marks_program_and_blocks_measurement_until_finali
     assert "finalized_tasks" not in unfinalized.bindings
 
     with pytest.raises(ValueError, match="must be finalized"):
-        measure_program(unfinalized)
+        measure_computation(unfinalized)
 
     finalized = finalize_tasks(unfinalized, torch.device("cuda", 0))
     assert is_finalized(finalized)
     assert "unfinalized" not in finalized.bindings
     assert set(finalized.executables).issubset(finalized.bindings["finalized_tasks"])
 
-    profiles = measure_program(finalized, warmup_seconds=0.01, measure_seconds=0.01)
-    assert profiles.tasks
+    measurements = measure_computation(
+        finalized, warmup_seconds=0.01, measure_seconds=0.01
+    )
+    assert measurements.tasks

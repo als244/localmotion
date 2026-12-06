@@ -19,7 +19,7 @@ is the reference for reading the step against its plan:
 
 | View | Purpose |
 |---|---|
-| `summary` | The reconciliation: profiled versus real task time, simulated versus real waiting, the selected span, the makespan, and the call's host time. |
+| `summary` | Compares isolated task timings with this update and reports waiting time, the selected span, makespan and host time. |
 | `tasks` | Every selected task by execution task id: one `TaskRecord` placing simulated beside measured, with the host boundary instants. |
 | `transfers` | Every scheduled transfer by transfer id, grouped as `transfers.fetch` and `transfers.evict`: one `TransferRecord` each, simulated beside measured, naming the tasks it sits between. |
 | `timelines` | The order of the step on three lanes -- `compute`, `fetch`, `evict` -- as references into `tasks` and `transfers`, with each transfer lane's summary and their common invocation origin. |
@@ -58,7 +58,7 @@ StepDiagnostics
 ```
 
 The planning-side evidence is described in [Plan inspection](plan-report.md).
-It is simulated from profiles rather than measured during this invocation.
+Planning uses isolated task measurements. Runtime events record what happened during this update.
 
 ### Field names
 
@@ -120,7 +120,7 @@ and are unaffected.
 ```python
 summary = diagnostics.summary
 
-print("profiled tasks", summary.profiled_task_seconds)
+print("measured tasks", summary.measured_task_seconds)
 print("real task events", summary.real_task_event_seconds)
 print("simulated idle", summary.simulated_inter_task_idle_seconds)
 print("real idle", summary.real_inter_task_idle_seconds)
@@ -139,11 +139,11 @@ selected-task span = sum of selected task-event durations
 
 | Field | Interpretation |
 |---|---|
-| `profiled_task_seconds` | Sum of isolated task profiles selected by the plan. |
+| `measured_task_seconds` | Sum of isolated task measurements selected by the plan. |
 | `simulated_task_seconds` | Sum of simulated task intervals, including contention inside them. |
-| `simulated_task_contention_seconds` | Simulated task intervals minus isolated profiles. |
+| `simulated_task_contention_seconds` | Simulated task intervals minus isolated measurements. |
 | `real_task_event_seconds` | Sum of compute-stream intervals measured in the real step. |
-| `task_event_delta_seconds` | Real task-event sum minus profiled sum. |
+| `task_event_delta_seconds` | Real task-event sum minus measured sum. |
 | `task_prediction_delta_seconds` | Real task-event sum minus simulated task intervals. |
 | `simulated_inter_task_idle_seconds` | Idle between simulated selected task intervals. |
 | `real_inter_task_idle_seconds` | Idle between real selected task events. |
@@ -166,7 +166,7 @@ selected-task span = sum of selected task-event durations
 | `exposed_tail_seconds` | Last task's compute end to the cycle's end: the invocation's terminal work, such as writeback, after its last task. `None` with `cycle_seconds`. |
 | `call_seconds` | The whole planned call on the host clock. |
 | `optimizer_span_seconds` | First optimizer task's start through the last one's end, on the device timeline. |
-| `phase_comparisons` | Profiled versus real task-event sum by semantic phase. One `PhaseTimingComparison` per phase, carrying `phase`, `profiled_task_seconds`, `real_task_event_seconds`, and `delta_seconds`, which is the second minus the first. |
+| `phase_comparisons` | Isolated and runtime task times summed by semantic phase. One `PhaseTimingComparison` per phase, carrying `phase`, `measured_task_seconds`, `real_task_event_seconds`, and `delta_seconds`, which is the second minus the first. |
 | `trace_complete` | False when any required trace source overflowed or was incomplete. |
 
 `real_inter_task_idle_seconds` is exactly `real_inter_task_readiness_wait_seconds` plus
@@ -216,7 +216,7 @@ simulated, compute, delta, host -- so a task reads like a transfer.
 | Group | Fields | Meaning |
 |---|---|---|
 | Identity | `execution_task_id`, `task_id`, `execution_ordinal`, `semantic_name`, `phase`, `microbatch` | Which task, and where it sits in the plan. |
-| Simulated | `simulated_ready_at_seconds`, `simulated_started_at_seconds`, `simulated_finished_at_seconds`, `expected_profile_seconds` | When the simulator had the inputs ready, when it started and ended the task, and the isolated profile it ran for, which is what the plan was built from. |
+| Simulated | `simulated_ready_at_seconds`, `simulated_started_at_seconds`, `simulated_finished_at_seconds`, `expected_measurement_seconds` | When the simulator had the inputs ready, when it started and ended the task, and the isolated measurement it ran for, which is what the plan was built from. |
 | Compute stream | `compute_reached_at_seconds`, `compute_started_at_seconds`, `compute_finished_at_seconds` | When the compute stream reached the task's readiness marker, when its kernels started after the waits, and when they finished. |
 | Compute-stream waits | `input_readiness_wait_seconds`, `allocation_reuse_wait_seconds` | Between reaching and starting: inputs still being fetched, then ranges the task's allocations reuse still owned by a transfer. These two split the interval, so together they are `compute_started_at_seconds` minus `compute_reached_at_seconds`. Both are the *stream* waiting; the host's own wait for the same ranges falls inside the opening boundary. |
 | Delta | `start_delta_seconds`, `end_delta_seconds` | Device minus simulated from the common invocation boundary. |
@@ -242,8 +242,8 @@ Interpret the deltas together:
 
 | Pattern | Likely area |
 |---|---|
-| Kernel time exceeds `expected_profile_seconds` while the start delta stays small | Task profile, allocator callbacks inside the callable, provider behavior, or kernel variation. |
-| Start delta grows along the lane while kernel times match their profiles | Readiness, dispatch gaps, or drift on a transfer lane -- read the lanes next. |
+| Kernel time exceeds `expected_measurement_seconds` while the start delta stays small | Task measurement, allocator callbacks inside the callable, provider behavior, or kernel variation. |
+| Start delta grows along the lane while kernel times match their measurements | Readiness, dispatch gaps, or drift on a transfer lane -- read the lanes next. |
 | Start delta grows and later shrinks | Simulator conservatism or recovered overlap. |
 | A compute-stream readiness gap with a small `before_task` cost | Ordinary fetch readiness, expressed as a stream event wait, not a blocked Python thread. |
 | A large opening boundary | Lookup, rebinding, runtime work, or the host's own wait on range reuse, which the record does not tell apart. |
@@ -318,7 +318,7 @@ print("first task on the device at", timelines.first_task_started_at_seconds)
 for task_id in timelines.compute:
     record = diagnostics.tasks[task_id]
     kernels = record.compute_finished_at_seconds - record.compute_started_at_seconds
-    print(task_id, record.start_delta_seconds, kernels - record.expected_profile_seconds)
+    print(task_id, record.start_delta_seconds, kernels - record.expected_measurement_seconds)
 for lane, records in (
     (timelines.fetch, diagnostics.transfers.fetch),
     (timelines.evict, diagnostics.transfers.evict),
@@ -434,7 +434,7 @@ plan (`localmotion.runtime.plan.tracing.trace_capacities`). Most of a step's rec
 are certain -- the session opens and closes, each task is entered and left,
 each action is queued, each copy reserves its destination, is dispatched and
 completes -- and the rest are bounded from the plan: a task waits at most once
-for each distinct object it reads or updates, each allocation in its profiled
+for each distinct object it reads or updates, each allocation in its measured
 contract may wait for a range and retires once, a release or an eviction
 retires the lease it frees, and a lease changes state at most four times in
 the allocator's ledger. Neither capacity falls below 1,000,000 records, and
@@ -540,7 +540,7 @@ caller releases them; it does not retain device markers or runtime buffers.
 | Symptom | Look here first |
 |---|---|
 | Real span is slower than simulated | `summary`: task-event delta versus inter-task-idle delta. |
-| One task is slower than profiled | Its task record's duration delta, then allocator events within that task. |
+| One task is slower than measured | Its task record's duration delta, then allocator events within that task. |
 | Device execution has gaps between graph tasks | Task records' waits, then each task's frontend lead (`compute_reached_at_seconds` minus `before_task_exited_at_seconds`) and its host costs. |
 | Fetch appears late | Its transfer record: simulated versus stream start, host queued/reserved/dispatched, and the records before it on the lane. |
 | Simulated waiting exceeds real waiting | Lane summaries: effective bandwidth against the assumed bandwidth in the plan summary. |

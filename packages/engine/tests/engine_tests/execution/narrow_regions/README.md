@@ -20,7 +20,7 @@ Run the saved-phase integration on two distinct GPUs:
 python -m pytest packages/engine/tests/engine_tests/execution/narrow_regions -v
 ```
 
-Every integration phase has its own process and timeout. Build and profiling
+Every integration phase has its own process and timeout. Build and measurement
 produce saved artifacts; planning imports no PyTorch and has devices hidden.
 Execution loads only the selected Plan with preparation, compilation and tuning
 forbidden. It uses a 4 GiB process budget, a 64 MiB pinned-host pool, permuted

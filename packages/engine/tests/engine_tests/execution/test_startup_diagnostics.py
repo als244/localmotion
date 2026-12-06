@@ -16,11 +16,12 @@ from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     Program,
-    apply_profiles,
+    apply_measurements,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
+from localmotion.schema import TASK_FORM_KEY
 
 
 class Network(nn.Module):
@@ -67,18 +68,18 @@ def test_diagnostics_require_explicit_optimizer_guarantee_and_host_rates():
 def test_diagnostics_allow_only_declared_optimizer_publications():
     from localmotion.execution.diagnostics.state import buffer_aliases
 
-    def task(phase, profile, target):
+    def task(phase, measurement, target):
         return SimpleNamespace(
             task=SimpleNamespace(
                 phase=phase,
-                profile_id=profile,
+                measurement_id=measurement,
                 mutations=(SimpleNamespace(object_id=target),),
             )
         )
 
     bindings = {
         "optimizer_templates": [
-            {"publications": [{"profile_key": "gather", "destination": "weight"}]}
+            {"publications": [{TASK_FORM_KEY: "gather", "destination": "weight"}]}
         ],
         "registrations": [
             {"object_id": "weight", "name": "weight", "parameter": True},
@@ -95,8 +96,11 @@ def test_diagnostics_allow_only_declared_optimizer_publications():
     )
     assert buffer_aliases(path, {}) == {"c"}
     # A matching destination alone must not exempt arbitrary model writes.
-    for phase, profile in (("forward", "gather"), ("weight_communication", "other")):
-        path.tasks[-1] = task(phase, profile, "weight")
+    for phase, measurement in (
+        ("forward", "gather"),
+        ("weight_communication", "other"),
+    ):
+        path.tasks[-1] = task(phase, measurement, "weight")
         with pytest.raises(ValueError, match="mutated outside optimizer"):
             buffer_aliases(path, {})
 
@@ -151,9 +155,11 @@ def test_saved_startup_diagnostics_preserve_state_and_rng(tmp_path, stochastic):
     program.save(tmp_path / "program.lm")
     program = Program.load(tmp_path / "program.lm")
     assert program.bindings["optimizer_zero_lr_preserves_state"]
-    profile = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measurement = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
     plan_program(
-        apply_profiles(program, profile),
+        apply_measurements(program, measurement),
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(1e10, 1e10),
     ).save(tmp_path / "plan.lm")

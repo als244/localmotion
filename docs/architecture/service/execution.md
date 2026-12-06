@@ -12,10 +12,10 @@ single training state machine and [durable result semantics](../service-records.
 1. Resolve the client's logical parallelism and `Resources` selectors against
    local devices or registered node daemons. Automatic selection prefers
    equivalent GPUs and places cooperating ranks on one host when possible.
-   `worker_resources` can pin individual ranks during Profile and Execute.
+   `worker_resources` can pin individual ranks during Measure and Execute.
    [Rank placement across nodes](../../python/advanced/build/rank-placement.md)
 2. Unless the client supplied saved Plans, run the preparation phases on the
-   selected devices (`build`, `profile`, `communicate` on the assigned host or
+   selected devices (`build`, `measurement`, `communicate` on the assigned host or
    node daemons; `plan` on the service CPU using artifacts collected over
    `NodeExchange`). Host-copy calibration combines transfer rates per hardware
    class rather than across heterogeneous GPU/PCIe setups, and Plan-set
@@ -88,7 +88,7 @@ previous request completes, the controller stages the next call and releases
 execution after every rank reports ready.
 
 The preview reports resolved shapes, counts and capacities before preparation;
-step-time predictions require measured profiles. Runtime calls receive no device
+step-time predictions require measured measurements. Runtime calls receive no device
 placements or Plan choices.
 
 ## Failure and recovery

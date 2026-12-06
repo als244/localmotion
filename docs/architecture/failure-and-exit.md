@@ -106,7 +106,7 @@ can block:
 
 **What it still does.** Abandoning stops the worker, joins it, and releases
 what the runtime owns: every route's lane and stream, both event pools, the
-transfer profiles, and every memory pool -- each pool giving its region back
+transfer measurements, and every memory pool -- each pool giving its region back
 through its own kind's `release`, whatever that kind requires. Nothing is
 leaked that a running program would have kept. Lane destructors stop their own
 workers without waiting for an unfinished device producer. A transport must

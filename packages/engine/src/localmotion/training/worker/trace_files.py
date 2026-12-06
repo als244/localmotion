@@ -14,6 +14,7 @@ from zipfile import ZIP_STORED, ZipFile
 
 from localmotion.artifacts.plan import Plan
 from localmotion.communication.contracts import collective_measurement
+from localmotion.measurement.records import measured_task
 from localmotion.orchestration.launch.publication import (
     OutputSpec,
     OutputWriter,
@@ -21,7 +22,6 @@ from localmotion.orchestration.launch.publication import (
     write_output,
 )
 from localmotion.orchestration.launch.staging import COPY_BYTES
-from localmotion.profiling.records import measured_task
 from localmotion.runtime.abi import AllocationEvent, TraceEvent
 from localmotion.runtime.plan.common import TaskMemoryEnvelope
 from localmotion.runtime.plan.tracing import TraceCapacities, trace_capacities
@@ -56,7 +56,7 @@ def plan_trace_budget(plan: Plan) -> TraceBudget:
     transfer records and its report, each with a margin over measured use.
     """
     tasks = tuple(plan._costed_program.selected_tasks(plan.selections))
-    keys = {task.task_id: task.profile_id for task in plan.program.tasks}
+    keys = {task.task_id: task.measurement_id for task in plan.program.tasks}
     contracts = {}
     envelopes = []
     for task in tasks:
@@ -68,7 +68,7 @@ def plan_trace_budget(plan: Plan) -> TraceBudget:
                     collective_measurement(plan.program, key, plan.communication_info)
                     if key in plan.program.bindings.get("collective_tasks", {})
                     else measured_task(
-                        plan.profiled_program.task_profiles[key],
+                        plan.measured_program.task_measurements[key],
                         plan.program.bindings["manifests"][key],
                     )
                 )

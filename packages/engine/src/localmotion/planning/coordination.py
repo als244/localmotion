@@ -63,7 +63,7 @@ def coordinate_plans(plans: Mapping[int, Plan]) -> dict[int, Plan]:
     different collectives. When their issue orders differ, try each distinct
     answer on every worker's original program, measured costs and capacity.
     Retention/recomputation and transfer boundaries travel together. Kernels,
-    profiles, allocation evidence and physical layouts never cross targets.
+    measurements, allocation evidence and physical layouts never cross targets.
 
     This bounded search can decline; it does not prove that no common schedule
     exists. Opaque provider collective contracts remain the caller's obligation.
@@ -306,8 +306,8 @@ def _replay(target: Plan, source: Plan, rank: int) -> Plan:
         target.program.initial_residency == source.program.initial_residency
         and target.program.final_residency == source.program.final_residency
         and ours.task_alternative_groups == theirs.task_alternative_groups
-        and tuple(replace(t, profile_id="local") for t in ours.tasks)
-        == tuple(replace(t, profile_id="local") for t in theirs.tasks)
+        and tuple(replace(t, measurement_id="local") for t in ours.tasks)
+        == tuple(replace(t, measurement_id="local") for t in theirs.tasks)
         and tuple(replace(a, size_bytes=0, transfer=None) for a in ours.alias_groups)
         == tuple(replace(a, size_bytes=0, transfer=None) for a in theirs.alias_groups)
         and tuple(replace(o, size_bytes=0, offset_bytes=0) for o in ours.objects)
@@ -326,16 +326,14 @@ def _replay(target: Plan, source: Plan, rank: int) -> Plan:
     if target.memory_layout is None or target._admission_facts is None:
         raise ValueError("coordinated execution requires physical admission evidence")
     _, config = simulation_inputs(
-        target.profiled_program,
+        target.measured_program,
         target.memory_budgets,
         target.communication_info,
         target.pool_memory,
         target.reserved_spill_bytes,
     )
     schedule.validate(ours, source.selections)
-    simulation = simulate(
-        ours, schedule, selections=source.selections, config=config
-    )
+    simulation = simulate(ours, schedule, selections=source.selections, config=config)
     selected = ProgramPlanResult(
         ours,
         SearchOptions(),

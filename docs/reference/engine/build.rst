@@ -25,8 +25,8 @@ Builders
 
    Alias for `~localmotion.build_training`.
 
-Pass the resulting ``build.lm`` to `ServiceClient.profile_training` on the
-profiling allocation. It contains the workload and every logical rank's Program.
+Pass the resulting ``builds.lm`` to `ServiceClient.measure_training` on the
+measurement allocation. It contains the workload and every logical rank's Program.
 
 Program and artifact base
 -------------------------

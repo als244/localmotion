@@ -167,7 +167,7 @@ def configured(
         assert not saved
         root.mkdir()
         PreparationJob(tuple(packages), config, host_limit_bytes).save(root / JOB_NAME)
-        for phase in ("build", "profile", "communicate", "plan"):
+        for phase in ("build", "measure", "communicate", "plan"):
             assert not node.used.devices
             phases.append(phase)
             result = launch(
@@ -301,7 +301,7 @@ def test_factory_owns_preparation_and_persistent_child_without_a_recipe_loop(
             for worker in owner._node.prepared.values()
         )
         assert ctx.phases == (
-            [] if saved else ["build", "profile", "communicate", "plan"]
+            [] if saved else ["build", "measure", "communicate", "plan"]
         )
         assert owner._phases is None  # All temporary process/log owners retired.
         controller = owner.run.controller
@@ -434,7 +434,7 @@ def test_a_preparation_outside_its_file_envelope_fails_and_retires(
         assert ctx.owners[0].closed and ctx.owners[0]._directory is not None
         assert not Path(ctx.owners[0]._directory.name).exists()
         assert ctx.disk.used == (0, 0) and not ctx.jobs.failures()
-        assert ctx.phases == ["build", "profile", "communicate", "plan"]
+        assert ctx.phases == ["build", "measure", "communicate", "plan"]
 
 
 def test_failed_preparation_publication_keeps_artifacts_and_retries_cleanup_only(
@@ -458,7 +458,7 @@ def test_failed_preparation_publication_keeps_artifacts_and_retries_cleanup_only
             until(ctx.jobs.failures)
             assert ctx.owners[0].run is None and ctx.owners[0]._directory is not None
             assert ctx.disk.used[0] > 0 and ctx.job_memory.used == (128 << 20, 1)
-            assert ctx.phases == ["build", "profile", "communicate", "plan"]
+            assert ctx.phases == ["build", "measure", "communicate", "plan"]
         finally:
             release.set()
         until(lambda: ctx.jobs.used == (0, 0))

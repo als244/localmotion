@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from localmotion.artifacts.archive import Artifact
 from localmotion.artifacts.collection import MEASUREMENT_FORMAT, PhaseCollection
-from localmotion.artifacts.profiled_program import ProfiledProgram
-from localmotion.artifacts.profiles import Profiles
+from localmotion.artifacts.measured_program import MeasuredProgram
+from localmotion.artifacts.measurements import Measurements
 from localmotion.communication.info import CommunicationInfo
 from localmotion.training.preparation.capture.failures import PreparationFailure
 from localmotion.training.preparation.offline.plans import LocalPlans
@@ -38,9 +38,9 @@ class PlanningInputs:
     ----------
     config : ResolvedTraining
         The preparation's resolved settings.
-    sources : mapping of str to ProfiledProgram
+    sources : mapping of str to MeasuredProgram
         The measured Program of each capture template, by template ID;
-        ``sources[key].profiles`` gives an editable copy of its profiles.
+        ``sources[key].measurements`` gives an editable copy of its measurements.
     communication : mapping of str to CommunicationInfo
         Each template's communication costs, by template ID.
     requests : mapping of str to PlanningRequest
@@ -51,11 +51,11 @@ class PlanningInputs:
         Each candidate's operation, batch, scheduled capacities, build case,
         microbatch count and ordering, by candidate ID.
     failures : mapping of str to PreparationFailure
-        Recoverable failures recorded during build or profiling, by template ID.
+        Recoverable failures recorded during build or measurement, by template ID.
     """
 
     config: ResolvedTraining
-    sources: Mapping[str, ProfiledProgram]
+    sources: Mapping[str, MeasuredProgram]
     communication: Mapping[str, CommunicationInfo]
     requests: Mapping[str, PlanningRequest]
     candidates: Mapping[str, tuple[str, ...]]
@@ -63,7 +63,7 @@ class PlanningInputs:
     failures: Mapping[str, PreparationFailure] = field(default_factory=dict)
 
     @classmethod
-    def load(cls, path: str | Path = "profile.lm") -> PlanningInputs:
+    def load(cls, path: str | Path = "measurements.lm") -> PlanningInputs:
         """Read an exported measurement archive.
 
         Each file in it is checked against the manifest's size and SHA-256
@@ -71,7 +71,7 @@ class PlanningInputs:
 
         Parameters
         ----------
-        path : str or pathlib.Path, default "profile.lm"
+        path : str or pathlib.Path, default "measurements.lm"
             The archive `PreparationHandle.export` gives.
 
         Returns
@@ -108,7 +108,7 @@ class PlanningInputs:
                 raise ValueError("exported request has an inconsistent identity")
             sources, communication = {}, {}
             for key in {row.use.template for row in requests.values()}:
-                sources[key] = load(key, "calibrated", ProfiledProgram)
+                sources[key] = load(key, "calibrated", MeasuredProgram)
                 communication[key] = load(key, "communication", CommunicationInfo)
             return cls(
                 ResolvedTraining.from_dict(manifest["configuration"]),
@@ -179,7 +179,7 @@ class PlanningInputs:
         self,
         *,
         config: ResolvedTraining,
-        profiles: Mapping[str, Profiles] | None = None,
+        measurements: Mapping[str, Measurements] | None = None,
         communication: Mapping[str, CommunicationInfo] | None = None,
         candidates: Sequence[str] | None = None,
     ) -> LocalPlans:
@@ -196,8 +196,8 @@ class PlanningInputs:
         config : ResolvedTraining
             The resolved settings to plan for, whose preparation reuses the
             exported one.
-        profiles : mapping of str to Profiles, optional
-            Edited profiles by template ID, instead of ``sources[key].profiles``.
+        measurements : mapping of str to Measurements, optional
+            Edited timings by template ID. Defaults to ``sources[key].measurements``.
             Only timings may change, marked ``duration_kind="estimated"`` in
             their metadata.
         communication : mapping of str to CommunicationInfo, optional
@@ -227,7 +227,7 @@ class PlanningInputs:
         return search(
             self,
             config=config,
-            profiles=profiles,
+            measurements=measurements,
             communication=communication,
             candidates=candidates,
         ).proposal()

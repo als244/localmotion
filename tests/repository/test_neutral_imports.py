@@ -1,6 +1,6 @@
 """The neutral tree must not need a framework to import.
 
-Producing a LocalMotionProgram -- capture, lowering, compilation, profiling -- is the
+Producing a LocalMotionProgram -- capture, lowering, compilation, measurement -- is the
 frontend's work. Everything from a LocalMotionProgram onwards is neutral, so planning a
 saved one must not drag a framework in.
 
@@ -27,7 +27,7 @@ NEUTRAL_MODULES = (
     "localmotion.planning.plan_store",
     "localmotion.planning.memory_search.program",
     "localmotion.planning.memory_search.selection",
-    "localmotion.profiling",
+    "localmotion.measurement",
     "localmotion.operator_preparation",
     "localmotion.resources",
     "localmotion.frontend",

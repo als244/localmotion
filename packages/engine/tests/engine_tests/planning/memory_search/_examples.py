@@ -19,7 +19,7 @@ from localmotion.ir import (
     ResourceSpec,
     TaskAlternativeGroup,
     TaskAlternativeOption,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import GenericPlanningOptions
@@ -50,24 +50,24 @@ def exact_capacity_program() -> LocalMotionProgram:
             ObjectSpec("later_object", "later", 0, 61),
             ObjectSpec("temporary_object", "temporary", 0, 61),
         ),
-        profiles=(TaskProfile("task_profile", 1_000, 0, "task_abi"),),
+        measurements=(TaskCost("task_measurement", 1_000, 0, "task_abi"),),
         tasks=(
             TaskSpec(
                 "task0",
                 COMPUTE,
-                "task_profile",
+                "task_measurement",
                 inputs=("retained_object",),
             ),
             TaskSpec(
                 "task1",
                 COMPUTE,
-                "task_profile",
+                "task_measurement",
                 outputs=("temporary_object",),
             ),
             TaskSpec(
                 "task2",
                 COMPUTE,
-                "task_profile",
+                "task_measurement",
                 inputs=("later_object",),
             ),
         ),
@@ -114,25 +114,25 @@ def mutation_program() -> LocalMotionProgram:
             ObjectSpec("weight", "weight_storage", 0, 61),
             ObjectSpec("temporary", "temporary_storage", 0, 61),
         ),
-        profiles=(TaskProfile("task_profile", 1_000, 0, "task_abi"),),
+        measurements=(TaskCost("task_measurement", 1_000, 0, "task_abi"),),
         tasks=(
             TaskSpec(
                 "update",
                 COMPUTE,
-                "task_profile",
+                "task_measurement",
                 inputs=("weight",),
                 mutations=(MutationSpec("weight"),),
             ),
             TaskSpec(
                 "middle",
                 COMPUTE,
-                "task_profile",
+                "task_measurement",
                 outputs=("temporary",),
             ),
             TaskSpec(
                 "consume",
                 COMPUTE,
-                "task_profile",
+                "task_measurement",
                 inputs=("weight",),
             ),
         ),
@@ -142,21 +142,21 @@ def mutation_program() -> LocalMotionProgram:
 def recomputation_program(recompute_workspace_bytes: int = 0) -> LocalMotionProgram:
     """A save-or-recompute choice; the recomputation may need its own workspace.
 
-    With a workspace, the recomputing task runs on a profile of its own, so a
+    With a workspace, the recomputing task runs on a measurement of its own, so a
     capacity below it makes that resolution alone impossible to prepare.
     """
 
-    recompute_profile = "forward_profile"
-    profiles = (
-        TaskProfile("forward_profile", 100, 0, "forward_abi"),
-        TaskProfile("middle_profile", 1_000, 0, "middle_abi"),
-        TaskProfile("consume_profile", 100, 0, "consume_abi"),
+    recompute_measurement = "forward_measurement"
+    measurements = (
+        TaskCost("forward_measurement", 100, 0, "forward_abi"),
+        TaskCost("middle_measurement", 1_000, 0, "middle_abi"),
+        TaskCost("consume_measurement", 100, 0, "consume_abi"),
     )
     if recompute_workspace_bytes:
-        recompute_profile = "recompute_profile"
-        profiles += (
-            TaskProfile(
-                recompute_profile, 100, recompute_workspace_bytes, "forward_abi"
+        recompute_measurement = "recompute_measurement"
+        measurements += (
+            TaskCost(
+                recompute_measurement, 100, recompute_workspace_bytes, "forward_abi"
             ),
         )
     return LocalMotionProgram(
@@ -171,26 +171,26 @@ def recomputation_program(recompute_workspace_bytes: int = 0) -> LocalMotionProg
             ObjectSpec("activation", "activation_storage", 0, 100),
             ObjectSpec("temporary", "temporary_storage", 0, 100),
         ),
-        profiles=profiles,
+        measurements=measurements,
         tasks=(
             TaskSpec(
                 "forward_save",
                 COMPUTE,
-                "forward_profile",
+                "forward_measurement",
                 inputs=("input",),
                 outputs=("activation",),
             ),
             TaskSpec(
                 "middle",
                 COMPUTE,
-                "middle_profile",
+                "middle_measurement",
                 dependencies=("forward_save",),
                 outputs=("temporary",),
             ),
             TaskSpec(
                 "forward_recompute",
                 COMPUTE,
-                recompute_profile,
+                recompute_measurement,
                 dependencies=("middle",),
                 inputs=("input",),
                 outputs=("activation",),
@@ -198,7 +198,7 @@ def recomputation_program(recompute_workspace_bytes: int = 0) -> LocalMotionProg
             TaskSpec(
                 "consume",
                 COMPUTE,
-                "consume_profile",
+                "consume_measurement",
                 dependencies=(
                     "forward_save",
                     "middle",
@@ -251,7 +251,7 @@ def training_chain_program(layers: int) -> LocalMotionProgram:
         TaskSpec(
             "start",
             ResourceSpec("cuda_0", ResourceKind.CONTROL),
-            "marker_profile",
+            "marker_measurement",
             requires_entrypoint=False,
         )
     ]
@@ -266,7 +266,7 @@ def training_chain_program(layers: int) -> LocalMotionProgram:
             TaskSpec(
                 f"f_{layer}",
                 COMPUTE,
-                "forward_profile",
+                "forward_measurement",
                 dependencies=(() if previous is None else (previous,)),
                 inputs=(("input" if layer == 0 else f"y_{layer - 1}"), f"W_{layer}"),
                 outputs=(activation, output),
@@ -279,7 +279,7 @@ def training_chain_program(layers: int) -> LocalMotionProgram:
         TaskSpec(
             "head",
             COMPUTE,
-            "head_profile",
+            "head_measurement",
             dependencies=((previous,) if previous else ()),
             inputs=(f"y_{layers - 1}", "W_head", "dW_head"),
             outputs=("dy_head",),
@@ -292,7 +292,7 @@ def training_chain_program(layers: int) -> LocalMotionProgram:
             TaskSpec(
                 f"r_{layer}",
                 COMPUTE,
-                "marker_profile",
+                "marker_measurement",
                 dependencies=tuple(dict.fromkeys((previous, f"f_{layer}"))),
                 inputs=(f"A_{layer}", f"W_{layer}"),
             )
@@ -306,7 +306,7 @@ def training_chain_program(layers: int) -> LocalMotionProgram:
             TaskSpec(
                 f"b_{layer}",
                 COMPUTE,
-                "backward_profile",
+                "backward_measurement",
                 dependencies=tuple(
                     dict.fromkeys((f"r_{layer}", upstream_producer, f"f_{layer}"))
                 ),
@@ -320,11 +320,11 @@ def training_chain_program(layers: int) -> LocalMotionProgram:
         devices=(DEVICE,),
         alias_groups=tuple(alias_groups),
         objects=tuple(objects),
-        profiles=(
-            TaskProfile("forward_profile", 10_000, 0, "forward_abi"),
-            TaskProfile("head_profile", 2_000, 0, "head_abi"),
-            TaskProfile("marker_profile", 0, 0, "marker_abi"),
-            TaskProfile("backward_profile", 20_000, 0, "backward_abi"),
+        measurements=(
+            TaskCost("forward_measurement", 10_000, 0, "forward_abi"),
+            TaskCost("head_measurement", 2_000, 0, "head_abi"),
+            TaskCost("marker_measurement", 0, 0, "marker_abi"),
+            TaskCost("backward_measurement", 20_000, 0, "backward_abi"),
         ),
         tasks=tuple(tasks),
     )

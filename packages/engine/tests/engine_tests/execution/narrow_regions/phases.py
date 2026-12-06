@@ -102,15 +102,17 @@ def build(directory, case):
     )
 
 
-def profile(directory, case):
-    from localmotion import Program, apply_profiles, measure_program
+def measure(directory, case):
+    from localmotion import Program, apply_measurements, measure_computation
 
     program = Program.load(directory / "program.lm")
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(directory / "profiles.lm")
-    measured = apply_profiles(program, profiles)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.003
+    )
+    measurements.save(directory / "measurements.lm")
+    measured = apply_measurements(program, measurements)
     assert not measured.estimated_memory
-    measured.save(directory / "profiled.lm")
+    measured.save(directory / "measured.lm")
 
 
 def communicate(directory, case):

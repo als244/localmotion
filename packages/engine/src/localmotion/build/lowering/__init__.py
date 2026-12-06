@@ -1,1 +1,1 @@
-"""Static IR construction; profiling and execution do not run here."""
+"""Static IR construction; measurement and execution do not run here."""

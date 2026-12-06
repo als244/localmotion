@@ -8,7 +8,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from localmotion import ProfilingOptions
+from localmotion import MeasurementOptions
 from localmotion_workloads.models import catalog
 from localmotion_workloads.providers import ModelImplementation
 
@@ -84,23 +84,23 @@ class ModelSpec:
 
 
 @dataclass(frozen=True, slots=True)
-class ProfilingSpec:
+class MeasurementSpec:
     """Device and native-allocator measurement controls; no execution pools."""
 
     device: str = "cuda:0"
-    warmup_seconds: float = ProfilingOptions().conditioning_seconds
-    measure_seconds: float = ProfilingOptions().measurement_seconds
+    warmup_seconds: float = MeasurementOptions().conditioning_seconds
+    measure_seconds: float = MeasurementOptions().measurement_seconds
     external_headroom_bytes: int = 512 << 20
 
     def __post_init__(self) -> None:
         if re.fullmatch(r"cuda(?::[0-9]+)?", self.device) is None:
-            raise ValueError("profiling.device must name a CUDA device")
+            raise ValueError("measurement.device must name a CUDA device")
         for name in ("warmup_seconds", "measure_seconds"):
             value = getattr(self, name)
             if not math.isfinite(value) or value <= 0:
-                raise ValueError(f"profiling.{name} must be positive and finite")
+                raise ValueError(f"measurement.{name} must be positive and finite")
         if self.external_headroom_bytes < 0:
-            raise ValueError("profiling.external_headroom_bytes must be nonnegative")
+            raise ValueError("measurement.external_headroom_bytes must be nonnegative")
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -122,7 +122,7 @@ class CollectionConfig:
     max_attempts: int
     geometry: GeometryAxes
     models: tuple[ModelSpec, ...]
-    profiling: ProfilingSpec
+    measurement: MeasurementSpec
 
     def __post_init__(self) -> None:
         if not self.name or re.search(r"[^A-Za-z0-9._-]", self.name):
@@ -156,5 +156,5 @@ class CollectionConfig:
             "max_attempts": self.max_attempts,
             "geometry": self.geometry.to_dict(),
             "models": [model.to_dict() for model in self.models],
-            "profiling": self.profiling.to_dict(),
+            "measurement": self.measurement.to_dict(),
         }

@@ -17,6 +17,7 @@ import numpy as np
 
 from localmotion.diagnostics.occupancy import ROLE_PRIORITY
 from localmotion.diagnostics.pressurefit_trace import PressureFitTrace, boundary_labels
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
 
 GIB = 2**30
 MIB = 2**20
@@ -65,12 +66,12 @@ def annotate_recompute(tasks, program):
 
     A graph-pair group contains one backward task in each variant. Groups with
     several backward tasks have no unambiguous pairing and remain unshaded.
-    Keep the signed difference for analysis; a negative profiling difference
+    Keep the signed difference for analysis; a negative measurement difference
     cannot occupy a positive interval in the drawing.
     """
     selected = {task["task_id"]: task for task in tasks}
     definitions = {task["task_id"]: task for task in program["tasks"]}
-    profiles = {p["profile_id"]: p for p in program["profiles"]}
+    measurements = {p[TASK_COST_ID]: p for p in program[TASK_COSTS]}
     for group in program.get("task_alternative_groups", ()):
         options = {option["option_id"]: option for option in group["options"]}
         if not {"save", "recompute"} <= options.keys():
@@ -89,10 +90,10 @@ def annotate_recompute(tasks, program):
         row = selected.get(recompute["task_id"])
         if row is None:
             continue
-        saved_ns = int(profiles[save["profile_id"]]["runtime_ns"])
-        recompute_ns = int(profiles[recompute["profile_id"]]["runtime_ns"])
-        if recompute_ns != row["profiled_duration_ns"]:
-            raise ValueError("selected backward timing differs from its profile")
+        saved_ns = int(measurements[save[TASK_COST_ID]]["runtime_ns"])
+        recompute_ns = int(measurements[recompute[TASK_COST_ID]]["runtime_ns"])
+        if recompute_ns != row["measured_duration_ns"]:
+            raise ValueError("selected backward timing differs from its measurement")
         row.update(
             variant="recompute",
             recompute_group_id=group["group_id"],
@@ -108,7 +109,7 @@ def task_memory(task, member_alias, alias_sizes, workspace_bytes):
 
     Counts are distinct declared objects; bytes are their full storage aliases,
     as charged by PressureFit. Categories may overlap. The total unions their
-    objects and aliases before adding the task's profiled workspace.
+    objects and aliases before adding the task's measured workspace.
     """
     groups = {
         "inputs": set(task["inputs"]),
@@ -160,7 +161,7 @@ class Trajectory:
 
     @property
     def compute_seconds(self):
-        return sum(t["profiled_duration_ns"] for t in self.tasks) / 1e9
+        return sum(t["measured_duration_ns"] for t in self.tasks) / 1e9
 
     def select_axis(self, axis):
         """Change drawing coordinates, preserving filtering and planner state."""
@@ -173,7 +174,7 @@ class Trajectory:
             else np.concatenate(
                 (
                     [0.0],
-                    np.cumsum([t["profiled_duration_ns"] / 1e9 for t in self.tasks]),
+                    np.cumsum([t["measured_duration_ns"] / 1e9 for t in self.tasks]),
                 )
             )
         )
@@ -271,17 +272,17 @@ class Trajectory:
             alias["shared_members"] = len(alias["objects"])
             alias["member_roles"] = sorted({o["role"] for o in alias["objects"]})
         edges = np.concatenate(
-            ([0.0], np.cumsum([t["profiled_duration_ns"] / 1e9 for t in tasks]))
+            ([0.0], np.cumsum([t["measured_duration_ns"] / 1e9 for t in tasks]))
         )
         if edges[-1] <= 0:
             raise ValueError(
-                "profiled task durations must include positive compute time"
+                "measured task durations must include positive compute time"
             )
 
         # Access bands come from the selected task declarations, not from
         # first/last use hulls or a guess based on alias IDs.
         annotate_recompute(tasks, program)
-        profiles = {p["profile_id"]: p for p in program["profiles"]}
+        measurements = {p[TASK_COST_ID]: p for p in program[TASK_COSTS]}
         member_alias = {
             o["object_id"]: a for a, row in enumerate(aliases) for o in row["objects"]
         }
@@ -292,7 +293,7 @@ class Trajectory:
         productions = [set() for _ in aliases]
         for i, row in enumerate(tasks):
             task = program_tasks[row["task_id"]]
-            row["workspace_bytes"] = profiles[task["profile_id"]]["workspace_bytes"]
+            row["workspace_bytes"] = measurements[task[TASK_COST_ID]]["workspace_bytes"]
             row["required_memory"] = task_memory(
                 task, member_alias, trace.alias_sizes, row["workspace_bytes"]
             )
@@ -423,16 +424,16 @@ class Trajectory:
         return max(0, retained_end + int(retained_end in self.input_uses[alias]))
 
     def gap_duration_ns(self, row, next_use):
-        """Profiled compute between release/eviction and the next task use."""
+        """Measured compute between release/eviction and the next task use."""
         return sum(
-            t["profiled_duration_ns"]
+            t["measured_duration_ns"]
             for t in self.tasks[self.departure_position(row) : next_use]
         )
 
     def time_to_use_ns(self, row, next_use):
-        """Profiled compute from the trigger boundary to the next task use."""
+        """Measured compute from the trigger boundary to the next task use."""
         return sum(
-            t["profiled_duration_ns"] for t in self.tasks[int(row[0]) : next_use]
+            t["measured_duration_ns"] for t in self.tasks[int(row[0]) : next_use]
         )
 
     def filter_rows(self) -> None:
@@ -641,13 +642,13 @@ def analyze(data: Trajectory, output: Path) -> dict[str, Any]:
         "candidate_index": data.candidate_index,
         "candidate_id": data.candidate["candidate_id"],
         "collection_context": data.collection_context,
-        "clock": "profiled compute time",
+        "clock": "measured compute time",
         "compute_seconds": data.compute_seconds,
         "recompute_timing": {
             "matched_backward_tasks": sum(
                 "recompute_prefix_ns" in task for task in data.tasks
             ),
-            "negative_profile_differences": sum(
+            "negative_measurement_differences": sum(
                 task.get("recompute_extra_ns", 0) < 0 for task in data.tasks
             ),
             "prefix_duration_ns": sum(

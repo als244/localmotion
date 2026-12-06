@@ -6,6 +6,7 @@ import torch
 
 from localmotion.build.gradient_ops import GradientOperations
 from localmotion.ir import ObjectRole, Persistence
+from localmotion.schema import TASK_FORM_KEY
 
 from ..catalog import CompiledTasks
 from ..collectives import declare_collective
@@ -73,7 +74,7 @@ def gradient_templates(
         padding = None
         if item.padding is not None:
             padding = {
-                "profile_key": compiled.key(item.padding, (f"{name}.grad padding",)),
+                TASK_FORM_KEY: compiled.key(item.padding, (f"{name}.grad padding",)),
                 "output": _buffer(
                     objects, example, reduction.padded_elements, Persistence.STEP
                 ),
@@ -98,7 +99,7 @@ def gradient_templates(
                 "dtype": str(example.dtype),
             }
             key = declare_collective(description, compiled, collectives)
-            phases.append({"profile_key": key, "operation": phase.operation})
+            phases.append({TASK_FORM_KEY: key, "operation": phase.operation})
         templates.append(
             {
                 "name": name,

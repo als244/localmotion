@@ -33,7 +33,7 @@ def check_saved_topology(
         validate_topology(topology, RankAssignment(tuple(range(len(nodes)))), nodes)
     except ValueError as error:
         raise HardwareSelectionError(
-            f"selected GPUs do not match the profiled rank placement: {error}"
+            f"selected GPUs do not match the measured rank placement: {error}"
         ) from error
 
 
@@ -350,7 +350,7 @@ def _select_saved_workers(
             break
     if not feasible:
         raise HardwareSelectionError(
-            "per-worker selectors cannot fit the profiled rank placement"
+            "per-worker selectors cannot fit the measured rank placement"
         )
     _, pins = min(feasible, key=lambda item: item[0])
     return _select_explicit_workers(
@@ -533,7 +533,7 @@ def select_hardware(
         if not choices:
             if topology:
                 raise HardwareSelectionError(
-                    "assigned GPUs cannot fit the profiled rank placement"
+                    "assigned GPUs cannot fit the measured rank placement"
                 )
             raise HardwareSelectionError(
                 "logical worker count/budget cannot fit equivalent assigned GPUs"

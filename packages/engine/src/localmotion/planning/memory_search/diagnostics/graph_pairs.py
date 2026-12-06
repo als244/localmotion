@@ -9,7 +9,7 @@ by a factor, and whether the others were slower or simply would not fit.
 
 Everything here is derivable without a second simulation. The costs are read
 off the program rather than the simulator: a group's option names the tasks
-it activates, and a task names its profile, so both the cheapest total and a
+it activates, and a task names its measurement, so both the cheapest total and a
 selection's total are sums over the same table.
 """
 
@@ -52,8 +52,12 @@ class AlternativeCosts:
 
     @classmethod
     def from_program(cls, program: LocalMotionProgram) -> AlternativeCosts:
-        runtime_ns = {item.profile_id: item.runtime_ns for item in program.profiles}
-        task_ns = {item.task_id: runtime_ns[item.profile_id] for item in program.tasks}
+        runtime_ns = {
+            item.measurement_id: item.runtime_ns for item in program.measurements
+        }
+        task_ns = {
+            item.task_id: runtime_ns[item.measurement_id] for item in program.tasks
+        }
         variant_tasks: set[str] = set()
         option_ns: dict[tuple[str, str], int] = {}
         cheapest_ns: dict[str, int] = {}
@@ -107,7 +111,7 @@ class GraphPairOutcome:
     """What one resolved program cost: the best plan a search found for it.
 
     One per resolved program a search evaluated, from the program's task
-    profiles and the search's diagnostics, with nothing simulated again.
+    measurements and the search's diagnostics, with nothing simulated again.
     ``graph_pair_outcomes`` derives them from a `ProgramPlanResult`.
 
     Attributes
@@ -123,7 +127,7 @@ class GraphPairOutcome:
         The makespan of its best plan, in seconds; None when no candidate
         reached a plan.
     selected_compute_seconds : float
-        Compute the selection asks for: the profiled runtime of the tasks it
+        Compute the selection asks for: the measured runtime of the tasks it
         runs, in seconds.
     unconstrained_seconds : float
         The least compute any selection could ask for, in seconds.
@@ -152,7 +156,7 @@ class GraphPairOutcome:
     #: produced a plan that fits.
     makespan_seconds: float | None
     #: Compute this selection asks for, and the cheapest any selection could
-    #: ask for, both as the sum of the selected tasks' profiles.
+    #: ask for, both as the sum of the selected tasks' measurements.
     selected_compute_seconds: float
     unconstrained_seconds: float
     valid_candidate_count: int

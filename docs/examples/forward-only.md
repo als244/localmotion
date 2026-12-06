@@ -1,30 +1,30 @@
 # Forward-only execution
 
-Build and profile a fixed-shape forward computation, save its Plan, then load it
+Build and measure a fixed-shape forward computation, save its Plan, then load it
 in a fresh execution worker. No optimizer or training objective is needed. The
 [phase guide](../python/phases.md) shows the same phases for updates.
 
 ## Prepare and save
 
 The builder finalizes kernels on a representative GPU. Build and
-profiling use ordinary GPU allocations; planning opens no execution pools.
+measurement use ordinary GPU allocations; planning opens no execution pools.
 
 ```python
 import torch
 from torch import nn
 from localmotion import (
-    CommunicationInfo, MemoryBudgets, apply_profiles, build_forward,
-    measure_communication, measure_program, plan_program,
+    CommunicationInfo, MemoryBudgets, apply_measurements, build_forward,
+    measure_communication, measure_computation, plan_program,
 )
 
 model = nn.Sequential(nn.Linear(16, 32), nn.SiLU(), nn.Linear(32, 8)).eval()
 program = build_forward(model, example_args=(torch.randn(8, 16),))
-profiled = apply_profiles(program, measure_program(program))
-profiled.save("forward-profiled.lm")
+measured = apply_measurements(program, measure_computation(program))
+measured.save("forward-measured.lm")
 communication = measure_communication()
 communication.save("communication.lm")
 plan = plan_program(
-    profiled,
+    measured,
     memory_budgets=MemoryBudgets(execution_bytes=2 << 30, spill_bytes=64 << 20),
     communication_info=communication,
 )
@@ -32,7 +32,7 @@ plan.save("forward.lm")
 torch.save(model.state_dict(), "initial.pt")
 ```
 
-The saved ProfiledProgram can also be loaded and planned in a separate CPU-only
+The saved MeasuredProgram can also be loaded and planned in a separate CPU-only
 process. `CommunicationInfo` may contain explicit rates instead of calibration
 results; the [budget sweep example](reusable-planning.md) covers that workflow.
 

@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
 
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.program import Program
 from localmotion.communication.info import CommunicationInfo
 from localmotion.orchestration.launch.workers import Workers
@@ -22,14 +22,14 @@ from localmotion.training.preparation.capture.templates import (
     TemplateInventory,
     validate_template,
 )
-from localmotion.training.preparation.planning.identity import validate_profile
+from localmotion.training.preparation.planning.identity import validate_measurement
 from localmotion.training.preparation.planning.records import PlanRejection
 
 
 def attempt(
     root: Path,
     key: str,
-    phase: Literal["build", "profile"],
+    phase: Literal["build", "measure"],
     operation: Callable[[], None],
     group: Workers,
 ) -> bool:
@@ -87,31 +87,35 @@ def program_at(root: Path, inventory: TemplateInventory, key: str) -> Program:
     )
 
 
-def profile_at(root: Path, inventory: TemplateInventory, key: str) -> ProfiledProgram:
-    profiled = ProfiledProgram.load(root / "profiled" / f"{key}.lm")
-    validate_profile(inventory, key, profiled)
-    check_target(profiled.program)
+def measurement_at(
+    root: Path, inventory: TemplateInventory, key: str
+) -> MeasuredProgram:
+    measured = MeasuredProgram.load(root / "measured" / f"{key}.lm")
+    validate_measurement(inventory, key, measured)
+    check_target(measured.program)
     source = program_at(root, inventory, key)
-    if profiled.program.digest != source.digest:
-        raise ValueError("saved profile belongs to another source capture")
-    return profiled
+    if measured.program.digest != source.digest:
+        raise ValueError("saved measurement belongs to another source capture")
+    return measured
 
 
 def calibration_at(root: Path, inventory: TemplateInventory, key: str) -> bool:
     """Retained overlap/communication must preserve the original memory evidence."""
-    source = profile_at(root, inventory, key)
-    calibrated = ProfiledProgram.load(root / "calibrated" / f"{key}.lm")
+    source = measurement_at(root, inventory, key)
+    calibrated = MeasuredProgram.load(root / "calibrated" / f"{key}.lm")
     communication = CommunicationInfo.load(root / "communication" / f"{key}.lm")
-    validate_profile(inventory, key, calibrated)
+    validate_measurement(inventory, key, calibrated)
     if (
         calibrated.program.digest != source.program.digest
         or calibrated.fixed_device_bytes != source.fixed_device_bytes
-        or communication.metadata.get("profiling_options")
-        != inventory.layouts.setup.config.preparation.profiling.to_dict()
+        or communication.metadata.get(
+            "measurement_options", communication.metadata.get("profiling_options")
+        )
+        != inventory.layouts.setup.config.preparation.measurement.to_dict()
     ):
         raise ValueError("saved calibration differs from its measured capture/policy")
-    for key, original in source.task_profiles.items():
-        actual = calibrated.task_profiles[key]
+    for key, original in source.task_measurements.items():
+        actual = calibrated.task_measurements[key]
         if any(
             getattr(actual, field) != getattr(original, field)
             for field in (

@@ -10,7 +10,7 @@ from localmotion.diagnostics.pressurefit_trace import _cut
 def recompute_endpoint(data, position):
     """The lime prefix occupies the same duration fraction on either axis."""
     task = data.tasks[position]
-    duration = task["profiled_duration_ns"]
+    duration = task["measured_duration_ns"]
     extra = task.get("recompute_prefix_ns", 0)
     if task.get("phase") != "backward" or duration <= 0 or extra <= 0:
         return float(data.edges[position])

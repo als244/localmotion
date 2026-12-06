@@ -14,8 +14,8 @@ from engine_tests.execution._oracle import oracle
 from localmotion import (
     CommunicationInfo,
     Program,
-    apply_profiles,
-    measure_program,
+    apply_measurements,
+    measure_computation,
 )
 from localmotion.build import build_forward, build_forward_backward, build_step
 from localmotion.pytorch.chunking import AxisChunks
@@ -221,9 +221,11 @@ def _verify_saved(
 ):
     program.save(tmp_path / "program.lm")
     program = Program.load(tmp_path / "program.lm")
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.003)
-    profiles.save(tmp_path / "profiles.lm")
-    apply_profiles(program, profiles).save(tmp_path / "profiled.lm")
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.003
+    )
+    measurements.save(tmp_path / "measurements.lm")
+    apply_measurements(program, measurements).save(tmp_path / "measured.lm")
     CommunicationInfo(fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10).save(
         tmp_path / "communication.lm"
     )

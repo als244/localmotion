@@ -1,6 +1,6 @@
 """Run one full-model LocalMotion-only throughput qualification cell.
 
-Separate workers build, profile, plan and execute the cell. :mod:`.verdict`
+Separate workers build, measure, plan and execute the cell. :mod:`.verdict`
 judges the execution results.
 """
 
@@ -17,7 +17,7 @@ from qualification.device_defaults import (
     add_memory_budget_arguments,
     performance_defaults,
 )
-from qualification.pipeline.process import profile_and_plan, run_phase
+from qualification.pipeline.process import measure_and_plan, run_phase
 from qualification.pipeline.retention import remove_execution_files
 from qualification.precision import add_dtype_arguments
 from qualification.spill import parse_remote, record
@@ -57,7 +57,7 @@ def _run(arguments: argparse.Namespace) -> dict[str, object]:
         )
     )
     run_phase(directory, "build", "qualification.performance.prepare", directory)
-    profile_and_plan(directory)
+    measure_and_plan(directory)
     if arguments.plan_only:
         from localmotion import Plan
 

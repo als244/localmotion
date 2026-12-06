@@ -6,8 +6,8 @@ diagnostics read in place of anything a framework produced.
 `StepDataOrdering` is how a step walks its examples. The task records say
 what a frontend captured, compiled and measured for one task: the roles of its
 arguments (`TaskInputRole`), the storage it promises to use
-(`TaskStorageContract`), the allocations its profiled runs made
-(`TaskAllocationContract`), and its measurement (`TaskMeasurement`).
+(`TaskStorageContract`), the allocations its measured runs made
+(`TaskAllocationContract`), and its measurement (`TaskObservation`).
 
 .. autoclass:: localmotion.step.StepDataOrdering
 
@@ -33,6 +33,6 @@ arguments (`TaskInputRole`), the storage it promises to use
 
 .. autoclass:: localmotion.task.allocations.events.TaskAllocationOperation
 
-.. autoclass:: localmotion.task.profiles.TaskMeasurement
+.. autoclass:: localmotion.task.measurements.TaskObservation
 
-.. autoclass:: localmotion.task.profiles.TaskOutputInputBinding
+.. autoclass:: localmotion.task.measurements.TaskOutputInputBinding

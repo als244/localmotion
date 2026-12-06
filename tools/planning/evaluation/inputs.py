@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from localmotion.artifacts.budgets import MemoryBudgets
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.communication.info import CommunicationInfo
 from localmotion.planning.admission.program import program_admission
 from localmotion.planning.costs import simulation_inputs
@@ -14,7 +14,7 @@ from .config import FrontierConfig
 
 
 def planning_problem(
-    source: ProfiledProgram, config: FrontierConfig
+    source: MeasuredProgram, config: FrontierConfig
 ) -> LocalMotionPlanningProblem:
     """Bind saved compute/memory evidence to this sweep's explicit limits."""
     if (
@@ -22,7 +22,7 @@ def planning_problem(
         and source.program.parallelism.world_size != 1
     ):
         raise ValueError("the planning corpus currently collects single-rank programs")
-    profiled = replace(source, program=bind_training(source.program))
+    measured = replace(source, program=bind_training(source.program))
     rates = config.transfer_bandwidths
     communication = CommunicationInfo(
         fetch_bytes_per_second=rates.fetch_solo_bytes_per_second,
@@ -35,28 +35,28 @@ def planning_problem(
         max(size for grid in config.grids for size in grid.execution_budgets),
         max(size for grid in config.grids for size in grid.spill_budgets),
     )
-    costed, simulation = simulation_inputs(profiled, budgets, communication)
+    costed, simulation = simulation_inputs(measured, budgets, communication)
     facts = program_admission(
-        profiled, costed, simulation.devices[0].capacity_bytes, communication
+        measured, costed, simulation.devices[0].capacity_bytes, communication
     )
     if facts is None:
         raise ValueError("planning evaluation requires measured allocation evidence")
     return LocalMotionPlanningProblem(
         role="step",
         program=costed,
-        initial_residency=profiled.program.initial_residency,
-        final_residency=profiled.program.final_residency,
+        initial_residency=measured.program.initial_residency,
+        final_residency=measured.program.final_residency,
         simulation_config=simulation,
         admission_facts=facts,
         source_execution_budget_bytes=budgets.execution_bytes,
         maximum_execution_budget_bytes=budgets.execution_bytes,
         maximum_spill_budget_bytes=budgets.spill_bytes,
-        fixed_execution_bytes=profiled.fixed_device_bytes,
+        fixed_execution_bytes=measured.fixed_device_bytes,
         object_reserve_bytes=0,
         dynamic_scratch_reserve_bytes=0,
     )
 
 
-def program_digest(source: ProfiledProgram) -> str:
+def program_digest(source: MeasuredProgram) -> str:
     """Verify a selected plan against the source's default ordered compute graph."""
     return replace(source, program=bind_training(source.program))._costed_ir().digest

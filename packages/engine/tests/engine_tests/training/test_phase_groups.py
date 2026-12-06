@@ -73,18 +73,18 @@ def test_phase_driver_can_prepare_and_calibrate_without_starting_execution(
         "all",
         ranks=2,
         preparation_ranks=2,
-        phases=("build", "profile", "communicate", "plan"),
+        phases=("build", "measure", "communicate", "plan"),
     )
     assert calls == [
         ("prepared." + phase, 1 if phase == "plan" else 2)
-        for phase in ("build", "profile", "communicate", "plan")
+        for phase in ("build", "measure", "communicate", "plan")
     ]
     assert environments[-1] == ("prepared.plan", "")
     assert all(mask == "2,4" for _, mask in environments[:-1])
     calls.clear()
     phases.run_phases("existing", tmp_path, "all")
     assert [module for module, _ in calls] == [
-        "existing." + p for p in ("build", "profile", "plan", "execute")
+        "existing." + p for p in ("build", "measure", "plan", "execute")
     ]
 
 

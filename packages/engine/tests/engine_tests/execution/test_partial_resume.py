@@ -12,10 +12,10 @@ from torch import nn
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
+    apply_measurements,
     build_forward,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 
@@ -77,9 +77,11 @@ def test_partial_checkpoint_preserves_masters_mutations_evaluation_and_resume(tm
         model, forward_fn=evaluation, example_args=inputs, partition="whole"
     )
     for name, program in (("training", training), ("evaluation", forward)):
-        profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+        measurements = measure_computation(
+            program, warmup_seconds=0.001, measure_seconds=0.002
+        )
         plan = plan_program(
-            apply_profiles(program, profiles),
+            apply_measurements(program, measurements),
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )

@@ -52,7 +52,7 @@ class TaskAllocationStepKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class TaskAllocationStep:
-    """One allocation or release a task makes while it runs, as profiled.
+    """One allocation or release a task makes while it runs, as measured.
 
     A `TaskAdmissionSpec` lists a task's steps in the order the task made
     them. They are evidence for admission, which places them; they name no

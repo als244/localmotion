@@ -38,7 +38,7 @@ static double task_rate(
     int32_t peers[2] = {
         work->active_fetch[device], work->active_evict[device]
     };
-    uint64_t row = (uint64_t)program->task_overlap_profiles[task] *
+    uint64_t row = (uint64_t)program->task_overlap_measurements[task] *
         program->overlap_category_count;
     double rate = 1.0;
     for (uint32_t lane = 0; lane < 2U; ++lane) {
@@ -75,7 +75,7 @@ static double transfer_rate(
                 !localmotion_computing_task(program, &work->tasks[task], task)) {
                 continue;
             }
-            uint64_t row = (uint64_t)program->task_overlap_profiles[task] *
+            uint64_t row = (uint64_t)program->task_overlap_measurements[task] *
                 program->overlap_category_count;
             double candidate = program->transfer_overlap_rates[row + category];
             if (candidate < rate) {

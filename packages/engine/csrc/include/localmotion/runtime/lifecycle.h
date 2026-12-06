@@ -143,7 +143,7 @@ LOCALMOTION_API LocalMotionStatus localmotion_plan_create(
  * Take back every range this plan's own scopes allocated, whatever still points
  * at it, and write how many were reclaimed.
  *
- * A plan owes the pool every range its tasks and its profiling probes made, and
+ * A plan owes the pool every range its tasks and its measurement probes made, and
  * this is how the runtime collects when nothing else has. It works in leases and
  * bytes, which is what the runtime owns; it does not consult the framework, and
  * cannot, so a caller that may still read an object backed by one of these ranges
@@ -211,13 +211,13 @@ localmotion_runtime_calibrate_transfer_capabilities(
 );
 
 /*
- * Copies the complete row-major N-by-N profile matrix. ``capacity`` must be at
+ * Copies the complete row-major N-by-N measurement matrix. ``capacity`` must be at
  * least N*N. The caller receives a lock-consistent generation and count.
  */
 LOCALMOTION_API LocalMotionStatus
 localmotion_runtime_transfer_profiles(
     LocalMotionRuntime *runtime,
-    LocalMotionTransferProfile *profiles,
+    LocalMotionTransferProfile *measurements,
     uint32_t capacity,
     uint32_t *count,
     uint64_t *generation

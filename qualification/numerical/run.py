@@ -60,9 +60,9 @@ def main() -> int:
     budgets = numerical_defaults(arguments)
     if arguments.device_budget is None:
         arguments.device_budget = budgets.get(arguments.family)
-    case, checkpoint_step, profiling_metadata = _decode_case(parser, arguments)
+    case, checkpoint_step, measurement_metadata = _decode_case(parser, arguments)
     print(dtype_description(case), flush=True)
-    _dispatch(parser, arguments, case, checkpoint_step, profiling_metadata)
+    _dispatch(parser, arguments, case, checkpoint_step, measurement_metadata)
     return 0
 
 
@@ -114,11 +114,11 @@ def _parser() -> argparse.ArgumentParser:
         help="microbatch geometry list; omitted uses the built-in two-shape gate",
     )
     parser.add_argument(
-        "--profiling-metadata",
+        "--measurement-metadata",
         metavar="JSON|@FILE",
         help=(
             "one JSON-compatible workload descriptor per microbatch; used only "
-            "for value-sensitive profile/cache identity"
+            "for value-sensitive measurement/cache identity"
         ),
     )
     parser.add_argument(
@@ -192,15 +192,15 @@ def _decode_case(
             ):
                 raise ValueError("data geometry must decode to a list of objects")
             data_geometry_value = decoded_geometry
-        profiling_metadata_value = None
-        if arguments.profiling_metadata is not None:
+        measurement_metadata_value = None
+        if arguments.measurement_metadata is not None:
             decoded_metadata = json_argument(
-                arguments.profiling_metadata,
-                description="profiling metadata",
+                arguments.measurement_metadata,
+                description="measurement metadata",
             )
             if not isinstance(decoded_metadata, list):
-                raise ValueError("profiling metadata must decode to a list")
-            profiling_metadata_value = decoded_metadata
+                raise ValueError("measurement metadata must decode to a list")
+            measurement_metadata_value = decoded_metadata
         case_options_value = case_option_values(arguments.case_option)
     except ValueError as exc:
         parser.error(str(exc))
@@ -224,7 +224,7 @@ def _decode_case(
         and arguments.case_factory is None
     ):
         parser.error("unknown model name requires --case-factory MODULE:FUNCTION")
-    return case, checkpoint_step, profiling_metadata_value
+    return case, checkpoint_step, measurement_metadata_value
 
 
 def _dispatch(
@@ -232,7 +232,7 @@ def _dispatch(
     arguments: argparse.Namespace,
     case: CaseRequest,
     checkpoint_step: int,
-    profiling_metadata_value: list[Any] | None,
+    measurement_metadata_value: list[Any] | None,
 ) -> None:
     """Run the mode the command line named, with the paths it takes."""
 
@@ -266,7 +266,7 @@ def _dispatch(
             steps=arguments.steps,
             checkpoint_step=checkpoint_step,
             require_pressure=not arguments.allow_fully_resident,
-            profiling_metadata_argument=arguments.profiling_metadata,
+            measurement_metadata_argument=arguments.measurement_metadata,
             reference_directory=arguments.reference_dir,
             regenerate_reference=arguments.regenerate_reference,
             detailed_artifacts=arguments.detailed_artifacts,
@@ -300,7 +300,7 @@ def _dispatch(
                 ),
                 checkpoint_step=checkpoint_step,
                 require_pressure=not arguments.allow_fully_resident,
-                profiling_metadata=profiling_metadata_value,
+                measurement_metadata=measurement_metadata_value,
                 detailed_artifacts=arguments.detailed_artifacts,
                 retain_execution_files=arguments.retain_execution_files,
                 spill_pool=spill,

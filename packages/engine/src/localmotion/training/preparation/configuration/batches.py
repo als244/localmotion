@@ -1,4 +1,4 @@
-"""Compose update schedules from the physical input shapes measured by Profile."""
+"""Compose update schedules from the physical input shapes measured by Measure."""
 
 from __future__ import annotations
 
@@ -149,7 +149,7 @@ def resolve_update_batches(
             raise ValueError(f"unknown global_batch limits: {sorted(unknown)}")
         if target.typical:
             raise ValueError(
-                "representative input hints are fixed by the saved profile"
+                "representative input hints are fixed by the saved measurement"
             )
         limits = dict(target.limits)
         for name, cap in caps.items():

@@ -57,10 +57,10 @@ def test_a_worker_reports_overruns_unless_told_to_reject(
 ):
     import torch
 
-    from localmotion import PoolMemoryProfile
+    from localmotion import PoolMemoryMeasurement
     from localmotion.execution import setup
+    from localmotion.measurement import pool_identity
     from localmotion.memory import PinnedHostPool
-    from localmotion.profiling import pool_identity
 
     seen, spill_sizes = [], []
 
@@ -89,7 +89,7 @@ def test_a_worker_reports_overruns_unless_told_to_reject(
     class Evidence:
         pool = pool_identity.pool_configuration(spill)
         physical_limit_bytes = 6 << 30
-        validate_worker = PoolMemoryProfile.validate_worker
+        validate_worker = PoolMemoryMeasurement.validate_worker
 
         def rank(self, rank):
             assert rank == 0
@@ -120,9 +120,10 @@ def test_a_worker_reports_overruns_unless_told_to_reject(
     supplied = None if capacity is None else PinnedHostPool(capacity)
     setup.open_worker(plan, 0, 512 << 20, supplied)
     setup.open_worker(plan, 0, 512 << 20, supplied, True)
-    assert spill_sizes == [
-        capacity if capacity is not None else ((64 << 20) * 21 + 19) // 20
-    ] * 2
+    assert (
+        spill_sizes
+        == [capacity if capacity is not None else ((64 << 20) * 21 + 19) // 20] * 2
+    )
     assert Evidence.pool["capacity"] == 1 << 30
     assert [pool.reject_overbudget for pool in seen] == [False, True]
     assert all(pool.external_headroom == 512 << 20 for pool in seen)

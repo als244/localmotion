@@ -20,7 +20,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.libraries import localmotion_library_path
@@ -158,12 +158,12 @@ def test_compiled_after_task_release_to_fetch_matches_python_oracle() -> None:
             ObjectSpec("released_object", "released", 0, 64),
             ObjectSpec("fetched_object", "fetched", 0, 64),
         ),
-        profiles=(TaskProfile("profile", 1, 0, "abi"),),
+        measurements=(TaskCost("measure", 1, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "boundary",
                 compute,
-                "profile",
+                "measure",
                 inputs=("released_object",),
             ),
         ),
@@ -223,7 +223,7 @@ def test_compiled_after_task_release_to_fetch_matches_python_oracle() -> None:
 def test_pressurefit_publishes_the_same_admission_aware_selected_result() -> None:
     program = training_chain_program(2)
     object_alias = {item.object_id: item.alias_group_id for item in program.objects}
-    profiles = {item.profile_id: item for item in program.profiles}
+    measurements = {item.measurement_id: item for item in program.measurements}
     facts = AdmissionFacts(
         "cuda_0",
         512,
@@ -233,8 +233,8 @@ def test_pressurefit_publishes_the_same_admission_aware_selected_result() -> Non
             _task_admission(
                 task.task_id,
                 workspace_extents=(
-                    (profiles[task.profile_id].workspace_bytes,)
-                    if profiles[task.profile_id].workspace_bytes
+                    (measurements[task.measurement_id].workspace_bytes,)
+                    if measurements[task.measurement_id].workspace_bytes
                     else ()
                 ),
                 output_extents=tuple(
@@ -277,13 +277,13 @@ def test_compiled_admission_places_workspace_across_fragmented_ranges() -> None:
             AliasGroupSpec(alias, "cuda_0", 32) for alias in ("a", "b", "c")
         ),
         objects=tuple(ObjectSpec(alias, alias, 0, 32) for alias in ("a", "b", "c")),
-        profiles=(TaskProfile("profile", 1, 64, "abi"),),
+        measurements=(TaskCost("measure", 1, 64, "abi"),),
         tasks=(
-            TaskSpec("release_middle", compute, "profile", inputs=("b",)),
+            TaskSpec("release_middle", compute, "measure", inputs=("b",)),
             TaskSpec(
                 "use_workspace",
                 compute,
-                "profile",
+                "measure",
                 dependencies=("release_middle",),
             ),
         ),
@@ -342,21 +342,21 @@ def test_compiled_admission_sizes_reuse_results_independently_of_events() -> Non
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=tuple(AliasGroupSpec(alias, "cuda_0", 8) for alias in aliases),
         objects=tuple(ObjectSpec(alias, alias, 0, 8) for alias in aliases),
-        profiles=(
-            TaskProfile("release_profile", 1, 0, "release_abi"),
-            TaskProfile("workspace_profile", 1, 24, "workspace_abi"),
+        measurements=(
+            TaskCost("release_measurement", 1, 0, "release_abi"),
+            TaskCost("workspace_measurement", 1, 24, "workspace_abi"),
         ),
         tasks=(
             TaskSpec(
                 "release_all",
                 compute,
-                "release_profile",
+                "release_measurement",
                 inputs=aliases,
             ),
             TaskSpec(
                 "use_workspace",
                 compute,
-                "workspace_profile",
+                "workspace_measurement",
                 dependencies=("release_all",),
             ),
         ),
@@ -407,7 +407,7 @@ def test_compiled_admission_sizes_reuse_results_independently_of_events() -> Non
     assert indexed.peak_allocated_bytes == 24
 
 
-def test_compiled_admission_preserves_profiled_task_allocation_order() -> None:
+def test_compiled_admission_preserves_measured_task_allocation_order() -> None:
     """A peak multiset alone can invent fragmentation that execution avoids."""
 
     compute = ResourceSpec("cuda_0", ResourceKind.COMPUTE)
@@ -420,18 +420,18 @@ def test_compiled_admission_preserves_profiled_task_allocation_order() -> None:
         objects=tuple(
             ObjectSpec(alias, alias, 0, size) for alias, size in sizes.items()
         ),
-        profiles=(TaskProfile("profile", 1, 10, "abi"),),
+        measurements=(TaskCost("measure", 1, 10, "abi"),),
         tasks=(
             TaskSpec(
                 "release_holes",
                 compute,
-                "profile",
+                "measure",
                 inputs=("hole_6", "hole_10"),
             ),
             TaskSpec(
                 "ordered_task",
                 compute,
-                "profile",
+                "measure",
                 dependencies=("release_holes",),
                 outputs=("out",),
             ),
@@ -591,27 +591,27 @@ def test_search_repairs_fragmented_fetch_at_its_trigger_boundary() -> None:
         objects=tuple(
             ObjectSpec(alias, alias, 0, size) for alias, size in sizes.items()
         ),
-        profiles=(TaskProfile("profile", 1_000, 0, "abi"),),
+        measurements=(TaskCost("measure", 1_000, 0, "abi"),),
         tasks=(
-            TaskSpec("release_b", compute, "profile", inputs=("b",)),
+            TaskSpec("release_b", compute, "measure", inputs=("b",)),
             TaskSpec(
                 "before_d",
                 compute,
-                "profile",
+                "measure",
                 dependencies=("release_b",),
                 inputs=("a", "c"),
             ),
             TaskSpec(
                 "use_d",
                 compute,
-                "profile",
+                "measure",
                 dependencies=("before_d",),
                 inputs=("d",),
             ),
             TaskSpec(
                 "reuse_a_c",
                 compute,
-                "profile",
+                "measure",
                 dependencies=("use_d",),
                 inputs=("a", "c"),
             ),

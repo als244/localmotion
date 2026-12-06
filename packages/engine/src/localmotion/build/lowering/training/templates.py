@@ -6,6 +6,7 @@ from typing import Any
 from localmotion.build.metadata import module_paths
 from localmotion.pytorch.graph_pairs import PartitionedTrainingCapture
 from localmotion.pytorch.graph_pairs.artifacts import ForwardStage
+from localmotion.schema import TASK_FORM_KEY
 from localmotion.task.slots import ObjectSlot
 from localmotion.task.storage import StorageRootKind
 
@@ -104,7 +105,7 @@ def _forward_spec(
     public: tuple[int, ...],
 ) -> dict[str, Any]:
     return {
-        "profile_key": key,
+        TASK_FORM_KEY: key,
         "inputs": [asdict(slot) for slot in inputs],
         "outputs": [asdict(slot) for slot in outputs],
         "mutations": mutations,
@@ -145,7 +146,7 @@ def _form(
             item.public_output_leaves,
         ),
         "backward": {
-            "profile_key": compiled.key(pair.backward, paths),
+            TASK_FORM_KEY: compiled.key(pair.backward, paths),
             "inputs": [asdict(slot) for slot in item.backward_inputs],
             "contributions": [asdict(slot) for slot in item.contributions],
             "handoffs": [asdict(slot) for slot in item.backward_storage_handoffs],

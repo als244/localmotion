@@ -43,7 +43,7 @@ def draw_labels(self, view, rid, count, event, phase, batch_start):
         policy.append(f"{context['microbatches']} microbatches")
     policy.extend(
         [
-            f"{d.compute_seconds:.3f} s of profiled compute",
+            f"{d.compute_seconds:.3f} s of measured compute",
         ]
     )
     self.label(

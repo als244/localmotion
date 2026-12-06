@@ -50,12 +50,12 @@ generation changed.
 
 ## Streams and readiness
 
-Profiling records logical allocation/free requests with PyTorch's native
+Measurement records logical allocation/free requests with PyTorch's native
 allocator. Its delayed `free_completed` notifications are bookkeeping, not
 part of the compiled task's request contract. A freed tensor is not retained
 provider state merely because that notification has not arrived.
 
-Consecutive frees may arrive in a different order from the profile. The runtime
+Consecutive frees may arrive in a different order from the measurement. The runtime
 checks the same allocation identities and geometry within that group, and
 requires all of them before the next invariant allocation or task completion.
 It does not move free deadlines across allocation steps or enlarge the admitted

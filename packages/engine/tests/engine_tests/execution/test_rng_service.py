@@ -26,8 +26,8 @@ from localmotion.training.worker.initialization import prepare_initialization
 from localmotion_client import Execution, Memory
 from localmotion_client.preparation import (
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 
 
@@ -101,7 +101,7 @@ def configured(tmp_path, monkeypatch, *, trainable=None):
         },
         build_candidates=BuildCandidates(microbatch_sizes=[2, 4]),
         planning=PlanningOptions(microbatch_counts=[1, 2]),
-        profiling=ProfilingConfig(
+        measurement=MeasurementConfig(
             conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     )

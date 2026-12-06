@@ -3,12 +3,12 @@
 import torch
 from torch import nn
 
-profiling_failure = False
+measurement_failure = False
 
 
 @torch.library.custom_op("localmotion_phase_failure::opaque", mutates_args=())
 def opaque(value: torch.Tensor) -> torch.Tensor:
-    if profiling_failure:
+    if measurement_failure:
         # Exercise OOM propagation without exhausting a shared physical device.
         raise torch.OutOfMemoryError("injected provider workspace allocation failure")
     return value.sin()

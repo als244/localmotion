@@ -13,8 +13,8 @@ from engine_tests.execution._oracle import oracle
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
-    measure_program,
+    apply_measurements,
+    measure_computation,
     plan_program,
 )
 from localmotion.artifacts._values import plain
@@ -98,10 +98,12 @@ def test_saved_plan_executes_without_build_or_measurement(
                 for index, task in enumerate(program.tasks)
             ),
         )
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
     if variant == "streams":
-        assert len(profiles.metadata["resource_streams"]) > 1
-        assert profiles.metadata["stream_workspace_bytes"] > 0
+        assert len(measurements.metadata["resource_streams"]) > 1
+        assert measurements.metadata["stream_workspace_bytes"] > 0
     elif variant:
         bindings = plain(program.bindings)
         bindings["training_templates"] = [
@@ -117,14 +119,14 @@ def test_saved_plan_executes_without_build_or_measurement(
             for example in bindings["training_templates"]
         ]
         program = replace(program, bindings=bindings)
-    profiled = apply_profiles(program, profiles)
+    measured = apply_measurements(program, measurements)
     # The forward fixtures also exercise cold BLAS setup with a small live
     # tensor allowance, including more than one resource stream. Startup must
     # fit alongside the measured retained workspace, not need a large GEMM's
     # unrelated temporary matrices before it can run this small saved Plan.
-    budget = profiled.fixed_device_bytes + (512 << 10) if kind == "forward" else 2 << 30
+    budget = measured.fixed_device_bytes + (512 << 10) if kind == "forward" else 2 << 30
     plan = plan_program(
-        profiled,
+        measured,
         memory_budgets=MemoryBudgets(budget, 64 << 20),
         communication_info=CommunicationInfo(
             fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10

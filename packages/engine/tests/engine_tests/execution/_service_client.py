@@ -33,8 +33,8 @@ from localmotion_client.buffers import BufferBudget  # noqa: E402
 from localmotion_client.checkpoints import CheckpointHandle  # noqa: E402
 from localmotion_client.preparation import (  # noqa: E402
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.codec import decode, digest  # noqa: E402
 from localmotion_client.protocol.payload_io import read_payload  # noqa: E402
@@ -88,7 +88,7 @@ def qualify_conversion(client, config, memory, oracle, checkpoint, saved):
                 parallelism=[config.parallelism], microbatch_sizes=[4]
             ),
             planning=PlanningOptions(microbatch_counts=[1]),
-            profiling=ProfilingConfig(
+            measurement=MeasurementConfig(
                 conditioning_seconds=0.001, measurement_seconds=0.002
             ),
             checkpoint=checkpoint,

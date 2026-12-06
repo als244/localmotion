@@ -12,15 +12,16 @@ from engine_tests.build._shard_loading import check_shard_loading
 from localmotion import (
     MemoryBudgets,
     Parallelism,
-    apply_profiles,
+    apply_measurements,
     build_forward_backward,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.communication.overlap import timing_class
 from localmotion.communication.requests import collective_requests
 from localmotion.communication.transfers import transfer_collectives
 from localmotion.ir import MemoryLocation
+from localmotion.schema import TASK_FORM_KEY
 from localmotion.step.ordering import StepDataOrdering
 
 
@@ -50,13 +51,15 @@ def test_gradients_kept_whole_are_summed_across_copies_as_they_leave_the_device(
         assert (
             record["shard_bytes"] == record["padded_bytes"] == record["logical_bytes"]
         )
-    profiles = measure_program(source, warmup_seconds=0.001, measure_seconds=0.002)
-    profiled = apply_profiles(source, profiles)
+    measurements = measure_computation(
+        source, warmup_seconds=0.001, measure_seconds=0.002
+    )
+    measured = apply_measurements(source, measurements)
     from engine_tests.offline._communication import estimated_communication
 
     info = estimated_communication(source, topology={"node0": (0, 1, 2, 3)})
-    budgets = MemoryBudgets(profiled.fixed_device_bytes + (8 << 20), 8 << 20)
-    plan = plan_program(profiled, memory_budgets=budgets, communication_info=info)
+    budgets = MemoryBudgets(measured.fixed_device_bytes + (8 << 20), 8 << 20)
+    plan = plan_program(measured, memory_budgets=budgets, communication_info=info)
     routes = transfer_collectives(plan.program.bindings)
     for alias in records:
         assert [r.operation for r in routes[alias]] == ["all_reduce"]
@@ -72,7 +75,7 @@ def test_gradients_kept_whole_are_summed_across_copies_as_they_leave_the_device(
 
 
 @pytest.mark.cuda
-def test_one_gpu_build_profiles_compute_and_plans_sharded_gradient_spills(
+def test_one_gpu_build_measurements_compute_and_plans_sharded_gradient_spills(
     monkeypatch, tmp_path
 ):
     if not torch.cuda.is_available():
@@ -112,7 +115,9 @@ def test_one_gpu_build_profiles_compute_and_plans_sharded_gradient_spills(
     )
     assert tuple(map(tuple, shard["groups"])) == ((0, 1), (2, 3))
     assert tuple(map(tuple, shard["replica_groups"])) == ((0, 2), (1, 3))
-    profiles = measure_program(source, warmup_seconds=0.001, measure_seconds=0.002)
+    measurements = measure_computation(
+        source, warmup_seconds=0.001, measure_seconds=0.002
+    )
     # Publication adopts the actual compiled allocation, not merely its tensor
     # shape. Equal-shard padding must already exist in every first backward.
     for form in source.bindings["training_templates"][0][0]:
@@ -126,27 +131,27 @@ def test_one_gpu_build_profiles_compute_and_plans_sharded_gradient_spills(
         )
         allocation = next(
             event
-            for event in profiles.tasks[backward["profile_key"]].metadata[
+            for event in measurements.tasks[backward[TASK_FORM_KEY]].metadata[
                 "allocation_trace"
             ]
             if leaf in event["output_leaf_indices"]
         )
         assert allocation["requested_bytes"] == shard["padded_bytes"]
-    # Compute profiles do not need distributed memory or timing measurements.
-    profiled = apply_profiles(source, profiles)
+    # Compute measurements do not need distributed memory or timing measurements.
+    measured = apply_measurements(source, measurements)
     from engine_tests.offline._communication import estimated_communication
 
     info = estimated_communication(
         source,
         topology={"node0": (0, 1, 2, 3)},
     )
-    budgets = MemoryBudgets(profiled.fixed_device_bytes + (8 << 20), 8 << 20)
+    budgets = MemoryBudgets(measured.fixed_device_bytes + (8 << 20), 8 << 20)
     for ordering in (
         StepDataOrdering(depth=2, breadth=1),
         StepDataOrdering(depth=1, breadth=2),
     ):
         plan = plan_program(
-            profiled, memory_budgets=budgets, communication_info=info, ordering=ordering
+            measured, memory_budgets=budgets, communication_info=info, ordering=ordering
         )
         for path, accumulate in ((plan, False), (plan._accumulation_plan, True)):
             assert path is not None
@@ -183,7 +188,7 @@ def test_one_gpu_build_profiles_compute_and_plans_sharded_gradient_spills(
         "reduce_scatter",
         "all_reduce",
     }
-    profiled.save(tmp_path / "profiled.lm")
+    measured.save(tmp_path / "measured.lm")
     assert all(parameter.is_meta for parameter in model.parameters())
     code = """
 import importlib.abc, sys
@@ -193,13 +198,13 @@ class CPUOnly(importlib.abc.MetaPathFinder):
             or name.startswith(('localmotion.runtime', 'localmotion.build'))):
             raise AssertionError('CPU planning imported ' + name)
 sys.meta_path.insert(0, CPUOnly())
-from localmotion import (ProfiledProgram, Plan, CommunicationInfo, MemoryBudgets,
+from localmotion import (MeasuredProgram, Plan, CommunicationInfo, MemoryBudgets,
                         plan_program, write_report)
 from engine_tests.offline._communication import estimated_communication
-profiled = ProfiledProgram.load(sys.argv[1])
-plan = plan_program(profiled,
-    memory_budgets=MemoryBudgets(profiled.fixed_device_bytes + (8 << 20), 8 << 20),
-    communication_info=estimated_communication(profiled.program,
+measured = MeasuredProgram.load(sys.argv[1])
+plan = plan_program(measured,
+    memory_budgets=MemoryBudgets(measured.fixed_device_bytes + (8 << 20), 8 << 20),
+    communication_info=estimated_communication(measured.program,
         topology={'node0': (0, 1, 2, 3)}))
 plan.save(sys.argv[2])
 loaded = Plan.load(sys.argv[2])
@@ -217,7 +222,7 @@ print('CPU-only reduced-gradient planning and archive roundtrip passed')
             *(["-S"] if sys.flags.no_site else []),
             "-c",
             code,
-            str(tmp_path / "profiled.lm"),
+            str(tmp_path / "measured.lm"),
             str(tmp_path / "plan.lm"),
             str(tmp_path / "report"),
         ],

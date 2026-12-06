@@ -49,7 +49,7 @@ def build_step(
     order, and when each update runs, once the gradients it needs are written
     and the old weights it changes are read. Neither the model nor the
     optimizer is changed: optimizer state is created at execution from the
-    captured defaults. Nothing is profiled, no pools are opened and no
+    captured defaults. Nothing is measured, no pools are opened and no
     persistent state is initialized.
 
     Parameters
@@ -119,7 +119,7 @@ def build_step(
     finalize : bool, default True
         When ``True``, run GPU kernel finalization and external operator
         preparation before returning. Set ``False`` to defer GPU finalization
-        to the profiling phase.
+        to the measurement phase.
 
     Returns
     -------

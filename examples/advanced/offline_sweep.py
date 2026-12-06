@@ -9,13 +9,13 @@ from localmotion_client import BatchConfig, Memory, PlanCandidates, TransferRate
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", nargs="?", default="profile.lm")
+    parser.add_argument("measure", nargs="?", default="measurements.lm")
     parser.add_argument("--output", type=Path, default=Path("runs/demos/plans.html"))
     parser.add_argument("--tokens-per-update", type=int, default=2097152)
     options = parser.parse_args()
 
     plan_training(
-        options.profile,
+        options.measurement,
         options.output.with_suffix(".lm"),
         global_batch=BatchConfig(limits={"token_capacity": options.tokens_per_update}),
         plan_candidates=PlanCandidates(

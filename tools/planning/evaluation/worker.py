@@ -6,7 +6,7 @@ import argparse
 import time
 from pathlib import Path
 
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.planning.memory_search import (
     GenericPlanningOptions,
     SearchOptions,
@@ -158,7 +158,7 @@ def _evaluate_point(
     paths: BaselinePaths,
     case: CorpusProgramCase,
     saved_case: SavedProgramCase,
-    source_program: ProfiledProgram,
+    source_program: MeasuredProgram,
     program: LocalMotionPlanningProblem,
     request: FrontierPointRequest,
     directory: Path,

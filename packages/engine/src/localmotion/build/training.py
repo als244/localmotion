@@ -68,7 +68,7 @@ def build_forward_backward(
     form that saves what its backward needs and one that recomputes it;
     planning later chooses among the forms and orders the examples. The
     model's parameters may be on the CPU, the meta device or the target;
-    build does not change them. Nothing is profiled, no pools are opened and
+    build does not change them. Nothing is measured, no pools are opened and
     no persistent state is initialized.
 
     Parameters
@@ -124,7 +124,7 @@ def build_forward_backward(
     finalize : bool, default True
         When ``True``, run GPU kernel finalization and external operator
         preparation before returning. Set ``False`` to defer GPU finalization
-        to the profiling phase.
+        to the measurement phase.
 
     Returns
     -------

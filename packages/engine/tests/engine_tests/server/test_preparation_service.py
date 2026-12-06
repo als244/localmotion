@@ -41,7 +41,7 @@ def measurement_phases(monkeypatch, *, fail=False):
         else:
             root.mkdir()
             job.PreparationJob(tuple(packages), config).save(root / job.JOB_NAME)
-        for phase in ("build", "profile", "communicate"):
+        for phase in ("build", "measure", "communicate"):
             phases.append(phase)
             result = launch(
                 PhaseInvocation(
@@ -54,10 +54,10 @@ def measurement_phases(monkeypatch, *, fail=False):
                 )
             )
             assert result.returncode == 0
-            if fail and phase == "profile":
+            if fail and phase == "measure":
                 raise RuntimeError("intentional measurement failure")
         _, _, inventory = job.load_job(root)
-        for stage in ("programs", "profiled", "calibrated", "communication"):
+        for stage in ("programs", "measured", "calibrated", "communication"):
             (root / stage).mkdir(exist_ok=True)
             for key in inventory.templates:
                 (root / stage / f"{key}.lm").write_bytes(f"{stage}:{key}".encode())
@@ -142,7 +142,7 @@ def test_public_measurement_waits_for_retirement_and_rejoins_without_replay(
             )
             with pytest.raises(ValueError, match="no training client"):
                 rejoined.get_training_client(future.run_id).result(5)
-        assert phases == ["build", "profile", "communicate"]
+        assert phases == ["build", "measure", "communicate"]
         assert len(ctx.owners) == 1 and ctx.owners[0].closed
         assert not ctx.jobs.failures() and ctx.disk.used == ctx.job_memory.used == (
             0,
@@ -163,7 +163,7 @@ def test_failed_measurement_is_visible_and_never_replays(tmp_path, monkeypatch):
         with pytest.raises(CreationError, match="intentional measurement failure"):
             client.get_preparation(future.run_id).result(10)
         until(lambda: ctx.jobs.used == (0, 0))
-        assert phases == ["build", "profile"] and len(ctx.owners) == 1
+        assert phases == ["build", "measure"] and len(ctx.owners) == 1
         assert ctx.owners[0].run is None and not ctx.jobs.failures()
 
 
@@ -176,7 +176,7 @@ def test_restart_stops_measurement_without_creating_training_history(tmp_path):
             configuration=ArtifactRef("config", "b" * 64, 100),
             kind="preparation",
         )
-        service.catalog.progress(identity, "profile")
+        service.catalog.progress(identity, "measure")
     with storage(tmp_path, incarnation="replacement") as service:
         service.recover()
         stopped = service.catalog.get(identity)
@@ -211,7 +211,7 @@ def test_public_reuse_authenticates_the_original_measurement_job(tmp_path, monke
                 receipt = json.load(stream)
             assert receipt["source"] == original.info.preparation_export.to_dict()
             assert receipt["calibration_reused"]
-        assert phases == ["build", "profile", "communicate"] * 2
+        assert phases == ["build", "measure", "communicate"] * 2
         assert ctx.jobs.used == (0, 0)
 
         # Another owner's real completed record is not a reuse grant.

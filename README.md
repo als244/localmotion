@@ -10,17 +10,17 @@
 
 **High-throughput large model, long-context training under strict memory budgets.**
 
-LocalMotion compiles PyTorch training steps, profiles compute, memory, and communication costs, and solves for a verified execution plan that jointly optimizes **microbatch sizing, parallelism, recomputation, task ordering, and asynchronous collective communication and hierarchical data movement**.
+LocalMotion compiles PyTorch training steps, measures compute, memory, and communication costs, and solves for a verified execution plan that jointly optimizes **microbatch sizing, parallelism, recomputation, task ordering, and asynchronous collective communication and hierarchical data movement**.
 
-## Build, profile, plan, execute
+## Build, measure, plan, execute
 
-The same four phases apply to your own PyTorch model and to models in the catalog. This Qwen3-30B-A3B example builds on one GPU, profiles on eight, plans on CPU and executes on eight. [Qwen pretraining walkthrough](docs/examples/qwen-pretraining.md)
+The same four phases apply to your own PyTorch model and to models in the catalog. This Qwen3-30B-A3B example builds on one GPU, measures on eight, plans on CPU and executes on eight. [Qwen pretraining walkthrough](docs/examples/qwen-pretraining.md)
 
-For profiling and execution, `ServiceClient` sends work to a background `Server` that manages the GPU workers. Start it locally with `python serve.py &`. On Slurm, the service can run on the head node or on the first allocated compute node, with one `NodeDaemon` per GPU node. The snippets use the local endpoint. [Local startup](docs/python/client.md#start-the-service) · [Slurm startup](docs/python/advanced/deployment.md#multi-node-slurm-recipe)
+For measurement and execution, `ServiceClient` sends work to a background `Server` that manages the GPU workers. Start it locally with `python serve.py &`. On Slurm, the service can run on the head node or on the first allocated compute node, with one `NodeDaemon` per GPU node. The snippets use the local endpoint. [Local startup](docs/python/client.md#start-the-service) · [Slurm startup](docs/python/advanced/deployment.md#multi-node-slurm-recipe)
 
 ### 1. Build
 
-Define the Qwen workload, then choose the layouts and microbatch shapes to compile. This build saves programs for eight data-parallel ranks at 8K, 16K, 32K and 64K tokens per rank in `build.lm`. [Build script](examples/pretrain/qwen30b/build.py)
+Define the Qwen workload, then choose the layouts and microbatch shapes to compile. This build saves programs for eight data-parallel ranks at 8K, 16K, 32K and 64K tokens per rank in `builds.lm`. [Build script](examples/pretrain/qwen30b/build.py)
 
 ```python
 from localmotion import build_training
@@ -56,7 +56,7 @@ workload = TrainingSetup(
 
 # Each size is a token capacity for one microbatch on each input partition.
 build_training(
-    "build.lm",
+    "builds.lm",
     workload,
     build_candidates=BuildCandidates(
         parallelism=[data_parallel(8)],
@@ -66,27 +66,27 @@ build_training(
 )
 ```
 
-### 2. Profile
+### 2. Measure
 
-The client uploads `build.lm` to the service, which measures task runtimes, memory and communication on the target GPUs. The client downloads `profile.lm` automatically. The returned path is on the machine running this script. [Profiling script](examples/pretrain/qwen30b/profile.py)
+The client uploads `builds.lm` to the service, which measures task runtimes, memory and communication on the target GPUs. The client downloads `measurements.lm` automatically. The returned path is on the machine running this script. [Measurement script](examples/pretrain/qwen30b/measure.py)
 
 ```python
 from localmotion_client import ServiceClient
 
 with ServiceClient("http://127.0.0.1:8000") as service:
-    profile = service.profile_training("build.lm", "profile.lm").result()
+    service.measure_training("builds.lm", "measurements.lm").result()
 ```
 
 ### 3. Plan
 
-On CPU, choose a global batch size and GPU and spill budgets. Changing the update size reuses the same `profile.lm`. For a full update, compare 32 × 8K, 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](examples/pretrain/qwen30b/plan.py)
+On CPU, choose a global batch size and GPU and spill budgets. Changing the update size reuses the same `measurements.lm`. For a full update, compare 32 × 8K, 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](examples/pretrain/qwen30b/plan.py)
 
 ```python
 from localmotion import plan_training
 from localmotion_client import BatchConfig, Memory, PlanCandidates
 
 plan_training(
-    "profile.lm",
+    "measurements.lm",
     "plans.lm",
     global_batch=BatchConfig(limits={"token_capacity": 2097152}),
     plan_candidates=PlanCandidates(memory=[Memory(device_gib=20, spill_gib=96)]),

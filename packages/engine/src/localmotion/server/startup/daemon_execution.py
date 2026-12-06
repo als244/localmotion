@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 
 _PHASE_OUTPUT_DIRS: Mapping[str, tuple[str, ...]] = {
     "build": ("programs", "failures"),
-    "profile": ("programs", "profiled", "failures"),
+    "measure": ("programs", "measured", "failures"),
     "communicate": ("calibrated", "communication"),
 }
 
@@ -144,9 +144,9 @@ def _phase_inputs(
                 p = job_root / subdir / f"{key}.lm"
                 if p.is_file():
                     files.append((f"{subdir}/{key}.lm", p))
-    elif phase == "profile":
+    elif phase == "measure":
         for key in sorted(rank_templates):
-            for subdir in ("programs", "profiled", "failures"):
+            for subdir in ("programs", "measured", "failures"):
                 p = job_root / subdir / f"{key}.lm"
                 if p.is_file():
                     files.append((f"{subdir}/{key}.lm", p))
@@ -154,7 +154,7 @@ def _phase_inputs(
         for key in sorted(rank_templates):
             for subdir in (
                 "programs",
-                "profiled",
+                "measured",
                 "calibrated",
                 "communication",
                 "failures",
@@ -166,7 +166,7 @@ def _phase_inputs(
 
 
 class DaemonPhases:
-    """Run build/profile/communicate on registered NodeDaemons and plan on CPU."""
+    """Run build/measure/communicate on registered NodeDaemons and plan on CPU."""
 
     def __init__(
         self,

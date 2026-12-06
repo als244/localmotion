@@ -41,11 +41,11 @@ def replay_for_test(program, model, args, kwargs):
         source = sources[slot["leaf_index"]]
         if source["kind"] == "USER_INPUT":
             objects[slot["object_id"]] = leaves[source["user_leaf"]]
-    profile_by_task = {task.task_id: task.profile_id for task in program.tasks}
+    measurement_by_task = {task.task_id: task.measurement_id for task in program.tasks}
     for entry in program.bindings["entrypoints"]:
         arguments = [objects[slot["object_id"]] for slot in entry["input_slots"]]
         function = AOTCompiledArtifact.deserialize(
-            program.executables[profile_by_task[entry["task_id"]]]
+            program.executables[measurement_by_task[entry["task_id"]]]
         )
         outputs, _ = tree_flatten(function(*arguments))
         for slot in entry["output_slots"]:

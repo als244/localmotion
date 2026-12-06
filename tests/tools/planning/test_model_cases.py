@@ -52,8 +52,8 @@ def test_full_model_launcher_recovers_killed_phase_worker() -> None:
         (
             "build: starting",
             "build: completed in 5.000s",
-            "profile: starting",
-            "profile: completed in 2.000s",
+            "measurement: starting",
+            "measurement: completed in 2.000s",
             "[2026-10-27T16:00:00+00:00] plan: starting",
         )
     )

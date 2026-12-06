@@ -27,7 +27,7 @@ class CaptureError(PlanningError):
 
 
 class TaskPhaseError(PlanningError):
-    """Raised when compiling or profiling fails on one task.
+    """Raised when compiling or measurement fails on one task.
 
     It names the task when it is known. Its subclasses say which phase failed.
 
@@ -75,7 +75,7 @@ class CompilationError(TaskPhaseError):
     """
 
 
-class ProfilingError(TaskPhaseError):
+class MeasurementError(TaskPhaseError):
     """Raised when a task cannot be measured, or its measurement fails its audit.
 
     Parameters
@@ -190,10 +190,10 @@ __all__ = [
     "CaptureError",
     "CompilationError",
     "InputGuardError",
+    "MeasurementError",
     "ObjectiveError",
     "PlanInfeasibleError",
     "PlanSearchExhaustedError",
     "PlanningError",
-    "ProfilingError",
     "TaskPhaseError",
 ]

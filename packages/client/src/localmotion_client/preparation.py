@@ -16,9 +16,9 @@ from .config import (
     BuildCandidates,
     BuildCase,
     BuildOptions,
+    MeasurementConfig,
     PlanningOptions,
     Policy,
-    ProfilingConfig,
     Resources,
 )
 from .creation import CreationError, _info
@@ -38,10 +38,10 @@ __all__ = [
     "BuildCandidates",
     "BuildCase",
     "BuildOptions",
+    "MeasurementConfig",
     "PlanningOptions",
     "Policy",
     "PreparationHandle",
-    "ProfilingConfig",
     "ResolvedTraining",
     "RunFuture",
 ]
@@ -85,7 +85,7 @@ class PreparationHandle:
 
         The archive holds each case's phase archives and a ``manifest.json``
         naming every file, its checksum and the resolved settings. Save
-        the returned handle with ``.download("profile.lm").result()``.
+        the returned handle with ``.download("measurements.lm").result()``.
 
         Returns
         -------
@@ -143,7 +143,7 @@ def _submit[T](
     worker_resources: Sequence[Resources | None] | None,
     setup: dict[str, Any],
     build: Path | None = None,
-    profiling: ProfilingConfig | None = None,
+    measurement: MeasurementConfig | None = None,
 ) -> RunFuture[T]:
     display = ProgressDisplay(progress)
     portable, extracted_workers = service._split_workers(setup, worker_resources)
@@ -167,19 +167,22 @@ def _submit[T](
             workload = service._request(
                 "GET", f"/v1/artifacts/{build_ref.id}/build-config", ResolvedTraining
             )
-            if profiling is not None:
+            if measurement is not None:
                 workload = map_phase_settings(
                     workload,
                     lambda phase: replace(
                         phase,
-                        profiling=profiling,
-                        origins={**phase.origins, "profiling": "explicit"},
+                        measurement=measurement,
+                        origins={**phase.origins, "measurement": "explicit"},
                     ),
                 )
         if isinstance(workload, TrainingSetup) or workload.has_automatic_memory():
             # Describing sizes automatic memory budgets on the selected workers.
             preview = service._describe(
-                TrainingDescription.request(workload, selected, selected_workers)
+                replace(
+                    TrainingDescription.request(workload, selected, selected_workers),
+                    prebuilt=build_ref is not None,
+                )
             )
             resolved, selected = preview.config, preview.resources
             if preview.worker_resources:
@@ -209,25 +212,25 @@ def _submit[T](
     return future
 
 
-def profile_training(
+def measure_training(
     service: ServiceClient,
     build: Path,
     destination: Path,
     *,
-    profiling: ProfilingConfig | None,
+    measurement: MeasurementConfig | None,
     progress: bool,
     resources: Resources | None,
     worker_resources: Sequence[Resources | None] | None,
     wait_for_resources: bool,
 ) -> RunFuture[Path]:
     if not build.is_file():
-        raise ValueError("profiling requires a saved build file")
+        raise ValueError("measurement requires a saved build file")
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(destination)
 
     def download(info: RunInfo) -> Path:
         if info.preparation_export is None:
-            raise ValueError("profiling completed without a measurement export")
+            raise ValueError("measurement completed without a measurement export")
         return ArtifactHandle(info.preparation_export, service)._download_file(
             destination
         )
@@ -246,9 +249,9 @@ def profile_training(
         worker_resources=worker_resources,
         setup={},
         build=build,
-        profiling=None
-        if profiling is None
-        else record(ProfilingConfig, profiling, "profiling"),
+        measurement=None
+        if measurement is None
+        else record(MeasurementConfig, measurement, "measurement"),
     )
 
 
@@ -299,7 +302,7 @@ def plan_training(
     worker_resources: Sequence[Resources | None] | None = None,
     **setup: Any,
 ) -> RunFuture[PlansHandle]:
-    """Build/profile/plan without loading training state or persistent workers."""
+    """Build/measure/plan without loading training state or persistent workers."""
     future: RunFuture[PlansHandle] = RunFuture(service.session_id, uuid4().hex)
     _submit(
         service,

@@ -47,8 +47,8 @@ def build_admission_facts(
             f"pool={execution_pool_bytes}, object={object_capacity_bytes}, "
             f"shared={shared_execution_bytes}"
         )
-    profile_by_id = {item.profile_id: item for item in program.profiles}
-    profiled_traces = dict(allocation_traces_by_compatibility or {})
+    measurement_by_id = {item.measurement_id: item for item in program.measurements}
+    measured_traces = dict(allocation_traces_by_compatibility or {})
     bindings_by_task = dict(output_bindings or {})
     task_specs: list[TaskAdmissionSpec] = []
     for task in program.tasks:
@@ -77,19 +77,19 @@ def build_admission_facts(
             and alias_id not in handoff_destinations
             and alias_size[alias_id] != 0
         )
-        profile = profile_by_id[task.profile_id]
-        profiled_workspace = profile.workspace_bytes
+        measurement = measurement_by_id[task.measurement_id]
+        measured_workspace = measurement.workspace_bytes
         # A boundary without a callable cannot make task-local allocations.
         # Keep the ownership/workspace checks below: an empty trace must not
         # silently admit storage attributed to a task that does no work.
         trace: tuple[TaskAllocationEvent, ...] = ()
         if task.requires_entrypoint:
             try:
-                trace = profiled_traces[profile.compatibility_digest]
+                trace = measured_traces[measurement.compatibility_digest]
             except KeyError as error:
                 raise ValueError(
                     f"task {task.task_id} lacks explicit physical allocation "
-                    f"evidence for profile {profile.compatibility_digest!r}"
+                    f"evidence for measurement {measurement.compatibility_digest!r}"
                 ) from error
         allocation_steps = _task_allocation_steps(
             task.task_id,
@@ -102,15 +102,15 @@ def build_admission_facts(
             allocation_steps,
             transient_aliases=set(replacements),
         )
-        if sum(task_workspace_extents) != profiled_workspace:
+        if sum(task_workspace_extents) != measured_workspace:
             raise ValueError(
                 f"task {task.task_id} physical allocation trace and LocalMotionProgram "
                 "workspace disagree: "
                 f"trace_peak={sum(task_workspace_extents)}, "
-                f"program_workspace={profiled_workspace}, "
-                f"phase={task.phase!r}, profile={profile.profile_id!r}, "
-                f"compatibility={profile.compatibility_digest!r}, "
-                f"profiled_workspace={profiled_workspace}, "
+                f"program_workspace={measured_workspace}, "
+                f"phase={task.phase!r}, measurement={measurement.measurement_id!r}, "
+                f"compatibility={measurement.compatibility_digest!r}, "
+                f"measured_workspace={measured_workspace}, "
                 f"fresh_aliases={fresh_aliases!r}, "
                 f"replacement_aliases={replacements!r}, "
                 f"workspace_extents={task_workspace_extents!r}"

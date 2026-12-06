@@ -2,12 +2,12 @@
 
 The client connects to one service endpoint, prepares a model and submits global
 batches. Preparation and worker startup are separate from the live training
-commands. Both use the build/profile/plan/Executor engine.
+commands. Both use the build/measure/plan/Executor engine.
 
 ```mermaid
 flowchart LR
     C[ServiceClient] --> S[Server]
-    S --> P[Build / profile / plan]
+    S --> P[Build / measurement / plan]
     P --> F[Saved Plan family]
     F --> W[Worker Executors]
     T[TrainingClient] --> Q[Ordered run controller]
@@ -25,7 +25,7 @@ flowchart LR
 | `ServiceClient` | Connection, preparation requests, saved Plans and run attachment |
 | `TrainingClient` | Owned input snapshots, local batch validation and asynchronous commands |
 | Catalog components | Model math, objective semantics, initialization and input adapters |
-| Preparation | Resolve components, build candidates, profile and plan, admit the saved family |
+| Preparation | Resolve components, build candidates, measure and plan, admit the saved family |
 | Run controller | Request ordering, accumulation state, completed updates and worker coordination |
 | Worker Executor | Saved task execution, shared model state, memory pools and bounded tensor access |
 | Service storage | Durable request outcomes, checkpoint generations, logs and reports |
@@ -37,13 +37,13 @@ production execution path.
 
 ## Preparation and startup
 
-Build captures physical microbatches and Profile measures their costs. Plan repeats those measured computations to meet the requested global batch within the memory budgets. Homogeneous workers share
+Build captures physical microbatches and Measure records their costs. Plan repeats those measured computations to meet the requested global batch within the memory budgets. Homogeneous workers share
 one complete Plan for each selected variant, with rank-specific tensor shards,
 inputs and communicator bindings supplied during startup.
 
 `plan_training()` publishes saved Plans and predicted HTML reports before any
 training starts. Creating a training client from those Plans skips build,
-profiling and planning. Workers validate the saved computation and installed
+measurement and planning. Workers validate the saved computation and installed
 sources, bind their logical ranks and initialize model state through bounded
 loaders. Plans contain computation contracts, not checkpoint weights.
 

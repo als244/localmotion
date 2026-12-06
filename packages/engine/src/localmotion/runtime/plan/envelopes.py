@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from localmotion.runtime.plan.common import TaskMemoryEnvelope
 from localmotion.task.allocations.events import TaskAllocationOperation
-from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.measurements import TaskObservation
 
 
 def task_memory_envelope(
-    measurement: TaskMeasurement,
+    measurement: TaskObservation,
     *,
     retained_output_leaves: tuple[int, ...] = (),
     minimum_scratch_reserve_bytes: int = 0,
@@ -51,9 +51,9 @@ def task_memory_envelope(
     )
 
 
-def _envelope_limit(profiled_bytes: int) -> int:
-    if profiled_bytes == 0:
+def _envelope_limit(measured_bytes: int) -> int:
+    if measured_bytes == 0:
         return 0
     two_mib = 2 << 20
-    with_headroom = (profiled_bytes * 5 + 3) // 4
+    with_headroom = (measured_bytes * 5 + 3) // 4
     return ((with_headroom + two_mib - 1) // two_mib) * two_mib

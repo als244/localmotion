@@ -4,7 +4,7 @@
 
 Start with [LocalMotion Pipeline](phases.md) for phase APIs and their inputs and
 outputs. Follow [Qwen pretraining](../examples/qwen-pretraining.md) to build,
-profile, plan and execute a training run in Python.
+measurement, plan and execute a training run in Python.
 
 | Goal | Guide |
 | --- | --- |

@@ -8,11 +8,11 @@ from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
     Plan,
-    apply_profiles,
+    apply_measurements,
     plan_program,
 )
 from localmotion.artifacts import Program, TaskDefinition
-from localmotion.artifacts.profiles import Profiles, TaskProfile
+from localmotion.artifacts.measurements import Measurements, TaskMeasurement
 from localmotion.errors import PlanSearchExhaustedError
 from localmotion.ir import (
     AliasGroupSpec,
@@ -45,7 +45,7 @@ from localmotion.task.layout import (
     ExecutableRootAllocation,
     reconcile_compiled_task_layout,
 )
-from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.measurements import TaskObservation
 from localmotion.task.storage import (
     OutputView,
     StorageRoot,
@@ -101,7 +101,7 @@ def worker_plan(
         ),
         (),
     )
-    measurement_b = TaskMeasurement(
+    measurement_b = TaskObservation(
         duration,
         workspace,
         workspace,
@@ -110,7 +110,7 @@ def worker_plan(
         "static",
         allocation_trace=trace_b,
     )
-    measurement_a = TaskMeasurement(
+    measurement_a = TaskObservation(
         duration,
         workspace,
         workspace,
@@ -254,13 +254,15 @@ def worker_plan(
             },
         },
     )
-    profiles = Profiles(
+    measurements = Measurements(
         tasks={
-            "invocation_start": TaskProfile(0, 0, metadata={"memory_kind": "static"}),
-            gpu: TaskProfile(duration / 1e9, workspace, metadata=memory_b),
+            "invocation_start": TaskMeasurement(
+                0, 0, metadata={"memory_kind": "static"}
+            ),
+            gpu: TaskMeasurement(duration / 1e9, workspace, metadata=memory_b),
             **(
                 {
-                    gpu_a: TaskProfile(
+                    gpu_a: TaskMeasurement(
                         duration / 1e9,
                         workspace,
                         metadata=memory_a,
@@ -296,7 +298,7 @@ def worker_plan(
         ),
     )
     base = plan_program(
-        apply_profiles(program, profiles),
+        apply_measurements(program, measurements),
         memory_budgets=MemoryBudgets(capacity, 4096),
         communication_info=info,
         search_options=options(),
@@ -331,7 +333,7 @@ def worker_plan(
                 ),
             ),
         )
-    costed, config = simulation_inputs(base.profiled_program, base.memory_budgets, info)
+    costed, config = simulation_inputs(base.measured_program, base.memory_budgets, info)
     result = ProgramPlanResult(
         costed,
         options(),
@@ -378,7 +380,7 @@ def test_common_schedule_keeps_local_kernels_costs_and_physical_admission(
     for rank, plan in result.items():
         original = workers[rank]
         assert plan.program is original.program
-        assert plan.profiled_program is original.profiled_program
+        assert plan.measured_program is original.measured_program
         assert plan._admission_facts is original._admission_facts
         assert plan.memory_layout.program_digest == original._costed_program.digest
         assert plan.memory_layout.schedule_digest == plan.schedule.digest
@@ -420,8 +422,8 @@ def test_accumulation_paths_coordinate_even_when_fresh_collectives_already_match
     def backward(plan, accumulated):
         return replace(
             plan,
-            profiled_program=replace(
-                plan.profiled_program,
+            measured_program=replace(
+                plan.measured_program,
                 program=replace(
                     plan.program,
                     bindings={

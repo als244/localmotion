@@ -74,7 +74,7 @@ def program_state(program: Program, logical_rank: int = 0) -> StateInventory:
         source = layout if layout is not None else geometry.get(object_id or "")
         if source is None or not {"dtype", "shape", "stride"}.issubset(source):
             raise ValueError(f"state has no portable tensor geometry: {identity}")
-        # Task/profile metadata may carry additional properties; only tensor
+        # Task/measurement metadata may carry additional properties; only tensor
         # layout defines state compatibility across operation forms.
         view = {key: source[key] for key in ("dtype", "shape", "stride")}
         view["storage_offset"] = source.get("storage_offset", 0)

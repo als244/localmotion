@@ -15,7 +15,7 @@ python -m qualification.gates
 | `numerical` | Five updates against compiled PyTorch, checkpoint replay and memory limits | [Numerical protocol](numerical/README.md) |
 | `performance` | Full-model throughput, simulator accuracy and memory limits | [Performance protocol](performance/README.md) |
 
-The numerical and performance runners use **build → profile → CPU plan → fresh
+The numerical and performance runners use **build → measure → CPU plan → fresh
 execution worker**. All phases use the public LocalMotion APIs. Gates run one at
 a time so their GPU measurements do not interfere. Each gate streams to the
 terminal and its own log.
@@ -59,7 +59,7 @@ Results live under `qualification/results/`:
 
 - `gates_<run>/`: per-gate logs, incremental `suite.events.jsonl` and the terminal summary.
 - `numerical_<run>/`, `performance_<run>/`: matrix summaries and per-cell results.
-- Each cell's `.phases/`: Program, Profiles, ProfiledProgram, CommunicationInfo,
+- Each cell's `.phases/`: Program, Measurements, MeasuredProgram, CommunicationInfo,
   Plan, settings and phase timings.
 
 The suite event log records selected/deselected tests, each test's start and

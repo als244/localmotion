@@ -44,7 +44,7 @@ def test_job_roundtrip_defers_full_recheck_to_execution_admission(prepared, tmp_
             {
                 "ranks": 1,
                 "preparation_ranks": 1,
-                "phases": ("build", "profile", "communicate", "plan"),
+                "phases": ("build", "measure", "communicate", "plan"),
                 "environment": None,
                 "launch": None,
             },
@@ -94,7 +94,7 @@ def test_measurement_stops_before_planning_and_needs_no_initializer(
     monkeypatch.setattr(job, "run_phases", phases)
     root = job.measure_job(tmp_path / "measured", packages=(), config=config)
     assert root == tmp_path / "measured"
-    assert launched == ["build", "profile", "communicate"]
+    assert launched == ["build", "measure", "communicate"]
     assert not (root / job.BUNDLE_NAME).exists()
 
 

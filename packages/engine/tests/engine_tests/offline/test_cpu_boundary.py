@@ -9,11 +9,11 @@ from pathlib import Path
 
 from localmotion import MemoryBudgets, plan_program
 
-from ._example import communication, options, profiled
+from ._example import communication, measured, options
 
 
 def test_fresh_cpu_process_load_plan_replan_and_report(tmp_path):
-    source = profiled()
+    source = measured()
     source = replace(
         source, program=replace(source.program, executables={"update_impl": b"opaque"})
     )
@@ -49,9 +49,9 @@ class NoExecutionImports(importlib.abc.MetaPathFinder):
         if any(name == item or name.startswith(item + '.') for item in blocked):
             raise AssertionError('Offline pipeline imported ' + name)
 sys.meta_path.insert(0, NoExecutionImports())
-from localmotion import (CommunicationInfo, Plan, Profiles, TaskProfile,
+from localmotion import (CommunicationInfo, Plan, Measurements, TaskMeasurement,
                          Parallelism, ParameterStorage, Sharded,
-                         apply_profiles, plan_program, write_report)
+                         apply_measurements, plan_program, write_report)
 from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
 from localmotion.planning.memory_search import GenericPlanningOptions, SearchOptions
 from localmotion.planning.shared import shared_memory
@@ -66,10 +66,10 @@ parameter, = resolve_parameters(parallelism, (
 assert parameter.copies(0) == tuple(range(16))
 assert parameter.weights.region(0) == (0, 128)
 assert plan.program.executables['update_impl'] == b'opaque'
-updated = plan.profiled_program.profiles.merge(Profiles(
-    tasks={'update_impl': TaskProfile(duration_seconds=2e-6)},
+updated = plan.measured_program.measurements.merge(Measurements(
+    tasks={'update_impl': TaskMeasurement(duration_seconds=2e-6)},
 ))
-result = plan_program(apply_profiles(plan.program, updated),
+result = plan_program(apply_measurements(plan.program, updated),
     memory_budgets=plan.memory_budgets, communication_info=plan.communication_info,
     search_options=SearchOptions(generic=GenericPlanningOptions(
         minimum_object_bytes_evict_eligible=0), workers=1))
@@ -79,7 +79,7 @@ restored = Plan.load('output.lm')
 assert restored.program.executables == plan.program.executables
 write_report(restored, 'report')
 assert not Path('.localmotion').exists()
-print('CPU-only archive, profile override, planning and report passed')
+print('CPU-only archive, measurement override, planning and report passed')
 """
     result = subprocess.run(
         [sys.executable, *(["-S"] if sys.flags.no_site else []), "-c", code],

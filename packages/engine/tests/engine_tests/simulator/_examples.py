@@ -15,7 +15,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.simulator import SimulationConfig
@@ -57,38 +57,38 @@ def overlap_program() -> LocalMotionProgram:
             ),
             ObjectSpec("output", "output_storage", 0, 64, ObjectRole.OUTPUT),
         ),
-        profiles=(
-            TaskProfile("produce_profile", 100, 16, "produce_abi"),
-            TaskProfile("middle_profile", 400, 8, "middle_abi"),
-            TaskProfile("spacer_profile", 300, 8, "spacer_abi"),
-            TaskProfile("consume_profile", 100, 16, "consume_abi"),
+        measurements=(
+            TaskCost("produce_measurement", 100, 16, "produce_abi"),
+            TaskCost("middle_measurement", 400, 8, "middle_abi"),
+            TaskCost("spacer_measurement", 300, 8, "spacer_abi"),
+            TaskCost("consume_measurement", 100, 16, "consume_abi"),
         ),
         tasks=(
             TaskSpec(
                 "produce",
                 compute,
-                "produce_profile",
+                "produce_measurement",
                 inputs=("input",),
                 outputs=("activation",),
             ),
             TaskSpec(
                 "middle",
                 compute,
-                "middle_profile",
+                "middle_measurement",
                 dependencies=("produce",),
                 inputs=("input",),
             ),
             TaskSpec(
                 "spacer",
                 compute,
-                "spacer_profile",
+                "spacer_measurement",
                 dependencies=("middle",),
                 inputs=("input",),
             ),
             TaskSpec(
                 "consume",
                 compute,
-                "consume_profile",
+                "consume_measurement",
                 dependencies=("produce", "spacer"),
                 inputs=("activation",),
                 outputs=("output",),
@@ -128,21 +128,21 @@ def concurrent_lane_program() -> LocalMotionProgram:
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("input_storage", "cuda_0", 64),),
         objects=(ObjectSpec("input", "input_storage", 0, 64, ObjectRole.INPUT),),
-        profiles=(
-            TaskProfile("compute_profile", 100, 8, "compute_abi"),
-            TaskProfile("communication_profile", 200, 4, "communication_abi"),
+        measurements=(
+            TaskCost("compute_measurement", 100, 8, "compute_abi"),
+            TaskCost("communication_measurement", 200, 4, "communication_abi"),
         ),
         tasks=(
             TaskSpec(
                 "compute",
                 compute,
-                "compute_profile",
+                "compute_measurement",
                 inputs=("input",),
             ),
             TaskSpec(
                 "communication",
                 communication,
-                "communication_profile",
+                "communication_measurement",
                 inputs=("input",),
             ),
         ),
@@ -169,21 +169,21 @@ def ordered_action_program() -> LocalMotionProgram:
             ObjectSpec("long_output", "long_storage", 0, 64),
             ObjectSpec("short_output", "short_storage", 0, 32),
         ),
-        profiles=(
-            TaskProfile("long_profile", 200, 0, "long_abi"),
-            TaskProfile("short_profile", 10, 0, "short_abi"),
+        measurements=(
+            TaskCost("long_measurement", 200, 0, "long_abi"),
+            TaskCost("short_measurement", 10, 0, "short_abi"),
         ),
         tasks=(
             TaskSpec(
                 "long_task",
                 compute,
-                "long_profile",
+                "long_measurement",
                 outputs=("long_output",),
             ),
             TaskSpec(
                 "short_task",
                 communication,
-                "short_profile",
+                "short_measurement",
                 outputs=("short_output",),
             ),
         ),

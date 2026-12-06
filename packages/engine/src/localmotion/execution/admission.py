@@ -8,9 +8,9 @@ from localmotion.artifacts.examples import output_groups
 from localmotion.artifacts.plan import Plan
 from localmotion.communication.binding.groups import GroupBindings
 from localmotion.communication.contracts import collective_measurement
+from localmotion.measurement.records import measured_task
 from localmotion.operator_preparation.lifecycle import LoadedPreparations
 from localmotion.planning.admission.outputs import output_bindings_for_entrypoints
-from localmotion.profiling.records import measured_task
 from localmotion.pytorch.executable import restore_executable
 from localmotion.pytorch.numerics import program_numerical_contracts
 from localmotion.runtime.plan.admission import (
@@ -29,7 +29,7 @@ from localmotion.runtime.plan.envelopes import task_memory_envelope
 from localmotion.runtime.plan.layout import project_runtime_fixed_layout
 from localmotion.task.allocations.events import TaskAllocationOperation
 from localmotion.task.entrypoints import execution_entrypoints
-from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.measurements import TaskObservation
 
 from .distributed.collectives import CollectiveTask
 
@@ -65,8 +65,8 @@ def prepare(
     )
     aliases = {o.object_id: o.alias_group_id for o in ir.objects}
     outputs = output_bindings_for_entrypoints(tasks, entries, aliases)
-    original_keys = {t.task_id: t.profile_id for t in plan.program.tasks}
-    measurements: dict[str, TaskMeasurement] = {}
+    original_keys = {t.task_id: t.measurement_id for t in plan.program.tasks}
+    measurements: dict[str, TaskObservation] = {}
     allocation_bytes = {}
     for task in tasks:
         if not task.requires_entrypoint:
@@ -77,7 +77,7 @@ def prepare(
                 collective_measurement(plan.program, key, plan.communication_info)
                 if key in plan.program.bindings.get("collective_tasks", {})
                 else measured_task(
-                    plan.profiled_program.task_profiles[key],
+                    plan.measured_program.task_measurements[key],
                     plan.program.bindings["manifests"][key],
                 )
             )
@@ -148,7 +148,7 @@ def prepare(
             retained = tuple(b.leaf_index for b in bindings)
             envelope_key = key, retained
             # Repeated layers and microbatches share one measured allocator
-            # trace. Its immutable limits depend only on that profile and the
+            # trace. Its immutable limits depend only on that measurement and the
             # retained leaves, never the invocation's runtime object handles.
             if envelope_key not in envelopes:
                 envelopes[envelope_key] = task_memory_envelope(

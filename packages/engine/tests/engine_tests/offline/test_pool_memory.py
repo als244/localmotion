@@ -9,7 +9,7 @@ import pytest
 from localmotion import (
     MemoryBudgets,
     Plan,
-    PoolMemoryProfile,
+    PoolMemoryMeasurement,
     plan_program,
     sweep_programs,
 )
@@ -20,7 +20,7 @@ from localmotion.planning.worker_memory import (
     shared_pool_memory,
 )
 
-from ._example import communication, options, profiled
+from ._example import communication, measured, options
 
 
 def evidence(*, total=1000, global_bytes=16, rank=0, uuid="GPU-a", capacity=64):
@@ -42,7 +42,7 @@ def evidence(*, total=1000, global_bytes=16, rank=0, uuid="GPU-a", capacity=64):
         "warmed": [sample(16, 20 + global_bytes)] * 2,
         "released": [sample(12, 20)] * 2,
     }
-    return PoolMemoryProfile(
+    return PoolMemoryMeasurement(
         {
             "version": 1,
             "kind": 1,
@@ -70,48 +70,48 @@ def evidence(*, total=1000, global_bytes=16, rank=0, uuid="GPU-a", capacity=64):
     )
 
 
-def test_profile_roundtrip_keeps_raw_unknowns_and_separate_scopes(tmp_path):
-    profile = evidence()
-    profile.save(tmp_path / "pool.lm")
-    loaded = PoolMemoryProfile.load(tmp_path / "pool.lm")
-    assert loaded == profile
+def test_measurement_roundtrip_keeps_raw_unknowns_and_separate_scopes(tmp_path):
+    measurement = evidence()
+    measurement.save(tmp_path / "pool.lm")
+    loaded = PoolMemoryMeasurement.load(tmp_path / "pool.lm")
+    assert loaded == measurement
     assert loaded.physical_limit_bytes == 964
     assert loaded.process_reservation_bytes == 2
     assert loaded.global_reservation_bytes(0) == 16
     assert loaded.ranks[0]["startup_peak_bytes"] is None
-    assert loaded.resource_identity == profile.resource_identity
+    assert loaded.resource_identity == measurement.resource_identity
 
 
 @pytest.mark.parametrize(
     "updates", [{"gpu_uuid": "GPU-b", "host": "h2"}, {"driver": "new-driver"}]
 )
 def test_worker_reuses_calibration_when_only_provenance_changes(updates):
-    profile = evidence()
-    original = profile.to_dict()
+    measurement = evidence()
+    original = measurement.to_dict()
     identity = {**original["ranks"][0]["identity"], **updates}
-    profile.validate_worker(0, identity)
-    assert profile.to_dict() == original
-    assert profile.physical_limit_bytes == 964
-    assert profile.global_reservation_bytes(0) == 16
+    measurement.validate_worker(0, identity)
+    assert measurement.to_dict() == original
+    assert measurement.physical_limit_bytes == 964
+    assert measurement.global_reservation_bytes(0) == 16
 
 
 @pytest.mark.parametrize("field", ["gpu_name", "libraries"])
 def test_worker_still_requires_compatible_pool_hardware_and_software(field):
-    profile = evidence()
-    identity = profile.to_dict()["ranks"][0]["identity"]
+    measurement = evidence()
+    identity = measurement.to_dict()["ranks"][0]["identity"]
     identity[field] = {"backend": "changed"} if field == "libraries" else "changed"
     with pytest.raises(ValueError, match=field):
-        profile.validate_worker(0, identity)
+        measurement.validate_worker(0, identity)
 
 
 def test_process_budget_stays_independent_and_global_is_not_double_charged(tmp_path):
-    profile = evidence(total=200, global_bytes=16)  # Physical allowance=164.
+    measurement = evidence(total=200, global_bytes=16)  # Physical allowance=164.
     plan = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(200, 64),
         communication_info=communication(),
         search_options=options(),
-        pool_memory=profile,
+        pool_memory=measurement,
     )
     assert plan.memory_budgets.execution_bytes == 200
     assert plan.effective_execution_bytes == 164
@@ -120,11 +120,11 @@ def test_process_budget_stays_independent_and_global_is_not_double_charged(tmp_p
     loaded = Plan.load(tmp_path / "plan.lm")
     assert loaded.to_dict() == plan.to_dict()
     low = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(120, 64),
         communication_info=communication(),
         search_options=options(),
-        pool_memory=profile,
+        pool_memory=measurement,
     )
     assert low.effective_execution_bytes == 120
     assert low.fixed_device_bytes == 22
@@ -133,7 +133,7 @@ def test_process_budget_stays_independent_and_global_is_not_double_charged(tmp_p
 def test_calibrated_capacity_rejects_a_plan_that_process_only_budget_admits():
     with pytest.raises(PlanInfeasibleError):
         plan_program(
-            profiled(),
+            measured(),
             memory_budgets=MemoryBudgets(200, 64),
             communication_info=communication(),
             search_options=options(),
@@ -141,9 +141,9 @@ def test_calibrated_capacity_rejects_a_plan_that_process_only_budget_admits():
         )
 
 
-def test_candidate_sweep_reuses_one_profile_and_preserves_refusals():
+def test_candidate_sweep_reuses_one_measurement_and_preserves_refusals():
     result = sweep_programs(
-        {"one": profiled(), "two": profiled()},
+        {"one": measured(), "two": measured()},
         memory_budgets=[MemoryBudgets(100, 64), MemoryBudgets(120, 64)],
         communication_info=communication(),
         search_options=options(),
@@ -156,7 +156,7 @@ def test_candidate_sweep_reuses_one_profile_and_preserves_refusals():
 
 def test_shared_worker_reserves_pool_once_and_refuses_different_evidence():
     plan = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(200, 64),
         communication_info=communication(),
         search_options=options(),
@@ -175,12 +175,12 @@ def test_shared_worker_reserves_pool_once_and_refuses_different_evidence():
 def test_dp_requires_complete_distinct_device_evidence():
     first = evidence()
     second = evidence(total=800, global_bytes=32, rank=1, uuid="GPU-b")
-    combined = PoolMemoryProfile.combine(first, second)
+    combined = PoolMemoryMeasurement.combine(first, second)
     combined.validate_program(64, 2)
     assert combined.physical_limit_bytes == 748
     assert combined.global_reservation_bytes(1) == 32
     with pytest.raises(ValueError, match="distinct ranks and physical GPUs"):
-        PoolMemoryProfile.combine(first, evidence(rank=1))
+        PoolMemoryMeasurement.combine(first, evidence(rank=1))
     with pytest.raises(ValueError, match="logical ranks"):
         first.validate_program(64, 2)
     with pytest.raises(ValueError, match="spill budget"):
@@ -218,12 +218,12 @@ def test_unresolved_measurements_are_never_converted_to_zero(mutation):
     else:
         rank["cycles"][0]["live"] = []
     with pytest.raises(ValueError):
-        PoolMemoryProfile.from_dict(data)
+        PoolMemoryMeasurement.from_dict(data)
 
 
 def test_old_plan_archive_does_not_invent_pool_measurement():
     plan = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(200, 64),
         communication_info=communication(),
         search_options=options(),

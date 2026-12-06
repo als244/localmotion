@@ -248,7 +248,7 @@ def prepared_worker(inv=None):
                         groups.append(group)
                     program = prepared.plans[rank][name].program
                     program.tasks = (
-                        SimpleNamespace(task_id="task", profile_id="result"),
+                        SimpleNamespace(task_id="task", measurement_id="result"),
                     )
                     program.bindings.update(
                         {

@@ -27,8 +27,8 @@ from localmotion_client import (
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.preparation import (
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.requests import ArtifactRef
 
@@ -162,7 +162,7 @@ def main():
             },
             build_candidates=BuildCandidates(microbatch_sizes=[4, 8]),
             planning=PlanningOptions(microbatch_counts=[1, 2]),
-            profiling=ProfilingConfig(
+            measurement=MeasurementConfig(
                 conditioning_seconds=0.001, measurement_seconds=0.002
             ),
         )
@@ -170,7 +170,7 @@ def main():
         assert prepared.info.state == "prepared"
         assert prepared.info.plans is prepared.info.initial_history_id is None
         export = prepared.export().result(30)
-        path = export.download(root / "profile.lm").result(60)
+        path = export.download(root / "measurements.lm").result(60)
         with zipfile.ZipFile(path) as archive:
             manifest = json.loads(archive.read("manifest.json"))
             assert manifest["configuration"]["model"]["initialize"] is None

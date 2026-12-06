@@ -21,7 +21,7 @@ Router selection allocates S*K assignments, E counts and E+1 offsets; router
 projection/backward use fixed dense GEMM shapes and requested gradient dtypes.
 
 These exact calls are source-pinned with MLOps, MoonEP, Quack, Sonic and Cutlass.
-They establish value invariance, not byte counts: profiling, shared resource
+They establish value invariance, not byte counts: measurement, shared resource
 admission and cooperating-rank execution checks remain required. No FP8, LoRA,
 fused shared-expert or output-only EP operator is covered by these declarations.
 """

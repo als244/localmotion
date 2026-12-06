@@ -69,7 +69,7 @@ class PlanningArtifact:
     ----------
     category : str
         What touched it, such as ``"search"``, ``"graph_pairs"`` or
-        ``"profiling"``.
+        ``"measurement"``.
     kind : str
         What it is within its category, such as ``"program"`` or
         ``"request"``.
@@ -265,14 +265,14 @@ class ArtifactStore:
         return self.build / "optimizers"
 
     @property
-    def task_profiles(self) -> Path:
+    def task_measurements(self) -> Path:
         """Where task measurements are kept, under ``root``."""
-        return self.root / "profiling" / "tasks"
+        return self.root / "measurement" / "tasks"
 
     @property
-    def overlap_profiles(self) -> Path:
+    def overlap_measurements(self) -> Path:
         """Where overlap measurements are kept, under ``root``."""
-        return self.root / "profiling" / "overlap"
+        return self.root / "measurement" / "overlap"
 
     @property
     def programs_archive(self) -> Path:
@@ -323,20 +323,20 @@ class ArtifactStore:
     def initialize(self) -> None:
         """Create the store's directories and the guides that describe them.
 
-        Creates the root, both trees and the profiling directory, and writes a
+        Creates the root, both trees and the measurement directory, and writes a
         ``layout.json`` and a ``README.md`` at the root; a separate plan store
         gets its own guides, naming the root. Existing guides are kept.
         """
 
         self.root.mkdir(parents=True, exist_ok=True)
-        for directory in (self.build, self.root / "profiling", self.planning):
+        for directory in (self.build, self.root / "measurement", self.planning):
             directory.mkdir(parents=True, exist_ok=True)
         _write_guides(
             self.root,
             False,
             {
                 "build": "graph pairs and optimizer captures",
-                "profiling": "finalized task measurements",
+                "measurement": "finalized task measurements",
                 "planning": "costed IR inputs, search requests and results",
             },
             _CACHE_README,
@@ -616,8 +616,8 @@ Optional content-addressed entries under a versioned root:
 
 - `build/graph_pairs/`: structural AOT graph pairs.
 - `build/optimizers/`: captured optimizer updates.
-- `profiling/tasks/`: finalized task timing and allocation evidence.
-- `profiling/overlap/`: compatible paired task/collective evidence.
+- `measurement/tasks/`: finalized task timing and allocation evidence.
+- `measurement/overlap/`: compatible paired task/collective evidence.
 - `planning/programs/`: costed IR inputs.
 - `planning/requests/`: search inputs and settings.
 - `planning/results/`: selected schedules, diagnostics and certificates.

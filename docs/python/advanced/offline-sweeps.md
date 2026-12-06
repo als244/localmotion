@@ -1,6 +1,6 @@
 # Compare memory and bandwidth offline
 
-One profiling run can support several allocations. Copy `profile.lm` to a
+One measurement run can support several allocations. Copy `measurements.lm` to a
 machine with the CPU planner and the workload package installed. The example
 compares three GPU budgets using both the measured link and a named PCIe
 scenario. All rates are absolute GiB/s. [CPU-only installation](../../install.md#cpu-only-offline-planner-no-gpu)
@@ -14,7 +14,7 @@ candidates = PlanCandidates(
     communication=[TransferRates("pcie", fetch_gib_per_second=24, evict_gib_per_second=21)],
 )
 plan_training(
-    "profile.lm",
+    "measurements.lm",
     "plans.lm",
     global_batch=BatchConfig(limits={"token_capacity": 2097152, "max_sequences": 4096}),
     plan_candidates=candidates,

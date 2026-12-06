@@ -13,7 +13,7 @@ add_library(
   lifecycle/close.c
   lifecycle/library.c
   lifecycle/physical.c
-  profiling/spill.c
+  measurement/spill.c
   tasks/boundaries.c
   tasks/scopes.c
   storage/objects.c
@@ -83,8 +83,8 @@ if(Torch_FOUND)
     storage/device/caller.cpp
     storage/sharded.cpp
     telemetry/collectives.cpp
-    profiling/collectives.cpp
-    profiling/allocations.cpp)
+    measurement/collectives.cpp
+    measurement/allocations.cpp)
   target_link_libraries(localmotion_pytorch PRIVATE ${TORCH_LIBRARIES})
   target_compile_definitions(
     localmotion_pytorch

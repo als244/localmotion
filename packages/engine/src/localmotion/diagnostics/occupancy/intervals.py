@@ -80,8 +80,8 @@ class TaskSpan:
     start_ns: int
     end_ns: int
     #: The regeneration this task carries: for the backward task of an
-    #: alternative chosen as ``recompute``, the group's profiled time beyond
-    #: its ``save`` option's. None when either profile is unavailable;
+    #: alternative chosen as ``recompute``, the group's measured time beyond
+    #: its ``save`` option's. None when either measurement is unavailable;
     #: zero for every other task. This is not a measured kernel boundary.
     overhead_ns: int | None = 0
 

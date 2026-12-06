@@ -2,7 +2,7 @@
 
 Choose trainable parameters on the model before Build. Build captures the
 backward and optimizer work for that selection. Changing the selection, adapter
-rank or adapter targets requires a new build and profile.
+rank or adapter targets requires a new build and measure.
 
 ## Select parameters
 
@@ -86,8 +86,8 @@ See the [model catalog](../../catalog.md) for supported models.
   Their storage, fetches and any collectives required by their placement still
   contribute to the plan. Gradients and optimizer state follow the trainable
   parameters and their declared placements.
-- **Comparing configurations.** Build and profile each trainability configuration
-  on its own. Within a configuration, planning can compare the profiled
+- **Comparing configurations.** Build and measure each trainability configuration
+  on its own. Within a configuration, planning can compare the measured
   microbatch shapes, layouts and stage policies under different memory budgets.
 
 The [Qwen LoRA training example](../../../../examples/demos/qwen35_35b_lora.py)

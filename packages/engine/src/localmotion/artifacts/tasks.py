@@ -4,6 +4,7 @@ from collections.abc import Iterator, Sequence
 from typing import Any
 
 from localmotion.artifacts.program import Program
+from localmotion.schema import TASK_FORM_KEY
 
 
 def stage_jobs(
@@ -48,7 +49,7 @@ def stage_jobs(
                 yield {
                     "stage": index,
                     "forward": {
-                        "profile_key": tasks[entry["task_id"]].profile_id,
+                        TASK_FORM_KEY: tasks[entry["task_id"]].measurement_id,
                         "inputs": entry["input_slots"],
                         "outputs": entry["output_slots"],
                     },

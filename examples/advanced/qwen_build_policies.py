@@ -65,7 +65,7 @@ def main():
         objective=Objective("cross_entropy"),
         optimizer=Optimizer("adamw"),
     )
-    output = args.output or Path(args.comparison) / "build.lm"
+    output = args.output or Path(args.comparison) / "builds.lm"
     build_training(output, workload, build_candidates=comparisons[args.comparison]())
 
 

@@ -18,7 +18,7 @@ heading below: vocabulary and descriptions; bootstrap, physical admission and
 close; the allocator callbacks; objects and storage; task boundaries and
 allocation scopes; failure and recovery. Every symbol is prefixed
 `localmotion_pytorch_`. The headings with no banner behind them are the two on
-what bootstrap loads, [Profiling](#profiling), which is here to say the adapter
+what bootstrap loads, [Measurement](#measurement), which is here to say the adapter
 exposes none, and [Independent spill
 calibration](#independent-spill-calibration), whose seven calls open the header
 ahead of the first banner.
@@ -92,7 +92,7 @@ and the Python bindings are rebuilt together.
 
 The id range for work that is not a planned task is defined here so the
 failure report can decode it: allocation scope ids at or above
-`LOCALMOTION_PYTORCH_PROFILING_SCOPE_BASE`. The Python bindings mirror it.
+`LOCALMOTION_PYTORCH_MEASUREMENT_SCOPE_BASE`. The Python bindings mirror it.
 
 ## Bootstrap, physical admission and close
 
@@ -250,7 +250,7 @@ Fixed placement uses the plan-owned admission and sealing calls above. The
 certificate and its runtime projection are described in [Physical admission
 and offset handling](../architecture/physical-admission.md).
 
-## Profiling
+## Measurement
 
 The adapter has none of its own. Ranges and the annotation flag are the
 runtime's -- `localmotion_profiler_annotations_set()`,
@@ -261,7 +261,7 @@ to, like any other caller, and exports nothing for it.
 
 Structured runtime tracing (`localmotion_trace_prepare()`,
 `localmotion_trace_begin()`, `localmotion_trace_end()`,
-`localmotion_trace_read()`) and allocation profiling
+`localmotion_trace_read()`) and allocation measurement
 (`localmotion_allocation_telemetry_start()`,
 `localmotion_allocation_telemetry_stop()`,
 `localmotion_allocation_telemetry_read()`) are neutral runtime calls the
@@ -322,7 +322,7 @@ Configuration storage must remain valid through acquisition.
 `localmotion_pytorch_spill_probe_create()` sizes both pools to one capacity.
 None of these calls binds the global allocator.
 
-The internal Python `profiling.pool_probe.PoolProbe` exposes this lifecycle
+The internal Python `measurement.pool_probe.PoolProbe` exposes this lifecycle
 and refuses persistent SSD images. Use disposable configurations for probes;
 the C layer forwards configuration unchanged and cannot decide whether a
 backend resource is safe to create. Raw observations are not a saved physical

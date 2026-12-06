@@ -16,7 +16,7 @@ from localmotion.ir import (
     ResourceSpec,
     TaskAlternativeGroup,
     TaskAlternativeOption,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import GenericPlanningOptions, pressurefit
@@ -45,9 +45,9 @@ def _binary_program(group_count: int) -> LocalMotionProgram:
         ObjectSpec(f"saved_object_{index}", f"saved_{index}", 0, 10)
         for index in range(group_count)
     )
-    profiles = (
-        TaskProfile("save_profile", 10, 0, "save_abi"),
-        TaskProfile("recompute_profile", 20, 0, "recompute_abi"),
+    measurements = (
+        TaskCost("save_measurement", 10, 0, "save_abi"),
+        TaskCost("recompute_measurement", 20, 0, "recompute_abi"),
     )
     tasks: list[TaskSpec] = []
     groups: list[TaskAlternativeGroup] = []
@@ -56,8 +56,8 @@ def _binary_program(group_count: int) -> LocalMotionProgram:
         recompute_task = f"recompute_task_{index}"
         tasks.extend(
             (
-                TaskSpec(save_task, COMPUTE, "save_profile"),
-                TaskSpec(recompute_task, COMPUTE, "recompute_profile"),
+                TaskSpec(save_task, COMPUTE, "save_measurement"),
+                TaskSpec(recompute_task, COMPUTE, "recompute_measurement"),
             )
         )
         groups.append(
@@ -77,7 +77,7 @@ def _binary_program(group_count: int) -> LocalMotionProgram:
         devices=(DEVICE,),
         alias_groups=aliases,
         objects=objects,
-        profiles=profiles,
+        measurements=measurements,
         tasks=tuple(tasks),
         task_alternative_groups=tuple(groups),
     )
@@ -257,7 +257,11 @@ def _repeated_passes(depth: int = 2, width: int = 8) -> LocalMotionProgram:
             names = tuple(f"f_{option.option_id}_{index}" for option in group.options)
             forward.extend(
                 TaskSpec(
-                    name, COMPUTE, "save_profile", phase="forward", dependencies=after
+                    name,
+                    COMPUTE,
+                    "save_measurement",
+                    phase="forward",
+                    dependencies=after,
                 )
                 for name in names
             )
@@ -370,7 +374,7 @@ def _ladder_program(stages: int) -> LocalMotionProgram:
                 TaskSpec(
                     f"forward_save_{index}",
                     COMPUTE,
-                    "forward_profile",
+                    "forward_measurement",
                     dependencies=after,
                     inputs=(f"in_{index}",),
                     outputs=(f"act_{index}",),
@@ -378,14 +382,14 @@ def _ladder_program(stages: int) -> LocalMotionProgram:
                 TaskSpec(
                     f"middle_{index}",
                     COMPUTE,
-                    "middle_profile",
+                    "middle_measurement",
                     dependencies=(f"forward_save_{index}",),
                     outputs=(f"tmp_{index}",),
                 ),
                 TaskSpec(
                     f"forward_recompute_{index}",
                     COMPUTE,
-                    "forward_profile",
+                    "forward_measurement",
                     dependencies=(f"middle_{index}",),
                     inputs=(f"in_{index}",),
                     outputs=(f"act_{index}",),
@@ -393,7 +397,7 @@ def _ladder_program(stages: int) -> LocalMotionProgram:
                 TaskSpec(
                     f"consume_{index}",
                     COMPUTE,
-                    "consume_profile",
+                    "consume_measurement",
                     dependencies=(
                         f"forward_save_{index}",
                         f"middle_{index}",
@@ -418,10 +422,10 @@ def _ladder_program(stages: int) -> LocalMotionProgram:
         devices=(DEVICE,),
         alias_groups=tuple(aliases),
         objects=tuple(objects),
-        profiles=(
-            TaskProfile("forward_profile", 100, 0, "forward_abi"),
-            TaskProfile("middle_profile", 1_000, 0, "middle_abi"),
-            TaskProfile("consume_profile", 100, 0, "consume_abi"),
+        measurements=(
+            TaskCost("forward_measurement", 100, 0, "forward_abi"),
+            TaskCost("middle_measurement", 1_000, 0, "middle_abi"),
+            TaskCost("consume_measurement", 100, 0, "consume_abi"),
         ),
         tasks=tuple(tasks),
         task_alternative_groups=tuple(groups),

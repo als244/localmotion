@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import pytest
 
 from engine_tests.offline._example import program as example
-from localmotion import Profiles, TaskProfile
+from localmotion import Measurements, TaskMeasurement
 from localmotion.artifacts._values import digest
 from localmotion.artifacts.program import Program
-from localmotion.profiling.distributed import combine_profiles
+from localmotion.measurement.distributed import combine_measurements
 from localmotion.training.preparation.capture import build as capture
 from localmotion.training.preparation.capture.compiled_reuse import (
     reuse_compiled_tasks,
@@ -32,7 +32,7 @@ def fixture(tile, *, rank=0, contract=None):
         executables={"update_impl": f"frozen-{tile}".encode()},
         task_definitions=tuple(
             replace(row, compatibility_digest=digest(identity))
-            if row.profile_key == "update_impl"
+            if row.measurement_key == "update_impl"
             else row
             for row in source.task_definitions
         ),
@@ -50,10 +50,10 @@ def fixture(tile, *, rank=0, contract=None):
     )
 
 
-def profiles(source):
-    return Profiles(
+def measurements(source):
+    return Measurements(
         tasks={
-            row.profile_key: TaskProfile(1.0, 16, row.compatibility_digest)
+            row.measurement_key: TaskMeasurement(1.0, 16, row.compatibility_digest)
             for row in source.task_definitions
         },
         fixed_device_bytes=32,
@@ -61,14 +61,14 @@ def profiles(source):
 
 
 def combine(first, second):
-    values = [profiles(first), profiles(second)]
-    return combine_profiles(
+    values = [measurements(first), measurements(second)]
+    return combine_measurements(
         values[1],
         SimpleNamespace(gather=lambda _: [value.to_dict() for value in values]),
     )
 
 
-def test_shared_binaries_restore_strict_profile_agreement_and_keep_rank_metadata(
+def test_shared_binaries_restore_strict_measurement_agreement_and_keep_rank_metadata(
     tmp_path,
 ):
     canonical, local = fixture(256), fixture(128, rank=1)
@@ -248,10 +248,10 @@ def test_build_shares_frozen_binaries_only_when_resuming_finalized_programs(
     )
 
 
-def test_profile_finalizes_unfinalized_program_and_shares_frozen_binaries(
+def test_measurement_finalizes_unfinalized_program_and_shares_frozen_binaries(
     monkeypatch, tmp_path
 ):
-    from localmotion.training.preparation.phases import profile as profile_phase
+    from localmotion.training.preparation.phases import measure as measure_phase
 
     canonical, local_final = fixture(256), fixture(128, rank=1)
     unfinalized = replace(
@@ -286,7 +286,7 @@ def test_profile_finalizes_unfinalized_program_and_shares_frozen_binaries(
     monkeypatch.setattr(job_phases, "describe_candidate", lambda *args: None)
 
     finalized_calls = []
-    profiled_programs = []
+    measured_programs = []
 
     def fake_finalize(inv, key, prog, *, rank_map):
         assert inv is inventory and key == "rank1" and rank_map == (1, 0)
@@ -294,14 +294,14 @@ def test_profile_finalizes_unfinalized_program_and_shares_frozen_binaries(
         finalized_calls.append(key)
         return local_final
 
-    class FakeProfiled:
+    class FakeMeasured:
         def save(self, path):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"profiled")
+            path.write_bytes(b"measured")
 
-    def fake_profile(inv, key, prog, *, rank_map, cache):
-        profiled_programs.append(prog)
-        return FakeProfiled()
+    def fake_measurement(inv, key, prog, *, rank_map, cache):
+        measured_programs.append(prog)
+        return FakeMeasured()
 
     def coverage(template, program):
         return {
@@ -310,14 +310,14 @@ def test_profile_finalizes_unfinalized_program_and_shares_frozen_binaries(
             )
         }
 
-    monkeypatch.setattr(profile_phase, "finalize_template_program", fake_finalize)
-    monkeypatch.setattr(profile_phase, "profile_template", fake_profile)
+    monkeypatch.setattr(measure_phase, "finalize_template_program", fake_finalize)
+    monkeypatch.setattr(measure_phase, "measure_template", fake_measurement)
     monkeypatch.setattr(job_phases, "allocation_coverage", coverage)
-    job_phases.profile(tmp_path)
+    job_phases.measure(tmp_path)
 
     assert finalized_calls == ["rank1"]
-    assert len(profiled_programs) == 1
-    assert profiled_programs[0].executables == canonical.executables
+    assert len(measured_programs) == 1
+    assert measured_programs[0].executables == canonical.executables
     saved = Program.load(local_path)
     assert saved.executables == canonical.executables
     assert "unfinalized" not in saved.bindings

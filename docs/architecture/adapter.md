@@ -74,7 +74,7 @@ declarations, one file per concern.
   the torch operators over them. `cpu.cpp` exposes bounded host views;
   `device/` separates acquisition, publication, replacement views and caller
   ownership. `sharded.cpp` supplies distributed transfer callbacks.
-- `profiling/` — measurement outside any plan: bounded observation of
+- `measurement/` — measurement outside any plan: bounded observation of
   PyTorch's native allocator while tasks are measured, collective intervals
   inside a compiled task during preparation, and the spill calibration probe,
   which opens its own runtime and never touches the adapter's allocator.

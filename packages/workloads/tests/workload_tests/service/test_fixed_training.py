@@ -13,10 +13,10 @@ import torch
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
+    apply_measurements,
     build_forward,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion_workloads.models.families.llama3.config import Config
@@ -78,10 +78,12 @@ def test_fixed_updates_evaluate_log_and_resume_with_identical_next_update(
     evaluation = build_forward(model.eval(), forward_fn=loss, **common)
     for name, program in (("training", training), ("evaluation", evaluation)):
         program.save(tmp_path / f"{name}.program.lm")
-        profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
-        profiles.save(tmp_path / f"{name}.profiles.lm")
+        measurements = measure_computation(
+            program, warmup_seconds=0.001, measure_seconds=0.002
+        )
+        measurements.save(tmp_path / f"{name}.measurements.lm")
         plan = plan_program(
-            apply_profiles(program, profiles),
+            apply_measurements(program, measurements),
             memory_budgets=MemoryBudgets(4 << 30, 64 << 20),
             communication_info=CommunicationInfo(
                 fetch_bytes_per_second=1e10, evict_bytes_per_second=1e10

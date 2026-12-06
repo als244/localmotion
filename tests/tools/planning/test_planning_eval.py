@@ -11,7 +11,7 @@ import pytest
 from localmotion.schema import artifact_schema
 from tests.tools.planning._fixtures import _fixture, problem
 from tools._serialization import atomic_json
-from tools.planning.corpus.artifacts import save_profiled_program
+from tools.planning.corpus.artifacts import save_measured_program
 from tools.planning.corpus.corpus import (
     ProgramCaseIdentity,
 )
@@ -105,7 +105,7 @@ def test_config_rejects_duplicate_points(tmp_path: Path) -> None:
 
 def test_corpus_discovery_and_point_crash_recovery(tmp_path: Path) -> None:
     corpus_root = tmp_path / "corpus"
-    saved = save_profiled_program(
+    saved = save_measured_program(
         corpus_root,
         identity=ProgramCaseIdentity("llama3", "mlops", 1024, 1024, 1),
         program=_fixture(),
@@ -196,7 +196,7 @@ def test_resume_preserves_but_does_not_charge_an_interrupted_attempt(
     tmp_path: Path,
 ) -> None:
     corpus_root = tmp_path / "corpus"
-    saved = save_profiled_program(
+    saved = save_measured_program(
         corpus_root,
         identity=ProgramCaseIdentity("llama3", "mlops", 1024, 1024, 1),
         program=_fixture(),
@@ -263,7 +263,7 @@ def test_timeout_recovery_writes_summarizable_canonical_evidence(
     tmp_path: Path,
 ) -> None:
     corpus_root = tmp_path / "corpus"
-    saved = save_profiled_program(
+    saved = save_measured_program(
         corpus_root,
         identity=ProgramCaseIdentity("qwen35", "mlops", 4096, 1024, 8),
         program=_fixture(),

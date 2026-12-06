@@ -12,10 +12,10 @@ from engine_tests.pytorch.representation_fixtures import model
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
+    apply_measurements,
     build_forward,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.ir import TaskAlternativeChoice
@@ -26,9 +26,11 @@ def objective(net, sample):
 
 
 def save_plan(program, path):
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
     plan = plan_program(
-        apply_profiles(program, profiles),
+        apply_measurements(program, measurements),
         memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
         communication_info=CommunicationInfo(1e10, 1e10),
     )

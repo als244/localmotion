@@ -7,7 +7,7 @@ from localmotion.ir import (
     MemorySchedule,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import (
@@ -38,10 +38,10 @@ def test_fixed_arena_preserves_task_reuse_and_data_completion():
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(),
         objects=(),
-        profiles=(
-            TaskProfile("slow", 100, 64, "a"),
-            TaskProfile("fast", 10, 64, "b"),
-            TaskProfile("empty", 10, 0, "c"),
+        measurements=(
+            TaskCost("slow", 100, 64, "a"),
+            TaskCost("fast", 10, 64, "b"),
+            TaskCost("empty", 10, 0, "c"),
         ),
         tasks=(
             TaskSpec("task_000001", communication, "slow"),

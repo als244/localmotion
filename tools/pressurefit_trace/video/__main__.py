@@ -175,7 +175,7 @@ def build_parser():
             "--axis",
             choices=("compute", "task"),
             default="compute",
-            help="compute: profiled duration widths; "
+            help="compute: measured duration widths; "
             "task: equal widths and task indices",
         )
         command.add_argument(

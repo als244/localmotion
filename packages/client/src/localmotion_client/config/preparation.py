@@ -221,13 +221,13 @@ class BuildCandidates(Record):
     partitioning : sequence of Policy, optional
         Policies that divide the model into executable stages.
     parallelism : sequence of Parallelism, optional
-        Layouts to build and profile. Each layout sets the logical rank count,
+        Layouts to build and measure. Each layout sets the logical rank count,
         ownership of training state, collective groups and input placement.
     microbatch_limits : mapping of str to int, optional
         Input-schema limits for one physical microbatch. Packed text uses
         ``max_sequence_length`` and ``max_sequences``. All cases share these limits.
     typical : mapping, optional
-        Preset-specific hints for representative microbatch inputs used in profiling.
+        Preset-specific hints for representative microbatch inputs used in measurement.
 
     Raises
     ------
@@ -357,7 +357,7 @@ class BuildCandidates(Record):
 
 
 @dataclass(frozen=True)
-class ProfilingConfig(Record):
+class MeasurementConfig(Record):
     """Bounds on how each task is timed during preparation.
 
     Time floors count device time; wall-time limits bound further runs.
@@ -508,7 +508,7 @@ class PresetDefaults(Record):
         Policy choices fixed for every build case.
     candidates : BuildCandidates, default BuildCandidates()
         Build cases to prepare and compare.
-    profiling : ProfilingConfig, optional
+    measurement : MeasurementConfig, optional
         Task timing bounds.
     planning : PlanningOptions, default PlanningOptions()
         Plan search settings.
@@ -521,7 +521,7 @@ class PresetDefaults(Record):
         `PreparationHandle.reuse
         <localmotion_client.preparation.PreparationHandle.reuse>` gives them
         for a completed preparation the caller owns. A case with a matching
-        capture reuses its build, and its measurements when the profiling
+        capture reuses its build, and its measurements when the measurement
         settings and headroom also match; other cases are prepared again.
     external_headroom_bytes : int, optional
         Device memory, in bytes, reserved on each worker outside its
@@ -538,7 +538,7 @@ class PresetDefaults(Record):
 
     build: BuildOptions = field(default_factory=BuildOptions)
     candidates: BuildCandidates = field(default_factory=BuildCandidates)
-    profiling: ProfilingConfig | None = None
+    measurement: MeasurementConfig | None = None
     planning: PlanningOptions = field(default_factory=PlanningOptions)
     preset: str | None = None
     reuse: Mapping[str, Value] = field(default_factory=dict)
@@ -553,9 +553,11 @@ class PresetDefaults(Record):
             ("planning", PlanningOptions),
         ):
             object.__setattr__(self, name, record(kind, getattr(self, name), name))
-        if self.profiling is not None:
+        if self.measurement is not None:
             object.__setattr__(
-                self, "profiling", record(ProfilingConfig, self.profiling, "profiling")
+                self,
+                "measurement",
+                record(MeasurementConfig, self.measurement, "measurement"),
             )
         if self.preset is not None:
             text(self.preset, "preset")
@@ -575,7 +577,7 @@ class PresetDefaults(Record):
 # Saved setup records use the original nested keys. Calls accept phase keywords.
 PHASE_ARGUMENTS = {
     "build_candidates": "candidates",
-    "profiling": "profiling",
+    "measurement": "measurement",
     "planning": "planning",
     "preparation_preset": "preset",
     "reuse": "reuse",

@@ -66,7 +66,7 @@ class Server:
         default.
     prebuilt : str or path, optional
         Build file or directory from `prebuild_training` for this allocation.
-        Fresh jobs with matching settings start at profiling. The service
+        Fresh jobs with matching settings start at measurement. The service
         rejects incompatible prebuilds. A saved Plan or measured run uses its
         own artifacts.
     prebuilt_directory : str or path, optional

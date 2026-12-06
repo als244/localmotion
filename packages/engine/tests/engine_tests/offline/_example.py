@@ -1,6 +1,11 @@
 """A tiny update with analytically known copies, compute and peak memory."""
 
-from localmotion import CommunicationInfo, Profiles, TaskProfile, apply_profiles
+from localmotion import (
+    CommunicationInfo,
+    Measurements,
+    TaskMeasurement,
+    apply_measurements,
+)
 from localmotion.artifacts import Program, TaskDefinition
 from localmotion.ir import (
     AliasGroupSpec,
@@ -64,18 +69,18 @@ def program(*, workspace=None):
     )
 
 
-def profiles():
-    return Profiles(
+def measurements():
+    return Measurements(
         tasks={
-            "update_impl": TaskProfile(duration_seconds=1e-6, workspace_bytes=16),
-            "boundary": TaskProfile(0),
+            "update_impl": TaskMeasurement(duration_seconds=1e-6, workspace_bytes=16),
+            "boundary": TaskMeasurement(0),
         },
         fixed_device_bytes=20,
     )
 
 
-def profiled():
-    return apply_profiles(program(), profiles())
+def measured():
+    return apply_measurements(program(), measurements())
 
 
 def communication(latency=0):

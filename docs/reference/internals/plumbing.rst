@@ -5,14 +5,14 @@ Supporting records and low-level streaming helpers referenced by the Engine and
 Service APIs. Ordinary callers using the top-level phase APIs or `Server`
 rarely construct or invoke these directly.
 
-Build and profiling records
----------------------------
+Build and measurement records
+-----------------------------
 
 .. autoclass:: localmotion.artifacts.TaskDefinition
 
-.. autoclass:: localmotion.task.profiling.TimingWindow
+.. autoclass:: localmotion.task.measurement_options.TimingWindow
 
-.. autoclass:: localmotion.profiling.cache.CachedTask
+.. autoclass:: localmotion.measurement.cache.CachedTask
 
 Offline planning records
 ------------------------

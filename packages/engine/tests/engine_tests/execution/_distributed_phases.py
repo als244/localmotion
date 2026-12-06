@@ -119,17 +119,19 @@ def build(path, kind, ownership="sharded"):
     assert not torch.distributed.is_initialized()
 
 
-def profile(path):
-    from localmotion import Program, apply_profiles, measure_program
+def measure(path):
+    from localmotion import Program, apply_measurements, measure_computation
 
     for prefix in ("", "evaluation-"):
         archive = path / f"{prefix}program.lm"
         if archive.exists():
             program = Program.load(archive)
-            profiles = measure_program(
+            measurements = measure_computation(
                 program, warmup_seconds=0.001, measure_seconds=0.002
             )
-            apply_profiles(program, profiles).save(path / f"{prefix}profiled.lm")
+            apply_measurements(program, measurements).save(
+                path / f"{prefix}measured.lm"
+            )
 
 
 def communicate(path):
@@ -164,10 +166,10 @@ def communicate(path):
         dist.destroy_process_group()
 
 
-def select_variants(profiled, variant):
+def select_variants(measured, variant):
     from dataclasses import replace
 
-    bindings = dict(profiled.program.bindings)
+    bindings = dict(measured.program.bindings)
     inventories = bindings["training_templates"]
     assert all(len(inventory) > 1 for inventory in inventories)
     # The terminal forward must save its outputs. Earlier stages exercise the
@@ -184,27 +186,27 @@ def select_variants(profiled, variant):
         ]
         for inventory in inventories
     ]
-    return replace(profiled, program=replace(profiled.program, bindings=bindings))
+    return replace(measured, program=replace(measured.program, bindings=bindings))
 
 
 def plan(path, variant="auto", memory_policy="default"):
     from localmotion import (
         CommunicationInfo,
+        MeasuredProgram,
         MemoryBudgets,
-        ProfiledProgram,
         plan_program,
     )
 
     info = CommunicationInfo.load(path / "communication.lm")
     assert memory_policy in {"default", "gradient_spill"}
     for prefix in ("", "evaluation-"):
-        archive = path / f"{prefix}profiled.lm"
+        archive = path / f"{prefix}measured.lm"
         if archive.exists():
-            profiled = ProfiledProgram.load(archive)
+            measured = MeasuredProgram.load(archive)
             if prefix == "" and variant != "auto":
-                profiled = select_variants(profiled, variant)
+                measured = select_variants(measured, variant)
             result = plan_program(
-                profiled,
+                measured,
                 memory_budgets=MemoryBudgets(4 << 30, 64 << 20),
                 communication_info=info,
                 optimizer_ordering="tail"
@@ -220,7 +222,7 @@ def plan(path, variant="auto", memory_policy="default"):
                 )
 
                 assert variant == "recompute"
-                result = constrain_gradient_memory(profiled, info, result, path)
+                result = constrain_gradient_memory(measured, info, result, path)
             result.save(path / f"{prefix}plan.lm")
     assert "torch" not in sys.modules, "planning imported PyTorch"
 

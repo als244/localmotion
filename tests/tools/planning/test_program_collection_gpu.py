@@ -1,4 +1,4 @@
-"""Exercise the collection CLI, resume, and CPU replanning on real task profiles."""
+"""Exercise the collection CLI, resume, and CPU replanning on real task measurements."""
 
 import json
 import os
@@ -14,8 +14,8 @@ from tools.planning.corpus.paths import CollectionPaths
 from tools.planning.corpus.settings import (
     CollectionConfig,
     GeometryAxes,
+    MeasurementSpec,
     ModelSpec,
-    ProfilingSpec,
 )
 
 
@@ -33,7 +33,7 @@ def test_collection_uses_native_allocator_and_saved_phase_archive(tmp_path):
         max_attempts=1,
         geometry=GeometryAxes((64,), (32,), (2,)),
         models=(ModelSpec("llama-tiny", "llama3-tiny", "mlops"),),
-        profiling=ProfilingSpec(warmup_seconds=0.001, measure_seconds=0.003),
+        measurement=MeasurementSpec(warmup_seconds=0.001, measure_seconds=0.003),
     )
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config.to_dict()))

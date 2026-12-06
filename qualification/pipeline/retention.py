@@ -9,7 +9,7 @@ EXECUTION_FILES = ("inputs.pt", "checkpoint.lm")
 
 
 def remove_execution_files(directory: Path) -> None:
-    """Keep the archive replannable: programs, profiles and plans stay."""
+    """Keep the archive replannable: programs, measurements and plans stay."""
 
     for name in EXECUTION_FILES:
         (directory / name).unlink(missing_ok=True)

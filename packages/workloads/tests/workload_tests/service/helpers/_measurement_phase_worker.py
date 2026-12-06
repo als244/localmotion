@@ -16,7 +16,7 @@ def main():
     if config.preparation.reuse:
         import localmotion
         from localmotion.training.preparation.capture import build as capture
-        from localmotion.training.preparation.phases import profile
+        from localmotion.training.preparation.phases import measure
 
         def forbidden(*args, **kwargs):
             raise AssertionError(
@@ -24,7 +24,7 @@ def main():
             )
 
         capture.build_template = forbidden
-        profile.profile_template = forbidden
+        measure.measure_template = forbidden
         localmotion.measure_communication = forbidden
         localmotion.measure_overlap = forbidden
     sys.argv = [module, directory]

@@ -14,7 +14,7 @@ from localmotion.ir import (
     LocalMotionProgram,
     MutationSpec,
     ObjectSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.admission.facts import (
@@ -43,7 +43,7 @@ from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
-from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.measurements import TaskObservation
 from qualification.reference.python.admission import replay_admission
 
 
@@ -134,7 +134,7 @@ def test_admission_facts_preserve_workspace_extent_multiset() -> None:
     program = exact_capacity_program()
     program = replace(
         program,
-        profiles=(replace(program.profiles[0], workspace_bytes=96),),
+        measurements=(replace(program.measurements[0], workspace_bytes=96),),
         tasks=tuple(replace(task, outputs=()) for task in program.tasks),
     )
 
@@ -164,12 +164,12 @@ def test_admission_facts_derive_gradient_contribution_extents_from_trace() -> No
             ObjectSpec("gradient_a_object", "gradient_a", 0, 32),
             ObjectSpec("gradient_b_object", "gradient_b", 0, 64),
         ),
-        profiles=(TaskProfile("backward_profile", 10, 112, "backward_abi"),),
+        measurements=(TaskCost("backward_measurement", 10, 112, "backward_abi"),),
         tasks=(
             TaskSpec(
                 "backward",
                 COMPUTE,
-                "backward_profile",
+                "backward_measurement",
                 inputs=("gradient_a_object", "gradient_b_object"),
                 mutations=(
                     MutationSpec("gradient_a_object"),
@@ -198,12 +198,12 @@ def test_admission_uses_charged_bytes_for_replacement_transition() -> None:
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 4096),),
         objects=(ObjectSpec("state_object", "state", 0, 4096),),
-        profiles=(TaskProfile("mutation_profile", 10, 8192, "mutation_contract"),),
+        measurements=(TaskCost("mutation_measurement", 10, 8192, "mutation_contract"),),
         tasks=(
             TaskSpec(
                 "mutation",
                 COMPUTE,
-                "mutation_profile",
+                "mutation_measurement",
                 inputs=("state_object",),
                 mutations=(MutationSpec("state_object"),),
             ),
@@ -234,7 +234,7 @@ def test_admission_uses_charged_bytes_for_replacement_transition() -> None:
 
 
 def test_task_envelope_counts_peak_live_bytes_not_allocation_volume() -> None:
-    measurement = TaskMeasurement(
+    measurement = TaskObservation(
         10,
         96,
         96,
@@ -286,7 +286,7 @@ def test_runtime_record_reserve_preserves_event_inventory_floor() -> None:
 
 
 def test_manual_scratch_reserve_expands_runtime_envelope() -> None:
-    measurement = TaskMeasurement(
+    measurement = TaskObservation(
         10,
         96,
         96,
@@ -327,7 +327,7 @@ def test_task_envelope_specializes_persistent_output_ownership() -> None:
         64,
         64,
     )
-    measurement = TaskMeasurement(
+    measurement = TaskObservation(
         10,
         0,
         0,

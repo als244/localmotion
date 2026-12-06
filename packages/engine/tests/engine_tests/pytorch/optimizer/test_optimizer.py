@@ -115,7 +115,7 @@ def test_state_kept_at_another_precision_is_captured_at_it() -> None:
     Discovery puts its copy of the optimizer back as it found it. Doing that
     with ``Optimizer.load_state_dict`` cast every floating-point entry but
     ``step`` to the parameter's dtype, so fp32 moments over bf16 weights were
-    captured as bf16 ones, and profiling refused the planned fp32 state.
+    captured as bf16 ones, and measurement refused the planned fp32 state.
     """
 
     mlops = pytest.importorskip("mlops")
@@ -130,7 +130,7 @@ def test_state_kept_at_another_precision_is_captured_at_it() -> None:
     assert dtypes["weight"] == torch.bfloat16
     for entry in ("exp_avg", "exp_avg_sq"):
         assert dtypes[f"optimizer.weight.{entry}"] == torch.float32, entry
-    # What the traced update declares for a moment, which profiling checks the
+    # What the traced update declares for a moment, which measurement checks the
     # planned fp32 moment against.
     assert captured.update is not None
     names = [binding.name for binding in captured.bindings]
@@ -686,7 +686,7 @@ def test_masters_need_an_update_that_can_be_traced() -> None:
 
 
 def test_stochastic_optimizer_tasks_share_structure_with_distinct_salts():
-    """Per-parameter randomness is data, not a compilation/profile key."""
+    """Per-parameter randomness is data, not a compilation/measurement key."""
     mlops = pytest.importorskip("mlops")
     parameters = {
         f"layer_{index}.weight": torch.nn.Parameter(
@@ -722,7 +722,7 @@ def test_stochastic_optimizer_tasks_share_structure_with_distinct_salts():
         and b.tensor.dtype == torch.int64
         for b in salts
     )
-    # Each occurrence binds its own salt even though it reuses the code/profile.
+    # Each occurrence binds its own salt even though it reuses the code/measurement.
     occurrences = [
         tuple(name for name in task.binding_names if ".rounding_salts." in name)
         for task in captured.update_tasks

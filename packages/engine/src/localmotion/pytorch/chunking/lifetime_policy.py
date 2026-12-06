@@ -315,7 +315,7 @@ class ExecutionLifetimes:
     each task `ChunkRegions` divides, before gradient destinations and
     execution regions are formed: moves first, then replay, then compaction.
     It changes neither the saved-state cut nor where values reside, and
-    profiling measures the result.
+    measurement measures the result.
 
     No change may grow a barrier's live storage: the bytes of the task's own
     intermediate storage produced before the barrier and read at or after

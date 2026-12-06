@@ -126,7 +126,7 @@ def worker(index, rendezvous, archive, mode):
                 devices=source.devices,
                 objects=source.objects,
                 tasks=(),
-                profiles=(),
+                measurements=(),
                 alias_groups=(
                     replace(
                         source.alias_groups[0],

@@ -303,7 +303,7 @@ typedef struct LocalMotionTaskDescription {
     uint8_t enforce_allocation_contract;
     /*
      * Conservative task-local allocator envelope. Zero leaves a field
-     * unbounded for a caller without a task profile. These bounds constrain
+     * unbounded for a caller without a task measurement. These bounds constrain
      * behavior, never addresses or allocation order.
      */
     uint64_t maximum_requested_allocation_bytes;

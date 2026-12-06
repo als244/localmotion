@@ -20,8 +20,8 @@ def instantiate_examples(program: Program, template_indices: Sequence[int]) -> P
     that index: ``[0, 0, 0]`` runs the first form three times, ``[1, 0]`` the
     second and then the first. Each example gets its own input, activation and
     output storage; model, gradient, optimizer and other registered state stay
-    shared. Task forms and their profile keys are unchanged and nothing is
-    compiled, so existing profiles apply. A derived forward Program returns a
+    shared. Task forms and their measurement keys are unchanged and nothing is
+    compiled, so existing measurements apply. A derived forward Program returns a
     tuple of one result per example.
 
     Parameters
@@ -157,7 +157,8 @@ def instantiate_examples(program: Program, template_indices: Sequence[int]) -> P
     # A control-only intermediate lets the existing binder assemble all fresh/
     # additive dependencies and optimizer frontiers without an alternate lowering.
     control = next(
-        (task for task in program.tasks if task.profile_id == "invocation_start"), None
+        (task for task in program.tasks if task.measurement_id == "invocation_start"),
+        None,
     )
     if control is None:
         raise ValueError("training Program has no invocation-start task")
@@ -177,7 +178,7 @@ def instantiate_examples(program: Program, template_indices: Sequence[int]) -> P
         optimizer_ordering=saved.get("optimizer_ordering", "stage_interleaved"),
     )
     if collectives:
-        active = {task.profile_id for task in result.tasks}
+        active = {task.measurement_id for task in result.tasks}
         result = replace(
             result,
             bindings={

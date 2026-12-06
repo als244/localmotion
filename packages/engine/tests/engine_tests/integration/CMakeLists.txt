@@ -88,11 +88,11 @@ localmotion_add_public_api_test(
   test_phase_failures_leave_preparation_reusable 300
 )
 localmotion_add_public_api_test(
-  profiling/test_measure_program.py
+  measurement/test_measure_computation.py
   test_saved_training_program_measurement_without_runtime_pools 300
 )
 localmotion_add_public_api_test(
-  profiling/test_pair_lifetimes.py
+  measurement/test_pair_lifetimes.py
   test_pair_inputs_are_released_between_measurements_and_on_failure 300
 )
 localmotion_add_public_api_test(

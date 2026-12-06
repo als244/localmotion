@@ -67,7 +67,7 @@ def build_default_graph_pairs(
 
     ``variants`` names the endpoints to capture. A request whose search can
     select only one of them asks for that one alone: nothing is captured,
-    compiled or profiled for a choice nobody can make, and the reference
+    compiled or measured for a choice nobody can make, and the reference
     that fixes the stage-boundary contract is then that variant.
     """
 

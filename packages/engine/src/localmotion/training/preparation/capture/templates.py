@@ -10,6 +10,7 @@ from types import MappingProxyType
 from typing import Any, Literal
 
 from localmotion.artifacts.program import Program, is_finalized
+from localmotion.schema import MEASUREMENT_SCENARIO
 from localmotion.training.components.build import ModelBuild, ModelBuildContext
 from localmotion.training.components.samples import RepresentativePattern
 from localmotion.training.inputs.adapters import InputLayout
@@ -375,7 +376,7 @@ def validate_template(template: CaptureTemplate, program: Program) -> None:
     if (
         program.bindings.get("kind") != template.kind
         or plain(program.bindings.get("preparation_template")) != signature
-        or plain(program.bindings.get("profiling_scenario")) != signature["scenario"]
+        or plain(program.bindings.get(MEASUREMENT_SCENARIO)) != signature["scenario"]
         or program.resources != template.model_build.resources
         or plain(program.bindings.get("component_layouts", ()))
         != [value.to_dict() for value in template.model_build.component_layouts]

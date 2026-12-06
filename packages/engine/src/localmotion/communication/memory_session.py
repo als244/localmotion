@@ -5,7 +5,7 @@ from typing import Any
 
 import torch
 
-from localmotion.profiling.device_memory import external_device_bytes
+from localmotion.measurement.device_memory import external_device_bytes
 
 from .binding.groups import GroupBindings
 from .requests import CollectiveRequest

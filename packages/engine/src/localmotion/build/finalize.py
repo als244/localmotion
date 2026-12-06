@@ -12,7 +12,7 @@ from localmotion.artifacts._values import digest
 from localmotion.artifacts.program import Program
 from localmotion.artifacts.program import is_finalized as is_finalized
 from localmotion.artifacts.program import require_finalized as require_finalized
-from localmotion.artifacts.task_names import profile_labels
+from localmotion.artifacts.task_names import measurement_labels
 from localmotion.artifacts.tasks import stage_jobs
 from localmotion.diagnostics.progress import phase, timed
 from localmotion.errors import CompilationError
@@ -27,6 +27,7 @@ from localmotion.pytorch.task_errors import task_error
 from localmotion.pytorch.task_inputs import prepare_inputs
 from localmotion.pytorch.tuning import capture_choices
 from localmotion.resources.preparation import prepare_resources
+from localmotion.schema import TASK_FORM_KEY
 
 from .kernels import capture_kernels, freeze_kernels
 from .output_devices import resolve_output_devices
@@ -65,7 +66,7 @@ def _finalize_tasks(
     kernels: dict[str, Any] = {}
     output_devices: dict[str, tuple[str | None, ...]] = {}
     executables = dict(program.executables)
-    labels = profile_labels(program)
+    labels = measurement_labels(program)
     functions: dict[str, Any] = {}
     controls = ControlInputs(program, device)
 
@@ -119,7 +120,7 @@ def _finalize_tasks(
         for job in stage_jobs(program, None):
             if "forward" not in job:
                 component = job["optimizer"] if "optimizer" in job else job["gradient"]
-                key = component["profile_key"]
+                key = component[TASK_FORM_KEY]
                 if key in pending:
                     torch.cuda.empty_cache()
                     arguments = prepare_inputs(program, key, device)
@@ -127,8 +128,8 @@ def _finalize_tasks(
                     del arguments
                 continue
             forward, backward = job["forward"], job.get("backward")
-            key = forward["profile_key"]
-            backward_key = None if backward is None else backward["profile_key"]
+            key = forward[TASK_FORM_KEY]
+            backward_key = None if backward is None else backward[TASK_FORM_KEY]
             if key not in pending and backward_key not in pending:
                 continue
             # New task inputs must not split cached activation-sized allocations
@@ -173,16 +174,16 @@ def _finalize_tasks(
     )
     binaries = program.operator_binaries if preparations is None else preparations.blobs
     identities = {
-        item.profile_key: {
+        item.measurement_key: {
             "task": item.compatibility_digest,
-            "triton_choices": choices[item.profile_key],
-            "inductor_kernels": kernels[item.profile_key],
-            "output_devices": output_devices[item.profile_key],
+            "triton_choices": choices[item.measurement_key],
+            "inductor_kernels": kernels[item.measurement_key],
+            "output_devices": output_devices[item.measurement_key],
             **(
                 {
                     "operator_preparation": {
                         "providers": prepared["providers"],
-                        "task": prepared["tasks"][item.profile_key],
+                        "task": prepared["tasks"][item.measurement_key],
                     }
                 }
                 if prepared
@@ -190,16 +191,16 @@ def _finalize_tasks(
             ),
         }
         for item in program.task_definitions
-        if item.profile_key in choices
+        if item.measurement_key in choices
     }
     return replace(
         program,
         task_definitions=tuple(
             replace(
                 item,
-                compatibility_digest=digest(identities[item.profile_key]),
+                compatibility_digest=digest(identities[item.measurement_key]),
             )
-            if item.profile_key in choices
+            if item.measurement_key in choices
             else item
             for item in program.task_definitions
         ),

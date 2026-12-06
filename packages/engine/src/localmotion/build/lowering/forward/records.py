@@ -29,8 +29,8 @@ class ForwardObjects:
 class ForwardTaskGeometry:
     contracts: tuple[TaskStorageContract, ...]
     layouts: tuple[TaskStorageGeometry, ...]
-    profile_ids: tuple[str, ...]
-    control_profile_id: str
+    measurement_ids: tuple[str, ...]
+    control_measurement_id: str
 
 
 @dataclass(frozen=True, slots=True)

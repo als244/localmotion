@@ -4,7 +4,7 @@ Ranks exchange weight shards, gradients and optimizer updates through the
 collectives their Program lowers from its parallelism and shard layout. Two
 Programs can take part in one group when they agree on that exchange: the
 parallelism, which tensors exist, how they are placed and sharded, and their
-geometry. Executables, profiles, budgets, the build's target and the number
+geometry. Executables, measurements, budgets, the build's target and the number
 of examples a rank accumulates are each rank's own, so a group may hold
 Programs built for different hardware. Their Plans must also issue the same
 collectives in the same order, which execution compares separately, since a

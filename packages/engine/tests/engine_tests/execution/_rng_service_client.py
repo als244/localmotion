@@ -20,8 +20,8 @@ from localmotion_client.buffers import BufferBudget
 from localmotion_client.checkpoints import CheckpointHandle
 from localmotion_client.preparation import (
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.payload_io import read_payload
 from localmotion_client.protocol.training import ResolvedTraining
@@ -321,7 +321,7 @@ def qualify(client, config, initial, memory):
                     parallelism=[config.parallelism], microbatch_sizes=[4]
                 ),
                 planning=PlanningOptions(microbatch_counts=[1]),
-                profiling=ProfilingConfig(
+                measurement=MeasurementConfig(
                     conditioning_seconds=0.001, measurement_seconds=0.002
                 ),
                 checkpoint=checkpoint,

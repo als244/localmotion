@@ -9,9 +9,9 @@ from .batch import Memory
 from .preparation import (
     PHASE_ARGUMENTS,
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
     PresetDefaults,
-    ProfilingConfig,
     phase_options,
 )
 
@@ -100,7 +100,7 @@ class WorkerSettings(Record):
         Workers sharing one input partition must declare equal shares.
     build_candidates : BuildCandidates, optional
         Microbatch shapes and policies for this rank.
-    profiling : ProfilingConfig, optional
+    measurement : MeasurementConfig, optional
         Task timing settings.
     planning : PlanningOptions, optional
         CPU planning settings.
@@ -122,7 +122,7 @@ class WorkerSettings(Record):
     memory: Memory | None = None
     input_share: float | None = None
     build_candidates: BuildCandidates | None = field(default=None, kw_only=True)
-    profiling: ProfilingConfig | None = field(default=None, kw_only=True)
+    measurement: MeasurementConfig | None = field(default=None, kw_only=True)
     planning: PlanningOptions | None = field(default=None, kw_only=True)
     preparation_preset: str | None = field(default=None, kw_only=True)
     external_headroom_bytes: int | None = field(default=None, kw_only=True)

@@ -14,7 +14,7 @@ compiles and runs every microbatch once, recording external Triton and SonicMoE
 GEMM configurations in `kernel-selection.json`. Both reference execution and
 planned build then pin those configurations: they bypass autotuning and ignore
 mutable winner caches. Nested build captures record the pinned choices for
-each task; profiling and execution replay the choices packaged in the Program.
+each task; measurement and execution replay the choices packaged in the Program.
 What the gate asserts is that planning a step does not change what that step
 computes.
 
@@ -28,7 +28,7 @@ reduction; it does not force identical Inductor fusion or vendor BLAS heuristics
 Ordinary training and performance qualification retain their normal tuning.
 
 The default matrix uses pinned-host spill. SSD/remote settings flow through the
-same saved phases to communication calibration and Executor; build/task profiling
+same saved phases to communication calibration and Executor; build/task measurement
 remain independent of the backend. See [SSD qualification](ssd.md).
 
 Pure PyTorch is the default and formal numerical authority. The optional
@@ -69,8 +69,8 @@ The planned arm uses four separate processes, shared with the performance gate:
 
 1. `prepare.py`: construct the case, call `build_step`, save `program.lm` and
    exact CPU initialization/input values in `inputs.pt`.
-2. `qualification.pipeline.profile`: load the Program, measure task timing/memory
-   with the ordinary allocator, save `profiles.lm`, `profiled.lm` and
+2. `qualification.pipeline.measure`: load the Program, measure task timing/memory
+   with the ordinary allocator, save `measurements.lm`, `measured.lm` and
    `communication.lm`.
 3. `qualification.pipeline.plan`: load the saved evidence and plan on CPU, with
    devices hidden and no PyTorch import. Save `plan.lm` and `summary.json`.
@@ -90,7 +90,7 @@ python -m qualification.pipeline.plan /path/to/case.phases
 
 `run.py` only orchestrates the reference and these phases. Shared process,
 initialization and observation code lives in `qualification/pipeline/`; there is
-no second model construction or profiling path inside execution.
+no second model construction or measurement path inside execution.
 
 The command verifies five optimizer updates, two heterogeneous accumulated
 microbatches per update, a step-three checkpoint whose replay agrees with the

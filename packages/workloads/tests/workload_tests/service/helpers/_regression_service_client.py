@@ -26,8 +26,8 @@ from localmotion_client import (
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.preparation import (
     BuildCandidates,
+    MeasurementConfig,
     PlanningOptions,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.payload_io import read_payload
 
@@ -227,7 +227,7 @@ def qualify(client, initial, dtype, memory, master_dtype=None, *, plan_first=Fal
         },
         build_candidates=BuildCandidates(microbatch_sizes=[4]),
         planning=PlanningOptions(microbatch_counts=[1, 2]),
-        profiling=ProfilingConfig(
+        measurement=MeasurementConfig(
             conditioning_seconds=0.001, measurement_seconds=0.002
         ),
     ).result(30)

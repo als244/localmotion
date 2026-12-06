@@ -7,7 +7,7 @@ import sys
 import time
 from pathlib import Path
 
-from qualification.pipeline.process import profile_and_plan, run_phase
+from qualification.pipeline.process import measure_and_plan, run_phase
 from qualification.pipeline.retention import remove_execution_files
 
 from .compare import compare_planned_run
@@ -23,7 +23,7 @@ def planned_worker(request: PlannedRequest) -> None:
     directory = request.result_path.with_suffix(".phases").resolve()
     save_request(request, directory)
     run_phase(directory, "build", "qualification.numerical.prepare", directory)
-    profile_and_plan(directory)
+    measure_and_plan(directory)
     run_phase(directory, "execute", "qualification.numerical.planned", directory)
     if not request.retain_execution_files:
         remove_execution_files(directory)

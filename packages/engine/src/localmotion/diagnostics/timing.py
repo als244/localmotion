@@ -26,7 +26,7 @@ class ArmedTaskTiming:
     """Reusable event and host-clock state for one execution task."""
 
     entrypoint: TaskEntrypoint
-    expected_profile_seconds: float
+    expected_measurement_seconds: float
     execution_ordinal: int
     semantic_name: str
     readiness_event: Marker

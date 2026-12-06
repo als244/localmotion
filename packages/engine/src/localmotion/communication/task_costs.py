@@ -18,15 +18,15 @@ def task_collectives(program: "Program") -> dict[str, tuple[CollectiveRequest, .
     """Bindings refer to task forms, independent of selected traversal/task IDs.
 
     Each form describes the same operation/geometry across a family of groups.
-    Its memory requirements remain in TaskDefinition/Profiles; only its runtime
+    Its memory requirements remain in TaskDefinition/Measurements; only its runtime
     comes from CommunicationInfo at planning. Opaque communication inside a
     model/provider task remains part of that task's ordinary measurement.
     """
     result = {}
-    definitions = {item.profile_key for item in program.task_definitions}
+    definitions = {item.measurement_key for item in program.task_definitions}
     tasks_by_form: dict[str, list[TaskSpec]] = {}
     for task in program.tasks:
-        tasks_by_form.setdefault(task.profile_id, []).append(task)
+        tasks_by_form.setdefault(task.measurement_id, []).append(task)
     objects = {item.object_id: item for item in program.objects}
     for key, description in program.bindings.get("collective_tasks", {}).items():
         if key not in definitions:

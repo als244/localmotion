@@ -17,20 +17,20 @@ sys.meta_path.insert(0, CPUOnly())
 
 from engine_tests.offline._communication import estimated_communication  # noqa: E402
 from localmotion import (  # noqa: E402
+    MeasuredProgram,
     MemoryBudgets,
     Plan,
-    ProfiledProgram,
     plan_program,
     write_report,
 )
 
-profiled = ProfiledProgram.load(sys.argv[1])
-world = profiled.program.parallelism.world_size
+measured = MeasuredProgram.load(sys.argv[1])
+world = measured.program.parallelism.world_size
 plan = plan_program(
-    profiled,
-    memory_budgets=MemoryBudgets(profiled.fixed_device_bytes + (8 << 20), 8 << 20),
+    measured,
+    memory_budgets=MemoryBudgets(measured.fixed_device_bytes + (8 << 20), 8 << 20),
     communication_info=estimated_communication(
-        profiled.program,
+        measured.program,
         topology={"node": tuple(range(world))},
     ),
 )

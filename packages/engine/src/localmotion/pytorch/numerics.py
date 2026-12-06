@@ -132,7 +132,7 @@ def validate_numerical_settings(
 ) -> None:
     """Refuse changed arithmetic before launching tasks; never change settings.
 
-    Build/profiling resource groups can coordinate the refusal before any rank
+    Build/measurement resource groups can coordinate the refusal before any rank
     enters provider collectives. Execution coordinates its entire prepare step.
     """
     if check is None:

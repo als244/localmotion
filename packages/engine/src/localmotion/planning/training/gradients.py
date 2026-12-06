@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from localmotion.ir import MutationSpec, ResourceKind, ResourceSpec, TaskSpec
+from localmotion.schema import TASK_FORM_KEY
 
 from .tasks import TrainingSequence
 
@@ -42,7 +43,7 @@ def optimizer_reductions(
             task = TaskSpec(
                 prefix + ".pad",
                 compute,
-                padding["profile_key"],
+                padding[TASK_FORM_KEY],
                 dependencies=dependencies,
                 inputs=(source,),
                 outputs=(padding["output"],),
@@ -65,7 +66,7 @@ def optimizer_reductions(
             task = TaskSpec(
                 f"{prefix}.{index}.{phase['operation']}",
                 communication,
-                phase["profile_key"],
+                phase[TASK_FORM_KEY],
                 dependencies=dependencies,
                 inputs=(source,),
                 outputs=(item["stored"],) if scatter else (),

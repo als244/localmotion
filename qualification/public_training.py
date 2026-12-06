@@ -207,7 +207,7 @@ def train(service, batch, data, output, steps, requested, lr, *, prepared=None):
         measured = service.prepare_training(
             config=preview.config, progress=True
         ).result(14400)
-        measured.export().result().download(output / "profile.lm").result(600)
+        measured.export().result().download(output / "measurements.lm").result(600)
         write_json(
             output / "measurement-reuse.json",
             {

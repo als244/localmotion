@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from engine_tests.offline._costed_fixture import split_costed_program
-from localmotion import apply_profiles
+from localmotion import apply_measurements
 from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
@@ -13,13 +13,13 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import AdmissionFacts, TaskAdmissionSpec
 from localmotion.planning.memory_search.program import LocalMotionPlanningProblem
 from localmotion.simulator import SimulationConfig
-from tests.tools.planning._profiled import measured
+from tests.tools.planning._measured import measured
 
 
 def problem() -> LocalMotionPlanningProblem:
@@ -27,12 +27,12 @@ def problem() -> LocalMotionPlanningProblem:
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 64, retain_spill_copy=True),),
         objects=(ObjectSpec("state_object", "state", 0, 64),),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "task",
                 ResourceSpec("cuda_0", ResourceKind.COMPUTE),
-                "profile",
+                "measure",
                 inputs=("state_object",),
             ),
         ),
@@ -69,10 +69,10 @@ def problem() -> LocalMotionPlanningProblem:
 
 def _fixture():
     source = problem()
-    program, profiles = split_costed_program(
+    program, measurements = split_costed_program(
         source.program,
         initial_residency=source.initial_residency,
         final_residency=source.final_residency,
         fixed_device_bytes=source.fixed_execution_bytes,
     )
-    return measured(apply_profiles(program, profiles))
+    return measured(apply_measurements(program, measurements))

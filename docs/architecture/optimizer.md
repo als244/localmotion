@@ -4,7 +4,7 @@
 geometry and initialization recipes; Executor later owns and initializes the
 storage. Planning decides update order without constructing an optimizer or
 allocating model state. See the [phase API](../python/phases.md) for the complete
-build, profile, plan and execution sequence.
+build, measure, plan and execution sequence.
 
 ```python
 optimizer = torch.optim.AdamW(
@@ -150,7 +150,7 @@ The central `parallelism` specification determines parameter replicas, gradient
 contributors and storage ownership. Gradient reduction, local update and weight
 publication have separate IR cost records. A terminal update can write its
 persistent weight shard directly when every future reader fetches from that
-shard. The local update can be built and profiled on one rank. Collective
+shard. The local update can be built and measured on one rank. Collective
 timing and memory evidence come from `CommunicationInfo`.
 
 A sharded parameter's fetch and a sharded gradient's eviction each complete as

@@ -522,7 +522,7 @@ cases preserve coupled choices. A coupled-case preset requires complete case
 overrides when changing its candidate axes.
 
 The internal CPU resolver emits a portable `ResolvedPreparation` containing
-complete build cases, profiling/planning settings, source identity and each
+complete build cases, measurement/planning settings, source identity and each
 choice's origin. Omitted planning workers inherit the preset and then the engine
 default of zero; explicit zero selects all available logical CPUs. Existing core
 `SearchOptions` remain the search description. Expansion rejects schedules whose
@@ -543,10 +543,10 @@ metadata across counts.
 
 The internal `localmotion.training.preparation.artifacts.bundle.TrainingBundle` saves a complete admitted
 operation family through the existing phase-archive codec. It retains the resolved
-setup, referenced source captures/profiles, per-worker Plans, input/output layouts,
+setup, referenced source captures/measurements, per-worker Plans, input/output layouts,
 coverage witnesses and shared-state admission. It contains no live weights or
 optimizer progress. `TrainingBundle.from_prepared(family, sources).save(path)`
-accepts the result of `plan_family` and its original measured source profiles.
+accepts the result of `plan_family` and its original measured source measurements.
 
 `TrainingBundle.load(path)` decodes an inspectable CPU artifact. Before creating
 workers, call `bundle.recheck(registry)` to validate installed sources and exact
@@ -556,14 +556,14 @@ allocation coverage binds the complete capture and every compiled form, includin
 additive gradients, to static compiler geometry and exact opaque-call contracts.
 Measured traces still supply byte sizes and physical placement. Missing requested
 operations or required optimizer/accumulation paths are errors. Loading does not
-capture, profile, search, select replacement candidates or initialize training state.
+capture, measurement, search, select replacement candidates or initialize training state.
 
 `prepare_job(directory, packages=..., config=...)` in
 `localmotion.training.preparation.phases.job` runs
-resolved preparation through the existing fresh-process build, profile,
+resolved preparation through the existing fresh-process build, measure,
 communication and CPU planning phases. The caller supplies an assigned worker set
 and an owned job directory. The job saves its exact configuration, rejects
-concurrent callers, reuses compatible completed captures/profiles, and retains
+concurrent callers, reuses compatible completed captures/measurements, and retains
 recoverable candidate failures only while all requested capabilities remain covered.
 A completed job reloads and strictly checks its bundle without starting phases.
 It never initializes weights or starts a training loop.

@@ -15,7 +15,7 @@ not require them.
    * - :doc:`ir`
      - Framework-neutral program, schedule, execution-plan, and indexed IR records.
    * - :doc:`steps-and-tasks`
-     - Microbatch orderings, task storage contracts, allocation envelopes, and profiles.
+     - Microbatch orderings, task storage contracts, allocation envelopes, and measurements.
    * - :doc:`store`
      - Content-addressed build and planning artifact stores and store modes.
    * - :doc:`memory-search`

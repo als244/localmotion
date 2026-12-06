@@ -70,7 +70,7 @@ def test_performance_workers_share_the_bounded_peer_capacity(
         if phase == "execute":
             arguments.output.write_text('{"passed": true}')
 
-    def profile_and_plan(directory):
+    def measure_and_plan(directory):
         settings = json.loads((directory / "settings.json").read_text())
         assert settings["spill_bytes"] == expected_gib << 30
         assert resolve(settings) == RemotePool(
@@ -78,9 +78,9 @@ def test_performance_workers_share_the_bounded_peer_capacity(
             host="unavailable",
             port=19426,
         )
-        phases.extend(["profile", "plan"])
+        phases.extend(["measure", "plan"])
 
     monkeypatch.setattr(run, "run_phase", launch)
-    monkeypatch.setattr(run, "profile_and_plan", profile_and_plan)
+    monkeypatch.setattr(run, "measure_and_plan", measure_and_plan)
     assert run._run(arguments) == {"passed": True}
-    assert phases == ["build", "profile", "plan", "execute"]
+    assert phases == ["build", "measure", "plan", "execute"]

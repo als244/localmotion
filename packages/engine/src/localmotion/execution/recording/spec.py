@@ -14,7 +14,7 @@ class TracedTask:
     """One selected task, under the three names a trace reports it by."""
 
     entrypoint: TaskEntrypoint
-    expected_profile_seconds: float
+    expected_measurement_seconds: float
     execution_ordinal: int
     semantic_name: str
 

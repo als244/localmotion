@@ -103,7 +103,7 @@ def _case_from_manifest(path: Path) -> CorpusProgramCase:
     if value.get("schema") != CASE_SCHEMA:
         raise ValueError(f"program manifest {path} has an unsupported schema")
     identity = ProgramCaseIdentity.from_value(value.get("identity"))
-    artifact = value.get("profiled_program")
+    artifact = value.get("measured_program")
     if not isinstance(artifact, dict):
         raise ValueError(f"program manifest {path} has no program artifact")
     program_digest = artifact.get("program_digest")

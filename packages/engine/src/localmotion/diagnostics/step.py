@@ -41,11 +41,11 @@ class TaskRecord:
     microbatch: int | None
     #: Simulated, from invocation entry: when the task's inputs
     #: were ready, when it started, when it ended, and how long it ran, which
-    #: is the isolated profile the plan was built from.
+    #: is the isolated measurement the plan was built from.
     simulated_ready_at_seconds: float
     simulated_started_at_seconds: float
     simulated_finished_at_seconds: float
-    expected_profile_seconds: float
+    expected_measurement_seconds: float
     #: Device timeline: when the compute stream reached the task's readiness
     #: marker, when its kernels started after the waits, when they finished,
     #: and how long they ran.
@@ -86,7 +86,7 @@ class TaskRecord:
                 "simulated_ready_at_seconds": self.simulated_ready_at_seconds,
                 "simulated_started_at_seconds": self.simulated_started_at_seconds,
                 "simulated_finished_at_seconds": self.simulated_finished_at_seconds,
-                "expected_profile_seconds": self.expected_profile_seconds,
+                "expected_measurement_seconds": self.expected_measurement_seconds,
             },
             "compute": {
                 "compute_reached_at_seconds": self.compute_reached_at_seconds,
@@ -478,14 +478,14 @@ class PhaseTimingComparison:
     """Expected and observed task-event time for one semantic phase."""
 
     phase: str
-    profiled_task_seconds: float
+    measured_task_seconds: float
     real_task_event_seconds: float
     delta_seconds: float
 
     def as_dict(self) -> dict[str, object]:
         return {
             "phase": self.phase,
-            "profiled_task_seconds": self.profiled_task_seconds,
+            "measured_task_seconds": self.measured_task_seconds,
             "real_task_event_seconds": self.real_task_event_seconds,
             "delta_seconds": self.delta_seconds,
         }
@@ -504,13 +504,13 @@ class StepTimingSummary:
 
     Attributes
     ----------
-    profiled_task_seconds : float
-        The tasks' profiled durations, summed.
+    measured_task_seconds : float
+        Sum of the task durations recorded in isolation during Measure.
     real_task_event_seconds : float
         The tasks' measured kernel time, from each one's start to its end,
         summed.
     task_event_delta_seconds : float
-        ``real_task_event_seconds`` less ``profiled_task_seconds``.
+        ``real_task_event_seconds`` less ``measured_task_seconds``.
     simulated_inter_task_idle_seconds : float
         Idle in the simulated span.
     real_inter_task_idle_seconds : float
@@ -572,14 +572,14 @@ class StepTimingSummary:
         without optimizer tasks.
     phase_comparisons : tuple of PhaseTimingComparison
         One per task phase, in name order, with its ``phase``,
-        ``profiled_task_seconds``, ``real_task_event_seconds`` and
-        ``delta_seconds``, the measured less the profiled.
+        ``measured_task_seconds``, ``real_task_event_seconds`` and
+        ``delta_seconds``, runtime task time minus time measured in isolation.
     trace_complete : bool
         False when the runtime or allocation event trace overflowed, the
         collective trace is incomplete, or a transfer has no lane timing.
     """
 
-    profiled_task_seconds: float
+    measured_task_seconds: float
     real_task_event_seconds: float
     task_event_delta_seconds: float
     #: Compute-stream idle inside the span, and the two things that cause it.
@@ -639,8 +639,8 @@ class StepTimingSummary:
 
     @property
     def simulated_task_contention_seconds(self) -> float:
-        """``simulated_task_seconds`` less ``profiled_task_seconds``."""
-        return self.simulated_task_seconds - self.profiled_task_seconds
+        """``simulated_task_seconds`` less ``measured_task_seconds``."""
+        return self.simulated_task_seconds - self.measured_task_seconds
 
     @property
     def task_prediction_delta_seconds(self) -> float:
@@ -657,7 +657,7 @@ class StepTimingSummary:
             mapping from each phase to its comparison's fields.
         """
         return {
-            "profiled_task_seconds": self.profiled_task_seconds,
+            "measured_task_seconds": self.measured_task_seconds,
             "simulated_task_seconds": self.simulated_task_seconds,
             "simulated_task_contention_seconds": self.simulated_task_contention_seconds,
             "task_prediction_delta_seconds": self.task_prediction_delta_seconds,
@@ -720,7 +720,7 @@ class StepDiagnostics:
         Every task the call ran, control tasks included, by execution task id
         (``"execution_000000"`` and on, in execution order). A record holds
         the plan's task id, phase and microbatch; the task's simulated
-        readiness, start and end, and its profile; when the compute stream
+        readiness, start and end, and its measurement; when the compute stream
         reached it, how long it waited for inputs and reused ranges, and when
         its kernels started and ended; and the frontend's host-clock
         instants around it.

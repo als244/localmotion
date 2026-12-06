@@ -19,7 +19,7 @@ from .common import TaskMemoryEnvelope
 if TYPE_CHECKING:
     from .bridge import RuntimeBridge
 
-# Leave room for records outside a task's profiled allocation contract.
+# Leave room for records outside a task's measured allocation contract.
 _TRACE_RECORD_FLOOR = 1_000_000
 
 
@@ -59,7 +59,7 @@ def trace_capacities(
     destination, is dispatched and completes, and may be recorded once more
     for itself when its transfer does more than copy. The rest is bounded from the
     plan: a task waits at most once for each distinct object it reads or
-    updates; each allocation in its profiled contract may wait for a range,
+    updates; each allocation in its measured contract may wait for a range,
     which is two records, and retires once; a release or an eviction retires
     the lease it frees. In the allocator's ledger a lease changes state at
     most four times. A trace that fills anyway says so, in its overflow flags,

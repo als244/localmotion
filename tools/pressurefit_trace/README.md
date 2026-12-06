@@ -1,6 +1,6 @@
 # PressureFit capture and analysis
 
-Record planner decisions from saved profiles, inspect every cut, and retain the
+Record planner decisions from saved measurements, inspect every cut, and retain the
 winning schedules. These tools run on CPU; model build and GPU measurement happen beforehand. Generated data
 belongs in an ignored run directory such as `runs/`.
 
@@ -42,11 +42,11 @@ and normal frontend semantic-label export. The optional `semantic_labels.json`
 sidecar must have the same program digest; the renderer works with the generic
 object/task labels when that sidecar is absent.
 
-Pass `ProfiledProgram` archives and `CommunicationInfo` saved through the
+Pass `MeasuredProgram` archives and `CommunicationInfo` saved through the
 [phase APIs](../../docs/python/phases.md). Collection runs entirely on CPU:
 
 ```sh
-python -m tools.pressurefit_trace dump runs/example/profiled-*.lm \
+python -m tools.pressurefit_trace dump runs/example/measured-*.lm \
     --communication runs/example/communication.lm \
     --physical-gib 24 --spill-gib 128 --output runs/example/dump
 
@@ -73,7 +73,7 @@ This conservative common allowance makes the diagnostic comparisons consistent.
 planner capacity; `--physical-gib` subtracts the recorded common overhead. These
 options are mutually exclusive. A dump bounds the diagnostic searches at its
 exported cap; export again with a larger `dump --physical-gib` to raise it, using
-the same saved profiles without any GPU work. The artifacts are diagnostic
+the same saved measurements without any GPU work. The artifacts are diagnostic
 planner inputs and annotated JSON, not portable Executor plans. Use the public
 `plan_program` API to produce an executable.
 
@@ -85,7 +85,7 @@ python -m tools.pressurefit_trace plan runs/example/dump \
 python -m tools.pressurefit_trace plan runs/example/dump \
     --physical-gib 16 --spill-gib 128 --output runs/example/budget_16/plans
 
-# Reuse the compute profiles, but search against hypothetical transfer rates.
+# Reuse the compute measurements, but search against hypothetical transfer rates.
 # Each direction retains 450 decimal GB/s when both lanes copy simultaneously.
 python -m tools.pressurefit_trace plan runs/example/dump \
     --physical-gib 16 --spill-gib 128 --transfer-bandwidths 450,450 \
@@ -95,7 +95,7 @@ python -m tools.pressurefit_trace trace runs/example/budget_16_450gbps/plans \
 ```
 
 `--transfer-bandwidths` changes planning and simulation; it does not run a GPU
-copy at that speed or alter the captured compute profiles. The two-number form
+copy at that speed or alter the captured compute measurements. The two-number form
 sets fetch and eviction rates, including concurrent operation. Four numbers
 set fetch solo/concurrent and eviction solo/concurrent separately; for example,
 `450,225,450,225` models an aggregate 450 GB/s link shared equally while both
@@ -105,7 +105,7 @@ the cut trajectory corresponds to the hypothetical plan rather than the capture'
 original transfer rates. This records planner decisions, not measured execution.
 
 Unsupported orderings remain explicit rejections in `dump.json` and each
-budget's `plans.json`. Dump never runs profiling or changes the source archives. This physical-placement diagnostic requires recorded allocation
+budget's `plans.json`. Dump never runs measurement or changes the source archives. This physical-placement diagnostic requires recorded allocation
 evidence. For simulations using estimated memory, use the public
 `plan_program`/`write_report` path; estimates cannot become execution evidence.
 
@@ -118,7 +118,7 @@ Collection arguments:
 
 | Command | Argument | Meaning/default |
 | --- | --- | --- |
-| `dump` | `inputs`, `--output` | One or more ProfiledProgram archives and a fresh output directory. |
+| `dump` | `inputs`, `--output` | One or more MeasuredProgram archives and a fresh output directory. |
 | `dump` | `--communication` | Required saved CommunicationInfo archive. |
 | `dump` | `--physical-gib`, `--spill-gib` | Required total device and spill budgets. |
 | `dump` | `--orderings` | `factors` (default) or `depth-first`; counts come from saved training templates. |
@@ -126,7 +126,7 @@ Collection arguments:
 | `plan` | `--physical-gib` | Physical execution cap; subtract the capture's runtime/headroom carve-out. |
 | `plan` | `--execution-gib` | Usable planner execution capacity; mutually exclusive with `--physical-gib`. Without either, retain captured budgets. |
 | `plan` | `--spill-gib` | Override the captured spill capacity. |
-| `plan` | `--transfer-bandwidths` | Optional decimal GB/s override: `FETCH,EVICT` or `FETCH_SOLO,FETCH_CONCURRENT,EVICT_SOLO,EVICT_CONCURRENT`. Compute profiles and transfer latencies stay as captured. |
+| `plan` | `--transfer-bandwidths` | Optional decimal GB/s override: `FETCH,EVICT` or `FETCH_SOLO,FETCH_CONCURRENT,EVICT_SOLO,EVICT_CONCURRENT`. Compute measurements and transfer latencies stay as captured. |
 | `plan` | `--workers` | CPU planning workers; `0` (default) delegates worker selection to the planner. |
 | `trace` | `input`, `--output` | Planning directory and required fresh trace collection directory. |
 | `trace` | `--programs winner\|all` | Record the winning program (default) or every feasible program. |
@@ -155,7 +155,7 @@ reduction, independently of whether it displays all reductions or only the answe
   scores, their first distinguishing field, and top-three boundary measurements.
 - `aliases.json`: every alias, all shared members, semantic labels, reference
   positions, sizes, and hide reasons. `tasks.json`: selected task order and
-  recorded profiled/plan durations, task workspace, and semantic labels.
+  recorded measured/plan durations, task workspace, and semantic labels.
 - `reduction_NNN_metrics.npy`: columns `cut_count`, `peak_pressure_bytes`,
   `max_excess_bytes`, with excess clipped at zero.
 - `pressure_roles.npz`: role names and role-by-boundary byte arrays for each
@@ -172,14 +172,14 @@ Use the service's runtime reporting for training, or
 measurements. Both use the installed execution and capture APIs.
 
 For CPU planning with other memory budgets or communication rates, load a
-`ProfiledProgram`, supply `MemoryBudgets` and `CommunicationInfo`, then call
+`MeasuredProgram`, supply `MemoryBudgets` and `CommunicationInfo`, then call
 `plan_program` or `sweep_programs`. Use `write_report` for simulated timelines.
-The saved-profile `dump` / `plan` / `trace` workflow above also supports host-copy
+The saved-measurement `dump` / `plan` / `trace` workflow above also supports host-copy
 bandwidth overrides for detailed PressureFit analysis.
 
 ## Source layout
 
-- `collect/`: saved-profile inputs, CPU planning, decision capture and export.
+- `collect/`: saved-measurement inputs, CPU planning, decision capture and export.
 - `data.py`, `pressure.py`, `explain.py`: replay, memory accounting and cut decisions.
 - `video/`: every video renderer, command, storyboard, encoder and gallery.
 

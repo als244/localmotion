@@ -173,7 +173,7 @@ class ExecutionTiming:
         tasks = {
             item.entrypoint.task_id: _ArmedTaskTiming(
                 item.entrypoint,
-                item.expected_profile_seconds,
+                item.expected_measurement_seconds,
                 item.execution_ordinal,
                 item.semantic_name,
                 *self._trace_task_events[item.entrypoint.task_id],

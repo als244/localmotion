@@ -8,7 +8,7 @@ the runtime, the diagnostics -- reads them and no framework.
 
 `storage` is what a task promised about its storages: its roots, the views on its
 outputs, and the mutations it declares. `allocations` is what it promised about
-its allocations, and what the profiled run observed. `profiles` is one
+its allocations, and what the measured run observed. `measurements` is one
 measurement and the key it is filed under. `inputs` is the vocabulary for a task
 argument.
 """

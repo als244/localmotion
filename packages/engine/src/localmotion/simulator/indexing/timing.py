@@ -6,7 +6,7 @@ import bisect
 import ctypes
 import math
 
-from localmotion.ir import TaskOverlapCost, TaskProfile, TransferPhase
+from localmotion.ir import TaskCost, TaskOverlapCost, TransferPhase
 
 from ..capi import NO_INDEX, CTaskResourcePhase
 from .arrays import _Arena
@@ -37,15 +37,15 @@ def interpolate_cost(
 
 
 def timing_tables(
-    profiles: tuple[TaskProfile, ...],
+    measurements: tuple[TaskCost, ...],
     transfers: tuple[TransferPhase, ...],
     resources: dict[str, int],
     arena: _Arena,
 ) -> dict[str, object]:
     offsets = [0]
     phases = []
-    for profile in profiles:
-        for phase in profile.resource_phases:
+    for measurement in measurements:
+        for phase in measurement.resource_phases:
             resource = (
                 NO_INDEX
                 if phase.resource is None
@@ -53,7 +53,7 @@ def timing_tables(
             )
             phases.append(CTaskResourcePhase(phase.duration_ns, resource))
         offsets.append(len(phases))
-    classes = {item.timing_class for p in profiles for item in p.overlap_costs}
+    classes = {item.timing_class for p in measurements for item in p.overlap_costs}
     categories: dict[tuple[str, int], int] = {}
     phase_categories = []
     for transfer in transfers:
@@ -62,25 +62,25 @@ def timing_tables(
         else:
             key = (transfer.timing_class, transfer.bytes)
             phase_categories.append(categories.setdefault(key, len(categories)))
-    # Structural profiles repeat thousands of times. Keep one short C
-    # rate row per distinct profile; candidate validation need not scan a dense
+    # Structural measurements repeat thousands of times. Keep one short C
+    # rate row per distinct measurement; candidate validation need not scan a dense
     # task-by-transfer matrix for every schedule the planner evaluates.
-    profile_indices: dict[str, int] = {}
-    task_profiles = []
+    measurement_indices: dict[str, int] = {}
+    task_measurements = []
     task_rates: list[float] = []
     transfer_rates: list[float] = []
-    for profile in profiles:
-        index = profile_indices.get(profile.profile_id)
+    for measurement in measurements:
+        index = measurement_indices.get(measurement.measurement_id)
         if index is None:
-            index = len(profile_indices)
-            profile_indices[profile.profile_id] = index
+            index = len(measurement_indices)
+            measurement_indices[measurement.measurement_id] = index
             row = tuple(
-                interpolate_cost(profile.overlap_costs, timing_class, size)
+                interpolate_cost(measurement.overlap_costs, timing_class, size)
                 for timing_class, size in categories
             )
             task_rates.extend(item[0] for item in row)
             transfer_rates.extend(item[1] for item in row)
-        task_profiles.append(index)
+        task_measurements.append(index)
 
     def doubles(values: list[float]) -> object:
         return arena.keep((ctypes.c_double * len(values))(*values)) if values else None
@@ -92,8 +92,8 @@ def timing_tables(
         if phases
         else None,
         "overlap_category_count": len(categories),
-        "overlap_profile_count": len(profile_indices) if categories else 0,
-        "task_overlap_profiles": arena.u32(tuple(task_profiles))
+        "overlap_measurement_count": len(measurement_indices) if categories else 0,
+        "task_overlap_measurements": arena.u32(tuple(task_measurements))
         if categories
         else None,
         "transfer_overlap_categories": arena.u32(tuple(phase_categories))

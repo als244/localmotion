@@ -27,10 +27,10 @@ class WorkerProviders:
                 for task in plan._costed_program.selected_tasks(plan.selections)
             }
             keys = {
-                task.profile_id
+                task.measurement_id
                 for task in plan.program.tasks
                 if task.task_id in selected
-                and task.profile_id in plan.program.executables
+                and task.measurement_id in plan.program.executables
             }
             self.preparations.add(plan.program, tuple(sorted(keys)))
 

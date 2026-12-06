@@ -123,7 +123,7 @@ class PlanningSweep:
     measurements : mapping
         What the sweep planned from: ``"configuration"``, the preparation's
         resolved settings, and ``"captures"``, each capture template's
-        ``"profiled_program"`` digest and unscaled ``"communication"``
+        ``"measured_program"`` digest and unscaled ``"communication"``
         costs, by template ID.
     """
 
@@ -343,7 +343,7 @@ def sweep(
                 "configuration": inputs.config.to_dict(),
                 "captures": {
                     key: {
-                        "profiled_program": source.digest,
+                        "measured_program": source.digest,
                         "communication": inputs.communication[key].to_dict(),
                     }
                     for key, source in inputs.sources.items()

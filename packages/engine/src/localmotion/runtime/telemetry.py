@@ -1,4 +1,4 @@
-"""Bounded allocator traces used by isolated task profiling."""
+"""Bounded allocator traces used by isolated task measurement."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from localmotion.task.allocations.events import (
     TaskAllocationEvent,
     TaskAllocationOperation,
 )
-from localmotion.task.profiles import TaskOutputInputBinding
+from localmotion.task.measurements import TaskOutputInputBinding
 
 from ._event_records import PackedEventRecords
 from .abi import AllocationEvent as CAllocationEvent
@@ -61,7 +61,7 @@ class CapturedAllocationEvent:
 
 
 @dataclass(frozen=True, slots=True)
-class TaskWorkspaceProfile:
+class TaskWorkspaceMeasurement:
     """Exact anonymous live-set peak for one isolated task invocation."""
 
     task_id: int
@@ -374,7 +374,7 @@ def summarize_task_workspace(
     task_id: int,
     output_allocation_views: Mapping[int, tuple[tuple[int, int], ...]] | None = None,
     output_input_bindings: tuple[TaskOutputInputBinding, ...] = (),
-) -> TaskWorkspaceProfile:
+) -> TaskWorkspaceMeasurement:
     """Replay task-local anonymous lifetimes; sequential buffers do not add."""
 
     if task_id < 0:
@@ -405,7 +405,7 @@ def summarize_task_workspace(
     ignored = promoted | outputs | persistent
     for event in selected:
         live.apply(event, ignored)
-    return TaskWorkspaceProfile(
+    return TaskWorkspaceMeasurement(
         task_id=task_id,
         peak_requested_bytes=live.peak_requested,
         peak_charged_bytes=live.peak_charged,

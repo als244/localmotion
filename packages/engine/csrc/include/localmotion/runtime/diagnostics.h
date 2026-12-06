@@ -18,7 +18,7 @@ extern "C" {
  * Diagnostic records
  *
  * What the runtime hands back when asked: allocation and trace
- * events, transfer profiles, statistics, failures, snapshots.
+ * events, transfer measurements, statistics, failures, snapshots.
  * Caller-owned buffers, filled in place.
  */
 

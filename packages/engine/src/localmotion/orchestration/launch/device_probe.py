@@ -2,7 +2,7 @@
 
 import sys
 
-from localmotion.profiling.pool_identity import device_uuid, visible_device_count
+from localmotion.measurement.pool_identity import device_uuid, visible_device_count
 
 from .device_inventory import CODEC, MAX_DEVICES, DeviceInventory, DeviceObservation
 

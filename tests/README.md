@@ -34,8 +34,8 @@ tests/
 ```
 
 Inside `engine_tests/`, the mirror goes all the way down: a test for
-`packages/engine/src/localmotion/profiling/` lives in
-`packages/engine/tests/engine_tests/profiling/`. A test that exercises two packages
+`packages/engine/src/localmotion/measurement/` lives in
+`packages/engine/tests/engine_tests/measurement/`. A test that exercises two packages
 belongs to the one it is about, not the one it imports for a fixture.
 
 Independent PyTorch training and checkpoint checks live in
@@ -48,7 +48,7 @@ about the build as a whole, the SSD canary covers the SSD extension, and
 `test_canaries.py` runs the canaries through `ctest` from the suite, the
 `network` set only when `LOCALMOTION_NETWORK_PEER` names a peer.
 
-Tests requiring the execution allocator run in fresh workers. Build/profile stay
+Tests requiring the execution allocator run in fresh workers. Build/measure stay
 in ordinary PyTorch processes; each execution worker installs the allocator before
 creating device tensors. Shared helpers under `packages/engine/tests/engine_tests/execution/`
 exercise this boundary and keep process setup out of individual cases.

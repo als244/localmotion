@@ -31,7 +31,7 @@ helper kernels and native launchers.
 
 Provider-specific autotuning, cache layouts, version checks and source hashes
 belong in the provider package. LocalMotion treats the manifest as opaque: it
-captures it during build, includes it in profile compatibility, loads selected
+captures it during build, includes it in measurement compatibility, loads selected
 bindings before admission and activates them for task execution. It does not
 import an operation library merely because that library is installed. A provider
 may supply a helper that constructs descriptions without initializing a device;
@@ -82,33 +82,33 @@ the factory-module hash alone is not that contract.
 
 The contract covers implementations managed by the provider. Prebuilt framework
 libraries can have their own first-use initialization, such as native PyTorch
-or cuBLAS kernels. Their external memory remains part of profiling and physical
+or cuBLAS kernels. Their external memory remains part of measurement and physical
 admission; preparing one provider does not certify all task code free of library
 initialization or eliminate every source of first-invocation latency.
 
 ## Artifact, measurement and execution behavior
 
 The Program stores manifests under `bindings["operator_preparation"]`, keyed by
-unique executable/profile key. `operator_binaries` holds digest-addressed blobs,
-deduplicated in Program, ProfiledProgram and Plan archives. Neither local build
+unique executable/measurement key. `operator_binaries` holds digest-addressed blobs,
+deduplicated in Program, MeasuredProgram and Plan archives. Neither local build
 cache paths nor warm caches are required to recover archived binaries. A Program
 without prepared operators serializes no `operator_binaries` field.
 
 Each task's compatibility digest includes its provider descriptions, factory
 source and selected manifests. A changed implementation requires corresponding
-measurement; saved profiles cannot silently describe different binaries.
+measurement; saved measurements cannot silently describe different binaries.
 Program and Plan loading remains CPU-only and does not invoke factories. Device
 preparation occurs explicitly during measurement or executor startup.
 When an executor replays a Plan, the installed loader must accept the captured
 manifest and binaries. An edit elsewhere in its Python module can leave this
 contract compatible.
 
-Profiling loads all the Program's prepared tasks, because control-input
+Measurement loads all the Program's prepared tasks, because control-input
 reconstruction can use tasks outside a requested stage subset. Retained PyTorch
 allocations are included in fixed device bytes; non-PyTorch module/context
 memory is included through the existing external-device observation. Each
 executor first installs its allocator and opens the cold pool, reserving the
-profiles' measured mature external footprint, which includes provider modules.
+measurements' measured mature external footprint, which includes provider modules.
 It then loads only its selected task keys, including continuing-accumulation
 and named Plans, before admitting their fixed layouts and sealing the physical
 budget. Loading before allocator installation would initialize the framework's
@@ -136,7 +136,7 @@ python -m pytest -m slow packages/workloads/tests/workload_tests/providers/test_
 ```
 
 It covers both saved and recomputed BF16 LoRA training, nested chunks, fused
-gradient destinations, cold profiling/execution, strict physical admission,
+gradient destinations, cold measurement/execution, strict physical admission,
 and checkpoint resume in another process. It uses independent CPU references
 and forbids external compilation or autotuning during saved phases. The slow
 test is opt-in and does not replace the complete qualification gates or

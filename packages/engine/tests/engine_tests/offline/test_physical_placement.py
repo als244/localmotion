@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.planning.memory_search._examples import COMPUTE, DEVICE
-from localmotion import MemoryBudgets, apply_profiles, plan_program
+from localmotion import MemoryBudgets, apply_measurements, plan_program
 from localmotion.errors import PlanInfeasibleError
 from localmotion.ir import (
     AliasGroupSpec,
@@ -13,7 +13,7 @@ from localmotion.ir import (
     MemoryLocation,
     ObjectSpec,
     ResidencySpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.admission.program import program_admission
@@ -24,7 +24,7 @@ from localmotion.task.allocations.events import (
     TaskAllocationOperation,
 )
 from localmotion.task.layout import reconcile_compiled_task_layout
-from localmotion.task.profiles import TaskMeasurement
+from localmotion.task.measurements import TaskObservation
 from localmotion.task.storage import TaskStorageContract
 
 from ._costed_fixture import split_costed_program
@@ -39,22 +39,22 @@ def test_fixed_plan_reuses_space_that_fragments_dynamic_replay():
         devices=(DEVICE,),
         alias_groups=tuple(AliasGroupSpec(a, "cuda_0", 256) for a in "abc"),
         objects=tuple(ObjectSpec(a, a, 0, 256) for a in "abc"),
-        profiles=(
-            TaskProfile("first", 10, 0, "first"),
-            TaskProfile("last", 10, 512, "last"),
+        measurements=(
+            TaskCost("first", 10, 0, "first"),
+            TaskCost("last", 10, 512, "last"),
         ),
         tasks=(
             TaskSpec("first", COMPUTE, "first", inputs=("a", "b", "c")),
             TaskSpec("last", COMPUTE, "last", inputs=("b",), dependencies=("first",)),
         ),
     )
-    program, profiles = split_costed_program(
+    program, measurements = split_costed_program(
         captured,
         initial_residency=tuple(ResidencySpec(a, MemoryLocation.DEVICE) for a in "abc"),
         fixed_device_bytes=0,
     )
     storage = TaskStorageContract.build((), (), ())
-    for key, record in profiles.tasks.items():
+    for key, record in measurements.tasks.items():
         size = record.workspace_bytes
         trace = (
             ()
@@ -67,10 +67,10 @@ def test_fixed_plan_reuses_space_that_fragments_dynamic_replay():
                 )
             )
         )
-        measurement = TaskMeasurement(
+        measurement = TaskObservation(
             10, size, size, (), (10,), "fixture", allocation_trace=trace
         )
-        profiles.tasks[key] = replace(
+        measurements.tasks[key] = replace(
             record,
             metadata={
                 "duration_kind": "static",
@@ -86,25 +86,25 @@ def test_fixed_plan_reuses_space_that_fragments_dynamic_replay():
                 "off_device_output_leaves": [],
             },
         )
-    profiles.metadata["memory_kind"] = "static"
+    measurements.metadata["memory_kind"] = "static"
     program = replace(
         program,
-        executables={key: b"fixture: not executed" for key in profiles.tasks},
+        executables={key: b"fixture: not executed" for key in measurements.tasks},
         bindings={
             "manifests": {
                 key: {"storage_contract": storage.to_dict(), "root_allocations": []}
-                for key in profiles.tasks
+                for key in measurements.tasks
             },
             "entrypoints": [
                 {"task_id": key, "input_slots": [], "output_slots": []}
-                for key in profiles.tasks
+                for key in measurements.tasks
             ],
         },
     )
-    profiled = apply_profiles(program, profiles)
+    measured = apply_measurements(program, measurements)
     budgets = MemoryBudgets(768, 768)
-    costed, config = simulation_inputs(profiled, budgets, communication())
-    facts = program_admission(profiled, costed, 768)
+    costed, config = simulation_inputs(measured, budgets, communication())
+    facts = program_admission(measured, costed, 768)
     search = options()
     with pytest.raises(PlanInfeasibleError):
         search.resolved_algorithm(
@@ -119,7 +119,7 @@ def test_fixed_plan_reuses_space_that_fragments_dynamic_replay():
         )
 
     plan = plan_program(
-        profiled,
+        measured,
         memory_budgets=budgets,
         communication_info=communication(),
         search_options=search,

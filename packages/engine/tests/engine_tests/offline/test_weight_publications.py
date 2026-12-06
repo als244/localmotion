@@ -4,7 +4,13 @@ from dataclasses import replace
 
 import pytest
 
-from localmotion import Parallelism, Profiles, Program, TaskProfile, apply_profiles
+from localmotion import (
+    Measurements,
+    Parallelism,
+    Program,
+    TaskMeasurement,
+    apply_measurements,
+)
 from localmotion.artifacts.program import TaskDefinition
 from localmotion.ir import (
     AliasGroupSpec,
@@ -19,6 +25,7 @@ from localmotion.ir import (
     TaskSpec,
 )
 from localmotion.planning.training.publications import elide_weight_gathers
+from localmotion.schema import TASK_FORM_KEY
 
 
 def measured_update(
@@ -31,7 +38,7 @@ def measured_update(
         "name": "weight",
         "source": source,
         "destination": destination,
-        "profile_key": "gather",
+        TASK_FORM_KEY: "gather",
     }
     shard = {
         "groups": groups,
@@ -106,10 +113,10 @@ def measured_update(
             },
         },
     )
-    return apply_profiles(
+    return apply_measurements(
         program,
-        Profiles(
-            tasks={k: TaskProfile(1e-6) for k in ("update", "finish")},
+        Measurements(
+            tasks={k: TaskMeasurement(1e-6) for k in ("update", "finish")},
             fixed_device_bytes=0,
             metadata={"memory_kind": "static"},
         ),
@@ -131,7 +138,7 @@ def test_terminal_shard_store_removes_publication_and_preserves_its_dependencies
     )
     assert not result.program.bindings["collective_tasks"]
     assert not result.program.bindings["optimizer_templates"][0]["publications"]
-    assert "gather" not in result.task_profiles
+    assert "gather" not in result.task_measurements
     assert (
         original.program.tasks[1].task_id == "publish"
         and elide_weight_gathers(result) is result

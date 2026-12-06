@@ -81,8 +81,8 @@ def test_shared_plans_decode_and_validate_once_without_skipping_changed_rank(
     name, plan = next(iter(loaded.plans[1].items()))
     changed = replace(
         plan,
-        profiled_program=replace(
-            plan.profiled_program, program=replace(plan.program, name="different graph")
+        measured_program=replace(
+            plan.measured_program, program=replace(plan.program, name="different graph")
         ),
     )
     damaged = replace(

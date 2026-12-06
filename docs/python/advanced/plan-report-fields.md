@@ -225,7 +225,7 @@ plus `recomputation_overhead_seconds` plus `task_contention_seconds` plus `idle_
 | `simulated_step_seconds` | The simulated makespan of one step. |
 | `unconstrained_step_seconds` | The compute floor: every task-alternative group at its cheapest option, and no waiting. |
 | `recomputation_overhead_seconds` | What the chosen options cost above that floor. |
-| `task_contention_seconds` | Time added inside task intervals above isolated profiles, from compute/transfer interference or waiting for shared resources. |
+| `task_contention_seconds` | Time added inside task intervals above isolated measurements, from compute/transfer interference or waiting for shared resources. |
 | `idle_seconds` | Time outside task intervals before the last task finishes, including initial and inter-task readiness waits. |
 | `terminal_writeback_seconds` | The tail after the last task, writing back what the step produced. |
 | `recomputing_group_count` | Groups whose chosen option costs strictly more compute than that group's cheapest. |
@@ -233,7 +233,7 @@ plus `recomputation_overhead_seconds` plus `task_contention_seconds` plus `idle_
 | `flexible_group_count` | Groups that are a real decision, which is what a resolution share is taken of and so the denominator `recomputing_group_fraction` uses. A group is forced instead when structure leaves one option -- a sink of the forward phase has to keep its value -- or when its options retain the same bytes, which is one plan spelled twice. |
 | `spill_peak_bytes` | The most the spill pool ever holds while the step runs, as this plan's simulation reached it. Beside the spill budget it says whether the budget shaped the plan or merely bounded it. |
 | `transfer_bytes_fetched`, `transfer_bytes_evicted` | Traffic the simulation ran, summed from its transfer intervals. |
-| `fetch_solo_bandwidth_bytes_per_second`, `fetch_concurrent_bandwidth_bytes_per_second`, `evict_solo_bandwidth_bytes_per_second`, `evict_concurrent_bandwidth_bytes_per_second` | Coarsened per-direction rates used by the simulator. Payload uses the solo rate while the opposite lane is idle, and the concurrent rate while both move bytes. Raw measurements remain on the transfer profiles. |
+| `fetch_solo_bandwidth_bytes_per_second`, `fetch_concurrent_bandwidth_bytes_per_second`, `evict_solo_bandwidth_bytes_per_second`, `evict_concurrent_bandwidth_bytes_per_second` | Coarsened per-direction rates used by the simulator. Payload uses the solo rate while the opposite lane is idle, and the concurrent rate while both move bytes. Raw measurements remain on the transfer measurements. |
 | `fetch_busy_ns`, `evict_busy_ns` | Sum of simulated transfer durations on each lane, excluding per-transfer latency. Utilization uses these intervals, not bytes divided by a fixed bandwidth. |
 | `fetch_latency_ns`, `evict_latency_ns` | Coarsened calibration latency retained with the plan for diagnostics and provenance. The simulator does not use these values for transfer timing. |
 | `selected_candidate` | The candidate whose plan was selected: residency strategy, fetch rule, repairs at best, the fastest plan it could not place (`best_unplaced_makespan_ns`, `unplaced_plans`) and `placement_gap`, the answer over that plan (`None` when every measured plan fit). When the search answered with the plan it was handed, `incumbent` with that plan's outcome instead. |
@@ -252,5 +252,5 @@ and `evict_utilization_percent` divide their respective simulated idle/busy time
 by the estimated step time. Transfer lanes can overlap compute and one another,
 so these percentages do not sum to 100. Blended transfer throughput divides bytes
 by lane busy time and is `None` when the lane is unused. All these quantities are
-estimates from profiles and simulation; serialized summaries mark `estimate=true`.
+estimates from measurements and simulation; serialized summaries mark `estimate=true`.
 Each returned `AnnotatedProgramPlan.summary` and its JSON `summary` include them.

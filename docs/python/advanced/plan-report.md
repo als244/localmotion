@@ -28,7 +28,7 @@ number of participating GPUs. The prediction uses scheduled tokens. The runtime
 trace uses the actual submitted tokens.
 
 Open **Timing and memory details** to see fetch and eviction bandwidth, both
-when a direction runs alone and when the two run together. Profiled collectives
+when a direction runs alone and when the two run together. Measured collectives
 show the largest timed payload for each operation and group size. **Scale-up**
 means ranks share a node. **Scale-out** means each participant is on a different
 node. Groups spanning nodes with local peers are labeled **Scale-up + scale-out**.
@@ -54,7 +54,7 @@ partial report. Downloads create new files; use a new filename for each report.
 `plan_program` returns a `Plan`. Load it with `Plan.load(path)` to inspect it on
 CPU; use `write_report(plan, directory)` for simulated timelines and tables. Open
 its `timeline.html` for the interactive lane and memory breakdowns.
-The archive includes its Program and applied profiles. It requires no source
+The archive includes its Program and applied measurements. It requires no source
 artifact folders or live model for inspection.
 
 ## Structure
@@ -62,7 +62,7 @@ artifact folders or live model for inspection.
 | Field | Purpose |
 | --- | --- |
 | `program` | Task definitions, objects, alternatives and semantic source metadata |
-| `profiled_program` | Applied task durations and memory evidence |
+| `measured_program` | Applied task durations and memory evidence |
 | `memory_budgets` | Total GPU allowance and spill capacity per worker |
 | `pool_memory` | The measured pool-process footprint planning charged, when supplied |
 | `communication_info` | Topology, supplied rates and measured communication evidence |
@@ -101,7 +101,7 @@ qualification. An aggregate workspace peak cannot certify allocation lifetimes.
 ## Unique stages and graph pairs
 
 `program.tasks` carries the built task alternatives, including save/recompute
-forms. `profiled_program.task_profiles` holds their applied timing and workspace
+forms. `measured_program.task_measurements` holds their applied timing and workspace
 records. Task compatibility identities allow reuse across stage occurrences;
 semantic names and source metadata connect those identities to model modules.
 Planning chooses among the built alternatives; it does not compile or measure.

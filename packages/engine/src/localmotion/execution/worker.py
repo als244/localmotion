@@ -131,7 +131,7 @@ def create_paths(
             distributed.prepare(device)
         assert runtime is not None
         # Allocator selection must precede PyTorch CUDA initialization. The
-        # cold pool already reserves the profiles' mature external footprint,
+        # cold pool already reserves the measurements' mature external footprint,
         # including modules. Load them now, before fixed-layout Plan admission
         # and the final physical-budget seal, never inside a task.
         with phase("Load kernel modules"):

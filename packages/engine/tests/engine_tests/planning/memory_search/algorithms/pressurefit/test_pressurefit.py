@@ -23,7 +23,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import (
@@ -92,12 +92,12 @@ def test_latest_safe_fetch_accounts_for_transfer_duration() -> None:
             ObjectSpec("retained_object", "retained", 0, 61),
             ObjectSpec("later_object", "later", 0, 61),
         ),
-        profiles=(TaskProfile("profile", 1_000, 0, "task_abi"),),
+        measurements=(TaskCost("measure", 1_000, 0, "task_abi"),),
         tasks=(
-            TaskSpec("task0", COMPUTE, "profile", inputs=("retained_object",)),
-            TaskSpec("task1", COMPUTE, "profile"),
-            TaskSpec("task2", COMPUTE, "profile"),
-            TaskSpec("task3", COMPUTE, "profile", inputs=("later_object",)),
+            TaskSpec("task0", COMPUTE, "measure", inputs=("retained_object",)),
+            TaskSpec("task1", COMPUTE, "measure"),
+            TaskSpec("task2", COMPUTE, "measure"),
+            TaskSpec("task3", COMPUTE, "measure", inputs=("later_object",)),
         ),
     )
     result = PressureFit(
@@ -137,12 +137,12 @@ def test_demand_fetch_uses_final_legal_boundary() -> None:
             ObjectSpec("retained_object", "retained", 0, 61),
             ObjectSpec("later_object", "later", 0, 61),
         ),
-        profiles=(TaskProfile("profile", 1_000, 0, "task_abi"),),
+        measurements=(TaskCost("measure", 1_000, 0, "task_abi"),),
         tasks=(
-            TaskSpec("task0", COMPUTE, "profile", inputs=("retained_object",)),
-            TaskSpec("task1", COMPUTE, "profile"),
-            TaskSpec("task2", COMPUTE, "profile"),
-            TaskSpec("task3", COMPUTE, "profile", inputs=("later_object",)),
+            TaskSpec("task0", COMPUTE, "measure", inputs=("retained_object",)),
+            TaskSpec("task1", COMPUTE, "measure"),
+            TaskSpec("task2", COMPUTE, "measure"),
+            TaskSpec("task3", COMPUTE, "measure", inputs=("later_object",)),
         ),
     )
     result = PressureFit(
@@ -252,9 +252,9 @@ def test_result_builds_the_canonical_execution_plan() -> None:
             f"entrypoint.{task.task_id}",
             "test_executor",
             next(
-                profile.compatibility_digest
-                for profile in program.profiles
-                if profile.profile_id == task.profile_id
+                measurement.compatibility_digest
+                for measurement in program.measurements
+                if measurement.measurement_id == task.measurement_id
             ),
         )
         for task in program.selected_tasks(result.selections)
@@ -297,12 +297,12 @@ def test_a_mutated_resident_object_reserves_a_home_per_generation() -> None:
         devices=(DEVICE,),
         alias_groups=(AliasGroupSpec("small", "cuda_0", 8),),
         objects=(ObjectSpec("small_object", "small", 0, 8),),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "mutate",
                 COMPUTE,
-                "profile",
+                "measure",
                 inputs=("small_object",),
                 mutations=(MutationSpec("small_object"),),
             ),

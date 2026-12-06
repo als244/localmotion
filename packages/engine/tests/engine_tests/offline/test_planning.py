@@ -3,17 +3,17 @@ from dataclasses import replace
 import pytest
 
 from engine_tests.planning.memory_search._examples import recomputation_program
-from localmotion import MemoryBudgets, apply_profiles, plan_program
+from localmotion import MemoryBudgets, apply_measurements, plan_program
 from localmotion.errors import PlanInfeasibleError
 from localmotion.ir import MemoryLocation, ResidencySpec
 
 from ._costed_fixture import split_costed_program
-from ._example import communication, options, profiled, profiles, program
+from ._example import communication, measured, measurements, options, program
 
 
 def test_known_fetch_update_writeback_and_total_gpu_budget():
     result = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(),
         search_options=options(),
@@ -29,7 +29,7 @@ def test_known_fetch_update_writeback_and_total_gpu_budget():
 
 def test_latency_is_charged_in_timeline():
     result = plan_program(
-        profiled(),
+        measured(),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(2e-6),
         search_options=options(),
@@ -43,12 +43,12 @@ def test_latency_is_charged_in_timeline():
 
 
 def test_duration_and_bandwidth_overrides_change_simulation_without_build():
-    first = profiled()
-    data = profiles()
+    first = measured()
+    data = measurements()
     data.tasks["update_impl"] = replace(
         data.tasks["update_impl"], duration_seconds=5e-6
     )
-    second = apply_profiles(program(), data)
+    second = apply_measurements(program(), data)
     result = plan_program(
         second,
         memory_budgets=MemoryBudgets(100, 64),
@@ -56,7 +56,7 @@ def test_duration_and_bandwidth_overrides_change_simulation_without_build():
         search_options=options(),
     )
     assert result.timeline.makespan_ns == 8000
-    assert first.task_profiles["update_impl"].duration_seconds == 1e-6
+    assert first.task_measurements["update_impl"].duration_seconds == 1e-6
 
 
 @pytest.mark.parametrize(
@@ -65,7 +65,7 @@ def test_duration_and_bandwidth_overrides_change_simulation_without_build():
 def test_budget_failure_has_diagnostics(budget):
     with pytest.raises(PlanInfeasibleError) as error:
         plan_program(
-            profiled(),
+            measured(),
             memory_budgets=budget,
             communication_info=communication(),
             search_options=options(),
@@ -80,7 +80,7 @@ def test_save_recompute_alternatives_remain_available():
         fixed_device_bytes=0,
     )
     result = plan_program(
-        apply_profiles(p, costs),
+        apply_measurements(p, costs),
         memory_budgets=MemoryBudgets(120, 1000),
         communication_info=communication(),
         search_options=options(),

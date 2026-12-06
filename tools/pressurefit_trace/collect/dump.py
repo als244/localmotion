@@ -3,7 +3,7 @@
 import math
 from typing import Any
 
-from localmotion import CommunicationInfo, MemoryBudgets, ProfiledProgram
+from localmotion import CommunicationInfo, MeasuredProgram, MemoryBudgets
 from localmotion.communication.memory import communication_overhead
 from localmotion.errors import PlanInfeasibleError
 from localmotion.step import StepDataOrdering
@@ -15,11 +15,11 @@ from .io import write
 def dump(args):
     sources = tuple(path.resolve() for path in args.inputs)
     if len({path.stem for path in sources}) != len(sources):
-        raise ValueError("ProfiledProgram archives must have distinct filename stems")
+        raise ValueError("MeasuredProgram archives must have distinct filename stems")
     for name, value in (("physical", args.physical_gib), ("spill", args.spill_gib)):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} budget must be positive and finite")
-    programs = {path.stem: ProfiledProgram.load(path) for path in sources}
+    programs = {path.stem: MeasuredProgram.load(path) for path in sources}
     communication = CommunicationInfo.load(args.communication)
     physical = int(args.physical_gib * (1 << 30))
     fixed = max(
@@ -33,19 +33,19 @@ def dump(args):
     output.mkdir(parents=True, exist_ok=False)
     records: list[dict[str, Any]] = []
     failures = []
-    for geometry, profiled in programs.items():
-        templates = profiled.program.bindings.get("training_templates")
+    for geometry, measured in programs.items():
+        templates = measured.program.bindings.get("training_templates")
         count = None if templates is None else len(templates)
         for ordering in _orderings(count, args.orderings):
             record = {
                 "geometry": geometry,
                 "microbatches": count,
                 "ordering": "default" if ordering is None else ordering.label,
-                "profiled_program_digest": profiled.digest,
+                "measured_program_digest": measured.digest,
             }
             try:
                 inputs, semantics = problem(
-                    profiled, ordering, budgets, communication, fixed
+                    measured, ordering, budgets, communication, fixed
                 )
             except PlanInfeasibleError as error:
                 failures.append({**record, "error": str(error), "kind": error.kind})

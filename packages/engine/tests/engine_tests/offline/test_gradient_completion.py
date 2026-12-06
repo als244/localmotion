@@ -8,6 +8,7 @@ from localmotion.ir import MutationSpec, ResourceKind, ResourceSpec, TaskSpec
 from localmotion.planning.training.communication import order_collectives
 from localmotion.planning.training.optimizer import place_optimizer
 from localmotion.planning.training.tasks import TrainingSequence
+from localmotion.schema import TASK_FORM_KEY
 
 
 @pytest.mark.parametrize("ordering", ["tail", "stage_interleaved"])
@@ -44,13 +45,13 @@ def test_reductions_stay_with_update_and_do_not_overlap_compute(ordering):
         "stored": "reduced",
         "padding": None,
         "phases": [
-            {"profile_key": "scatter", "operation": "reduce_scatter"},
-            {"profile_key": "reduce", "operation": "all_reduce"},
+            {TASK_FORM_KEY: "scatter", "operation": "reduce_scatter"},
+            {TASK_FORM_KEY: "reduce", "operation": "all_reduce"},
         ],
     }
     component = {
         "task_id": "update",
-        "profile_key": "adam",
+        TASK_FORM_KEY: "adam",
         "inputs": [
             {"object_id": "weight", "leaf_index": 0},
             {"object_id": "reduced", "leaf_index": 1},
@@ -60,7 +61,7 @@ def test_reductions_stay_with_update_and_do_not_overlap_compute(ordering):
         "publications": [
             {
                 "name": "weight",
-                "profile_key": "gather",
+                TASK_FORM_KEY: "gather",
                 "source": "owned",
                 "destination": "weight",
             }
@@ -137,7 +138,7 @@ def test_delayed_update_overlaps_a_complete_backward_stage_with_replica_reductio
     )
     component = {
         "task_id": "update",
-        "profile_key": "adam",
+        TASK_FORM_KEY: "adam",
         "inputs": [
             {"object_id": "weight", "leaf_index": 0},
             {"object_id": "reduced", "leaf_index": 1},
@@ -152,8 +153,8 @@ def test_delayed_update_overlaps_a_complete_backward_stage_with_replica_reductio
                 "stored": "reduced",
                 "padding": None,
                 "phases": [
-                    {"profile_key": "scatter", "operation": "reduce_scatter"},
-                    {"profile_key": "replica_sum", "operation": "all_reduce"},
+                    {TASK_FORM_KEY: "scatter", "operation": "reduce_scatter"},
+                    {TASK_FORM_KEY: "replica_sum", "operation": "all_reduce"},
                 ],
             }
         ],

@@ -302,7 +302,7 @@ def _assemble(
         if any(item is not None for item in worker_preps):
             partition_preps = _partition_preparations(parallelism, worker_preps)
     # Bound the whole operation cross-product, not a separate allowance per
-    # output set. Geometry alternatives remain distinct; no profiling or memory
+    # output set. Geometry alternatives remain distinct; no measurement or memory
     # admission is implied by these CPU descriptions.
     planning = config.preparation.planning
     counts = (
@@ -686,7 +686,7 @@ def resolve_plan_setup(
     """Bind recorded contracts to installed hooks, keeping capture provenance.
 
     Fresh preparation also verifies that its inputs refer to the exact sources
-    that described them. Saved measurements and Plans contain the compiled work.
+    that described them. Saved builds, measurements and Plans contain the compiled work.
     """
     sources = config.component_sources if check_sources else {}
     if config.reference_component is not None:
@@ -747,7 +747,7 @@ def resolve_training(
     """Describe keyword settings or recheck exactly one resolved snapshot.
 
     The same entry point is used by creation. No workers, model factories,
-    runtime allocation, capture, compilation, profiling or search run here.
+    runtime allocation, capture, compilation, measurement or search run here.
     A preview is neither a resource reservation nor a readiness certificate.
     """
     if isinstance(settings, ResolvedTraining):

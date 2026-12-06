@@ -106,7 +106,7 @@ class TrainingCreation(Record):
             )
         object.__setattr__(self, "worker_resources", resolved_wr)
         if self.build is not None and self.kind != "preparation":
-            raise ValueError("a build artifact belongs to a profiling request")
+            raise ValueError("a build artifact belongs to a measurement request")
         for name in ("plans", "checkpoint", "build"):
             value = getattr(self, name)
             if value is not None:

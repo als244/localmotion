@@ -15,7 +15,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import (
@@ -33,7 +33,7 @@ from localmotion.simulator import SimulationConfig
 from tests.tools.planning._fixtures import _fixture
 from tools.planning.corpus.artifacts import (
     load_program,
-    save_profiled_program,
+    save_measured_program,
 )
 from tools.planning.corpus.corpus import (
     ProgramCaseIdentity,
@@ -49,12 +49,12 @@ def _pressurefit_program() -> LocalMotionPlanningProblem:
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("state", "cuda_0", 64, retain_spill_copy=True),),
         objects=(ObjectSpec("state_object", "state", 0, 64),),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "task",
                 ResourceSpec("cuda_0", ResourceKind.COMPUTE),
-                "profile",
+                "measure",
                 inputs=("state_object",),
             ),
         ),
@@ -167,14 +167,14 @@ def test_corpus_round_trip_keeps_plan_axes_separate(tmp_path: Path) -> None:
     pressurefit_input = _pressurefit_program()
     source = _fixture()
     identity = ProgramCaseIdentity("llama3", "mlops", 4_096, 1_024, 2)
-    saved = save_profiled_program(
+    saved = save_measured_program(
         tmp_path / "corpus",
         identity=identity,
         program=source,
         metadata={"purpose": "smoke"},
     )
     assert (
-        save_profiled_program(
+        save_measured_program(
             tmp_path / "corpus",
             identity=identity,
             program=source,
@@ -183,7 +183,7 @@ def test_corpus_round_trip_keeps_plan_axes_separate(tmp_path: Path) -> None:
         == saved
     )
     with pytest.raises(FileExistsError, match="different evidence"):
-        save_profiled_program(
+        save_measured_program(
             tmp_path / "corpus",
             identity=identity,
             program=source,

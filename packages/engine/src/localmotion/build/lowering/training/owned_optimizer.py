@@ -7,6 +7,7 @@ from localmotion.build.optimizer import BuiltOptimizer
 from localmotion.ir import ObjectRole, Persistence
 from localmotion.parallelism.ownership import ParameterOwnership
 from localmotion.pytorch.optimizer.artifacts import OptimizerTensorRole
+from localmotion.schema import TASK_FORM_KEY
 
 from ..catalog import CompiledTasks
 from ..collectives import declare_collective
@@ -94,7 +95,7 @@ def owned_optimizer(
                 collectives,
             )
             publications[binding.name] = {
-                "profile_key": key,
+                TASK_FORM_KEY: key,
                 "source": view,
                 "destination": full,
             }

@@ -12,6 +12,7 @@ from engine_tests.training.test_model_build import prepare
 from engine_tests.training.test_preparation_templates import inventory
 from localmotion.artifacts._values import plain
 from localmotion.artifacts.program import TaskDefinition
+from localmotion.schema import MEASUREMENT_SCENARIO
 from localmotion.training.components import ModelBuild
 from localmotion.training.components.allocations import allocation_invariants
 from localmotion.training.preparation.capture.allocation_coverage import (
@@ -28,7 +29,7 @@ def compiler_fixture(template, *, opaque=(), unknown=()):
         bindings={
             "kind": template.kind,
             "preparation_template": template.signature(),
-            "profiling_scenario": template.signature()["scenario"],
+            MEASUREMENT_SCENARIO: template.signature()["scenario"],
             "compiler_memory": {
                 "update_impl": {
                     "allocation_behavior": {

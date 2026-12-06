@@ -48,7 +48,9 @@ validates embedded identities and rejects inconsistent content.
 
 ## Program format
 
-An abridged `LocalMotionProgram` has this shape:
+In the version 1 file format, `profiles` holds the task costs recorded by Measure.
+Each task references its cost through `profile_id`. These serialized keys are
+part of the Program digest.
 
 ```json
 {
@@ -66,12 +68,12 @@ An abridged `LocalMotionProgram` has this shape:
      "size_bytes": 4096, "role": "activation", "persistence": "step"}
   ],
   "profiles": [
-    {"profile_id": "profile_0", "runtime_ns": 120000, "workspace_bytes": 2097152,
+    {"profile_id": "measurement_0", "runtime_ns": 120000, "workspace_bytes": 2097152,
      "compatibility_digest": "..."}
   ],
   "tasks": [
     {"task_id": "task_0", "resource": {"device_id": "device_0", "kind": "compute", "lane": 0},
-     "profile_id": "profile_0", "dependencies": [], "inputs": [],
+     "profile_id": "measurement_0", "dependencies": [], "inputs": [],
      "outputs": ["activation_0"], "mutations": [], "phase": "forward",
      "requires_entrypoint": true}
   ],
@@ -112,26 +114,26 @@ Object roles are `input`, `parameter`, `buffer`, `activation`, `gradient`,
 `optimizer_state`, `output`, `control`, or `other`. Persistence is `step`,
 `run`, or `checkpoint`.
 
-### Profile and task records
+### Task costs and task records
 
 | Record | Key | Meaning |
 |---|---|---|
-| Profile | `profile_id` | Stable profile identity referenced by tasks. |
-| Profile | `runtime_ns` | Isolated measured task duration used by simulation. |
-| Profile | `workspace_bytes` | Peak anonymous task workspace used by logical simulation. |
-| Profile | `compatibility_digest` | Structural/physical contract compatibility identity. |
-| Profile | `resource_phases` | Sequential parts of the task, each a `duration_ns` and a `resource`, `null` for ordinary computation; empty, or summing to `runtime_ns`. |
-| Profile | `overlap_costs` | Progress rates while the task overlaps a transfer phase: `timing_class`, `bytes`, `task_rate`, `transfer_rate`. |
+| Task cost | `profile_id` | Stable measurement identity referenced by tasks. |
+| Task cost | `runtime_ns` | Isolated measured task duration used by simulation. |
+| Task cost | `workspace_bytes` | Peak anonymous task workspace used by logical simulation. |
+| Task cost | `compatibility_digest` | Structural/physical contract compatibility identity. |
+| Task cost | `resource_phases` | Sequential parts of the task, each a `duration_ns` and a `resource`, `null` for ordinary computation; empty, or summing to `runtime_ns`. |
+| Task cost | `overlap_costs` | Progress rates while the task overlaps a transfer phase: `timing_class`, `bytes`, `task_rate`, `transfer_rate`. |
 | Task | `task_id` | Stable canonical IR identity. |
 | Task | `resource` | Device, resource kind, and lane. |
-| Task | `profile_id` | Cost profile reference. |
+| Task | `profile_id` | Cost measurement reference. |
 | Task | `dependencies` | Earlier tasks that causally produce or order this task. |
 | Task | `inputs`, `outputs` | Object IDs read and produced. |
 | Task | `mutations` | `{object_id, version_delta}` records. |
 | Task | `phase` | Semantic phase such as forward, backward, or optimizer. |
 | Task | `requires_entrypoint` | Whether runtime materialization must bind a compiled callable. |
 
-Tasks appear in topological order. Dependencies and all object/profile
+Tasks appear in topological order. Dependencies and all object/measurement
 references are validated during construction and loading.
 
 ### Task-alternative groups
@@ -195,7 +197,7 @@ The capacity contract keys are:
 | Key | Meaning |
 |---|---|
 | `source_execution_budget_bytes` | Budget used when constructing this artifact. |
-| `maximum_execution_budget_bytes` | Largest execution budget allowed without recompilation/reprofiling. |
+| `maximum_execution_budget_bytes` | Largest execution budget allowed without recompilation/remeasurement. |
 | `maximum_spill_budget_bytes` | The spill pool the source runtime held. A record, not a ceiling: a problem may be planned at any spill budget, because nothing measured depends on the pool's size. |
 | `fixed_execution_bytes` | Persistent in-pool allocations and fixed runtime reserves excluded from callable capacity. |
 | `object_reserve_bytes` | Capacity leeway: pool bytes withheld from the search's object capacity so a fixed layout whose extent exceeds the planner's instantaneous bound can still be admitted without capacity refinement. Not a workspace partition — task workspace is charged per boundary and placed inside the fixed slice. |
@@ -454,7 +456,7 @@ strip validation evidence to make an artifact load.
 |---|---|
 | Inspect or hand-author a framework-neutral workload | `LocalMotionProgram` |
 | Sweep budgets or bandwidths for one step or forward | `LocalMotionPlanningProblem` |
-| Preserve built code and applied profiles | `ProfiledProgram.save(path)` |
+| Preserve built code and applied measurements | `MeasuredProgram.save(path)` |
 | Preserve one selected, simulated, physically admitted point | `AnnotatedProgramPlan` |
 | Preserve one planning call's explanatory tree | `Plan.diagnostics.to_dict()` |
 | Preserve one real execution observation | `StepDiagnostics.as_dict()` |

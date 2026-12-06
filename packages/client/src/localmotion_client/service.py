@@ -19,7 +19,7 @@ from .buffers import BufferBudget
 from .captures import ProfilerCapture, get_profiler_capture
 from .checkpoints import CheckpointHandle
 from .config import Resources, WorkerSettings
-from .config.preparation import ProfilingConfig
+from .config.preparation import MeasurementConfig
 from .creation import create_training_client, get_training_client
 from .downloads import CHECKPOINT_SCRATCH_BYTES, FILE_SCRATCH_BYTES
 from .metrics import MetricQueries
@@ -28,9 +28,9 @@ from .preparation import (
     PreparationHandle,
     get_planning,
     get_preparation,
+    measure_training,
     plan_training,
     prepare_training,
-    profile_training,
 )
 from .protocol.checkpoints import CHECKPOINT_MEDIA_TYPE, WEIGHTS_MEDIA_TYPE
 from .protocol.codec import ProtocolError, encode
@@ -351,7 +351,7 @@ class ServiceClient:
                 the objective's default outputs.
             build_candidates : `BuildCandidates`, optional
                 Rank layouts, microbatch shapes and build policies.
-            profiling : `ProfilingConfig`, optional
+            measurement : `MeasurementConfig`, optional
                 Task timing settings on the target GPUs.
             planning : `PlanningOptions`, optional
                 Microbatch counts and CPU search options.
@@ -365,7 +365,7 @@ class ServiceClient:
             And options of this creation:
 
             plans : str, pathlib.Path, `ArtifactRef` or `ArtifactHandle`, optional
-                Saved Plans to run, skipping build, profiling and planning.
+                Saved Plans to run, skipping build, measurement and planning.
                 When given without ``config`` or other model/batch settings,
                 the run uses the settings saved inside the Plans (and may still
                 pass ``execution`` to toggle profiler capture or
@@ -410,18 +410,18 @@ class ServiceClient:
         """
         return create_training_client(self, config=config, **setup)
 
-    def profile_training(
+    def measure_training(
         self,
-        build: str | Path = "build.lm",
-        destination: str | Path = "profile.lm",
+        build: str | Path = "builds.lm",
+        destination: str | Path = "measurements.lm",
         *,
-        profiling: ProfilingConfig | None = None,
+        measurement: MeasurementConfig | None = None,
         progress: bool = False,
         resources: Resources | None = None,
         worker_resources: Sequence[Resources | None] | None = None,
         wait_for_resources: bool = False,
     ) -> RunFuture[Path]:
-        """Measure a saved build on the target GPUs and download its profiles.
+        """Measure a saved build on the target GPUs and download its measurements.
 
         The client uploads the build to this service. The service reads its
         workload, finalizes the saved rank Programs and measures task execution,
@@ -429,14 +429,14 @@ class ServiceClient:
 
         Parameters
         ----------
-        build : str or pathlib.Path, default "build.lm"
+        build : str or pathlib.Path, default "builds.lm"
             Local file produced by `~localmotion.build_training`.
-        destination : str or pathlib.Path, default "profile.lm"
-            New local file for the completed profile.
-        profiling : ProfilingConfig, optional
+        destination : str or pathlib.Path, default "measurements.lm"
+            New local file for the completed measurement.
+        measurement : MeasurementConfig, optional
             Timing and sampling settings for measuring the saved Programs.
         progress : bool, default False
-            Print the profiling job's progress.
+            Print the measurement job's progress.
         resources : Resources, optional
             Select the target hardware for the workload.
         worker_resources : sequence of Resources or None, optional
@@ -457,11 +457,11 @@ class ServiceClient:
         FileExistsError
             If the output already exists.
         """
-        return profile_training(
+        return measure_training(
             self,
             Path(build),
             Path(destination),
-            profiling=profiling,
+            measurement=measurement,
             progress=progress,
             resources=resources,
             worker_resources=worker_resources,
@@ -473,7 +473,7 @@ class ServiceClient:
     ) -> RunFuture[PreparationHandle]:
         """Build and measure a run's cases, without planning or training.
 
-        The service builds and profiles every case and measures communication,
+        The service builds and measures every case and measures communication,
         then releases the devices it used.
 
         Parameters

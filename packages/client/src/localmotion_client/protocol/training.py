@@ -74,7 +74,7 @@ class ResolvedTraining(Record):
     optimizer : Optimizer or None
         The optimizer, or None for a run without one.
     batches : sequence of BatchConfig
-        Update-wide input bounds. Empty in standalone Build and Profile artifacts.
+        Update-wide input bounds. Empty in standalone Build and Measure artifacts.
     memory : Memory
         Device and spill budgets of each worker. Describing the run sizes
         automatic budgets, so a preview's settings hold the sizes.
@@ -86,7 +86,7 @@ class ResolvedTraining(Record):
         The compute operations to prepare, in order. ``optim_step`` follows
         when ``forward_backward`` is prepared with an optimizer.
     preparation : ResolvedPreparation
-        Build, profiling and planning settings.
+        Build, measurement and planning settings.
     component_sources : mapping of str to ComponentSource
         Pinned sources of the components, by role: ``"model"``,
         ``"objective"``, and ``"optimizer"`` and ``"reference"`` when present.
@@ -259,6 +259,10 @@ class ResolvedTraining(Record):
             )
         object.__setattr__(self, "outputs", MappingProxyType(outputs))
         origins = dict(self.origins)
+        if "preparation.profiling" in origins:
+            if "preparation.measurement" in origins:
+                raise ValueError("duplicate measurement setting origin")
+            origins["preparation.measurement"] = origins.pop("preparation.profiling")
         if any(
             not isinstance(k, str)
             or not k

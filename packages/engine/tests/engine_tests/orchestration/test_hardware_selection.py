@@ -147,9 +147,9 @@ def test_saved_node_partition_can_move_to_new_hosts_with_partial_rank_pins():
     pinned = select([None, Resources(node="a", devices=[1]), None, None]).workers
     assert pinned[0].node == pinned[2].node != "a"
     assert pinned[1].device.id == "a-gpu1" and pinned[3].node == "a"
-    with pytest.raises(ValueError, match="profiled rank placement"):
+    with pytest.raises(ValueError, match="measured rank placement"):
         select([Resources(node="a"), Resources(node="a"), None, None])
-    with pytest.raises(ValueError, match="profiled rank placement"):
+    with pytest.raises(ValueError, match="measured rank placement"):
         select_hardware(
             HardwareInventory((node("only", count=4),)),
             ranks=4,

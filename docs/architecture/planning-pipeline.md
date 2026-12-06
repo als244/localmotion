@@ -1,16 +1,16 @@
 # The planning pipeline
 
-Planning consumes a `ProfiledProgram`, memory budgets and communication
+Planning consumes a `MeasuredProgram`, memory budgets and communication
 information. It selects a schedule and physical layout without building a model,
-profiling tasks, initializing an accelerator driver or creating runtime pools.
+measurement tasks, initializing an accelerator driver or creating runtime pools.
 
 ```text
 build_forward / build_forward_backward / build_step
     -> Program: tasks, storage, alternatives and executable payloads
-measure_program, or explicit task profiles
-    -> Profiles: durations and missing memory evidence
-apply_profiles
-    -> ProfiledProgram
+measure_computation, or explicit task measurements
+    -> Measurements: durations and missing memory evidence
+apply_measurements
+    -> MeasuredProgram
 plan_program
     -> Plan: selected tasks, schedule, layout and simulated timeline
 Executor in a fresh worker
@@ -19,7 +19,7 @@ Executor in a fresh worker
 
 The [phase API](../python/phases.md) describes the public calls and artifacts.
 Build owns stage partitioning, operator-level recomputation and task
-implementations. Profiling supplies costs. Planning owns example traversal,
+implementations. Measurement supplies costs. Planning owns example traversal,
 optimizer placement, stage save/recompute selection and transfers. Execution
 loads the saved decisions and binds actual worker resources.
 
@@ -30,7 +30,7 @@ from localmotion import MemoryBudgets, plan_program, write_report
 from localmotion.step import StepDataOrdering
 
 plan = plan_program(
-    profiled_program,
+    measured_program,
     memory_budgets=MemoryBudgets(
         execution_bytes=40 * 2**30, spill_bytes=128 * 2**30,
     ),
@@ -66,7 +66,7 @@ reverse during backward. The first backward that reaches a parameter creates
 its gradient; subsequent contributions use the accumulation form. That choice
 follows traversal, not the original example index.
 
-Changing traversal reuses the built task forms and compatible profiles. Model
+Changing traversal reuses the built task forms and compatible measurements. Model
 mutations and RNG effects restrict reorderings when necessary. For an integrated
 step, Planning defaults to `stage_delayed` on multiple ranks. Gradient reductions
 can overlap the next backward stage before the optimizer uses the reduced shard.
@@ -103,7 +103,7 @@ models.
 
 `CommunicationInfo` contains fetch/evict rates and latencies, optional
 concurrent rates, topology, scale-up/out rates and measured collective timings.
-It is separate from compute Profiles, so a saved ProfiledProgram can be replanned
+It is separate from compute Measurements, so a saved MeasuredProgram can be replanned
 under different communication assumptions.
 
 `measure_communication` is an optional, independent GPU calibration API. Given a
@@ -117,15 +117,15 @@ compute resource. A sharded parameter's fetch includes its spill-shard copy and
 all-gather; a sharded gradient's eviction includes its reduction and spill-shard
 copy. Their completion boundaries cover all constituent work. Simulation
 distinguishes collective bytes and time from fetch/evict traffic. Ordinary DP
-compute profiling can therefore run on one representative GPU, while real
+compute measurement can therefore run on one representative GPU, while real
 calibration/execution uses the declared participants.
 
 ## Persistence and reports
 
-`Program`, `Profiles`, `ProfiledProgram`, `CommunicationInfo`, `Plan` and
+`Program`, `Measurements`, `MeasuredProgram`, `CommunicationInfo`, `Plan` and
 `SweepResult` have explicit save/load methods. Each uses one archive containing
-descriptive metadata and packed payloads. ProfiledProgram includes its Program
-and applied profiles; Plan includes the computation and decisions needed to load
+descriptive metadata and packed payloads. MeasuredProgram includes its Program
+and applied measurements; Plan includes the computation and decisions needed to load
 it independently of the original preparation directory. Weights/checkpoints and
 compatible runtime/provider libraries remain external.
 
@@ -137,7 +137,7 @@ an artifact does not require generating its report.
 Every execution worker loads a Plan for its fixed logical parallelism
 configuration: one saved Plan on one kind of GPU, or Plans built for each GPU
 that agree on what the ranks exchange and in what order. A complete
-worker-to-logical-rank map binds physical workers at startup. Build/profile
+worker-to-logical-rank map binds physical workers at startup. Build/measure
 artifacts carry implementation identities; execution validates relevant builds
 and memory evidence before admission.
 

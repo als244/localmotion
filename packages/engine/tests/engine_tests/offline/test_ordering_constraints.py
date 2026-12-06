@@ -1,10 +1,10 @@
-"""A forbidden traversal is a planning rejection, not a broken profiling run."""
+"""A forbidden traversal is a planning rejection, not a broken measurement run."""
 
 from dataclasses import replace
 
 import pytest
 
-from engine_tests.offline._example import communication, profiled
+from engine_tests.offline._example import communication, measured
 from localmotion import MemoryBudgets, plan_program
 from localmotion.errors import PlanInfeasibleError
 from localmotion.step import StepDataOrdering
@@ -18,7 +18,7 @@ from localmotion.step import StepDataOrdering
     ],
 )
 def test_offline_planning_reports_the_saved_ordering_constraint(reason):
-    source = profiled()
+    source = measured()
     source = replace(
         source,
         program=replace(

@@ -1,4 +1,4 @@
-"""A local schedule proposal: numeric profiles and Plan metadata, never binaries."""
+"""A local schedule proposal: numeric measurements and Plan metadata, never binaries."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar
 
-from localmotion.artifacts._values import freeze, plain
+from localmotion.artifacts._values import freeze, plain, renamed_field
 from localmotion.artifacts.archive import Artifact
-from localmotion.artifacts.profiles import Profiles
+from localmotion.artifacts.measurements import Measurements
 from localmotion_client.protocol.requests import ArtifactRef
 from localmotion_client.protocol.training import ResolvedTraining
 
@@ -23,7 +23,7 @@ class LocalPlans(Artifact):
     """Schedules planned locally, for the service to check and run.
 
     `PlanningInputs.plan` returns one, and `write` saves it for upload. It
-    holds numeric profiles and Plan records but no executable code: the
+    holds numeric measurements and Plan records but no executable code: the
     service supplies that from its own preparation, then checks every
     Program, schedule, input coverage and joint memory admission. Rejected
     searches are diagnostics, never memory evidence.
@@ -32,8 +32,8 @@ class LocalPlans(Artifact):
     ----------
     config : ResolvedTraining
         The settings planned for.
-    profiles : mapping of str to Profiles
-        The profiles planned with, by template ID.
+    measurements : mapping of str to Measurements
+        The measurements planned with, by template ID.
     plans : mapping of str to mapping
         Each request's Plan, in `Plan.to_dict` form, by request ID.
     candidates : tuple of str
@@ -49,7 +49,7 @@ class LocalPlans(Artifact):
     metadata_limit_bytes: ClassVar[int | None] = 8 << 30
     payload_limit_bytes: ClassVar[int | None] = 0
     config: ResolvedTraining
-    profiles: Mapping[str, Profiles]
+    measurements: Mapping[str, Measurements]
     plans: Mapping[str, Mapping[str, Any]]
     candidates: Sequence[str]
     rejected: Mapping[str, str]
@@ -62,7 +62,7 @@ class LocalPlans(Artifact):
         candidates = tuple(self.candidates)
         if not candidates or len(set(candidates)) != len(candidates):
             raise ValueError("local Plans require distinct selected candidates")
-        for key in (*self.profiles, *self.plans, *candidates, *self.rejected):
+        for key in (*self.measurements, *self.plans, *candidates, *self.rejected):
             if (
                 not isinstance(key, str)
                 or len(key) != 64
@@ -70,14 +70,14 @@ class LocalPlans(Artifact):
             ):
                 raise ValueError("local planning identities must be SHA-256 digests")
         object.__setattr__(self, "candidates", candidates)
-        # Profiles intentionally remain editable outside this immutable proposal.
+        # Measurements intentionally remain editable outside this immutable proposal.
         object.__setattr__(
             self,
-            "profiles",
+            "measurements",
             MappingProxyType(
                 {
-                    key: Profiles.from_dict(value.to_dict())
-                    for key, value in self.profiles.items()
+                    key: Measurements.from_dict(value.to_dict())
+                    for key, value in self.measurements.items()
                 }
             ),
         )
@@ -99,13 +99,15 @@ class LocalPlans(Artifact):
         Returns
         -------
         dict
-            ``version``, ``config``, ``profiles``, ``plans``, ``candidates``
+            ``version``, ``config``, ``measurements``, ``plans``, ``candidates``
             and ``rejected``.
         """
         return {
             "version": 1,
             "config": self.config.to_dict(),
-            "profiles": {key: value.to_dict() for key, value in self.profiles.items()},
+            "measurements": {
+                key: value.to_dict() for key, value in self.measurements.items()
+            },
             "plans": plain(self.plans),
             "candidates": list(self.candidates),
             "rejected": plain(self.rejected),
@@ -138,13 +140,14 @@ class LocalPlans(Artifact):
             If ``payloads`` is not empty, or the record is not a version 1
             proposal.
         """
+        value = renamed_field(value, "profiles", "measurements")
         if (
             payloads
             or set(value)
             != {
                 "version",
                 "config",
-                "profiles",
+                "measurements",
                 "plans",
                 "candidates",
                 "rejected",
@@ -155,7 +158,10 @@ class LocalPlans(Artifact):
             raise ValueError("unsupported local Plan proposal")
         return cls(
             ResolvedTraining.from_dict(value["config"]),
-            {key: Profiles.from_dict(row) for key, row in value["profiles"].items()},
+            {
+                key: Measurements.from_dict(row)
+                for key, row in value["measurements"].items()
+            },
             value["plans"],
             value["candidates"],
             value["rejected"],

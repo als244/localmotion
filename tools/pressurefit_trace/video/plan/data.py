@@ -21,6 +21,7 @@ from localmotion.diagnostics.occupancy import (
     placement_rows,
 )
 from localmotion.planning.memory_search.annotated_plan import AnnotatedProgramPlan
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
 from tools.pressurefit_trace.data import annotate_recompute, short_task
 
 from .waits import TaskWaits
@@ -123,7 +124,7 @@ class PlanData:
             self.alias_members[member.alias_group_id].append(member)
         self.task_index = dict(self.facts.task_order)
         definitions = {t["task_id"]: t for t in self.program["tasks"]}
-        profiles = {p["profile_id"]: p for p in self.program["profiles"]}
+        measurements = {p[TASK_COST_ID]: p for p in self.program[TASK_COSTS]}
         intervals = {t["task_id"]: t for t in self.simulation["task_intervals"]}
         self.tasks = []
         for task_id in self.task_index:
@@ -133,8 +134,8 @@ class PlanData:
                     **definition,
                     **intervals[task_id],
                     **self.semantics.get("tasks", {}).get(task_id, {}),
-                    "profiled_duration_ns": int(
-                        profiles[definition["profile_id"]]["runtime_ns"]
+                    "measured_duration_ns": int(
+                        measurements[definition[TASK_COST_ID]]["runtime_ns"]
                     ),
                 }
             )

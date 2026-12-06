@@ -56,6 +56,6 @@ int main(void) {
     REPORT(LocalMotionObjectLocationSnapshot);
     REPORT(LocalMotionPytorchAdapterCapabilities);
     REPORT(LocalMotionPytorchPhysicalAdmission);
-    REPORT_VALUE(LOCALMOTION_PYTORCH_PROFILING_SCOPE_BASE);
+    REPORT_VALUE(LOCALMOTION_PYTORCH_MEASUREMENT_SCOPE_BASE);
     return EXIT_SUCCESS;
 }

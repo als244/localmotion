@@ -27,7 +27,7 @@ _MINIMUM_REGRESSION_RATIO = 0.95
 
 #: Simulation includes scheduled entry fetches, computation, and required
 #: terminal transfers. The measured cycle also includes frontend/caller work;
-#: profile fidelity and calibrated bandwidth variation account for other error.
+#: measurement fidelity and calibrated bandwidth variation account for other error.
 _MAXIMUM_SIMULATOR_ERROR = 0.10
 
 
@@ -148,7 +148,7 @@ def plan_result(plan: Plan, directory: Path) -> dict[str, Any]:
     import json
 
     recorded = json.loads((directory / "phases.json").read_text())
-    phases = {key: recorded[key] for key in ("build", "profile", "plan")}
+    phases = {key: recorded[key] for key in ("build", "measure", "plan")}
     summary = plan.summary
     return {
         "planning_seconds": sum(phases.values()),

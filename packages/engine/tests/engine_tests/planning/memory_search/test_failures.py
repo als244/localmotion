@@ -13,7 +13,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.planning.memory_search import (
@@ -33,8 +33,8 @@ def test_missing_initial_residency_uses_semantic_diagnostic() -> None:
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("input_storage", "cuda_0", 61),),
         objects=(ObjectSpec("input", "input_storage", 0, 61),),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
-        tasks=(TaskSpec("consume", resource, "profile", inputs=("input",)),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
+        tasks=(TaskSpec("consume", resource, "measure", inputs=("input",)),),
     )
 
     with pytest.raises(PlanInfeasibleError, match="has no initial residency"):
@@ -60,12 +60,12 @@ def test_required_task_geometry_reports_the_exact_capacity_constraint() -> None:
             ObjectSpec("right", "right_storage", 0, 61),
             ObjectSpec("output", "output_storage", 0, 61),
         ),
-        profiles=(TaskProfile("profile", 10, 0, "abi"),),
+        measurements=(TaskCost("measure", 10, 0, "abi"),),
         tasks=(
             TaskSpec(
                 "impossible",
                 resource,
-                "profile",
+                "measure",
                 inputs=("left", "right"),
                 outputs=("output",),
             ),
@@ -110,12 +110,12 @@ def test_workspace_larger_than_the_device_is_rejected_before_search() -> None:
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(),
         objects=(),
-        profiles=(TaskProfile("profile", 10, 123, "abi"),),
+        measurements=(TaskCost("measure", 10, 123, "abi"),),
         tasks=(
             TaskSpec(
                 "workspace",
                 ResourceSpec("cuda_0", ResourceKind.COMPUTE),
-                "profile",
+                "measure",
             ),
         ),
     )
@@ -139,16 +139,16 @@ def test_non_overlapping_workspace_and_object_maxima_are_not_combined() -> None:
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("state_storage", "cuda_0", 80),),
         objects=(ObjectSpec("state", "state_storage", 0, 80),),
-        profiles=(
-            TaskProfile("workspace_profile", 10, 60, "workspace_abi"),
-            TaskProfile("object_profile", 10, 0, "object_abi"),
+        measurements=(
+            TaskCost("workspace_measurement", 10, 60, "workspace_abi"),
+            TaskCost("object_measurement", 10, 0, "object_abi"),
         ),
         tasks=(
-            TaskSpec("workspace_only", resource, "workspace_profile"),
+            TaskSpec("workspace_only", resource, "workspace_measurement"),
             TaskSpec(
                 "objects_only",
                 resource,
-                "object_profile",
+                "object_measurement",
                 inputs=("state",),
             ),
         ),
@@ -177,12 +177,12 @@ def test_same_task_workspace_and_objects_remain_jointly_required() -> None:
         devices=(DeviceSpec("cuda_0"),),
         alias_groups=(AliasGroupSpec("state_storage", "cuda_0", 80),),
         objects=(ObjectSpec("state", "state_storage", 0, 80),),
-        profiles=(TaskProfile("profile", 10, 30, "abi"),),
+        measurements=(TaskCost("measure", 10, 30, "abi"),),
         tasks=(
             TaskSpec(
                 "oversized_task",
                 resource,
-                "profile",
+                "measure",
                 inputs=("state",),
             ),
         ),

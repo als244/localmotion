@@ -16,7 +16,7 @@ from localmotion import (
     build_forward,
     build_forward_backward,
     build_step,
-    measure_program,
+    measure_computation,
 )
 
 
@@ -52,9 +52,7 @@ def test_saved_provider_resource_lifecycle_and_memory(tmp_path, kind):
         example_kwargs=example[1],
         partition="whole",
         resources={
-            "lookup": Resource(
-                "engine_tests.resources._provider:initialize", options
-            )
+            "lookup": Resource("engine_tests.resources._provider:initialize", options)
         },
     )
     if kind == "forward":
@@ -69,11 +67,16 @@ def test_saved_provider_resource_lifecycle_and_memory(tmp_path, kind):
             **common,
         )
     assert not _active
-    profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
     assert not _active
-    assert profiles.metadata["provider_resource_bytes"] >= options["elements"] * 4
-    assert profiles.fixed_device_bytes >= profiles.metadata["provider_resource_bytes"]
-    save_plan(program, tmp_path, profiles=profiles)
+    assert measurements.metadata["provider_resource_bytes"] >= options["elements"] * 4
+    assert (
+        measurements.fixed_device_bytes
+        >= measurements.metadata["provider_resource_bytes"]
+    )
+    save_plan(program, tmp_path, measurements=measurements)
     torch.save(oracle(reference, [example], kind), tmp_path / "oracle.pt")
     run_worker(tmp_path)
     events = [

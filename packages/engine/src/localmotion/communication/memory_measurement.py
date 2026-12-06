@@ -4,7 +4,7 @@ from typing import Any
 
 import torch
 
-from localmotion.profiling.observation.observe import observe_task
+from localmotion.measurement.observation.observe import observe_task
 from localmotion.task.allocations.contract import TaskAllocationContract
 
 from .binding.groups import GroupBindings

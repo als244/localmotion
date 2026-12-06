@@ -23,7 +23,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
-    TaskProfile,
+    TaskCost,
     TaskSpec,
 )
 from localmotion.simulator import (
@@ -79,7 +79,7 @@ def test_initial_spill_capacity_failure_is_structured() -> None:
         objects=(
             ObjectSpec("spill_object", "spill_storage", 0, 128, ObjectRole.INPUT),
         ),
-        profiles=(),
+        measurements=(),
         tasks=(),
     )
     schedule = MemorySchedule(
@@ -129,12 +129,12 @@ def test_pending_fetch_reports_device_capacity_root_cause() -> None:
             ObjectSpec("resident", "resident_storage", 0, 64, ObjectRole.INPUT),
             ObjectSpec("spill_object", "spill_storage", 0, 128, ObjectRole.INPUT),
         ),
-        profiles=(TaskProfile("trigger_profile", 10, 0, "trigger_abi"),),
+        measurements=(TaskCost("trigger_measurement", 10, 0, "trigger_abi"),),
         tasks=(
             TaskSpec(
                 "trigger",
                 compute,
-                "trigger_profile",
+                "trigger_measurement",
                 inputs=("resident",),
             ),
         ),
@@ -175,18 +175,18 @@ def test_fetch_reserves_capacity_at_trigger_before_lane_head() -> None:
             ObjectSpec("first", "first_spill_storage", 0, 64, ObjectRole.INPUT),
             ObjectSpec("second", "second_spill_storage", 0, 64, ObjectRole.INPUT),
         ),
-        profiles=(TaskProfile("trigger_profile", 10, 0, "trigger_abi"),),
+        measurements=(TaskCost("trigger_measurement", 10, 0, "trigger_abi"),),
         tasks=(
             TaskSpec(
                 "first_trigger",
                 compute,
-                "trigger_profile",
+                "trigger_measurement",
                 inputs=("resident",),
             ),
             TaskSpec(
                 "second_trigger",
                 compute,
-                "trigger_profile",
+                "trigger_measurement",
                 dependencies=("first_trigger",),
                 inputs=("resident",),
             ),

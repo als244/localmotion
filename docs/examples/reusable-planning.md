@@ -1,6 +1,6 @@
 # Reusable planning and budget sweeps
 
-A saved ProfiledProgram contains its Program and applied profiles. It can be
+A saved MeasuredProgram contains its Program and applied measurements. It can be
 loaded independently, without a model instance, compiler cache, GPU, or runtime
 pool. Planning accepts new memory budgets and communication costs each time.
 
@@ -8,10 +8,10 @@ pool. Planning accepts new memory budgets and communication costs each time.
 
 ```python
 from localmotion import (
-    ProfiledProgram, CommunicationInfo, MemoryBudgets, plan_program, write_report,
+    MeasuredProgram, CommunicationInfo, MemoryBudgets, plan_program, write_report,
 )
 
-program = ProfiledProgram.load("profiled.lm")
+program = MeasuredProgram.load("measured.lm")
 communication = CommunicationInfo(
     fetch_bytes_per_second=24e9, evict_bytes_per_second=20e9,
 )
@@ -43,8 +43,8 @@ traversal; use an explicit loop to compare orderings. See
 from localmotion import sweep_programs
 
 result = sweep_programs(
-    {"batch4": ProfiledProgram.load("batch4.lm"),
-     "batch8": ProfiledProgram.load("batch8.lm")},
+    {"batch4": MeasuredProgram.load("batch4.lm"),
+     "batch8": MeasuredProgram.load("batch8.lm")},
     memory_budgets=[MemoryBudgets(gib << 30, 144 << 30) for gib in (8, 16, 28)],
     communication_info=communication,
 )
@@ -69,11 +69,11 @@ groups and input contracts. Weights and compatible provider libraries remain
 external. Compiler caches are optional and are not part of the artifact store.
 
 Manual task durations and memory values can produce simulation reports through
-`Profiles` and `apply_profiles`. Values without measurement metadata are estimates.
+`Measurements` and `apply_measurements`. Values without measurement metadata are estimates.
 Estimated memory does not qualify a Plan for execution. Unknown workspace or
 provider overhead must be supplied explicitly; it never defaults to zero.
 
-For reproducible comparisons, keep the Program, Profiles, CommunicationInfo,
+For reproducible comparisons, keep the Program, Measurements, CommunicationInfo,
 selected Plans and reports alongside the configuration and source revision. Each
 phase artifact is one archive file. The [phase API guide](../python/phases.md)
 describes their contents and compatibility checks.

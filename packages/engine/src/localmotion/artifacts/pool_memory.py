@@ -16,11 +16,11 @@ from .archive import Artifact
 
 
 @dataclass(frozen=True)
-class PoolMemoryProfile(Artifact):
+class PoolMemoryMeasurement(Artifact):
     """The measured device memory one spill pool configuration costs each worker.
 
     `measure_pool_memory` returns one for one logical rank, `combine` joins
-    ranks measured on distinct devices, and ``PoolMemoryProfile.load`` reads a
+    ranks measured on distinct devices, and ``PoolMemoryMeasurement.load`` reads a
     saved one. Passed to `plan_program` as ``pool_memory``, it caps the device
     budget at the memory observed available with the pool live
     (`physical_limit_bytes`) and adds the pool's process memory to the fixed
@@ -39,7 +39,8 @@ class PoolMemoryProfile(Artifact):
         each acquisition ``cycles``.
     """
 
-    artifact_kind: ClassVar[str] = "pool_memory_profile"
+    artifact_kind: ClassVar[str] = "pool_memory_measurement"
+    _previous_kinds = ("pool_memory_profile",)
     pool: Mapping[str, Any]
     ranks: tuple[Mapping[str, Any], ...]
 
@@ -138,33 +139,37 @@ class PoolMemoryProfile(Artifact):
         )
 
     @classmethod
-    def combine(cls, *profiles: Self) -> Self:
-        """Join profiles measured for different logical ranks into one.
+    def combine(cls, *measurements: Self) -> Self:
+        """Join measurements measured for different logical ranks into one.
 
         Nothing is measured again.
 
         Parameters
         ----------
-        *profiles : PoolMemoryProfile
-            Profiles of the same pool configuration, for distinct logical
+        *measurements : PoolMemoryMeasurement
+            Measurements of the same pool configuration, for distinct logical
             ranks on distinct devices.
 
         Returns
         -------
-        PoolMemoryProfile
-            A profile with every rank.
+        PoolMemoryMeasurement
+            A measurement with every rank.
 
         Raises
         ------
         ValueError
-            If no profile is given, the configurations differ, or a rank or
+            If no measurement is given, the configurations differ, or a rank or
             device repeats.
         """
-        if not profiles or any(p.pool != profiles[0].pool for p in profiles):
+        if not measurements or any(
+            p.pool != measurements[0].pool for p in measurements
+        ):
             raise ValueError(
                 "combined pool measurements require identical configurations"
             )
-        return cls(profiles[0].pool, tuple(r for p in profiles for r in p.ranks))
+        return cls(
+            measurements[0].pool, tuple(r for p in measurements for r in p.ranks)
+        )
 
     def rank(self, logical_rank: int) -> Mapping[str, Any]:
         """Return one logical rank's record.
@@ -182,7 +187,7 @@ class PoolMemoryProfile(Artifact):
         Raises
         ------
         ValueError
-            If the profile has no such rank.
+            If the measurement has no such rank.
         """
         for rank in self.ranks:
             if rank["logical_rank"] == logical_rank:
@@ -270,7 +275,7 @@ class PoolMemoryProfile(Artifact):
         Raises
         ------
         ValueError
-            If the profile has no such rank.
+            If the measurement has no such rank.
         """
         return max(
             max(self._outside((*c["live"], *c["warmed"])))
@@ -286,14 +291,14 @@ class PoolMemoryProfile(Artifact):
         gpu: str | None = None,
         spill_kind: str | None = None,
     ) -> None:
-        """Check that the profile fits a Program's planning inputs.
+        """Check that the measurement fits a Program's planning inputs.
 
         Parameters
         ----------
         spill_bytes : int
             The spill budget, in bytes; the measured capacity must equal it.
         world_size : int
-            The Program's logical ranks; the profile must cover exactly them.
+            The Program's logical ranks; the measurement must cover exactly them.
         gpu : str, optional
             The Program's device name; every rank must have been measured on
             one.
@@ -335,7 +340,7 @@ class PoolMemoryProfile(Artifact):
         Raises
         ------
         ValueError
-            If the profile has no such rank, or the device name or library
+            If the measurement has no such rank, or the device name or library
             hashes differ.
         """
         measured = self.rank(logical_rank)["identity"]
@@ -350,7 +355,7 @@ class PoolMemoryProfile(Artifact):
             )
 
     def to_dict(self) -> dict[str, Any]:
-        """Return the profile as plain data.
+        """Return the measurement as plain data.
 
         Returns
         -------
@@ -363,19 +368,19 @@ class PoolMemoryProfile(Artifact):
     def from_dict(
         cls, value: dict[str, Any], *, payloads: Mapping[str, bytes] | None = None
     ) -> Self:
-        """Rebuild a profile from `to_dict` data.
+        """Rebuild a measurement from `to_dict` data.
 
         Parameters
         ----------
         value : dict
-            The profile, in `to_dict` form.
+            The measurement, in `to_dict` form.
         payloads : mapping of str to bytes, optional
-            Ignored; a profile holds no binary payloads.
+            Ignored; a measurement holds no binary payloads.
 
         Returns
         -------
-        PoolMemoryProfile
-            The profile.
+        PoolMemoryMeasurement
+            The measurement.
 
         Raises
         ------

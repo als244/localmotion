@@ -1,4 +1,4 @@
-"""Portable communication assumptions, separate from task profiles."""
+"""Portable communication assumptions, separate from task measurements."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ class CommunicationInfo(Artifact):
     """Transfer and collective costs for planning, measured or supplied.
 
     `measure_communication` returns one; one written by hand plans with
-    assumed rates. It is kept apart from task profiles, so a change of
+    assumed rates. It is kept apart from task measurements, so a change of
     interconnect or backend replaces it alone. A fetch copies a value from the
     spill pool to the device, an eviction back. A collective with a matching
     measurement takes its measured time; any other is estimated as a ring
@@ -42,7 +42,7 @@ class CommunicationInfo(Artifact):
         one node.
     metadata : mapping, default {}
         Provenance, such as the measured ``spill_kind``, ``backend_setup``,
-        ``profiling_options`` and ``host_placement``. ``timing_kind`` is
+        ``measurement_options`` and ``host_placement``. ``timing_kind`` is
         ``"estimated"`` for edited or assumed timings.
     scale_up_bytes_per_second : float, optional
         Per-rank collective rate between ranks on one node, in bytes per

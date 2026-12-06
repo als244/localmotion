@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from localmotion.artifacts.profiled_program import ProfiledProgram
+from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.planning.memory_search.program import AnnotatedProgramPlan
 from localmotion.schema import artifact_schema
 from tools._serialization import (
@@ -31,7 +31,7 @@ def save_annotated_plan(
     plan: AnnotatedProgramPlan,
     *,
     metadata: Mapping[str, object] | None = None,
-    source_program: ProfiledProgram | None = None,
+    source_program: MeasuredProgram | None = None,
     output_root: Path,
 ) -> Path:
     """Save one plan under independent budget and bandwidth axes."""
@@ -67,7 +67,7 @@ def save_annotated_plan(
     )
     manifest = {
         "schema": _SELECTION_SCHEMA,
-        "source_profiled_program_digest": case.program_digest,
+        "source_measured_program_digest": case.program_digest,
         "source_program_digest": plan.program.digest,
         "memory_budgets": plan.memory_budgets.to_dict(),
         "transfer_bandwidths": plan.transfer_bandwidths.to_dict(),

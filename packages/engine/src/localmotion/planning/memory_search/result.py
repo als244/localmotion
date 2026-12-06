@@ -203,7 +203,10 @@ class ProgramPlanResult:
                 )
             device = self.simulation_config.devices[0]
             workspace = max(
-                (profile.workspace_bytes for profile in self.program.profiles),
+                (
+                    measurement.workspace_bytes
+                    for measurement in self.program.measurements
+                ),
                 default=0,
             )
             admission = PhysicalAdmission(

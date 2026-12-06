@@ -18,9 +18,9 @@ from localmotion_client.config.preparation import PresetDefaults
 from localmotion_client.preparation import (
     BuildCase,
     BuildOptions,
+    MeasurementConfig,
     PlanningOptions,
     Policy,
-    ProfilingConfig,
 )
 from localmotion_client.protocol.preparation import ResolvedPreparation
 
@@ -228,14 +228,14 @@ def resolve_preparation(
             SearchOptions.from_dict(planning["search"], "planning.search"),
             PlanningOptions(**overrides),
         ).to_dict()
-    profiling, origin = (
-        (supplied.profiling, "explicit")
-        if supplied.profiling is not None
-        else (preset.profiling, "preset")
-        if preset.profiling is not None
-        else (ProfilingConfig(), "engine_default")
+    measurement, origin = (
+        (supplied.measurement, "explicit")
+        if supplied.measurement is not None
+        else (preset.measurement, "preset")
+        if preset.measurement is not None
+        else (MeasurementConfig(), "engine_default")
     )
-    origins["profiling"] = origin
+    origins["measurement"] = origin
     headroom, origin = (
         (supplied.external_headroom_bytes, "explicit")
         if supplied.external_headroom_bytes is not None
@@ -252,7 +252,7 @@ def resolve_preparation(
         installed.component.id,
         installed.source,
         cases,
-        profiling,
+        measurement,
         PlanningOptions(**planning),
         origins,
         supplied.reuse,

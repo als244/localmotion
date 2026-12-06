@@ -14,10 +14,10 @@ from torch.utils._pytree import tree_map
 from localmotion import (
     CommunicationInfo,
     MemoryBudgets,
-    apply_profiles,
+    apply_measurements,
     build_forward,
     build_step,
-    measure_program,
+    measure_computation,
     plan_program,
 )
 from localmotion.errors import PlanInfeasibleError
@@ -98,9 +98,11 @@ def test_shared_evaluation_and_checkpoint_in_cold_workers(tmp_path):
         }
     plans = {}
     for name, program in programs.items():
-        profiles = measure_program(program, warmup_seconds=0.001, measure_seconds=0.002)
+        measurements = measure_computation(
+            program, warmup_seconds=0.001, measure_seconds=0.002
+        )
         plans[name] = plan_program(
-            apply_profiles(program, profiles),
+            apply_measurements(program, measurements),
             memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
             communication_info=CommunicationInfo(1e10, 1e10),
         )

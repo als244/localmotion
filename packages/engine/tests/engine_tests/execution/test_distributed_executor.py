@@ -80,7 +80,7 @@ def test_distributed_saved_executor(
         print(f"{kind}: {phase} passed", flush=True)
 
     run("build", False, kind, ownership)
-    run("profile")
+    run("measure")
     run("communicate", True)
     run("plan", False, variant, memory_policy)
     run("execute", True)

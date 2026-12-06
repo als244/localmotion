@@ -15,10 +15,10 @@ flowchart LR
     model["Model + example calls<br/>parallelism + build policies"]
     build["build_forward<br/>build_forward_backward<br/>build_step"]
     program["Program"]
-    measure["measure_program"]
-    profiles["Profiles<br/>measured or manually supplied"]
-    apply["apply_profiles"]
-    profiled["ProfiledProgram"]
+    measure["measure_computation"]
+    measurements["Measurements<br/>measured or manually supplied"]
+    apply["apply_measurements"]
+    measured["MeasuredProgram"]
     comm["CommunicationInfo<br/>topology, rates, measurements"]
     plan["plan_program<br/>sweep_programs"]
     executable["Plan"]
@@ -26,9 +26,9 @@ flowchart LR
     executor["Fresh worker: Executor"]
 
     model --> build --> program
-    program --> measure --> profiles
+    program --> measure --> measurements
     program --> apply
-    profiles --> apply --> profiled --> plan
+    measurements --> apply --> measured --> plan
     comm --> plan
     plan --> executable
     executable --> report
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|---|
 | Build | Capture, partition, differentiate, finalize implementations, and lower graph/storage structure. Preserve save/recompute alternatives and semantic source names. | PyTorch; a representative GPU when compilation or provider selection requires it. No execution pools. |
 | Measure | Record task timing, unresolved memory requirements and allocation behavior without changing task definitions. | GPU with the ordinary allocator and bounded allocation observation. No execution pools. |
-| Apply profiles | Validate coverage and compatibility; snapshot supplied costs and memory evidence. | CPU, without PyTorch or runtime setup. |
+| Apply measurements | Validate coverage and compatibility; snapshot supplied costs and memory evidence. | CPU, without PyTorch or runtime setup. |
 | `measure_communication` | Optionally calibrate host copies and collectives independently of task measurement. | GPU; real process groups for collective probes. |
 | Plan/search | Choose traversal, optimizer ordering, task alternatives, residency and transfers under memory/communication constraints. Simulate and, when evidence permits, assign physical ranges. | CPU, without PyTorch or execution pools. |
 | Execute | Bind workers/resources, install the allocator, initialize bounded tensor chunks and dispatch the saved schedule. | Fresh GPU worker; real process groups for distributed plans. |
@@ -57,12 +57,12 @@ See [the phase guide](../python/phases.md) for examples and the
 | Public artifact | Contents |
 |---|---|
 | `Program` | One concrete call/step candidate: fixed input signatures, task code, dependencies, tensor/storage geometry, implementation identities and alternatives. No task durations. |
-| `Profiles` | Editable numeric task records for one hardware/runtime setup, including timings and missing/dynamic memory evidence. |
-| `ProfiledProgram` | A Program plus a validated snapshot of its applied profiles. |
+| `Measurements` | Editable numeric task records for one hardware/runtime setup, including timings and missing/dynamic memory evidence. |
+| `MeasuredProgram` | A Program plus a validated snapshot of its applied measurements. |
 | `Plan` | Selected work, schedule, timeline, physical layout when available, diagnostics, code and worker/input contracts. |
 | `SweepResult` | Each candidate/budget result and the best Plan per budget. |
 
-Artifacts have explicit save/load using a single archive. `ProfiledProgram` and
+Artifacts have explicit save/load using a single archive. `MeasuredProgram` and
 `Plan` include their required upstream artifacts; they do not depend on old cache
 directories. Compiler caches are optional acceleration, separate from artifacts.
 Checkpoint values and compatible runtime/provider libraries remain external.
@@ -89,14 +89,14 @@ admits share model state. Preparation runs before worker execution.
 ## Source organization
 
 The top-level `localmotion` package exposes the small public API lazily. CPU
-artifact inspection, profile application, planning and reporting do not import
+artifact inspection, measurement application, planning and reporting do not import
 PyTorch or install the execution allocator.
 
 | Python directory | Responsibility |
 |---|---|
 | `artifacts/` | Public artifacts, validation, archive encoding and tensor/task descriptions. |
 | `build/` | Public builders, capture composition, compilation and lowering. |
-| `profiling/` | GPU task measurement and CPU profile application. |
+| `measurement/` | GPU task measurement and CPU measurement application. |
 | `parallelism/` | Logical groups, parameter placement and storage declarations. |
 | `resources/` | Generic provider descriptions, checked initialization and lifecycle. |
 | `communication/` | Communication costs, calibration and worker group binding. |

@@ -72,7 +72,7 @@ scratch buffer and two rings with edge scratch. The example above consumes
 aligned host memory. A larger cap alone creates no extra slots. Setup fails if
 the configured buffers exceed the cap.
 
-Control counters, framework initialization scratch and compiler/profiling
+Control counters, framework initialization scratch and compiler/measurement
 workspace are additional. The cap is not a limit on whole-process host memory.
 The Python [`SSDPool`](../reference/engine/execution.rst) applies additional
 configuration bounds.

@@ -140,10 +140,10 @@ def test_task_graph_rejects_unknown_records_and_invalid_mutations() -> None:
     program = representative_program()
     last = program.tasks[-1]
     assert_invalid(
-        "program.tasks[3].profile_id",
+        "program.tasks[3].measurement_id",
         lambda: replace(
             program,
-            tasks=(*program.tasks[:-1], replace(last, profile_id="missing")),
+            tasks=(*program.tasks[:-1], replace(last, measurement_id="missing")),
         ),
     )
     assert_invalid(

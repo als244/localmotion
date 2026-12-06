@@ -5,7 +5,12 @@ from dataclasses import replace
 
 import pytest
 
-from localmotion import CommunicationInfo, MemoryBudgets, apply_profiles, plan_program
+from localmotion import (
+    CommunicationInfo,
+    MemoryBudgets,
+    apply_measurements,
+    plan_program,
+)
 from localmotion.task.allocations.contract import TaskAllocationContract
 from localmotion.task.allocations.events import (
     TaskAllocationEvent,
@@ -13,7 +18,7 @@ from localmotion.task.allocations.events import (
 )
 
 from ._example import options
-from .test_collective_tasks import collective_program, compute_profiles
+from .test_collective_tasks import collective_program, compute_measurements
 
 
 def measured_info():
@@ -100,17 +105,17 @@ def test_memory_records_reject_understatement_and_mismatch(damage):
 
 
 def test_planning_binds_communication_memory_without_compute_remeasurement(tmp_path):
-    profiled = apply_profiles(collective_program(), compute_profiles())
-    assert profiled.task_profiles["reduce"].workspace_bytes is None
+    measured = apply_measurements(collective_program(), compute_measurements())
+    assert measured.task_measurements["reduce"].workspace_bytes is None
     baseline = measured_info()
     for fixed in (96, 160):
         result = plan_program(
-            profiled,
+            measured,
             memory_budgets=MemoryBudgets(512, 1024),
             communication_info=replace(baseline, fixed_device_bytes=fixed),
             search_options=options(),
         )
-        assert result.profiled_program.fixed_device_bytes == 0
+        assert result.measured_program.fixed_device_bytes == 0
         assert result.fixed_device_bytes == fixed
         assert result.summary["communication_fixed_bytes"] == fixed
         assert result.summary["execution_peak_bytes"] == fixed + 128
@@ -124,7 +129,7 @@ def test_planning_binds_communication_memory_without_compute_remeasurement(tmp_p
 
 
 def test_planning_rejects_missing_or_incompatible_communication_memory():
-    profiled = apply_profiles(collective_program(), compute_profiles())
+    measured = apply_measurements(collective_program(), compute_measurements())
     for info, error in (
         (
             replace(
@@ -144,7 +149,7 @@ def test_planning_rejects_missing_or_incompatible_communication_memory():
     ):
         with pytest.raises(ValueError, match=error):
             plan_program(
-                profiled,
+                measured,
                 memory_budgets=MemoryBudgets(512, 1024),
                 communication_info=info,
                 search_options=options(),
@@ -153,7 +158,7 @@ def test_planning_rejects_missing_or_incompatible_communication_memory():
     value["metadata"]["memory_scope"]["setup"] = {"hardware": "different"}
     with pytest.raises(ValueError, match="different groups/setup"):
         plan_program(
-            profiled,
+            measured,
             memory_budgets=MemoryBudgets(512, 1024),
             communication_info=CommunicationInfo.from_dict(value),
             search_options=options(),
@@ -165,9 +170,9 @@ def test_memory_observation_does_not_override_bandwidth_estimated_timing():
     value["measurements"][0]["duration_seconds"] = None
     info = CommunicationInfo.from_dict(value)
     info = replace(info, scale_up_bytes_per_second=1e9, scale_up_latency_seconds=0)
-    profiled = apply_profiles(collective_program(), compute_profiles())
-    result = profiled._costed_ir(info)
-    reduction = next(p for p in result.profiles if p.profile_id == "reduce")
+    measured = apply_measurements(collective_program(), compute_measurements())
+    result = measured._costed_ir(info)
+    reduction = next(p for p in result.measurements if p.measurement_id == "reduce")
     assert reduction.runtime_ns == 16
     assert reduction.workspace_bytes == 16
 
@@ -191,6 +196,6 @@ def test_communication_memory_is_scoped_to_backend_settings():
     value["scale_up_bytes_per_second"] = 1e9
     value["scale_up_latency_seconds"] = 0
     with pytest.raises(ValueError, match="workspace_bytes"):
-        apply_profiles(program, compute_profiles())._costed_ir(
+        apply_measurements(program, compute_measurements())._costed_ir(
             CommunicationInfo.from_dict(value)
         )

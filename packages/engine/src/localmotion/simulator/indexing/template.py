@@ -192,7 +192,7 @@ def index_simulation_template(
     object_alias = {
         item.object_id: alias_index[item.alias_group_id] for item in program.objects
     }
-    profiles = {item.profile_id: item for item in program.profiles}
+    measurements = {item.measurement_id: item for item in program.measurements}
     tasks = (
         program.selected_tasks(selections) if selected_tasks is None else selected_tasks
     )
@@ -263,7 +263,7 @@ def index_simulation_template(
             phase_offsets.append(len(phases))
     c_phases = arena.keep((CTransferPhase * len(phases))(*phases))
     timing = timing_tables(
-        tuple(profiles[item.profile_id] for item in tasks),
+        tuple(measurements[item.measurement_id] for item in tasks),
         tuple(logical_phases),
         resources,
         arena,
@@ -310,10 +310,10 @@ def index_simulation_template(
         ),
         task_resource_lane=arena.u32(tuple(item.resource.lane for item in tasks)),
         task_runtime_ns=arena.u64(
-            tuple(profiles[item.profile_id].runtime_ns for item in tasks)
+            tuple(measurements[item.measurement_id].runtime_ns for item in tasks)
         ),
         task_workspace_bytes=arena.u64(
-            tuple(profiles[item.profile_id].workspace_bytes for item in tasks)
+            tuple(measurements[item.measurement_id].workspace_bytes for item in tasks)
         ),
         task_start_physical_deltas=empty_i64,
         task_completion_physical_deltas=empty_i64,
