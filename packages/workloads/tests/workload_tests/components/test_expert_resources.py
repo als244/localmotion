@@ -9,6 +9,9 @@ import pytest
 import torch
 
 from localmotion import Parallelism, Resource
+from localmotion.parallelism.reductions import gradient_reduction
+from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
+from localmotion_client.parallelism import expert_parallel
 from localmotion_workloads.components.expert_parallel import describe, ownership
 from localmotion_workloads.integrations import expert_parallel as resources
 
@@ -27,6 +30,40 @@ def dimensions(**changes):
             **changes,
         }
     )
+
+
+def test_two_ep8_groups_share_only_corresponding_expert_slices():
+    layout = expert_parallel(
+        16,
+        ranks_per_expert_group=8,
+        experts=["blocks.*.moe.experts.*"],
+        min_shard_bytes=0,
+    )
+    config = dimensions(n_experts=128)
+    resource = describe(config, "qwen3moe", layout, 64, grad_dtype="float32")
+    exchange = resource.groups["exchange"]
+    assert resource.options["config"]["ep_size"] == 8
+    assert exchange.groups == (tuple(range(8)), tuple(range(8, 16)))
+    local_experts = (16, 128, 256)
+    bank, router = resolve_parameters(
+        layout,
+        (
+            ParameterGeometry(
+                ("blocks.0.moe.experts.gate_up_weight",), local_experts, True
+            ),
+            ParameterGeometry(("blocks.0.moe.router.weight",), (128, 128), True),
+        ),
+    )
+    pairs = tuple((r, r + 8) for r in range(8))
+    assert bank.global_shape == (128, 128, 256)
+    assert bank.copy_groups == bank.optimizer.groups == bank.gradients.groups == pairs
+    assert bank.compute_weights.groups == tuple((r,) for r in range(16))
+    (reduction,) = gradient_reduction(bank).phases
+    assert reduction.operation == "reduce_scatter" and reduction.groups == pairs
+    assert reduction.output_elements * 2 == reduction.input_elements
+    assert router.optimizer.groups == (tuple(range(16)),)
+    for index, (first, second) in enumerate(pairs):
+        assert exchange.index(first) == exchange.index(second) == index
 
 
 @pytest.mark.parametrize("family", ["qwen3moe", "qwen35moe", "olmoe"])

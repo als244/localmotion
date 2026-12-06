@@ -145,6 +145,14 @@ def test_terminal_shard_store_removes_publication_and_preserves_its_dependencies
     )
 
 
+def test_different_group_members_that_store_the_owned_range_need_no_publication():
+    measured = measured_update(((0, 1), (2, 3)), stored_groups=((0, 3), (2, 1)))
+    assert [t.task_id for t in elide_weight_gathers(measured).program.tasks] == [
+        "update",
+        "finish",
+    ]
+
+
 @pytest.mark.parametrize(
     "options",
     [

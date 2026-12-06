@@ -19,6 +19,11 @@ _WIDTHS = {
 }
 
 
+def weight_gather_dtype(dtype: str) -> str:
+    """Gather an encoded payload as bytes when its scalar type has no transport."""
+    return dtype if dtype in _WIDTHS else "torch.uint8"
+
+
 @dataclass(frozen=True, order=True)
 class CollectiveRequest:
     operation: str

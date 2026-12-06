@@ -10,6 +10,7 @@ from typing import Any, BinaryIO
 
 from localmotion.diagnostics.occupancy.page import html_parts, script_json
 from localmotion_client.parallelism import Parallelism, data_parallel, expert_parallel
+from localmotion_client.parallelism.placements import Sharded
 
 
 def _layout_labels(rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
@@ -29,16 +30,23 @@ def _layout_labels(rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
         fields = [field.path for field in layout.inputs.fields]
         outputs = layout.inputs.outputs
         if layout.parameter_placements:
-            if layout.num_replicas != 1:
+            placement = next(iter(layout.parameter_placements.values()))
+            if layout.num_replicas != 1 or not isinstance(placement, Sharded):
                 continue
+            width = layout.group(placement.group).size
             standard = expert_parallel(
                 ranks,
                 fields=fields,
                 experts=list(layout.parameter_placements),
+                ranks_per_expert_group=width,
                 outputs=outputs,
                 min_shard_bytes=floor,
             )
-            name = f"Expert parallel (EP{ranks})"
+            name = (
+                f"Expert parallel (EP{width})"
+                if width == ranks
+                else f"Expert parallel ({ranks // width} groups of {width} ranks)"
+            )
         else:
             standard = data_parallel(
                 ranks,

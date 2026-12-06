@@ -13,6 +13,7 @@ from localmotion_client.config.plan_candidates import (
 
 from .gradients import optimizer_reductions
 from .order import coordinates
+from .publications import publication_name
 from .tasks import TrainingSequence
 
 
@@ -73,21 +74,31 @@ def place_optimizer(
     )
     previous = "invocation_start"
     previous_position = 0
+    published: dict[str, str] = {}
     for component in components:
         inputs = tuple(dict.fromkeys(slot["object_id"] for slot in component["inputs"]))
         reductions = component.get("reductions", ())
-        accesses = [
-            touch
-            for value in (*inputs, *(item["source"] for item in reductions))
-            for touch in touches.get(aliases[value], ())
-        ]
+        reads = tuple(
+            dict.fromkeys(
+                aliases[v] for v in (*inputs, *(item["source"] for item in reductions))
+            )
+        )
+        accesses = [touch for alias in reads for touch in touches.get(alias, ())]
         position = (
             len(sequence.tasks) - 1
             if ordering == "tail"
             else max((index for index, _ in accesses), default=0)
         )
         ready = max(position, previous_position)
-        dependencies = tuple(dict.fromkeys((previous, *(task for _, task in accesses))))
+        dependencies = tuple(
+            dict.fromkeys(
+                (
+                    previous,
+                    *(task for _, task in accesses),
+                    *(published[alias] for alias in reads if alias in published),
+                )
+            )
+        )
         following = bisect_right(backward_ends, position)
         overlap = (
             bool(reductions)
@@ -118,21 +129,23 @@ def place_optimizer(
         )
         block.append(task)
         previous = identifier
+        publication_ready = identifier
         for publication in component.get("publications", ()):
-            publish_id = f"{identifier}.publish.{publication['name']}"
+            publish_id = publication_name(identifier, publication)
             destination = publication["destination"]
             block.append(
                 TaskSpec(
                     publish_id,
-                    ResourceSpec(device_id, ResourceKind.COMPUTE),
+                    ResourceSpec(device_id, ResourceKind.COMMUNICATION),
                     publication[TASK_FORM_KEY],
-                    dependencies=(previous,),
+                    dependencies=(publication_ready,),
                     inputs=(publication["source"], destination),
                     mutations=(MutationSpec(destination),),
                     phase="weight_communication",
                 )
             )
-            previous = publish_id
+            published[aliases[destination]] = publish_id
+            publication_ready = publish_id
         entries[identifier] = {
             "task_id": identifier,
             "input_slots": component["inputs"],

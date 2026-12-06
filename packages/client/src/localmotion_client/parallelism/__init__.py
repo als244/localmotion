@@ -135,6 +135,7 @@ def expert_parallel(
     *,
     fields: Sequence[Sequence[str]] | None = None,
     experts: Sequence[str],
+    ranks_per_expert_group: int | None = None,
     outputs: Mapping[str, OutputPlacement | Mapping[str, Any]] | None = None,
     min_shard_bytes: int = MIN_SHARD_BYTES,
 ) -> Parallelism:
@@ -155,6 +156,10 @@ def expert_parallel(
         Name patterns of the expert parameters, such as
         ``"layers.*.mlp.experts.*"``. Each is split across the workers along
         its first dimension.
+    ranks_per_expert_group : int, optional
+        Ranks that split the expert bank and exchange tokens. Defaults to all
+        ranks. With multiple groups, corresponding ranks retain the same
+        compute experts and shard their gradient and optimizer state.
     outputs : mapping of str to OutputPlacement or mapping, optional
         How each named output is assembled across workers, as in
         `data_parallel`.
@@ -168,22 +173,49 @@ def expert_parallel(
     Parallelism
         The parallelism declaration, passed as a run's ``parallelism`` setting.
     """
+    width = ranks if ranks_per_expert_group is None else ranks_per_expert_group
+    if (
+        type(ranks) is not int
+        or ranks <= 0
+        or type(width) is not int
+        or width <= 0
+        or ranks % width
+    ):
+        raise ValueError("ranks_per_expert_group must be a positive divisor of ranks")
+    groups = {
+        "all_ranks": (tuple(range(ranks)),),
+        "local": tuple((r,) for r in range(ranks)),
+    }
+    expert_group = "all_ranks"
+    expert_storage = ParameterStorage(group="local")
+    if width < ranks:
+        expert_group = "experts"
+        groups["experts"] = tuple(
+            tuple(range(start, start + width)) for start in range(0, ranks, width)
+        )
+        groups["expert_copies"] = tuple(
+            tuple(range(index, ranks, width)) for index in range(width)
+        )
+        expert_storage = ParameterStorage(
+            group="expert_copies",
+            compute_weights="replicated",
+            gradients="sharded",
+            optimizer="sharded",
+            min_shard_bytes=0,
+        )
     return Parallelism(
         ranks_per_replica=ranks,
         num_replicas=1,
-        groups={
-            "all_ranks": (tuple(range(ranks)),),
-            "local": tuple((r,) for r in range(ranks)),
-        },
+        groups=groups,
         default_parameter_placement=Replicated(),
-        parameter_placements={name: Sharded("all_ranks", 0) for name in experts},
+        parameter_placements={name: Sharded(expert_group, 0) for name in experts},
         default_parameter_storage=ParameterStorage(
             group="all_ranks",
-            weights="replicated",
+            compute_weights="replicated",
             gradients="replicated",
             optimizer="sharded",
             min_shard_bytes=min_shard_bytes,
         ),
-        parameter_storage={name: ParameterStorage(group="local") for name in experts},
+        parameter_storage={name: expert_storage for name in experts},
         inputs=_data_inputs(ranks, fields=fields, outputs=outputs),
     )

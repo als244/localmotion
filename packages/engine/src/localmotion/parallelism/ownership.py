@@ -40,7 +40,7 @@ class ParameterOwnership:
     global_shape: tuple[int, ...]
     trainable: bool
     copy_groups: tuple[tuple[int, ...], ...]
-    weights: StorageOwnership
+    compute_weights: StorageOwnership
     gradients: StorageOwnership
     optimizer: StorageOwnership
     min_shard_bytes: int = 0
@@ -58,4 +58,7 @@ class ParameterOwnership:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        record = asdict(self)
+        # Version 1 checkpoints identify model state from these exact ownership keys.
+        record["weights"] = record.pop("compute_weights")
+        return record

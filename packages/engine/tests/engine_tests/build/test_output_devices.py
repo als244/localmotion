@@ -180,7 +180,7 @@ def test_replicated_dp_step_finalizes_gradient_copy_kernels():
         master_dtype=torch.float32,
         parallelism=Parallelism.dp(
             ranks_per_replica=2,
-            weights="replicated",
+            compute_weights="replicated",
             gradients="replicated",
             optimizer="replicated",
             min_shard_bytes=0,

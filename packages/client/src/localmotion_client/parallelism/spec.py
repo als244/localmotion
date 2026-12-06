@@ -84,7 +84,7 @@ class Parallelism:
     default_parameter_storage: ParameterStorage = field(
         default_factory=lambda: ParameterStorage(
             group="all_ranks",
-            weights="sharded",
+            compute_weights="sharded",
             gradients="sharded",
             optimizer="sharded",
         )
@@ -128,7 +128,7 @@ class Parallelism:
                 self.group(placement.group)
         for storage in (ParameterStorage(), *self.parameter_storage.values()):
             storage = storage.inherit(self.default_parameter_storage)
-            for component in ("weights", "gradients", "optimizer"):
+            for component in ("compute_weights", "gradients", "optimizer"):
                 self.group(storage.group_for(component))
         if self.inputs is not None:
             if not isinstance(self.inputs, InputPlacement):
@@ -141,7 +141,7 @@ class Parallelism:
         *,
         ranks_per_replica: int = 1,
         num_replicas: int = 1,
-        weights: StorageMode = "sharded",
+        compute_weights: StorageMode = "sharded",
         gradients: StorageMode = "sharded",
         optimizer: StorageMode = "sharded",
         min_shard_bytes: int = MIN_SHARD_BYTES,
@@ -155,7 +155,7 @@ class Parallelism:
             Ranks that together store one copy of the model state.
         num_replicas : int, default 1
             Copies of that layout.
-        weights : str, default "sharded"
+        compute_weights : str, default "sharded"
             How weights are stored over a replica's ranks: ``"sharded"`` or
             ``"replicated"``.
         gradients : str, default "sharded"
@@ -181,7 +181,7 @@ class Parallelism:
             inputs=inputs,
             default_parameter_storage=ParameterStorage(
                 group="all_ranks",
-                weights=weights,
+                compute_weights=compute_weights,
                 gradients=gradients,
                 optimizer=optimizer,
                 min_shard_bytes=min_shard_bytes,
@@ -299,6 +299,25 @@ class Parallelism:
         return cls(**data)
 
 
+# Persist the original storage field names in content-addressed saved artifacts.
+_STORAGE_WIRE_KEYS = {
+    "weights": "compute_weights",
+    "weight_group": "compute_weight_group",
+}
+
+
+def saved_parallelism(layout: Parallelism) -> dict[str, Any]:
+    """Encode a layout for artifact and checkpoint identities, including v1 files."""
+    record = layout.to_dict()
+    for storage in (
+        record["default_parameter_storage"],
+        *record["parameter_storage"].values(),
+    ):
+        for old, current in _STORAGE_WIRE_KEYS.items():
+            storage[old] = storage.pop(current)
+    return record
+
+
 _REQUIRED_KEYS = (
     "default_parameter_placement",
     "parameter_placements",
@@ -309,6 +328,12 @@ _OPTIONAL_KEYS = ("ranks_per_replica", "num_replicas", "groups", "inputs")
 
 
 def _storage_from_record(value: Mapping[str, Any], where: str) -> ParameterStorage:
+    value = dict(value)
+    for old, current in _STORAGE_WIRE_KEYS.items():
+        if old in value:
+            if current in value:
+                raise ValueError(f"{where}: both {old!r} and {current!r} were supplied")
+            value[current] = value.pop(old)
     keys = [item.name for item in fields(ParameterStorage)]
     for key in value:
         if key not in keys:

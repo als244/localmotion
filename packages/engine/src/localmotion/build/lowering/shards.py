@@ -21,7 +21,7 @@ def weight_shards(
     for entry in program.bindings["registrations"]:
         parameter = by_name[entry["name"]]
         object_id = entry["object_id"]
-        groups = parameter.weights.groups
+        groups = parameter.compute_weights.groups
         # A frozen representation has independently stored physical components:
         # keep tiny scales replicated even when its payload remains sharded.
         if (

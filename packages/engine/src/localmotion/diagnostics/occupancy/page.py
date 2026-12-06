@@ -172,6 +172,7 @@ def page_data(
                 None if span.overhead_ns is None else span.overhead_ns / 1e9,
                 coordinates(name),
                 collectives.get(span.task_id),
+                span.task_id,
             ]
         )
     data["compute"] = compute

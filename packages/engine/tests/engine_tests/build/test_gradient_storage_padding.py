@@ -34,7 +34,7 @@ def test_reduced_gradient_uses_plain_fp32_storage_for_a_bf16_compute_weight():
         model,
         Parallelism.dp(
             ranks_per_replica=2,
-            weights="replicated",
+            compute_weights="replicated",
             gradients="replicated",
             optimizer="replicated",
         ),
@@ -81,7 +81,7 @@ def test_replicated_gradient_keeps_its_extent_before_optimizer_padding(
             model,
             Parallelism.dp(
                 ranks_per_replica=2,
-                weights="replicated",
+                compute_weights="replicated",
                 gradients=gradients,
                 optimizer=optimizer,
                 min_shard_bytes=0,

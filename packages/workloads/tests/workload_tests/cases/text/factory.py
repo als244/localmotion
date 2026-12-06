@@ -64,7 +64,7 @@ def experiment(
     parallelism = Parallelism.dp(
         ranks_per_replica=ranks,
         num_replicas=num_replicas,
-        weights=weights,
+        compute_weights=weights,
         gradients=gradients,
         optimizer=optimizer,
         min_shard_bytes=0,

@@ -72,13 +72,11 @@ def validate_step(
         return
     if any(
         item.trainable
-        and any(
-            component.groups != item.optimizer.groups and len(component.groups[0]) > 1
-            for component in (item.weights, item.gradients)
-        )
+        and item.gradients.groups != item.optimizer.groups
+        and len(item.gradients.groups[0]) > 1
         for item in parameters
     ):
         raise NotImplementedError(
-            "sharded weights/gradients and optimizer data require the same storage "
+            "sharded gradients and optimizer data require the same storage "
             "groups; differing layouts need redistribution"
         )

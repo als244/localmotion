@@ -39,6 +39,7 @@ from localmotion.training.preparation.capture.templates import (
     TemplateInventory,
     validate_template,
 )
+from localmotion_client.parallelism.spec import saved_parallelism
 
 _TEMPLATE_CACHE_FORMAT = 1
 
@@ -70,7 +71,7 @@ def template_cache_key(
         "model": config.model.to_dict(),
         "objective": config.objective.to_dict(),
         "optimizer": None if config.optimizer is None else config.optimizer.to_dict(),
-        "parallelism": config.parallelism.to_dict(),
+        "parallelism": saved_parallelism(config.parallelism),
         "engine_source": config.engine_source.to_dict(),
         "client_source": config.client_source.to_dict(),
         "component_sources": {

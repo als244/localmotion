@@ -7,11 +7,10 @@ from localmotion.build.optimizer import BuiltOptimizer
 from localmotion.ir import ObjectRole, Persistence
 from localmotion.parallelism.ownership import ParameterOwnership
 from localmotion.pytorch.optimizer.artifacts import OptimizerTensorRole
-from localmotion.schema import TASK_FORM_KEY
 
 from ..catalog import CompiledTasks
-from ..collectives import declare_collective
 from .records import OptimizerObjectBinding, TrainingObjects
+from .weight_publication import publish_compute_weight
 
 
 def owned_optimizer(
@@ -41,7 +40,8 @@ def owned_optimizer(
         if item.parameter
     }
     names = {f"gradient.{name}": value for name, value in gradients.items()}
-    views, publications, added = {}, {}, []
+    views: dict[str, Any] = {}
+    publications, added = {}, []
     for binding in update.captured.bindings:
         role = binding.role
         if role is OptimizerTensorRole.GRADIENT or not binding.spillable:
@@ -57,48 +57,17 @@ def owned_optimizer(
                 # shape; no flattened shard view or publication is required.
                 names[binding.name] = model_id
                 continue
-            alias = objects.catalog.alias_id(model_id)
-            width = binding.tensor.element_size()
-            size = parameter.optimizer.capacity * width
-            padded = size * len(parameter.optimizer.groups[0])
-            objects.catalog.pad_alias(alias, padded)
-            view = objects.catalog.add_output_view(
-                alias_id=alias,
-                offset_bytes=0,
-                span_bytes=size,
-                role=ObjectRole.PARAMETER,
-                persistence=Persistence.CHECKPOINT,
-            )
-            full = objects.catalog.add_output_view(
-                alias_id=alias,
-                offset_bytes=0,
-                span_bytes=padded,
-                role=ObjectRole.PARAMETER,
-                persistence=Persistence.CHECKPOINT,
-            )
-            names[binding.name] = view
-            views[view] = {
-                "groups": parameter.optimizer.groups,
-                "elements": parameter.optimizer.capacity,
-                "dtype": str(binding.tensor.dtype),
-                "parameter_name": name,
-            }
-            key = declare_collective(
-                {
-                    "operation": "all_gather",
-                    "groups": parameter.optimizer.groups,
-                    "tensor_bytes": padded,
-                    "dtype": str(binding.tensor.dtype),
-                    "inplace": True,
-                },
+            names[binding.name], publications[binding.name] = publish_compute_weight(
+                parameter,
+                model_id,
+                str(binding.tensor.dtype),
+                binding.tensor.numel(),
+                binding.tensor.element_size(),
+                objects.catalog,
                 compiled,
                 collectives,
+                views,
             )
-            publications[binding.name] = {
-                TASK_FORM_KEY: key,
-                "source": view,
-                "destination": full,
-            }
         else:
             names[binding.name] = objects.catalog.add(
                 binding.tensor,

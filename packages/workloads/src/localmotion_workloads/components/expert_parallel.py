@@ -52,7 +52,8 @@ def describe(config, family, parallelism, tokens, *, grad_dtype):
     ):
         if type(value) is not int or value < 1:
             raise ValueError(f"expert {name} must be a positive integer")
-    ranks = parallelism.ranks_per_replica
+    exchange = validate_ownership(config, parallelism)
+    ranks = exchange.size
     if not 2 <= ranks <= 128 or config.n_experts % ranks:
         raise ValueError("expert count must divide evenly over 2..128 ranks")
     if config.top_k > min(32, config.n_experts):
@@ -83,7 +84,7 @@ def describe(config, family, parallelism, tokens, *, grad_dtype):
             "config": settings,
             "runtime": runtime_name(tokens),
         },
-        {"exchange": parallelism.group("all_ranks")},
+        {"exchange": exchange},
     )
 
 
@@ -101,7 +102,7 @@ def ownership(ranks, num_replicas):
         },
         default_parameter_storage=ParameterStorage(
             group="all_ranks",
-            weights="replicated",
+            compute_weights="replicated",
             gradients="replicated",
             optimizer="sharded",
         ),
@@ -121,7 +122,7 @@ def validate(config):
 
 
 def validate_ownership(architecture, parallelism):
-    validate_parameters(
+    return validate_parameters(
         parallelism,
         (
             f"blocks.{layer}.moe.experts.{projection}"
@@ -132,26 +133,35 @@ def validate_ownership(architecture, parallelism):
 
 
 def validate_parameters(parallelism, names):
-    ranks = parallelism.ranks_per_replica
-    if parallelism.groups.get("all_ranks") != (tuple(range(ranks)),):
-        raise ValueError("Quack EP requires one ordered all_ranks group per replica")
     if parallelism.default_parameter_placement != Replicated():
         raise ValueError("Quack EP requires replicated dense model parameters")
+    exchange = None
     for name in names:
         placement = select(
             (name,),
             parallelism.parameter_placements,
             parallelism.default_parameter_placement,
         )
-        if placement != Sharded("all_ranks", 0):
+        if not isinstance(placement, Sharded) or placement.dim != 0:
             raise ValueError(f"{name}: Quack EP requires expert-axis sharding")
+        group = parallelism.group(placement.group)
+        if exchange is not None and group.groups != exchange.groups:
+            raise ValueError(f"{name}: expert banks must share one exchange layout")
+        exchange = group
         storage = select(
             (name,), parallelism.parameter_storage, ParameterStorage()
         ).inherit(parallelism.default_parameter_storage)
-        for component in ("weights", "gradients", "optimizer"):
-            group = parallelism.group(storage.group_for(component))
-            if any(len(members) != 1 for members in group.groups):
-                raise ValueError(f"{name}: expert {component} storage must be local")
+        for component in ("compute_weights", "gradients", "optimizer"):
+            if getattr(storage, component) == "sharded":
+                for members in parallelism.group(storage.group_for(component)).groups:
+                    if len({exchange.index(rank) for rank in members}) != 1:
+                        raise ValueError(
+                            f"{name}: expert {component} storage group crosses "
+                            "logical expert slices"
+                        )
+    if exchange is None:
+        raise ValueError("Quack EP requires an expert bank")
+    return exchange
 
 
 def build(config, architecture, family, context):
@@ -162,7 +172,6 @@ def build(config, architecture, family, context):
     repeated operations at the same size reuse the same resource description.
     Parameter names and logical ownership are independent of those handles.
     """
-    validate_ownership(architecture, context.parallelism)
     (tokens,) = context.layout.local_shape(("inputs", "tokens"))
     resource = describe(
         architecture, family, context.parallelism, tokens, grad_dtype=config.grad_dtype
@@ -201,7 +210,7 @@ def component_layouts(architecture, family, grad_dtype):
 def initialization(config, architecture, family, context):
     from localmotion_workloads.initialization.pretrained import describe as base
 
-    validate_ownership(architecture, context.parallelism)
+    exchange = validate_ownership(architecture, context.parallelism)
     if context.temporary is not None:
         return base(family, architecture, context)
     if context.weights.kind != "random":
@@ -219,12 +228,11 @@ def initialization(config, architecture, family, context):
             Initialize,
         )
 
-        ranks = context.parallelism.ranks_per_replica
         with description.open(runtime) as catalog:
             yield Initialize(
                 catalog,
-                expert_rank=context.logical_rank % ranks,
-                ranks=ranks,
+                expert_rank=exchange.index(context.logical_rank),
+                ranks=exchange.size,
                 banks=BANKS[family],
                 std=architecture.initializer_range,
                 router_dtype=torch.float32 if family == "olmoe" else torch.bfloat16,

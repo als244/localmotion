@@ -18,6 +18,7 @@ from typing import Any
 from localmotion.artifacts._values import digest, plain
 from localmotion.artifacts.program import Program
 from localmotion.artifacts.tensors import registration_name
+from localmotion_client.parallelism.spec import saved_parallelism
 
 
 def shared_structure(program: Program) -> dict[str, Any]:
@@ -44,7 +45,7 @@ def shared_structure(program: Program) -> dict[str, Any]:
     return {
         "parallelism": None
         if program.parallelism is None
-        else program.parallelism.to_dict(),
+        else saved_parallelism(program.parallelism),
         "kind": bindings.get("kind"),
         "lowered": bindings.get("distributed_training_lowered"),
         "ownership": plain(bindings.get("parameter_ownership", [])),

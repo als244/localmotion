@@ -32,7 +32,7 @@ def validate(config):
 
 
 def ownership(config, parallelism):
-    validate_parameters(
+    return validate_parameters(
         parallelism,
         (
             f"layers.{layer}.mlp.experts.{name}"
@@ -44,9 +44,9 @@ def ownership(config, parallelism):
 
 def describe(config, parallelism, tokens):
     validate(config)
-    ownership(config, parallelism)
+    exchange = ownership(config, parallelism)
     c = config.catalog.Config(**config.architecture)
-    ranks = parallelism.ranks_per_replica
+    ranks = exchange.size
     if not 2 <= ranks <= 128 or c.num_local_experts % ranks:
         raise ValueError("expert count must divide evenly over 2..128 ranks")
     if c.hidden_size % 128 or c.moe_intermediate_size % 128:
@@ -78,7 +78,7 @@ def describe(config, parallelism, tokens):
             },
             "runtime": name,
         },
-        {"exchange": parallelism.group("all_ranks")},
+        {"exchange": exchange},
     )
 
 

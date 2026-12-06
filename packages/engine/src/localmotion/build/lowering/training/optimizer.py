@@ -50,9 +50,9 @@ def optimizer_templates(
                 ],
                 "replacements": [view.leaf_index for view in contract.output_views],
                 "publications": [
-                    {"name": name, **(publications or {})[name]}
+                    {"name": name, **publication}
                     for name in component.mutation_names
-                    if name in (publications or {})
+                    for publication in (publications or {}).get(name, ())
                 ],
                 "reductions": [
                     pending.pop(name)

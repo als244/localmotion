@@ -601,11 +601,31 @@ async function renderView(signal, comparisonState, focusedPicker) {
       groups.push({label: human(direction), start, end: height, hasParts: items.length > 0});
       height += 7;
     }
+    const operation = name => name.replaceAll("_", "-");
+    const recorded = collectiveRecords.filter(r => r.source === "task" && r.started_at_ns != null
+      && r.finished_at_ns > r.started_at_ns);
+    const timedTasks = new Set(recorded.map(r => r.task_id));
+    const collectiveEvents = recorded.map(r => [
+      r.started_at_ns / 1e9, r.finished_at_ns / 1e9, null, operation(r.operation),
+      r.alias_group_id, null, {...r, kind: "collective", label: operation(r.operation), timing: "Device events"}]);
+    for (const task of DATA.compute) {
+      const form = task[6];
+      if (!form || timedTasks.has(task[7])) continue;
+      const label = operation(form.operation);
+      collectiveEvents.push([task[0], task[1], null, label, null, null,
+        {...form, kind: "collective", label, timing: DATA.view === "traced" ? "Task interval" : "Plan estimate"}]);
+    }
     transfers("fetch");
     const start = height;
-    track("compute", "", DATA.compute, 48);
+    track("compute", "", DATA.compute.filter(task => !task[6]), 48);
     groups.push({label: "Compute", start, end: height});
     height += 7;
+    if (collectiveEvents.length) {
+      const top = height;
+      track("part", "", collectiveEvents, 32);
+      groups.push({label: "Collectives", start: top, end: height});
+      height += 7;
+    }
     transfers("evict");
     height -= 7;
     reserveLabels(groups.map(g => g.label), groupFont);
@@ -622,14 +642,8 @@ async function renderView(signal, comparisonState, focusedPicker) {
       if (place) previous = place;
     }
     const panel = makePanel("Execution timeline", DATA.compute.length.toLocaleString() + " tasks", height + BOTTOM + 4);
-    const operation = name => name.replaceAll("_", "-");
-    const collectiveEvents = collectiveRecords.filter(r => r.source === "task" && r.started_at_ns != null
-      && r.finished_at_ns > r.started_at_ns).map(r => [
-      r.started_at_ns / 1e9, r.finished_at_ns / 1e9, null, operation(r.operation),
-      r.alias_group_id, null, {...r, kind: "collective", label: operation(r.operation), timing: "Device events"}]);
     const computeOrder = ["forward", "recompute", "backward", "optimizer"];
     function taskColor(task) {
-      if (task[6] && DATA.view !== "traced") return operation(task[6].operation);
       return computeOrder.includes(task[2]) ? task[2] : "control";
     }
     const group = (label, names, display = human) => {
@@ -731,11 +745,6 @@ async function renderView(signal, comparisonState, focusedPicker) {
           }
         }
         if (kind === "compute") {
-          for (const event of collectiveEvents) {
-            if (event[1] < view.t0 || event[0] > view.t1) continue;
-            const a = Math.max(plotLeft, tToX(panel, event[0])), b = Math.min(W - RIGHT, tToX(panel, event[1]));
-            ctx.fillStyle = color(event[3]); ctx.fillRect(a, y, Math.max(0.5, b - a), BAR);
-          }
           let lastStage = -Infinity, lastTick = -Infinity;
           for (const [time, type] of changes) {
             if (time < view.t0 || time >= view.t1) continue;
@@ -772,10 +781,6 @@ async function renderView(signal, comparisonState, focusedPicker) {
         const item = line.items.find(it => it[0] <= time && time < it[1]);
         if (item) return {row: line, item};
       }
-      if (row.kind === "compute") {
-        const event = collectiveEvents.find(it => it[0] <= time && time < it[1]);
-        if (event) return {row: {kind: "part", label: human(event[3])}, item: event};
-      }
       const item = row.items.find(it => it[0] <= time && time < it[1]) ||
         row.items.find(it => it[0] < it[1] && it[0] - tolerance <= time && time < it[1] + tolerance);
       return item && {row, item};
@@ -784,7 +789,6 @@ async function renderView(signal, comparisonState, focusedPicker) {
       const duration = fmtDuration(item[1] - item[0]), p = item[6];
       if (row.kind === "compute") {
         const place = item[5] && "Stage " + item[5][1] + " · Microbatch " + item[5][0];
-        if (item[6] && DATA.view !== "traced") return collectiveInfo(item[6], item[1] - item[0]);
         const auxiliary = {gradient_local: "Gradient padding", gradient_communication: "Gradient reduction", weight_communication: "Weight publication"};
         return [(auxiliary[item[2]] || human(item[2])) + " · " + duration, place].filter(Boolean);
       }

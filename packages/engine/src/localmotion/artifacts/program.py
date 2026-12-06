@@ -32,6 +32,7 @@ from localmotion.serialization.sharing import (
     shared_writer,
     writing_metadata,
 )
+from localmotion_client.parallelism.spec import saved_parallelism
 
 from ._values import digest, freeze, nonnegative_int, plain
 from .archive import Artifact
@@ -247,7 +248,7 @@ class Program(Artifact):
             "bindings": plain(self.bindings) if copy_metadata else self.bindings,
             "parallelism": None
             if self.parallelism is None
-            else self.parallelism.to_dict(),
+            else saved_parallelism(self.parallelism),
         }
         if self.resources:
             value["resources"] = {

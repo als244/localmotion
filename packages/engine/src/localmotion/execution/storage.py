@@ -48,7 +48,9 @@ class Storage(TensorLayout):
         super().__init__(plan, logical_rank=logical_rank, shared_aliases=sources)
         self.bridge, self.device = bridge, device
         self.spill = SpillStorage(bridge, self.spill_sizes)
-        self.owned_offsets = owned_view_offsets(plan.program, logical_rank)
+        self.owned_byte_offsets = owned_view_offsets(
+            plan.program, logical_rank, in_bytes=True
+        )
         self.owners: StorageViews = StorageViews(
             {alias: (source.owners, key) for alias, (source, key) in sources.items()}
         )
@@ -101,9 +103,15 @@ class Storage(TensorLayout):
     def argument(self, object_id: str, geometry: Mapping[str, Any]) -> torch.Tensor:
         if geometry["device_type"] == "cpu":
             return self.host_values.get(object_id)
-        return torch.empty(0, dtype=dtype_of(geometry), device=self.device).set_(
+        dtype = dtype_of(geometry)
+        offset, remainder = divmod(
+            self.owned_byte_offsets.get(object_id, 0), dtype.itemsize
+        )
+        if remainder:
+            raise ValueError(f"{object_id}: owned byte offset is unaligned for {dtype}")
+        return torch.empty(0, dtype=dtype, device=self.device).set_(
             self.owner(self.aliases[object_id]).untyped_storage(),
-            geometry.get("storage_offset", 0) + self.owned_offsets.get(object_id, 0),
+            geometry.get("storage_offset", 0) + offset,
             geometry["shape"],
             geometry["stride"],
         )

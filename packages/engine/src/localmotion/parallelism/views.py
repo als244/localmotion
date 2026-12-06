@@ -8,8 +8,10 @@ if TYPE_CHECKING:
     from localmotion.artifacts.program import Program
 
 
-def owned_view_offsets(program: "Program", logical_rank: int) -> dict[str, int]:
-    """Return dtype-element offsets into each view's full compute allocation."""
+def owned_view_offsets(
+    program: "Program", logical_rank: int, *, in_bytes: bool = False
+) -> dict[str, int]:
+    """Resolve each view's offset in its original elements or in allocation bytes."""
     world = 1 if program.parallelism is None else program.parallelism.world_size
     if type(logical_rank) is not int or not 0 <= logical_rank < world:
         raise ValueError("logical_rank is outside the saved Program")
@@ -27,13 +29,26 @@ def owned_view_offsets(program: "Program", logical_rank: int) -> dict[str, int]:
         elements = description["elements"]
         view = objects[value]
         full = aliases[view.alias_group_id]
+        span = view.size_bytes * group.size
+        stored = program.bindings.get("weight_shards", {}).get(view.alias_group_id)
         if (
             type(elements) is not int
             or elements <= 0
             or view.offset_bytes != 0
             or view.size_bytes % elements
-            or view.size_bytes * group.size != full.size_bytes
+            or not (
+                span == full.size_bytes
+                or (
+                    stored
+                    and stored["logical_bytes"]
+                    <= span
+                    < full.size_bytes
+                    == stored["padded_bytes"]
+                )
+            )
         ):
             raise ValueError(f"{value}: owned view disagrees with full-buffer geometry")
-        result[value] = group.index(logical_rank) * elements
+        result[value] = group.index(logical_rank) * (
+            view.size_bytes if in_bytes else elements
+        )
     return result

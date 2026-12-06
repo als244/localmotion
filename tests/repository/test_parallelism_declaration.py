@@ -12,6 +12,7 @@ from localmotion import Parallelism
 from localmotion.build.parallelism import model_parallelism
 from localmotion.parallelism.reductions import gradient_reduction
 from localmotion_client.parallelism import data_parallel, expert_parallel
+from localmotion_client.parallelism.spec import saved_parallelism
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs" / "reference" / "client" / "parallelism.rst"
@@ -57,7 +58,7 @@ def test_the_example_shards_within_a_replica_and_copies_across_replicas():
     # Every rank computes with the whole weight.
     assert weight.local_shape == weight.global_shape == (1024, 1024)
     assert weight.copies(0) == tuple(range(8))
-    for component in (weight.weights, weight.gradients, weight.optimizer):
+    for component in (weight.compute_weights, weight.gradients, weight.optimizer):
         assert component.groups == ((0, 1, 2, 3), (4, 5, 6, 7))
         assert component.capacity == 1024 * 1024 // 4
         for rank in range(4):
@@ -68,7 +69,7 @@ def test_the_example_shards_within_a_replica_and_copies_across_replicas():
         ("reduce_scatter", ((0, 1, 2, 3), (4, 5, 6, 7))),
         ("all_reduce", ((0, 4), (1, 5), (2, 6), (3, 7))),
     ]
-    for component in (bias.weights, bias.gradients, bias.optimizer):
+    for component in (bias.compute_weights, bias.gradients, bias.optimizer):
         assert component.groups == tuple((rank,) for rank in range(8))
         assert component.capacity == 1024
 
@@ -82,6 +83,24 @@ def test_the_helpers_return_declarations_of_the_same_form():
         assert isinstance(spec, Parallelism)
         assert spec.world_size == 4
         assert Parallelism.from_dict(spec.to_dict()) == spec
+
+
+def test_saved_layouts_keep_content_identity_across_the_compute_weight_rename():
+    layout = Parallelism.from_dict(_example())
+    old = saved_parallelism(layout)
+    assert saved_parallelism(Parallelism.from_dict(old)) == old
+    assert Parallelism.from_dict(old) == layout
+    for storage in (
+        old["default_parameter_storage"],
+        *old["parameter_storage"].values(),
+    ):
+        assert "weights" in storage and "weight_group" in storage
+        assert (
+            "compute_weights" not in storage and "compute_weight_group" not in storage
+        )
+    old["default_parameter_storage"]["compute_weights"] = "replicated"
+    with pytest.raises(ValueError, match="both 'weights' and 'compute_weights'"):
+        Parallelism.from_dict(old)
 
 
 def _four_ranks(**changes: Any) -> dict[str, Any]:
@@ -98,23 +117,23 @@ def test_a_storage_records_group_covers_every_component_it_does_not_set():
     declared = _four_ranks(
         default_parameter_storage={
             "group": "all_ranks",
-            "weight_group": "local",
-            "weights": "sharded",
+            "compute_weight_group": "local",
+            "compute_weights": "sharded",
             "gradients": "sharded",
             "optimizer": "sharded",
         },
         parameter_storage={"weight": {"group": "pairs", "optimizer_group": "local"}},
     )
     _, (weight,) = model_parallelism(model, Parallelism.from_dict(declared))
-    # The record's group outranks the default's weight_group; its own
+    # The record's group outranks the default's compute_weight_group; its own
     # optimizer_group outranks its group.
-    assert weight.weights.groups == ((0, 1), (2, 3))
+    assert weight.compute_weights.groups == ((0, 1), (2, 3))
     assert weight.gradients.groups == ((0, 1), (2, 3))
     assert weight.optimizer.groups == ((0,), (1,), (2,), (3,))
-    # Without a record, the default's weight_group outranks its group.
+    # Without a record, the default's compute_weight_group outranks its group.
     del declared["parameter_storage"]["weight"]
     _, (weight,) = model_parallelism(model, Parallelism.from_dict(declared))
-    assert weight.weights.groups == ((0,), (1,), (2,), (3,))
+    assert weight.compute_weights.groups == ((0,), (1,), (2,), (3,))
     assert weight.gradients.groups == ((0, 1, 2, 3),)
 
 
@@ -126,14 +145,14 @@ def test_only_a_sharded_component_needs_ranks_of_one_slice():
         parameter_placements={"weight": sharded},
         parameter_storage={
             "weight": {
-                "weights": "replicated",
+                "compute_weights": "replicated",
                 "gradients": "replicated",
                 "optimizer": "replicated",
             }
         },
     )
     _, (weight,) = model_parallelism(model, Parallelism.from_dict(declared))
-    assert weight.weights.groups == ((0,), (1,), (2,), (3,))
+    assert weight.compute_weights.groups == ((0,), (1,), (2,), (3,))
     declared["parameter_storage"]["weight"]["optimizer"] = "sharded"
     with pytest.raises(ValueError, match="weight optimizer: storage group combines"):
         model_parallelism(model, Parallelism.from_dict(declared))
@@ -185,7 +204,7 @@ def test_a_missing_or_unknown_key_is_refused_by_name(change, message):
 def test_conflicting_selectors_name_the_parameter_they_disagree_on():
     model = nn.Linear(8, 8, bias=False, device="meta")
     declared = _four_ranks(
-        parameter_storage={"w*": {"weights": "replicated"}, "*t": {}}
+        parameter_storage={"w*": {"compute_weights": "replicated"}, "*t": {}}
     )
     with pytest.raises(ValueError) as refused:
         model_parallelism(model, Parallelism.from_dict(declared))

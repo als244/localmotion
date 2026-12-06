@@ -42,7 +42,7 @@ local shapes and collective operations.
 Choose the state to shard using `Parallelism.dp`. These three layouts each
 run ordinary data-parallel compute on eight independent input partitions.
 
-| Layout | Weights | Gradients | Optimizer state and masters |
+| Layout | Compute weights | Gradients | Optimizer state and masters |
 | --- | --- | --- | --- |
 | ZeRO-1 | replicated | replicated | sharded |
 | ZeRO-2 | replicated | sharded | sharded |
@@ -55,7 +55,7 @@ from localmotion_client.parallelism import data_parallel
 zero2 = Parallelism.dp(
     ranks_per_replica=8,
     inputs=data_parallel(8).inputs,
-    weights="replicated",
+    compute_weights="replicated",
     gradients="sharded",
     optimizer="sharded",
     min_shard_bytes=0,
@@ -102,6 +102,63 @@ field, how they combine outputs, and which contribute to the loss.
 [Full declaration, selector and group rules](../../../reference/client/parallelism.rst)
 · [Input routing](../../data.md)
 
+### Node-local compute weights with a 16-rank optimizer
+
+To train on two eight-GPU nodes, each node can keep a complete BF16 weight
+distributed over its eight ranks. The FP32 master, gradients and AdamW
+moments are sharded across all 16 ranks. Declare the order in which ranks own
+consecutive ranges of the master.
+
+```python
+from localmotion_client import Parallelism
+from localmotion_client.parallelism import ParameterStorage, data_parallel
+
+nodes = (tuple(range(8)), tuple(range(8, 16)))
+owners = tuple(rank for pair in zip(*nodes, strict=True) for rank in pair)
+
+layout = Parallelism(
+    ranks_per_replica=16,
+    groups={"nodes": nodes, "owners": (owners,)},
+    inputs=data_parallel(16).inputs,
+    default_parameter_storage=ParameterStorage(
+        group="owners",
+        compute_weights="sharded",
+        compute_weight_group="nodes",
+        gradients="sharded",
+        optimizer="sharded",
+    ),
+)
+```
+
+Ranks 0 and 8 update adjacent sixteenths of the master. Each casts its result
+to BF16 and exchanges it with the other rank. Both can now store the first
+eighth of the compute weight. The other seven pairs do the same. The next
+forward fetch gathers within each node. A layout whose owner slices do not
+line up this way can gather the full updated weight within the optimizer
+group before each holder stores its range.
+
+### Two groups of eight expert-parallel ranks
+
+```python
+from localmotion_client.parallelism import expert_parallel
+
+layout = expert_parallel(
+    16,
+    ranks_per_expert_group=8,
+    experts=[
+        "blocks.*.moe.experts.gate_up_weight",
+        "blocks.*.moe.experts.down_weight",
+    ],
+)
+```
+
+With 128 experts, ranks 0 and 8 each compute with experts 0–15. Tokens are
+exchanged within each eight-rank group. Ranks 0 and 8 reduce-scatter their
+expert gradients between them, update disjoint halves of the master, and
+all-gather the two updated compute-weight halves. Each of the other seven
+pairs owns a different set of 16 experts. Dense and router parameters follow
+the helper's dense storage policy across all 16 ranks.
+
 ## Matrix optimizer sharding
 
 A matrix optimizer such as Muon operates on complete matrices. In Qwen,
@@ -123,7 +180,7 @@ layout = Parallelism(
     groups={"all_ranks": [list(range(8))], "local": [[rank] for rank in range(8)]},
     parameter_placements={name: Sharded("all_ranks", dim=0) for name in expert_weights},
     default_parameter_storage=ParameterStorage(
-        group="all_ranks", weights="replicated", gradients="replicated",
+        group="all_ranks", compute_weights="replicated", gradients="replicated",
         optimizer="replicated",
     ),
     parameter_storage={name: ParameterStorage(group="local") for name in expert_weights},

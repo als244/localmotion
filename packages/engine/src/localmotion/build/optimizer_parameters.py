@@ -25,7 +25,7 @@ def local_optimizer_parameters(
     if dtype is not None and not dtype.is_floating_point:
         raise ValueError("master_dtype must be a floating-point dtype")
     sharded = {
-        name: record.optimizer.capacity
+        name: record.optimizer
         for name, record in (ownership or {}).items()
         if name in trained and len(record.optimizer.groups[0]) > 1
     }
@@ -56,7 +56,7 @@ def local_optimizer_parameters(
                 "build sharded updates with an uninitialized optimizer; "
                 "restore persistent optimizer tensors during execution"
             )
-        shape = (sharded[name],) if name in sharded else tuple(parameter.shape)
+        shape = (sharded[name].capacity,) if name in sharded else tuple(parameter.shape)
         stride = (1,) if name in sharded else tuple(parameter.stride())
         owned = nn.Parameter(
             torch.empty_strided(
@@ -70,7 +70,11 @@ def local_optimizer_parameters(
         replacements[id(parameter)] = owned
         if target_dtype != parameter.dtype or wrapped:
             copies[name] = (
-                _compute_shard(model_parameters[name], sharded[name])
+                _compute_shard(
+                    model_parameters[name],
+                    sharded[name].capacity,
+                    len(sharded[name].groups[0]),
+                )
                 if name in sharded
                 else model_parameters[name]
             )
@@ -89,35 +93,82 @@ def local_optimizer_parameters(
     return result, result_names, copies
 
 
-def _compute_shard(parameter: torch.Tensor, capacity: int) -> torch.Tensor:
-    """Keep a wrapper's copy conversion around one elementwise storage shard.
+def _compute_shard(parameter: torch.Tensor, capacity: int, owners: int) -> torch.Tensor:
+    """Construct the rank-local compute representation written by the optimizer.
 
-    A single shape-preserving payload can use the ordinary flatten/slice/copy
-    protocol. Block scales or packed representations need a different layout
-    contract; treating their logical elements as physical elements is unsafe.
+    A block encoder supplies its shard wrapper and certifies that copy_ encodes
+    complete, independent blocks. Check each physical leaf partitions the full
+    representation before letting the collective publish its bytes.
     """
     if not is_wrapper(parameter):
         return torch.empty(capacity, dtype=parameter.dtype, device="meta")
-    components = tuple(tensor_components(parameter))
-    if (
-        len(components) != 1
-        or components[0][1].shape != parameter.shape
-        or not components[0][1].is_contiguous()
-        or not parameter.is_contiguous()
-    ):
+    components = dict(tensor_components(parameter))
+    make_shard = getattr(parameter, "__localmotion_optimizer_shard__", None)
+    if make_shard is not None:
+        if not parameter.is_contiguous() or capacity * owners != parameter.numel():
+            raise ValueError(
+                "packed optimizer shards require equal, complete encoding blocks"
+            )
+        result = make_shard(capacity)
+        if (
+            not isinstance(result, type(parameter))
+            or result.shape != (capacity,)
+            or result.dtype != parameter.dtype
+            or result.device != parameter.device
+        ):
+            raise ValueError(
+                "optimizer shard must preserve the tensor type and logical shard shape"
+            )
+        leaves = dict(tensor_components(result))
+        if leaves.keys() != components.keys():
+            raise ValueError(
+                "optimizer shard must preserve its physical component paths"
+            )
+        for tensors in (components, leaves):
+            if len({leaf.untyped_storage()._cdata for leaf in tensors.values()}) != len(
+                tensors
+            ):
+                raise ValueError(
+                    "packed optimizer shard components must have independent storage"
+                )
+        for path, full in components.items():
+            part = leaves[path]
+            if (
+                part.dtype != full.dtype
+                or part.device != full.device
+                or not part.is_contiguous()
+                or not full.is_contiguous()
+                or part.storage_offset() != 0
+                or full.storage_offset() != 0
+                or part.numel() * owners != full.numel()
+                or not part.numel()
+                or part.untyped_storage().nbytes() != part.numel() * part.element_size()
+                or full.untyped_storage().nbytes() != full.numel() * full.element_size()
+            ):
+                raise ValueError(
+                    f"{'.'.join(path)}: owner ranges must cover whole encoding blocks"
+                )
+        return result
+    if len(components) != 1 or not parameter.is_contiguous():
         raise NotImplementedError(
-            "sharded optimizer compute copies require one contiguous, "
-            "shape-preserving payload; packed/scaled wrappers need a shard contract"
+            "packed/scaled wrappers need an independent block encoding contract "
+            "(__localmotion_optimizer_shard__) for sharded optimizer updates"
+        )
+    path, component = next(iter(components.items()))
+    if component.shape != parameter.shape or not component.is_contiguous():
+        raise NotImplementedError(
+            "sharded optimizer compute copies require a shape-preserving payload "
+            "or a shard contract"
         )
     result = parameter.reshape(-1)[:capacity].clone()
-    leaves = tuple(tensor_components(result))
+    leaves = dict(tensor_components(result))
     if (
         result.shape != (capacity,)
+        or path not in leaves
         or len(leaves) != 1
-        or leaves[0][0] != components[0][0]
-        or leaves[0][1].shape != (capacity,)
-        or leaves[0][1].dtype != components[0][1].dtype
-        or not leaves[0][1].is_contiguous()
+        or leaves[path].shape != (capacity,)
+        or leaves[path].dtype != component.dtype
+        or not leaves[path].is_contiguous()
     ):
         raise NotImplementedError("tensor wrapper did not preserve its shard layout")
     return result

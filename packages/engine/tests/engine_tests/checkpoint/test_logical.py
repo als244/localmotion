@@ -26,7 +26,7 @@ def model_spec(ranks, dim):
         default_parameter_placement=Sharded("model", dim),
         default_parameter_storage=ParameterStorage(
             group="storage",
-            weights="replicated",
+            compute_weights="replicated",
             gradients="replicated",
             optimizer="replicated",
         ),

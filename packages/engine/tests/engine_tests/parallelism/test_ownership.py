@@ -36,13 +36,13 @@ def test_dp_replicas_repeat_storage_but_reduce_all_copies():
     assert spec.group("all_ranks").groups == ((0, 1, 2, 3), (4, 5, 6, 7))
     assert spec.group("all_ranks").size == 4
     assert parameter.copies(0) == tuple(range(8))
-    for component in ("weights", "gradients", "optimizer"):
+    for component in ("compute_weights", "gradients", "optimizer"):
         owned = parameter.storage(component, 0)
         assert owned.capacity == 3
         assert owned.region(0) == owned.region(4) == (0, 3)
         assert owned.region(3) == owned.region(7) == (9, 2)
         assert owned.matching_owners(2) == (2, 6)
-    assert sum(parameter.weights.region(rank)[1] for rank in range(4)) == 11
+    assert sum(parameter.compute_weights.region(rank)[1] for rank in range(4)) == 11
 
 
 def test_sixteen_rank_experts_and_attention_have_different_ownership():
@@ -56,12 +56,12 @@ def test_sixteen_rank_experts_and_attention_have_different_ownership():
     )
     assert attention.global_shape == attention.local_shape
     assert attention.copies(9) == tuple(range(32))
-    assert attention.weights.capacity * 16 == 4096 * 4096
+    assert attention.compute_weights.capacity * 16 == 4096 * 4096
     assert attention.storage("optimizer", 9).matching_owners(9) == (9, 25)
     assert expert.global_shape == (256, 4096, 1024)
     assert expert.copies(1) == (1, 9, 17, 25)
-    assert expert.storage("weights", 1).groups == ((1, 9), (17, 25))
-    assert expert.weights.capacity * 2 == 32 * 4096 * 1024
+    assert expert.storage("compute_weights", 1).groups == ((1, 9), (17, 25))
+    assert expert.compute_weights.capacity * 2 == 32 * 4096 * 1024
     assert expert.storage("gradients", 1).matching_owners(1) == (1, 17)
     assert expert.storage("optimizer", 9).matching_owners(9) == (9, 25)
     with pytest.raises(ValueError, match="different logical parameter shards"):
@@ -85,11 +85,11 @@ def test_buffers_are_stored_whole_on_every_rank():
         ),
     )
     assert counter.copies(5) == tuple(range(8))
-    assert counter.weights.groups == tuple((rank,) for rank in range(8))
-    assert counter.weights.capacity == 1
-    assert counter.storage("weights", 5).region(5) == (0, 1)
-    assert frozen.weights.groups == ((0, 1, 2, 3), (4, 5, 6, 7))
-    assert frozen.weights.capacity == 3
+    assert counter.compute_weights.groups == tuple((rank,) for rank in range(8))
+    assert counter.compute_weights.capacity == 1
+    assert counter.storage("compute_weights", 5).region(5) == (0, 1)
+    assert frozen.compute_weights.groups == ((0, 1, 2, 3), (4, 5, 6, 7))
+    assert frozen.compute_weights.capacity == 3
 
 
 def test_group_order_determines_slices_not_numeric_rank_order():
@@ -98,12 +98,15 @@ def test_group_order_determines_slices_not_numeric_rank_order():
         groups={"reverse": [(3, 2, 1, 0)]},
         default_parameter_placement=Replicated(),
         default_parameter_storage=ParameterStorage(
-            group="reverse", weights="sharded", gradients="sharded", optimizer="sharded"
+            group="reverse",
+            compute_weights="sharded",
+            gradients="sharded",
+            optimizer="sharded",
         ),
     )
     parameter = resolve(spec, shape=(16,))
-    assert parameter.weights.region(3) == (0, 4)
-    assert parameter.weights.region(0) == (12, 4)
+    assert parameter.compute_weights.region(3) == (0, 4)
+    assert parameter.compute_weights.region(0) == (12, 4)
 
 
 def test_storage_components_can_use_different_groups_and_modes():
@@ -112,13 +115,13 @@ def test_storage_components_can_use_different_groups_and_modes():
         groups={"all_ranks": [(0, 1, 2, 3)], "pairs": [(0, 1), (2, 3)]},
         parameter_storage={
             "weight": ParameterStorage(
-                weights="replicated",
+                compute_weights="replicated",
                 gradient_group="pairs",
             )
         },
     )
     parameter = resolve(spec, shape=(8,))
-    assert parameter.weights.capacity == 8
+    assert parameter.compute_weights.capacity == 8
     assert parameter.gradients.capacity == 4
     assert parameter.optimizer.capacity == 2
     assert parameter.storage("gradients", 0).matching_owners(1) == (1, 3)
@@ -130,7 +133,7 @@ def test_tied_names_exact_priority_and_conflicting_wildcards():
     spec = replace(
         spec,
         parameter_storage={
-            "*.weight": ParameterStorage(weights="replicated"),
+            "*.weight": ParameterStorage(compute_weights="replicated"),
             "embedding.*": ParameterStorage(optimizer="replicated"),
         },
     )
@@ -146,12 +149,12 @@ def test_tied_names_exact_priority_and_conflicting_wildcards():
     )
     parameter = resolve(spec, names)
     assert parameter.names == names
-    assert parameter.weights.capacity == parameter.optimizer.capacity == 3
+    assert parameter.compute_weights.capacity == parameter.optimizer.capacity == 3
     spec = replace(
         spec,
         parameter_storage={
             **spec.parameter_storage,
-            "embedding.weight": ParameterStorage(weights="replicated"),
+            "embedding.weight": ParameterStorage(compute_weights="replicated"),
         },
     )
     with pytest.raises(ValueError, match="conflicting declarations"):
@@ -163,10 +166,10 @@ def test_agreeing_patterns_compare_effective_values_and_typo_is_reported():
         Parallelism.dp(ranks_per_replica=4, min_shard_bytes=0),
         parameter_storage={
             "*": ParameterStorage(),
-            "weight*": ParameterStorage(weights="sharded"),
+            "weight*": ParameterStorage(compute_weights="sharded"),
         },
     )
-    assert resolve(spec).weights.capacity == 3
+    assert resolve(spec).compute_weights.capacity == 3
     with pytest.raises(ValueError, match="matches no registered tensor"):
         resolve(replace(spec, parameter_storage={"weigth": ParameterStorage()}))
 

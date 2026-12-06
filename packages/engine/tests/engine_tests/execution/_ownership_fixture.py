@@ -41,7 +41,7 @@ def parallelism(mode):
         groups={"all_ranks": ((0, 1),), "local": ((0,), (1,))},
         default_parameter_storage=ParameterStorage(
             group="all_ranks",
-            weights="replicated",
+            compute_weights="replicated",
             gradients="replicated" if replicated else "sharded",
             optimizer="replicated" if replicated else "sharded",
         ),

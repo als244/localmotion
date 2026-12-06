@@ -23,6 +23,7 @@ from localmotion.training.preparation.configuration.layouts import (
 from localmotion.training.preparation.configuration.operations import OperationContract
 from localmotion_client._records import number, plain
 from localmotion_client.inputs.shapes import PackingSchedule
+from localmotion_client.parallelism.spec import saved_parallelism
 from localmotion_client.preparation import BuildOptions
 from localmotion_client.protocol.operations import OperationKey
 
@@ -183,7 +184,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
                 key: value.to_dict()
                 for key, value in setup.config.policy_sources.items()
             },
-            "parallelism": parallelism.to_dict(),
+            "parallelism": saved_parallelism(parallelism),
             "engine_source": setup.config.engine_source.to_dict(),
             "client_source": setup.config.client_source.to_dict(),
             "optimizer": None

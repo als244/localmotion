@@ -34,7 +34,7 @@ Each demo writes to its output directory:
 
 ## Multi-node & heterogeneous training
 
-[inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) trains Inkling-2-Mini LoRA across two machines with different GPUs (for example, an RTX 5090 + RTX 3090), using replicated data parallelism (`Parallelism.dp(num_replicas=2, weights="replicated", ...)` so frozen base weights stream locally over PCIe and each worker chooses its own activation schedule), per-worker `Memory` budgets, and a 3:1 `input_share` split (`96K` + `32K` = `128K` tokens/step), downloading per-worker `traces/runtime.html` and `traces/runtime-rank1.html` plus the `plans.html` report:
+[inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) trains Inkling-2-Mini LoRA across two machines with different GPUs (for example, an RTX 5090 + RTX 3090), using replicated data parallelism (`Parallelism.dp(num_replicas=2, compute_weights="replicated", ...)` so frozen base weights stream locally over PCIe and each worker chooses its own activation schedule), per-worker `Memory` budgets, and a 3:1 `input_share` split (`96K` + `32K` = `128K` tokens/step), downloading per-worker `traces/runtime.html` and `traces/runtime-rank1.html` plus the `plans.html` report:
 
 1. Start the coordinating service with `Server(..., allocation=Allocation.controller(), ...)` and TLS + per-node tokens.
 2. Start one `NodeDaemon(...)` on each compute node with its `worker_address` (and `NCCL_SOCKET_IFNAME` / `GLOO_SOCKET_IFNAME` if using a dedicated link). See [multi-node deployment](../../docs/python/advanced/deployment.md#multi-node-deployment-with-node-daemons).

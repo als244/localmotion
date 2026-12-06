@@ -1,6 +1,7 @@
 """Match replacement mutations to their declared distributed storage size."""
 
 from dataclasses import replace
+from math import lcm
 
 from localmotion.parallelism.ownership import ParameterOwnership
 from localmotion.pytorch.capture.artifacts import GraphArtifact
@@ -13,12 +14,13 @@ from .training_capture import TrainingCapture
 def pad_mutations(
     captured: TrainingCapture, parameters: tuple[ParameterOwnership, ...]
 ) -> TrainingCapture:
-    groups = {
-        name: len(parameter.weights.groups[0])
-        for parameter in parameters
-        for name in parameter.names
-        if len(parameter.weights.groups[0]) > 1
-    }
+    groups = {}
+    for parameter in parameters:
+        count = len(parameter.compute_weights.groups[0])
+        if parameter.trainable:
+            count = lcm(count, len(parameter.optimizer.groups[0]))
+        if count > 1:
+            groups.update(dict.fromkeys(parameter.names, count))
     if not groups:
         return captured
 

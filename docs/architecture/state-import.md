@@ -144,11 +144,21 @@ master's initial contents. After updates, the wrapper's traceable
 `wrapped.copy_(dense)` operation publishes every changed component. The tensor
 library owns that math; LocalMotion does not choose or reinterpret it.
 
-Owned optimizer updates support a single contiguous physical payload when the
-wrapper preserves its logical shape through reshape, slicing and copy. Its
-physical dtype still controls storage and publication. Packed or scaled wrappers
-that do not preserve that shard/copy relationship remain unsupported for sharded
-updates. Frozen wrappers, as used by LoRA, require no logical master.
+A wrapper with a single contiguous, shape-preserving payload can use ordinary
+reshape, slicing and copy for sharded optimizer updates. A block encoder can
+implement `__localmotion_optimizer_shard__(elements)` to return an empty
+wrapper representing that many consecutive logical elements. Its traceable
+`copy_(dense)` must encode complete blocks independently and produce the same
+bits as encoding those blocks in the full parameter.
+
+For example, a block of eight four-bit weights uses four payload bytes and
+one scale. An owner of 16 elements writes eight payload bytes and two scales.
+Build checks the paths, dtypes and sizes of both physical shards, and plans a
+publication for each. Checkpoints preserve the encoded bytes and scales.
+The encoder must reject a boundary that splits a block. Representations with a
+matrix-wide scale can use an unsharded optimizer. A sharded encoder would
+need that scale agreed across owners before encoding. Frozen wrappers,
+including a frozen base for LoRA, need no logical master.
 
 ## Export and checkpoints
 

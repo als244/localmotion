@@ -1093,6 +1093,11 @@ def test_the_summary_reads_the_step_off_the_same_spans() -> None:
     )
     assert summary["tokens_per_second_per_gpu"] is None
     assert summary["idle_percent"] == 50.0
+    background = dataclasses.replace(
+        result.tasks[0], phase="weight_communication", start_ns=0, end_ns=9 * S
+    )
+    overlapping = dataclasses.replace(result, tasks=(*result.tasks, background))
+    assert summarize(overlapping)["idle_percent"] == 50.0
     assert summary["recompute_percent"] == 0.0
     # 2 s of fetch busy time (0-1 duplicated in this fixture, 5-6) and 1 s evict
     assert summary["fetch_utilization_percent"] == 20.0

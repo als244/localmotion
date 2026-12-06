@@ -147,7 +147,7 @@ state, master weights included, are stored. Each key is optional; omitted or
    * - Key
      - Type
      - Meaning
-   * - ``weights``, ``gradients``, ``optimizer``
+   * - ``compute_weights``, ``gradients``, ``optimizer``
      - ``"sharded"`` or ``"replicated"``
      - The component's mode. ``"sharded"``: each rank of a storage group
        stores an equal part of the slice its ranks compute with, the whole
@@ -156,7 +156,7 @@ state, master weights included, are stored. Each key is optional; omitted or
    * - ``group``
      - str
      - The collection the components are stored over.
-   * - ``weight_group``, ``gradient_group``, ``optimizer_group``
+   * - ``compute_weight_group``, ``gradient_group``, ``optimizer_group``
      - str
      - The collection for one component, in place of ``group``.
    * - ``min_shard_bytes``
@@ -180,9 +180,14 @@ state, master weights included, are stored. Each key is optional; omitted or
 - A component is stored whole on every rank when its mode is ``"replicated"``,
   when the parameter's weight storage is under ``min_shard_bytes``, and always
   for a buffer, which has no gradient or optimizer state.
-- When the run has an optimizer, a trainable parameter whose weights or
-  gradients are sharded over more than one rank must have its optimizer state
-  sharded over the same groups.
+- Compute weights are the representation read by forward and backward.
+  Masters and moments follow optimizer ownership. Compute weights may use a
+  different storage group. Build derives the collectives needed to deliver
+  the updated values to each holder.
+- Sharded gradients and optimizer state use the same ordered groups. Gradients
+  kept whole can also feed a sharded optimizer.
+  See :doc:`node-local compute weights and repeated expert groups
+  </python/advanced/build/parallelism>` for worked declarations.
 
 Selectors
 ~~~~~~~~~
@@ -315,7 +320,7 @@ storage is under 2 MiB stays whole on every rank.
        "parameter_placements": {},
        "default_parameter_storage": {
            "group": "replica",
-           "weights": "sharded",
+           "compute_weights": "sharded",
            "gradients": "sharded",
            "optimizer": "sharded",
            "min_shard_bytes": 2097152,

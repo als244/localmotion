@@ -52,7 +52,7 @@ def test_unsupported_full_step_redistribution_fails_before_cuda(monkeypatch):
                 groups={"all_ranks": (tuple(range(8)),)},
                 default_parameter_storage=ParameterStorage(
                     group="all_ranks",
-                    weights="sharded",
+                    compute_weights="sharded",
                     gradients="sharded",
                     optimizer="replicated",
                 ),

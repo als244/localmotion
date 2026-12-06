@@ -106,7 +106,7 @@ def _resolve(spec: Parallelism, item: ParameterGeometry) -> ParameterOwnership:
         tuple(shape),
         item.trainable,
         copies,
-        ownership("weights"),
+        ownership("compute_weights"),
         ownership("gradients"),
         ownership("optimizer"),
         cutoff,

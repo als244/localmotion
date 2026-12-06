@@ -95,3 +95,53 @@ def model():
         )
     )
     return result
+
+
+class BlockWeight(ScaledWeight):
+    """Two signed four-bit values per byte and one FP32 scale per eight values."""
+
+    @staticmethod
+    def __new__(cls, payload, scale):
+        result = torch.Tensor._make_wrapper_subclass(
+            cls,
+            (payload.numel() * 2,),
+            device=payload.device,
+            dtype=torch.float32,
+        )
+        result.payload, result.scale = payload, scale
+        return result
+
+    @staticmethod
+    def __tensor_unflatten__(components, metadata, outer_size, outer_stride):
+        return BlockWeight(components["payload"], components["scale"])
+
+    def __localmotion_optimizer_shard__(self, elements):
+        if elements % 8:
+            raise ValueError("optimizer shard splits an eight-value encoding block")
+        return BlockWeight(
+            self.payload.new_empty(elements // 2), self.scale.new_empty(elements // 8)
+        )
+
+    def dense(self):
+        pairs = torch.stack((self.payload & 15, self.payload >> 4), dim=-1)
+        return ((pairs.reshape(-1, 8).float() - 7) * self.scale[:, None]).reshape(-1)
+
+    @classmethod
+    def __torch_dispatch__(cls, op, types, args=(), kwargs=None):
+        if (
+            op is torch.ops.aten.copy_.default
+            and isinstance(args[0], cls)
+            and not isinstance(args[1], cls)
+        ):
+            target, source = args[:2]
+            values = source.float().reshape(-1, 8)
+            scale = (values.abs().amax(dim=1) / 7).clamp_min(1e-8)
+            codes = (
+                ((values / scale[:, None]).round().clamp(-7, 7) + 7)
+                .to(torch.uint8)
+                .reshape(-1, 2)
+            )
+            target.payload.copy_(codes[:, 0] | (codes[:, 1] << 4))
+            target.scale.copy_(scale)
+            return target
+        return super().__torch_dispatch__(op, types, args, kwargs)

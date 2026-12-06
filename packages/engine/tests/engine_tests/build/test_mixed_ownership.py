@@ -36,7 +36,7 @@ def parallelism(mode):
     replicas = mode == "replicated"
     storage = ParameterStorage(
         group="all_ranks",
-        weights="replicated",
+        compute_weights="replicated",
         gradients="replicated" if replicas else "sharded",
         optimizer="replicated" if replicas else "sharded",
     )

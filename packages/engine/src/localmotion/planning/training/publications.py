@@ -1,11 +1,40 @@
 """Avoid reconstructing a full weight solely to evict its updated local shard."""
 
+from collections.abc import Mapping
 from dataclasses import replace
+from typing import Any
 
 from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.program import Program
 from localmotion.ir import MemoryLocation, ObjectRole
 from localmotion.schema import TASK_FORM_KEY
+
+
+def publication_name(component: str, publication: Mapping[str, Any]) -> str:
+    stage = "publish_holder" if publication.get("holder_exchange") else "publish"
+    return f"{component}.{stage}.{publication['name']}"
+
+
+def _covers_stored_shards(
+    owners: tuple[tuple[int, ...], ...], source_bytes: int, weight: Mapping[str, Any]
+) -> bool:
+    holders, shard_bytes = weight["groups"], weight["shard_bytes"]
+    if holders == owners and source_bytes == shard_bytes:
+        return True
+    # A rank can spill directly when it produced every logical byte it keeps.
+    # Groups with different members can assign the same byte range to a rank.
+    offsets = {
+        rank: i * source_bytes for group in owners for i, rank in enumerate(group)
+    }
+    for group in holders:
+        for i, rank in enumerate(group):
+            start = i * shard_bytes
+            stop = min(start + shard_bytes, weight["logical_bytes"])
+            if stop > start and not (
+                offsets[rank] <= start and stop <= offsets[rank] + source_bytes
+            ):
+                return False
+    return True
 
 
 def _terminal_shard_gathers(program: Program) -> set[str]:
@@ -22,6 +51,7 @@ def _terminal_shard_gathers(program: Program) -> set[str]:
     # Match the optimizer's declared publications, including their actual views.
     candidates = {}
     for component in program.bindings.get("optimizer_templates", ()):
+        produced = set(component["mutations"])
         for publication in component.get("publications", ()):
             source = objects[publication["source"]]
             destination = objects[publication["destination"]]
@@ -34,19 +64,22 @@ def _terminal_shard_gathers(program: Program) -> set[str]:
             if (
                 weight
                 and view
+                and not publication.get("holder_exchange")
                 and form.get("operation") == "all_gather"
                 and form.get("inplace") is True
                 and form["groups"] == view["groups"]
-                and view["groups"] == weight["groups"]
                 and final.get(alias) == MemoryLocation.SPILL
-                and source.object_id in component["mutations"]
+                and source.object_id in produced
                 and destination.alias_group_id == alias
                 and source.offset_bytes == destination.offset_bytes == 0
-                and source.size_bytes == weight["shard_bytes"]
-                and destination.size_bytes == weight["padded_bytes"]
+                and destination.size_bytes == form["tensor_bytes"]
+                and destination.size_bytes == source.size_bytes * len(form["groups"][0])
+                and destination.size_bytes >= weight["logical_bytes"]
+                and _covers_stored_shards(view["groups"], source.size_bytes, weight)
             ):
-                name = f"{component['task_id']}.publish.{publication['name']}"
+                name = publication_name(component["task_id"], publication)
                 candidates[name] = (source, destination, publication[TASK_FORM_KEY])
+            produced.add(destination.object_id)
 
     if not candidates:
         return set()
@@ -116,7 +149,7 @@ def elide_weight_gathers(measured: MeasuredProgram) -> MeasuredProgram:
             "publications": [
                 p
                 for p in c.get("publications", ())
-                if f"{c['task_id']}.publish.{p['name']}" not in removed_names
+                if publication_name(c["task_id"], p) not in removed_names
             ],
         }
         for c in bindings["optimizer_templates"]

@@ -12,7 +12,7 @@ def describe(config, context):
     if config.implementation == "mlops_ep":
         from .expert_parallel import ownership
 
-        ownership(config, context.parallelism)
+        exchange = ownership(config, context.parallelism)
         base = describe(
             replace(config, implementation="mlops", expert_options=None), context
         )
@@ -23,9 +23,12 @@ def describe(config, context):
                 Initialize,
             )
 
-            ranks = context.parallelism.ranks_per_replica
             with base.open(runtime) as loader:
-                yield Initialize(loader, rank=context.logical_rank % ranks, ranks=ranks)
+                yield Initialize(
+                    loader,
+                    rank=exchange.index(context.logical_rank),
+                    ranks=exchange.size,
+                )
 
         return replace(base, open=open_experts)
     weights = context.weights

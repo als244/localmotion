@@ -14,7 +14,10 @@ def reduction_cases():
         groups={"exchange": ((0, 1), (2, 3)), "owners": ((0, 2), (1, 3))},
         default_parameter_placement=Sharded("exchange", dim=0),
         default_parameter_storage=ParameterStorage(
-            group="owners", weights="sharded", gradients="sharded", optimizer="sharded"
+            group="owners",
+            compute_weights="sharded",
+            gradients="sharded",
+            optimizer="sharded",
         ),
     )
     replicated = Parallelism.dp(

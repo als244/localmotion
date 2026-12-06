@@ -103,7 +103,7 @@ def main():
                 parallelism=[
                     Parallelism.dp(
                         num_replicas=2,
-                        weights="replicated",
+                        compute_weights="replicated",
                         gradients="replicated",
                         optimizer="replicated",
                         inputs=InputPlacement.independent(2),

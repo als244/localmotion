@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from localmotion.planning.collectives import COMMUNICATION_PHASES
+
 from .clock import _busy_ns
 from .intervals import GIB
 from .plan import PlanOccupancy
@@ -36,7 +38,11 @@ def summarize(
     if gpu_count is not None and (type(gpu_count) is not int or gpu_count < 1):
         raise ValueError("gpu_count must be a positive integer")
     token_rate = None if tokens_per_step is None else tokens_per_step / (span_ns / 1e9)
-    compute_ns = sum(span.end_ns - span.start_ns for span in tasks)
+    compute_ns = _busy_ns(
+        (span.start_ns, span.end_ns)
+        for span in tasks
+        if span.phase not in COMMUNICATION_PHASES
+    )
     recompute_ns = result.facts.recompute_overhead_ns
     lane_ns = {
         direction: _busy_ns(

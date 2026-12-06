@@ -33,9 +33,9 @@ def optimizer_input_offsets(
         # stride preserves it on every rank, so leave those inputs unchanged.
         if (
             len(layout.groups[0]) > 1
-            and layout.capacity * binding.tensor.element_size() % GPU_ALIGN_BYTES
+            and binding.tensor.numel() * binding.tensor.element_size() % GPU_ALIGN_BYTES
         ):
-            offsets[binding.name] = layout.capacity
+            offsets[binding.name] = binding.tensor.numel()
     return {
         task.artifact.compatibility_digest: tuple(
             (index, offsets[name])

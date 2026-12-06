@@ -27,6 +27,7 @@ from localmotion_client import (
     Optimizer,
     Weights,
 )
+from localmotion_client.parallelism import expert_parallel
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_workloads.components.expert_parallel import ownership
 
@@ -277,9 +278,15 @@ def test_a_seed_gives_expert_parallel_the_default_implementations_values(family)
             )
 
 
-@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize(
+    ("family", "permuted"),
+    [
+        *((family, False) for family in FAMILIES),
+        ("qwen3moe", True),
+    ],
+)
 def test_initialization_preserves_replicas_expert_slices_and_payload_masters(
-    tmp_path, family
+    tmp_path, family, permuted
 ):
     from localmotion_workloads.initialization.decoder import Initialize as Catalog
     from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
@@ -293,15 +300,37 @@ def test_initialization_preserves_replicas_expert_slices_and_payload_masters(
         tmp_path, lambda _: pytest.fail("unexpected artifact")
     )
     values = []
+    layout = ownership(2, 2)
+    expert_groups = ((0, 1), (2, 3))
+    if permuted:
+        layout = expert_parallel(
+            4,
+            ranks_per_expert_group=2,
+            experts=[
+                "blocks.*.moe.experts.gate_up_weight",
+                "blocks.*.moe.experts.down_weight",
+            ],
+        )
+        expert_groups = ((1, 0), (2, 3))
+        layout = replace(
+            layout,
+            groups={
+                **layout.groups,
+                "experts": expert_groups,
+                "expert_copies": tuple(zip(*expert_groups, strict=True)),
+            },
+        )
     for rank in range(4):
         context = InitializationContext(
-            resolved.settings, resolved.settings.initialize, ownership(2, 2), rank
+            resolved.settings, resolved.settings.initialize, layout, rank
         )
         described = resolved.describe_initialization(context)
         assert described.chunk_bytes <= described.peak_bytes <= 33 << 20
         expected = Initialize(
             Catalog(family, architecture, seed=17),
-            expert_rank=rank % 2,
+            expert_rank=next(
+                group.index(rank) for group in expert_groups if rank in group
+            ),
             ranks=2,
             banks=BANKS[family],
             std=architecture.initializer_range,
@@ -327,8 +356,10 @@ def test_initialization_preserves_replicas_expert_slices_and_payload_masters(
                 actual[name] = a
         values.append(actual)
     for name in values[0]:
-        torch.testing.assert_close(values[0][name], values[2][name], rtol=0, atol=0)
-        torch.testing.assert_close(values[1][name], values[3][name], rtol=0, atol=0)
+        for first, second in zip(*expert_groups, strict=True):
+            torch.testing.assert_close(
+                values[first][name], values[second][name], rtol=0, atol=0
+            )
         if name.endswith(("gate_up_weight", "down_weight")):
             assert not torch.equal(values[0][name], values[1][name])
         else:

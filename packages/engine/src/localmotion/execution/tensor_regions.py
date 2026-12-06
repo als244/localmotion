@@ -79,9 +79,11 @@ def tensor_regions(program: Program, logical_rank: int) -> dict[str, TensorRegio
             value is None
             or value in registered
             or value in regions
+            or item["role"] == "compute_copy"
             or not item["shape"]
         ):
-            # Model views use weight ownership above, not optimizer storage.
+            # Compute-copy bindings view the registered physical allocation.
+            # Its resident shape and range were resolved above for each leaf.
             # CPU controls and scalar state are not parameter shards.
             continue
         name = item.get("parameter_name")

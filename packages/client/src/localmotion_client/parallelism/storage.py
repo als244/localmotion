@@ -6,10 +6,10 @@ from dataclasses import asdict, dataclass, fields
 from typing import Literal
 
 type StorageMode = Literal["sharded", "replicated"]
-type Component = Literal["weights", "gradients", "optimizer"]
+type Component = Literal["compute_weights", "gradients", "optimizer"]
 
 _COMPONENT_GROUPS: dict[Component, str] = {
-    "weights": "weight_group",
+    "compute_weights": "compute_weight_group",
     "gradients": "gradient_group",
     "optimizer": "optimizer_group",
 }
@@ -25,7 +25,7 @@ class ParameterStorage:
     parameter. Unset fields come from the default storage of the
     `Parallelism`, never from another matching selector: a mode or
     ``min_shard_bytes`` left None takes the default's value, and a component
-    is stored over its own group (such as ``weight_group``), else ``group``,
+    is stored over its own group (such as ``compute_weight_group``), else ``group``,
     else the default's group for that component, else the default's
     ``group``. Master weights follow the optimizer state; scalar optimizer
     controls are never sharded. Buffers are stored whole on every rank: they
@@ -36,13 +36,15 @@ class ParameterStorage:
     ----------
     group : str, optional
         The group collection the components are stored over.
-    weights : str, optional
-        ``"sharded"`` or ``"replicated"``.
+    compute_weights : str, optional
+        Storage for the weights read by forward and backward, including a
+        tensor representation's payload and scales. Either ``"sharded"`` or
+        ``"replicated"``. Masters follow ``optimizer``.
     gradients : str, optional
         ``"sharded"`` or ``"replicated"``.
     optimizer : str, optional
         ``"sharded"`` or ``"replicated"``, for optimizer state and masters.
-    weight_group : str, optional
+    compute_weight_group : str, optional
         Group collection for the weights, instead of ``group``.
     gradient_group : str, optional
         Group collection for the gradients, instead of ``group``.
@@ -62,10 +64,10 @@ class ParameterStorage:
     """
 
     group: str | None = None
-    weights: StorageMode | None = None
+    compute_weights: StorageMode | None = None
     gradients: StorageMode | None = None
     optimizer: StorageMode | None = None
-    weight_group: str | None = None
+    compute_weight_group: str | None = None
     gradient_group: str | None = None
     optimizer_group: str | None = None
     min_shard_bytes: int | None = None
@@ -75,10 +77,15 @@ class ParameterStorage:
             type(self.min_shard_bytes) is not int or self.min_shard_bytes < 0
         ):
             raise ValueError("min_shard_bytes must be a nonnegative integer")
-        for name in ("weights", "gradients", "optimizer"):
+        for name in ("compute_weights", "gradients", "optimizer"):
             if getattr(self, name) not in {None, "sharded", "replicated"}:
                 raise ValueError(f"{name} must be sharded or replicated")
-        for name in ("group", "weight_group", "gradient_group", "optimizer_group"):
+        for name in (
+            "group",
+            "compute_weight_group",
+            "gradient_group",
+            "optimizer_group",
+        ):
             value = getattr(self, name)
             if value is not None and (not isinstance(value, str) or not value):
                 raise ValueError(f"{name} must be a nonempty group name")
@@ -116,7 +123,7 @@ class ParameterStorage:
         Parameters
         ----------
         component : str
-            ``"weights"``, ``"gradients"`` or ``"optimizer"``.
+            ``"compute_weights"``, ``"gradients"`` or ``"optimizer"``.
 
         Returns
         -------

@@ -430,7 +430,7 @@ def policies(options):
     weights, gradients, optimizer = storage[options["storage"]]
     parallelism = Parallelism.dp(
         ranks_per_replica=2,
-        weights=weights,
+        compute_weights=weights,
         gradients=gradients,
         optimizer=optimizer,
         min_shard_bytes=100 if options["storage"] == "cutoff" else 0,

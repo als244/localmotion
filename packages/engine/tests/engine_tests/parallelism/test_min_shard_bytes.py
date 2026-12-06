@@ -22,9 +22,9 @@ def test_cutoff_uses_physical_dtype_and_unpadded_bytes():
     model.bias = nn.Parameter(torch.empty(32, device="meta"))
     spec = Parallelism.dp(ranks_per_replica=4, num_replicas=2, min_shard_bytes=2048)
     _, (weight, bias) = model_parallelism(model, spec)
-    assert weight.weights.capacity == 256  # equality still shards
+    assert weight.compute_weights.capacity == 256  # equality still shards
     assert (
-        bias.weights.capacity
+        bias.compute_weights.capacity
         == bias.gradients.capacity
         == bias.optimizer.capacity
         == 32
@@ -45,9 +45,9 @@ def test_buffers_are_inventoried_whole_on_every_rank():
     _, (weight, counter) = model_parallelism(
         model, Parallelism.dp(ranks_per_replica=2, min_shard_bytes=0)
     )
-    assert weight.weights.capacity == 4
-    assert counter.weights.groups == ((0,), (1,))
-    assert counter.weights.capacity == 1
+    assert weight.compute_weights.capacity == 4
+    assert counter.compute_weights.groups == ((0,), (1,))
+    assert counter.compute_weights.capacity == 1
 
 
 def test_small_parameters_stay_whole_by_default():
@@ -62,9 +62,9 @@ def test_small_parameters_stay_whole_by_default():
     spec = Parallelism.dp(ranks_per_replica=4)
     assert spec.default_parameter_storage.min_shard_bytes == 2 << 20
     _, (large, small) = model_parallelism(model, spec)
-    assert large.weights.capacity == (1 << 20) // 4
+    assert large.compute_weights.capacity == (1 << 20) // 4
     assert (
-        small.weights.capacity
+        small.compute_weights.capacity
         == small.gradients.capacity
         == small.optimizer.capacity
         == (1 << 20) - 1
@@ -82,13 +82,13 @@ def test_zero_shards_everything_and_an_exact_override_can_disable_the_floor():
     model = nn.Linear(8, 4, device="meta")
     spec = Parallelism.dp(ranks_per_replica=4, min_shard_bytes=0)
     _, (weight, bias) = model_parallelism(model, spec)
-    assert weight.weights.capacity == 8 and bias.weights.capacity == 1
+    assert weight.compute_weights.capacity == 8 and bias.compute_weights.capacity == 1
     spec = replace(
         Parallelism.dp(ranks_per_replica=4, min_shard_bytes=2 << 20),
         parameter_storage={"weight": ParameterStorage(min_shard_bytes=0)},
     )
     _, (weight, bias) = model_parallelism(model, spec)
-    assert weight.weights.capacity == 8 and bias.weights.capacity == 4
+    assert weight.compute_weights.capacity == 8 and bias.compute_weights.capacity == 4
     assert weight.optimizer.capacity == 8 and bias.optimizer.capacity == 4
 
 
@@ -101,7 +101,7 @@ def test_cutoff_does_not_replicate_different_experts():
         default_parameter_placement=Sharded("exchange", 0),
         default_parameter_storage=ParameterStorage(
             group="copies",
-            weights="sharded",
+            compute_weights="sharded",
             gradients="sharded",
             optimizer="sharded",
             min_shard_bytes=2 << 20,
@@ -109,7 +109,7 @@ def test_cutoff_does_not_replicate_different_experts():
     )
     _, (weight,) = model_parallelism(model, spec)
     assert weight.local_shape == (4, 8) and weight.global_shape == (8, 8)
-    assert weight.weights.capacity == 32
+    assert weight.compute_weights.capacity == 32
     assert weight.copy_groups == ((0, 2, 4, 6), (1, 3, 5, 7))
     assert gradient_reduction(weight).phases[0].groups == weight.copy_groups
 
@@ -128,12 +128,12 @@ def test_expert_parallel_keeps_small_optimizer_state_whole_and_experts_apart():
     _, (experts, large, norm) = model_parallelism(model, spec)
     # Each rank holds its own experts, however small they are.
     assert experts.local_shape == (2, 16) and experts.global_shape == (8, 16)
-    assert experts.weights.capacity == 32
+    assert experts.compute_weights.capacity == 32
     # Non-expert weights and gradients are whole on every rank; the optimizer
     # state is sharded at the floor and above, and whole below it.
-    assert large.weights.capacity == large.gradients.capacity == 1 << 20
+    assert large.compute_weights.capacity == large.gradients.capacity == 1 << 20
     assert large.optimizer.capacity == (1 << 20) // 4
-    assert norm.weights.capacity == norm.optimizer.capacity == 64
+    assert norm.compute_weights.capacity == norm.optimizer.capacity == 64
     zero = expert_parallel(4, experts=["experts"], min_shard_bytes=0)
     _, (_, _, norm) = model_parallelism(model, zero)
     assert norm.optimizer.capacity == 16
