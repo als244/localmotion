@@ -64,7 +64,7 @@ parameter, = resolve_parameters(parallelism, (
     ParameterGeometry(('weight',), (32, 32), True),
 ))
 assert parameter.copies(0) == tuple(range(16))
-assert parameter.weights.region(0) == (0, 128)
+assert parameter.compute_weights.region(0) == (0, 128)
 assert plan.program.executables['update_impl'] == b'opaque'
 updated = plan.measured_program.measurements.merge(Measurements(
     tasks={'update_impl': TaskMeasurement(duration_seconds=2e-6)},

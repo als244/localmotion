@@ -92,7 +92,8 @@ def test_reductions_stay_with_update_and_do_not_overlap_compute(ordering):
         "optimizer",
         "weight_communication",
     ]
-    assert all(task.resource == compute for task in result.tasks[1:])
+    assert all(task.resource == compute for task in block[:3])
+    assert block[3].resource == ResourceSpec("cuda_0", ResourceKind.COMMUNICATION)
     assert {"backward.0", "backward.1"} <= set(block[0].dependencies)
     for before, after in pairwise(block):
         assert before.task_id in after.dependencies
