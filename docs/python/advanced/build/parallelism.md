@@ -175,10 +175,10 @@ measure and compare both layouts for the same workload.
 
 ## Matrix optimizer sharding
 
-A matrix optimizer such as Muon operates on complete matrices. In Qwen,
-apply that update to attention projections, routers and each matrix in a
-routed expert bank. AdamW handles the language-model output head, token
-embedding, normalization scales and any biases.
+A matrix optimizer such as Muon operates on complete matrices. For
+Qwen3-30B-A3B, apply Muon to attention projections and each matrix in a
+routed expert bank. AdamW updates the MoE routers, language-model output
+head, token embedding, normalization scales and any biases.
 
 Dense linear weights, their gradients and optimizer state are replicated, so
 each rank can update a whole dense matrix. Shard expert banks of shape
@@ -202,10 +202,9 @@ layout = Parallelism(
 )
 ```
 
-In the optimizer factory, select ordinary linear weights by module type.
-Qwen also implements some projections as functional operators with direct
-parameters. Include their names explicitly. This groups parameters for the
-Qwen DP and EP implementations and visits a shared parameter once.
+Qwen's DP implementation stores the router in a linear module. Its EP
+implementation stores the router as a direct parameter. Assign both to AdamW
+and select the expert banks by name. Each trainable parameter enters one group.
 
 ```python
 from torch import nn
@@ -214,8 +213,8 @@ def optimizer_groups(model):
     linear_weights = {
         id(layer.weight) for layer in model.modules() if isinstance(layer, nn.Linear)
     }
-    functional_weights = (
-        ".moe.experts.router_weight",  # EP router
+    router_weights = (".moe.router.weight", ".moe.experts.router_weight")
+    expert_banks = (
         ".moe.experts.gate_up_weight", ".moe.experts.down_weight",  # EP banks
         ".moe.w13", ".moe.w2",  # DP banks
     )
@@ -223,8 +222,11 @@ def optimizer_groups(model):
     for name, param in model.named_parameters():
         if not param.requires_grad:
             continue
-        is_projection = id(param) in linear_weights or name.endswith(functional_weights)
-        if is_projection and param is not model.lm_head.weight:
+        is_projection = id(param) in linear_weights or name.endswith(expert_banks)
+        is_router_or_head = (
+            name.endswith(router_weights) or param is model.lm_head.weight
+        )
+        if is_projection and not is_router_or_head:
             matrix.append(param)
         else:
             adamw.append(param)
@@ -234,9 +236,9 @@ def optimizer_groups(model):
     ]
 ```
 
-With all 48 Qwen3-30B-A3B blocks trainable, 192 attention projections,
-48 routers and 96 expert banks give 336 matrix-group parameter tensors.
-AdamW updates 195 tensors, including `lm_head.weight` and `embed.weight`.
+With all 48 Qwen3-30B-A3B blocks trainable, Muon updates 192 attention
+projections and 96 expert banks, for 288 parameter tensors in total. AdamW
+updates 243 tensors, including all 48 routers, `lm_head.weight` and `embed.weight`.
 
 Pass these groups to an application-provided, capturable PyTorch optimizer
 that implements both updates and reads the `algorithm` key. Apply
