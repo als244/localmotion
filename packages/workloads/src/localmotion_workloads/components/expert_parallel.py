@@ -194,7 +194,7 @@ def component_layouts(architecture, family, grad_dtype):
         return ()
     fields = {"experts.gate_up_weight": 3, "experts.down_weight": 3}
     if family != "olmoe":
-        fields["experts.router_weight"] = 2
+        fields["router.weight"] = 2
     return tuple(
         ComponentLayout(
             f"blocks.{layer}.moe.{field}",
@@ -223,17 +223,13 @@ def initialization(config, architecture, family, context):
     def open_experts(runtime):
         import torch
 
-        from localmotion_workloads.initialization.expert_parallel import (
-            BANKS,
-            Initialize,
-        )
+        from localmotion_workloads.initialization.expert_parallel import Initialize
 
         with description.open(runtime) as catalog:
             yield Initialize(
                 catalog,
                 expert_rank=exchange.index(context.logical_rank),
                 ranks=exchange.size,
-                banks=BANKS[family],
                 std=architecture.initializer_range,
                 router_dtype=torch.float32 if family == "olmoe" else torch.bfloat16,
             )

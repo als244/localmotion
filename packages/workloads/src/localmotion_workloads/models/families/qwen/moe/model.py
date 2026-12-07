@@ -109,13 +109,14 @@ class QwenMoE(nn.Module):
 
     def expert_parameters(self):
         for block in self.blocks:
-            if block.moe.experts is not None:
+            if block.moe.expert_parallel:
                 yield from block.moe.experts.expert_parameters()
 
     def close(self):
         owns_buffer, self._owns_buffer = self._owns_buffer, False
         close_experts(
-            (block.moe.experts for block in self.blocks), destroy_buffer=owns_buffer
+            (block.moe.experts for block in self.blocks if block.moe.expert_parallel),
+            destroy_buffer=owns_buffer,
         )
 
     def hidden(

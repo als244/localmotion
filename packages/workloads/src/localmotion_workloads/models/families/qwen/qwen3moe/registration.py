@@ -27,7 +27,7 @@ FAMILY = Family(
     initialization=ParameterInitialization(
         log_uniform_decay=True,
         time_bias=1,
-        normal_leaves=("w13", "w2", "weight", "w13_experts", "w2_experts"),
+        normal_leaves=("gate_up_weight", "down_weight", "weight"),
     ),
     training="localmotion_workloads.models.families.qwen.qwen3moe.training:register",
     validate_pretrained=partial(validate_decoder, mixture=True),

@@ -3,8 +3,8 @@
 Per block, the norms, the four attention projections and the query and key
 norms (over the whole projection width) load as they are; the router is
 ``mlp.gate``; the expert banks are stacked from the per-expert
-projections, ``w13`` as each expert's gate projection followed by its up
-projection and ``w2`` as its down projection.
+projections, ``gate_up_weight`` as each expert's gate projection followed by its up
+projection and ``down_weight`` as its down projection.
 """
 
 from __future__ import annotations
@@ -34,9 +34,9 @@ BLOCK = {
 
 
 def expert_banks(prefix: str, experts: int) -> dict[str, Source]:
-    """``w13`` and ``w2`` banks from per-expert gate, up and down projections."""
+    """Stack gate, up and down projections into the model's two expert banks."""
     return {
-        "w13": bank(
+        "moe.experts.gate_up_weight": bank(
             [
                 concatenated(
                     f"{prefix}mlp.experts.{index}.gate_proj.weight",
@@ -45,7 +45,7 @@ def expert_banks(prefix: str, experts: int) -> dict[str, Source]:
                 for index in range(experts)
             ]
         ),
-        "w2": bank(
+        "moe.experts.down_weight": bank(
             [
                 tensor(f"{prefix}mlp.experts.{index}.down_proj.weight")
                 for index in range(experts)
@@ -70,11 +70,10 @@ class OLMoECheckpoint(Checkpoint):
             prefix = f"model.layers.{layer}."
             if rest in BLOCK:
                 return tensor(prefix + BLOCK[rest])
-            banks = expert_banks(prefix, config.n_experts)
-            if rest == "moe.w13_experts":
-                return banks["w13"]
-            if rest == "moe.w2_experts":
-                return banks["w2"]
+            if rest.startswith("moe.experts."):
+                banks = expert_banks(prefix, config.n_experts)
+                if rest in banks:
+                    return banks[rest]
         raise ValueError(f"no checkpoint source for {name}")
 
 

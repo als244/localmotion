@@ -95,7 +95,7 @@ def test_padding_mask_preserves_router_precision_and_independent_gradients(
     torch.testing.assert_close(experts.ids, ids, atol=0, rtol=0)
     weights = torch.arange(config.n_experts, dtype=torch.float32)
     gradients = torch.autograd.grad(
-        (sums * weights).sum(), (hidden, experts.router_weight)
+        (sums * weights).sum(), (hidden, model.router.weight)
     )
     expected = torch.autograd.grad(
         (expected_sums * weights).sum(), (expected_hidden, expected_weight)

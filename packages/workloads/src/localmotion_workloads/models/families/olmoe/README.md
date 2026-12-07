@@ -52,8 +52,8 @@ by default or experts sharded over an expert-parallel group through the shared
 `Config` through `config.from_huggingface` and `load_into(model)` writes
 every parameter once, through a plain tensor or this rank's rows of an FSDP2
 shard. The router is the checkpoint's `mlp.gate`; the expert banks are
-stacked from the per-expert projections, `w13_experts` from each expert's
-gate projection followed by its up projection and `w2_experts` from its down
+stacked from the per-expert projections, `moe.experts.gate_up_weight` from each expert's
+gate projection followed by its up projection and `moe.experts.down_weight` from its down
 projection.
 
 ## Construction

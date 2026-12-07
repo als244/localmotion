@@ -20,7 +20,7 @@ from localmotion.training.components import load_registry
 from localmotion_client import Objective
 from localmotion_workloads.components.expert_parallel import ownership
 from localmotion_workloads.initialization.decoder import Initialize as DecoderInitialize
-from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
+from localmotion_workloads.initialization.expert_parallel import Initialize
 from workload_tests.components.test_expert_components import settings
 from workload_tests.service.oracles._moe_oracle import WeightGradients as DenseGradients
 
@@ -29,7 +29,6 @@ class Experts(nn.Module):
     def __init__(self, config):
         super().__init__()
         e, h, d = config.n_experts, config.d_ff_expert, config.d_model
-        self.router_weight = nn.Parameter(torch.empty(e, d, dtype=torch.bfloat16))
         self.gate_up_weight = nn.Parameter(
             torch.empty(e, 2 * h, d, dtype=torch.bfloat16)
         )
@@ -41,13 +40,16 @@ class ReferenceMoE(nn.Module):
         super().__init__()
         assert not config.d_ff_shared
         self.config, self.experts, self.observe = config, Experts(config), None
+        self.router = nn.Linear(
+            config.d_model, config.n_experts, bias=False, dtype=torch.bfloat16
+        )
         self.gradient_observer = None
 
     def forward(self, hidden, residual, *, router_mask=None):
         x = hidden.flatten(0, -2)
 
         def linear(inputs, name, expert=None):
-            weight = getattr(self.experts, name)
+            weight = self.get_parameter(name)
             if expert is not None:
                 weight = weight[expert]
             output = F.linear(inputs.float(), weight.float())
@@ -55,7 +57,7 @@ class ReferenceMoE(nn.Module):
                 self.gradient_observer(name, expert, inputs, output)
             return output
 
-        logits = linear(x, "router_weight")
+        logits = linear(x, "router.weight")
         if self.observe is not None:
             self.observe.append(logits)
         selected, ids = logits.topk(self.config.top_k, -1)
@@ -65,9 +67,9 @@ class ReferenceMoE(nn.Module):
             rows, slots = (ids == expert).nonzero(as_tuple=True)
             # The up epilogue consumes FP32 products before storing BF16
             # activations. Adjacent rows are gate/up, not two contiguous halves.
-            projection = linear(x[rows], "gate_up_weight", expert)
+            projection = linear(x[rows], "experts.gate_up_weight", expert)
             activation = (F.silu(projection[:, 0::2]) * projection[:, 1::2]).bfloat16()
-            raw = linear(activation, "down_weight", expert)
+            raw = linear(activation, "experts.down_weight", expert)
             weighted = (raw * scores[rows, slots, None]).bfloat16()
             result = result.index_add(0, rows, weighted.float())
         mask = (
@@ -90,7 +92,7 @@ class WeightGradients(DenseGradients):
             if isinstance(module, ReferenceMoE):
                 self.experts.append(module)
                 module.gradient_observer = lambda local, expert, x, y, name=name: (
-                    self._observe(f"{name}.experts.{local}", expert, x, y)
+                    self._observe(f"{name}.{local}", expert, x, y)
                 )
 
     def close(self):
@@ -133,7 +135,6 @@ def initial_model(*, grad_dtype="bfloat16"):
                     base,
                     expert_rank=rank,
                     ranks=2 if sharded else 1,
-                    banks=BANKS["qwen3moe"],
                     std=model.config.initializer_range,
                     router_dtype=torch.bfloat16,
                 )

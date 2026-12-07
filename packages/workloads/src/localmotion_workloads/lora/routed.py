@@ -7,7 +7,7 @@ configuration. ``add_factors`` gives it an independent factor pair per expert
 and projection, ``A [E, rank, in]`` and ``B [E, out, rank]``, sized from that
 declaration rather than from the weights, which a caller that partitions
 parameters as their modules are constructed may already have emptied, and
-sets the module's ``lora_config``; the module's forward then runs its experts
+stores ``lora_config`` alongside the factors; the module's forward then runs its experts
 with the factors. ``expert_lora`` is the same computation in ordinary
 PyTorch, the reference the pytorch implementations run and the tests hold
 the operation library to; this module imports no operation library.
@@ -16,6 +16,8 @@ the operation library to; this module imports no operation library.
 import torch
 from torch import nn
 from torch.nn import functional as F
+
+from localmotion_workloads.models.experts import ExpertBanks
 
 #: The factors' attribute names: gate/up then down, A then B.
 FACTORS = ("lora_gate_up_a", "lora_gate_up_b", "lora_down_a", "lora_down_b")
@@ -33,12 +35,14 @@ def add_factors(module: nn.Module, config) -> None:
         "lora_down_a": (experts, config.rank, down_in),
         "lora_down_b": (experts, down_out, config.rank),
     }
+    banks = getattr(module, "experts", None)
+    owner = banks if isinstance(banks, ExpertBanks) else module
     for name in FACTORS:
-        module.register_parameter(
+        owner.register_parameter(
             name, nn.Parameter(torch.empty(shapes[name], **options))
         )
-    module.lora_config = config
-    reset_factors(module)
+    owner.lora_config = config
+    reset_factors(owner)
 
 
 def reset_factors(module: nn.Module) -> None:

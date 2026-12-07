@@ -22,6 +22,8 @@ from localmotion_workloads.models.decoder.packing import (
     packed_metadata,
 )
 from localmotion_workloads.models.decoder.rotary import RotaryEmbedding
+from localmotion_workloads.models.expert_names import accept_legacy_state
+from localmotion_workloads.models.experts import ExpertBanks, take_router
 from localmotion_workloads.models.moe import (
     close_experts,
     expert_construction,
@@ -86,14 +88,16 @@ class Attention(nn.Module):
 class MoE(nn.Module):
     def __init__(self, config: Config, expert_factory=None) -> None:
         super().__init__()
+        accept_legacy_state(self, "olmoe")
         self.config = config
-        self.experts = expert_factory() if expert_factory is not None else None
-        if self.experts is not None:
+        experts = expert_factory() if expert_factory is not None else None
+        self.expert_parallel = experts is not None
+        if self.expert_parallel:
+            self.router = take_router(experts)
+            self.experts = experts
             return
+        self.experts = ExpertBanks.empty(*self.expert_shapes)
         self.router = nn.Linear(config.d_model, config.n_experts, bias=False)
-        gate_up, down = self.expert_shapes
-        self.w13_experts = nn.Parameter(torch.empty(gate_up))
-        self.w2_experts = nn.Parameter(torch.empty(down))
         self.reset_parameters()
 
     @property
@@ -108,14 +112,14 @@ class MoE(nn.Module):
     def reset_parameters(self) -> None:
         """Initialise the parameters this module owns, in place."""
 
-        if self.experts is not None:
+        if self.expert_parallel:
             return
         config = self.config
         with torch.no_grad():
-            nn.init.normal_(self.w13_experts, std=config.d_model**-0.5)
-            nn.init.normal_(self.w2_experts, std=config.d_ff_expert**-0.5)
-        if getattr(self, "lora_config", None) is not None:
-            reset_factors(self)
+            nn.init.normal_(self.experts.gate_up_weight, std=config.d_model**-0.5)
+            nn.init.normal_(self.experts.down_weight, std=config.d_ff_expert**-0.5)
+        if getattr(self.experts, "lora_config", None) is not None:
+            reset_factors(self.experts)
 
     def forward(
         self,
@@ -127,9 +131,9 @@ class MoE(nn.Module):
     ):
         # Softmax-then-top-k balances experts over the whole microbatch, so
         # where its sequences begin is no concern of the router's.
-        if self.experts is not None:
+        if self.expert_parallel:
             routed, counts, probability_sum = parallel_forward(
-                self.experts, hidden, router_mask=router_mask
+                self.experts, hidden, self.router.weight, router_mask=router_mask
             )
             rows = hidden.numel() // self.config.d_model
             frequency = counts.float() / (rows * self.config.top_k)
@@ -138,9 +142,13 @@ class MoE(nn.Module):
             )
             output = residual + routed
         else:
-            lora = getattr(self, "lora_config", None)
+            lora = getattr(self.experts, "lora_config", None)
             routing = {"top_k": self.config.top_k, "routing_mode": "softmax_then_topk"}
-            weights = (self.router.weight, self.w13_experts, self.w2_experts)
+            weights = (
+                self.router.weight,
+                self.experts.gate_up_weight,
+                self.experts.down_weight,
+            )
             output, auxiliary, counts, probability_sum = (
                 mlops.moe(hidden, residual, *weights, **routing)
                 if lora is None
@@ -148,13 +156,13 @@ class MoE(nn.Module):
                     hidden,
                     residual,
                     *weights,
-                    *factors(self),
+                    *factors(self.experts),
                     scale=lora.scale,
                     **routing,
                 )
             )
         if router_mask is not None:
-            if self.experts is None:
+            if not self.expert_parallel:
                 counts, probability_sum = masked_statistics(
                     hidden,
                     self.router.weight,
@@ -258,13 +266,14 @@ class Model(nn.Module):
 
     def expert_parameters(self):
         for block in self.blocks:
-            if block.moe.experts is not None:
+            if block.moe.expert_parallel:
                 yield from block.moe.experts.expert_parameters()
 
     def close(self):
         owns_buffer, self._owns_buffer = self._owns_buffer, False
         close_experts(
-            (block.moe.experts for block in self.blocks), destroy_buffer=owns_buffer
+            (block.moe.experts for block in self.blocks if block.moe.expert_parallel),
+            destroy_buffer=owns_buffer,
         )
 
     def hidden(

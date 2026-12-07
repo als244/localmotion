@@ -4,8 +4,8 @@ GLM routes by sigmoid scores: the correction bias (a buffer, never trained by
 gradient) only selects, the selected scores are normalized and scaled by
 ``routed_scaling_factor``. Every expert's SwiGLU, the shared expert's too, is
 clamped at ``swiglu_limit``. The routed experts are one stacked bank in
-``nn.Linear`` orientation, ``w13 [E, 2I, H]`` (each expert's gate rows, then
-its up rows) and ``w2 [E, H, I]``, so the façade's selection decides the
+``nn.Linear`` orientation, ``gate_up_weight [E, 2I, H]`` (each expert's gate rows, then
+its up rows) and ``down_weight [E, H, I]``, so the façade's selection decides the
 kernels: SonicMoE on Hopper and Blackwell, the builtin grouped GEMMs
 elsewhere.
 """
@@ -20,6 +20,8 @@ from mlops.lora.experts import expert_lora
 from torch import nn
 
 from localmotion_workloads.lora.routed import add_factors, factors
+from localmotion_workloads.models.expert_names import accept_legacy_state
+from localmotion_workloads.models.experts import ExpertBanks
 from localmotion_workloads.models.families.glm.layers import linear, without_autocast
 
 
@@ -41,7 +43,7 @@ def expert_weight(shape, config, device, *, gate_up):
 
     ``expert_storage="bf16"`` gives a trainable bf16 parameter. ``"fp8"`` gives
     a frozen `QuackFP8Weight`: both E4M3 orientations with a descale per row,
-    the gate and up rows of ``w13`` interleaved as Quack's SwiGLU epilogues
+    the gate and up rows of the gate/up bank interleaved as Quack's SwiGLU epilogues
     read them. ``"fp8_block"`` gives a frozen `BlockFP8Weight`: E4M3 once with
     a scale per 128x128 block, rows in ``nn.Linear`` order. Either way
     ``mlops.moe`` computes the experts' GEMMs in FP8 (SM90). On the meta
@@ -93,6 +95,7 @@ def expert_weight(shape, config, device, *, gate_up):
 class MoE(nn.Module):
     def __init__(self, config, device, *, expert_factory=None):
         super().__init__()
+        accept_legacy_state(self, "glm")
         c = self.config = config
         experts, hidden, width = (
             c.num_local_experts,
@@ -112,8 +115,10 @@ class MoE(nn.Module):
         self.experts = None
         if expert_factory is None:
             gate_up, down = self.expert_shapes
-            self.w13 = expert_weight(gate_up, c, device, gate_up=True)
-            self.w2 = expert_weight(down, c, device, gate_up=False)
+            self.experts = ExpertBanks(
+                expert_weight(gate_up, c, device, gate_up=True),
+                expert_weight(down, c, device, gate_up=False),
+            )
         self.shared_experts = (
             DenseMLP(replace(c, intermediate_size=width * c.n_shared_experts), device)
             if c.n_shared_experts
@@ -162,7 +167,9 @@ class MoE(nn.Module):
             "swiglu_limit": c.swiglu_limit,
         }
         with without_autocast(x):
-            if self.experts is not None:
+            if self.expert_factory is not None:
+                if self.experts is None:
+                    raise ValueError("the expert provider requires routed LoRA targets")
                 from mlops.lora.routing import routing, routing_logits
 
                 weights, ids = routing(
@@ -173,21 +180,24 @@ class MoE(nn.Module):
                     routed_scaling=c.routed_scaling_factor,
                 )
                 return base + self.experts(x, ids, weights)
-            if self.expert_factory is not None:
-                raise ValueError("the expert provider requires routed LoRA targets")
-            lora = getattr(self, "lora_config", None)
+            lora = getattr(self.experts, "lora_config", None)
             if lora is None:
                 output, *_ = mlops.moe(
-                    x, base, self.router, self.w13, self.w2, **options
+                    x,
+                    base,
+                    self.router,
+                    self.experts.gate_up_weight,
+                    self.experts.down_weight,
+                    **options,
                 )
             else:
                 output, *_ = expert_lora(
                     x,
                     base,
                     self.router,
-                    self.w13,
-                    self.w2,
-                    *factors(self),
+                    self.experts.gate_up_weight,
+                    self.experts.down_weight,
+                    *factors(self.experts),
                     scale=lora.scale,
                     **options,
                 )

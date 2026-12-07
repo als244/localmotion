@@ -85,13 +85,16 @@ def test_bf16_expert_product_is_retained_before_leaf_rounding():
     observer = WeightGradients(module)
     # Exercise the reduction hook directly at a linear boundary with an exact
     # BF16 representable input whose summed product is not BF16 representable.
-    x = torch.zeros(4, module.w2.shape[-1], dtype=torch.bfloat16)
+    x = torch.zeros(4, module.experts.down_weight.shape[-1], dtype=torch.bfloat16)
     x[:, 0] = torch.tensor([1, 1 / 256, 1 / 256, 1 / 256])
-    y = torch.nn.functional.linear(x, module.w2[0])
-    observer._observe("w2", 0, x, y)
+    y = torch.nn.functional.linear(x, module.experts.down_weight[0])
+    observer._observe("experts.down_weight", 0, x, y)
     y.sum().backward()
-    assert observer.values["w2"].dtype == torch.float32
-    assert observer.values["w2"][0, 0, 0].item() == 1 + 3 / 256
-    assert module.w2.grad[0, 0, 0].item() != observer.values["w2"][0, 0, 0].item()
-    assert not observer.values["w2"][1:].any()
+    assert observer.values["experts.down_weight"].dtype == torch.float32
+    assert observer.values["experts.down_weight"][0, 0, 0].item() == 1 + 3 / 256
+    assert (
+        module.experts.down_weight.grad[0, 0, 0].item()
+        != observer.values["experts.down_weight"][0, 0, 0].item()
+    )
+    assert not observer.values["experts.down_weight"][1:].any()
     observer.close()

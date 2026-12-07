@@ -5,7 +5,7 @@ Dense tensors come from the catalog initializer under their own names. An
 expert-parallel layer's tensors hold what that initializer draws for the same
 model without expert parallelism:
 
-``router_weight``
+``router.weight``
     the router's weight.
 ``gate_up_weight``
     this rank's experts of the gate/up bank. The layer keeps each gate row
@@ -27,22 +27,13 @@ import torch
 
 from localmotion.artifacts.tensors import TensorChunk
 from localmotion.checkpoint.initialization import fill_generated, validate_chunk
-
-#: The default implementation's names for the gate/up and down banks.
-BANKS = {
-    "qwen3moe": ("w13", "w2"),
-    "qwen35moe": ("w13", "w2"),
-    "olmoe": ("w13_experts", "w2_experts"),
-}
+from localmotion_workloads.models.expert_names import current_name, seed_name
 
 
 class Initialize:
-    def __init__(
-        self, catalog_initializer, *, expert_rank, ranks, banks, std, router_dtype
-    ):
+    def __init__(self, catalog_initializer, *, expert_rank, ranks, std, router_dtype):
         self.catalog = catalog_initializer
         self.expert_rank, self.ranks = expert_rank, ranks
-        self.gate_up, self.down = banks
         self.std, self.router_dtype = std, router_dtype
 
     def __call__(self, request, destination):
@@ -50,33 +41,31 @@ class Initialize:
         # A packed compute weight and its master are requested separately; both
         # take the same values at payload precision, even when their chunks
         # differ, so the first update starts from the loaded weight.
-        request = replace(
-            request,
-            name=request.name.removeprefix("master.").removesuffix("._data"),
+        name = current_name(
+            self.catalog.family,
+            request.name.removeprefix("master.").removesuffix("._data"),
         )
-        if ".moe.experts." not in request.name:
+        request = replace(request, name=name)
+        if name.endswith(".moe.router.weight"):
+            validate_chunk(request, destination)
+            self._draw(
+                name, request.shape, request.offset, destination, self.router_dtype
+            )
+            return
+        if ".moe.experts." not in name:
             self.catalog(request, destination)
             return
         validate_chunk(request, destination)
-        prefix, leaf = request.name.rsplit("experts.", 1)
-        if leaf == "router_weight":
+        if name.endswith(".down_weight"):
             self._draw(
-                prefix + "router.weight",
-                request.shape,
-                request.offset,
-                destination,
-                self.router_dtype,
-            )
-        elif leaf == "down_weight":
-            self._draw(
-                prefix + self.down,
+                name,
                 self._full(request.shape),
                 self.expert_rank * math.prod(request.shape) + request.offset,
                 destination,
                 torch.bfloat16,
             )
-        elif leaf == "gate_up_weight":
-            self._gate_up(prefix + self.gate_up, request, destination)
+        elif name.endswith(".gate_up_weight"):
+            self._gate_up(name, request, destination)
         else:
             # Tensors the default implementation lays out differently keep
             # their own names. They are the same on every rank.
@@ -97,6 +86,7 @@ class Initialize:
             destination,
             sample=lambda *where: self.catalog.values(*where).to(payload),
             seed=self.catalog.seed,
+            seed_name=seed_name(self.catalog.family, name),
             block_elements=self.catalog.block_elements,
         )
 

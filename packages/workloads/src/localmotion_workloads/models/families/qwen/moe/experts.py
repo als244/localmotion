@@ -2,11 +2,12 @@
 and routed-expert LoRA factors (``localmotion_workloads.lora.routed``)."""
 
 import mlops
-import torch
 from mlops.lora.experts import expert_lora
 from torch import nn
 
 from localmotion_workloads.lora.routed import factors, reset_factors
+from localmotion_workloads.models.expert_names import accept_legacy_state
+from localmotion_workloads.models.experts import ExpertBanks, take_router
 from localmotion_workloads.models.moe import parallel_forward
 from localmotion_workloads.models.moe.routing import masked_statistics
 
@@ -32,16 +33,22 @@ class SharedExpert(nn.Module):
 class MoE(nn.Module):
     def __init__(self, config, *, expert_factory):
         super().__init__()
+        accept_legacy_state(self, config.model_family)
         self.config = config
-        self.shared = SharedExpert(config) if config.d_ff_shared else None
-        self.experts = expert_factory()
-        if self.experts is None:
+        shared = SharedExpert(config) if config.d_ff_shared else None
+        experts = expert_factory()
+        self.expert_parallel = experts is not None
+        # Preserve parameter order for PyTorch optimizers saved by ordinal.
+        if self.expert_parallel:
+            self.shared = shared
+            self.router = take_router(experts)
+            self.experts = experts
+        else:
+            self.experts = ExpertBanks.empty(*self.expert_shapes)
+            self.shared = shared
             self.router = Linear(
                 config.d_model, config.n_experts, std=config.initializer_range
             )
-            gate_up, down = self.expert_shapes
-            self.w13 = nn.Parameter(torch.empty(gate_up))
-            self.w2 = nn.Parameter(torch.empty(down))
             self.reset_parameters()
 
     @property
@@ -54,39 +61,46 @@ class MoE(nn.Module):
         )
 
     def reset_parameters(self):
-        if self.experts is None:
-            nn.init.normal_(self.w13, std=self.config.initializer_range)
-            nn.init.normal_(self.w2, std=self.config.initializer_range)
-            if getattr(self, "lora_config", None) is not None:
-                reset_factors(self)
+        if not self.expert_parallel:
+            nn.init.normal_(
+                self.experts.gate_up_weight, std=self.config.initializer_range
+            )
+            nn.init.normal_(self.experts.down_weight, std=self.config.initializer_range)
+            if getattr(self.experts, "lora_config", None) is not None:
+                reset_factors(self.experts)
 
     def forward(self, hidden, residual, *, router_mask=None):
         c = self.config
-        lora = getattr(self, "lora_config", None)
+        lora = getattr(self.experts, "lora_config", None)
         routing = {"top_k": c.top_k, "routing_mode": "topk_then_softmax"}
-        if self.experts is not None:
+        if self.expert_parallel:
             routed, counts, probability_sum = parallel_forward(
-                self.experts, hidden, router_mask=router_mask
+                self.experts, hidden, self.router.weight, router_mask=router_mask
             )
             output = residual + routed
         elif lora is None:
             output, _auxiliary, counts, probability_sum = mlops.moe(
-                hidden, residual, self.router.weight, self.w13, self.w2, **routing
+                hidden,
+                residual,
+                self.router.weight,
+                self.experts.gate_up_weight,
+                self.experts.down_weight,
+                **routing,
             )
         else:
             output, _auxiliary, counts, probability_sum = expert_lora(
                 hidden,
                 residual,
                 self.router.weight,
-                self.w13,
-                self.w2,
-                *factors(self),
+                self.experts.gate_up_weight,
+                self.experts.down_weight,
+                *factors(self.experts),
                 scale=lora.scale,
                 **routing,
             )
         if self.shared is not None:
             output = output + self.shared(hidden)
-        if router_mask is not None and self.experts is None:
+        if router_mask is not None and not self.expert_parallel:
             counts, probability_sum = masked_statistics(
                 hidden,
                 self.router.weight,

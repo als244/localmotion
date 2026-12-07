@@ -1,10 +1,12 @@
 """Checkpoint-precision GLM values for the common bounded tensor loader."""
 
 import math
+from dataclasses import replace
 
 import torch
 
 from localmotion.checkpoint.initialization import fill_generated, validate_chunk
+from localmotion_workloads.models.expert_names import current_name, seed_name
 from localmotion_workloads.models.families.glm.checkpoint import physical_state
 from localmotion_workloads.models.families.glm.initialization.roles import (
     physical_state_roles,
@@ -37,6 +39,7 @@ class Initialize:
             }
 
     def __call__(self, request, destination):
+        request = replace(request, name=current_name("glm", request.name))
         validate_chunk(request, destination)
         if self.geometry[request.name] != (tuple(request.shape), destination.dtype):
             raise ValueError(
@@ -53,6 +56,7 @@ class Initialize:
                 destination,
                 sample=self.values,
                 seed=self.seed,
+                seed_name=seed_name("glm", request.name),
                 block_elements=self.block_elements,
                 constant={"zero": 0.0, "one": 1.0, "fp8_scale": self.std / 64}.get(
                     self.roles[request.name]

@@ -11,11 +11,10 @@ def layers(architecture):
 
 def layouts(config):
     ep = config.implementation == "mlops_ep"
-    banks = ("experts.gate_up_weight", "experts.down_weight") if ep else ("w13", "w2")
     fields = []
     for layer in layers(config.architecture):
         root = f"layers.{layer}.mlp."
-        for bank in banks:
+        for bank in ("experts.gate_up_weight", "experts.down_weight"):
             name = root + bank
             if config.architecture["expert_storage"] == "fp8_block":
                 fields.extend(

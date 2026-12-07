@@ -121,8 +121,8 @@ def huggingface_state(family, model, config):
             state[at + "mlp.down_proj.weight"] = ours["mlp.w2.weight"]
         if "moe.router.weight" in ours:
             state[at + "mlp.gate.weight"] = ours["moe.router.weight"]
-            w13 = ours.get("moe.w13", ours.get("moe.w13_experts"))
-            w2 = ours.get("moe.w2", ours.get("moe.w2_experts"))
+            w13 = ours["moe.experts.gate_up_weight"]
+            w2 = ours["moe.experts.down_weight"]
             if family == "qwen35moe":
                 state[at + "mlp.experts.gate_up_proj"] = w13
                 state[at + "mlp.experts.down_proj"] = w2

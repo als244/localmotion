@@ -24,9 +24,9 @@ def physical_state_roles(model, tensors):
                 raise ValueError(
                     "random checkpoint-shaped experts require bf16 or fp8_block"
                 )
-            for bank in ("w13", "w2"):
-                roles[f"{name}.{bank}._data"] = "fp8"
-                roles[f"{name}.{bank}._scale"] = "fp8_scale"
+            for bank in ("gate_up_weight", "down_weight"):
+                roles[f"{name}.experts.{bank}._data"] = "fp8"
+                roles[f"{name}.experts.{bank}._scale"] = "fp8_scale"
     for name, tensor in tensors.items():
         if name in roles:
             continue

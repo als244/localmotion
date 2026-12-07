@@ -41,13 +41,15 @@ def test_normal_checkpoint_streams_all_layers_and_preserves_fp8_bytes(tmp_path):
         assert model.layers[1].self_attn.indexer is None
         for index, (w13, w2) in experts.items():
             for weight, expected in (
-                (model.layers[index].mlp.w13, w13),
-                (model.layers[index].mlp.w2, w2),
+                (model.layers[index].mlp.experts.gate_up_weight, w13),
+                (model.layers[index].mlp.experts.down_weight, w2),
             ):
                 assert torch.equal(weight.dequantize(dtype=torch.float32), expected)
         actual = physical_state(model)
         for name, value in physical_state(original).items():
-            if name.endswith((".mlp.w13", ".mlp.w2")):
+            if name.endswith(
+                (".mlp.experts.gate_up_weight", ".mlp.experts.down_weight")
+            ):
                 continue
             torch.testing.assert_close(actual[name], value)
         for name, value in model.named_parameters():

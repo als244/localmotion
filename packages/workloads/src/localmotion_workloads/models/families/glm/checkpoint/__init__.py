@@ -4,8 +4,8 @@ This module knows the GLM layouts; a family's subclass of `GLMCheckpoint`
 supplies its names. It imports no LocalMotion runtime code: ``load_into`` is an
 ordinary in-place initializer usable with any destination.
 
-The routed experts are stacked banks, ``w13 [E, 2I, H]`` and ``w2 [E, H, I]``,
-held as ``expert_storage`` says: ``"bf16"``, ``"fp8_block"``
+Routed experts use two stacked banks, ``gate_up_weight [E, 2I, H]`` and
+``down_weight [E, H, I]``. Both use ``expert_storage``: ``"bf16"``, ``"fp8_block"``
 (`BlockFP8Weight`, E4M3 once with a scale per 128x128 block) or ``"fp8"``
 (`QuackFP8Weight`, two E4M3 orientations with per-row descales) -- by
 default bf16 for a dense checkpoint and ``"fp8_block"`` for a compressed one.

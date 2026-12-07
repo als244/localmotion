@@ -13,7 +13,7 @@ class ParameterInitialization:
 
     log_uniform_decay: bool = False
     time_bias: int = 0
-    normal_leaves: tuple[str, ...] = ("w13_experts", "w2_experts")
+    normal_leaves: tuple[str, ...] = ("gate_up_weight", "down_weight")
     zero_leaves: tuple[str, ...] = ()
     one_leaves: tuple[str, ...] = ()
 

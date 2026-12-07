@@ -79,14 +79,14 @@ def test_glm_catalog_construction_uses_shared_lora_selection(name, storage):
     )
     trained = {name: p for name, p in model.named_parameters() if p.requires_grad}
     assert trained and all("lora_" in name for name in trained)
-    assert "layers.1.mlp.lora_gate_up_a" in trained
-    assert trained["layers.1.mlp.lora_gate_up_a"].shape[1] == 4
+    assert "layers.1.mlp.experts.lora_gate_up_a" in trained
+    assert trained["layers.1.mlp.experts.lora_gate_up_a"].shape[1] == 4
     assert all(p.is_meta and p.dtype == torch.float32 for p in trained.values())
     assert not any(
         ".indexer." in name or ".shared_experts." in name or name.startswith("lm_head.")
         for name in trained
     )
-    assert not model.layers[1].mlp.w13.requires_grad
+    assert not model.layers[1].mlp.experts.gate_up_weight.requires_grad
 
 
 def test_build_on_meta_applies_lora_and_configuration_changes() -> None:

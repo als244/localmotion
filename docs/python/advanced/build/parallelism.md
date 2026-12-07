@@ -37,6 +37,11 @@ constructs a local slice of each expert bank. Its expert kernels route tokens
 among ranks. A custom workload using sharded parameters supplies the matching
 local shapes and collective operations.
 
+Parameter selectors use the names from `model.named_parameters()` in every layout.
+For example, `blocks.0.moe.experts.gate_up_weight` identifies the first Qwen
+block's expert bank under both DP and EP. Its local expert count depends on
+the placement. The router keeps the name `blocks.0.moe.router.weight`.
+
 ## ZeRO-style storage
 
 Choose the state to shard using `Parallelism.dp`. These three layouts each
@@ -202,9 +207,9 @@ layout = Parallelism(
 )
 ```
 
-Qwen's DP implementation stores the router in a linear module. Its EP
-implementation stores the router as a direct parameter. Assign both to AdamW
-and select the expert banks by name. Each trainable parameter enters one group.
+Qwen uses the same PyTorch parameter names under DP and EP. Assign the
+attention projections and expert banks to Muon. The routers and output head
+use AdamW alongside embeddings and norms.
 
 ```python
 from torch import nn
@@ -213,10 +218,9 @@ def optimizer_groups(model):
     linear_weights = {
         id(layer.weight) for layer in model.modules() if isinstance(layer, nn.Linear)
     }
-    router_weights = (".moe.router.weight", ".moe.experts.router_weight")
     expert_banks = (
-        ".moe.experts.gate_up_weight", ".moe.experts.down_weight",  # EP banks
-        ".moe.w13", ".moe.w2",  # DP banks
+        ".moe.experts.gate_up_weight",
+        ".moe.experts.down_weight",
     )
     matrix, adamw = [], []
     for name, param in model.named_parameters():
@@ -224,7 +228,7 @@ def optimizer_groups(model):
             continue
         is_projection = id(param) in linear_weights or name.endswith(expert_banks)
         is_router_or_head = (
-            name.endswith(router_weights) or param is model.lm_head.weight
+            name.endswith(".moe.router.weight") or param is model.lm_head.weight
         )
         if is_projection and not is_router_or_head:
             matrix.append(param)

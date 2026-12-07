@@ -59,7 +59,7 @@ def test_copy_chunk_reads_only_the_requested_expert(tmp_path, monkeypatch):
     _write(tmp_path, fp8_experts=True)
     with GLMCheckpoint(tmp_path) as reader:
         model = reader.build_model()
-        name = "layers.1.mlp.w13._data"
+        name = "layers.1.mlp.experts.gate_up_weight._data"
         weight = physical_state(model)[name]
         calls = []
         original = reader.weights.source.copy_into

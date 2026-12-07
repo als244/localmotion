@@ -15,10 +15,7 @@ class Initialize:
     def __call__(self, request, destination):
         validate_chunk(request, destination)
         name = request.name.removeprefix("master.")
-        mapped = name.replace(".mlp.experts.", ".mlp.")
-        mapped = mapped.replace(".gate_up_weight", ".w13").replace(
-            ".down_weight", ".w2"
-        )
+        mapped = name
         if mapped not in self.base.geometry and mapped.endswith("._data"):
             mapped = mapped.removesuffix("._data")
         shape, dtype = self.base.geometry[mapped]

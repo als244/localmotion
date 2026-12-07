@@ -10,6 +10,7 @@ from torch import nn
 
 from localmotion.pytorch.trainable import select_trainable
 from localmotion_workloads.lora.routed import add_factors
+from localmotion_workloads.models.experts import ExpertBanks
 from localmotion_workloads.models.families import BUILTINS, family
 
 
@@ -111,7 +112,11 @@ def configure_lora(
     routed = [
         modules[name] for name in selected if hasattr(modules[name], "expert_shapes")
     ]
-    if any(getattr(module, "experts", None) is not None for module in routed):
+    if any(
+        (banks := getattr(module, "experts", None)) is not None
+        and not isinstance(banks, ExpertBanks)
+        for module in routed
+    ):
         raise ValueError("expert-parallel experts take no LoRA factors")
     dense = [name for name in selected if not hasattr(modules[name], "expert_shapes")]
     if head == "lora":

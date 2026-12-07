@@ -30,6 +30,7 @@ def fill_generated(
     *,
     sample: Callable[[str, tuple[int, ...], int, int, torch.Generator], torch.Tensor],
     seed: int,
+    seed_name: str | None = None,
     block_elements: int = 256 << 10,
     constant: float | None = None,
 ) -> None:
@@ -37,6 +38,7 @@ def fill_generated(
 
     ``sample(name, shape, start, stop, generator)`` supplies the model's values.
     ``constant`` fills the destination directly instead of sampling blocks.
+    ``seed_name`` preserves the random stream when a model parameter is renamed.
     Random blocks are copied in batches of sixteen; their seeds and values
     remain independent of batching, shard boundaries and loader chunk sizes.
     Default FP32 scratch stays within 32 MiB plus one RNG block, even for a
@@ -49,6 +51,8 @@ def fill_generated(
         # Match the FP32 sampler's rounding before conversion to storage dtype.
         destination.fill_(torch.tensor(constant, dtype=torch.float32).item())
         return
+    if seed_name is None:
+        seed_name = request.name
     end = request.offset + destination.numel()
     pending: list[torch.Tensor] = []
     copied = 0
@@ -74,7 +78,7 @@ def fill_generated(
         request.offset // block_elements * block_elements, end, block_elements
     ):
         stop = min(start + block_elements, request.storage_elements)
-        key = f"{seed}:{request.name}:{start}".encode()
+        key = f"{seed}:{seed_name}:{start}".encode()
         generator = torch.Generator().manual_seed(
             int.from_bytes(sha256(key).digest()[:8], "little")
         )

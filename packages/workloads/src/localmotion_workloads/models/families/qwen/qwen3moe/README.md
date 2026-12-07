@@ -53,7 +53,7 @@ Qwen convention: balanced top-8 routing gives an unweighted auxiliary near 8.
 `Config` through `config.from_huggingface` and `load_into(model)` writes
 every parameter once, through a plain tensor or this rank's rows of an FSDP2
 shard. The expert banks are stacked from the per-expert projections as
-OLMoE's are, `w13` from each expert's gate then up projection and `w2` from
+OLMoE's are, `moe.experts.gate_up_weight` from each expert's gate then up projection and `moe.experts.down_weight` from
 its down projection; the router is `mlp.gate`.
 
 ## Construction

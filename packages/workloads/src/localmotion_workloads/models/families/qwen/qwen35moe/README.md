@@ -52,7 +52,7 @@ family's attention splits per head; the other attention and linear-attention
 parameters load as the dense Qwen 3.5 family's do; the routed experts are
 the checkpoint's fused banks, `mlp.experts.gate_up_proj` of shape
 `[E, 2I, H]` with each expert's gate rows before its up rows and
-`mlp.experts.down_proj` of `[E, H, I]`, which are `w13` and `w2` as they
+`mlp.experts.down_proj` of `[E, H, I]`, which are `moe.experts.gate_up_weight` and `moe.experts.down_weight` as they
 are; the shared expert's gate and up projections join as its `gate_up`.
 
 ## Construction

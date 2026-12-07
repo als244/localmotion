@@ -28,7 +28,7 @@ def masked_summaries(logits, ids, mask):
     return counts, probabilities
 
 
-def parallel_forward(experts, hidden, *, router_mask=None):
+def parallel_forward(experts, hidden, router_weight, *, router_mask=None):
     from mlops.expert_parallel.quack.router import route_op
     from mlops.kernels.router import routed_logits
 
@@ -36,7 +36,7 @@ def parallel_forward(experts, hidden, *, router_mask=None):
     flat = hidden.reshape(-1, c.model_dim)
     logits = routed_logits(
         flat,
-        experts.router_weight,
+        router_weight,
         weight_grad_dtype=c.router_weight_grad_dtype,
     )
     weights, ids, counts = route_op(logits, c.top_k, c.renormalize_topk)

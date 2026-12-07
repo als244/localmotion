@@ -18,7 +18,7 @@ from workload_tests.service.oracles._llama_oracle import (
 
 def experts(module, hidden, residual, *, observe=None):
     """Explicit normalized top-k, per-expert projections and residual combine."""
-    assert module.experts is None and module.shared is None
+    assert not module.expert_parallel and module.shared is None
     x = hidden.reshape(-1, hidden.shape[-1])
 
     def linear(x, weight, name, expert=None, *, wide=False):
@@ -31,24 +31,32 @@ def experts(module, hidden, residual, *, observe=None):
     chosen, indices = logits.topk(module.config.top_k, dim=-1)
     coefficients = chosen.softmax(-1)
     contributions = []
-    lora = getattr(module, "lora_config", None)
+    lora = getattr(module.experts, "lora_config", None)
 
     def project(x, name, prefix, expert):
-        result = linear(x, getattr(module, name)[expert].detach(), name, expert)
+        result = linear(
+            x, getattr(module.experts, name)[expert].detach(), f"experts.{name}", expert
+        )
         if lora is not None:
             a, b = f"lora_{prefix}_a", f"lora_{prefix}_b"
             inner = linear(
-                x, getattr(module, a)[expert].detach().to(x.dtype), a, expert
+                x,
+                getattr(module.experts, a)[expert].detach().to(x.dtype),
+                f"experts.{a}",
+                expert,
             )
             result = result + lora.scale * linear(
-                inner, getattr(module, b)[expert].detach().to(x.dtype), b, expert
+                inner,
+                getattr(module.experts, b)[expert].detach().to(x.dtype),
+                f"experts.{b}",
+                expert,
             )
         return result
 
     for expert in range(module.config.n_experts):
-        gate, up = project(x, "w13", "gate_up", expert).chunk(2, dim=-1)
+        gate, up = project(x, "gate_up_weight", "gate_up", expert).chunk(2, dim=-1)
         activated = F.silu(gate.float()).to(gate.dtype) * up
-        output = project(activated, "w2", "down", expert)
+        output = project(activated, "down_weight", "down", expert)
         selected = (coefficients * (indices == expert)).sum(-1)
         contributions.append(output.float() * selected[:, None])
     return (
@@ -63,6 +71,12 @@ class WeightGradients(DenseGradients):
         self.names = {id(module): name for name, module in model.named_modules()}
         self.parameters = dict(model.named_parameters())
         super().__init__(model)
+        # The fused MoE call reads its child banks and router functionally.
+        self.handles.extend(
+            module.register_forward_hook(self._forward(name))
+            for name, module in model.named_modules()
+            if isinstance(module, MoE)
+        )
         if isinstance(model, QwenMoE) and model.embed.weight.requires_grad:
             # This model calls functional embedding, bypassing embed.__call__.
             # Observe its output at the first block, before any computation.

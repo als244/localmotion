@@ -20,6 +20,8 @@ from localmotion_workloads.models.decoder.reference import (
     swiglu,
 )
 from localmotion_workloads.models.decoder.rotary import RotaryEmbedding, apply_rotary
+from localmotion_workloads.models.expert_names import accept_legacy_state
+from localmotion_workloads.models.experts import ExpertBanks
 
 from ..config import Config
 
@@ -60,11 +62,10 @@ class Attention(nn.Module):
 class MoE(nn.Module):
     def __init__(self, config: Config) -> None:
         super().__init__()
+        accept_legacy_state(self, "olmoe")
         self.config = config
+        self.experts = ExpertBanks.empty(*self.expert_shapes)
         self.router = nn.Linear(config.d_model, config.n_experts, bias=False)
-        gate_up, down = self.expert_shapes
-        self.w13_experts = nn.Parameter(torch.empty(gate_up))
-        self.w2_experts = nn.Parameter(torch.empty(down))
         self.reset_parameters()
 
     @property
@@ -81,24 +82,24 @@ class MoE(nn.Module):
 
         config = self.config
         with torch.no_grad():
-            nn.init.normal_(self.w13_experts, std=config.d_model**-0.5)
-            nn.init.normal_(self.w2_experts, std=config.d_ff_expert**-0.5)
-        if getattr(self, "lora_config", None) is not None:
-            reset_factors(self)
+            nn.init.normal_(self.experts.gate_up_weight, std=config.d_model**-0.5)
+            nn.init.normal_(self.experts.down_weight, std=config.d_ff_expert**-0.5)
+        if getattr(self.experts, "lora_config", None) is not None:
+            reset_factors(self.experts)
 
     def forward(
         self, hidden: torch.Tensor, residual: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor]:
         config = self.config
-        lora = getattr(self, "lora_config", None)
+        lora = getattr(self.experts, "lora_config", None)
         if lora is not None:
             return expert_lora(
                 hidden,
                 residual,
                 self.router.weight,
-                self.w13_experts,
-                self.w2_experts,
-                *factors(self),
+                self.experts.gate_up_weight,
+                self.experts.down_weight,
+                *factors(self.experts),
                 top_k=config.top_k,
                 routing_mode="softmax_then_topk",
                 scale=lora.scale,
@@ -122,11 +123,11 @@ class MoE(nn.Module):
         routed = torch.zeros_like(hidden, dtype=torch.float32)
         for expert in range(config.n_experts):
             coefficient = (weights * (experts == expert)).sum(dim=-1)
-            gate_and_up = hidden @ self.w13_experts[expert].T
+            gate_and_up = hidden @ self.experts.gate_up_weight[expert].T
             gate, up = gate_and_up.split(  # type: ignore[no-untyped-call]
                 config.d_ff_expert, dim=-1
             )
-            contribution = swiglu(gate, up) @ self.w2_experts[expert].T
+            contribution = swiglu(gate, up) @ self.experts.down_weight[expert].T
             routed = routed + coefficient[..., None] * contribution.float()
         return (residual.float() + routed).to(hidden.dtype), auxiliary
 

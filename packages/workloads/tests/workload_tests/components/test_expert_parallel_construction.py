@@ -127,11 +127,13 @@ def test_all_layers_share_one_owned_buffer(architecture, fake_ep):
     assert all(layer.device == torch.device("cuda:1") for layer in fake_ep.layers)
     assert model.embed.weight.dtype == torch.bfloat16
     assert len(list(model.expert_parameters())) == 2 * config.n_layers
-    for layer in fake_ep.layers:
+    for block, layer in zip(model.blocks, fake_ep.layers, strict=True):
+        router = block.moe.router.weight
+        assert layer.router_weight is None
         # Relocation must preserve freezing and detach from the original bank.
-        assert not layer.router_weight.requires_grad
-        assert layer.router_weight.data_ptr() != layer.original_router.data_ptr()
-        torch.testing.assert_close(layer.router_weight, layer.original_router)
+        assert not router.requires_grad
+        assert router.data_ptr() != layer.original_router.data_ptr()
+        torch.testing.assert_close(router, layer.original_router)
     model.close()
     model.close()
     assert fake_ep.events[-1] == ("destroy", buffer)
@@ -209,14 +211,13 @@ def test_parallel_routing_keeps_fp32_logits(monkeypatch):
             renormalize_topk=True,
             router_weight_grad_dtype=torch.float32,
         )
-        router_weight = weight
 
         def __call__(self, value, *, expert_ids, routing_weights):
             self.ids, self.weights = expert_ids, routing_weights
             return value
 
     experts = Experts()
-    _, counts, sums = parallel_forward(experts, hidden)
+    _, counts, sums = parallel_forward(experts, hidden, weight)
     expected_logits = hidden.float().flatten(0, 1) @ weight.float().t()
     selected, ids = expected_logits.topk(2, dim=-1)
     torch.testing.assert_close(experts.weights, selected.softmax(-1))

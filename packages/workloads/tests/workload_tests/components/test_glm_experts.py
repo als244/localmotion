@@ -114,7 +114,6 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
                 continue
             experts = layer.mlp.experts
             assert experts is not None and experts.router_weight is None
-            assert not hasattr(layer.mlp, "w13")
             assert experts.gate_up_weight.shape == (2, 256, 128)
             assert experts.config.swiglu_limit == model.config.swiglu_limit
             _, lora = parse_signature(experts.resource_spec)
@@ -161,6 +160,10 @@ def test_native_checkpoint_expert_slices_and_lora_seeds_match_global_loader(
         local_model = setup.model.create(
             build=next(iter(inventory.templates.values())).model_build
         )
+    assert (
+        dict(local_model.named_parameters()).keys()
+        == dict(global_model.named_parameters()).keys()
+    )
     global_values = {}
     description = dense.describe_initialization(
         InitializationContext(
@@ -190,11 +193,7 @@ def test_native_checkpoint_expert_slices_and_lora_seeds_match_global_loader(
             for name, tensor in physical_state(local_model).items():
                 value = torch.empty(tensor.shape, dtype=tensor.dtype)
                 fill(loader, name, value, 8191)
-                mapped = (
-                    name.replace(".mlp.experts.", ".mlp.")
-                    .replace(".gate_up_weight", ".w13")
-                    .replace(".down_weight", ".w2")
-                )
+                mapped = name
                 if mapped not in global_values:
                     mapped = mapped.removesuffix("._data")
                 expected = global_values[mapped]

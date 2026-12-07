@@ -80,8 +80,8 @@ def test_multimodal_lora_freezes_base_and_selects_only_projection_factors(head):
                 assert not module.weight.requires_grad
                 assert not hasattr(module, "lora_config")
     assert "layers.0.mlp.gate_proj.lora_b" in trainable
-    assert "layers.1.mlp.lora_gate_up_a" in trainable
-    assert not model.layers[1].mlp.w13.requires_grad
+    assert "layers.1.mlp.experts.lora_gate_up_a" in trainable
+    assert not model.layers[1].mlp.experts.gate_up_weight.requires_grad
     assert ("lm_head.lora_a" in trainable) is head
     assert all(
         name.endswith(

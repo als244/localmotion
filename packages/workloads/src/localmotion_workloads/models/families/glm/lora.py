@@ -38,4 +38,4 @@ def enable_lora(model, config):
     for layer in model.layers:
         if isinstance(layer.mlp, MoE):
             for name in FACTORS:
-                getattr(layer.mlp, name).requires_grad_(True)
+                getattr(layer.mlp.experts, name).requires_grad_(True)

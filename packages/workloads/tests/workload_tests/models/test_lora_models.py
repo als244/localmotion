@@ -246,24 +246,24 @@ def test_routed_factors_follow_the_declared_shapes(implementation, family):
     routed = [module for module in model.modules() if hasattr(module, "expert_shapes")]
     assert routed
     for module in routed:
-        for parameter in module.parameters(recurse=False):
+        for parameter in module.experts.parameters(recurse=False):
             parameter.data = torch.empty(0)
     configure_lora(model, rank=4, alpha=4)
     for module in routed:
         (experts, gate_up_out, gate_up_in), (_, down_out, down_in) = (
             module.expert_shapes
         )
-        assert module.lora_gate_up_a.shape == (experts, 4, gate_up_in)
-        assert module.lora_gate_up_b.shape == (experts, gate_up_out, 4)
-        assert module.lora_down_a.shape == (experts, 4, down_in)
-        assert module.lora_down_b.shape == (experts, down_out, 4)
+        assert module.experts.lora_gate_up_a.shape == (experts, 4, gate_up_in)
+        assert module.experts.lora_gate_up_b.shape == (experts, gate_up_out, 4)
+        assert module.experts.lora_down_a.shape == (experts, 4, down_in)
+        assert module.experts.lora_down_b.shape == (experts, down_out, 4)
         banks = [
             parameter
-            for name, parameter in module.named_parameters(recurse=False)
+            for name, parameter in module.experts.named_parameters(recurse=False)
             if not name.startswith("lora_")
         ]
         assert banks and not any(bank.requires_grad for bank in banks)
-        assert module.lora_gate_up_a.requires_grad
+        assert module.experts.lora_gate_up_a.requires_grad
 
 
 @pytest.mark.parametrize("implementation,family", MODELS)

@@ -6,8 +6,8 @@ parameters load as the dense Qwen 3.5 family's do. The routed experts are the
 checkpoint's fused banks,
 ``mlp.experts.gate_up_proj`` of shape ``[E, 2I, H]`` with each expert's
 gate rows before its up rows and ``mlp.experts.down_proj`` of ``[E, H,
-I]``, which are this model's ``w13`` and ``w2`` as they are; the router is
-``mlp.gate``; the shared expert's gate and up projections join as its
+I]``. These load directly into ``gate_up_weight`` and ``down_weight``.
+The router is ``mlp.gate``; the shared expert's gate and up projections join as its
 ``gate_up``, its down projection and its own gate load as they are. The
 vision tower and the multi-token-prediction head are ignored.
 """
@@ -30,8 +30,8 @@ from .config import from_huggingface
 
 MIXTURE = {
     "moe.router.weight": "mlp.gate.weight",
-    "moe.w13": "mlp.experts.gate_up_proj",
-    "moe.w2": "mlp.experts.down_proj",
+    "moe.experts.gate_up_weight": "mlp.experts.gate_up_proj",
+    "moe.experts.down_weight": "mlp.experts.down_proj",
     "moe.shared.down.weight": "mlp.shared_expert.down_proj.weight",
     "moe.shared.gate.weight": "mlp.shared_expert_gate.weight",
 }

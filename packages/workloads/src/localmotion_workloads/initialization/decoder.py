@@ -1,9 +1,12 @@
 """Bounded decoder parameter initialization without a full model copy."""
 
+from dataclasses import replace
+
 import torch
 
 from localmotion.checkpoint.initialization import fill_generated, validate_chunk
 from localmotion_workloads.models.decoder.rotary import llama3_frequencies
+from localmotion_workloads.models.expert_names import current_name, seed_name
 from localmotion_workloads.models.families import family as registered_family
 
 #: The leaves a checkpoint does not hold: fresh LoRA factors.
@@ -56,10 +59,12 @@ class Initialize:
             )
 
     def __call__(self, request, destination):
+        name = current_name(self.family, request.name)
         fill_generated(
-            request,
+            replace(request, name=name),
             destination,
             sample=self.values,
+            seed_name=seed_name(self.family, name),
             seed=self.lora_seed
             if request.name.rsplit(".", 1)[-1] in LORA_LEAVES
             else self.seed,
@@ -137,7 +142,7 @@ class FromCheckpoint(Initialize):
         super().__init__(family, self.checkpoint.config, seed=seed, lora_seed=lora_seed)
 
     def __call__(self, request, destination):
-        name = request.name
+        name = current_name(self.family, request.name)
         if name.startswith("rotary.") or name.rsplit(".", 1)[-1] in LORA_LEAVES:
             super().__call__(request, destination)
         else:

@@ -146,6 +146,11 @@ def test_model_construction_keeps_state_names_and_uses_matching_resource(
 
     monkeypatch.setattr(torch.cuda, "current_device", forbidden)
     monkeypatch.setattr(torch.distributed, "get_world_size", forbidden)
+    local = replace(settings(family, grad_dtype=grad_dtype), implementation="mlops")
+    registry = load_registry(["localmotion-workloads"])
+    with torch.device("meta"):
+        dense = registry.resolve_model(local.name, settings=local).create()
+    dense_names = dict(dense.named_parameters()).keys()
     before, geometries, handles = torch.get_default_dtype(), [], {}
     for template in inventory.templates.values():
         build = template.model_build
@@ -154,6 +159,11 @@ def test_model_construction_keeps_state_names_and_uses_matching_resource(
             assert torch.get_default_dtype() == before
             assert all(p.is_meta for p in model.parameters())
             assert model.embed.weight.dtype == torch.bfloat16
+            assert dict(model.named_parameters()).keys() == dense_names
+            assert (
+                dict(model.named_parameters(remove_duplicate=False)).keys()
+                == dense_names
+            )
             assert model.rotary.cosine.dtype == torch.float32
             geometries.append(
                 {n: (tuple(p.shape), p.dtype) for n, p in model.named_parameters()}
@@ -209,7 +219,7 @@ def fill(loader, name, shape, dtype, chunk):
 @pytest.mark.parametrize("family", FAMILIES)
 def test_a_seed_gives_expert_parallel_the_default_implementations_values(family):
     from localmotion_workloads.initialization.decoder import Initialize as Catalog
-    from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
+    from localmotion_workloads.initialization.expert_parallel import Initialize
     from localmotion_workloads.models.catalog import entry
 
     registry = load_registry(["localmotion-workloads"])
@@ -220,14 +230,13 @@ def test_a_seed_gives_expert_parallel_the_default_implementations_values(family)
         architecture.d_ff_expert,
         architecture.d_model,
     )
-    gate_up, down = BANKS[family]
     # The tensors a run without expert parallelism holds, by name and shape.
     dense = replace(requested, implementation="mlops")
     model = registry.resolve_model(dense.name, settings=dense).create()
     shapes = {name: tuple(value.shape) for name, value in model.named_parameters()}
     assert shapes["blocks.0.moe.router.weight"] == (experts, width)
-    assert shapes[f"blocks.0.moe.{gate_up}"] == (experts, 2 * hidden, width)
-    assert shapes[f"blocks.0.moe.{down}"] == (experts, width, hidden)
+    assert shapes["blocks.0.moe.experts.gate_up_weight"] == (experts, 2 * hidden, width)
+    assert shapes["blocks.0.moe.experts.down_weight"] == (experts, width, hidden)
     # What that run loads for a seed, at the layer's payload precision.
     catalog = Catalog(family, architecture, seed=17)
     router_dtype = torch.float32 if family == "olmoe" else torch.bfloat16
@@ -236,13 +245,17 @@ def test_a_seed_gives_expert_parallel_the_default_implementations_values(family)
         return fill(catalog, name, shapes[name], torch.float32, 613).to(dtype).float()
 
     full = {
-        "router_weight": drawn("blocks.0.moe.router.weight", router_dtype),
-        "gate_up_weight": drawn(f"blocks.0.moe.{gate_up}", torch.bfloat16),
-        "down_weight": drawn(f"blocks.0.moe.{down}", torch.bfloat16),
+        "router.weight": drawn("blocks.0.moe.router.weight", router_dtype),
+        "experts.gate_up_weight": drawn(
+            "blocks.0.moe.experts.gate_up_weight", torch.bfloat16
+        ),
+        "experts.down_weight": drawn(
+            "blocks.0.moe.experts.down_weight", torch.bfloat16
+        ),
     }
     # The layer keeps gate row j beside up row j; the bank holds gate rows first.
-    gate, up = full["gate_up_weight"].split(hidden, dim=1)
-    full["gate_up_weight"] = torch.stack((gate, up), dim=2).flatten(1, 2)
+    gate, up = full["experts.gate_up_weight"].split(hidden, dim=1)
+    full["experts.gate_up_weight"] = torch.stack((gate, up), dim=2).flatten(1, 2)
     for ranks in (1, 2, 4):
         local = experts // ranks
         joined = {name: [] for name in full}
@@ -251,27 +264,26 @@ def test_a_seed_gives_expert_parallel_the_default_implementations_values(family)
                 catalog,
                 expert_rank=rank,
                 ranks=ranks,
-                banks=BANKS[family],
                 std=architecture.initializer_range,
                 router_dtype=router_dtype,
             )
             for name, shape in (
-                ("router_weight", (experts, width)),
-                ("gate_up_weight", (local, 2 * hidden, width)),
-                ("down_weight", (local, width, hidden)),
+                ("router.weight", (experts, width)),
+                ("experts.gate_up_weight", (local, 2 * hidden, width)),
+                ("experts.down_weight", (local, width, hidden)),
             ):
                 # Chunks that split rows and experts differently on each rank.
                 value = fill(
                     loader,
-                    f"blocks.0.moe.experts.{name}",
+                    f"blocks.0.moe.{name}",
                     shape,
                     torch.float32,
                     509 + 97 * rank,
                 )
                 joined[name].append(value)
-        for value in joined["router_weight"]:
-            torch.testing.assert_close(value, full["router_weight"], rtol=0, atol=0)
-        for name in ("gate_up_weight", "down_weight"):
+        for value in joined["router.weight"]:
+            torch.testing.assert_close(value, full["router.weight"], rtol=0, atol=0)
+        for name in ("experts.gate_up_weight", "experts.down_weight"):
             # However many ranks share the experts, their banks join to the same one.
             torch.testing.assert_close(
                 torch.cat(joined[name]), full[name], rtol=0, atol=0
@@ -289,7 +301,7 @@ def test_initialization_preserves_replicas_expert_slices_and_payload_masters(
     tmp_path, family, permuted
 ):
     from localmotion_workloads.initialization.decoder import Initialize as Catalog
-    from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
+    from localmotion_workloads.initialization.expert_parallel import Initialize
     from localmotion_workloads.models.catalog import entry
 
     registry = load_registry(["localmotion-workloads"])
@@ -332,7 +344,6 @@ def test_initialization_preserves_replicas_expert_slices_and_payload_masters(
                 group.index(rank) for group in expert_groups if rank in group
             ),
             ranks=2,
-            banks=BANKS[family],
             std=architecture.initializer_range,
             router_dtype=torch.float32 if family == "olmoe" else torch.bfloat16,
         )
@@ -340,7 +351,7 @@ def test_initialization_preserves_replicas_expert_slices_and_payload_masters(
         with described.open(runtime) as loader:
             for name, shape in (
                 ("embed.weight", (97, 128)),
-                ("blocks.0.moe.experts.router_weight", (4, 128)),
+                ("blocks.0.moe.router.weight", (4, 128)),
                 ("blocks.0.moe.experts.gate_up_weight", (2, 256, 128)),
                 ("blocks.0.moe.experts.down_weight", (2, 128, 128)),
             ):

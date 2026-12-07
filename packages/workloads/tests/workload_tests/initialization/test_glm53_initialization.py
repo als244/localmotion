@@ -116,8 +116,8 @@ def test_random_seed_is_reproducible(mixed_checkpoint):
     initializer.seed = 124
     fill_recipe(spec, model)
     assert not torch.equal(
-        model.layers[1].mlp.w13._data.float(),
-        expected["layers.1.mlp.w13._data"].float(),
+        model.layers[1].mlp.experts.gate_up_weight._data.float(),
+        expected["layers.1.mlp.experts.gate_up_weight._data"].float(),
     )
 
 

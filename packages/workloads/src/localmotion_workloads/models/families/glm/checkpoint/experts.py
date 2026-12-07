@@ -10,8 +10,7 @@ from .tensors import Copy
 
 @dataclass(frozen=True)
 class Conversion:
-    """One layer's ``w13`` or ``w2`` bank decoded from the checkpoint, an
-    expert at a time, and stored as ``storage`` holds it."""
+    """Decode one expert bank into its physical storage, one expert at a time."""
 
     module: str
     kind: str
@@ -32,7 +31,7 @@ class Conversion:
 
 
 def _projections(kind):
-    return ("gate_proj", "up_proj") if kind == "w13" else ("down_proj",)
+    return ("gate_proj", "up_proj") if kind == "gate_up_weight" else ("down_proj",)
 
 
 def projection_keys(reader, prefix):
@@ -53,9 +52,10 @@ def plan_experts(reader, name, c):
         "up_proj": (h, d),
         "down_proj": (d, h),
     }
-    source = reader.source_prefix + name + ".experts"
+    bank_module = name + ".experts"
+    source = reader.source_prefix + bank_module
     experts = [(index, f"{source}.{index}") for index in range(c.num_local_experts)]
-    for kind in ("w13", "w2"):
+    for kind in ("gate_up_weight", "down_weight"):
         specs = [
             reader.weights.projection(
                 f"{prefix}.{projection}", reader._expert_shapes[projection], meta=True
@@ -70,22 +70,22 @@ def plan_experts(reader, name, c):
                 c.expert_storage == "fp8_block"
                 and formats == {"fp8"}
                 and all(s.block_rows == s.block_cols == 128 for s in specs)
-                and (kind == "w2" or h % 128 == 0)
+                and (kind == "down_weight" or h % 128 == 0)
             )
         )
         if not exact:
             reader.conversions.append(
-                Conversion(name, kind, c.expert_storage, tuple(experts))
+                Conversion(bank_module, kind, c.expert_storage, tuple(experts))
             )
             continue
         for index, prefix in experts:
-            copy_expert(reader, name, kind, index, prefix, c.expert_storage, h)
+            copy_expert(reader, bank_module, kind, index, prefix, c.expert_storage, h)
 
 
 def copy_expert(reader, name, kind, index, prefix, storage, rows):
     """One expert's tensors as stored: a dense weight's rows into the bf16
     bank, or an FP8 weight's E4M3 rows and 128x128 block scales into a
-    block-scaled bank's components; ``w13`` gate rows, then up rows."""
+    block-scaled bank's components; ``gate_up_weight`` gate rows, then up rows."""
     scale_key = (
         "weight_scale" if reader.weights.encoding == "mixed" else "weight_scale_inv"
     )
@@ -99,7 +99,7 @@ def copy_expert(reader, name, kind, index, prefix, storage, rows):
         for component, key, count in parts:
             start, stop = (
                 (position * count, (position + 1) * count)
-                if kind == "w13"
+                if kind == "gate_up_weight"
                 else (None, None)
             )
             reader.copies.append(
@@ -114,8 +114,7 @@ def copy_expert(reader, name, kind, index, prefix, storage, rows):
 
 
 def convert_expert(reader, prefix, conversion, device):
-    """One expert's ``w13`` or ``w2`` decoded from the checkpoint and taken
-    to ``conversion.storage``'s components, in its destinations' order."""
+    """Decode one expert into the destination storage component order."""
     from mlops.expert_parallel.quack.parameters.fp8 import QuackFP8Weight
     from mlops.kernels.block_fp8 import quantize_blocks
 
@@ -136,6 +135,6 @@ def convert_expert(reader, prefix, conversion, device):
         data, scale = quantize_blocks(value[None])
         return data[0], scale[0]
     container = QuackFP8Weight.quantize(
-        value[None], interleaved=conversion.kind == "w13"
+        value[None], interleaved=conversion.kind == "gate_up_weight"
     )
     return tuple(component[0] for component in container.components())

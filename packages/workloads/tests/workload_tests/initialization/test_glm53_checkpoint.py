@@ -67,7 +67,7 @@ def _write(
     tensors, experts = {}, {}
     for name, value in physical_state(model).items():
         value = value.detach()
-        if name.endswith((".mlp.w13", ".mlp.w2")):
+        if name.endswith((".mlp.experts.gate_up_weight", ".mlp.experts.down_weight")):
             continue
         if name.endswith(".self_attn.conv1d.weight"):
             projection_prefix = name_for(name).removesuffix("conv1d.weight")
@@ -79,11 +79,14 @@ def _write(
         tensors[name_for(name)] = value.contiguous()
     width = config.moe_intermediate_size
     for index, layer in enumerate(model.layers):
-        if not hasattr(layer.mlp, "w13"):
+        if not hasattr(layer.mlp, "experts"):
             continue
         expert_prefix = f"{prefix}.layers.{index}.mlp.experts"
         stored = []
-        for weight in (layer.mlp.w13.detach(), layer.mlp.w2.detach()):
+        for weight in (
+            layer.mlp.experts.gate_up_weight.detach(),
+            layer.mlp.experts.down_weight.detach(),
+        ):
             if fp8_experts:
                 data, scale = quantize_blocks(weight.float())
                 stored.append((data, scale, dequantize_blocks(data, scale)))
@@ -170,7 +173,9 @@ def test_a_dense_checkpoint_loads_exactly_into_bf16_banks(tmp_path):
         assert torch.equal(value, expected[name]), name
     for index, (w13, w2) in experts.items():
         mlp = model.layers[index].mlp
-        assert torch.equal(mlp.w13.float(), w13) and torch.equal(mlp.w2.float(), w2)
+        assert torch.equal(mlp.experts.gate_up_weight.float(), w13) and torch.equal(
+            mlp.experts.down_weight.float(), w2
+        )
 
 
 def test_an_fp8_checkpoint_keeps_its_blocks_byte_for_byte_by_default(tmp_path):
@@ -184,7 +189,10 @@ def test_an_fp8_checkpoint_keeps_its_blocks_byte_for_byte_by_default(tmp_path):
     assert inventory["converted_expert_banks"] == 0
     for index, (w13, w2) in experts.items():
         mlp = model.layers[index].mlp
-        for weight, stored in ((mlp.w13, w13), (mlp.w2, w2)):
+        for weight, stored in (
+            (mlp.experts.gate_up_weight, w13),
+            (mlp.experts.down_weight, w2),
+        ):
             assert isinstance(weight, BlockFP8Weight) and not weight.requires_grad
             assert torch.equal(weight.dequantize(dtype=torch.float32), stored)
 
@@ -200,7 +208,10 @@ def test_an_fp8_checkpoint_converts_to_the_other_storages(tmp_path, storage):
     assert inventory["converted_expert_banks"] == 2 * len(experts)
     for index, (w13, w2) in experts.items():
         mlp = model.layers[index].mlp
-        for weight, stored in ((mlp.w13, w13), (mlp.w2, w2)):
+        for weight, stored in (
+            (mlp.experts.gate_up_weight, w13),
+            (mlp.experts.down_weight, w2),
+        ):
             value = (
                 weight.dequantize(dtype=torch.float32)
                 if storage == "fp8"
@@ -209,25 +220,25 @@ def test_an_fp8_checkpoint_converts_to_the_other_storages(tmp_path, storage):
             # bf16 rounds the decoded values; fp8 requantizes them per row.
             assert _relative(value, stored) < (5e-3 if storage == "bf16" else 6e-2)
     if storage == "fp8":
-        assert model.layers[1].mlp.w13.interleaved
+        assert model.layers[1].mlp.experts.gate_up_weight.interleaved
 
 
 def test_lora_factors_start_as_lora_does(tmp_path):
     _write(tmp_path, fp8_experts=True)
     model, _ = _load(tmp_path, lora_rank=8)
     mlp = model.layers[1].mlp
-    assert torch.count_nonzero(mlp.lora_gate_up_b) == 0
-    assert torch.count_nonzero(mlp.lora_down_b) == 0
+    assert torch.count_nonzero(mlp.experts.lora_gate_up_b) == 0
+    assert torch.count_nonzero(mlp.experts.lora_down_b) == 0
     # Kaiming-uniform per expert: fan-in is the factor's input width.
-    for factor in (mlp.lora_gate_up_a, mlp.lora_down_a):
+    for factor in (mlp.experts.lora_gate_up_a, mlp.experts.lora_down_a):
         bound = factor.shape[-1] ** -0.5
         assert factor.abs().max() <= bound
         assert factor.abs().max() > 0.5 * bound
     trainable = {
         name for name, value in model.named_parameters() if value.requires_grad
     }
-    assert "layers.1.mlp.lora_gate_up_a" in trainable
-    assert "layers.1.mlp.w13" not in trainable
+    assert "layers.1.mlp.experts.lora_gate_up_a" in trainable
+    assert "layers.1.mlp.experts.gate_up_weight" not in trainable
 
 
 def test_checkpoint_controls_frozen_storage_without_changing_mhc_arithmetic(tmp_path):

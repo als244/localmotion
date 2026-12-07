@@ -3,7 +3,7 @@
 from functools import partial
 
 from localmotion_workloads.components.expert_parallel import describe, ownership
-from localmotion_workloads.initialization.expert_parallel import BANKS, Initialize
+from localmotion_workloads.initialization.expert_parallel import Initialize
 from localmotion_workloads.integrations import expert_parallel as resources
 from localmotion_workloads.models import catalog
 from workload_tests.cases.precision import Precision
@@ -95,7 +95,6 @@ def experiment(
         setup["fill_tensor"],
         expert_rank=logical_rank % ranks,
         ranks=ranks,
-        banks=BANKS[entry.family],
         std=options.init_std,
         router_dtype=options.router_dtype,
     )

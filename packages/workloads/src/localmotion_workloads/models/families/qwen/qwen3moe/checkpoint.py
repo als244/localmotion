@@ -2,8 +2,8 @@
 
 Per block, the norms, the four attention projections and the per-head query
 and key norms load as they are; the router is ``mlp.gate``; the expert
-banks are stacked from the per-expert projections as OLMoE's are, ``w13``
-from each expert's gate then up projection and ``w2`` from its down
+banks are stacked from the per-expert projections as OLMoE's are, ``gate_up_weight``
+from each expert's gate then up projection and ``down_weight`` from its down
 projection.
 """
 
@@ -48,11 +48,10 @@ class Qwen3MoECheckpoint(Checkpoint):
             prefix = f"model.layers.{layer}."
             if rest in BLOCK:
                 return tensor(prefix + BLOCK[rest])
-            banks = expert_banks(prefix, config.n_experts)
-            if rest == "moe.w13":
-                return banks["w13"]
-            if rest == "moe.w2":
-                return banks["w2"]
+            if rest.startswith("moe.experts."):
+                banks = expert_banks(prefix, config.n_experts)
+                if rest in banks:
+                    return banks[rest]
         raise ValueError(f"no checkpoint source for {name}")
 
 
