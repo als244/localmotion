@@ -61,9 +61,10 @@ def trace_capacities(
     plan: each distinct input or mutation can record a host wait for the
     fetch submission and a device wait for its completion. Each allocation in the
     measured contract may wait for a range (two records) and retires once. A
-    release or an eviction retires its lease. In the allocator's ledger a lease changes state at
-    most four times. A trace that fills anyway says so, in its overflow flags,
-    rather than failing the step. Neither capacity falls below `floor`.
+    release or an eviction retires its lease. In the allocator's ledger a lease
+    changes state at most four times. A trace that fills anyway says so, in its
+    overflow flags, rather than failing the step. Neither capacity falls below
+    `floor`.
     """
 
     # Session begin and end, and a latched failure.
