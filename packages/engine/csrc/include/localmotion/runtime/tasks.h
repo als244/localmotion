@@ -23,8 +23,8 @@ extern "C" {
  */
 
 /*
- * Snapshot an admitted object set and insert any published readiness-event
- * waits on consumer_stream. This does not open an allocation or task scope.
+ * Acquire each object's latest binding, waiting for a queued fetch to publish
+ * it if needed. Insert readiness waits on consumer_stream.
  */
 LOCALMOTION_API LocalMotionStatus
 localmotion_acquire_objects_handle(
@@ -57,6 +57,8 @@ localmotion_wait_task_allocations_handle(
     LocalMotionBackendStream compute_stream
 );
 
+/* Publish the task's actions. Collective transfers are submitted in order.
+ * Ordinary copies may still be queued when this call returns. */
 LOCALMOTION_API LocalMotionStatus
 localmotion_after_task_handle(
     LocalMotionRuntime *runtime,

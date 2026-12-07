@@ -177,22 +177,19 @@ Python dispatcher       compute stream         C worker          transfer lane
        |--------------------->| record task fence   |                    |
        | reserve destination  |                     |                    |
        | queue action ---------------------------->|                    |
-       | wait submission ack  |                     |------------------->| submit copy
-       |<--------------------------------------------| ack submitted      |
-       | return / next task   |                     |                    |
-       |                      |                     | query FIFO heads   | record event
-       |                      |                     | publish generation | completion
-       | next before_task()   |                     |                    |
+       | dispatch ready task  | queued kernels      | wait for safe reuse|
+       |                      |                     |------------------->| submit copy
+       |                      |                     | publish binding    | record event
+       | before_task(consumer)|                     |                    |
        |--------------------->| wait(copy event)    |                    |
 ```
 
-`before_task()` inserts a device-stream dependency; it does not synchronize
-the Python thread on ordinary readiness. `after_task()` reserves transfer
-capacity, publishes its predecoded action batch, and spins only until the
-worker acknowledges that every fetch in the batch has been issued and carries
-a readiness event, and that every collective transfer in it has been issued.
-It never waits for copy completion, and never for the batch's other evictions
-or releases.
+`after_task()` reserves destinations and queues transfers. Ordinary fetches can
+overlap independent task dispatch. If a consumer arrives before its input's
+fetch has been issued, `before_task()` waits for the worker to publish its
+binding and event. The consumer stream then waits for the copy to finish.
+For a batch with collective transfers, `after_task()` also waits for their
+submission to preserve collective order across ranks.
 
 A dispatcher allocation or destination reservation that cannot be served waits
 only while the pool still has a release source -- a pending retirement or a

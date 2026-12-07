@@ -240,7 +240,12 @@ int localmotion_object_note_fetch_published_locked(LocalMotionObject *object);
 
 int localmotion_object_note_fetch_discarded_locked(LocalMotionObject *object);
 
-int localmotion_object_has_unpublished_fetch_locked(
+int localmotion_object_has_unpublished_fetch(
+    const LocalMotionObject *object
+);
+
+/* Called without the object lock so the worker can publish the fetched lease. */
+LocalMotionStatus localmotion_object_wait_for_fetch_submission(
     const LocalMotionObject *object
 );
 

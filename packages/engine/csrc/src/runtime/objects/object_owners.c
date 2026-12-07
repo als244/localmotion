@@ -61,7 +61,7 @@ static LocalMotionStatus release_object_residency(
     pthread_mutex_lock(&object->lock);
     if ((validate_generation && object->generation != expected_generation) ||
         object->action_head != NULL || object->action_tail != NULL ||
-        localmotion_object_has_unpublished_fetch_locked(object) ||
+        localmotion_object_has_unpublished_fetch(object) ||
         object->residency == LOCALMOTION_OBJECT_FETCHING ||
         object->residency == LOCALMOTION_OBJECT_EVICTING) {
         pthread_mutex_unlock(&object->lock);

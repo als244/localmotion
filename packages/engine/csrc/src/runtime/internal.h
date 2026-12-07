@@ -98,10 +98,9 @@ struct LocalMotionRuntime {
     uint8_t completions_initialized;
     LocalMotionRetirementQueue retirements;
     LocalMotionActionQueue actions;
-    _Atomic(LocalMotionTaskRecord *) worker_submission;
-    _Atomic uint64_t next_worker_submission_sequence;
+    /* The action queue lock orders transfer FIFOs and collective tickets together. */
     uint64_t next_collective_sequence;
-    uint64_t submitted_collective_sequence;
+    _Atomic uint64_t submitted_collective_sequence;
 
     _Atomic uint64_t next_plan_id;
     _Atomic uint64_t next_allocation_id;

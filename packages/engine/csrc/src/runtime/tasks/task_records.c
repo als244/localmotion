@@ -116,9 +116,6 @@ static int copy_task_scalars(
         }
     }
     atomic_init(&record->invocation_count, 0U);
-    atomic_init(&record->submission_sequence, 0U);
-    atomic_init(&record->submission_invocation, 0U);
-    atomic_init(&record->acknowledgement_sequence, 0U);
     atomic_init(&record->invocation_active, 0U);
     record->input_count = description->input_count;
     record->update_count = description->update_count;

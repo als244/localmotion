@@ -1,3 +1,4 @@
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -423,7 +424,7 @@ static int empty_fixed_slice_allows_dynamic_fetch(void) {
     return failed ? -1 : 0;
 }
 
-static int eviction_completion_orders_fixed_reuse(void) {
+static int eviction_completion_orders_fixed_reuse(uint8_t successor_kind) {
     LocalMotionBackend mock = {0};
     const LocalMotionMockBackendConfig mock_config = {
         .evict_delay_nanoseconds = 100000000U,
@@ -469,8 +470,9 @@ static int eviction_completion_orders_fixed_reuse(void) {
         .predecessor_task_id = 8U,
         .predecessor_action_ordinal = 0U,
         .successor_task_id = 7U,
-        .successor_ordinal = 0U,
-        .successor_kind = LOCALMOTION_FIXED_TASK_ALLOCATION,
+        .successor_ordinal = successor_kind == LOCALMOTION_FIXED_TASK_START
+            ? LOCALMOTION_RUNTIME_NO_ID : 0U,
+        .successor_kind = successor_kind,
     };
     const LocalMotionFixedLayoutDescription layout = {
         .abi_version = LOCALMOTION_ABI_VERSION,
@@ -545,6 +547,7 @@ static int eviction_completion_orders_fixed_reuse(void) {
     failed = failed || localmotion_test_before_task(
             runtime, eviction_task.task_id, compute, NULL, 0U
         ) != LOCALMOTION_STATUS_OK ||
+        localmotion_mock_enqueue_compute(&mock, compute, 10000000U) != 0 ||
         localmotion_test_after_task(runtime, eviction_task.task_id, compute) !=
             LOCALMOTION_STATUS_OK ||
         localmotion_test_before_task(
@@ -582,17 +585,23 @@ static int eviction_completion_orders_fixed_reuse(void) {
  * Two fetches share a FIFO. The first awaits an eviction whose trigger is
  * still running; the second already has a published dependency. Polling the
  * second while it cannot claim the queue must not enqueue that wait again.
+ * A later independent task opens the gate for the eviction. If the dispatcher
+ * waits for the prefetch batch, that independent task can never launch.
  */
 static int queued_fetch_waits_only_when_dispatched(void) {
     LocalMotionBackend mock = {0};
     const LocalMotionMockBackendConfig config = {0};
     if (localmotion_mock_backend_create(&config, &mock) != 0) return -1;
     LocalMotionRuntime *runtime = NULL;
-    LocalMotionBackendStream compute = 0U;
+    LocalMotionBackendStream compute = 0U, independent = 0U;
+    LocalMotionBackendSignals signals = 0U;
+    uint64_t *gate = NULL;
     int failed = localmotion_test_create_runtime(
         &mock, 128U, 128U, 16U, 1000U, &runtime
     ) != LOCALMOTION_STATUS_OK ||
-        mock.create_stream(mock.state, &compute) != 0;
+        mock.create_stream(mock.state, &compute) != 0 ||
+        mock.create_stream(mock.state, &independent) != 0 ||
+        mock.allocate_signals(mock.state, 1U, &signals, &gate) != 0;
     const LocalMotionObjectDescription objects[2] = {
         {.object_id = 71U, .size_bytes = 64U, .retain_spill_copy = 1U,
          .initial_pool_id = 1U, .initially_resident = 1U},
@@ -635,30 +644,36 @@ static int queued_fetch_waits_only_when_dispatched(void) {
         {.object_id = 71U, .kind = LOCALMOTION_RUNTIME_RELEASE},
         {.object_id = 72U, .kind = LOCALMOTION_RUNTIME_RELEASE},
     };
-    const LocalMotionTaskDescription tasks[4] = {
+    const LocalMotionTaskDescription tasks[] = {
         {.task_id = 1U, .actions = fetches, .action_count = 1U},
         {.task_id = 2U, .actions = &evict, .action_count = 1U,
          .updates = &update, .update_count = 1U},
         {.task_id = 3U, .actions = fetches, .action_count = 2U},
         {.task_id = 4U, .actions = releases, .action_count = 2U},
+        {.task_id = 5U},
     };
     failed = failed || localmotion_test_admit_fixed_layout(runtime, &layout) != LOCALMOTION_STATUS_OK;
-    for (uint32_t i = 0U; i < 4U && !failed; ++i) {
+    for (size_t i = 0U; i < sizeof(tasks) / sizeof(tasks[0]) && !failed; ++i) {
         failed = localmotion_test_admit_task(runtime, &tasks[i]) != LOCALMOTION_STATUS_OK;
     }
     failed = failed || localmotion_test_seal_fixed_layout(runtime) != LOCALMOTION_STATUS_OK;
     for (uint32_t invocation = 0U; invocation < 2U && !failed; ++invocation) {
         LocalMotionTestStatistics before = {0}, after = {0};
         LocalMotionObjectSnapshot first = {0}, second = {0};
+        const uint64_t next = invocation + 1U;
         failed = localmotion_test_before_task(runtime, 1U, compute, NULL, 0U) != LOCALMOTION_STATUS_OK ||
             localmotion_test_after_task(runtime, 1U, compute) != LOCALMOTION_STATUS_OK ||
             localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK ||
             localmotion_test_statistics(runtime, &before) != LOCALMOTION_STATUS_OK ||
             localmotion_test_before_task(runtime, 2U, compute, NULL, 0U) != LOCALMOTION_STATUS_OK ||
+            mock.wait_value(mock.state, compute, signals, 0U, next) != 0 ||
             localmotion_mock_enqueue_compute(&mock, compute, 30000000U) != 0 ||
             localmotion_test_after_task(runtime, 2U, compute) != LOCALMOTION_STATUS_OK ||
             localmotion_test_before_task(runtime, 3U, compute, NULL, 0U) != LOCALMOTION_STATUS_OK ||
             localmotion_test_after_task(runtime, 3U, compute) != LOCALMOTION_STATUS_OK ||
+            localmotion_test_before_task(runtime, 5U, independent, NULL, 0U) != LOCALMOTION_STATUS_OK ||
+            mock.write_value(mock.state, independent, signals, 0U, next) != 0 ||
+            localmotion_test_after_task(runtime, 5U, independent) != LOCALMOTION_STATUS_OK ||
             localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK ||
             localmotion_object_snapshot(runtime, 71U, &first) != LOCALMOTION_STATUS_OK ||
             localmotion_object_snapshot(runtime, 72U, &second) != LOCALMOTION_STATUS_OK ||
@@ -676,7 +691,12 @@ static int queued_fetch_waits_only_when_dispatched(void) {
             localmotion_test_after_task(runtime, 4U, compute) != LOCALMOTION_STATUS_OK ||
             localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK;
     }
+    if (gate != NULL) {
+        atomic_store_explicit((_Atomic uint64_t *)gate, UINT64_MAX, memory_order_release);
+    }
     localmotion_test_destroy_runtime(runtime);
+    if (signals != 0U) mock.free_signals(mock.state, signals);
+    if (independent != 0U) mock.destroy_stream(mock.state, independent);
     if (compute != 0U) mock.destroy_stream(mock.state, compute);
     localmotion_backend_destroy(&mock);
     return failed ? -1 : 0;
@@ -1235,7 +1255,8 @@ int main(void) {
         fprintf(stderr, "empty fixed slice rejected a dynamic fetch\n");
         return EXIT_FAILURE;
     }
-    if (eviction_completion_orders_fixed_reuse() != 0) {
+    if (eviction_completion_orders_fixed_reuse(LOCALMOTION_FIXED_TASK_ALLOCATION) != 0 ||
+        eviction_completion_orders_fixed_reuse(LOCALMOTION_FIXED_TASK_START) != 0) {
         fprintf(stderr, "fixed eviction dependency failed\n");
         return EXIT_FAILURE;
     }

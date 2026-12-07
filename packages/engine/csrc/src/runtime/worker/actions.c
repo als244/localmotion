@@ -179,8 +179,10 @@ static int handle_transfer_locked(
     LocalMotionQueuedAction *action
 ) {
     LocalMotionObject *object = action->object;
-    if (action->collective_sequence != 0U && action->collective_sequence !=
-        runtime->submitted_collective_sequence + 1U) {
+    if (action->collective_sequence != 0U &&
+        action->collective_sequence != atomic_load_explicit(
+            &runtime->submitted_collective_sequence, memory_order_relaxed
+        ) + 1U) {
         pthread_mutex_unlock(&object->lock);
         return 0;
     }
@@ -352,7 +354,10 @@ static int handle_transfer_locked(
     }
     if (dispatched != 0) {
         if (action->collective_sequence != 0U) {
-            runtime->submitted_collective_sequence = action->collective_sequence;
+            atomic_store_explicit(
+                &runtime->submitted_collective_sequence,
+                action->collective_sequence, memory_order_release
+            );
         }
         localmotion_transfer_queue_publish_inflight(queue, action);
     }

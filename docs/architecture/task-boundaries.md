@@ -42,10 +42,11 @@ raises after the scope opens, the frontend must close or abort it.
 1. Validate the runtime/task handle and claim the invocation. Concurrent use of
    the same task handle is refused. Record the opening trace event and establish
    fixed-layout task-start dependencies.
-2. Check the runtime failure latch and acquire each distinct input: residency,
-   version and lease must match the Plan.
-3. Make the compute stream wait for in-flight fetches' readiness events, take
-   owner references and return bindings.
+2. Acquire each distinct input at its current version and lease. If its latest
+   fetch is still queued, wait for the worker to publish that input's binding
+   and readiness event. A worker failure ends the wait.
+3. Insert an event wait on the compute stream for each input still in flight,
+   take owner references and return the bindings.
 4. Open the thread-local task scope.
 
 Bindings borrow the task record's array. Do not free them or keep them past
@@ -81,7 +82,9 @@ the allocation itself finds its dependency already published.
    completion on the compute stream and attach it to retired leases.
 4. Reserve action destinations, instantiate the action batch against current
    object state, publish it and wake the worker.
-5. Wait until the worker has issued this batch's fetches, then leave the scope.
+5. If any transfer invokes a collective, wait until the worker has submitted
+   the last such collective so later task collectives launch in order across
+   ranks. Ordinary copies can remain queued when the scope closes.
 
 Completion events mean the preceding kernels have been enqueued, not that they
 have finished. On failure, discard unpublished actions, clear pending handoffs
@@ -107,16 +110,18 @@ At return from `after_task`:
 | Work | State |
 |---|---|
 | Task kernels | Enqueued, possibly still running |
-| Triggered fetches | Issued; their readiness events are available |
-| Triggered evictions/releases | May still be waiting for the worker |
+| Ordinary fetches, evictions and releases | Queued, in flight or complete |
+| Transfers with collectives | Submitted in the planned order, possibly still running |
 | Leases freed during the task | Retiring against its completion event |
 | Returning retired capacity | Worker responsibility after completion |
 
-Fetch publication is the closing boundary's worker handshake. Opening a task
-can also wait for allocation-range event publication, and capacity reservations
-can wait for pending releases. Thus asynchronous execution does not mean every
-host boundary is nonblocking. `localmotion_plan_wait_idle` drains one Plan;
-`localmotion_runtime_wait_idle` drains the runtime.
+For example, a fetch for microbatch 2 may reuse a range still being evicted.
+The dispatcher can launch microbatch 1 while that fetch remains queued if its
+own inputs and allocations are ready. A consumer that needs the fetched object
+waits for its event to be published, then orders its stream after that event.
+An allocation reusing the same range also observes its planned predecessor.
+`localmotion_plan_wait_idle` drains one Plan. `localmotion_runtime_wait_idle`
+drains the runtime.
 
 | Responsibility | Dispatching thread | Worker |
 |---|---|---|
@@ -128,8 +133,8 @@ host boundary is nonblocking. `localmotion_plan_wait_idle` drains one Plan;
 
 The dispatcher does not take over retirement when capacity is unavailable. It
 waits for the worker's capacity epoch to advance or for a no-progress result.
-The fetch handshake and Plan idle wait use active polling on the critical path;
-the runtime-wide idle wait uses a condition variable.
+The dispatcher polls for required input events, collective submission and Plan
+idle. The runtime-wide idle wait uses a condition variable.
 
 ## Allocation scopes and validation
 

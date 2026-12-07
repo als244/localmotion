@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -446,7 +447,12 @@ static int unexpected_transfer(
     LocalMotionTransferCopy copy,
     void *copy_context
 ) {
-    (void)context;
+    if (context != NULL) {
+        const atomic_int *release = context;
+        while (!atomic_load_explicit(release, memory_order_acquire)) {
+            nanosleep(&(struct timespec){.tv_nsec = 100000L}, NULL);
+        }
+    }
     (void)backend;
     (void)stream;
     (void)fetch;
@@ -454,6 +460,51 @@ static int unexpected_transfer(
     (void)destination;
     (void)source;
     return -1;
+}
+
+static int failed_prefetch_reaches_its_consumer(void) {
+    LocalMotionBackend mock = {0};
+    if (localmotion_mock_backend_create(&(LocalMotionMockBackendConfig){0}, &mock) != 0) {
+        return -1;
+    }
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionBackendStream stream = 0U;
+    atomic_int release = 0;
+    const LocalMotionObjectTransfer transfer = {
+        .context = &release, .spill_size_bytes = 32U,
+        .retain = transfer_context_noop, .release = transfer_context_noop,
+        .enqueue = unexpected_transfer,
+    };
+    const LocalMotionObjectDescription object = {
+        .object_id = 19U, .size_bytes = 32U, .initial_pool_id = 1U,
+        .initially_resident = 1U, .transfer = &transfer,
+    };
+    const LocalMotionRuntimeAction fetch = {
+        .object_id = object.object_id, .kind = LOCALMOTION_RUNTIME_FETCH,
+    };
+    const LocalMotionTaskDescription consumer = {
+        .task_id = 2U, .input_object_ids = &object.object_id, .input_count = 1U,
+    };
+    int failed = localmotion_test_create_runtime(&mock, 128U, 128U, 1U, 1000U, &runtime) !=
+            LOCALMOTION_STATUS_OK ||
+        mock.create_stream(mock.state, &stream) != 0 ||
+        localmotion_register_object(runtime, &object) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_admit_task(runtime, &consumer) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_submit_actions(runtime, 1U, stream, &fetch, 1U) != LOCALMOTION_STATUS_OK;
+
+    /* The producer returned before the worker was allowed to fail the copy. */
+    atomic_store_explicit(&release, 1, memory_order_release);
+    LocalMotionObjectBinding binding = {0};
+    LocalMotionRuntimeFailure failure = {0};
+    failed = failed || localmotion_test_before_task(
+            runtime, consumer.task_id, stream, &binding, 1U
+        ) != LOCALMOTION_STATUS_BACKEND_FAILURE ||
+        localmotion_runtime_failure(runtime, &failure) != LOCALMOTION_STATUS_OK ||
+        failure.object_id != object.object_id;
+    localmotion_test_destroy_runtime(runtime);
+    if (stream != 0U) mock.destroy_stream(mock.state, stream);
+    localmotion_backend_destroy(&mock);
+    return failed ? -1 : 0;
 }
 
 static int failed_evict_reports_destination_pool(uint64_t spill_bytes) {
@@ -648,6 +699,7 @@ int main(void) {
     REQUIRE_FAILURE_CANARY(fragmented_oom());
     REQUIRE_FAILURE_CANARY(worker_failure());
     REQUIRE_FAILURE_CANARY(worker_submission_failure_reaches_dispatcher());
+    REQUIRE_FAILURE_CANARY(failed_prefetch_reaches_its_consumer());
     REQUIRE_FAILURE_CANARY(failed_task_retirement_recovery());
     REQUIRE_FAILURE_CANARY(failed_fetch_reports_trigger_reservation_oom());
     REQUIRE_FAILURE_CANARY(failed_evict_reports_destination_pool(32U));

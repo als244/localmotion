@@ -76,9 +76,6 @@ struct LocalMotionTaskRecord {
     uint64_t dynamic_scratch_maximum_allocation_bytes;
     uint64_t dynamic_scratch_live_limit_bytes;
     _Atomic uint64_t invocation_count;
-    _Atomic uint64_t submission_sequence;
-    _Atomic uint64_t submission_invocation;
-    _Atomic uint64_t acknowledgement_sequence;
     _Atomic uint8_t invocation_active;
     pthread_mutex_t completion_lock;
     LocalMotionEventLease *completion_event;

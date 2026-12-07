@@ -469,11 +469,16 @@ static uint64_t first_successor_dependency(
 static int snapshot_dependency_event(
     const LocalMotionFixedRuntimeDependency *dependency,
     uint64_t invocation,
+    int task_start,
     LocalMotionEventLease **event
 ) {
     *event = NULL;
     if (dependency->predecessor_task != NULL) {
-        return localmotion_task_snapshot_completion(dependency->predecessor_task, invocation, event);
+        const int ready = localmotion_task_snapshot_completion(
+            dependency->predecessor_task, invocation, event
+        );
+        /* A task-start edge must name an already dispatched producer. */
+        return task_start && ready == 0 ? -1 : ready;
     }
     LocalMotionQueuedAction *action = dependency->predecessor_action;
     if (action == NULL || action->object == NULL || invocation == 0U) {
@@ -484,7 +489,8 @@ static int snapshot_dependency_event(
     if (action->completed_generation == invocation) {
         status = 1;
     } else if (action->completed_generation > invocation ||
-               action->activation_generation > invocation) {
+               action->activation_generation > invocation ||
+               (task_start && action->activation_generation != invocation)) {
         status = -1;
     } else if (action->activation_generation == invocation &&
                action->has_completion_event &&
@@ -522,7 +528,8 @@ static int visit_successor_dependencies(
            ) == 0) {
         LocalMotionEventLease *event = NULL;
         const int ready = snapshot_dependency_event(
-            &layout->dependencies[index], invocation, &event
+            &layout->dependencies[index], invocation,
+            successor_kind == LOCALMOTION_FIXED_TASK_START, &event
         );
         if (ready <= 0) {
             return ready;
@@ -614,10 +621,11 @@ LocalMotionStatus localmotion_fixed_layout_wait_for_dependencies(
             );
         }
         if (ready < 0) {
-            return LOCALMOTION_STATUS_PLAN_VIOLATION;
+            return successor_kind == LOCALMOTION_FIXED_TASK_START
+                ? LOCALMOTION_STATUS_INVALID_STATE : LOCALMOTION_STATUS_PLAN_VIOLATION;
         }
         const LocalMotionStatus status =
-            localmotion_failure_status(runtime);
+            localmotion_current_status_locked(runtime);
         if (status != LOCALMOTION_STATUS_OK) {
             return status;
         }

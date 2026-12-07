@@ -303,6 +303,11 @@ static LocalMotionStatus publish_mutations_locked(
     for (uint32_t index = 0U; index < record->update_count; ++index) {
         const LocalMotionTaskUpdate *update = &record->updates[index];
         LocalMotionObject *object = update->object;
+        const LocalMotionStatus status =
+            localmotion_object_wait_for_fetch_submission(object);
+        if (status != LOCALMOTION_STATUS_OK) {
+            return status;
+        }
         pthread_mutex_lock(&object->lock);
         if (update->version_delta == 0U ||
             (object->residency != LOCALMOTION_OBJECT_EXECUTION_READY &&
@@ -470,6 +475,17 @@ static LocalMotionStatus instantiate_actions_locked(
     uint64_t *failure_allocation_id,
     LocalMotionFailureReason *failure_reason
 ) {
+    /* Reservations see the latest lease of each touched object. Resolve prior
+       batches before marking any fetch in this batch as pending. */
+    for (uint32_t index = 0U; index < record->action_count; ++index) {
+        const LocalMotionStatus status =
+            localmotion_object_wait_for_fetch_submission(
+                record->actions[index].object
+            );
+        if (status != LOCALMOTION_STATUS_OK) {
+            return status;
+        }
+    }
     for (uint32_t index = 0U; index < record->action_count; ++index) {
         const LocalMotionTaskAction *action = &record->actions[index];
         LocalMotionObject *object = action->object;
@@ -621,35 +637,13 @@ static LocalMotionStatus attach_task_retirements_locked(
     return status;
 }
 
-static void publish_action_batch_locked(
+static uint64_t publish_action_batch_locked(
     LocalMotionRuntime *runtime,
     const LocalMotionTaskRecord *record,
     LocalMotionActionBatch *batch
 ) {
     if (batch->head == NULL) {
-        return;
-    }
-    /* A destination may reuse bytes released by this batch. Submit the
-       collective write-backs first, then the collective fetches, preserving
-       each directional FIFO. This order is independent of event poll timing. */
-    for (uint8_t direction = 2U; direction > 0U; --direction) {
-        for (LocalMotionQueuedAction *item = batch->head; item != NULL;
-             item = item->next) {
-            if (direction == 2U) {
-                item->collective_sequence = 0U;
-            }
-            const uint8_t bit = item->kind == LOCALMOTION_RUNTIME_FETCH ? 1U
-                : item->kind == LOCALMOTION_RUNTIME_EVICT ||
-                  (item->kind == LOCALMOTION_RUNTIME_WRITE_BACK && !item->skips_copy)
-                    ? 2U : 0U;
-            if (bit == direction && item->object->has_transfer &&
-                (item->object->transfer.collective_directions & bit) != 0U) {
-                item->collective_sequence = ++runtime->next_collective_sequence;
-            }
-            if (item == batch->tail) {
-                break;
-            }
-        }
+        return 0U;
     }
     (void)atomic_fetch_add_explicit(
         &record->plan_owner->pending_actions,
@@ -688,6 +682,37 @@ static void publish_action_batch_locked(
             queued->kind,
             published_count
         );
+        if (queued == batch->tail) {
+            break;
+        }
+    }
+    pthread_mutex_lock(&runtime->actions.lock);
+    uint64_t last_collective = 0U;
+    /* A destination may reuse bytes released by this batch. Submit the
+       collective write-backs first, then the collective fetches, preserving
+       each directional FIFO. This order is independent of event poll timing. */
+    for (uint8_t direction = 2U; direction > 0U; --direction) {
+        for (LocalMotionQueuedAction *item = batch->head; item != NULL;
+             item = item->next) {
+            if (direction == 2U) {
+                item->collective_sequence = 0U;
+            }
+            const uint8_t bit = item->kind == LOCALMOTION_RUNTIME_FETCH ? 1U
+                : item->kind == LOCALMOTION_RUNTIME_EVICT ||
+                  (item->kind == LOCALMOTION_RUNTIME_WRITE_BACK && !item->skips_copy)
+                    ? 2U : 0U;
+            if (bit == direction && item->object->has_transfer &&
+                (item->object->transfer.collective_directions & bit) != 0U) {
+                item->collective_sequence = ++runtime->next_collective_sequence;
+                last_collective = item->collective_sequence;
+            }
+            if (item == batch->tail) {
+                break;
+            }
+        }
+    }
+    for (LocalMotionQueuedAction *queued = batch->head; queued != NULL;
+         queued = queued->next) {
         LocalMotionTransferQueue *queue = localmotion_transfer_queue_for_action(
             runtime, queued
         );
@@ -698,7 +723,6 @@ static void publish_action_batch_locked(
             break;
         }
     }
-    pthread_mutex_lock(&runtime->actions.lock);
     if (runtime->actions.tail == NULL) {
         runtime->actions.head = batch->head;
     } else {
@@ -712,63 +736,22 @@ static void publish_action_batch_locked(
     pthread_mutex_unlock(&runtime->actions.lock);
     /* Publishing the action count is the final mutable batch operation. */
     *batch = (LocalMotionActionBatch){0};
+    return last_collective;
 }
 
-static LocalMotionStatus await_worker_submission(
+/* Later task collectives must be launched after these transfer collectives
+ * on every rank. Their device execution can overlap subsequent tasks. */
+static LocalMotionStatus await_collective_submission(
     LocalMotionRuntime *runtime,
-    const LocalMotionTaskRecord *record
+    uint64_t sequence
 ) {
-    if (record->action_count == 0U) {
-        return LOCALMOTION_STATUS_OK;
-    }
-    LocalMotionTaskRecord *mutable_record =
-        (LocalMotionTaskRecord *)record;
-    const uint64_t sequence = atomic_fetch_add_explicit(
-        &runtime->next_worker_submission_sequence, 1U, memory_order_acq_rel
-    ) + 1U;
-    atomic_store_explicit(
-        &mutable_record->submission_invocation,
-        localmotion_current_task_invocation(runtime),
-        memory_order_relaxed
-    );
-    atomic_store_explicit(
-        &mutable_record->submission_sequence, sequence, memory_order_release
-    );
-
-    LocalMotionTaskRecord *expected = NULL;
-    while (!atomic_compare_exchange_weak_explicit(
-        &runtime->worker_submission,
-        &expected,
-        mutable_record,
-        memory_order_release,
-        memory_order_acquire
-    )) {
-        expected = NULL;
-        const LocalMotionStatus status =
-            localmotion_failure_status(runtime);
-        if (status != LOCALMOTION_STATUS_OK) {
-            return status;
-        }
-        if (atomic_load_explicit(
-                &runtime->worker_stop, memory_order_acquire
-            ) != 0U) {
-            return LOCALMOTION_STATUS_CLOSED;
-        }
-        localmotion_cpu_relax();
-    }
-
     while (atomic_load_explicit(
-        &mutable_record->acknowledgement_sequence, memory_order_acquire
+        &runtime->submitted_collective_sequence, memory_order_acquire
     ) < sequence) {
         const LocalMotionStatus status =
-            localmotion_failure_status(runtime);
+            localmotion_current_status_locked(runtime);
         if (status != LOCALMOTION_STATUS_OK) {
             return status;
-        }
-        if (atomic_load_explicit(
-                &runtime->worker_stop, memory_order_acquire
-            ) != 0U) {
-            return LOCALMOTION_STATUS_CLOSED;
         }
         localmotion_cpu_relax();
     }
@@ -824,9 +807,12 @@ LocalMotionStatus localmotion_after_task_record(
             );
         }
         if (status == LOCALMOTION_STATUS_OK) {
-            publish_action_batch_locked(runtime, record, &batch);
+            const uint64_t last_collective =
+                publish_action_batch_locked(runtime, record, &batch);
             localmotion_notify_worker(runtime);
-            status = await_worker_submission(runtime, record);
+            if (last_collective != 0U) {
+                status = await_collective_submission(runtime, last_collective);
+            }
         }
     }
     if (status != LOCALMOTION_STATUS_OK) {

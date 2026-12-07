@@ -38,7 +38,7 @@ LocalMotionStatus localmotion_before_task_handle(
         record->input_count,
         atomic_load_explicit(&runtime->actions.count, memory_order_acquire)
     );
-    LocalMotionStatus status = localmotion_fixed_layout_insert_dependency_waits(
+    LocalMotionStatus status = localmotion_fixed_layout_wait_for_dependencies(
         record->plan_owner, LOCALMOTION_FIXED_TASK_START, record->task_id,
         LOCALMOTION_RUNTIME_NO_ID,
         atomic_load_explicit(&record->invocation_count, memory_order_acquire) + 1U,

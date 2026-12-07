@@ -226,8 +226,9 @@ Task calls mirror the neutral runtime:
   view in place and return no per-task generation container to Python. Both
   boundaries derive task identity and the semantic profiler label from the
   admitted handle; no parallel task ID or mutable label table exists. The
-  after boundary returns once the continuously active worker acknowledges
-  submission of eligible actions, not when their asynchronous copies finish.
+  after boundary queues ordinary transfers and waits for submission of any
+  collective transfers. A later task acquires its inputs as their fetch events
+  become available.
 - The allocation wait between them is an operator rather than an entry point
   here: `torch.ops.localmotion._wait_task_allocations` forwards the
   boundary's range-reuse resolution to the neutral runtime on the caller's

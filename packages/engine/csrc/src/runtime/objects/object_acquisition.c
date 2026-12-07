@@ -108,6 +108,23 @@ LocalMotionStatus localmotion_plan_admit_object_acquisition(
     return LOCALMOTION_STATUS_OK;
 }
 
+LocalMotionStatus localmotion_object_wait_for_fetch_submission(
+    const LocalMotionObject *object
+) {
+    if (!localmotion_object_has_unpublished_fetch(object)) {
+        return LOCALMOTION_STATUS_OK;
+    }
+    do {
+        const LocalMotionStatus status =
+            localmotion_current_status_locked(object->runtime);
+        if (status != LOCALMOTION_STATUS_OK) {
+            return status;
+        }
+        localmotion_cpu_relax();
+    } while (localmotion_object_has_unpublished_fetch(object));
+    return localmotion_current_status_locked(object->runtime);
+}
+
 LocalMotionStatus localmotion_acquire_object_bindings(
     LocalMotionRuntime *runtime,
     const LocalMotionPlan *plan,
@@ -134,33 +151,23 @@ LocalMotionStatus localmotion_acquire_object_bindings(
          ++index) {
         LocalMotionObject *object = unique_objects[index];
         pthread_mutex_lock(&object->lock);
+        while (localmotion_object_has_unpublished_fetch(object)) {
+            const uint64_t prior_allocation = object->allocation_id;
+            pthread_mutex_unlock(&object->lock);
+            localmotion_append_trace_event_locked(
+                runtime, LOCALMOTION_TRACE_READINESS_WAIT, trace_task_id,
+                object->object_id, prior_allocation, object->size_bytes, 0U,
+                atomic_load_explicit(&runtime->actions.count, memory_order_acquire)
+            );
+            status = localmotion_object_wait_for_fetch_submission(object);
+            if (status != LOCALMOTION_STATUS_OK) {
+                return status;
+            }
+            pthread_mutex_lock(&object->lock);
+        }
         const uint64_t object_id = object->object_id;
         const uint64_t allocation_id = object->allocation_id;
         const uint64_t size_bytes = object->size_bytes;
-        if (localmotion_object_has_unpublished_fetch_locked(object)) {
-            pthread_mutex_unlock(&object->lock);
-            localmotion_append_trace_event_locked(
-                runtime,
-                LOCALMOTION_TRACE_READINESS_WAIT,
-                trace_task_id,
-                object_id,
-                allocation_id,
-                size_bytes,
-                0U,
-                atomic_load_explicit(
-                    &runtime->actions.count, memory_order_acquire
-                )
-            );
-            localmotion_latch_failure_locked(
-                runtime,
-                LOCALMOTION_STATUS_INVALID_STATE,
-                LOCALMOTION_FAILURE_REASON_OBJECT_STATE_REJECTED,
-                object_id,
-                allocation_id,
-                size_bytes
-            );
-            return LOCALMOTION_STATUS_INVALID_STATE;
-        }
         LocalMotionMemoryLease *lease =
             localmotion_plan_execution_location(plan, object)->lease;
         if ((object->residency != LOCALMOTION_OBJECT_EXECUTION_READY &&

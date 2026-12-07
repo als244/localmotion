@@ -2371,6 +2371,9 @@ static int completed_evict_preserves_later_submitted_fetch(void) {
         .object_id = target.object_id,
         .kind = LOCALMOTION_RUNTIME_FETCH,
     };
+    const LocalMotionTaskDescription consumer = {
+        .task_id = 3U, .input_object_ids = &target.object_id, .input_count = 1U,
+    };
     LocalMotionAllocation target_allocation = {0};
     int failed = localmotion_register_object(runtime, &target) !=
             LOCALMOTION_STATUS_OK ||
@@ -2379,6 +2382,7 @@ static int completed_evict_preserves_later_submitted_fetch(void) {
         localmotion_test_publish_initial(
             runtime, target.object_id, target_allocation.pointer, NULL
         ) != LOCALMOTION_STATUS_OK ||
+        localmotion_test_admit_task(runtime, &consumer) != LOCALMOTION_STATUS_OK ||
         localmotion_test_submit_actions(
             runtime, 1U, compute, &target_evict, 1U
         ) != LOCALMOTION_STATUS_OK || localmotion_test_submit_actions(
@@ -2387,19 +2391,26 @@ static int completed_evict_preserves_later_submitted_fetch(void) {
 
     LocalMotionObjectSnapshot submitted = {0};
     LocalMotionObjectSnapshot snapshot = {0};
+    LocalMotionObjectBinding binding = {0};
     LocalMotionTestStatistics statistics = {0};
-    failed = failed || localmotion_object_snapshot(
+    failed = failed || localmotion_test_before_task(
+            runtime, consumer.task_id, compute, &binding, 1U
+        ) != LOCALMOTION_STATUS_OK || localmotion_object_snapshot(
             runtime, target.object_id, &submitted
         ) != LOCALMOTION_STATUS_OK ||
         (submitted.residency != LOCALMOTION_OBJECT_FETCHING &&
          submitted.residency != LOCALMOTION_OBJECT_EXECUTION_READY) ||
-        submitted.execution_pointer == NULL ||
+        binding.pointer == NULL || submitted.execution_pointer != binding.pointer ||
+        binding.allocation_id == target_allocation.allocation_id ||
+        binding.allocation_id != submitted.allocation_id ||
+        localmotion_test_after_task(runtime, consumer.task_id, compute) != LOCALMOTION_STATUS_OK ||
         localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK ||
         localmotion_object_snapshot(runtime, target.object_id, &snapshot) !=
             LOCALMOTION_STATUS_OK ||
         localmotion_test_statistics(runtime, &statistics) !=
             LOCALMOTION_STATUS_OK ||
         snapshot.residency != LOCALMOTION_OBJECT_EXECUTION_READY ||
+        snapshot.allocation_id != binding.allocation_id ||
         statistics.runtime.evict_transfers != 1U ||
         statistics.runtime.fetch_transfers != 1U;
     if (failed) {

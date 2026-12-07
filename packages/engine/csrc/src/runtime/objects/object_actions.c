@@ -207,7 +207,7 @@ int localmotion_object_note_fetch_discarded_locked(
     return remove_unpublished_fetch_locked(object);
 }
 
-int localmotion_object_has_unpublished_fetch_locked(
+int localmotion_object_has_unpublished_fetch(
     const LocalMotionObject *object
 ) {
     return object != NULL && atomic_load_explicit(

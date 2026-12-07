@@ -1,5 +1,3 @@
-/* The worker thread: one pass over the queued actions, then the
- * dispatcher's newly published batch. */
 #define _GNU_SOURCE
 
 #include "internal.h"
@@ -56,98 +54,6 @@ static int handle_actions(LocalMotionRuntime *runtime) {
     return changed;
 }
 
-static int handle_submission_actions(
-    LocalMotionRuntime *runtime,
-    LocalMotionTaskRecord *record,
-    uint64_t invocation
-) {
-    int changed = 0;
-    for (uint32_t index = 0U; index < record->action_count; ++index) {
-        LocalMotionQueuedAction *action = &record->queued_actions[index];
-        pthread_mutex_lock(&runtime->actions.lock);
-        const int claim = action->active && !action->processing &&
-            action->activation_generation == invocation;
-        if (claim) {
-            action->processing = 1U;
-        }
-        pthread_mutex_unlock(&runtime->actions.lock);
-        if (!claim) {
-            continue;
-        }
-        const int action_status = localmotion_action_handle(runtime, action);
-        if (action_status < 2) {
-            release_action_claim(runtime, action);
-        }
-        if (action_status != 0) {
-            changed = 1;
-        }
-        if (action_status < 0) {
-            break;
-        }
-    }
-    return changed;
-}
-
-static int handle_newly_published_submission(LocalMotionRuntime *runtime) {
-    LocalMotionTaskRecord *record = atomic_load_explicit(
-        &runtime->worker_submission, memory_order_acquire
-    );
-    if (record == NULL) {
-        return 0;
-    }
-    const uint64_t sequence = atomic_load_explicit(
-        &record->submission_sequence, memory_order_acquire
-    );
-    const uint64_t invocation = atomic_load_explicit(
-        &record->submission_invocation, memory_order_relaxed
-    );
-
-    /* Attempt only this predecoded batch before testing acknowledgement. */
-    const int changed = handle_submission_actions(
-        runtime, record, invocation
-    );
-    int fetches_published = 1;
-    for (uint32_t index = 0U; index < record->action_count; ++index) {
-        LocalMotionQueuedAction *action = &record->queued_actions[index];
-        if (action->kind != LOCALMOTION_RUNTIME_FETCH &&
-            action->collective_sequence == 0U) {
-            continue;
-        }
-        LocalMotionObject *object = action->object;
-        if (pthread_mutex_trylock(&object->lock) != 0) {
-            fetches_published = 0;
-            break;
-        }
-        const int published =
-            (action->active && action->activation_generation == invocation &&
-             action->state != LOCALMOTION_ACTION_QUEUED) ||
-            (!action->active &&
-             action->completed_generation == invocation);
-        pthread_mutex_unlock(&object->lock);
-        if (!published) {
-            fetches_published = 0;
-            break;
-        }
-    }
-    if (!fetches_published &&
-        localmotion_failure_status(runtime) == LOCALMOTION_STATUS_OK) {
-        return changed;
-    }
-
-    atomic_store_explicit(
-        &record->acknowledgement_sequence, sequence, memory_order_release
-    );
-    LocalMotionTaskRecord *expected = record;
-    (void)atomic_compare_exchange_strong_explicit(
-        &runtime->worker_submission,
-        &expected,
-        NULL,
-        memory_order_release,
-        memory_order_relaxed
-    );
-    return 1;
-}
-
 void *localmotion_worker_main(void *pointer) {
     LocalMotionRuntime *runtime = pointer;
     localmotion_profiler_name_current_thread(
@@ -156,9 +62,6 @@ void *localmotion_worker_main(void *pointer) {
     while (atomic_load_explicit(
         &runtime->worker_stop, memory_order_acquire
     ) == 0U) {
-        /* Observe one dispatcher batch and publish every fetch readiness event. */
-        const int submission_changed =
-            handle_newly_published_submission(runtime);
         uint64_t failure_object_id = LOCALMOTION_RUNTIME_NO_ID;
         uint64_t failure_allocation_id = LOCALMOTION_RUNTIME_NO_ID;
         /* Advance the FIFO completion frontier without holding pool locks. */
@@ -179,16 +82,17 @@ void *localmotion_worker_main(void *pointer) {
         const LocalMotionRetirementWork retirement_work =
             localmotion_handle_retirements(runtime);
         /* Dispatch or complete ready release, fetch, and evict actions. */
+        int actions_changed = 0;
         if (!retirement_work.pool_busy &&
             localmotion_failure_status(runtime) == LOCALMOTION_STATUS_OK) {
-            (void)handle_actions(runtime);
+            actions_changed = handle_actions(runtime);
         }
         /* Failed actions remain parked while the always-active worker polls. */
         if (localmotion_failure_status(runtime) != LOCALMOTION_STATUS_OK) {
             localmotion_cpu_relax();
             continue;
         }
-        if (!submission_changed && completion_status == 0 &&
+        if (!actions_changed && completion_status == 0 &&
             !retirement_work.pool_busy) {
             localmotion_cpu_relax();
         }

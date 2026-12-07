@@ -119,8 +119,7 @@ static void describe_runtime(
     atomic_init(&runtime->bytes_evicted, 0U);
     atomic_init(&runtime->wait_events_inserted, 0U);
     atomic_init(&runtime->actions.count, 0U);
-    atomic_init(&runtime->worker_submission, NULL);
-    atomic_init(&runtime->next_worker_submission_sequence, 0U);
+    atomic_init(&runtime->submitted_collective_sequence, 0U);
     atomic_init(&runtime->allocation_event_count, 0U);
     atomic_init(&runtime->next_allocation_event_sequence, 0U);
     atomic_init(&runtime->allocation_telemetry_active, 0U);

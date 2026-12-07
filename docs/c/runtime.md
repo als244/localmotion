@@ -281,9 +281,11 @@ runtime's pool, route, event, and object owners:
   view names the replacement publication's exact retired lease while its
   successor names the current lease.
 - `localmotion_before_task_handle()` and `localmotion_after_task_handle()` are
-  the sole production execution boundary. For an action-bearing task, the
-  after boundary publishes its preallocated batch and actively waits only for
-  worker submission acknowledgement, never for route completion.
+  the production task boundaries. The closing call reserves destinations and
+  queues ordinary copies. Collective transfers must be submitted before it
+  returns so subsequent task collectives launch in order. The opening call
+  waits for any queued fetch of its own inputs to publish a binding, then
+  inserts a stream wait for the in-flight copy.
 - `localmotion_wait_task_allocations_handle()` resolves, at the boundary, the
   range-reuse dependency of every allocation the plan pinned to this task. The
   allocator resolves the same dependency where the allocation happens, which
@@ -493,7 +495,7 @@ meaning to. Kinds below are named without their `LOCALMOTION_TRACE_` prefix.
 | `SESSION_BEGIN`, `SESSION_END` | zero | zero |
 | `BEFORE_TASK` | the task's declared input count | actions queued runtime-wide at that moment |
 | `AFTER_TASK` | the `LocalMotionStatus` the boundary is returning | the task's admitted action count |
-| `READINESS_WAIT` | 1 when a wait was inserted on the consumer stream; 0 on the refusal, where the object still had an unpublished fetch and there was no readiness event to wait on | wait events inserted so far, or, on the refusal, the queued action count |
+| `READINESS_WAIT` | 0 when the host needs a binding from a queued fetch, 1 when the consumer inserts a stream wait | Queued action count for a host wait, cumulative stream wait count for a device wait |
 | `ACTION_QUEUED` | the `LocalMotionRuntimeActionKind` queued | actions this boundary published |
 | `DESTINATION_RESERVED` | the `LocalMotionRuntimeActionKind` the destination is for | the reserved lease's slab offset |
 | `TRANSFER_DISPATCHED`, `TRANSFER_COMPLETED` | the `LocalMotionTransferDirection`; a write-back reports evict, since it shares that lane | actions queued runtime-wide at that moment |
