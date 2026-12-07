@@ -73,6 +73,11 @@ def test_plans_and_reports_wait_for_cleanup_without_training_state(
             address(server), token=TOKEN, session_id=future.session_id
         ) as rejoined:
             plans = rejoined.get_planning(future.run_id).result(5)
+            if not disconnect:
+                assert future.result(5).reference == plans.reference
+            # The pollers can receive their replies before the HTTP handlers
+            # release the fixture's two request slots.
+            until(lambda: ctx.http_memory.used == (0, 0))
             report = plans.report(max_bytes=4 << 20).result(5)
             path = report.download(tmp_path / "plan.html").result(5)
             assert data(path)["views"]
@@ -83,8 +88,6 @@ def test_plans_and_reports_wait_for_cleanup_without_training_state(
                 .reference
                 == plans.reference
             )
-            if not disconnect:
-                assert future.result(5).reference == plans.reference
             with pytest.raises(ValueError, match="no training client"):
                 rejoined.get_training_client(future.run_id).result(5)
             with pytest.raises(ValueError, match="not a preparation job"):
