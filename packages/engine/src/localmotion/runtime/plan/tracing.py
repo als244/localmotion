@@ -58,10 +58,10 @@ def trace_capacities(
     entered and left, each action is queued, and each copy reserves its
     destination, is dispatched and completes, and may be recorded once more
     for itself when its transfer does more than copy. The rest is bounded from the
-    plan: a task waits at most once for each distinct object it reads or
-    updates; each allocation in its measured contract may wait for a range,
-    which is two records, and retires once; a release or an eviction retires
-    the lease it frees. In the allocator's ledger a lease changes state at
+    plan: each distinct input or mutation can record a host wait for the
+    fetch submission and a device wait for its completion. Each allocation in the
+    measured contract may wait for a range (two records) and retires once. A
+    release or an eviction retires its lease. In the allocator's ledger a lease changes state at
     most four times. A trace that fills anyway says so, in its overflow flags,
     rather than failing the step. Neither capacity falls below `floor`.
     """
@@ -80,7 +80,7 @@ def trace_capacities(
             )
         )
         objects = set(task.inputs) | {item.object_id for item in task.mutations}
-        events += 2 + len(objects) + 3 * allocations
+        events += 2 + 2 * len(objects) + 3 * allocations
         leases += allocations
     for action in actions:
         events += 1

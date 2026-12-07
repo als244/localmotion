@@ -67,7 +67,7 @@ def test_each_kind_of_record_is_counted_where_it_can_occur() -> None:
     )
 
     session = 3
-    tasks = 2 + (2 + 3 + 3 * 2)  # entered and left; three objects; two allocations
+    tasks = 2 + (2 + 2 * 3 + 3 * 2)  # entered and left; three objects; two allocations
     # Fetch, evict, write-back: queued, reserved, dispatched and completed,
     # and once more for the copy inside a transfer that does more than copy.
     copies = 3 * (1 + 4)

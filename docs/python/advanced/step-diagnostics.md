@@ -231,11 +231,10 @@ host:     before_task entered ---- lookup / rebind / acquire / allocation reuse 
                                    after_task entered ---- outputs ---- exited
 ```
 
-The host's wait on range reuse and `allocation_reuse_wait_seconds` are the
-same dependency on two clocks and are usually very different sizes. The host
-spins until the worker has *published* each event; the stream then waits for
-the copy itself. A long opening boundary with a small stream wait can mean the
-frontend absorbed the wait and could not run ahead. See
+For both fetched inputs and reused ranges, the host can wait for the worker to
+publish the event. The compute stream then waits for the transfer to finish.
+A long opening boundary with a short stream wait can indicate that the host
+absorbed most of the delay before it could submit the task. See
 [task boundaries](../../architecture/task-boundaries.md).
 
 Interpret the deltas together:
