@@ -1,7 +1,8 @@
-"""LoRA targeting for supplied examples: a selected module that declares
-routed experts carries their factors itself
-(``localmotion_workloads.lora.routed``); every other selected module is
-replaced by the generic conversion in MLOps."""
+"""Select routed expert banks and linear projections for LoRA.
+
+Routed modules register factors alongside their expert weights. MLOps converts
+selected linear projections into LoRA layers.
+"""
 
 from fnmatch import fnmatchcase
 
@@ -36,8 +37,8 @@ def configure_lora(
     False`` nothing is selected. Embeddings, norms and the head remain frozen
     unless explicitly selected. head is frozen, lora or full; trainable_base
     contains parameter globs. Explicit targets, module globs, replace the
-    default module selection; a selected module that declares routed experts
-    gains their factors in place.
+    default module selection; selecting a routed module
+    adds factors alongside its expert weights.
     """
     from mlops.lora import LoRAConfig, apply_lora
 

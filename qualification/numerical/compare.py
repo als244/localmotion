@@ -18,7 +18,7 @@ from tools.planning.cases.full_model import LEARNING_RATE
 
 from .execution import PlannedRun
 from .metrics import compare_states
-from .references import REFERENCE_SCHEMA
+from .references import REFERENCE_SCHEMA, reference_model_state
 from .request import REFERENCE_EXECUTION, PlannedRequest
 from .tolerances import (
     LOSS_ABSOLUTE_TOLERANCE,
@@ -74,6 +74,7 @@ def compare_planned_run(request: PlannedRequest, run: PlannedRun) -> Comparison:
             "compiled reference identity differs from requested qualification; "
             "replace it with --regenerate-reference"
         )
+    reference["model"] = reference_model_state(request.case, reference["model"])
     stage_started = time.perf_counter()
     print(
         f"localmotion {case_name} comparing model and "

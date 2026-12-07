@@ -1,16 +1,10 @@
-"""Routed-expert LoRA: one path for every MoE module that declares its
-experts.
+"""LoRA factors for routed expert projections and their PyTorch reference.
 
-A module declares its routed experts by ``expert_shapes``: the gate/up and
-down banks' shapes, ``[E, out, in]`` in ``nn.Linear`` orientation, from its
-configuration. ``add_factors`` gives it an independent factor pair per expert
-and projection, ``A [E, rank, in]`` and ``B [E, out, rank]``, sized from that
-declaration rather than from the weights, which a caller that partitions
-parameters as their modules are constructed may already have emptied, and
-stores ``lora_config`` alongside the factors; the module's forward then runs its experts
-with the factors. ``expert_lora`` is the same computation in ordinary
-PyTorch, the reference the pytorch implementations run and the tests hold
-the operation library to; this module imports no operation library.
+Each module's ``expert_shapes`` declaration supplies the gate/up and down bank
+shapes as ``[experts, out, in]``, including during sharded construction.
+Each projection gets factors of shapes ``[experts, rank, in]`` and
+``[experts, out, rank]``. The bank stores its factors and ``lora_config``
+together for the forward pass.
 """
 
 import torch
@@ -24,8 +18,7 @@ FACTORS = ("lora_gate_up_a", "lora_gate_up_b", "lora_down_a", "lora_down_b")
 
 
 def add_factors(module: nn.Module, config) -> None:
-    """Register the routed experts' LoRA factors on ``module``, initialized,
-    beside its base weights, and set its ``lora_config``."""
+    """Register and initialize LoRA factors alongside the expert weights."""
 
     (experts, gate_up_out, gate_up_in), (_, down_out, down_in) = module.expert_shapes
     options = {"device": next(module.parameters()).device, "dtype": config.factor_dtype}

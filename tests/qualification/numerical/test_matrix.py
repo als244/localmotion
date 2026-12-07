@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import torch
 
 from qualification.numerical.cases import DEFAULT_DEVICE_BUDGETS
 from qualification.numerical.kernel_selection import selection_path
@@ -20,6 +21,7 @@ from qualification.numerical.references import (
     canonical_reference_path,
     reference_artifact_exists,
     reference_inputs_path,
+    reference_model_state,
 )
 from qualification.numerical.request import CaseRequest
 
@@ -98,6 +100,30 @@ def test_canonical_reference_path_is_grouped_by_model_and_provider(
         )
         == tmp_path / "qwen35" / "mlops" / "reference.pt"
     )
+
+
+def test_archived_expert_reference_keeps_its_tensors_and_rejects_ambiguous_names():
+    case = CaseRequest(
+        family="olmoe",
+        model_implementation="mlops",
+        seed=7,
+        model_config={},
+        data_geometry=None,
+        case_factory=None,
+        case_options={},
+    )
+    old = "blocks.0.moe.w13_experts"
+    new = "blocks.0.moe.experts.gate_up_weight"
+    router = "blocks.0.moe.router.weight"
+    saved = {old: torch.ones(1), router: torch.zeros(1)}
+    current = reference_model_state(case, saved)
+    assert set(current) == {new, router}
+    assert current[new] is saved[old] and current[router] is saved[router]
+    assert (
+        reference_model_state(replace(case, case_factory="custom.make"), saved) is saved
+    )
+    with pytest.raises(ValueError, match="two entries"):
+        reference_model_state(case, {**saved, new: saved[old]})
 
 
 def test_reference_artifact_requires_state_and_exact_inputs(tmp_path: Path) -> None:

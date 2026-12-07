@@ -96,6 +96,8 @@ from before this selection contract require regeneration. Use
 `--regenerate-reference` only for an intentional baseline replacement, then remove
 that option from subsequent runs. A new reference checks planned/reference
 agreement but cannot establish agreement with the previous baseline.
+The reader recognizes historical expert-bank names when comparing archived
+references with the current model.
 
 For a comparison across the trainer refactor, point `--reference-dir` at the
 retained pre-refactor reference set, verify all three files exist for every
