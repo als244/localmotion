@@ -2,7 +2,7 @@
 
 GQA attention and a dense SwiGLU MLP in every decoder block, with RMSNorm and
 RoPE. Embedding and output-head weights are separate unless `tied_embeddings`
-shares them, as Llama-3.2-1B does.
+shares them, as the Llama 3.2 presets do.
 
 ## Shapes
 
@@ -16,13 +16,15 @@ their widths and parameter counts.
 | `llama3-numerical` | the exact-scale shape the numerical gate runs |
 | `llama3-tiny` | a two-layer smoke-test shape |
 | `llama3-1b` | Llama-3.2-1B's decoder, with tied embeddings |
+| `llama3-3b` | Llama-3.2-3B's decoder, with tied embeddings |
 | `llama3-8b` | Llama-3.1-8B's decoder |
+| `llama3-70b` | Llama-3.1-70B's decoder |
+| `llama3-405b` | Llama-3.1-405B's decoder |
 
-`llama3-1b` and `llama3-8b` scale their rotary frequencies as Llama 3.2 and
-Llama 3.1 do past the 8,192-token context their base models were trained at
-(`rope_scaling`): a wavelength beyond that context divided by
-`low_freq_factor` is slowed by `factor`, one within the context divided by
-`high_freq_factor` is kept, and the band between is blended.
+The published presets use Llama 3 rotary scaling with an original context of
+8,192 tokens. The 3.1 presets scale long wavelengths by a factor of 8 and
+the 3.2 presets by 32. Short wavelengths keep their original frequencies.
+Intermediate wavelengths blend the two frequencies.
 `llama3-numerical` and `llama3-tiny` apply no scaling.
 
 ## Configuration

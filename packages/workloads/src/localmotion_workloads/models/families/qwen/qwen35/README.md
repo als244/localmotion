@@ -21,7 +21,9 @@ outside this model.
 |---|---|
 | `qwen35-numerical` | the exact-scale shape the numerical gate runs |
 | `qwen35-tiny` | a two-layer smoke-test shape, one DeltaNet block then one full-attention block |
+| `qwen35-0.8b` | Qwen3.5-0.8B's text decoder, with tied embeddings |
 | `qwen35-2b` | Qwen3.5-2B's text decoder, with tied embeddings and 262,144 positions |
+| `qwen35-4b` | Qwen3.5-4B's text decoder, with tied embeddings |
 | `qwen35-9b` | Qwen3.5-9B's text decoder |
 | `qwen35-27b` | Qwen3.5-27B's text decoder, 262,144 positions |
 
@@ -37,10 +39,10 @@ outside this model.
 | `lin_k_head_dim`, `lin_v_head_dim` | DeltaNet key/value head widths |
 | `lin_conv_kernel` | Depthwise causal-convolution width |
 | `rope_base` | 10,000,000 |
-| `tied_embeddings` | Share embedding and output-head weights; false |
-| `max_seq_len` | Maximum sequence length; 131,072, or 262,144 in the `2b` and `27b` presets |
-| `norm_epsilon` | Stabilizer of every RMSNorm; 1e-5, or 1e-6 in the `2b`, `9b` and `27b` presets |
-| `zero_centered_norm` | Keep every RMSNorm weight but the DeltaNet output norm's as an offset from one; false, or true in the `2b`, `9b` and `27b` presets |
+| `tied_embeddings` | Share embedding and output-head weights. Enabled for `0.8b`, `2b` and `4b`. |
+| `max_seq_len` | Rotary-table capacity. Published presets use 262,144 positions except `9b`, which uses 131,072. |
+| `norm_epsilon` | RMSNorm epsilon. Published presets use 1e-6. |
+| `zero_centered_norm` | Published presets store RMSNorm gains as offsets from one, except for the DeltaNet output norm. |
 | `initializer_range` | Standard deviation the catalog initializer draws embeddings and projections from, as Hugging Face does; 0.02 |
 
 Full-attention projection width is `n_heads * head_dim` and may differ from

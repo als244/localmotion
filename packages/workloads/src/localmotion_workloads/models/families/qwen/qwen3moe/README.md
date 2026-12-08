@@ -15,6 +15,7 @@ their widths and parameter counts.
 |---|---|
 | `qwen3moe-tiny` | a two-layer smoke-test shape with eight experts |
 | `qwen3moe-30b-a3b` | Qwen3-30B-A3B |
+| `qwen3moe-235b-a22b` | Qwen3-235B-A22B |
 
 ## Configuration
 

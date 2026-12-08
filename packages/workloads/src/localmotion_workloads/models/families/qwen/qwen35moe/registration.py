@@ -23,6 +23,8 @@ FAMILY = Family(
     presets=(
         ("tiny", "a smoke-test shape"),
         ("35b-a3b", "Qwen3.5-35B-A3B's text decoder"),
+        ("122b-a10b", "Qwen3.5-122B-A10B's text decoder"),
+        ("397b-a17b", "Qwen3.5-397B-A17B's text decoder"),
     ),
     implementations=("mlops",),
     mixture=True,

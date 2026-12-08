@@ -31,6 +31,29 @@ def test_every_entry_resolves_to_its_preset_and_implementations(item) -> None:
             item.model_class(implementation)
 
 
+@pytest.mark.parametrize(
+    ("name", "count"),
+    [
+        ("llama3-3b", 3_212_749_824),
+        ("llama3-70b", 70_553_706_496),
+        ("llama3-405b", 405_853_388_800),
+        ("qwen3-0.6b", 596_049_920),
+        ("qwen3-4b", 4_022_468_096),
+        ("qwen3-14b", 14_768_307_200),
+        ("qwen3moe-235b-a22b", 235_093_634_560),
+        ("qwen35-0.8b", 752_393_024),
+        ("qwen35-4b", 4_205_751_296),
+        ("qwen35moe-122b-a10b", 122_111_526_912),
+        ("qwen35moe-397b-a17b", 396_346_350_336),
+    ],
+)
+def test_published_text_decoder_parameter_counts(name, count) -> None:
+    """Counts from the reference text decoders with tied parameters counted once."""
+    model = catalog.build_on_meta(name, dtype="bfloat16")
+    assert all(parameter.is_meta for parameter in model.parameters())
+    assert sum(parameter.numel() for parameter in model.parameters()) == count
+
+
 def test_the_gate_cells_keep_their_families_and_identities() -> None:
     for family in ("llama3", "qwen35", "olmoe"):
         assert f"{family}-numerical" in catalog.names()

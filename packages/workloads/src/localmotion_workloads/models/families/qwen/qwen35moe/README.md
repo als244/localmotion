@@ -22,6 +22,8 @@ their widths and parameter counts.
 |---|---|
 | `qwen35moe-tiny` | a two-layer smoke-test shape, one DeltaNet block then one full-attention block, eight routed experts and a shared one |
 | `qwen35moe-35b-a3b` | Qwen3.5-35B-A3B's text decoder |
+| `qwen35moe-122b-a10b` | Qwen3.5-122B-A10B, with 8 of 256 routed experts active per token |
+| `qwen35moe-397b-a17b` | Qwen3.5-397B-A17B, with 10 of 512 routed experts active per token |
 
 ## Configuration
 

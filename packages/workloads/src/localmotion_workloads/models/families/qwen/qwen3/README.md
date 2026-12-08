@@ -18,8 +18,11 @@ their widths and parameter counts.
 | Catalog name | Shape |
 |---|---|
 | `qwen3-tiny` | a two-layer smoke-test shape whose attention is twice its model width |
+| `qwen3-0.6b` | Qwen3-0.6B, with tied embeddings |
 | `qwen3-1.7b` | Qwen3-1.7B, with tied embeddings |
+| `qwen3-4b` | Qwen3-4B, with tied embeddings |
 | `qwen3-8b` | Qwen3-8B |
+| `qwen3-14b` | Qwen3-14B |
 | `qwen3-32b` | Qwen3-32B, whose attention (8,192) is wider than its model (5,120) |
 
 ## Configuration

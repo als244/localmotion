@@ -59,6 +59,24 @@ PRESETS: Mapping[str, Config] = {
         lin_v_head_dim=32,
     ),
     "35b-a3b": Config(),
+    "122b-a10b": Config(
+        n_layers=48,
+        d_model=3_072,
+        n_heads=32,
+        lin_v_heads=64,
+        d_ff_expert=1_024,
+        d_ff_shared=1_024,
+    ),
+    "397b-a17b": Config(
+        n_layers=60,
+        d_model=4_096,
+        n_heads=32,
+        lin_v_heads=64,
+        d_ff_expert=1_024,
+        d_ff_shared=1_024,
+        n_experts=512,
+        top_k=10,
+    ),
 }
 
 

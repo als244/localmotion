@@ -44,14 +44,22 @@ They are **total parameters**, not the subset used by one routed token.
 | `llama3-numerical` | 12 | 2,048 | 16 / 4 | 128 | 7,168 | — | 128,256 | 1,179,699,200 |
 | `llama3-tiny` | 2 | 128 | 4 / 2 | 32 | 256 | — | 512 | 426,624 |
 | `llama3-1b` | 16 | 2,048 | 32 / 8 | 64 | 8,192 | — | 128,256 | 1,235,814,400 |
+| `llama3-3b` | 28 | 3,072 | 24 / 8 | 128 | 8,192 | — | 128,256 | 3,212,749,824 |
 | `llama3-8b` | 32 | 4,096 | 32 / 8 | 128 | 14,336 | — | 128,256 | 8,030,261,248 |
+| `llama3-70b` | 80 | 8,192 | 64 / 8 | 128 | 28,672 | — | 128,256 | 70,553,706,496 |
+| `llama3-405b` | 126 | 16,384 | 128 / 8 | 128 | 53,248 | — | 128,256 | 405,853,388,800 |
 | `qwen3-tiny` | 2 | 128 | 4 / 2 | 64 | 256 | — | 512 | 525,184 |
+| `qwen3-0.6b` | 28 | 1,024 | 16 / 8 | 128 | 3,072 | — | 151,936 | 596,049,920 |
 | `qwen3-1.7b` | 28 | 2,048 | 16 / 8 | 128 | 6,144 | — | 151,936 | 1,720,574,976 |
+| `qwen3-4b` | 36 | 2,560 | 32 / 8 | 128 | 9,728 | — | 151,936 | 4,022,468,096 |
 | `qwen3-8b` | 36 | 4,096 | 32 / 8 | 128 | 12,288 | — | 151,936 | 8,190,735,360 |
+| `qwen3-14b` | 40 | 5,120 | 40 / 8 | 128 | 17,408 | — | 151,936 | 14,768,307,200 |
 | `qwen3-32b` | 64 | 5,120 | 64 / 8 | 128 | 25,600 | — | 151,936 | 32,762,123,264 |
 | `qwen35-numerical` | 8 | 1,536 | 12 / 4 | 128 | 4,608 | — | 248,320 | 1,006,955,408 |
 | `qwen35-tiny` | 2 | 128 | 4 / 2 | 32 | 256 | — | 512 | 461,544 |
+| `qwen35-0.8b` | 24 | 1,024 | 8 / 2 | 256 | 3,584 | — | 248,320 | 752,393,024 |
 | `qwen35-2b` | 24 | 2,048 | 8 / 2 | 256 | 6,144 | — | 248,320 | 1,881,825,088 |
+| `qwen35-4b` | 32 | 2,560 | 16 / 4 | 256 | 9,216 | — | 248,320 | 4,205,751,296 |
 | `qwen35-9b` | 32 | 4,096 | 16 / 4 | 256 | 12,288 | — | 248,320 | 8,953,803,264 |
 | `qwen35-27b` | 64 | 5,120 | 24 / 4 | 256 | 17,408 | — | 248,320 | 26,895,998,464 |
 | `olmoe-numerical` | 16 | 1,024 | 8 / 8 | 128 | 1,024 | 16 / 4 | 50,304 | 975,766,528 |
@@ -59,8 +67,11 @@ They are **total parameters**, not the subset used by one routed token.
 | `olmoe-7b-a1b` | 16 | 2,048 | 16 / 16 | 128 | 1,024 | 64 / 8 | 50,304 | 6,919,161,856 |
 | `qwen3moe-tiny` | 2 | 128 | 4 / 2 | 32 | 128 | 8 / 2 | 1,024 | 1,149,696 |
 | `qwen3moe-30b-a3b` | 48 | 2,048 | 32 / 4 | 128 | 768 | 128 / 8 | 151,936 | 30,532,122,624 |
+| `qwen3moe-235b-a22b` | 94 | 4,096 | 64 / 4 | 128 | 1,536 | 128 / 8 | 151,936 | 235,093,634,560 |
 | `qwen35moe-tiny` | 2 | 128 | 4 / 2 | 32 | 128 routed + 128 shared | 8 / 2 | 1,024 | 1,283,048 |
 | `qwen35moe-35b-a3b` | 40 | 2,048 | 16 / 2 | 256 | 512 routed + 512 shared | 256 / 8 | 248,320 | 34,660,610,688 |
+| `qwen35moe-122b-a10b` | 48 | 3,072 | 32 / 2 | 256 | 1,024 routed + 1,024 shared | 256 / 8 | 248,320 | 122,111,526,912 |
+| `qwen35moe-397b-a17b` | 60 | 4,096 | 32 / 2 | 256 | 1,024 routed + 1,024 shared | 512 / 10 | 248,320 | 396,346,350,336 |
 | `inkling2-mini-tiny` | 4 | 32 | 4 / 2 | 8 | 32 | 4 / 2 | 89 | 86,016 |
 | `inkling2-mini` | 24 | 2,304 | 24 / 8 | 128 | 1,152 | 128 / 8 | 200,058 | 26,068,159,488 |
 
@@ -69,14 +80,13 @@ The Inkling rows count physical layers. Three passes over the middle core give
 in the table count output classes. Their input embeddings have 96 and 201,024
 rows respectively.
 
-Dense Qwen 3 has full attention in every block; in `qwen3-tiny` and
-`qwen3-32b` its query heads together are wider than the model. The dense
-Qwen 3.5 shapes use a full-attention block every fourth layer (every second
-in `qwen35-tiny`). Their DeltaNet key/value head counts are 6/12
-(`qwen35-numerical`), 2/4 (`qwen35-tiny`), 16/16 (`qwen35-2b`), 16/32
-(`qwen35-9b`) and 16/48 (`qwen35-27b`), with 128-wide heads (32 in `tiny`)
-and a width-4 convolution. `qwen35moe-35b-a3b` uses 16/32 DeltaNet heads of
-width 128 and the same convolution width; `qwen35moe-tiny` 2/4 of width 32.
+Dense Qwen 3 uses full attention in every block. Query projection width is
+the number of query heads times head width and can exceed model width.
+Published Qwen 3.5 decoders use full attention every fourth layer and
+DeltaNet in the other three. Their DeltaNet keys and values have width 128.
+The dense 0.8B and 2B models use 16 key / 16 value heads, the dense 4B, 9B
+and MoE 35B use 16 / 32, the dense 27B uses 16 / 48 and the MoE 122B and
+397B use 16 / 64.
 
 Parameter counts are independent of dtype. Physical storage also depends on
 dtype, tensor representations, sharding, and runtime resources.

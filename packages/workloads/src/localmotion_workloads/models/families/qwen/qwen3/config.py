@@ -117,7 +117,10 @@ def to_huggingface(config: Config) -> dict[str, Any]:
 #: is wider than its model, as Qwen3-32B's is (8,192 against 5,120).
 PRESETS: Mapping[str, Config] = {
     "tiny": Config(2, 128, 4, 2, 64, 256, 512, max_seq_len=4_096),
+    "0.6b": Config(28, 1_024, 16, 8, 128, 3_072, 151_936, tied_embeddings=True),
     "1.7b": Config(28, 2_048, 16, 8, 128, 6_144, 151_936, tied_embeddings=True),
+    "4b": Config(36, 2_560, 32, 8, 128, 9_728, 151_936, tied_embeddings=True),
     "8b": Config(36, 4_096, 32, 8, 128, 12_288, 151_936),
+    "14b": Config(40, 5_120, 40, 8, 128, 17_408, 151_936),
     "32b": Config(64, 5_120, 64, 8, 128, 25_600, 151_936),
 }

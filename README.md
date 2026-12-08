@@ -28,12 +28,9 @@ LocalMotion supports full-parameter, partial-parameter, and LoRA training. The m
 | --- | --- |
 | Inkling | [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) |
 | GLM | [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3)<br>[GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) |
-| Qwen3.8 | [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) |
-| Qwen3.6 | [Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B)<br>[Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) (MoE) |
-| Qwen3.5 | [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B)<br>[Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)<br>[Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B)<br>[Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) (MoE) |
-| Qwen3 | [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B)<br>[Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B)<br>[Qwen3-32B](https://huggingface.co/Qwen/Qwen3-32B)<br>[Qwen3-30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B) (MoE) |
+| Qwen | **Qwen3.8** [27B](https://huggingface.co/Qwen/Qwen3.8-27B)<br>**Qwen3.6** [27B](https://huggingface.co/Qwen/Qwen3.6-27B) · [35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B)<br>**Qwen3.5** [0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) · [2B](https://huggingface.co/Qwen/Qwen3.5-2B) · [4B](https://huggingface.co/Qwen/Qwen3.5-4B) · [9B](https://huggingface.co/Qwen/Qwen3.5-9B) · [27B](https://huggingface.co/Qwen/Qwen3.5-27B)<br>**Qwen3.5 MoE** [35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) · [122B-A10B](https://huggingface.co/Qwen/Qwen3.5-122B-A10B) · [397B-A17B](https://huggingface.co/Qwen/Qwen3.5-397B-A17B)<br>**Qwen3** [0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) · [1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) · [4B](https://huggingface.co/Qwen/Qwen3-4B) · [8B](https://huggingface.co/Qwen/Qwen3-8B) · [14B](https://huggingface.co/Qwen/Qwen3-14B) · [32B](https://huggingface.co/Qwen/Qwen3-32B)<br>**Qwen3 MoE** [30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B) · [235B-A22B](https://huggingface.co/Qwen/Qwen3-235B-A22B) |
 | OLMoE | [OLMoE-1B-7B-0125](https://huggingface.co/allenai/OLMoE-1B-7B-0125) |
-| Llama 3 | [Llama-3.2-1B](https://huggingface.co/meta-llama/Llama-3.2-1B)<br>[Llama-3.1-8B](https://huggingface.co/meta-llama/Llama-3.1-8B) |
+| Llama 3 | **Llama 3.2** [1B](https://huggingface.co/meta-llama/Llama-3.2-1B) · [3B](https://huggingface.co/meta-llama/Llama-3.2-3B)<br>**Llama 3.1** [8B](https://huggingface.co/meta-llama/Llama-3.1-8B) · [70B](https://huggingface.co/meta-llama/Llama-3.1-70B) · [405B](https://huggingface.co/meta-llama/Llama-3.1-405B) |
 
 ## Benchmarked workloads
 

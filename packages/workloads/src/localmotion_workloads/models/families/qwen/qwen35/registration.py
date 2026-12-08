@@ -22,7 +22,9 @@ FAMILY = Family(
     presets=(
         ("numerical", "the exact-scale shape the numerical gate runs"),
         ("tiny", "a smoke-test shape"),
+        ("0.8b", "Qwen3.5-0.8B's text decoder, with tied embeddings"),
         ("2b", "Qwen3.5-2B's text decoder, with tied embeddings"),
+        ("4b", "Qwen3.5-4B's text decoder, with tied embeddings"),
         ("9b", "Qwen3.5-9B's text decoder"),
         (
             "27b",

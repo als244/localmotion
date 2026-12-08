@@ -146,7 +146,23 @@ PRESETS: Mapping[str, Config] = {
         tied_embeddings=True,
         rope_scaling=LLAMA_3_2_ROPE_SCALING,
     ),
+    "3b": Config(
+        28,
+        3_072,
+        24,
+        8,
+        8_192,
+        128_256,
+        tied_embeddings=True,
+        rope_scaling=LLAMA_3_2_ROPE_SCALING,
+    ),
     "8b": Config(
         32, 4_096, 32, 8, 14_336, 128_256, rope_scaling=LLAMA_3_1_ROPE_SCALING
+    ),
+    "70b": Config(
+        80, 8_192, 64, 8, 28_672, 128_256, rope_scaling=LLAMA_3_1_ROPE_SCALING
+    ),
+    "405b": Config(
+        126, 16_384, 128, 8, 53_248, 128_256, rope_scaling=LLAMA_3_1_ROPE_SCALING
     ),
 }

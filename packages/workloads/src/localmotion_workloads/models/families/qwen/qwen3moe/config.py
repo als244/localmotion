@@ -50,6 +50,12 @@ PRESETS: Mapping[str, Config] = {
         max_seq_len=4_096,
     ),
     "30b-a3b": Config(),
+    "235b-a22b": Config(
+        n_layers=94,
+        d_model=4_096,
+        n_heads=64,
+        d_ff_expert=1_536,
+    ),
 }
 
 

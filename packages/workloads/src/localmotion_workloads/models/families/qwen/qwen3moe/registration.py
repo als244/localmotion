@@ -18,7 +18,11 @@ FAMILY = Family(
     implementation_paths={
         "mlops": "localmotion_workloads.models.families.qwen.moe.model:Qwen3MoE"
     },
-    presets=(("tiny", "a smoke-test shape"), ("30b-a3b", "Qwen3-30B-A3B")),
+    presets=(
+        ("tiny", "a smoke-test shape"),
+        ("30b-a3b", "Qwen3-30B-A3B"),
+        ("235b-a22b", "Qwen3-235B-A22B"),
+    ),
     implementations=("mlops",),
     mixture=True,
     expert_parallel=True,
