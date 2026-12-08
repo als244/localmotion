@@ -48,6 +48,10 @@ values whatever its parallelism, its number of workers or which worker owns
 which parameters. Configuration, precision and initialization details are in the
 [component reference](advanced/components.md#supplied-components).
 
+Local checkpoint loads check file metadata and tensor headers. To pin and verify
+the contents of every weight shard, pass `verify_checksums=True` to
+`Model.from_pretrained`. [Checkpoint verification](advanced/components.md#pretrained-model-resolution)
+
 ## Optimizers
 
 | Name | Update rule | Per-update controls |

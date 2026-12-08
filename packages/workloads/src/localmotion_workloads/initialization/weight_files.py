@@ -48,10 +48,9 @@ def shard_name(value):
 
 
 @dataclass(frozen=True)
-class WeightFile:
+class FileEntry:
     name: str
     size: int
-    checksum: str
 
     def __post_init__(self):
         if self.name not in ("config.json", QUANT_CONFIG, INDEX) and not shard_name(
@@ -67,6 +66,14 @@ class WeightFile:
         }.get(self.name)
         if limit is not None and self.size > limit:
             raise ValueError("pretrained JSON exceeds its metadata byte limit")
+
+
+@dataclass(frozen=True)
+class WeightFile(FileEntry):
+    checksum: str
+
+    def __post_init__(self):
+        super().__post_init__()
         if (
             not isinstance(self.checksum, str)
             or re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", self.checksum) is None
@@ -74,10 +81,30 @@ class WeightFile:
             raise ValueError("pretrained file requires a Hub content checksum")
 
 
-def files(values):
+@dataclass(frozen=True)
+class LocalShard(FileEntry):
+    mtime_ns: int
+    header_sha256: str
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not shard_name(self.name) or type(self.mtime_ns) is not int:
+            raise ValueError("invalid local shard metadata")
+        if not isinstance(self.header_sha256, str) or not re.fullmatch(
+            r"[0-9a-f]{64}", self.header_sha256
+        ):
+            raise ValueError("invalid local shard header checksum")
+
+
+def files(values, *, local=False):
     if not isinstance(values, (list, tuple)) or not 2 <= len(values) <= MAX_SHARDS + 3:
         raise ValueError("pretrained initialization requires a bounded file manifest")
-    result = tuple(WeightFile(**value) for value in values)
+    result = tuple(
+        LocalShard(**value)
+        if local and "header_sha256" in value
+        else WeightFile(**value)
+        for value in values
+    )
     names = {file.name for file in result}
     if len(names) != len(result) or "config.json" not in names:
         raise ValueError("pretrained files require unique names and config.json")

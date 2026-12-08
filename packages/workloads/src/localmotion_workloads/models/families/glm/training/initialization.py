@@ -56,8 +56,8 @@ def describe(config, context):
         raise ValueError(
             "GLM initialization requires random or pinned pretrained weights"
         )
-    manifest = weight_files.files(weights.metadata["files"])
     local = local_files.accepts(weights.reference)
+    manifest = weight_files.files(weights.metadata["files"], local=local)
     if local and local_files.revision(manifest) != weights.revision:
         raise ValueError("local GLM checkpoint differs from its pinned manifest")
 

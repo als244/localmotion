@@ -52,9 +52,14 @@ def validator(prepared, change=lambda row: row, *, run_config=None):
 
 
 @pytest.mark.parametrize("changed_seed", [False, True])
-def test_saved_validation_metadata_allows_only_capture_to_differ(changed_seed):
+def test_saved_validation_metadata_accepts_run_options_but_checks_seed(changed_seed):
     prepared = family()
-    config = prepared.inventory.layouts.setup.config.with_profiler({"steps": 2})
+    saved = prepared.inventory.layouts.setup.config
+    config = saved.with_run_options(
+        replace(
+            saved.execution, profiler={"num_steps": 2}, verify_restore_model_code=True
+        )
+    )
     if changed_seed:
         config = replace(
             config, execution=replace(config.execution, seed=config.execution.seed + 1)

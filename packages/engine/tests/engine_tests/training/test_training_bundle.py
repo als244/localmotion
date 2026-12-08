@@ -295,14 +295,16 @@ def test_saved_plan_replays_across_compatible_source_revisions(
     from localmotion.training.worker.frozen import validate_base
     from localmotion_client.protocol.checkpoints import FrozenBase
 
-    validate_base(
-        FrozenBase(live.config.model, model_source), live.initialization_config
+    live_config = live.initialization_config
+    saved_base = FrozenBase(live.config.model, bundle.config.component_sources["model"])
+    strict_config = replace(
+        live_config,
+        execution=replace(live_config.execution, verify_restore_model_code=True),
     )
-    with pytest.raises(ValueError, match="frozen base"):
-        validate_base(
-            FrozenBase(live.config.model, bundle.config.component_sources["model"]),
-            live.initialization_config,
-        )
+    validate_base(saved_base, live_config)
+    validate_base(FrozenBase(live.config.model, model_source), strict_config)
+    with pytest.raises(ValueError, match="model code differs"):
+        validate_base(saved_base, strict_config)
     with pytest.raises(ValueError, match="source identity changed"):
         setup.resolve_training(registry, config=restored.config)
     monkeypatch.setattr(
@@ -314,22 +316,23 @@ def test_saved_plan_replays_across_compatible_source_revisions(
         setup.resolve_training(registry, config=restored.config)
 
 
-def test_saved_bundle_allows_nsys_override_and_reads_config_without_blobs(
+def test_saved_bundle_allows_run_options_and_reads_config_without_blobs(
     saved_family, tmp_path
 ):
     bundle, _ = saved_family
-    with_profiler = replace(
+    run_config = replace(
         bundle.config,
         execution=replace(
             bundle.config.execution,
             profiler={"start_step": 1, "num_steps": 2, "gpu_metrics": False},
+            verify_restore_model_code=True,
         ),
     )
-    rebound = bundle.with_initialization(with_profiler)
-    assert rebound.config.execution.profiler == with_profiler.execution.profiler
+    rebound = bundle.with_initialization(run_config)
+    assert rebound.config.execution == run_config.execution
     archive = tmp_path / "plans.lm"
     rebound.save(archive)
-    assert read_saved_plan_config(archive) == with_profiler
+    assert read_saved_plan_config(archive) == run_config
 
 
 def test_config_and_bundle_readers_forward_the_saved_plan_metadata_limit(

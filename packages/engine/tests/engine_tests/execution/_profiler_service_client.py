@@ -60,6 +60,7 @@ def main():
         for enabled in (False, True):
             execution = replace(
                 config.execution,
+                verify_restore_model_code=enabled,
                 profiler={"start_step": 2, "num_steps": 2, "gpu_metrics": False}
                 if enabled
                 else None,

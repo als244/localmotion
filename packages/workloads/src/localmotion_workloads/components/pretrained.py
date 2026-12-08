@@ -107,7 +107,9 @@ def resolve_local(requested):
     if weights.metadata and set(weights.metadata) != {"files"}:
         raise ValueError("local checkpoint requires a resolved file manifest")
     reference, metadata, manifest = local_files.describe(
-        weights.reference, weights.metadata.get("files")
+        weights.reference,
+        weights.metadata.get("files"),
+        verify_checksums=weights.verify_checksums,
     )
     revision = local_files.revision(manifest)
     if weights.revision is not None and weights.revision != revision:
@@ -130,7 +132,7 @@ def _resolved(requested, revision, metadata, manifest):
 
         from localmotion_workloads.initialization.weight_files import files
 
-        inventory = files(manifest)
+        inventory = files(manifest, local=local_files.accepts(weights.reference))
         tensors = (
             headers.read(Path(weights.reference), inventory)
             if local_files.accepts(weights.reference)

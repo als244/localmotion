@@ -368,7 +368,7 @@ class ServiceClient:
                 Saved Plans to run, skipping build, measurement and planning.
                 When given without ``config`` or other model/batch settings,
                 the run uses the settings saved inside the Plans (and may still
-                pass ``execution`` to toggle profiler capture or
+                pass ``execution`` to configure profiler capture or restore checks, or
                 ``worker_resources`` to assign physical nodes).
             plan_name : str, optional
                 Execute this saved entry. By default, select the fastest complete

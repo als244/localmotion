@@ -121,6 +121,11 @@ The client reads the saved configuration as bounded metadata; it does not downlo
 or decode executable Plans. The server validates every rank before initialization
 and loads the checkpoint directly. A partial checkpoint opens only its recorded
 frozen-base source; a full checkpoint does not need the old fresh-weight source.
+By default, partial checkpoints and weights exports can restore across model-code
+changes. To require the same installed model code as the saving run, pass
+`execution=Execution(verify_restore_model_code=True)` when creating the
+training client. The setting also applies to later `training.load_checkpoint()`
+calls on that run.
 The new run starts at the saved update count with a new history and a durable
 parent-checkpoint reference. Setup defaults remain the saved configuration's
 defaults; per-call overrides in the checkpoint do not replace them.
@@ -507,10 +512,10 @@ artifacts; downloading the checkpoint does not implicitly copy them. Saves omit
 frozen parameters only when every prepared Plan proves their storage unchanged.
 The manifest's `info.frozen_base` records the exact resolved initializer, installed
 model source and optional weights artifact. Trainable weights, persistent buffers
-and mutated frozen storage remain in the rank files. Restore checks this identity
-and required artifacts before starting work, then fills only omitted parameters
-through the installed bounded loader. Later saves use the restored base identity;
-loading a full checkpoint clears omission provenance. In-place restore requires compatible native
+and mutated frozen storage remain in the rank files. Restore checks the model
+settings, required artifacts and rank tensor layouts, then fills omitted parameters
+from the recorded base. Later saves retain that base identity. Loading a full
+checkpoint clears omission provenance. In-place restore requires compatible native
 state ownership. New-run resume can convert compatible logical state into a new
 Plan family before starting workers; preparation reports a `converting` stage.
 The run keeps the selected source in `parent_checkpoint` and records the actual

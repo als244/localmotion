@@ -2,20 +2,19 @@
 
 import hashlib
 import re
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Literal
 
 from localmotion_client._records import (
     Record,
-    Value,
     integer,
-    mapping,
     names,
     number,
     record,
     text,
 )
+from localmotion_client.config import Execution
 from localmotion_client.protocol.checkpoints import SaveInfo
 from localmotion_client.protocol.codec import RecordCodec
 from localmotion_client.protocol.requests import (
@@ -166,14 +165,15 @@ class WorkerLaunch(Record):
     weights: Sequence[ArtifactRef] = ()
     restore: RankRestore | None = None
     initial_weights: RankWeights | None = None
-    profiler: Mapping[str, Value] | None = None
+    execution: Execution = field(default_factory=Execution)
 
     def __post_init__(self) -> None:
         object.__setattr__(
             self, "startup", record(WorkerStartup, self.startup, "startup")
         )
-        if self.profiler is not None:
-            object.__setattr__(self, "profiler", mapping(self.profiler, "profiler"))
+        object.__setattr__(
+            self, "execution", record(Execution, self.execution, "execution")
+        )
         packages = names(self.packages, "installed component packages")
         if len(packages) > 64 or any(len(name) > 128 for name in packages):
             raise ValueError("worker component packages exceed their bound")

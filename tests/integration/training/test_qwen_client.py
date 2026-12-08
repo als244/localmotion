@@ -143,7 +143,7 @@ def test_chunk_and_retention_choices_resolve_with_checkpoint_router_weight(
         ),
     )
     pinned = resolve_training(registry, **request).config.model
-    assert pinned.initialize.revision.startswith("local-sha256:")
+    assert pinned.initialize.revision.startswith("local-metadata:")
     assert pinned.config["lora_seed"] == (45 if lora else None)
     request.update(
         model=pinned,

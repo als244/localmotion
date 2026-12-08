@@ -148,9 +148,11 @@ disk (`disk_bytes`) per worker, and 240 seconds to finalize (`finish_seconds`).
 
 For an unpinned `Model.from_pretrained("Qwen/Qwen3.5-9B")`, the server looks for
 `model_root/Qwen/Qwen3.5-9B` or `model_root/Qwen3.5-9B`. Distinct matches are an
-error. A match uses the installed checkpoint reader, validates architecture and
-contents, and records the absolute source and content checksums in resolved
-settings. It never writes to that checkpoint directory. A missing match uses
+error. A match records the absolute path, checks the architecture and pins local
+shard metadata. Set `verify_checksums=True` to verify full weight contents.
+[Checkpoint verification](components.md#pretrained-model-resolution)
+
+A missing match uses
 the installed reference resolver. Explicit revisions and already resolved
 configurations retain their exact source; lookup never substitutes a local
 directory for an explicitly pinned remote revision.

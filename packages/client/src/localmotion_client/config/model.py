@@ -39,6 +39,12 @@ class Weights(Record):
         given must agree with what the resolver finds. Refused for
         ``"random"``.
 
+    verify_checksums : bool, default False
+        Verify the complete contents of local weight shards with SHA-256. By
+        default a local revision pins file sizes, modification times, tensor
+        headers and the contents of configuration and index files. Hub files
+        use the checksums supplied by the Hub.
+
     Raises
     ------
     ValueError
@@ -50,9 +56,14 @@ class Weights(Record):
     reference: str | None = None
     revision: str | None = None
     metadata: Mapping[str, Value] = field(default_factory=dict)
+    verify_checksums: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "metadata", mapping(self.metadata, "weight metadata"))
+        if type(self.verify_checksums) is not bool:
+            raise TypeError("verify_checksums must be a boolean")
+        if self.verify_checksums and self.kind != "pretrained":
+            raise ValueError("only pretrained weights support verify_checksums")
         if self.kind == "random":
             integer(self.seed, "seed")
             if self.reference is not None or self.revision is not None:
@@ -67,8 +78,26 @@ class Weights(Record):
                 if self.kind != "pretrained":
                     raise ValueError("only pretrained references accept a revision")
                 text(self.revision, "revision")
+                if self._content_pinned:
+                    object.__setattr__(self, "verify_checksums", True)
         else:
             raise ValueError(f"unknown weights kind: {self.kind}")
+
+    @property
+    def _content_pinned(self) -> bool:
+        return bool(
+            self.reference
+            and self.reference.startswith("/")
+            and self.revision
+            and self.revision.startswith("local-sha256:")
+        )
+
+    def to_dict(self) -> dict[str, Value]:
+        value = super().to_dict()
+        # Preserve the identity of existing plans and frozen-base records.
+        if not self.verify_checksums or self._content_pinned:
+            del value["verify_checksums"]
+        return value
 
     @classmethod
     def random(cls, *, seed: int) -> Weights:
@@ -89,7 +118,13 @@ class Weights(Record):
         return cls("random", seed=seed)
 
     @classmethod
-    def pretrained(cls, reference: str, *, revision: str | None = None) -> Weights:
+    def pretrained(
+        cls,
+        reference: str,
+        *,
+        revision: str | None = None,
+        verify_checksums: bool = False,
+    ) -> Weights:
         """Select pretrained weights.
 
         Parameters
@@ -100,13 +135,23 @@ class Weights(Record):
         revision : str, optional
             Revision to load, such as a Hub commit. When omitted, setup pins
             the revision the resolver finds.
+        verify_checksums : bool, default False
+            Verify the complete contents of local weight shards with SHA-256. By
+            default a local revision pins file sizes, modification times, tensor
+            headers and the contents of configuration and index files. Hub files
+            use the checksums supplied by the Hub.
 
         Returns
         -------
         Weights
             The pretrained source.
         """
-        return cls("pretrained", reference=reference, revision=revision)
+        return cls(
+            "pretrained",
+            reference=reference,
+            revision=revision,
+            verify_checksums=verify_checksums,
+        )
 
     @classmethod
     def artifact(cls, artifact_id: str) -> Weights:
@@ -249,6 +294,7 @@ class Model(Record):
         reference: str,
         *,
         revision: str | None = None,
+        verify_checksums: bool = False,
         lora: LoRA | None = None,
         implementation: str | None = None,
         config: Mapping[str, Value] | None = None,
@@ -268,6 +314,11 @@ class Model(Record):
         revision : str, optional
             Revision to load. When omitted, setup pins the revision the
             resolver finds.
+        verify_checksums : bool, default False
+            Verify the complete contents of local weight shards with SHA-256. By
+            default a local revision pins file sizes, modification times, tensor
+            headers and the contents of configuration and index files. Hub files
+            use the checksums supplied by the Hub.
         lora : LoRA, optional
             Low-rank adapters to add.
         implementation : str, optional
@@ -287,7 +338,9 @@ class Model(Record):
             The model, initialized from ``reference``.
         """
         return cls(
-            initialize=Weights.pretrained(reference, revision=revision),
+            initialize=Weights.pretrained(
+                reference, revision=revision, verify_checksums=verify_checksums
+            ),
             lora=lora,
             implementation=implementation,
             config=config or {},

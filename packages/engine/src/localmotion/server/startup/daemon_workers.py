@@ -390,7 +390,7 @@ class DaemonWorkerNode:
                 weights,
                 worker.restore,
                 worker.initial_weights,
-                profiler=worker.bindings.setup.config.execution.profiler,
+                execution=worker.bindings.setup.config.execution,
             )
             for rank, worker in sorted(prepared.items())
         }
@@ -631,7 +631,7 @@ class DaemonWorkerNode:
                         memory=self._memory,
                     )
                     worker_payload["profiler"] = {
-                        "settings": launch.profiler,
+                        "settings": launch.execution.profiler,
                         "disk_bytes": capture_limits.disk_bytes,
                         "max_files": capture_limits.max_files,
                         "finish_seconds": capture_limits.finish_seconds,

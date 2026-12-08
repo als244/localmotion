@@ -37,7 +37,7 @@ def describe(family, config, context):
     if weights.kind == "pretrained" and local_files.accepts(weights.reference):
         if set(weights.metadata) != {"files"}:
             raise ValueError("local checkpoint requires a resolved file manifest")
-        manifest = weight_files.files(weights.metadata["files"])
+        manifest = weight_files.files(weights.metadata["files"], local=True)
         if weights.revision != local_files.revision(manifest):
             raise ValueError("local checkpoint manifest differs from its revision")
 

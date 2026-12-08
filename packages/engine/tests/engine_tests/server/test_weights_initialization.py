@@ -113,11 +113,16 @@ def test_partial_weights_require_the_exact_frozen_model_and_artifact(
         artifacts.put(artifact, lambda _: io.BytesIO(b"base"))
         base = FrozenBase(
             replace(config.model, initialize=Weights.artifact(artifact.id)),
-            config.component_sources["model"],
+            replace(config.component_sources["model"], digest="f" * 64),
             artifact,
         )
         ref, manifest, _ = generation(artifacts, base=base)
         assert resolve_weights(artifacts, ref, config).manifest == manifest
+        strict = replace(
+            config, execution=replace(config.execution, verify_restore_model_code=True)
+        )
+        with pytest.raises(ValueError, match="model code differs"):
+            resolve_weights(artifacts, ref, strict)
         with pytest.raises(ValueError, match="frozen base differs"):
             resolve_weights(
                 artifacts,
