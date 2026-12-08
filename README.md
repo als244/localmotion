@@ -20,24 +20,31 @@ Build, Measure, Plan and Execute work with both custom PyTorch models and catalo
 
 For a custom PyTorch model, `localmotion.build_step` accepts your module, optimizer, loss and example inputs directly. You can also register the model in an extension package to train it through the client. See the [phase APIs](docs/python/phases.md) and [extension guide](docs/python/advanced/writing-extensions.md).
 
-Built-in support (full-parameter and LoRA) via the [model catalog](docs/python/catalog.md):
+The model catalog supports full-parameter and LoRA training for these families. [Catalog and presets](docs/python/catalog.md)
 
-- **Llama 3**
-- **Qwen3** / **Qwen3-MoE**
-- **Qwen3.5** / **Qwen3.5-MoE**
-- **OLMoE**
-- **GLM-5.3** / **GLM-5.3-Flash**
 - **Inkling-2-Mini**
+- **GLM-5.3** / **GLM-5.3-Flash**
+- **Qwen3.5**, **Qwen3.6**, **Qwen3.8** (dense)
+- **Qwen3.5-MoE**, **Qwen3.6-MoE**
+- **Qwen3** / **Qwen3-MoE**
+- **OLMoE**
+- **Llama 3**
 
 ## Example workloads
 
-| Workload | Tokens / step | Max sequence | GPU / Spill (per worker) | Example |
-| --- | ---: | ---: | ---: | --- |
-| `Qwen3.5-9B` (Full SFT) | 64K | 8K | 24 / 128 GiB | [qwen35_9b_full.py](examples/demos/qwen35_9b_full.py) |
-| `Qwen3.5-35B-A3B` (LoRA SFT) | 64K | 8K | 24 / 128 GiB | [qwen35_35b_lora.py](examples/demos/qwen35_35b_lora.py) |
-| `Qwen3.5-35B-A3B` (Long-context LoRA) | 128K | 128K | 31 / 128 GiB | [qwen35_35b_128k.py](examples/demos/qwen35_35b_128k.py) |
-| `Qwen3-30B-A3B` (8-GPU DP pretraining) | 2M | 4K | 20 / 96 GiB | [qwen3_30b_dp8.py](examples/demos/qwen3_30b_dp8.py) |
-| `GLM-5.3-Flash` (8-GPU DP LoRA SFT) | 256K | 32K | 77 / 96 GiB | [Post-training phase scripts](examples/posttrain/glm53-flash-lora-dp8/README.md) |
+Memory budgets are per GPU worker. Step duration comes from the linked rank-0 device trace. Throughput counts all input tokens in that update and is reported per GPU.
+
+| Workload | Tokens /<br>step | Max seq.<br>len. | # GPUs | GPU<br>arch. | GPU budget<br>(GiB) | Host budget<br>(GiB) | Step duration<br>(s) | Throughput<br>(tok/s/GPU) | Plan<br>report | Runtime<br>report | Source |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
+| Inkling-2-Mini<br>LoRA | 64K | 8K | 1 | Blackwell<br>RTX 5090 | 30 | 160 | 15.95 | 4,109 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/runtime.html) | [Code](examples/demos/inkling2_mini_lora.py) |
+| GLM-5.3-Flash<br>LoRA SFT | 256K | 32K | 8 | Hopper<br>H100 | 77 | 96 | 11.78 | 2,781 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html) | [Code](examples/posttrain/glm53-flash-lora-dp8/README.md) |
+| Qwen3.6-27B<br>LoRA | 64K | 64K | 1 | Blackwell<br>RTX 5090 | 30 | 128 | 71.31 | 919 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/runtime.html) | [Code](examples/demos/qwen36_27b_64k.py) |
+| Qwen3.5-9B<br>Full SFT | 65,201 | 8K | 1 | Blackwell<br>RTX 5090 | 24 | 128 | 17.95 | 3,632 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/runtime.html) | [Code](examples/demos/qwen35_9b_full.py) |
+| Qwen3.5-35B-A3B<br>LoRA SFT | 65,201 | 8K | 1 | Blackwell<br>RTX 5090 | 24 | 128 | 10.84 | 6,017 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/runtime.html) | [Code](examples/demos/qwen35_35b_lora.py) |
+| Qwen3.5-35B-A3B<br>LoRA | 32K | 32K | 1 | Blackwell<br>RTX 5090 | 12 | 128 | 8.34 | 3,927 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/runtime.html) | [Code](examples/demos/qwen35_35b_32k.py) |
+| Qwen3.5-35B-A3B<br>LoRA | 128K | 128K | 1 | Blackwell<br>RTX 5090 | 31 | 128 | 52.38 | 2,502 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/runtime.html) | [Code](examples/demos/qwen35_35b_128k.py) |
+| Qwen3.5-35B-A3B<br>LoRA SFT replay | 65,201 | 8K | 1 | Blackwell<br>RTX 5090 | 24 | 128 | 10.84 | 6,017 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-replay/runtime.html) | [Code](examples/demos/saved_plan.py) |
+| Qwen3-30B-A3B<br>DP pretraining | 2M | 4K | 8 | Hopper<br>H100 | 20 | 96 | 18.90 | 13,871 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8/plans.html) | [Trace](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8/runtime.html) | [Code](examples/pretrain/qwen30b) |
 
 ## Install
 
@@ -62,6 +69,6 @@ Setup installs the engine, training service, client and CPU planner. For a separ
 | [Client guide](docs/python/client.md) | Connections, training runs, plans, validation, and checkpoints |
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
 | [Runnable examples](examples/README.md) | Pretraining and post-training phase scripts, client demos, advanced workflows, and a custom extension |
-| [Model catalog](docs/python/catalog.md) | Built-in models (Llama, Qwen3/3.5, OLMoE, GLM, Inkling), LoRA, and objectives |
+| [Model catalog](docs/python/catalog.md) | Supported architectures and checkpoints, LoRA, and training objectives |
 | [Advanced usage](docs/python/advanced/README.md) | Build policies, planning candidates, split updates, custom extensions and diagnostics |
 | [Full documentation index](docs/README.md) | Architecture, engine APIs, C interface, and contributor reference |

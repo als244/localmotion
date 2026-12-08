@@ -11,15 +11,15 @@ These architectures are supplied by `localmotion-workloads`:
 
 | Name | Architecture | Common presets |
 | --- | --- | --- |
-| `llama3` | Llama decoder with grouped-query attention. | `tiny`, `1b`, `8b` |
-| `qwen3` | Qwen3 dense text decoder. | `tiny`, `1.7b`, `8b`, `32b` |
-| `qwen35` | Qwen3.5 dense text decoder with hybrid attention. | `tiny`, `2b`, `9b`, `27b` |
-| `qwen3moe` | Qwen3 mixture-of-experts text decoder. | `tiny`, `30b-a3b` |
-| `qwen35moe` | Qwen3.5 mixture-of-experts text decoder with hybrid attention. | `tiny`, `35b-a3b` |
-| `olmoe` | OLMoE mixture-of-experts decoder. | `tiny`, `7b-a1b` |
+| `inkling2_mini` | Fixed-loop Inkling-2-Mini text decoder with block attention residuals and mixed NVFP4/MXFP8 experts. | `tiny`, `published` |
 | `glm53` | GLM-5.3 text decoder with sparse attention. | `tiny`, `published` |
 | `glm53_flash` | GLM-5.3-Flash text decoder with hybrid attention. | `tiny`, `published` |
-| `inkling2_mini` | Fixed-loop Inkling 2 Mini text decoder with block attention residuals and mixed NVFP4/MXFP8 experts. | `tiny`, `published` |
+| `qwen35` | Dense hybrid-attention text decoder shared by Qwen3.5, Qwen3.6 and Qwen3.8. | `tiny`, `2b`, `9b`, `27b` |
+| `qwen35moe` | Hybrid-attention mixture-of-experts text decoder shared by Qwen3.5-MoE and Qwen3.6-MoE. | `tiny`, `35b-a3b` |
+| `qwen3` | Qwen3 dense text decoder. | `tiny`, `1.7b`, `8b`, `32b` |
+| `qwen3moe` | Qwen3 mixture-of-experts text decoder. | `tiny`, `30b-a3b` |
+| `olmoe` | OLMoE mixture-of-experts decoder. | `tiny`, `7b-a1b` |
+| `llama3` | Llama decoder with grouped-query attention. | `tiny`, `1b`, `8b` |
 | `regression` | Small feed-forward model used in the [split-update example](advanced/training-workflow.md). | — |
 
 For Inkling LoRA, set `config={"architecture": {"expert_storage": "bf16"}}`
