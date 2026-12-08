@@ -23,9 +23,6 @@ from localmotion_client.text import text_batch_statistics
 from ._options import arguments
 
 options = arguments("qwen35_35b_lora", "ultrachat-qwen35")
-data = ConversationBatches(
-    options.data, max_sequence_length=8192, tokens_per_step=65536
-)
 service = (
     ServiceClient(options.url)
     if options.url
@@ -58,6 +55,7 @@ creation = service.create_training_client(
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)
 )
 training = creation.result()
+data = ConversationBatches(options.data, training=training)
 
 # These artifacts are available before the first update.
 training.plans.report().result().download(options.output / "plans.html").result()

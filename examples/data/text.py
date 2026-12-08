@@ -63,6 +63,44 @@ class _TokenCorpus:
                 start = stop
 
 
+def _fit_batch(pieces, training):
+    # The aggregate limit can fit even when whole sequences cannot occupy
+    # the remaining slots in individual buffers. Carry a suffix to the next
+    # update and normalize only the targets in the accepted prefix.
+    count = len(pieces)
+    drop = 1
+    while True:
+        sequences, masks = zip(*pieces[:count], strict=True)
+        batch = text_batch(sequences, loss_masks=masks)
+        try:
+            if training is not None:
+                training.validate_batch(batch).result()
+            return count, batch
+        except PackingError:
+            if count == 1:
+                raise
+        count = max(1, count - drop)
+        drop *= 2
+
+
+def _batches(pieces, capacity, max_sequences, training):
+    following = next(pieces, None)
+    buffered = []
+    positions = 0
+    while following is not None or buffered:
+        while following is not None and len(buffered) < max_sequences:
+            length = len(following[0]) - 1
+            if positions + length > capacity:
+                break
+            buffered.append(following)
+            positions += length
+            following = next(pieces, None)
+        count, batch = _fit_batch(buffered, training)
+        positions -= sum(len(tokens) - 1 for tokens, _ in buffered[:count])
+        del buffered[:count]
+        yield batch
+
+
 class DocumentBatches(_TokenCorpus):
     """Form plan-sized batches from whole documents or fixed next-token windows."""
 
@@ -156,45 +194,13 @@ class DocumentBatches(_TokenCorpus):
             for first in range(start, stop - 1, self.max_length):
                 yield self._slice(first, min(first + self.max_length + 1, stop))
 
-    def _fit(self, pieces):
-        # The aggregate limit can fit even when whole sequences cannot occupy
-        # the remaining slots in individual buffers. Carry a suffix to the next
-        # update and normalize only the targets in the accepted prefix.
-        count = len(pieces)
-        drop = 1
-        while True:
-            sequences, masks = zip(*pieces[:count], strict=True)
-            batch = text_batch(sequences, loss_masks=masks)
-            try:
-                self.training.validate_batch(batch).result()
-                return count, batch
-            except PackingError:
-                if count == 1:
-                    raise
-            count = max(1, count - drop)
-            drop *= 2
-
     def __iter__(self):
         pieces = (
             (tokens, mask)
             for tokens, mask in self._pieces()
             if mask is None or np.any(mask[1:])
         )
-        following = next(pieces, None)
-        buffered = []
-        positions = 0
-        while following is not None or buffered:
-            while following is not None and len(buffered) < self.max_sequences:
-                length = len(following[0]) - 1
-                if positions + length > self.capacity:
-                    break
-                buffered.append(following)
-                positions += length
-                following = next(pieces, None)
-            count, batch = self._fit(buffered)
-            positions -= sum(len(tokens) - 1 for tokens, _ in buffered[:count])
-            del buffered[:count]
-            yield batch
+        yield from _batches(pieces, self.capacity, self.max_sequences, self.training)
 
 
 class TokenBatches(_TokenCorpus):
@@ -258,28 +264,36 @@ class ConversationBatches(_TokenCorpus):
     Conversation separators come from prepare_chat's metadata and cannot occur
     inside a rendered conversation. Overlong and unsupervised conversations are
     skipped; no conversation is truncated or joined to another. This helper
-    chooses logical batches, not physical packing or worker placement.
-    The default sequence-count limit gives eightfold headroom relative to
-    maximum-length conversations, matching the supplied text preparation preset.
+    uses the first global batch configuration of a supplied training client
+    and carries whole conversations forward when its prepared microbatches fill.
+    Offline callers can supply explicit token and sequence limits.
     """
 
     def __init__(
         self,
         directory,
         *,
-        max_sequence_length,
-        tokens_per_step,
+        training=None,
+        max_sequence_length=None,
+        tokens_per_step=None,
         max_sequences=None,
         split="train",
     ):
-        for value in (max_sequence_length, tokens_per_step):
-            if type(value) is not int or value < 1:
-                raise ValueError(
-                    "conversation and batch limits must be positive integers"
-                )
+        self.training = training
+        limits = training.get_config().batches[0].limits if training is not None else {}
+        if tokens_per_step is None:
+            tokens_per_step = limits.get("token_capacity")
+        if type(tokens_per_step) is not int or tokens_per_step < 1:
+            raise ValueError("conversation and batch limits must be positive integers")
+        if max_sequence_length is None and training is not None:
+            max_sequence_length = min(tokens_per_step, limits["max_sequence_length"])
+        if type(max_sequence_length) is not int or max_sequence_length < 1:
+            raise ValueError("conversation and batch limits must be positive integers")
         if max_sequences is None:
-            max_sequences = 8 * (
-                (tokens_per_step + max_sequence_length - 1) // max_sequence_length
+            max_sequences = limits.get(
+                "max_sequences",
+                8
+                * ((tokens_per_step + max_sequence_length - 1) // max_sequence_length),
             )
         if type(max_sequences) is not int or max_sequences < 1:
             raise ValueError("conversation and batch limits must be positive integers")
@@ -287,6 +301,12 @@ class ConversationBatches(_TokenCorpus):
             raise ValueError(
                 "maximum conversation length exceeds the step token budget"
             )
+        if training is not None and (
+            tokens_per_step > limits["token_capacity"]
+            or max_sequence_length > limits["max_sequence_length"]
+            or max_sequences > limits["max_sequences"]
+        ):
+            raise ValueError("conversation limits exceed the prepared global batch")
         super().__init__(directory, split)
         self.separator = self.metadata.get("eos_id")
         if (
@@ -311,36 +331,27 @@ class ConversationBatches(_TokenCorpus):
             max_sequences=max_sequences,
         )
 
-    def __iter__(self):
-        sequences, masks = [], []
-        positions = 0
+    def _conversations(self):
         found = False
         for first, stop in self.document_spans(self.separator):
-            end = stop - 1
-            length = end - first - 1  # one extra original token for shifting
+            end = stop - 1  # The separator sits outside the rendered conversation.
+            length = end - first - 1  # Shift original tokens for next-token targets.
             if not 0 < length <= self.max_length:
                 continue
-            tokens = self.tokens[first:end]
             mask = self.masks[first:end]
-            if not np.any(mask[1:]):
-                continue
-            if (
-                positions + length > self.capacity
-                or len(sequences) == self.max_sequences
-            ):
-                yield text_batch(sequences, loss_masks=masks)
-                sequences, masks, positions = [], [], 0
-            sequences.append(tokens)
-            masks.append(mask)
-            positions += length
-            found = True
-        if sequences:
-            yield text_batch(sequences, loss_masks=masks)
+            if np.any(mask[1:]):
+                found = True
+                yield self.tokens[first:end], mask
         if not found:
             raise ValueError(
                 "chat corpus contains no supervised conversations "
                 "within the length limit"
             )
+
+    def __iter__(self):
+        yield from _batches(
+            self._conversations(), self.capacity, self.max_sequences, self.training
+        )
 
 
 def validate_vocabulary(preview, *sources):

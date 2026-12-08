@@ -1,11 +1,14 @@
 """Variable conversation boundaries and global assistant-token normalization."""
 
 import json
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from examples.data.text import ConversationBatches
+from localmotion_client import BatchConfig
+from localmotion_client.inputs.packing import PackingError
 
 
 def corpus(path, rows):
@@ -31,6 +34,42 @@ def corpus(path, rows):
 
 def read(path, **kwargs):
     return ConversationBatches(path, max_sequence_length=8, tokens_per_step=8, **kwargs)
+
+
+def test_plan_aware_batches_carry_whole_conversations_and_renormalize(tmp_path):
+    rows = [
+        ([1, 2, 3, 4], [0, 0, 1, 1]),
+        ([5, 6, 7, 8], [0, 1, 1, 1]),
+        ([9, 10, 11], [0, 0, 1]),
+        ([12, 13], [0, 1]),
+    ]
+    training = Mock()
+    training.get_config.return_value.batches = (
+        BatchConfig(
+            limits={"token_capacity": 8, "max_sequence_length": 4, "max_sequences": 4}
+        ),
+    )
+
+    def validate(batch):
+        # The eight positions of [3, 3, 2] cannot fill two four-position buffers.
+        if [len(record.inputs["tokens"]) for record in batch] == [3, 3, 2]:
+            raise PackingError("whole conversations do not fit")
+        return Mock()
+
+    training.validate_batch.side_effect = validate
+    batches = list(ConversationBatches(corpus(tmp_path, rows), training=training))
+    assert [[record.inputs["tokens"][0] for record in batch] for batch in batches] == [
+        [1, 5],
+        [9, 12],
+    ]
+    for batch, supervised in zip(batches, (5, 2), strict=True):
+        assert all(
+            np.allclose(record.loss_inputs["weights"], 1 / supervised)
+            for record in batch
+        )
+        assert (
+            sum(record.loss_inputs["loss_mask"].sum() for record in batch) == supervised
+        )
 
 
 def test_default_sequence_allowance_matches_eightfold_packing_headroom(tmp_path):

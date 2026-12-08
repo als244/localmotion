@@ -95,12 +95,9 @@ from itertools import islice
 
 from examples.data.text import ConversationBatches
 
-data = ConversationBatches(
-    "data/ultrachat-qwen35",
-    max_sequence_length=8192,
-    tokens_per_step=65536,
-    max_sequences=64,
-)
+data = ConversationBatches("data/ultrachat-qwen35", training=training)
+
+
 def report(result):
     print(result.completed_updates, result.loss)
     if result.traces:

@@ -11,11 +11,6 @@ from localmotion_client.text import text_batch_statistics
 from ._options import arguments
 
 options = arguments("saved_plan", "ultrachat-qwen35", saved_plan=True)
-data = ConversationBatches(
-    options.data,
-    max_sequence_length=8192,
-    tokens_per_step=65536,
-)
 service = (
     ServiceClient(options.url)
     if options.url
@@ -27,6 +22,7 @@ creation = service.create_training_client(plans=plans, progress=True)
     json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)
 )
 training = creation.result()
+data = ConversationBatches(options.data, training=training)
 training.plans.report().result().download(options.output / "plans.html").result()
 
 table = CommandTable(show_supervised=True)

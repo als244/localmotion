@@ -66,7 +66,11 @@ Use `long_document_policy` for documents exceeding the workload’s `max_sequenc
 
 Truncating or dropping documents requires end-of-document tokens. When a fixed window bridges a discarded span, its loss mask excludes the artificial next-token transition at that join.
 
-`TokenBatches` reads fixed contiguous windows when an application wants a fixed sequence count per update. `ConversationBatches` groups whole supervised conversations by token and sequence limits. It skips conversations above `max_sequence_length` and conversations without supervised targets. Packing preserves each conversation’s attention boundary, and the loss averages over supervised targets across the global batch. LocalMotion handles physical microbatch packing for all three. [Example loaders](../../examples/data/text.py) · [Text helper reference](../reference/client/data.rst)
+`TokenBatches` reads fixed contiguous windows when an application wants a fixed sequence count per update.
+
+`ConversationBatches(directory, training=training)` takes its token and sequence limits from the run. It skips overlong conversations and conversations without supervised targets. If the packer cannot place the full batch, the loader carries a suffix of whole conversations into the next update. The loss averages over the supervised targets actually submitted. Offline tools can also group conversations by explicit limits. [Example loaders](../../examples/data/text.py) · [Text helper reference](../reference/client/data.rst)
+
+For example, two four-token microbatches can each hold a three-token conversation. A following two-token conversation starts the next batch because each microbatch has only one position left. A direct call to `training.step(batch)` checks the entire batch you supplied and reports a packing error if it cannot find a placement.
 
 ## From a global batch to each worker
 
