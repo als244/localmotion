@@ -30,7 +30,7 @@ The model catalog supports full-parameter and LoRA training for these families. 
 - **OLMoE**
 - **Llama 3**
 
-## Example workloads
+## Benchmarked workloads
 
 Global batch sizes are token limits. Memory budgets are per GPU worker. Throughput uses the actual global input tokens divided by the traced update duration on rank 0 and the GPU count.
 
