@@ -14,8 +14,8 @@ def local_model_source(
     """Resolve unpinned names read-only; saved setups and explicit pins stay exact.
 
     A deployment may use ``root/organization/model`` or ``root/model``. The
-    installed local-checkpoint resolver still validates format and architecture,
-    streams content checksums, and pins every file before initialization.
+    installed local-checkpoint resolver still validates format and architecture
+    and pins the shard metadata or the requested full content checksums.
     """
     if root is None or not isinstance(settings, TrainingSetup):
         return settings

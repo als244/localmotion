@@ -1,16 +1,10 @@
-"""Content-pinned local checkpoints, with bounded reads and no source writes.
-
-First resolution streams checksums without constructing tensors. Resolved setup
-retains that manifest, so rechecks read only bounded metadata. Admitted workers
-reuse verified fingerprints only while the source file identity is unchanged.
-The service owns the optional cache; source checkpoint files remain read-only.
-"""
+"""Read local checkpoints using bounded metadata or optional full-content pins."""
 
 import hashlib
 import json
 import stat
 from contextlib import contextmanager
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -30,86 +24,111 @@ def accepts(reference):
 
 
 def revision(manifest):
-    if any(len(file.checksum) != 64 for file in manifest):
+    shards = [file for file in manifest if weight_files.shard_name(file.name)]
+    structural = [isinstance(file, weight_files.LocalShard) for file in shards]
+    if any(structural) and not all(structural):
+        raise ValueError("local checkpoint mixes metadata and content pins")
+    if any(
+        isinstance(file, weight_files.WeightFile) and len(file.checksum) != 64
+        for file in manifest
+    ):
         raise ValueError("local checkpoint content pins require SHA256 checksums")
     value = [asdict(file) for file in sorted(manifest, key=lambda file: file.name)]
     payload = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-    return "local-sha256:" + hashlib.sha256(payload).hexdigest()
+    prefix = "local-metadata:" if any(structural) else "local-sha256:"
+    return prefix + hashlib.sha256(payload).hexdigest()
 
 
-def _facts(value):
-    return file_identity(value)
-
-
-def _file(directory, name):
-    facts = (directory / name).stat()
+def _identity(path):
+    facts = path.stat()
     if not stat.S_ISREG(facts.st_mode):
-        raise ValueError(f"local checkpoint requires a regular file: {name}")
-    return weight_files.WeightFile(name, facts.st_size, "0" * 64)
+        raise ValueError(f"local checkpoint requires a regular file: {path.name}")
+    return file_identity(facts)
 
 
 def _checksum(directory, file):
-    return replace(file, checksum=sha256_file(directory / file.name, file.size))
+    return weight_files.WeightFile(
+        file.name, file.size, sha256_file(directory / file.name, file.size)
+    )
 
 
-def describe(reference, known=None):
-    """Discover bounded safetensors metadata and pin exact file content."""
+def _check_unchanged(directory, before):
+    if any(_identity(directory / name) != facts for name, facts in before.items()):
+        raise ValueError("local checkpoint changed during initialization")
+
+
+def _check_files(directory, manifest, before, header_digests, *, verify_payloads):
+    for file in manifest:
+        facts = before[file.name]
+        if facts[2] != file.size:
+            raise ValueError(f"local checkpoint file size differs: {file.name}")
+        if isinstance(file, weight_files.LocalShard):
+            if (
+                facts[3] != file.mtime_ns
+                or header_digests[file.name] != file.header_sha256
+            ):
+                raise ValueError(
+                    f"local checkpoint shard metadata differs: {file.name}"
+                )
+        elif (verify_payloads or not weight_files.shard_name(file.name)) and (
+            sha256_file(directory / file.name, file.size) != file.checksum
+        ):
+            raise ValueError(f"local checkpoint checksum differs: {file.name}")
+
+
+def describe(reference, known=None, *, verify_checksums=False):
+    """Pin local file metadata. Full-content pins remain strict on every load."""
     if not accepts(reference):
         raise ValueError("local checkpoint reference must be an absolute server path")
     directory = Path(reference).resolve(strict=True)
     names = ["config.json"]
     config_path = directory / "config.json"
-    recipe = weight_files.quantization_file(read_config(config_path))
+    config_identity = _identity(config_path)
+    metadata = read_config(config_path)
+    recipe = weight_files.quantization_file(metadata)
     if recipe:
         names.append(recipe)
-    if (directory / weight_files.INDEX).exists():
+    index = directory / weight_files.INDEX
+    if index.exists():
         names.append(weight_files.INDEX)
-        names.extend(weight_files.read_index(directory / weight_files.INDEX))
+        names.extend(weight_files.read_index(index))
     else:
         names.append("model.safetensors")
-    inventory = tuple(_file(directory, name) for name in sorted(names))
-    # Check metadata bounds before any tensor-payload scan or reader construction.
-    headers.validate(directory, inventory)
-    if known is None:
-        size_gib = sum(file.size for file in inventory) / (1 << 30)
-        with phase(
-            f"Resolve checkpoint fingerprints: {len(inventory)} files, "
-            f"{size_gib:.2f} GiB"
+    before = {name: _identity(directory / name) for name in sorted(names)}
+    if before["config.json"] != config_identity:
+        raise ValueError("checkpoint config changed during resolution")
+    inventory = tuple(
+        weight_files.FileEntry(name, facts[2]) for name, facts in before.items()
+    )
+    header_digests = {}
+    headers.read(directory, inventory, header_digests=header_digests)
+    if known is not None:
+        manifest = tuple(
+            sorted(weight_files.files(known, local=True), key=lambda file: file.name)
+        )
+        if [f.name for f in manifest] != list(before):
+            raise ValueError("local checkpoint files differ from the pinned manifest")
+        if verify_checksums and any(
+            isinstance(file, weight_files.LocalShard) for file in manifest
         ):
+            raise ValueError("full verification requires a content-pinned manifest")
+        _check_files(directory, manifest, before, header_digests, verify_payloads=False)
+    elif verify_checksums:
+        with phase(f"Resolve checkpoint fingerprints: {len(inventory)} files"):
             manifest = tuple(_checksum(directory, file) for file in inventory)
     else:
-        manifest = tuple(sorted(weight_files.files(known), key=lambda file: file.name))
-        if [(f.name, f.size) for f in manifest] != [
-            (f.name, f.size) for f in inventory
-        ]:
-            raise ValueError("local checkpoint files differ from the pinned manifest")
-    metadata = read_config(config_path)
-    if weight_files.quantization_file(metadata) != recipe:
-        raise ValueError(
-            "local checkpoint quantization recipe changed during resolution"
+        manifest = tuple(
+            weight_files.LocalShard(
+                file.name, file.size, before[file.name][3], header_digests[file.name]
+            )
+            if file.name in header_digests
+            else _checksum(directory, file)
+            for file in inventory
         )
     if recipe:
         metadata[recipe] = read_config(directory / recipe)
-    for file in manifest:
-        if file.name in ("config.json", recipe, weight_files.INDEX):
-            weight_files.verify(directory / file.name, file)
+    _check_unchanged(directory, before)
     return str(directory), metadata, manifest
-
-
-def verify(reference, manifest):
-    directory = Path(reference)
-    paths = {
-        file.name: (directory / file.name).resolve(strict=True) for file in manifest
-    }
-    before = {name: _facts(path.stat()) for name, path in paths.items()}
-    for file in manifest:
-        if not stat.S_ISREG(paths[file.name].stat().st_mode):
-            raise ValueError(f"local checkpoint requires a regular file: {file.name}")
-        if sha256_file(paths[file.name], file.size) != file.checksum:
-            raise ValueError(f"local checkpoint checksum differs: {file.name}")
-    if any(_facts(paths[name].stat()) != facts for name, facts in before.items()):
-        raise ValueError("local checkpoint changed during verification")
-    return paths, before
 
 
 def disk_bytes(manifest):
@@ -123,32 +142,31 @@ def disk_bytes(manifest):
 def snapshot(reference, manifest, runtime):
     if runtime.disk_bytes < disk_bytes(manifest):
         raise ValueError("local checkpoint links exceed admitted initialization disk")
-    paths, before = verify(reference, manifest)
-    recent = {name for name, facts in before.items() if not settled_identity(facts)}
+    source = Path(reference)
+    before = {file.name: _identity(source / file.name) for file in manifest}
+    header_digests = {}
+    headers.read(source, manifest, header_digests=header_digests)
+    _check_files(source, manifest, before, header_digests, verify_payloads=True)
+    _check_unchanged(source, before)
     with TemporaryDirectory(prefix="local-weights-", dir=runtime.cache_root) as root:
         directory = Path(root)
-        for name, path in paths.items():
+        for name in before:
             target = directory.joinpath(*PurePosixPath(name).parts)
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.symlink_to(path)
-        headers.validate(directory, manifest)
+            target.symlink_to(source / name)
         # Readers see exactly the manifest, even if the source contains unrelated
         # checkpoints. Source files must stay unchanged while initialization runs.
         yield directory
-        try:
-            # The source checksum was verified before opening the reader. Detect
-            # writes/replacements using identity, including ctime even when a
-            # writer restores mtime. Do not read every payload a second time.
-            # A just-written file may share one timestamp tick with a later
-            # edit, so retain a content recheck for those files only.
-            for file in manifest:
-                if file.name in recent:
-                    weight_files.verify(paths[file.name], file)
-            if any(
-                _facts(paths[name].stat()) != facts for name, facts in before.items()
+        # Compare the original paths again to catch writes and replaced links.
+        # Strict pins also recheck a just-written file within one timestamp tick.
+        _check_unchanged(source, before)
+        for file in manifest:
+            if isinstance(file, weight_files.WeightFile) and not settled_identity(
+                before[file.name]
             ):
-                raise ValueError("file identity changed")
-        except ValueError as error:
-            raise ValueError(
-                "local checkpoint changed during initialization"
-            ) from error
+                try:
+                    weight_files.verify(source / file.name, file)
+                except ValueError as error:
+                    raise ValueError(
+                        "local checkpoint changed during initialization"
+                    ) from error

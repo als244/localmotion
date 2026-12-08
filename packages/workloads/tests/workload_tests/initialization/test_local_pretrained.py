@@ -34,7 +34,10 @@ def test_local_resolution_pins_content_and_rechecks_metadata_without_payload_sca
     checkpoint(tmp_path, family)
     registry = load_registry(["localmotion-workloads"])
     requested = Model.from_pretrained(
-        str(tmp_path), lora=LoRA(2), config={"architecture": {"max_seq_len": 32}}
+        str(tmp_path),
+        verify_checksums=True,
+        lora=LoRA(2),
+        config={"architecture": {"max_seq_len": 32}},
     )
     pinned, component, _ = registry.resolve_model_reference(requested)
     assert component == "localmotion/local_safetensors@1"
@@ -69,7 +72,7 @@ def test_worker_verifies_payload_before_loader_and_leaves_source_unchanged(tmp_p
     source.mkdir()
     cache.mkdir()
     checkpoint(source)
-    reference, _, manifest = local_files.describe(str(source))
+    reference, _, manifest = local_files.describe(str(source), verify_checksums=True)
     # A reader without an index must not discover unrelated checkpoint shards.
     (source / "unrelated.safetensors").write_bytes(b"unrelated")
     runtime = InitializationRuntime(
@@ -95,6 +98,72 @@ def test_worker_verifies_payload_before_loader_and_leaves_source_unchanged(tmp_p
     ):
         pytest.fail("loader opened corrupted weights")
     assert not list(cache.iterdir())
+
+
+def test_default_reads_only_headers_and_rejects_changed_metadata(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    checkpoint(source)
+    shard = source / "model.safetensors"
+    header_end = shard.stat().st_size - 4
+    original = Path.open
+    payload_reads = []
+
+    class HeaderReader:
+        def __init__(self, reader):
+            self.reader = reader
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.reader.close()
+
+        def seek(self, *args):
+            return self.reader.seek(*args)
+
+        def read(self, n=-1):
+            if n < 0 or self.reader.tell() + n > header_end:
+                payload_reads.append(self.reader.tell())
+            return self.reader.read(n)
+
+    def track(path, *args, **kwargs):
+        reader = original(path, *args, **kwargs)
+        return (
+            HeaderReader(reader)
+            if args == ("rb",) and path.resolve() == shard
+            else reader
+        )
+
+    monkeypatch.setattr(Path, "open", track)
+    registry = load_registry(["localmotion-workloads"])
+    model = registry.resolve_model_reference(Model.from_pretrained(str(source)))[0]
+    weights = model.initialize
+    manifest = weight_files.files(weights.metadata["files"], local=True)
+    assert weights.revision.startswith("local-metadata:")
+    assert registry.resolve_model_reference(model)[0] == model
+    runtime = InitializationRuntime(
+        tmp_path, lambda _: None, local_files.disk_bytes(manifest)
+    )
+    with local_files.snapshot(str(source), manifest, runtime) as directory:
+        assert (directory / shard.name).is_file()
+    assert payload_reads == []
+
+    # The metadata pin detects a different declaration even if length and mtime match.
+    stamp = shard.stat()
+    with original(shard, "r+b") as stream:
+        content = stream.read().replace(b'"F32"', b'"I32"')
+        stream.seek(0)
+        stream.write(content)
+    os.utime(shard, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    with pytest.raises(ValueError, match="shard metadata differs"):
+        registry.resolve_model_reference(model)
+    with (
+        pytest.raises(ValueError, match="shard metadata differs"),
+        local_files.snapshot(str(source), manifest, runtime),
+    ):
+        pytest.fail("opened a changed checkpoint")
+    assert payload_reads == []
 
 
 def test_local_metadata_bounds_precede_payload_reads(tmp_path, monkeypatch):
@@ -148,14 +217,18 @@ def test_first_content_fingerprint_streams_at_most_one_mib(tmp_path, monkeypatch
         local_files.revision([replace(result, checksum="a" * 40)])
 
 
+@pytest.mark.parametrize("verify_checksums", [False, True])
 def test_changed_source_during_initialization_is_rejected_and_private_links_removed(
     tmp_path,
+    verify_checksums,
 ):
     source, cache = tmp_path / "source", tmp_path / "cache"
     source.mkdir()
     cache.mkdir()
     checkpoint(source)
-    reference, _, manifest = local_files.describe(str(source))
+    reference, _, manifest = local_files.describe(
+        str(source), verify_checksums=verify_checksums
+    )
     runtime = InitializationRuntime(
         cache, lambda _: pytest.fail("artifact"), local_files.disk_bytes(manifest)
     )
@@ -164,7 +237,11 @@ def test_changed_source_during_initialization_is_rejected_and_private_links_remo
         local_files.snapshot(reference, manifest, runtime),
     ):
         path = source / "model.safetensors"
+        stamp = path.stat()
         path.write_bytes(path.read_bytes()[:-1] + b"\x01")
+        if not verify_checksums:
+            # Make the metadata change observable even within one filesystem tick.
+            os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 1000000000))
     assert not list(cache.iterdir())
     with (
         pytest.raises(ValueError, match="admitted initialization disk"),

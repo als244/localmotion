@@ -1,5 +1,6 @@
 """Bound checkpoint metadata before the existing safetensors reader opens it."""
 
+import hashlib
 import json
 import struct
 
@@ -15,7 +16,7 @@ def validate(directory, manifest):
     read(directory, manifest)
 
 
-def read(directory, manifest):
+def read(directory, manifest, *, header_digests=None):
     """Read bounded tensor declarations without constructing tensors or payloads."""
     read_config(directory / "config.json")
     shards = sorted(file.name for file in manifest if shard_name(file.name))
@@ -30,7 +31,7 @@ def read(directory, manifest):
             stream.seek(offset)
             return stream.read(length)
 
-    return _read_shards(manifest, read_range)
+    return _read_shards(manifest, read_range, header_digests=header_digests)
 
 
 def from_hub(reference, revision, manifest):
@@ -79,7 +80,7 @@ def from_hub(reference, revision, manifest):
     return _read_shards(manifest, read_range)
 
 
-def _read_shards(manifest, read_range):
+def _read_shards(manifest, read_range, *, header_digests=None):
     headers = 0
     result = {}
     shards = {file.name: file for file in manifest if shard_name(file.name)}
@@ -94,6 +95,8 @@ def _read_shards(manifest, read_range):
         payload = read_range(name, 8, length)
         if len(payload) != length:
             raise ValueError("truncated safetensors header")
+        if header_digests is not None:
+            header_digests[name] = hashlib.sha256(payload).hexdigest()
         check_json(payload)
         header = json.loads(payload)
         if not isinstance(header, dict):

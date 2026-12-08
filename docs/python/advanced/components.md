@@ -249,6 +249,8 @@ and saved workers execute the resulting operations without calling the factory.
 Opaque replacements still require their exact allocation contracts. These are
 model integration hooks; runtime clients keep submitting settings and inputs.
 
+### Pretrained model resolution
+
 An installed `ModelReferenceComponent` resolves pretrained metadata on CPU and
 pins a model and immutable weight revision. It may fill missing fields
 inside nested configuration or precision mappings. Every explicit value remains
@@ -275,20 +277,20 @@ endpoint settings apply, and the client supplies a repository ID.
 
 The supplied `localmotion/local_safetensors@1` resolver also accepts an absolute
 server path through the same `Model.from_pretrained("/checkpoints/model", ...)`
-call. It supports the same families and checkpoint overrides. First
-resolution fingerprints the files with bounded SHA256 reads; this scans the
-checkpoint payload once without constructing tensors. Reusing the resolved setup
-rechecks bounded config/index/header metadata without repeating that scan.
-The service remembers each file's fingerprint by its inode, size and timestamps,
-so a later resolution does not scan an unchanged file again, on this machine or
-on another that mounts the same files.
-Workers verify all content checksums before and after initialization. The source
-must stay unchanged while it is read. A private temporary directory exposes only
-the pinned files through links, then is removed; the source checkpoint is neither
-modified nor copied. Local loading uses the same bounded readers and initializer
-limits as Hub loading. Paths are interpreted on the server, never on the laptop.
+call. By default, its `local-metadata:` revision records file names, sizes,
+shard modification times and tensor headers, plus the contents of the config,
+quantization recipe and index. Workers check those facts before loading and
+check for file changes during initialization. Training reads the weight ranges
+it needs. A payload edit that preserves the shard metadata can go undetected.
 
-The supplied pretrained loader verifies content checksums, streams downloads in
+For a byte-for-byte identity, use
+`Model.from_pretrained("/checkpoints/model", verify_checksums=True)`.
+The resolver pins SHA-256 checksums and workers verify them before loading.
+The service can reuse a cached checksum for an unchanged file. A saved
+`local-sha256:` revision retains full verification, including when restoring
+a LoRA adapter against its frozen base.
+
+The Hub loader verifies content checksums, streams downloads in
 1 MiB chunks and uses the existing parameter-range readers. Compatible cached Hub
 files are read without modification. New files live in a private temporary directory
 and are removed when the loader closes, including on failure; a later restore can

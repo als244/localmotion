@@ -107,12 +107,19 @@ def resolve_local(requested):
     if weights.metadata and set(weights.metadata) != {"files"}:
         raise ValueError("local checkpoint requires a resolved file manifest")
     reference, metadata, manifest = local_files.describe(
-        weights.reference, weights.metadata.get("files")
+        weights.reference,
+        weights.metadata.get("files"),
+        verify_checksums=weights.verify_checksums
+        or (weights.revision or "").startswith("local-sha256:"),
     )
     revision = local_files.revision(manifest)
     if weights.revision is not None and weights.revision != revision:
         raise ValueError("local checkpoint differs from its pinned content revision")
-    requested = replace(requested, initialize=replace(weights, reference=reference))
+    # A resolved content pin itself requests full verification, including legacy plans.
+    requested = replace(
+        requested,
+        initialize=replace(weights, reference=reference, verify_checksums=False),
+    )
     return _resolved(requested, revision, metadata, [asdict(file) for file in manifest])
 
 
@@ -130,7 +137,7 @@ def _resolved(requested, revision, metadata, manifest):
 
         from localmotion_workloads.initialization.weight_files import files
 
-        inventory = files(manifest)
+        inventory = files(manifest, local=local_files.accepts(weights.reference))
         tensors = (
             headers.read(Path(weights.reference), inventory)
             if local_files.accepts(weights.reference)

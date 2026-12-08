@@ -14,7 +14,8 @@ class FrozenBase(Record):
     """Where the frozen parameters a checkpoint leaves out come from.
 
     A checkpoint that omits frozen parameters records this instead, so a load
-    can rebuild them exactly from the installed model and its pinned weights.
+    can rebuild them from the recorded model and pinned weight source. For a
+    metadata-pinned local source, keep the original base weights available.
 
     Parameters
     ----------
