@@ -20,15 +20,20 @@ Build, Measure, Plan and Execute work with both custom PyTorch models and catalo
 
 For a custom PyTorch model, `localmotion.build_step` accepts your module, optimizer, loss and example inputs directly. You can also register the model in an extension package to train it through the client. See the [phase APIs](docs/python/phases.md) and [extension guide](docs/python/advanced/writing-extensions.md).
 
-The model catalog supports full-parameter, partial-parameter, and LoRA training for these families. [Catalog and presets](docs/python/catalog.md)
+### Built-in models
 
-- **Inkling-2-Mini**
-- **GLM-5.3** / **GLM-5.3-Flash**
-- **Qwen3.5**, **Qwen3.6**, **Qwen3.8** (dense)
-- **Qwen3.5-MoE**, **Qwen3.6-MoE**
-- **Qwen3** / **Qwen3-MoE**
-- **OLMoE**
-- **Llama 3**
+LocalMotion supports full-parameter, partial-parameter, and LoRA training. The model links below are representative checkpoints for text training. [Architecture names and presets](docs/python/catalog.md#model-architectures)
+
+| Family | Models |
+| --- | --- |
+| Inkling | [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) |
+| GLM | [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3)<br>[GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) |
+| Qwen3.8 | [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) |
+| Qwen3.6 | [Qwen3.6-27B](https://huggingface.co/Qwen/Qwen3.6-27B)<br>[Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) (MoE) |
+| Qwen3.5 | [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B)<br>[Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)<br>[Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B)<br>[Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) (MoE) |
+| Qwen3 | [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B)<br>[Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B)<br>[Qwen3-32B](https://huggingface.co/Qwen/Qwen3-32B)<br>[Qwen3-30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B) (MoE) |
+| OLMoE | [OLMoE-1B-7B-0125](https://huggingface.co/allenai/OLMoE-1B-7B-0125) |
+| Llama 3 | [Llama-3.2-1B](https://huggingface.co/meta-llama/Llama-3.2-1B)<br>[Llama-3.1-8B](https://huggingface.co/meta-llama/Llama-3.1-8B) |
 
 ## Benchmarked workloads
 
