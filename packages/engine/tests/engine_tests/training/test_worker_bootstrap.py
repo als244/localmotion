@@ -50,7 +50,13 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
 ):
     worker = prepared_worker()
     expected = worker.startup
-    launch = WorkerLaunch(expected, ("fixture",))
+    launch = WorkerLaunch(
+        expected,
+        ("fixture",),
+        execution=replace(
+            worker.bindings.setup.config.execution, verify_restore_model_code=True
+        ),
+    )
     incoming = io.BytesIO()
     write_message(incoming, call() if issue == "initial" else launch)
     incoming.seek(0)
@@ -66,14 +72,14 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
         events.append("integrity")
         return tmp_path / "bundle"
 
-    bundle = SimpleNamespace(config=worker.bindings.setup.config)
+    saved_bundle = bootstrap.TrainingBundle(worker.bindings.setup.config, {}, {}, {})
 
     def resolve(registry, config):
-        assert registry == "registry" and config is bundle.config
+        assert registry == "registry" and config.execution == launch.execution
         return "setup"
 
     def bind(value, inventory):
-        assert value is bundle and inventory == "inventory"
+        assert value.config.execution == launch.execution and inventory == "inventory"
         events.append("bundle")
         return "family"
 
@@ -118,7 +124,7 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
 
     monkeypatch.setattr(bootstrap, "load_registry", load)
     monkeypatch.setattr(bootstrap, "verify_file", verify)
-    monkeypatch.setattr(bootstrap.TrainingBundle, "load", lambda _: bundle)
+    monkeypatch.setattr(bootstrap.TrainingBundle, "load", lambda _: saved_bundle)
     monkeypatch.setattr(bootstrap, "resolve_plan_setup", resolve)
     monkeypatch.setattr(bootstrap, "prepare_layouts", lambda setup: "layouts")
     monkeypatch.setattr(bootstrap, "capture_inventory", lambda layouts: "inventory")

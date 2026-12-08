@@ -92,7 +92,7 @@ class WorkerNode:
                 weights,
                 worker.restore,
                 worker.initial_weights,
-                profiler=worker.bindings.setup.config.execution.profiler,
+                execution=worker.bindings.setup.config.execution,
             )
             for rank, worker in sorted(prepared.items())
         }

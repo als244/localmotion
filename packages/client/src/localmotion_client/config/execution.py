@@ -44,6 +44,10 @@ class Execution(Record):
         than the budget, or more outside its execution pool than the
         headroom allows. False reports such overruns and continues. Pool
         bounds are enforced either way.
+    verify_restore_model_code : bool, default False
+        Require the exact recorded model implementation when restoring a
+        checkpoint or weights export that omits frozen parameters. Restoring
+        omitted weights always checks model settings and uses the recorded base.
     """
 
     seed: int = 0
@@ -52,6 +56,7 @@ class Execution(Record):
     idle_timeout_seconds: float | None = None
     profiler: Mapping[str, Value] | None = None
     reject_overbudget: bool = False
+    verify_restore_model_code: bool = False
 
     def __post_init__(self) -> None:
         integer(self.seed, "seed")
@@ -59,6 +64,8 @@ class Execution(Record):
         integer(self.max_pending_requests, "max_pending_requests", minimum=1)
         if type(self.reject_overbudget) is not bool:
             raise TypeError("reject_overbudget must be a bool")
+        if type(self.verify_restore_model_code) is not bool:
+            raise TypeError("verify_restore_model_code must be a bool")
         if (
             self.idle_timeout_seconds is not None
             and number(self.idle_timeout_seconds, "idle_timeout_seconds") <= 0
@@ -66,6 +73,13 @@ class Execution(Record):
             raise ValueError("idle_timeout_seconds must be positive or None")
         if self.profiler is not None:
             object.__setattr__(self, "profiler", mapping(self.profiler, "profiler"))
+
+    def to_dict(self) -> dict[str, Any]:
+        value = super().to_dict()
+        # Existing plan summaries and checkpoint configurations are content-addressed.
+        if not self.verify_restore_model_code:
+            del value["verify_restore_model_code"]
+        return value
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> Self:

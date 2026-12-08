@@ -292,9 +292,29 @@ class ResolvedTraining(Record):
         ResolvedTraining
             The same computation and initialization with the requested capture settings.
         """
-        if self.execution.profiler == settings:
+        return self.with_run_options(replace(self.execution, profiler=settings))
+
+    def with_run_options(self, execution: Execution) -> Self:
+        """Apply run options that reuse the saved computation.
+
+        Parameters
+        ----------
+        execution : Execution
+            Supplies the profiler settings and the frozen-base model-code check.
+
+        Returns
+        -------
+        ResolvedTraining
+            This configuration with the supplied run options.
+        """
+        options = replace(
+            self.execution,
+            profiler=execution.profiler,
+            verify_restore_model_code=execution.verify_restore_model_code,
+        )
+        if options == self.execution:
             return self
-        return replace(self, execution=replace(self.execution, profiler=settings))
+        return replace(self, execution=options)
 
     def worker_memory(self, rank: int) -> Memory:
         """Return the resolved memory budget for one logical worker.

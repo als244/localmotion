@@ -45,10 +45,9 @@ def serve(
     # It has already rechecked this exact immutable artifact. Resolve local source
     # identities and bindings, without re-deriving IR or simulating every schedule.
     with phase("Bind installed sources and worker configuration"):
-        if launch.profiler != bundle.config.execution.profiler:
-            bundle = bundle.with_initialization(
-                bundle.config.with_profiler(launch.profiler)
-            )
+        config = bundle.config.with_run_options(launch.execution)
+        if config is not bundle.config:
+            bundle = bundle.with_initialization(config)
         inventory = capture_inventory(
             prepare_layouts(resolve_plan_setup(registry, bundle.config))
         )

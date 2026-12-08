@@ -49,7 +49,8 @@ def reconcile_local_plans(
     re-derivation of every distinct proposed Program and schedule, before use.
     This never invokes build/measure, per-Plan search, or a workload factory.
     """
-    if submitted.config != inventory.layouts.setup.config:
+    config = inventory.layouts.setup.config
+    if submitted.config.with_run_options(config.execution) != config:
         raise ValueError("local Plans differ from the resolved configuration")
     exported = planning_requests(inventory)
     candidates = exported["candidates"]

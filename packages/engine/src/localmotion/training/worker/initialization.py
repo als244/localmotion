@@ -82,7 +82,7 @@ def prepare_frozen_initialization(
     )
     model = replace(setup.model, settings=base.model)
     return PreparedInitialization(
-        context, model.describe_initialization(context), base.source
+        context, model.describe_initialization(context), model.source
     )
 
 

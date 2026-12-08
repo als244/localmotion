@@ -11,11 +11,15 @@ from localmotion_client.protocol.training import ResolvedTraining
 
 
 def validate_base(base: FrozenBase, configuration: ResolvedTraining) -> None:
-    if (
-        base.source != configuration.component_sources["model"]
-        or replace(configuration.model, initialize=base.model.initialize) != base.model
-    ):
+    if replace(configuration.model, initialize=base.model.initialize) != base.model:
         raise ValueError("checkpoint frozen base differs from the resolved model")
+    if configuration.execution.verify_restore_model_code:
+        installed = configuration.component_sources["model"]
+        if installed != base.source:
+            raise ValueError(
+                "checkpoint frozen base model code differs from the installed model "
+                f"(saved {base.source}, installed {installed})"
+            )
 
 
 def omits_frozen_parameters(family: PreparedPlans) -> bool:

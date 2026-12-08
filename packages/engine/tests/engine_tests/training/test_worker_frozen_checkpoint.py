@@ -21,8 +21,9 @@ from localmotion.training.worker.bindings import BoundWorkerCall
 from localmotion.training.worker.checkpoint_reader import WorkerCheckpointReader
 from localmotion.training.worker.checkpoint_records import RankRestore
 from localmotion.training.worker.checkpoint_writer import WorkerCheckpointWriter
+from localmotion.training.worker.initialization import prepare_frozen_initialization
 from localmotion.training.worker.protocol import WorkerCall
-from localmotion_client import Weights
+from localmotion_client import Execution, Weights
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.checkpoint_settings import SaveSettings
 from localmotion_client.protocol.checkpoints import (
@@ -34,7 +35,14 @@ from localmotion_client.protocol.requests import ArtifactRef
 
 
 def fixture(
-    tmp_path, *, artifact=False, capacity=256, peak=128, fail=False, disk_bytes=0
+    tmp_path,
+    *,
+    artifact=False,
+    capacity=256,
+    peak=128,
+    fail=False,
+    disk_bytes=0,
+    verify_restore_model_code=False,
 ):
     value, files, events = executor(), {}, []
     value.plan.program.digest = "a" * 64
@@ -73,7 +81,10 @@ def fixture(
             peak_bytes=peak, chunk_bytes=16, open=open_loader, disk_bytes=disk_bytes
         )
 
-    setup = preparation(describe)
+    setup = preparation(
+        describe,
+        execution=Execution(verify_restore_model_code=verify_restore_model_code),
+    )
     base = FrozenBase(setup.config.model, setup.model.source)
     if artifact:
         from hashlib import sha256
@@ -156,16 +167,33 @@ def save(tmp_path, reader, boundary, files):
 
 
 @pytest.mark.parametrize("artifact", [False, True])
+@pytest.mark.parametrize("verify_restore_model_code", [False, True])
 def test_partial_service_rank_roundtrip_retains_mutations_buffers_and_optimizer(
-    tmp_path, artifact
+    tmp_path, artifact, verify_restore_model_code
 ):
-    value, budget, base, reader, files, events = fixture(tmp_path, artifact=artifact)
+    value, budget, base, reader, files, events = fixture(
+        tmp_path, artifact=artifact, verify_restore_model_code=verify_restore_model_code
+    )
+    # Encode an actual saved generation under the previous implementation.
+    previous = replace(base.source, digest="f" * 64)
+    base = replace(base, source=previous)
+    reader.frozen_base = base
     expected = {name: tensor.clone() for name, tensor in value.values.items()}
     source, manifest = save(tmp_path, reader, info(base), files)
     assert manifest["omitted_parameters"] == ["base", "tied_base"]
     assert {row["name"] for row in manifest["tensors"]} == expected.keys() - {"base"}
     for tensor in value.values.values():
         tensor.fill_(-1)
+    if verify_restore_model_code:
+        with pytest.raises(ValueError, match="model code differs"):
+            reader.prepare_source(source)
+        assert not events
+        for tensor in value.values.values():
+            assert torch.all(tensor == -1)
+        return
+    initial = prepare_frozen_initialization(reader.setup, base, 0)
+    assert initial.source == reader.setup.model.source
+    assert initial.source != previous
     path = reader.prepare_source(source)
     assert not events  # Preflight describes the loader without opening it.
     reader.load(source, path)
@@ -204,7 +232,7 @@ def test_restore_switches_base_and_full_restore_clears_omission_provenance(tmp_p
 
 
 @pytest.mark.parametrize(
-    "failure", ["source", "model", "staging", "disk", "missing_artifact", "no_hook"]
+    "failure", ["model", "staging", "disk", "missing_artifact", "no_hook"]
 )
 def test_base_preflight_rejects_before_opening_or_mutating(tmp_path, failure):
     value, budget, base, reader, files, events = fixture(
@@ -214,9 +242,7 @@ def test_base_preflight_rejects_before_opening_or_mutating(tmp_path, failure):
     )
     source, _ = save(tmp_path, reader, info(base), files)
     expected = {name: tensor.clone() for name, tensor in value.values.items()}
-    if failure == "source":
-        base = replace(base, source=replace(base.source, digest="f" * 64))
-    elif failure == "model":
+    if failure == "model":
         base = replace(base, model=replace(base.model, config={"wrong": True}))
     elif failure == "staging":
         reader.budget = BufferBudget(128)

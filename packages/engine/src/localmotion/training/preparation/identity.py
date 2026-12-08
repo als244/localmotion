@@ -7,22 +7,22 @@ from importlib.metadata import version
 from pathlib import Path
 
 import localmotion_client
+from localmotion_client.config import Execution
 from localmotion_client.protocol.components import ComponentSource
 from localmotion_client.protocol.training import ResolvedTraining
 
 
 def without_initialization(config: ResolvedTraining) -> ResolvedTraining:
-    """Compare computation settings independently of weight provenance and capture.
+    """Compare computation settings independently of initialization and run options.
 
     Every compute source, control, capability, seed and memory policy remains
-    exact. profiler capture is excluded because it does not alter compiled graphs
-    or schedules and host headroom is rechecked before worker admission.
+    exact. Profiling and restore verification do not change graphs or schedules.
+    Host headroom is rechecked before worker admission.
     Installed hooks and captures must still be rechecked before executable reuse.
     """
     return replace(
-        config,
+        config.with_run_options(Execution()),
         model=replace(config.model, initialize=None),
-        execution=replace(config.execution, profiler=None),
         reference_component=None,
         component_sources={
             key: value

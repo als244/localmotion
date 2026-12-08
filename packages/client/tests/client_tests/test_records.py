@@ -73,6 +73,7 @@ def test_resolved_weight_metadata_is_owned_and_roundtrips_with_the_model():
         Memory(device_gib=0, spill_gib=0),
         Execution(),
         Execution(reject_overbudget=True),
+        Execution(verify_restore_model_code=True),
         Operation("logprobs", mode="training"),
         Weights.artifact("checkpoint_123"),
     ],
@@ -115,6 +116,7 @@ def test_nonportable_configuration_is_refused(value):
         lambda: Execution(idle_timeout_seconds=0),
         lambda: Execution(reject_overbudget=1),
         lambda: Execution(reject_overbudget="false"),
+        lambda: Execution(verify_restore_model_code="false"),
         lambda: Operation("logprobs", mode="other"),
     ],
 )
@@ -131,6 +133,15 @@ def test_unknown_record_fields_are_not_silently_ignored():
 def test_omitted_budget_enforcement_matches_the_executor_reporting_default():
     assert Execution().reject_overbudget is False
     assert Execution.from_dict({"seed": 7}).reject_overbudget is False
+
+
+def test_restore_code_check_is_opt_in_and_preserves_existing_config_bytes():
+    assert Execution.from_dict({}).verify_restore_model_code is False
+    assert "verify_restore_model_code" not in Execution().to_dict()
+    assert (
+        Execution(verify_restore_model_code=True).to_dict()["verify_restore_model_code"]
+        is True
+    )
 
 
 def test_capacity_names_are_not_reserved_for_text():

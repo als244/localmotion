@@ -290,6 +290,11 @@ The service can reuse a cached checksum for an unchanged file. A saved
 `local-sha256:` revision retains full verification, including when restoring
 a LoRA adapter against its frozen base.
 
+The checkpoint also records the installed model implementation that loaded its
+frozen parameters. To require matching code on restore, set
+`Execution(verify_restore_model_code=True)` for the run. This option is
+independent of weight-file verification.
+
 The Hub loader verifies content checksums, streams downloads in
 1 MiB chunks and uses the existing parameter-range readers. Compatible cached Hub
 files are read without modification. New files live in a private temporary directory

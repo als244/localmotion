@@ -293,12 +293,9 @@ class LocalCreation:
                         family.memory,
                         self._execution.plan_host_limit(creation, capture),
                     )
-            if (
-                saved_config.with_profiler(bundle.config.execution.profiler)
-                != bundle.config
-            ):
+            if saved_config.with_run_options(bundle.config.execution) != bundle.config:
                 # Changed initialization must travel with the executable archive.
-                # The worker launch carries the run's profiler settings separately.
+                # The worker launch carries the profiler and restore policy separately.
                 path = root / BUNDLE_NAME
                 path.unlink()
                 bundle.save(path, max_bytes=limits.preparation_disk_bytes - 8192)
@@ -562,7 +559,10 @@ class LocalCreation:
         if plans.media_type == LOCAL_PLANS_MEDIA_TYPE:
             submitted = LocalPlans.load(path)
             path.unlink()  # Owned upload scratch; the original remains stored.
-            if submitted.config != creation.config:
+            if (
+                submitted.config.with_run_options(creation.config.execution)
+                != creation.config
+            ):
                 raise ValueError("local Plans differ from the resolved configuration")
             self._admit_host(
                 limits.transfer_bytes + limits.preparation_host_bytes,
