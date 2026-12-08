@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" role="img" aria-label="The web of resource tradeoffs during training">
-  <title>The web of resource tradeoffs during training</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 368" width="1120" height="368" role="img" aria-label="Training resource tradeoffs">
+  <title>Training resource tradeoffs</title>
   <desc>Workload and hardware shape a network of eight coupled training choices. Each pair is linked, including microbatch size and asynchronous hierarchical transfers. Pale green, gold and rose regions mark compute, memory and communication.</desc>
   <defs>
     <linearGradient id="compute-region" gradientUnits="userSpaceOnUse" x1="560" y1="82" x2="560" y2="286">
@@ -28,9 +28,9 @@
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#c46224"/>
     </marker>
   </defs>
-  <rect x="0" y="0" width="1120" height="420" rx="12" fill="#fcfcfb" stroke="#d8dfe3" stroke-width="1"/>
+  <rect x="0" y="0" width="1120" height="368" rx="12" fill="#fcfcfb" stroke="#d8dfe3" stroke-width="1"/>
 
-<text x="27" y="42" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="32" font-weight="700" fill="#1c2428">The web of resource tradeoffs during training</text>
+<g transform="translate(0,-52)">
 <rect x="24" y="70" width="226" height="317" rx="10" fill="#fff" stroke="#d8dfe3"/>
 <rect x="25" y="71" width="224" height="55" rx="9" fill="#eaf3fa" stroke="none"/>
 <rect x="25" y="111" width="224" height="15" rx="0" fill="#eaf3fa" stroke="none"/>
@@ -118,4 +118,5 @@
 <text x="303" y="395.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="700" fill="white">Memory</text>
 <rect x="707" y="373" width="156" height="34" rx="17" fill="#8e2a35" stroke="#8e2a35"/>
 <text x="785" y="395.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="700" fill="white">Communication</text>
+</g>
 </svg>

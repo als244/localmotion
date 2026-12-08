@@ -1,15 +1,15 @@
 LocalMotion
 ===========
 
-**High-throughput large model, long-context training under strict memory budgets.**
+**Powers high-throughput large model, long-context training under strict memory budgets**
+
+.. image:: assets/resource-tradeoffs.svg
+   :alt: Workload and hardware shape training choices that trade compute, memory, and communication against one another.
 
 LocalMotion compiles PyTorch training steps, measures compute, memory, and
 communication costs, and solves for a verified execution plan that jointly
 optimizes **microbatch sizing, parallelism, recomputation, task ordering,
 and asynchronous collective communication and hierarchical data movement**.
-
-.. image:: assets/resource-tradeoffs.svg
-   :alt: Workload and hardware shape training choices that trade compute, memory, and communication against one another.
 
 LocalMotion Pipeline
 --------------------
