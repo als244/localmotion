@@ -11,13 +11,15 @@ CHECKPOINT = (
     .resolve()
 )
 DATA = Path(
-    os.environ.get("GLM_SFT_DATA", "data/longcite-glm53-flash-32k")
+    os.environ.get("GLM_SFT_DATA", "data/longcite-glm53-flash-32k-424")
 ).expanduser()
 OUTPUT = Path(os.environ.get("LOCALMOTION_OUTPUT", "runs/glm53-flash"))
 
 RANKS = 8
 SEQUENCE_LENGTH = 32768
-STEPS = 4
+TRACE_STEP = 51
+PROFILER_STEPS = 2
+STEPS = TRACE_STEP + PROFILER_STEPS
 
 
 def workload():

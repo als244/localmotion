@@ -1,4 +1,4 @@
-"""Prepare 32 distinct, full-length GLM instruction examples from LongCite-45k."""
+"""Prepare full-length GLM instruction examples from LongCite-45k."""
 
 import argparse
 import hashlib

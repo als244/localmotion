@@ -140,6 +140,10 @@ limits = replace(
 Server(service_root="runs/service", limits=limits).serve()
 ```
 
+For the GLM example's two-update profiler capture, the benchmark also set
+`limits.creation.profiler` to 2 GiB of host memory (`host_bytes`), 3 GiB of
+disk (`disk_bytes`) per worker, and 240 seconds to finalize (`finish_seconds`).
+
 ## Checkpoint lookup and component packages
 
 For an unpinned `Model.from_pretrained("Qwen/Qwen3.5-9B")`, the server looks for
