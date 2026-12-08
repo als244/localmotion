@@ -36,7 +36,7 @@ LocalMotion supports full-parameter, partial-parameter, and LoRA training. The m
 
 Global batch sizes are token limits. Memory budgets are per GPU worker. Throughput uses the actual global input tokens divided by the traced update duration on rank 0 and the GPU count.
 
-| Workload | Global batch<br>tokens | Max seq.<br>len. | GPUs | GPU budget<br>(GiB) | Host budget<br>(GiB) | Throughput<br>(tok/s/GPU) | Reports | Source |
+| Workload | Global batch<br>tokens | Seq.<br>Length | GPUs | GPU budget<br>(GiB) | Host budget<br>(GiB) | Throughput<br>(tok/s/GPU) | Reports | Source |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | --- |
 | Qwen3-30B-A3B<br>Pretraining | 2M | 4K | 8 × H100 | 20 | 96 | 14,396 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) | [Code](examples/pipeline/qwen30b/README.md#eight-gpus) |
 | Qwen3-30B-A3B<br>Pretraining | 2M | 4K | 16 × H100 | 20 | 96 | 13,589 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) | [Code](examples/pipeline/qwen30b/README.md#sixteen-gpus) |
