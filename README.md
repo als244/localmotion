@@ -34,7 +34,7 @@ LocalMotion supports full-parameter, partial-parameter, and LoRA training. The m
 
 ## Benchmarked workloads
 
-Global batch sizes are token limits. Memory budgets are per GPU worker. Throughput uses the actual global input tokens divided by the traced update duration on rank 0 and the GPU count.
+Memory budgets are per rank.
 
 | Workload | Global batch<br>tokens | Seq.<br>Length | GPUs | GPU budget<br>(GiB) | Host budget<br>(GiB) | Throughput<br>(tok/s/GPU) | Reports | Source |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | --- |
