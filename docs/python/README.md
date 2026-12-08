@@ -11,7 +11,7 @@ measurement, plan and execute a training run in Python.
 | Work with a custom PyTorch training step | [Phase APIs](phases.md#working-with-individual-programs) |
 | Describe custom inputs or prepare a training batch | [Data, batches and model inputs](data.md) |
 | Train through the public service | [Client workflow](client.md) |
-| Run an editable training example | [Standalone demos](../../examples/demos/README.md) |
+| Run an editable training example | [Standalone demos](../../examples/client/README.md) |
 | Split updates, evaluate and resume from a checkpoint | [Training workflow](advanced/training-workflow.md) |
 | Specify layouts, stage policies or trainable parameters | [Advanced Build](advanced/build/index.md) |
 | Compare budgets, recomputation and schedule variants | [Advanced Plan](advanced/planning.md) |

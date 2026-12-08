@@ -132,23 +132,23 @@ def test_resolve_training_rejects_unequal_shares_within_shared_partition() -> No
 
 
 def test_select_hardware_mixed_gpus_explicit_and_cooperating_groups() -> None:
-    chicago = HardwareNode(
-        "chicago",
+    node_a = HardwareNode(
+        "node-a",
         "lab",
-        (HardwareDevice("c-gpu-0", 0, "RTX 5090", 32 << 30, True),),
+        (HardwareDevice("c-gpu-0", 0, "GPU-A", 32 << 30, True),),
         128 << 30,
         128 << 30,
         driver="570.0",
     )
-    tubingen = HardwareNode(
-        "tubingen",
+    node_b = HardwareNode(
+        "node-b",
         "lab",
-        (HardwareDevice("t-gpu-0", 0, "RTX 3090", 24 << 30, True),),
+        (HardwareDevice("t-gpu-0", 0, "GPU-B", 24 << 30, True),),
         128 << 30,
         128 << 30,
         driver="570.0",
     )
-    mixed = HardwareInventory((chicago, tubingen))
+    mixed = HardwareInventory((node_a, node_b))
 
     # Default automatic selection refuses mixed GPU types.
     with pytest.raises(HardwareSelectionError):
@@ -160,13 +160,13 @@ def test_select_hardware_mixed_gpus_explicit_and_cooperating_groups() -> None:
         ranks=2,
         device_bytes=(28 << 30, 20 << 30),
         worker_resources=(
-            Resources(node="chicago", gpu_type="RTX 5090"),
-            Resources(node="tubingen", gpu_type="RTX 3090"),
+            Resources(node="node-a", gpu_type="GPU-A"),
+            Resources(node="node-b", gpu_type="GPU-B"),
         ),
     )
     assert [(w.node, w.device.gpu_type) for w in sel.workers] == [
-        ("chicago", "RTX 5090"),
-        ("tubingen", "RTX 3090"),
+        ("node-a", "GPU-A"),
+        ("node-b", "GPU-B"),
     ]
     assert len(sel.worker_resources) == 2
     assert sel.resources.gpu_type is None
@@ -178,8 +178,8 @@ def test_select_hardware_mixed_gpus_explicit_and_cooperating_groups() -> None:
             ranks=2,
             device_bytes=(20 << 30, 28 << 30),
             worker_resources=(
-                Resources(node="chicago"),
-                Resources(node="tubingen"),
+                Resources(node="node-a"),
+                Resources(node="node-b"),
             ),
         )
 
@@ -240,28 +240,28 @@ def test_resolve_worker_memories_sizes_each_gpu_individually() -> None:
             WorkerSettings(memory=Memory(0, 0), input_share=1),
         ],
     )
-    chicago = HardwareNode(
-        "chicago",
+    node_a = HardwareNode(
+        "node-a",
         "lab",
-        (HardwareDevice("c-0", 0, "RTX 5090", 32 << 30, True),),
+        (HardwareDevice("c-0", 0, "GPU-A", 32 << 30, True),),
         128 << 30,
         128 << 30,
         driver="570.0",
     )
-    tubingen = HardwareNode(
-        "tubingen",
+    node_b = HardwareNode(
+        "node-b",
         "lab",
-        (HardwareDevice("t-0", 0, "RTX 3090", 24 << 30, True),),
+        (HardwareDevice("t-0", 0, "GPU-B", 24 << 30, True),),
         64 << 30,
         64 << 30,
         driver="570.0",
     )
-    inv = HardwareInventory((chicago, tubingen))
+    inv = HardwareInventory((node_a, node_b))
     sel = select_hardware(
         inv,
         ranks=2,
         device_bytes=worker_device_request_bytes(setup.config, 2),
-        worker_resources=(Resources(node="chicago"), Resources(node="tubingen")),
+        worker_resources=(Resources(node="node-a"), Resources(node="node-b")),
     )
     _, resolved_workers = resolve_worker_memories(setup.config, sel.workers, inv)
     # 5090 gets ~90% of 32 GiB (~28.8 GiB); 3090 gets ~90% of 24 GiB (~21.6 GiB).
@@ -297,7 +297,7 @@ def _combine_host_worker(rank: int, rendezvous: str, out_path: str) -> None:
         )
         # Rank 0 = fast GPU (5090), Rank 1 = slower GPU (3090)
         rate = 50e9 if rank == 0 else 12e9
-        hw_class = {"gpu": "RTX 5090"} if rank == 0 else {"gpu": "RTX 3090"}
+        hw_class = {"gpu": "GPU-A"} if rank == 0 else {"gpu": "GPU-B"}
         combined = combine_host(
             CommunicationInfo(rate, rate),
             bound,

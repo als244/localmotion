@@ -16,8 +16,8 @@ localmotion/
 │   └── pyproject.toml    engine metadata and dependencies
 ├── packages/workloads/    optional models, objectives and registered setup hooks
 ├── examples/              runnable training workflows
-│   ├── pretrain/          separate build, measure, plan and execute scripts
-│   ├── demos/             short clients with explicit training settings
+│   ├── pipeline/          separate build, measure, plan and execute scripts
+│   ├── client/            short clients with explicit training settings
 │   ├── advanced/          build policies, offline planning and checkpoint resume
 │   ├── data/              shared token and conversation readers
 │   └── extensions/        standalone extension package

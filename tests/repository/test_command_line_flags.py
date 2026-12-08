@@ -100,7 +100,7 @@ def _readers(path: Path) -> list[Path]:
     a flag nothing reads, which is what this checks.
     """
 
-    if path == ROOT / "examples/demos/_options.py":
+    if path == ROOT / "examples/client/_options.py":
         return sorted(path.parent.glob("*.py"))
     package_commands = {
         ROOT / "qualification/numerical/run.py",

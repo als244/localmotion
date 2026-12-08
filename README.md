@@ -36,15 +36,15 @@ Global batch sizes are token limits. Memory budgets are per GPU worker. Throughp
 
 | Workload | Global batch<br>tokens | Max seq.<br>len. | GPUs | GPU budget<br>(GiB) | Host budget<br>(GiB) | Throughput<br>(tok/s/GPU) | Reports | Source |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | --- |
-| Qwen3-30B-A3B<br>Pretraining | 2M | 4K | 8 × H100 | 20 | 96 | 14,396 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) | [Code](examples/pretrain/qwen30b-combined/README.md) |
-| Qwen3-30B-A3B<br>Pretraining | 2M | 4K | 16 × H100 | 20 | 96 | 13,589 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) | [Code](examples/pretrain/qwen30b-dp16/README.md) |
-| GLM-5.3-Flash<br>LoRA SFT | 256K | 32K | 8 × H100 | 77 | 96 | 2,781 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html) | [Code](examples/posttrain/glm53-flash-lora-dp8/README.md) |
-| Inkling-2-Mini<br>LoRA | 64K | 8K | 1 × RTX 5090 | 30 | 64 | 4,074 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/runtime.html) | [Code](examples/demos/inkling2_mini_lora.py) |
-| Qwen3.6-27B<br>LoRA | 64K | 64K | 1 × RTX 5090 | 30 | 128 | 919 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/runtime.html) | [Code](examples/demos/qwen36_27b_64k.py) |
-| Qwen3.5-9B<br>Full SFT | 64K | 8K | 1 × RTX 5090 | 24 | 128 | 3,632 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/runtime.html) | [Code](examples/demos/qwen35_9b_full.py) |
-| Qwen3.5-35B-A3B<br>LoRA SFT | 64K | 8K | 1 × RTX 5090 | 24 | 128 | 6,017 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/runtime.html) | [Code](examples/demos/qwen35_35b_lora.py) |
-| Qwen3.5-35B-A3B<br>LoRA | 32K | 32K | 1 × RTX 5090 | 12 | 128 | 3,927 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/runtime.html) | [Code](examples/demos/qwen35_35b_32k.py) |
-| Qwen3.5-35B-A3B<br>LoRA | 128K | 128K | 1 × RTX 5090 | 31 | 128 | 2,502 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/runtime.html) | [Code](examples/demos/qwen35_35b_128k.py) |
+| Qwen3-30B-A3B<br>Pretraining | 2M | 4K | 8 × H100 | 20 | 96 | 14,396 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) | [Code](examples/pipeline/qwen30b/README.md#eight-gpus) |
+| Qwen3-30B-A3B<br>Pretraining | 2M | 4K | 16 × H100 | 20 | 96 | 13,589 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) | [Code](examples/pipeline/qwen30b/README.md#sixteen-gpus) |
+| GLM-5.3-Flash<br>LoRA SFT | 256K | 32K | 8 × H100 | 77 | 96 | 2,781 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html) | [Code](examples/pipeline/glm53_flash/README.md) |
+| Inkling-2-Mini<br>LoRA | 64K | 8K | 1 × RTX 5090 | 30 | 64 | 4,074 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/runtime.html) | [Code](examples/client/inkling2_mini_lora.py) |
+| Qwen3.6-27B<br>LoRA | 64K | 64K | 1 × RTX 5090 | 30 | 128 | 919 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/runtime.html) | [Code](examples/client/qwen36_27b_64k.py) |
+| Qwen3.5-9B<br>Full SFT | 64K | 8K | 1 × RTX 5090 | 24 | 128 | 3,632 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/runtime.html) | [Code](examples/client/qwen35_9b_full.py) |
+| Qwen3.5-35B-A3B<br>LoRA SFT | 64K | 8K | 1 × RTX 5090 | 24 | 128 | 6,017 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/runtime.html) | [Code](examples/client/qwen35_35b_lora.py) |
+| Qwen3.5-35B-A3B<br>LoRA | 32K | 32K | 1 × RTX 5090 | 12 | 128 | 3,927 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/runtime.html) | [Code](examples/client/qwen35_35b_32k.py) |
+| Qwen3.5-35B-A3B<br>LoRA | 128K | 128K | 1 × RTX 5090 | 31 | 128 | 2,502 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/runtime.html) | [Code](examples/client/qwen35_35b_128k.py) |
 
 ## Install
 
@@ -66,9 +66,9 @@ Setup installs the engine, training service, client and CPU planner. For a separ
 | [Documentation (Read the Docs)](https://localmotion.readthedocs.io/en/latest/) | Hosted user guides and Python API reference |
 | [Installation](docs/install.md) | GPU training, client and CPU planner setup |
 | [LocalMotion Pipeline](docs/python/phases.md) | Phase inputs, outputs and public APIs |
-| [Client guide](docs/python/client.md) | Connections, training runs, plans, validation, and checkpoints |
+| [Client guide](docs/python/client.md) | [Start a training service](docs/python/client.md#start-the-service), submit updates, validate batches and save checkpoints |
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
-| [Runnable examples](examples/README.md) | Pretraining and post-training phase scripts, client demos, advanced workflows, and a custom extension |
+| [Runnable examples](examples/README.md) | Qwen and GLM pipeline scripts, training client recipes, advanced workflows, and a custom extension |
 | [Model catalog](docs/python/catalog.md) | Supported architectures and checkpoints, LoRA, and training objectives |
 | [Advanced usage](docs/python/advanced/README.md) | Build policies, planning candidates, split updates, custom extensions and diagnostics |
 | [Full documentation index](docs/README.md) | Architecture, engine APIs, C interface, and contributor reference |

@@ -33,7 +33,8 @@ nothing, and it does not measure bandwidth or predict training performance.
 from localmotion_client import Resources
 
 # Use names reported by list_hardware().
-resources = Resources(pool="lab", gpu_type="NVIDIA GeForce RTX 5090")
+device = service.list_hardware().result().nodes[0].devices[0]
+resources = Resources(gpu_type=device.gpu_type)
 ```
 
 Every field is optional. A pool groups hardware supplied by the service operator;
@@ -41,7 +42,7 @@ a GPU-type constraint permits the service to choose any matching devices. To
 choose exact devices instead:
 
 ```python
-resources = Resources(node="chicago", devices=[0])
+resources = Resources(node="node-a", devices=[0])
 ```
 
 Numeric indexes refer to that node's assigned inventory, not to physical PCI
@@ -136,12 +137,12 @@ training = service.create_training_client(
     global_batch=batch_config,
     workers=[
         WorkerSettings(
-            resources=Resources(node="chicago"),
+            resources=Resources(node="node-a"),
             memory=Memory(device_gib=24, spill_gib=24),
             input_share=3.0,  # 75% of each global batch on the faster GPU
         ),
         WorkerSettings(
-            resources=Resources(node="tubingen"),
+            resources=Resources(node="node-b"),
             memory=Memory(device_gib=16, spill_gib=24),
             input_share=1.0,  # 25% of each global batch on the slower GPU
         ),

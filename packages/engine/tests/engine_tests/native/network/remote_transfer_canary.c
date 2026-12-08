@@ -3,7 +3,7 @@
  *
  * The mock backend's copies are real memcpy and its device memory is ordinary
  * host memory, so the whole staged path runs on a CPU with a genuine NIC in
- * the middle: device -> ring -> RDMA write -> tubingen, and back. What is
+ * the middle: device -> ring -> RDMA write -> remote peer, and back. What is
  * being certified is the lane, not the accelerator.
  *
  * Needs a daemon, named by LOCALMOTION_NETWORK_PEER as host:port, and skips

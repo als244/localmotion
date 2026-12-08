@@ -11,6 +11,8 @@ from pathlib import Path
 from threading import Event
 from time import monotonic
 
+from engine_tests.fixtures.remote_client import client_hostname, server_host
+
 
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
@@ -92,7 +94,7 @@ with Server(
                 ]
             ),
         ]
-        options["ssh_host"] = "chicago"
+        options["ssh_host"] = server_host()
     else:
         command = [
             sys.executable,
@@ -105,7 +107,7 @@ with Server(
     assert client.returncode == 0, client.stdout + client.stderr
     receipt = json.loads(client.stdout)
     if host:
-        assert receipt["client_host"] == "tubingen"
+        assert receipt["client_host"] == client_hostname()
     assert receipt["all_client_claims_released"]
     deadline = monotonic() + 30
     while service._jobs.used != (0, 0):

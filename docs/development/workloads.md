@@ -40,8 +40,8 @@ group. The provider adapter binds named resources when execution workers start.
 [Expert construction](../../packages/workloads/src/localmotion_workloads/models/moe/construction.py) · [Worker resource adapter](../../packages/workloads/src/localmotion_workloads/integrations/expert_parallel.py)
 
 The workload package pins MLOps in `scripts/setup_mlops.sh`. The engine consumes the
-registered components. Training loops belong in `examples/pretrain/`, client recipes in
-`examples/demos/`, advanced workflows in `examples/advanced/`, and benchmarks in
+registered components. Phase-by-phase workloads belong in `examples/pipeline/`, client recipes in
+`examples/client/`, advanced workflows in `examples/advanced/`, and benchmarks in
 `tools/planning/`.
 
 ## Add a built-in family

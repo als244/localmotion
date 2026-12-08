@@ -117,6 +117,29 @@ address. `server.close()` stops owned work and retains persistent artifacts.
 Closing a client connection does not stop accepted work. See
 [failure handling](failures.md) for run recovery.
 
+### Service limits for the distributed pipeline examples
+
+The Qwen and GLM examples used 64 GiB of preparation host memory, 64 GiB of
+preparation disk and 192 GiB of temporary disk. Set these limits on the service
+that handles Measure and Execute. The per-rank training budgets are set in Plan.
+
+```python
+from dataclasses import replace
+from localmotion.server import Server, ServerLimits
+
+limits = ServerLimits()
+limits = replace(
+    limits,
+    temporary_disk_bytes=192 << 30,
+    creation=replace(
+        limits.creation,
+        preparation_host_bytes=64 << 30,
+        preparation_disk_bytes=64 << 30,
+    ),
+)
+Server(service_root="runs/service", limits=limits).serve()
+```
+
 ## Checkpoint lookup and component packages
 
 For an unpinned `Model.from_pretrained("Qwen/Qwen3.5-9B")`, the server looks for
@@ -245,12 +268,9 @@ srun --ntasks-per-node=1 bash -c '
 Use `ServiceClient(os.environ["LOCALMOTION_URL"], ssl_context=tls)` from the application,
 where `tls = ssl.create_default_context(cafile="/etc/localmotion/ca.crt")`.
 The controller can stay running between measurement and execution allocations.
-The single-node Qwen example starts a local service inside each GPU job. [Qwen pretraining](../../examples/qwen-pretraining.md)
-
-The two-node Qwen example also runs the controller inside the allocation, on the
-first compute node. It starts one daemon per node and saves a two-update Nsight
-report for each of the 16 ranks under Della's `~/storage/`.
-[Two-node Qwen example](../../../examples/pretrain/qwen30b-dp16/README.md)
+The Qwen pipeline uses the same service URL for Measure and Execute. For the
+sixteen-rank recipe, register two nodes with eight GPUs each.
+[Qwen benchmark configurations](../../../examples/pipeline/qwen30b/README.md#sixteen-gpus)
 
 See [Service and node daemons](../../architecture/service/README.md) for the
 registration protocol, relay channels, and fault/reconciliation guarantees.

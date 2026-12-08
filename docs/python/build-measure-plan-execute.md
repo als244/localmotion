@@ -1,6 +1,6 @@
 # Build, measure, plan, execute
 
-The same four phases apply to your own PyTorch model and to models in the catalog. This Qwen3-30B-A3B example builds on one GPU, measures on eight, plans on CPU and executes on eight. [Qwen pretraining walkthrough](../examples/qwen-pretraining.md)
+The same four phases apply to your own PyTorch model and to models in the catalog. This Qwen3-30B-A3B example builds each candidate on a representative device, measures on eight training GPUs, plans on CPU and executes across all eight ranks. [Qwen pretraining walkthrough](../examples/qwen-pretraining.md)
 
 ![Build produces builds.lm, Measure produces measurements.lm, and Plan produces plans.lm. Execute follows the schedule and produces trained weights. The timeline shows gradient reduction overlapping backward computation.](../assets/localmotion-pipeline.svg)
 
@@ -8,7 +8,7 @@ For measurement and execution, `ServiceClient` sends work to a background `Serve
 
 ## 1. Build
 
-Define the Qwen workload, then choose the layouts and microbatch shapes to compile. This build saves programs for eight data-parallel ranks at 8K, 16K, 32K and 64K tokens per rank in `builds.lm`. [Build script](../../examples/pretrain/qwen30b/build.py)
+Define the Qwen workload, then choose the layouts and microbatch shapes to compile. This build saves programs for eight data-parallel ranks at 8K, 16K, 32K and 64K tokens per rank in `builds.lm`. [Build script](../../examples/pipeline/qwen30b/build.py)
 
 ```python
 from localmotion import build_training
@@ -56,7 +56,7 @@ build_training(
 
 ## 2. Measure
 
-The client uploads `builds.lm` to the service, which measures task runtimes, memory and communication on the target GPUs. The client downloads `measurements.lm` automatically. The returned path is on the machine running this script. [Measurement script](../../examples/pretrain/qwen30b/measure.py)
+The client uploads `builds.lm` to the service, which measures task runtimes, memory and communication on the target GPUs. The client downloads `measurements.lm` automatically. The returned path is on the machine running this script. [Measurement script](../../examples/pipeline/qwen30b/measure.py)
 
 ```python
 from localmotion_client import ServiceClient
@@ -67,7 +67,7 @@ with ServiceClient("http://127.0.0.1:8000") as service:
 
 ## 3. Plan
 
-On CPU, choose a global batch size and GPU and spill budgets. Changing the update size reuses the same `measurements.lm`. For a full update, compare 32 × 8K, 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](../../examples/pretrain/qwen30b/plan.py)
+On CPU, choose a global batch size and GPU and spill budgets. Changing the update size reuses the same `measurements.lm`. For a full update, compare 32 × 8K, 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](../../examples/pipeline/qwen30b/plan.py)
 
 ```python
 from localmotion import plan_training
@@ -87,7 +87,7 @@ plan_training(
 
 LocalMotion supports variable-length sequences and packs each global batch into microbatches across the GPUs. This example reads FineWeb-Edu in contiguous 4096-token windows to match the layout of a pretraining dataset prepared with uniform sequence lengths.
 
-Load `plans.lm` and train for ten updates. The live table shows loss and throughput, and the final update writes a runtime trace. [Data, batches and model inputs](data.md) · [Execution script](../../examples/pretrain/qwen30b/execute.py)
+Load `plans.lm` and train for ten updates. The live table shows loss and throughput, and the final update writes a runtime trace. [Data, batches and model inputs](data.md) · [Execution script](../../examples/pipeline/qwen30b/execute.py)
 
 ```python
 from examples.data.text import DocumentBatches

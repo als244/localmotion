@@ -15,6 +15,8 @@ from threading import Event, Thread
 from time import monotonic
 from types import SimpleNamespace
 
+from engine_tests.fixtures.remote_client import client_hostname, server_host
+
 
 class Block(importlib.abc.MetaPathFinder):
     blocked = frozenset({"torch", "triton", "pynvml", "localmotion_workloads"})
@@ -658,7 +660,7 @@ def qualify_public_server():
                         ]
                     ),
                 ]
-                options["ssh_host"] = "chicago"
+                options["ssh_host"] = server_host()
             else:
                 command = [
                     sys.executable,
@@ -675,7 +677,7 @@ def qualify_public_server():
             client_receipt = json.loads(result.stdout)
             assert client_receipt["all_client_claims_released"]
             if host:
-                assert client_receipt["client_host"] == "tubingen"
+                assert client_receipt["client_host"] == client_hostname()
             (directory / "demo-client.json").write_text(
                 json.dumps(client_receipt, indent=2) + "\n"
             )

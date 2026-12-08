@@ -151,8 +151,8 @@ def test_direct_execution_selected_for_local_node(tmp_path: Path) -> None:
     factory, admission, storage, _ = _make_factory(
         tmp_path,
         local_devices=(
-            AssignedDevice("gpu-0", "0", 32 << 30, "RTX 5090"),
-            AssignedDevice("gpu-1", "1", 32 << 30, "RTX 5090"),
+            AssignedDevice("gpu-0", "0", 32 << 30, "GPU-A"),
+            AssignedDevice("gpu-1", "1", 32 << 30, "GPU-A"),
         ),
     )
     try:
@@ -172,26 +172,26 @@ def test_direct_execution_selected_for_local_node(tmp_path: Path) -> None:
 def test_daemon_execution_enforces_no_mixing_and_selects_remote_nodes(
     tmp_path: Path,
 ) -> None:
-    chicago_remote = HardwareNode(
-        "chicago",
+    node_a_remote = HardwareNode(
+        "node-a",
         "lab",
-        (HardwareDevice("c-0", 0, "RTX 5090", 32 << 30, True),),
+        (HardwareDevice("c-0", 0, "GPU-A", 32 << 30, True),),
         128 << 30,
         128 << 30,
         driver="570.0",
     )
-    tubingen_remote = HardwareNode(
-        "tubingen",
+    node_b_remote = HardwareNode(
+        "node-b",
         "lab",
-        (HardwareDevice("t-0", 0, "RTX 3090", 24 << 30, True),),
+        (HardwareDevice("t-0", 0, "GPU-B", 24 << 30, True),),
         128 << 30,
         128 << 30,
         driver="570.0",
     )
     factory, admission, storage, captured = _make_factory(
         tmp_path,
-        local_devices=(AssignedDevice("local-0", "0", 32 << 30, "RTX 5090"),),
-        remote_nodes=(chicago_remote, tubingen_remote),
+        local_devices=(AssignedDevice("local-0", "0", 32 << 30, "GPU-A"),),
+        remote_nodes=(node_a_remote, node_b_remote),
         with_daemon_backend=True,
     )
     try:
@@ -202,20 +202,20 @@ def test_daemon_execution_enforces_no_mixing_and_selects_remote_nodes(
                 TrainingDescription.request(
                     setup_rec,
                     Resources(pool="lab"),
-                    (Resources(node="local-node"), Resources(node="tubingen")),
+                    (Resources(node="local-node"), Resources(node="node-b")),
                 )
             )
-        # All-daemon placement across chicago + tubingen succeeds end-to-end.
+        # All-daemon placement across node_a + node_b succeeds end-to-end.
         preview = factory.describe(
             TrainingDescription.request(
                 setup_rec,
                 Resources(pool="lab"),
-                (Resources(node="chicago"), Resources(node="tubingen")),
+                (Resources(node="node-a"), Resources(node="node-b")),
             )
         )
         assert [(w.node, w.device.gpu_type) for w in preview.hardware] == [
-            ("chicago", "RTX 5090"),
-            ("tubingen", "RTX 3090"),
+            ("node-a", "GPU-A"),
+            ("node-b", "GPU-B"),
         ]
         resolved = resolve_training(
             load_registry(("localmotion-workloads",)), config=preview.config
@@ -227,7 +227,7 @@ def test_daemon_execution_enforces_no_mixing_and_selects_remote_nodes(
         )
         assert len(captured) == 1
         assert captured[0].uses_daemons
-        assert captured[0].nodes == ("chicago", "tubingen")
+        assert captured[0].nodes == ("node-a", "node-b")
     finally:
         storage.close()
         admission.close()

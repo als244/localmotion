@@ -2,7 +2,9 @@
 
 Pretrain Qwen3-30B-A3B on FineWeb-Edu with eight-way data parallelism.
 Compare four microbatch sizes under a 20 GiB GPU memory budget per worker.
-Run the example modules from the repository root.
+Run the example modules from the repository root. They write to `runs/qwen30b/`
+by default. Snippets below use filenames relative to that output directory.
+Start a service for Measure and Execute and set `LOCALMOTION_TOKEN`. [Service setup](../python/client.md#start-the-service)
 
 ## Prepare FineWeb-Edu
 
@@ -55,7 +57,7 @@ The objective combines token cross-entropy with an MoE load-balancing loss.
 On one GPU, capture each candidate microbatch size once for equivalent ranks.
 `builds.lm` contains Programs for all eight ranks. Build and Measure use
 matching workload sources, LocalMotion sources, compute capability and toolchain.
-Run `python -m examples.pretrain.qwen30b.build`. [Build script](../../examples/pretrain/qwen30b/build.py)
+Run `python -m examples.pipeline.qwen30b.build`. [Build script](../../examples/pipeline/qwen30b/build.py)
 
 ```python
 from localmotion import build_training
@@ -76,12 +78,12 @@ build_training(
 
 `measure_training` uploads `builds.lm` to a service on eight GPUs. Once task
 and transfer measurements finish, the client downloads `measurements.lm` and returns its path.
-Run `python -m examples.pretrain.qwen30b.measure`. [Measurement script](../../examples/pretrain/qwen30b/measure.py)
+Run `python -m examples.pipeline.qwen30b.measure`. [Measurement script](../../examples/pipeline/qwen30b/measure.py)
 
 ```python
-from examples.pretrain.qwen30b.service import local_client
+from localmotion_client import ServiceClient
 
-with local_client() as service:
+with ServiceClient("http://127.0.0.1:8000") as service:
     service.measure_training("builds.lm", "measurements.lm", progress=True).result()
 ```
 
@@ -91,7 +93,7 @@ Eight CPU workers compare schedules using saved measurements. Each rank must
 fit within 20 GiB of GPU memory and 96 GiB of spill. Open `plans.html` to see
 which microbatch size won and inspect its predicted timeline. To plan for 1,048,576 tokens per update, change `token_capacity` and rerun only this phase. You can replan on
 a compatible LocalMotion revision with the Qwen workload package installed.
-Run `python -m examples.pretrain.qwen30b.plan`. [Planning script](../../examples/pretrain/qwen30b/plan.py)
+Run `python -m examples.pipeline.qwen30b.plan`. [Planning script](../../examples/pipeline/qwen30b/plan.py)
 
 ```python
 from localmotion import plan_training
@@ -109,7 +111,7 @@ plan_training(
 
 ## Execute
 
-Run `python -m examples.pretrain.qwen30b.execute` for ten updates on eight GPUs.
+Run `python -m examples.pipeline.qwen30b.execute` for ten updates on eight GPUs.
 LocalMotion packs variable-length documents into microbatches by default.
 Here, `force_sequence_length=4096` mimics prepacked pretraining data. Each
 global batch contains 512 contiguous windows of 4096 target tokens.
@@ -117,27 +119,25 @@ global batch contains 512 contiguous windows of 4096 target tokens.
 Submit the next batch before waiting for the current update. This lets upload
 and packing overlap GPU execution. A live table tracks loss and
 throughput. Learning rate warms up to `1e-5` over two steps and decays to
-`1e-6`. The final update saves `traces/runtime.html`.
-[Execution script](../../examples/pretrain/qwen30b/execute.py) · [Data and batching](../python/data.md)
+`1e-6`. The final update saves `runtime.html` in the run directory.
+[Execution script](../../examples/pipeline/qwen30b/execute.py) · [Data and batching](../python/data.md)
 
 ```python
-from examples.pretrain.qwen30b.execute import train
-from examples.pretrain.qwen30b.service import local_client
+from examples.pipeline.qwen30b.execute import train
+from localmotion_client import ServiceClient
 from examples.data.text import DocumentBatches
 
-with local_client() as service:
+with ServiceClient("http://127.0.0.1:8000") as service:
     training = service.create_training_client(plans="plans.lm").result()
     batches = DocumentBatches(
         "data/fineweb-qwen3", training=training, force_sequence_length=4096
     )
-    train(training, batches, steps=10)
+    train(training, batches, steps=10, report="runtime.html")
     training.close().result()
 ```
 
 The Qwen DP8 demo shows how to have the training client coordinate this pipeline.
-[Python training script](../../examples/demos/qwen3_30b_dp8.py)
+[Python training script](../../examples/client/qwen3_30b_dp8.py)
 
-The two-node example uses the same global batch to compare flat DP16 with two
-eight-GPU replicas. It includes per-rank runtime reports and a two-update
-Nsight capture for measuring the gap between steps.
-[Two-node Qwen example](../../examples/pretrain/qwen30b-dp16/README.md)
+The same scripts can also compare DP8 with EP8 or flat DP16 with two eight-rank
+replicas. [Benchmark configurations](../../examples/pipeline/qwen30b/README.md#eight-gpus)

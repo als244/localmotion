@@ -9,6 +9,7 @@ from dataclasses import replace
 
 import pytest
 
+from engine_tests.fixtures.remote_client import server_host
 from engine_tests.server.test_http import TOKEN
 from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_local_creation import configured
@@ -123,7 +124,7 @@ def test_separate_demo_client_uses_public_api_for_cpu_inspection(tmp_path, monke
             ],
             input=json.dumps(
                 {
-                    "ssh_host": "chicago",
+                    "ssh_host": server_host(),
                     "port": server._port,
                     "token": TOKEN,
                     "setup": TrainingSetup(**args).to_dict(),

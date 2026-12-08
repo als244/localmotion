@@ -1,6 +1,6 @@
 # Client workflow
 
-Fine-tune Qwen3.5-9B on UltraChat with the training client. The service builds, measurements and plans the run, then starts the workers. The Python client supplies batches, reads losses and saves checkpoints. A remote client needs Python 3.12+, NumPy and `localmotion-client`.
+Fine-tune Qwen3.5-9B on UltraChat with the training client. The service builds, measures and plans the run, then starts the workers. The Python client supplies batches, reads losses and saves checkpoints. A remote client needs Python 3.12+, NumPy and `localmotion-client`.
 
 ## Start the service
 

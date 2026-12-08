@@ -81,5 +81,5 @@ For a custom workload, install its component package.
 - [Qwen3-30B-A3B pretraining walkthrough](examples/qwen-pretraining.md)
 - [LocalMotion Pipeline for custom workloads](python/phases.md)
 - [Start a service and connect a training client](python/client.md#start-the-service)
-- [Prepare training data](examples/client-training.md) and [run the demos](../examples/demos/README.md)
+- [Prepare training data](examples/client-training.md) and [run the demos](../examples/client/README.md)
 - [Contributor setup and validation](development/repository.md#validation)

@@ -34,7 +34,7 @@ from localmotion_client.protocol.training import ResolvedWorker
 
 def test_worker_settings_validation_and_codec_roundtrip() -> None:
     ws = WorkerSettings(
-        resources=Resources(pool="lab", node="chicago", devices=("gpu-0",)),
+        resources=Resources(pool="lab", node="node-a", devices=("gpu-0",)),
         memory=Memory(24, 64),
         build_candidates=BuildCandidates(),
         input_share=3,
@@ -47,7 +47,7 @@ def test_worker_settings_validation_and_codec_roundtrip() -> None:
     with pytest.raises(ValueError, match=">= 0"):
         WorkerSettings(input_share=-1)
     with pytest.raises(ValueError, match="exactly one device"):
-        WorkerSettings(resources=Resources(node="chicago", devices=(0, 1)))
+        WorkerSettings(resources=Resources(node="node-a", devices=(0, 1)))
 
 
 def test_resolved_worker_codec_roundtrip() -> None:
@@ -64,27 +64,27 @@ def test_training_setup_rejects_physical_resources_inside_workers() -> None:
             objective=Objective("weighted_squared_error"),
             global_batch=BatchConfig(limits={"records": 8}),
             memory=Memory(4, 8),
-            workers=[WorkerSettings(resources=Resources(node="chicago"))],
+            workers=[WorkerSettings(resources=Resources(node="node-a"))],
         )
 
 
 def test_split_workers_separates_portable_and_physical_settings() -> None:
     workers = [
         WorkerSettings(
-            resources=Resources(node="chicago", gpu_type="RTX 5090"),
+            resources=Resources(node="node-a", gpu_type="GPU-A"),
             memory=Memory(24, 64),
             input_share=3,
         ),
         WorkerSettings(
-            resources=Resources(node="tubingen", gpu_type="RTX 3090"),
+            resources=Resources(node="node-b", gpu_type="GPU-B"),
             memory=Memory(16, 48),
             input_share=1,
         ),
     ]
     portable, extracted = ServiceClient._split_workers({"workers": workers})
     assert len(extracted) == 2
-    assert extracted[0] == Resources(node="chicago", gpu_type="RTX 5090")
-    assert extracted[1] == Resources(node="tubingen", gpu_type="RTX 3090")
+    assert extracted[0] == Resources(node="node-a", gpu_type="GPU-A")
+    assert extracted[1] == Resources(node="node-b", gpu_type="GPU-B")
     assert all(w.resources is None for w in portable["workers"])
     assert [w.input_share for w in portable["workers"]] == [3.0, 1.0]
     assert portable["memory"] == Memory(24, 64)
@@ -92,7 +92,7 @@ def test_split_workers_separates_portable_and_physical_settings() -> None:
     with pytest.raises(ValueError, match="cannot specify both"):
         ServiceClient._split_workers(
             {"workers": workers},
-            worker_resources=[Resources(node="chicago"), Resources(node="tubingen")],
+            worker_resources=[Resources(node="node-a"), Resources(node="node-b")],
         )
 
 
@@ -105,15 +105,15 @@ def test_description_and_creation_carry_worker_resources_roundtrip() -> None:
         workers=[WorkerSettings(input_share=3), WorkerSettings(input_share=1)],
     )
     wr = (
-        Resources(node="chicago", devices=("gpu-0",)),
-        Resources(node="tubingen", devices=("gpu-0",)),
+        Resources(node="node-a", devices=("gpu-0",)),
+        Resources(node="node-b", devices=("gpu-0",)),
     )
     desc = TrainingDescription.request(setup, Resources(pool="lab"), wr)
     assert decode(encode(desc)) == desc
 
     with pytest.raises(ValueError, match="exactly one device"):
         TrainingDescription.request(
-            setup, None, (Resources(node="chicago", devices=(0, 1)),)
+            setup, None, (Resources(node="node-a", devices=(0, 1)),)
         )
 
 
@@ -139,18 +139,18 @@ def test_preview_summary_displays_per_worker_budgets_and_shares() -> None:
     hw = (
         WorkerPlacement(
             0,
-            "chicago",
-            HardwareDevice("gpu-0", 0, "RTX 5090", 32 << 30, True),
+            "node-a",
+            HardwareDevice("gpu-0", 0, "GPU-A", 32 << 30, True),
         ),
         WorkerPlacement(
             1,
-            "tubingen",
-            HardwareDevice("gpu-0", 0, "RTX 3090", 24 << 30, True),
+            "node-b",
+            HardwareDevice("gpu-0", 0, "GPU-B", 24 << 30, True),
         ),
     )
     wr = (
-        Resources(pool="lab", node="chicago", gpu_type="RTX 5090", devices=("gpu-0",)),
-        Resources(pool="lab", node="tubingen", gpu_type="RTX 3090", devices=("gpu-0",)),
+        Resources(pool="lab", node="node-a", gpu_type="GPU-A", devices=("gpu-0",)),
+        Resources(pool="lab", node="node-b", gpu_type="GPU-B", devices=("gpu-0",)),
     )
     preview = TrainingPreview(
         config,

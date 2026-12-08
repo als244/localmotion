@@ -13,6 +13,7 @@ from threading import Event
 
 import pytest
 
+from engine_tests.fixtures.remote_client import client_hostname, server_host
 from engine_tests.server.test_http import TOKEN, endpoint
 from localmotion_client import ServiceClient
 from localmotion_client.downloads import PROGRESS_BYTES, partial_path
@@ -349,7 +350,7 @@ def test_separate_demo_client_resumes_over_a_new_ssh_connection(tmp_path, monkey
             ],
             input=json.dumps(
                 {
-                    "ssh_host": "chicago",
+                    "ssh_host": server_host(),
                     "port": ctx.service.server_port,
                     "token": TOKEN,
                     "reference": REFERENCE.to_dict(),
@@ -362,7 +363,9 @@ def test_separate_demo_client_resumes_over_a_new_ssh_connection(tmp_path, monkey
         )
         assert result.returncode == 0, result.stdout + result.stderr
         receipt = json.loads(result.stdout)
-        assert receipt["client_host"] == "tubingen" and all(receipt["absent"].values())
+        assert receipt["client_host"] == client_hostname() and all(
+            receipt["absent"].values()
+        )
         assert receipt["both_connections_released"]
         assert observations == [
             {"offset": 0, "bytes": CUTOFF},

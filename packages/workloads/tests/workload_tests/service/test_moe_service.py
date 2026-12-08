@@ -154,7 +154,7 @@ def options(family="qwen3moe", *, lora=False, requested=None):
         "output_name": "tokens.logprobs",
         "microbatch_sizes": [8],
         "microbatch_counts": [1],
-        # The IEEE FLA kernels retain 4.7 GiB in the Chicago measurement. Honor
+        # The IEEE FLA kernels retain 4.7 GiB in the measured run. Honor
         # that admission result instead of lowering the recorded overhead.
         "device_gib": 6 if family == "qwen35moe" else 2,
         "weight_rtol": 0.003,

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from examples.data.text import DocumentBatches, TokenBatches
-from examples.pretrain.qwen30b.execute import train
+from examples.pipeline.qwen30b.execute import train
 from localmotion_client import BatchConfig
 from localmotion_client.inputs.packing import PackingError
 from localmotion_client.text import text_batch

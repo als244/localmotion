@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from engine_tests.fixtures.remote_client import client_hostname, server_host
+
 
 class Block(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, *args):
@@ -59,7 +61,7 @@ for run in previous["runs"]:
                     **run,
                     "port": server.address[1],
                     "token": token,
-                    "ssh_host": "chicago",
+                    "ssh_host": server_host(),
                     "annotate": os.environ.get("LOCALMOTION_METRICS_ANNOTATE") == "1",
                     "reports": os.environ.get("LOCALMOTION_METRICS_REPORTS") == "1",
                 }
@@ -72,7 +74,10 @@ for run in previous["runs"]:
         (output / (phase + ".stderr")).write_text(result.stderr)
         assert result.returncode == 0, result.stdout + result.stderr
         record = json.loads(result.stdout)
-        assert record["client_host"] == "tubingen" and record["client_claims_released"]
+        assert (
+            record["client_host"] == client_hostname()
+            and record["client_claims_released"]
+        )
         assert not server._jobs.failures() and server._jobs.used == (0, 0)
         assert not server._node.used.devices and server._disk.used == (0, 0)
         node = server._node

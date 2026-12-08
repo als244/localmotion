@@ -24,8 +24,7 @@ class Block(importlib.abc.MetaPathFinder):
 
 
 sys.meta_path.insert(0, Block())
-# A copied example tree lives beside this script on Tubingen; a checkout does
-# on Chicago. Neither route installs the engine or supplied model package.
+# Use a copied example tree on a separate client or the local source checkout.
 here = Path(__file__).resolve().parent
 application = next(
     parent for parent in (here, *here.parents) if (parent / "examples").is_dir()

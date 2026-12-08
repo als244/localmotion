@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 
 import pytest
 
+from engine_tests.fixtures.remote_client import server_host
 from engine_tests.server.test_http import OTHER_TOKEN, TOKEN
 from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_jobs import until
@@ -38,7 +39,7 @@ def test_separate_demo_client_saves_and_reuses_plans(tmp_path, monkeypatch):
             ],
             input=json.dumps(
                 {
-                    "ssh_host": "chicago",
+                    "ssh_host": server_host(),
                     "port": server._port,
                     "token": TOKEN,
                     "config": ctx.config.to_dict(),

@@ -1,6 +1,6 @@
 # Prepare data and run training examples
 
-The [client workflow](../python/client.md) and [demo collection](../../examples/demos/README.md) train on real text corpora using each model's own tokenizer. Prepare the tokenized files once on a machine with Hugging Face access, then keep them on the client—training itself needs only NumPy and `localmotion-client`.
+The [client workflow](../python/client.md) and [demo collection](../../examples/client/README.md) train on real text corpora using each model's own tokenizer. Prepare the tokenized files once on a machine with Hugging Face access, then keep them on the client—training itself needs only NumPy and `localmotion-client`.
 
 ## Prepare UltraChat
 
@@ -37,11 +37,11 @@ python -m tools.datasets.prepare_text \
     --val-tokens 0 --max-train-tokens 1200000 --out data/fineweb-inkling
 ```
 
-The Inkling demo reads the prepared tokens in eight windows per update and trains rank-32 LoRA adapters. It compares 8K, 16K and 32K microbatch candidates within 30 GiB of device memory and 64 GiB of spill. [Python training script](../../examples/demos/inkling2_mini_lora.py)
+The Inkling demo reads the prepared tokens in eight windows per update and trains rank-32 LoRA adapters. It compares 8K, 16K and 32K microbatch candidates within 30 GiB of device memory and 64 GiB of spill. [Python training script](../../examples/client/inkling2_mini_lora.py)
 
 ## Prepare FineWeb-Edu for Qwen3.5
 
-Prepare a token stream for the [32K](../../examples/demos/qwen35_35b_32k.py) and [128K](../../examples/demos/qwen35_35b_128k.py) Qwen3.5 LoRA demos.
+Prepare a token stream for the [32K](../../examples/client/qwen35_35b_32k.py) and [128K](../../examples/client/qwen35_35b_128k.py) Qwen3.5 LoRA demos.
 
 ```bash
 python -m tools.datasets.prepare_text \

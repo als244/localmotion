@@ -260,14 +260,14 @@ assert not any(name.split('.')[0] in {'benchmarks', 'reference', 'qualification'
 
 
 def test_four_phase_qwen_example_compares_four_shapes_for_the_same_dp8_update():
-    from examples.pretrain.qwen30b.build import candidates, workload
+    from examples.pipeline.qwen30b.build import candidates, workload
     from localmotion.training.preparation.configuration.layouts import prepare_layouts
 
     registry = load_registry(["localmotion-workloads"])
     captured = resolve_training(registry, workload, build_candidates=candidates)
     assert captured.config.batches == ()
     with patch("localmotion.plan_training") as plan:
-        runpy.run_module("examples.pretrain.qwen30b.plan", run_name="__main__")
+        runpy.run_module("examples.pipeline.qwen30b.plan", run_name="__main__")
     target = plan.call_args.kwargs["global_batch"]
     assert target == BatchConfig(limits={"token_capacity": 2097152})
     setup = resolve_plan_setup(registry, captured.with_global_batch(target))

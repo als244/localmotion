@@ -25,7 +25,7 @@ from workload_tests.initialization.test_local_pretrained import checkpoint
 def test_qwen_dp8_demo_requests_eight_ranks_in_both_modes(
     monkeypatch, tmp_path, build_only
 ):
-    from examples.pretrain.qwen30b.settings import workload
+    from examples.pipeline.qwen30b.settings import workload
 
     class RequestReceived(Exception):
         pass
@@ -42,7 +42,7 @@ def test_qwen_dp8_demo_requests_eight_ranks_in_both_modes(
         args += ["--build-only", str(target)]
     monkeypatch.setattr(sys, "argv", args)
     with pytest.raises(RequestReceived):
-        runpy.run_module("examples.demos.qwen3_30b_dp8", run_name="__main__")
+        runpy.run_module("examples.client.qwen3_30b_dp8", run_name="__main__")
 
     if build_only:
         service.assert_not_called()
@@ -91,8 +91,8 @@ class Block(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, Block())
 from examples.advanced.checkpoint_resume import resume_training
 from examples.data.text import ConversationBatches, DocumentBatches, TokenBatches
-from examples.pretrain.qwen30b.build import candidates
-from examples.pretrain.qwen30b.settings import workload
+from examples.pipeline.qwen30b.build import candidates
+from examples.pipeline.qwen30b.settings import workload
 """
     subprocess.run(
         [sys.executable, "-c", code],

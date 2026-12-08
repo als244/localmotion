@@ -90,5 +90,5 @@ See the [model catalog](../../catalog.md) for supported models.
   on its own. Within a configuration, planning can compare the measured
   microbatch shapes, layouts and stage policies under different memory budgets.
 
-The [Qwen LoRA training example](../../../../examples/demos/qwen35_35b_lora.py)
+The [Qwen LoRA training example](../../../../examples/client/qwen35_35b_lora.py)
 shows the same model setting in a complete training script.

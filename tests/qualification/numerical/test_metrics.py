@@ -171,7 +171,7 @@ def test_a_weight_made_only_of_optimizer_steps_is_judged_absolutely() -> None:
     drifted = TensorMetrics(0.996, 0.09, 1.0, 7e-4, reference_maximum_absolute=1.2e-3)
     assert not meets_tensor_tolerance(drifted, key=key, step_size=lr, steps=steps)
     # Stored in BF16, two learning rates from the reference is 6.07e-4, not
-    # 6.0e-4: the bound is read at that resolution (tubingen, 2026-10-28).
+    # 6.0e-4: the bound is read at that resolution.
     rounded = TensorMetrics(
         cosine=0.9832,
         relative_l2=0.194,

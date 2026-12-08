@@ -11,6 +11,7 @@ from dataclasses import replace
 import pytest
 
 from client_tests.test_checkpoints import manifest as sample_manifest
+from engine_tests.fixtures.remote_client import client_hostname, server_host
 from engine_tests.server.test_http import AUTH, OTHER_TOKEN, TOKEN, endpoint, exchange
 from localmotion.server.http import _Handler
 from localmotion_client import ServiceClient
@@ -457,7 +458,7 @@ def test_separate_demo_client_resumes_upload_and_copies_real_checkpoint(
             ],
             input=json.dumps(
                 {
-                    "ssh_host": "chicago",
+                    "ssh_host": server_host(),
                     "source_port": source.service.server_port,
                     "port": target.service.server_port,
                     "token": TOKEN,
@@ -475,7 +476,9 @@ def test_separate_demo_client_resumes_upload_and_copies_real_checkpoint(
         )
         assert result.returncode == 0, result.stdout + result.stderr
         receipt = json.loads(result.stdout)
-        assert receipt["client_host"] == "tubingen" and all(receipt["absent"].values())
+        assert receipt["client_host"] == client_hostname() and all(
+            receipt["absent"].values()
+        )
         assert receipt["all_connections_released"]
         file_calls = [
             (offset, size) for name, offset, size in calls if name == REFERENCE.id

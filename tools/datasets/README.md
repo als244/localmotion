@@ -14,5 +14,5 @@ assistant-token masks for fine-tuning. `prepare_text` tokenizes ordinary text fo
 next-token pretraining. Both record tokenizer identity in `meta.json` alongside
 `train.bin` and `val.bin`.
 
-The [training demos](../../examples/demos/README.md) show complete dataset commands
+The [training demos](../../examples/client/README.md) show complete dataset commands
 and submit variable-length batches through the public client.

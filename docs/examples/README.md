@@ -2,7 +2,9 @@
 
 Start with [Qwen3-30B-A3B pretraining on eight GPUs](qwen-pretraining.md).
 Its four scripts build the workload, measure it on the training GPUs, plan on
-CPU and execute a traced update from the saved plans.
+CPU and execute a traced update from the saved plans. The
+[GLM-5.3-Flash LoRA pipeline](../../examples/pipeline/glm53_flash/README.md)
+uses the same phases with assistant-only supervision on LongCite.
 
 ## Training through the service
 
@@ -13,7 +15,7 @@ visible and saves predicted and measured HTML reports.
 | --- | --- |
 | Prepare data and fine-tune | [Text training](client-training.md) |
 | Fine-tune the looped Inkling-2-Mini model with LoRA | [65,536-token text updates](client-training.md#fine-tune-inkling-2-mini-on-text) |
-| Run full-parameter tuning, LoRA or distributed pretraining | [Standalone demos](../../examples/demos/README.md) |
+| Run full-parameter tuning, LoRA or distributed pretraining | [Standalone demos](../../examples/client/README.md) |
 | Accumulate gradients, evaluate and resume | [Training workflow](../python/advanced/training-workflow.md) and [runnable Llama example](../../examples/advanced/checkpoint_resume.py) |
 | Train long contexts with computation chunks | [Long-context LoRA](../python/advanced/long-context.md) |
 | Compare hypothetical budgets or transfer speeds locally | [Offline sweeps](../python/advanced/offline-sweeps.md) |

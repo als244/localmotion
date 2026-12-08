@@ -1,0 +1,82 @@
+"""Qwen3-30B-A3B pretraining on eight GPUs.
+
+Run with python -m examples.client.qwen3_30b_dp8.
+"""
+
+import json
+from dataclasses import replace
+from itertools import repeat
+
+from examples.data.text import TokenBatches
+from examples.pipeline.qwen30b.build import candidates
+from examples.pipeline.qwen30b.settings import workload
+from localmotion_client import SSH, BatchConfig, Memory, ServiceClient
+from localmotion_client.display import CommandTable
+from localmotion_client.text import text_batch_statistics
+
+from ._options import arguments
+
+workload = replace(workload, memory=Memory(20, 96))
+options = arguments("qwen3_30b_dp8", "fineweb-qwen3", prebuild=True)
+if options.build_only is not None:
+    from localmotion import build_training
+
+    build = build_training(options.build_only, workload, build_candidates=candidates)
+    print(f"Prebuilt DP8 Programs: {build}")
+    raise SystemExit(0)
+
+data = TokenBatches(options.data, sequence_length=4096, sequences_per_step=512)
+service = (
+    ServiceClient(options.url)
+    if options.url
+    else ServiceClient(ssh=SSH(options.host, options.port))
+)
+creation = service.create_training_client(
+    config=workload,
+    build_candidates=candidates,
+    global_batch=BatchConfig(limits={"token_capacity": 2097152}),
+    progress=True,
+)
+(options.output / "run.json").write_text(
+    json.dumps({"session_id": creation.session_id, "run_id": creation.run_id}, indent=2)
+)
+training = creation.result()
+
+# These artifacts are available before the first update.
+training.plans.report().result().download(options.output / "plans.html").result()
+training.plans.download(options.output / "plans.lm").result()
+(options.output / "training-config.json").write_text(
+    json.dumps(training.get_config().to_dict(), indent=2) + "\n"
+)
+
+table = CommandTable()
+batches = iter(data)
+if options.repeat_first_batch:
+    batches = repeat(next(batches))
+results, pending = [], None
+for step in range(options.steps):
+    batch = next(batches)
+    validation = training.validate_batch(batch).result()
+    following = training.step(
+        batch,
+        optim={"lr": 0.00001},
+        runtime_trace=step == options.steps - 1,
+    )
+    table.track(
+        "step",
+        following,
+        batch=text_batch_statistics(batch),
+        planned_seconds=validation.estimated_seconds,
+    )
+    # Prepare and submit the next batch before waiting for the previous result.
+    if pending is not None:
+        results.append(pending.result())
+    pending = following
+results.append(pending.result())
+results[-1].traces[0].download_report(options.output / "traces/runtime.html").result()
+(options.output / "results.json").write_text(
+    json.dumps([result.record.to_dict() for result in results], indent=2) + "\n"
+)
+training.close().result()
+service.close()
+print(f"Reports and saved Plans: {options.output.resolve()}")
