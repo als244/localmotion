@@ -46,6 +46,12 @@ def test_local_resolution_pins_content_and_rechecks_metadata_without_payload_sca
     assert pinned.config["architecture"]["max_seq_len"] == 32
     manifest = weight_files.files(pinned.initialize.metadata["files"])
     assert pinned.initialize.revision == local_files.revision(manifest)
+    assert pinned.initialize.verify_checksums
+    # Older full-content manifests retain both their exact wire identity and
+    # their original verification guarantee after loading them on a new worker.
+    encoded = pinned.to_dict()
+    assert "verify_checksums" not in encoded["initialize"]
+    assert Model.from_dict(encoded) == pinned
     for file in manifest:
         assert (
             file.checksum
@@ -140,6 +146,7 @@ def test_default_reads_only_headers_and_rejects_changed_metadata(tmp_path, monke
     model = registry.resolve_model_reference(Model.from_pretrained(str(source)))[0]
     weights = model.initialize
     manifest = weight_files.files(weights.metadata["files"], local=True)
+    assert not weights.verify_checksums and "verify_checksums" not in weights.to_dict()
     assert weights.revision.startswith("local-metadata:")
     assert registry.resolve_model_reference(model)[0] == model
     runtime = InitializationRuntime(

@@ -109,17 +109,12 @@ def resolve_local(requested):
     reference, metadata, manifest = local_files.describe(
         weights.reference,
         weights.metadata.get("files"),
-        verify_checksums=weights.verify_checksums
-        or (weights.revision or "").startswith("local-sha256:"),
+        verify_checksums=weights.verify_checksums,
     )
     revision = local_files.revision(manifest)
     if weights.revision is not None and weights.revision != revision:
         raise ValueError("local checkpoint differs from its pinned content revision")
-    # A resolved content pin itself requests full verification, including legacy plans.
-    requested = replace(
-        requested,
-        initialize=replace(weights, reference=reference, verify_checksums=False),
-    )
+    requested = replace(requested, initialize=replace(weights, reference=reference))
     return _resolved(requested, revision, metadata, [asdict(file) for file in manifest])
 
 

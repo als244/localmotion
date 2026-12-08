@@ -78,13 +78,24 @@ class Weights(Record):
                 if self.kind != "pretrained":
                     raise ValueError("only pretrained references accept a revision")
                 text(self.revision, "revision")
+                if self._content_pinned:
+                    object.__setattr__(self, "verify_checksums", True)
         else:
             raise ValueError(f"unknown weights kind: {self.kind}")
+
+    @property
+    def _content_pinned(self) -> bool:
+        return bool(
+            self.reference
+            and self.reference.startswith("/")
+            and self.revision
+            and self.revision.startswith("local-sha256:")
+        )
 
     def to_dict(self) -> dict[str, Value]:
         value = super().to_dict()
         # Preserve the identity of existing plans and frozen-base records.
-        if not self.verify_checksums:
+        if not self.verify_checksums or self._content_pinned:
             del value["verify_checksums"]
         return value
 
