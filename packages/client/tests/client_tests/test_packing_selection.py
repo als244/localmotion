@@ -9,6 +9,7 @@ import pytest
 from localmotion_client import BatchConfig, Datum
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.inputs.packing import PackingError, pack_batch
+from localmotion_client.inputs.rebalance import rebalance_groups
 from localmotion_client.inputs.selection import PackingCandidate, select_packing
 from localmotion_client.inputs.shapes import BufferShape, PackingSchedule
 from localmotion_client.inputs.validation import validate_batch
@@ -94,11 +95,12 @@ def test_scheduled_padding_cannot_create_a_third_64k_microbatch_in_128k():
 
 
 @pytest.mark.parametrize("partitions,cooperators", [(1, 1), (2, 2)])
+@pytest.mark.parametrize("buffer_count,repair_budget", [(2, 0), (8, 10000)])
 def test_variable_conversations_balance_record_slots_without_extra_buffers(
-    partitions, cooperators
+    partitions, cooperators, buffer_count, repair_budget
 ):
-    # The first real UltraChat demo batch: best-fit fills the second buffer's
-    # 32 record slots too early, although all 58 conversations fit in two buffers.
+    # Actual first UltraChat batch. Two 32K buffers fit with balanced greedy.
+    # Eight 8K buffers leave only 203 spare positions across all 58 conversations.
     lengths = [
         1013,
         1046,
@@ -171,20 +173,65 @@ def test_variable_conversations_balance_record_slots_without_extra_buffers(
         ),
         fields=[InputFieldPlacement(("inputs", "tokens"))],
     )
-    physical = BufferShape(32, {("inputs", "tokens"): (32768,)})
-    schedule = PackingSchedule("two", [(physical,) * (2 // partitions)] * partitions)
+    slots, capacity = 64 // buffer_count, 65536 // buffer_count
+    physical = BufferShape(slots, {("inputs", "tokens"): (capacity,)})
+    schedule = PackingSchedule(
+        "ultrachat", [(physical,) * (buffer_count // partitions)] * partitions
+    )
     records = [Datum({"tokens": np.arange(n)}) for n in lengths]
     with snapshot_batch(records, BufferBudget(4 << 20)) as snapshot:
         batch = validate_batch(snapshot, contract, limits)
         assignment = pack_batch(
-            batch, contract, limits, placement, schedule, max_repair_nodes=0
+            batch, contract, limits, placement, schedule, max_repair_nodes=repair_budget
         )
-        assert assignment.strategy == "balanced" and assignment.repair_nodes == 0
+        if buffer_count == 2:
+            assert assignment.strategy == "balanced" and assignment.repair_nodes == 0
+        else:
+            assert assignment.strategy == "repair"
+            assert 0 < assignment.repair_nodes < repair_budget
+        assert len(assignment.records) == buffer_count
         assert sorted(i for row in assignment.records for i in row) == list(range(58))
-        assert all(len(row) <= 32 for row in assignment.records)
-        assert all(sum(lengths[i] for i in row) <= 32768 for row in assignment.records)
+        assert all(len(row) <= slots for row in assignment.records)
+        assert all(
+            sum(lengths[i] for i in row) <= capacity for row in assignment.records
+        )
         assert sum(lengths) == 65333
         assert assignment.schedule.capacities(contract) == {"tokens": 65536}
+
+
+def test_exchanges_preserve_group_sizes_multiple_extents_and_shared_values():
+    # Each group consumes (records, first packed extent, second packed extent).
+    costs = [
+        (1, 5, 2),
+        (1, 3, 5),
+        (1, 2, 2),
+        (1, 4, 1),
+        (2, 7, 3),
+        (2, 1, 1),
+        (1, 1, 6),
+        (1, 5, 1),
+        (1, 2, 5),
+        (1, 7, 6),
+    ]
+    capacities = [(4, 12, 10), (4, 11, 12), (4, 10, 11), (5, 11, 11)]
+    shared = [1, 1, 1, 0, 0, 1, 0, 0, 1, 1]
+
+    def accepts(group, buffer, resident):
+        return (group != 7 or buffer in (1, 3)) and (
+            resident is None or shared[group] == shared[resident]
+        )
+
+    assignment, checks = rebalance_groups(
+        [9, 4, 6, 1, 0, 8, 7, 5, 3, 2], costs, capacities, accepts, 1000
+    )
+    assert assignment is not None and 0 < checks <= 1000
+    assert sorted(group for row in assignment for group in row) == list(range(10))
+    for index, (row, limits) in enumerate(zip(assignment, capacities, strict=True)):
+        assert all(accepts(group, index, row[0]) for group in row)
+        assert all(
+            sum(costs[group][axis] for group in row) <= cap
+            for axis, cap in enumerate(limits)
+        )
 
 
 def test_client_validation_imports_without_engine_or_gpu_frameworks():

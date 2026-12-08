@@ -10,6 +10,7 @@ from localmotion_client import BatchConfig
 from localmotion_client.placement import InputPlacement
 from localmotion_client.protocol.inputs import InputSchema
 
+from .rebalance import rebalance_groups
 from .shapes import BufferShape, PackingSchedule, packed_paths
 from .validation import ValidatedBatch
 
@@ -169,20 +170,25 @@ def pack_batch(
     used = [[0] * len(maxima) for _ in buffers]
     assigned: list[list[int]] = [[] for _ in buffers]
 
-    def candidates(group: int, *, balanced: bool = False) -> list[int]:
-        result = []
-        for index, capacity in enumerate(capacities):
-            if not compatible[group][index] or any(
-                a + b > cap
-                for a, b, cap in zip(used[index], costs[group], capacity, strict=True)
-            ):
-                continue
-            if assigned[index] and any(
-                not batch.fields[atomic[assigned[index][0]][0]][path].equivalent(
+    def accepts(group: int, index: int, resident: int | None) -> bool:
+        return compatible[group][index] and (
+            resident is None
+            or all(
+                batch.fields[atomic[resident][0]][path].equivalent(
                     batch.fields[atomic[group][0]][path]
                 )
                 for path in shared
-            ):
+            )
+        )
+
+    def candidates(group: int, *, balanced: bool = False) -> list[int]:
+        result = []
+        for index, capacity in enumerate(capacities):
+            resident = assigned[index][0] if assigned[index] else None
+            if any(
+                a + b > cap
+                for a, b, cap in zip(used[index], costs[group], capacity, strict=True)
+            ) or not accepts(group, index, resident):
                 continue
             result.append(index)
         return sorted(
@@ -207,25 +213,34 @@ def pack_batch(
         else:
             assert assigned[index].pop() == group
 
-    strategy: Literal["best_fit", "balanced", "repair", "coverage"] = "best_fit"
+    strategy: Literal["best_fit", "balanced", "repair"] | None = None
     for balanced in (False, True):
         # Filling one buffer first can exhaust another buffer's record slots
         # before its token capacity. Try spreading the same atomic groups before
         # spending the bounded repair budget; all compatibility checks are shared.
         assigned = [[] for _ in buffers]
         used = [[0] * len(maxima) for _ in buffers]
-        greedy = True
         for group_index in order:
             choices = candidates(group_index, balanced=balanced)
             if not choices:
-                greedy = False
                 break
             assign(group_index, choices[0], 1)
-        if greedy:
+        else:
             strategy = "balanced" if balanced else "best_fit"
             break
     nodes = 0
-    if not greedy:
+    if strategy is None:
+        # Both greedy passes can strand a small group in a nearly full batch.
+        # Try bounded exchanges before backtracking. On a miss, retain the
+        # original search budget and candidate order for previously admitted calls.
+        rebalanced, checks = rebalance_groups(
+            order, costs, capacities, accepts, max_repair_nodes
+        )
+        if rebalanced is not None:
+            assigned = rebalanced
+            strategy = "repair"
+            nodes = checks
+    if strategy is None:
         assigned = [[] for _ in buffers]
         used = [[0] * len(maxima) for _ in buffers]
         shape_keys = [(b.max_datums, tuple(sorted(b.fields.items()))) for b in buffers]
@@ -259,13 +274,14 @@ def pack_batch(
                 "use another explicitly prepared shape or submit explicit "
                 "accumulation parts"
             )
+        strategy = "repair"
     result_groups = tuple(tuple(atomic[i] for i in group) for group in assigned)
     return PackedAssignment(
         batch,
         schedule,
         tuple(tuple(i for group in groups for i in group) for groups in result_groups),
         result_groups,
-        strategy if greedy else "repair",
+        strategy,
         nodes,
     )
 
