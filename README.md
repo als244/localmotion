@@ -20,7 +20,7 @@ Build, Measure, Plan and Execute work with both custom PyTorch models and catalo
 
 For a custom PyTorch model, `localmotion.build_step` accepts your module, optimizer, loss and example inputs directly. You can also register the model in an extension package to train it through the client. See the [phase APIs](docs/python/phases.md) and [extension guide](docs/python/advanced/writing-extensions.md).
 
-The model catalog supports full-parameter and LoRA training for these families. [Catalog and presets](docs/python/catalog.md)
+The model catalog supports full-parameter, partial-parameter, and LoRA training for these families. [Catalog and presets](docs/python/catalog.md)
 
 - **Inkling-2-Mini**
 - **GLM-5.3** / **GLM-5.3-Flash**

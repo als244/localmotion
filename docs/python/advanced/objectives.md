@@ -3,7 +3,7 @@
 Choose an objective during preparation; submit its data with each batch. The
 client owns tokenization, rollout generation, reward calculation and teacher data.
 The server runs the prepared model, differentiates the objective and updates its
-trainable parameters. These choices work with full-parameter training or LoRA.
+trainable parameters. These objectives support full-parameter, partial-parameter, and LoRA training.
 
 | Task | Objective | Data beyond token sequences |
 | --- | --- | --- |
