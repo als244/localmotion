@@ -14,7 +14,7 @@ python -m examples.demos.qwen35_35b_lora --host training-host
 
 | File | Workload | Dataset | GPU / spill per worker |
 | --- | --- | --- | --- |
-| [inkling2_mini_lora.py](inkling2_mini_lora.py) | LoRA (rank 32), 64K tokens/step (8× 8K), 8K/16K/32K microbatch candidates | `data/fineweb-inkling` | 30 / 160 GiB |
+| [inkling2_mini_lora.py](inkling2_mini_lora.py) | LoRA (rank 32), 64K tokens/step (8× 8K), 8K/16K/32K microbatch candidates | `data/fineweb-inkling` | 30 / 64 GiB |
 | [inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) | 2-node heterogeneous replicated DP2 LoRA (rank 32), 128K tokens/step (16× 8K), 3:1 `input_share` | `data/fineweb-inkling` | 28 / 96 & 20 / 80 GiB |
 | [qwen35_9b_full.py](qwen35_9b_full.py) | Full-parameter SFT; 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
 | [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA SFT; same conversations and batch limits | `data/ultrachat-qwen35` | 24 / 128 GiB |

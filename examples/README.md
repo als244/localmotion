@@ -9,6 +9,7 @@ Start with [Qwen3-30B-A3B pretraining](../docs/examples/qwen-pretraining.md). Ea
 | Plan | [plan.py](pretrain/qwen30b/plan.py) | `plans.lm` and `plans.html` |
 | Execute | [execute.py](pretrain/qwen30b/execute.py) | Training updates and `traces/runtime.html` |
 
+The [eight-GPU DP8/EP8 example](pretrain/qwen30b-combined/README.md) measures both layouts and executes the faster plan.
 For two eight-GPU nodes, the [Qwen DP16 example](pretrain/qwen30b-dp16/README.md)
 compares sharding across all 16 GPUs with two node-local replicas.
 

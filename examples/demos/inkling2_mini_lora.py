@@ -54,7 +54,7 @@ def main():
                     "max_sequences": 8,
                 }
             ),
-            memory=Memory(device_gib=30, spill_gib=160),
+            memory=Memory(device_gib=30, spill_gib=64),
             build_candidates=text_build_candidates(
                 microbatch_tokens=[8192, 16384, 32768]
             ),

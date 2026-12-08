@@ -68,8 +68,9 @@ zero2 = Parallelism.dp(
 ```
 
 The zero threshold applies the declared modes to every trainable tensor.
-The default threshold of 2 MiB keeps smaller tensors replicated. Planning
-accounts for the resulting storage and transfers on each rank.
+The default 2 MiB threshold uses the size of the compute weight before storage
+sharding. A smaller weight stays replicated. With eight-way sharding, each rank
+contributes 256 KiB to the all-gather for a weight of exactly 2 MiB.
 
 When the optimizer and persistent weights use the same ordered shards, each
 rank can write its updated shard directly to spill. Plan omits the post-update

@@ -37,7 +37,7 @@ python -m tools.datasets.prepare_text \
     --val-tokens 0 --max-train-tokens 1200000 --out data/fineweb-inkling
 ```
 
-The Inkling demo reads the prepared tokens in eight windows per update and trains rank-32 LoRA adapters. It compares 8K, 16K and 32K microbatch candidates within 30 GiB of device memory and 160 GiB of spill. [Python training script](../../examples/demos/inkling2_mini_lora.py)
+The Inkling demo reads the prepared tokens in eight windows per update and trains rank-32 LoRA adapters. It compares 8K, 16K and 32K microbatch candidates within 30 GiB of device memory and 64 GiB of spill. [Python training script](../../examples/demos/inkling2_mini_lora.py)
 
 ## Prepare FineWeb-Edu for Qwen3.5
 
