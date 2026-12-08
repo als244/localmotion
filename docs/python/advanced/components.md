@@ -331,6 +331,16 @@ The worker copies from an initialized local shard that covers the requested
 elements. Other shards use the loader. A checkpoint restore reads its saved
 master at the original precision.
 
+For pretrained weights already stored in the destination dtype and layout,
+an initializer can expose `checkpoint_ranges(request, elements)`. Return
+`FileRange(path, offset, nbytes)` entries in destination order for that owned
+slice, or `None` to use the ordinary fill callback. Import `FileRange` from
+`localmotion.checkpoint.file_ranges`. Include `RANGE_METADATA_BYTES` from the
+same module in the loader’s `peak_bytes`. Each worker sorts these reads by
+file offset and combines adjacent ranges within its chunk budget. Rank
+ownership comes from the plan. Casting, decoding, and generated values can
+use the callback independently for each tensor.
+
 An exported weights generation omits nonpersistent model buffers, such as derived
 position tables. Models that need these values declare
 `temporary_initialization(config, InitializationContext)`, returning the same

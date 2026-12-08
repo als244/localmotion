@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from dataclasses import asdict
 
+from localmotion.checkpoint.file_ranges import RANGE_METADATA_BYTES
 from localmotion.training.components import ModelInitialization
 
 from . import hub_files, local_files, weight_files
@@ -54,7 +55,7 @@ def describe(family, config, context):
                 yield loader
 
         return ModelInitialization(
-            peak_bytes=(1 << 30) + 32 * width,
+            peak_bytes=(1 << 30) + 32 * width + RANGE_METADATA_BYTES,
             chunk_bytes=16 << 20,
             open=open_local,
             disk_bytes=local_files.disk_bytes(manifest),
@@ -85,7 +86,7 @@ def describe(family, config, context):
     # destination chunk (large enough for the reader's bounded parallel reads),
     # mapped dtype conversion pages and the existing deterministic generator.
     return ModelInitialization(
-        peak_bytes=(1 << 30) + 32 * width,
+        peak_bytes=(1 << 30) + 32 * width + RANGE_METADATA_BYTES,
         chunk_bytes=16 << 20,
         disk_bytes=weight_files.disk_bytes(manifest),
         open=open_pretrained,

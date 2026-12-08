@@ -1,12 +1,19 @@
 """Both GLM readers use the same bounded initialization protocol as other families."""
 
 from itertools import pairwise
+from math import prod
 
 import pytest
 import torch
 
+from localmotion.artifacts.tensors import TensorChunk
+from localmotion.parallelism import GroupRef
 from localmotion_workloads.models.families import family_module
 from localmotion_workloads.models.families.glm.checkpoint import physical_state
+from localmotion_workloads.models.families.glm.initialization.experts import (
+    Initialize as ExpertInitialize,
+)
+from localmotion_workloads.models.families.glm.initialization.loader import Initialize
 from workload_tests.initialization.test_glm53_checkpoint import _materialized, _write
 from workload_tests.initialization.test_glm53_initialization import (
     mixed_checkpoint as mixed_checkpoint,
@@ -104,3 +111,52 @@ def test_mixed_dense_fp8_and_bf16_checkpoint_chunks(mixed_checkpoint):
         name = next(iter(reader.lora_initializers))
         with pytest.raises(ValueError, match="adapter initialization"):
             reader.copy_chunk(name, (), 0, torch.empty(1))
+
+
+def test_rank_local_expert_file_ranges_match_scalar_loader(mixed_checkpoint):
+    from localmotion_workloads.models.families.glm.glm53_flash.checkpoint import (
+        GLMCheckpoint,
+    )
+
+    experts = GroupRef("experts", ((2, 0), (1, 3)))
+    with GLMCheckpoint(mixed_checkpoint) as source:
+        model = source.build_model(lora_rank=8, router_weight_dtype=torch.float32)
+        base = Initialize(model, source=source, initialization="checkpoint")
+        for rank in range(4):
+            loader = ExpertInitialize(
+                base, rank=experts.index(rank), ranks=experts.size
+            )
+            checked = set()
+            for name, (shape, dtype) in base.geometry.items():
+                if ".mlp.experts." not in name:
+                    continue
+                local_shape = (shape[0] // experts.size, *shape[1:])
+                total = prod(local_shape)
+                start = min(1, total - 1)
+                count = min(37, total - start)
+                request = TensorChunk(
+                    name,
+                    local_shape,
+                    dtype,
+                    start,
+                    total,
+                    region_offset=start,
+                    region_elements=count,
+                )
+                spans = loader.checkpoint_ranges(request, count)
+                if "lora_" in name:
+                    assert spans is None
+                    continue
+                expected = torch.empty(count, dtype=dtype)
+                loader(request, expected)
+                contents = bytearray()
+                for span in spans:
+                    with span.path.open("rb") as stream:
+                        stream.seek(span.offset)
+                        contents.extend(stream.read(span.nbytes))
+                assert contents == expected.view(torch.uint8).numpy().tobytes(), (
+                    rank,
+                    name,
+                )
+                checked.add(name.rsplit(".", 1)[1])
+            assert {"_data", "_scale"} <= checked

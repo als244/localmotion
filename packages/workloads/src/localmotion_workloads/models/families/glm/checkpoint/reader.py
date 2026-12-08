@@ -9,8 +9,10 @@ import torch
 from mlops.sequential_moe.precision.checkpoint import HFWeights
 from torch import nn
 
+from localmotion_workloads.initialization.checkpoint.files import FileIndex
+
 from ..moe import MoE
-from .chunks import copy_chunk, index_copies
+from .chunks import checkpoint_ranges, copy_chunk, index_copies
 from .experts import plan_experts
 from .loading import initialize_lora, load_conversions, load_copies
 from .model import configure, map_tensors, replace_projections
@@ -48,6 +50,7 @@ class GLMCheckpoint:
             )
         self.directory = Path(directory)
         self.weights = HFWeights(directory)
+        self.file_index = FileIndex(self.weights.source)
         self.metadata = json.loads((self.directory / "config.json").read_text())
         self.gemm_precision = gemm_precision
         self.expert_storage = expert_storage
@@ -111,6 +114,8 @@ class GLMCheckpoint:
             model.requires_grad_(False)
         self.inventory = inventory(self, model, c, vision, targets, used)
         return model
+
+    checkpoint_ranges = checkpoint_ranges
 
     def copy_chunk(self, name, shape, offset, destination):
         """Fill a caller-provided flat CPU range in declared checkpoint precision.

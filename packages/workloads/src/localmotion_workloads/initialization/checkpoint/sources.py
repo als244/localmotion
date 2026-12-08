@@ -16,6 +16,8 @@ class Source:
     keys: tuple[str, ...]
     assemble: Callable[[list[torch.Tensor]], torch.Tensor] | None = None
     copy_range: Callable[[SafeTensors, int, torch.Tensor], None] | None = None
+    # File keys in flat destination order. Custom transforms keep copy_range.
+    flat_keys: tuple[str, ...] | None = None
 
     def read(self, reader: SafeTensors, *, meta: bool = False) -> torch.Tensor:
         values = [
@@ -60,7 +62,7 @@ class Source:
 
 
 def tensor(key: str) -> Source:
-    return Source((key,))
+    return Source((key,), flat_keys=(key,))
 
 
 def concatenated(*keys: str, dim: int = 0) -> Source:
@@ -74,6 +76,7 @@ def concatenated(*keys: str, dim: int = 0) -> Source:
         (lambda reader, offset, target: copy_parts(parts, reader, offset, target))
         if dim == 0
         else None,
+        flat_keys=tuple(keys) if dim == 0 else None,
     )
 
 
@@ -100,6 +103,9 @@ def bank(experts: Sequence[Source]) -> Source:
         keys,
         assemble,
         lambda reader, offset, target: copy_parts(experts, reader, offset, target),
+        flat_keys=keys
+        if all(part.flat_keys == part.keys for part in experts)
+        else None,
     )
 
 

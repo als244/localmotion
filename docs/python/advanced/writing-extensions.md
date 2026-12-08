@@ -96,8 +96,11 @@ model just to initialize its weights, and gives the same values across different
 loader chunk sizes.
 
 For a pretrained architecture, provide the mapping from checkpoint names/layouts
-to model parameters and fill the requested slices through the existing bounded
-I/O APIs. Declare any temporary buffers that must be regenerated. Native training
+to model parameters. If their bytes can be copied directly, an initializer can
+return the file ranges for each rank’s owned slice via `checkpoint_ranges`.
+The worker combines adjacent reads across tensors. Casts, decoded weights,
+and generated buffers can use the ordinary fill callback. Declare any
+temporary buffers that must be regenerated. Native training
 checkpoint save/restore is handled by the engine; it does not need a second
 model-specific checkpoint loop. See [bounded initialization](components.md#bounded-model-initialization).
 

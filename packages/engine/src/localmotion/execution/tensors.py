@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Collection, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -11,6 +12,7 @@ from localmotion.artifacts.examples import input_groups, single_forward
 from localmotion.artifacts.state_inventory import stored_gradients
 from localmotion.artifacts.tensors import TensorChunk as TensorChunk
 from localmotion.artifacts.tensors import registration_name
+from localmotion.checkpoint.file_ranges import CheckpointRanges, fill_file_ranges
 
 from .initialization import fill_default
 from .storage import dtype_of
@@ -189,6 +191,27 @@ def tensor_descriptors(
         yield tensor.chunk(0, prefix)
 
 
+def _file_targets(
+    state: Storage,
+    copies: Mapping[str, str],
+    skip_shared: bool,
+    prefix: str,
+    chunk_bytes: int,
+) -> Iterator[tuple[str, TensorChunk, int]]:
+    for tensor in owned_tensors(state, skip_shared=skip_shared):
+        if tensor.alias not in state.initial or not tensor.length:
+            continue
+        if chunk_bytes < tensor.dtype.itemsize:
+            raise ValueError("chunk_bytes must hold at least one tensor element")
+        if tensor.initializer and tensor.initializer["kind"] != "external":
+            continue
+        request = tensor.chunk(0, prefix)
+        # A derived master may copy an earlier local weight. Let the existing
+        # dependency-ordered pass decide whether its source covers this rank.
+        if request.name not in copies:
+            yield tensor.alias, request, tensor.length
+
+
 def visit_tensors(
     state: Storage,
     callback: Callable[[TensorChunk, torch.Tensor], None],
@@ -211,6 +234,15 @@ def visit_tensors(
     named = {name: object_id for name, object_id, _ in tensor_entries(state)}
     copies = (local_copies or {}) if initialize and not restore else {}
     sources = set(copies.values())
+    ranges: CheckpointRanges | None = getattr(callback, "checkpoint_ranges", None)
+    loaded: set[str] = set()
+    if initialize and restore is False and callable(ranges) and hasattr(os, "preadv"):
+        loaded = fill_file_ranges(
+            _file_targets(state, copies, skip_shared, prefix, chunk_bytes),
+            ranges,
+            state.spill,
+            chunk_bytes,
+        )
     filled: dict[str, OwnedTensor] = {}
     for tensor in owned_tensors(state, skip_shared=skip_shared, gradients=gradients):
         if names is not None and tensor.chunk(0, prefix).name not in names:
@@ -229,6 +261,10 @@ def visit_tensors(
                 padding.zero_()
         initializer = tensor.initializer
         name = tensor.name if tensor.canonical else prefix + tensor.name
+        if tensor.alias in loaded:
+            if name in sources:
+                filled[name] = tensor
+            continue
         source = filled.get(copies.get(name, ""))
         width = chunk_bytes
         if source is not None and _covers_initial_value(source, tensor):

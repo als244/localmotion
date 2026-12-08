@@ -4,7 +4,11 @@ from dataclasses import replace
 
 import torch
 
-from localmotion.checkpoint.initialization import fill_generated, validate_chunk
+from localmotion.checkpoint.initialization import (
+    fill_generated,
+    validate_chunk,
+    validate_range,
+)
 from localmotion_workloads.models.decoder.rotary import llama3_frequencies
 from localmotion_workloads.models.expert_names import current_name, seed_name
 from localmotion_workloads.models.families import family as registered_family
@@ -148,6 +152,13 @@ class FromCheckpoint(Initialize):
         else:
             validate_chunk(request, destination)
             self.checkpoint.copy_chunk(name, request.shape, request.offset, destination)
+
+    def checkpoint_ranges(self, request, elements):
+        validate_range(request, elements)
+        name = current_name(self.family, request.name)
+        if name.startswith("rotary.") or name.rsplit(".", 1)[-1] in LORA_LEAVES:
+            return None
+        return self.checkpoint.checkpoint_ranges(replace(request, name=name), elements)
 
     def close(self):
         self.checkpoint.close()

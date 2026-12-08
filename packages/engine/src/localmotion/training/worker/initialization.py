@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from localmotion.artifacts.state_inventory import program_state
 from localmotion.artifacts.tensors import registration_name
+from localmotion.checkpoint.file_ranges import FileTensorInitializer
 from localmotion.planning.shared_state import shared_state
 from localmotion.training.components.initialization import (
     InitializationContext,
@@ -278,4 +279,8 @@ def open_initialization(
                 raise ValueError("initializer received an incompatible owned CPU chunk")
             fill(request, destination)
 
-        yield fill_chunk
+        ranges = getattr(fill, "checkpoint_ranges", None)
+        if prepared.context.temporary is None and callable(ranges):
+            yield FileTensorInitializer(fill_chunk, ranges)
+        else:
+            yield fill_chunk
