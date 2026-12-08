@@ -21,7 +21,7 @@ python -m examples.demos.qwen35_35b_lora --host training-host
 | [qwen3_30b_dp8.py](qwen3_30b_dp8.py) | 8-GPU DP pretraining; 2M tokens/step, 4K sequences | `data/fineweb-qwen3` | 20 / 96 GiB |
 | [qwen35_35b_32k.py](qwen35_35b_32k.py) | LoRA; one 32K sequence, 8K computation chunks | `data/fineweb-qwen35` | 12 / 128 GiB |
 | [qwen35_35b_128k.py](qwen35_35b_128k.py) | LoRA; one 128K sequence, 8K computation chunks | `data/fineweb-qwen35` | 31 / 128 GiB |
-| [qwen36_27b_64k.py](qwen36_27b_64k.py) | Text-only LoRA; one 64K sequence, 8K projection chunks | `data/fineweb-qwen35` | 30 / 128 GiB |
+| [qwen36_27b_64k.py](qwen36_27b_64k.py) | Text-only LoRA, one 64K sequence, 8K projection chunks, `cost-input` and `cost-attention` retention | `data/fineweb-qwen35` | 30 / 128 GiB |
 
 Common flags: `--steps` (default 4), `--data`, `--output`, `--port`, and `--repeat-first-batch` (for a quick learning sanity check). Long-context chunking is covered in the [long-context guide](../../docs/python/advanced/long-context.md).
 

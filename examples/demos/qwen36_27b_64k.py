@@ -54,6 +54,7 @@ creation = service.create_training_client(
         microbatch_tokens=[65536],
         projection_chunks=[8192],
         moe_chunks=[0],
+        retention=["cost-input", "cost-attention"],
     ),
     progress=True,
 )
