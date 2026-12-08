@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from localmotion.artifacts._collection_sharing import reading_collection
 from localmotion.artifacts._values import digest, encoded, freeze, plain
 
 from ._example import measured
@@ -60,3 +61,29 @@ def test_program_hashes_preserve_canonical_json_and_own_their_metadata():
         assert artifact.digest == digest(artifact.to_dict()) == identity
     changed = replace(source, metadata={"nested": {"values": [True]}})
     assert changed.digest == digest(changed.to_dict()) != source.digest
+
+
+def test_loading_captures_shares_equal_sections_and_keeps_rank_ownership(tmp_path):
+    source = measured()
+    paths = [tmp_path / f"{rank}.lm" for rank in range(2)]
+    originals = []
+    for rank, path in enumerate(paths):
+        program = replace(
+            source.program,
+            executables={"update_impl": b"same verified executable"},
+            bindings={"geometry": {"shape": [4, 8]}, "owner": {"rank": rank}},
+        )
+        capture = replace(source, program=program)
+        capture.save(path)
+        originals.append(capture.digest)
+
+    with reading_collection():
+        captures = [type(source).load(path) for path in paths]
+    first, second = (capture.program for capture in captures)
+    assert [value.digest for value in captures] == originals
+    assert first.tasks is second.tasks
+    assert first.bindings["geometry"] is second.bindings["geometry"]
+    assert first.executables["update_impl"] is second.executables["update_impl"]
+    assert first.bindings["owner"]["rank"] == 0
+    assert second.bindings["owner"]["rank"] == 1
+    assert type(source).load(paths[0]).program.tasks is not first.tasks

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from functools import partial
+from functools import lru_cache, partial
 from types import MappingProxyType
 
 from localmotion.artifacts.budgets import MemoryBudgets
@@ -15,6 +15,7 @@ from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import event, phase
 from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
 from localmotion.measurement.apply import apply_measurements
+from localmotion.planning._record_cache import sharing_planning_records
 from localmotion.planning.memory_search.algorithm import SearchOptions
 from localmotion.planning.plan import _plan_program, plan_program
 from localmotion.step.ordering import StepDataOrdering
@@ -55,6 +56,7 @@ from localmotion_client._records import integer
 from localmotion_client.config.plan_candidates import OptimizerOrdering
 
 
+@sharing_planning_records()
 def plan_family(
     inventory: TemplateInventory,
     measured: Mapping[str, MeasuredProgram],
@@ -196,15 +198,19 @@ def plan_family(
             requests,
             planning["candidates"],
             planning["descriptions"],
-            {
-                key: instantiate_template(
-                    inventory.templates[request.use.template],
-                    request.use,
-                    measured[request.use.template].program,
-                )
-                for key, request in requests.items()
-            },
+            lambda use: instantiate_template(
+                inventory.templates[use.template], use, measured[use.template].program
+            ),
         )
+
+    # Consecutive orderings use the same immutable microbatch expansion.
+    @lru_cache(maxsize=1)
+    def measured_input(use: TemplateUse) -> MeasuredProgram:
+        source = measured[use.template]
+        program = instantiate_template(
+            inventory.templates[use.template], use, source.program
+        )
+        return apply_measurements(program, source.measurements)
 
     def materialize(
         use: TemplateUse, rank: int, ordering: StepDataOrdering | None
@@ -244,8 +250,6 @@ def plan_family(
                         required_bytes=reserved,
                         capacity_bytes=budgets.spill_bytes,
                     )
-                source = measured[use.template]
-                program = instantiate_template(template, use, source.program)
                 with phase(f"Worker {rank} · {use.kind} · {use.count} microbatches"):
                     choices: dict[str, Plan] = {}
                     search_plan = (
@@ -254,7 +258,7 @@ def plan_family(
                         else plan_program
                     )
                     result = search_plan(
-                        apply_measurements(program, source.measurements),
+                        measured_input(use),
                         memory_budgets=budgets,
                         communication_info=communication[use.template],
                         pool_memory=None

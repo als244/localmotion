@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache
 
 from localmotion.artifacts.program import Program
 from localmotion.artifacts.state import StateId
 from localmotion.artifacts.state_inventory import program_state
 from localmotion.ir import MemoryLocation
+from localmotion.training.preparation.capture.templates import TemplateUse
 
 from .requests import PlanningRequest
 
@@ -61,7 +63,7 @@ def spill_reservations(
     requests: Mapping[str, PlanningRequest],
     candidates: Mapping[str, Sequence[str]],
     descriptions: Mapping[str, Mapping[str, object]],
-    programs: Mapping[str, Program],
+    program_for: Callable[[TemplateUse], Program],
 ) -> dict[str, int]:
     """The spill each request's Plan leaves for persistent state it does not hold.
 
@@ -85,8 +87,8 @@ def spill_reservations(
     descriptions : mapping of str to mapping
         Each candidate's operation and batch, as ``"operation"`` and
         ``"batch"``.
-    programs : mapping of str to Program
-        Each request's instantiated Program, by request ID.
+    program_for : callable
+        Instantiate one use when its rank has persistent state to share.
 
     Returns
     -------
@@ -95,7 +97,6 @@ def spill_reservations(
         it serves.
     """
 
-    state = {key: _persistent(programs[key], requests[key].rank) for key in requests}
     # On each rank, each operation and batch's candidates, as their requests.
     needs: dict[int, dict[str, list[tuple[str, ...]]]] = {}
     for candidate, members in candidates.items():
@@ -108,6 +109,17 @@ def spill_reservations(
             by_rank.setdefault(requests[key].rank, []).append(key)
         for rank, keys in by_rank.items():
             needs.setdefault(rank, {}).setdefault(requirement, []).append(tuple(keys))
+
+    # Traversal order does not change persistent ownership. Keep only the compact
+    # summary for each rank and template use that actually has companions.
+    @cache
+    def persistent(rank: int, use: TemplateUse) -> _Persistent:
+        return _persistent(program_for(use), rank)
+
+    def state(key: str) -> _Persistent:
+        request = requests[key]
+        return persistent(request.rank, request.use)
+
     reserved = dict.fromkeys(requests, 0)
     for rank_needs in needs.values():
         for requirement, witnesses in rank_needs.items():
@@ -117,19 +129,22 @@ def spill_reservations(
             for witness in witnesses:
                 for key in witness:
                     beside = [other for other in witness if other != key]
+                    if not beside and not others:
+                        continue
                     shared: dict[StateId, int] = {}
                     gradients: set[StateId] = set()
                     for other in (
                         *beside,
                         *(member for groups in others for g in groups for member in g),
                     ):
-                        shared.update(state[other].shared)
-                        gradients |= state[other].gradients
-                    private = sum(state[other].private for other in beside) + sum(
-                        max(sum(state[member].private for member in g) for g in groups)
+                        companion = state(other)
+                        shared.update(companion.shared)
+                        gradients |= companion.gradients
+                    private = sum(state(other).private for other in beside) + sum(
+                        max(sum(state(member).private for member in g) for g in groups)
                         for groups in others
                     )
-                    held = state[key].shared
+                    held = state(key).shared
                     step = requests[key].use.kind == "step"
                     extra = sum(
                         size

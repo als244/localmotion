@@ -138,10 +138,7 @@ def parallel_search(
         requests,
         planning["candidates"],
         planning["descriptions"],
-        {
-            key: instantiate_program(request.use, sources[request.use.template].program)
-            for key, request in requests.items()
-        },
+        lambda use: instantiate_program(use, sources[use.template].program),
     )
     if communication is None:
         communication = {

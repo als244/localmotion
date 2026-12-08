@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any, BinaryIO, ClassVar, Self, cast
 
 from ._bounded_io import _BoundedWriter
-from ._values import encoded
+from ._collection_sharing import verified_blob
+from ._values import _FrozenMapping, encoded
 
 
 class Artifact:
@@ -82,7 +83,9 @@ class Artifact:
             from localmotion.serialization.tables import encode as encode_tables
 
             with writing_metadata():
-                data = encode_tables(self._archive_value())
+                records = self._archive_value()
+            data = encode_tables(records, immutable_mapping=_FrozenMapping)
+            del records
             metadata_name, version = "artifact.bin", 2
         else:
             data = encoded(self._archive_value())
@@ -251,7 +254,7 @@ class Artifact:
                 payload = archive.read(f"blobs/{key}")
                 if len(payload) != size or hashlib.sha256(payload).hexdigest() != key:
                     raise ValueError("phase archive binary payload checksum mismatch")
-                payloads[key] = payload
+                payloads[key] = verified_blob(key, payload)
         if version == 2:
             from localmotion.serialization.sharing import shared_metadata
             from localmotion.serialization.tables import decode as decode_tables

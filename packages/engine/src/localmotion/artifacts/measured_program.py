@@ -239,19 +239,21 @@ class MeasuredProgram(Artifact):
         """
         return self._to_dict(copy_metadata=True)
 
+    @shared_writer
+    def _archive_value(self) -> dict[str, Any]:
+        return self._to_dict(copy_metadata=False)
+
     def _to_dict(self, *, copy_metadata: bool) -> dict[str, Any]:
         # Preserve the immutable metadata's sharing. Building an editable Measurements
         # copy here would thaw, freeze and thaw every shared allocator trace.
         return {
             "program": self.program.to_dict()
             if copy_metadata
-            else self.program._to_dict(copy_metadata=False),
+            else self.program._archive_value(),
             "measurements": {
                 "setup": plain(self.setup) if copy_metadata else self.setup,
                 "tasks": {
-                    key: record.to_dict()
-                    if copy_metadata
-                    else record._to_dict(copy_metadata=False)
+                    key: record.to_dict() if copy_metadata else record._archive_value()
                     for key, record in self.task_measurements.items()
                 },
                 "fixed_device_bytes": self.fixed_device_bytes,

@@ -152,7 +152,7 @@ class TrainingBundle(Artifact):
                 for rank, plans in sorted(self.plans.items())
                 for key, plan in sorted(plans.items())
             ],
-            "metadata": plain(self.metadata),
+            "metadata": plain(self.metadata) if checksums else self.metadata,
         }
 
     def _archive_payloads(self) -> Mapping[str, bytes]:
@@ -268,5 +268,5 @@ def _entry(row: Mapping[str, Any], keys: set[str], *, checksums: bool) -> None:
 
 
 def _saved(artifact: Artifact, *, checksums: bool) -> dict[str, Any]:
-    value = plain(artifact.to_dict()) if checksums else artifact.to_dict()
+    value = plain(artifact.to_dict()) if checksums else artifact._archive_value()
     return {"digest": digest(value), "value": value} if checksums else {"value": value}

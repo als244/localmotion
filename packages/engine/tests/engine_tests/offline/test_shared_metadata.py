@@ -108,7 +108,8 @@ def test_deriving_artifacts_reuses_only_owned_immutable_metadata():
     assert encoded(derived) == encoded({"nested": {"values": [1, 2]}, "extra": True})
 
 
-def test_shared_containers_are_visited_once_and_keep_canonical_bytes():
+@pytest.mark.parametrize("fields", [{"data": [1, "value", None]}, {"data": 1}])
+def test_shared_containers_are_visited_once_and_keep_canonical_bytes(fields):
     class Counted(UserDict):
         reads = 0
 
@@ -116,7 +117,7 @@ def test_shared_containers_are_visited_once_and_keep_canonical_bytes():
             self.reads += 1
             return super().items()
 
-    item = Counted({"data": [1, "value", None]})
+    item = Counted(fields)
     value = {"rows": [item] * 32}
     data = encode(value)
     assert item.reads == 1

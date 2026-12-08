@@ -34,8 +34,8 @@ _U64 = (1 << 64) - 1
 _U32 = (1 << 32) - 1
 
 
-def encode(value: dict[str, Any]) -> bytes:
-    """Visit shared containers once, then intern equal values by content.
+def encode(value: dict[str, Any], *, immutable_mapping: type | None = None) -> bytes:
+    """Reuse nested containers and intern equal values by content.
 
     Numeric types and float bit patterns stay exact. Input references are retained
     until encoding completes; no persistent cache or Python addresses are saved.
@@ -44,6 +44,8 @@ def encode(value: dict[str, Any]) -> bytes:
     edges = array("I")
     strings = bytearray()
     seen: dict[Any, int] = {}
+    # Revisit cheap scalar leaves. Keep custom mappings (which may compute their
+    # items) and nested containers, so sharing a large subtree stays constant-time.
     identities: dict[int, tuple[Any, int]] = {}
     active: set[int] = set()
     heights: list[int] = []
@@ -103,7 +105,10 @@ def encode(value: dict[str, Any]) -> bytes:
         found = seen.get(key)
         if found is not None:
             if container:
-                identities[identity] = item, found
+                if heights[found] > 1 or (
+                    mapping and kind is not dict and kind is not immutable_mapping
+                ):
+                    identities[identity] = item, found
                 active.remove(identity)
             return found
         tag = key[0]
@@ -127,7 +132,10 @@ def encode(value: dict[str, Any]) -> bytes:
         heights.append(height)
         seen[key] = index
         if container:
-            identities[identity] = item, index
+            if height > 1 or (
+                mapping and kind is not dict and kind is not immutable_mapping
+            ):
+                identities[identity] = item, index
             active.remove(identity)
         return index
 

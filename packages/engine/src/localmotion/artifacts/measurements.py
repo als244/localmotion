@@ -95,6 +95,10 @@ class TaskMeasurement:
         """
         return self._to_dict(copy_metadata=True)
 
+    @shared_writer
+    def _archive_value(self) -> dict[str, Any]:
+        return self._to_dict(copy_metadata=False)
+
     def _to_dict(self, *, copy_metadata: bool) -> dict[str, Any]:
         return {
             "duration_seconds": self.duration_seconds,

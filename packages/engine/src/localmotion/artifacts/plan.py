@@ -292,12 +292,21 @@ class Plan(Artifact):
             Every field as plain records, with the Program's code named by
             SHA-256 hex digest.
         """
+        return self._value(archive=False)
+
+    @shared_writer
+    def _archive_value(self) -> dict[str, Any]:
+        return self._value(archive=True)
+
+    def _value(self, *, archive: bool) -> dict[str, Any]:
         from localmotion.planning.serialization.simulation_result import (
             simulation_result_value,
         )
 
         return {
-            "measured_program": self.measured_program.to_dict(),
+            "measured_program": self.measured_program._archive_value()
+            if archive
+            else self.measured_program.to_dict(),
             "pool_memory": None
             if self.pool_memory is None
             else self.pool_memory.to_dict(),
@@ -314,7 +323,11 @@ class Plan(Artifact):
             else self.memory_layout.to_dict(),
             "accumulation_plan": None
             if self._accumulation_plan is None
-            else self._accumulation_plan.to_dict(),
+            else (
+                self._accumulation_plan._archive_value()
+                if archive
+                else self._accumulation_plan.to_dict()
+            ),
             "admission_facts": None
             if self._admission_facts is None
             else self._admission_facts.to_dict(),

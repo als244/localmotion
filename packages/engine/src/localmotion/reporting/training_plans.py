@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator, Mapping
 from pathlib import Path
+from tempfile import TemporaryFile
 from typing import BinaryIO
 
 from localmotion.artifacts.plan import Plan
@@ -92,15 +93,23 @@ def write_training_data(prepared: PreparedPlans, output: BinaryIO) -> None:
             output.write(b",")
         output.write(script_json(row.to_dict()).encode())
     output.write(b'],"views":[')
-    first = True
-    for rank, plans in sorted(prepared.plans.items()):
-        for identity in sorted(plans):
-            for mode, data in plan_views(prepared, rank, identity, tokens):
-                if not first:
-                    output.write(b",")
-                first = False
-                view = {"rank": rank, "id": identity, "mode": mode}
-                output.write(script_json(view)[:-1].encode() + b',"data":')
-                output.write(data)
-                output.write(b"}")
+    # Render each shared timeline once, then emit views in the existing rank,
+    # identity and mode order without holding every rank's JSON in memory.
+    with TemporaryFile() as views:
+        offsets = {}
+        for rank, identity, mode, data in shared_plan_views(prepared, tokens):
+            offsets[rank, identity, mode] = views.tell(), len(data)
+            views.write(data)
+        for index, key in enumerate(
+            sorted(offsets, key=lambda k: (k[0], k[1], k[2] != "fresh"))
+        ):
+            rank, identity, mode = key
+            offset, length = offsets[key]
+            views.seek(offset)
+            if index:
+                output.write(b",")
+            view = {"rank": rank, "id": identity, "mode": mode}
+            output.write(script_json(view)[:-1].encode() + b',"data":')
+            output.write(views.read(length))
+            output.write(b"}")
     output.write(b"]}")

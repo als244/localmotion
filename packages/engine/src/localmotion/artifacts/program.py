@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
-from functools import cached_property
+from functools import cached_property, partial
 from hashlib import sha256
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -34,6 +34,7 @@ from localmotion.serialization.sharing import (
 )
 from localmotion_client.parallelism.spec import saved_parallelism
 
+from ._collection_sharing import read_section, reading_sections
 from ._values import digest, freeze, nonnegative_int, plain
 from .archive import Artifact
 
@@ -221,6 +222,10 @@ class Program(Artifact):
         """
         return self._to_dict(copy_metadata=True)
 
+    @shared_writer
+    def _archive_value(self) -> dict[str, Any]:
+        return self._to_dict(copy_metadata=False)
+
     def _to_dict(self, *, copy_metadata: bool) -> dict[str, Any]:
         # Integrity hashing consumes the same canonical values without making
         # editable copies of large, already owned allocation/capture metadata.
@@ -306,10 +311,16 @@ class Program(Artifact):
         if data.get("parallelism") is not None:
             data["parallelism"] = Parallelism.from_dict(data["parallelism"])
         for name, record in records.items():
-            data[name] = tuple(
-                read_record(record, item, f"program.{name}[{index}]")
-                for index, item in enumerate(data[name])
+            data[name] = read_section(
+                "program", name, data[name], partial(_read_rows, name, record)
             )
+        if reading_sections():
+            data["bindings"] = {
+                name: read_section("binding", name, item, freeze)
+                if isinstance(item, (dict, list))
+                else item
+                for name, item in data.get("bindings", {}).items()
+            }
         data["task_definitions"] = tuple(
             TaskDefinition(
                 measurement_key=item[TASK_FORM_KEY],
@@ -332,6 +343,15 @@ class Program(Artifact):
         except KeyError as error:
             raise ValueError("program operator binary payload is missing") from error
         return cls(**data)
+
+
+def _read_rows(
+    name: str, record: Callable[[object, str], Any], values: list[Any]
+) -> tuple[Any, ...]:
+    return tuple(
+        read_record(record, item, f"program.{name}[{index}]")
+        for index, item in enumerate(values)
+    )
 
 
 def is_finalized(program: Program) -> bool:

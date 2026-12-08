@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 
 from localmotion.ir import LocalMotionProgram, shared_residency_footprint
+from localmotion.planning._record_cache import planning_records
 from localmotion.planning.memory_search.admission import (
     AdmissionFacts,
     StorageHandoff,
@@ -50,6 +51,7 @@ def build_admission_facts(
     measurement_by_id = {item.measurement_id: item for item in program.measurements}
     measured_traces = dict(allocation_traces_by_compatibility or {})
     bindings_by_task = dict(output_bindings or {})
+    records = planning_records()
     task_specs: list[TaskAdmissionSpec] = []
     for task in program.tasks:
         bindings = bindings_by_task.get(task.task_id, ())
@@ -96,6 +98,7 @@ def build_admission_facts(
             trace,
             bindings,
             persistent_aliases=set(fresh_aliases) | set(replacements),
+            records=records,
         )
         workspace_extents = _anonymous_peak_extents(allocation_steps)
         task_workspace_extents = _workspace_peak_extents(

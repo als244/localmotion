@@ -9,30 +9,36 @@ from localmotion.communication.overlap import timing_class
 from localmotion.communication.requests import CollectiveRequest
 from localmotion.communication.task_costs import task_collective_cost
 from localmotion.communication.transfers import transfer_collectives
-from localmotion.ir import LocalMotionProgram, TransferPhase, TransferSpec
+from localmotion.ir import LocalMotionProgram, TransferPhase
+from localmotion.planning._record_cache import PlanningRecords, planning_records
 
 
 def host_phases(
-    info: CommunicationInfo, direction: str, size: int
+    info: CommunicationInfo,
+    direction: str,
+    size: int,
+    records: PlanningRecords | None = None,
 ) -> tuple[TransferPhase, ...]:
+    records = records or planning_records()
     latency = round(getattr(info, f"{direction}_latency_seconds") * 1e9)
     return (
         ()
         if not latency
         else (
-            TransferPhase(
+            records.phase(
                 "timed",
                 duration_ns=latency,
                 resource=f"host_{direction}",
                 timing_class="host_latency",
             ),
         )
-    ) + (TransferPhase("copy", bytes=size),)
+    ) + (records.phase("copy", bytes=size),)
 
 
 def communication_transfers(
     source: Program, costed: LocalMotionProgram, info: CommunicationInfo
 ) -> LocalMotionProgram:
+    records = planning_records()
     weights = source.bindings.get("weight_shards", {})
     gradients = source.bindings.get("gradient_shards", {})
     requests = transfer_collectives(source.bindings)
@@ -44,10 +50,10 @@ def communication_transfers(
             if info.fetch_latency_seconds or info.evict_latency_seconds:
                 alias = replace(
                     alias,
-                    transfer=TransferSpec(
+                    transfer=records.transfer(
                         alias.size_bytes,
-                        host_phases(info, "fetch", alias.size_bytes),
-                        host_phases(info, "evict", alias.size_bytes),
+                        host_phases(info, "fetch", alias.size_bytes, records),
+                        host_phases(info, "evict", alias.size_bytes, records),
                     ),
                 )
         else:
@@ -61,7 +67,7 @@ def communication_transfers(
             # The runtime callback holds one ordered collective slot for the
             # entire reduction (scatter, then optional cross-replica sum).
             phases = (
-                TransferPhase(
+                records.phase(
                     "timed",
                     bytes=sum(cost.transfer_bytes for _, cost in costs),
                     duration_ns=round(
@@ -73,20 +79,23 @@ def communication_transfers(
                 ),
             )
             size = record["shard_bytes"]
-            fetch = host_phases(info, "fetch", size)
-            evict = host_phases(info, "evict", size)
+            fetch = host_phases(info, "fetch", size, records)
+            evict = host_phases(info, "evict", size, records)
             if key in gradients:
-                fetch = (_gradient_zero(source, info, requests[key]), *fetch)
+                fetch = (_gradient_zero(source, info, requests[key], records), *fetch)
                 evict = (*phases, *evict)
             else:
                 fetch = (*fetch, *phases)
-            alias = replace(alias, transfer=TransferSpec(size, fetch, evict))
+            alias = replace(alias, transfer=records.transfer(size, fetch, evict))
         aliases.append(alias)
     return replace(costed, alias_groups=tuple(aliases))
 
 
 def _gradient_zero(
-    program: Program, info: CommunicationInfo, requests: tuple[CollectiveRequest, ...]
+    program: Program,
+    info: CommunicationInfo,
+    requests: tuple[CollectiveRequest, ...],
+    records: PlanningRecords,
 ) -> TransferPhase:
     """Restore sparse ownership into an otherwise zeroed execution accumulator.
 
@@ -123,7 +132,7 @@ def _gradient_zero(
             if duration is not None
             else request.tensor_bytes / info.fetch_bytes_per_second
         )
-    return TransferPhase(
+    return records.phase(
         "timed",
         duration_ns=round(max(durations) * 1e9),
         resource="gradient_zero",

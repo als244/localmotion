@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from localmotion.artifacts._collection_sharing import reading_collection
 from localmotion.artifacts.archive import Artifact
 from localmotion.artifacts.collection import MEASUREMENT_FORMAT, PhaseCollection
 from localmotion.artifacts.measured_program import MeasuredProgram
@@ -85,7 +86,7 @@ class PlanningInputs:
             If the archive is not a supported measurement export, or a file
             differs from the manifest.
         """
-        with zipfile.ZipFile(path) as archive:
+        with zipfile.ZipFile(path) as archive, reading_collection():
             files = PhaseCollection(archive, kind=MEASUREMENT_FORMAT, max_files=16384)
             manifest = files.manifest
 

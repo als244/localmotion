@@ -1,5 +1,6 @@
 """Project allocation events to physical placement lifetimes."""
 
+from localmotion.planning._record_cache import PlanningRecords
 from localmotion.planning.memory_search.admission import (
     TaskAllocationStep,
     TaskAllocationStepKind,
@@ -18,6 +19,7 @@ def _task_allocation_steps(
     bindings: tuple[TaskOutputBinding, ...],
     *,
     persistent_aliases: set[str],
+    records: PlanningRecords,
 ) -> tuple[TaskAllocationStep, ...]:
     """Project one physical measurement without making it a runtime contract.
 
@@ -48,7 +50,7 @@ def _task_allocation_steps(
                 observed_aliases.add(alias_id)
             live[ordinal] = alias_id
             steps.append(
-                TaskAllocationStep(
+                records.allocation(
                     ordinal,
                     TaskAllocationStepKind.ALLOCATE,
                     event.charged_bytes,
@@ -62,7 +64,7 @@ def _task_allocation_steps(
                 f"task {task_id} allocation trace releases unknown ordinal {ordinal}"
             )
         del live[ordinal]
-        steps.append(TaskAllocationStep(ordinal, TaskAllocationStepKind.RELEASE))
+        steps.append(records.allocation(ordinal, TaskAllocationStepKind.RELEASE))
     missing = persistent_aliases - observed_aliases
     unexpected = observed_aliases - persistent_aliases
     if missing or unexpected:
@@ -75,7 +77,7 @@ def _task_allocation_steps(
     # Unselected returned leaves are ordinary task-local allocations and end
     # at the task boundary; declared LocalMotionProgram outputs remain live.
     steps.extend(
-        TaskAllocationStep(ordinal, TaskAllocationStepKind.RELEASE)
+        records.allocation(ordinal, TaskAllocationStepKind.RELEASE)
         for ordinal, alias_id in live.items()
         if alias_id is None
     )

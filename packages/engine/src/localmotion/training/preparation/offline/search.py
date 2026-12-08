@@ -12,6 +12,7 @@ from localmotion.artifacts.plan import Plan
 from localmotion.communication.info import CommunicationInfo
 from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
 from localmotion.measurement.apply import apply_measurements
+from localmotion.planning._record_cache import sharing_planning_records
 from localmotion.planning.memory_search import SearchOptions
 from localmotion.planning.plan import plan_program
 from localmotion.serialization.sharing import writing_metadata
@@ -58,6 +59,7 @@ class LocalSearch:
             )
 
 
+@sharing_planning_records()
 def search(
     inputs: PlanningInputs,
     *,
@@ -136,13 +138,7 @@ def search(
             {key: inputs.requests[key] for key in required},
             {candidate: inputs.candidates[candidate] for candidate in selected},
             inputs.descriptions,
-            {
-                key: instantiate_program(
-                    inputs.requests[key].use,
-                    inputs.sources[inputs.requests[key].use.template].program,
-                )
-                for key in required
-            },
+            lambda use: instantiate_program(use, inputs.sources[use.template].program),
         )
         if all(candidate in inputs.descriptions for candidate in selected)
         else dict.fromkeys(required, 0)
