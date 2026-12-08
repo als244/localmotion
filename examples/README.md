@@ -12,6 +12,10 @@ Start with [Qwen3-30B-A3B pretraining](../docs/examples/qwen-pretraining.md). Ea
 For two eight-GPU nodes, the [Qwen DP16 example](pretrain/qwen30b-dp16/README.md)
 compares sharding across all 16 GPUs with two node-local replicas.
 
+[GLM-5.3-Flash LoRA post-training](posttrain/glm53-flash-lora-dp8/README.md)
+runs the same phases on eight H100s. Each rank processes one 32768-token
+conversation per update, with loss on the assistant response.
+
 For a single script that asks the service to coordinate all four phases, choose a [training demo](demos/README.md). The [corpus readers](data/text.py) load pretokenized documents, fixed windows or conversations. See [Data, batches and model inputs](../docs/python/data.md) for the on-disk formats and packing behavior.
 
 ## Advanced examples

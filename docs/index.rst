@@ -8,6 +8,9 @@ communication costs, and solves for a verified execution plan that jointly
 optimizes **microbatch sizing, parallelism, recomputation, task ordering,
 and asynchronous collective communication and hierarchical data movement**.
 
+.. image:: assets/resource-tradeoffs.svg
+   :alt: Workload and hardware shape training choices that trade compute, memory, and communication against one another.
+
 LocalMotion Pipeline
 --------------------
 
@@ -18,10 +21,9 @@ Build, Measure, Plan and Execute work with a custom PyTorch model or one from th
 - **Plan.** Use those measurements to find a verified schedule within each worker’s GPU and spill budgets. CPU planning writes ``plans.lm`` and an optional ``plans.html`` report.
 - **Execute.** Load ``plans.lm``, initialize or restore model weights and submit training batches. Each update returns its loss. A traced update also produces a measured timeline.
 
-:doc:`Install LocalMotion <install>` and follow a complete run in
-:doc:`Qwen3-30B-A3B pretraining <examples/qwen-pretraining>`.
-For each phase's inputs, outputs and Python API, see the
-:doc:`pipeline overview <python/phases>`.
+:doc:`Build, measure, plan, execute <python/build-measure-plan-execute>` shows
+the four Python calls. For the runnable scripts and data setup, follow the
+:doc:`Qwen3-30B-A3B pretraining walkthrough <examples/qwen-pretraining>`.
 
 To have LocalMotion coordinate these phases and manage training workers for you,
 use the :doc:`training client <python/client>`.
@@ -31,6 +33,7 @@ use the :doc:`training client <python/client>`.
    :caption: Getting started
 
    install
+   python/build-measure-plan-execute
    examples/qwen-pretraining
 
 .. toctree::

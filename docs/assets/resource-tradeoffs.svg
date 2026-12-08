@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" role="img" aria-label="The web of resource tradeoffs during training">
+  <title>The web of resource tradeoffs during training</title>
+  <desc>Workload and hardware shape a network of eight coupled training choices. Each pair is linked, including microbatch size and asynchronous hierarchical transfers. Pale green, gold and rose regions mark compute, memory and communication.</desc>
+  <defs>
+    <linearGradient id="compute-region" gradientUnits="userSpaceOnUse" x1="560" y1="82" x2="560" y2="286">
+      <stop stop-color="#c4dfcc"/>
+      <stop offset="1" stop-color="#eef5ef"/>
+    </linearGradient>
+    <linearGradient id="memory-region" gradientUnits="userSpaceOnUse" x1="283" y1="390" x2="560" y2="286">
+      <stop stop-color="#f0d9a8"/>
+      <stop offset="1" stop-color="#fbf3e0"/>
+    </linearGradient>
+    <linearGradient id="communication-region" gradientUnits="userSpaceOnUse" x1="837" y1="390" x2="560" y2="286">
+      <stop stop-color="#edcad2"/>
+      <stop offset="1" stop-color="#f9ecee"/>
+    </linearGradient>
+    <linearGradient id="memFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b07c22" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#b07c22" stop-opacity="0.04"/>
+    </linearGradient>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#55646c"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2d6491"/>
+    </marker>
+    <marker id="arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#c46224"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1120" height="420" rx="12" fill="#fcfcfb" stroke="#d8dfe3" stroke-width="1"/>
+
+<text x="27" y="42" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="32" font-weight="700" fill="#1c2428">The web of resource tradeoffs during training</text>
+<rect x="24" y="70" width="226" height="317" rx="10" fill="#fff" stroke="#d8dfe3"/>
+<rect x="25" y="71" width="224" height="55" rx="9" fill="#eaf3fa" stroke="none"/>
+<rect x="25" y="111" width="224" height="15" rx="0" fill="#eaf3fa" stroke="none"/>
+<text x="44" y="106" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#2d6491">Workload</text>
+<text x="41" y="158" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Model architecture</text>
+<path d="M43 178h188" fill="none" stroke="#e9edef" stroke-width="1" />
+<text x="41" y="205" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Trainable parameters</text>
+<path d="M43 225h188" fill="none" stroke="#e9edef" stroke-width="1" />
+<text x="41" y="252" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Optimizer and precision</text>
+<path d="M43 272h188" fill="none" stroke="#e9edef" stroke-width="1" />
+<text x="41" y="299" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Sequence lengths</text>
+<path d="M43 319h188" fill="none" stroke="#e9edef" stroke-width="1" />
+<text x="41" y="346" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Global batch</text>
+<rect x="870" y="70" width="226" height="317" rx="10" fill="#fff" stroke="#d8dfe3"/>
+<rect x="871" y="71" width="224" height="55" rx="9" fill="#fdf1e7" stroke="none"/>
+<rect x="871" y="111" width="224" height="15" rx="0" fill="#fdf1e7" stroke="none"/>
+<text x="890" y="106" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#9b501e">Hardware</text>
+<text x="887" y="158" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Rank topology</text>
+<path d="M889 178h188" fill="none" stroke="#e9edef" stroke-width="1" />
+<text x="887" y="205" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Compute throughput</text>
+<path d="M889 225h188" fill="none" stroke="#e9edef" stroke-width="1" />
+<text x="887" y="252" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Device and host memory</text>
+<path d="M889 272h188" fill="none" stroke="#e9edef" stroke-width="1" />
+<text x="887" y="299" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Device ↔ host bandwidth</text>
+<path d="M889 319h188" fill="none" stroke="#e9edef" stroke-width="1" />
+<text x="887" y="338" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Scale-up and scale-out</text>
+<text x="887" y="357" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">bandwidth</text>
+<path d="M250 242h51" fill="none" stroke="#2d6491" stroke-width="2" marker-end="url(#arrBlue)"/>
+<path d="M870 242h-41" fill="none" stroke="#c46224" stroke-width="2" marker-end="url(#arrOrange)"/>
+<g opacity="0.20">
+<polygon points="560,82 698.5,236 560,286 421.5,236" fill="url(#compute-region)"/>
+<polygon points="283,390 421.5,236 560,286 560,390" fill="url(#memory-region)"/>
+<polygon points="837,390 560,390 560,286 698.5,236" fill="url(#communication-region)"/>
+</g>
+<path d="M560 82L283 390H837Z" fill="none" stroke="#acb8b4" stroke-width="1.7" />
+<g id="technique-connections" fill="none" stroke="#8d9f99" stroke-opacity=".72" stroke-width="1.3" stroke-linecap="round">
+<path d="M559 141L443 183"><title>Microbatch size ↔ Recomputation</title></path>
+<path d="M559 141L666 188"><title>Microbatch size ↔ Parallelism</title></path>
+<path d="M495 151 C438 130 367 164 363 233"><title>Microbatch size ↔ Chunking</title></path>
+<path d="M559 141L551 254"><title>Microbatch size ↔ Task ordering</title></path>
+<path d="M626 149 C721 138 780 171 764 233"><title>Microbatch size ↔ Async collectives</title></path>
+<path d="M541 158 C525 208 458 232 463 310"><title>Microbatch size ↔ Async hierarchical transfers</title></path>
+<path d="M581 158 C613 218 636 265 671 310"><title>Microbatch size ↔ Sharding</title></path>
+<path d="M443 183L666 188"><title>Recomputation ↔ Parallelism</title></path>
+<path d="M443 183L376 250"><title>Recomputation ↔ Chunking</title></path>
+<path d="M443 183L551 254"><title>Recomputation ↔ Task ordering</title></path>
+<path d="M443 183L734 250"><title>Recomputation ↔ Async collectives</title></path>
+<path d="M445 200 Q421 265 450 310"><title>Recomputation ↔ Async hierarchical transfers</title></path>
+<path d="M443 183L689 327"><title>Recomputation ↔ Sharding</title></path>
+<path d="M666 188L376 250"><title>Parallelism ↔ Chunking</title></path>
+<path d="M666 188L551 254"><title>Parallelism ↔ Task ordering</title></path>
+<path d="M666 188L734 250"><title>Parallelism ↔ Async collectives</title></path>
+<path d="M666 188L452 327"><title>Parallelism ↔ Async hierarchical transfers</title></path>
+<path d="M670 205 Q648 263 687 310"><title>Parallelism ↔ Sharding</title></path>
+<path d="M376 250L551 254"><title>Chunking ↔ Task ordering</title></path>
+<path d="M425 242 C517 214 643 214 662 241"><title>Chunking ↔ Async collectives</title></path>
+<path d="M376 250L452 327"><title>Chunking ↔ Async hierarchical transfers</title></path>
+<path d="M405 266 Q543 290 655 312"><title>Chunking ↔ Sharding</title></path>
+<path d="M551 254L734 250"><title>Task ordering ↔ Async collectives</title></path>
+<path d="M551 254L452 327"><title>Task ordering ↔ Async hierarchical transfers</title></path>
+<path d="M551 254L689 327"><title>Task ordering ↔ Sharding</title></path>
+<path d="M707 267 Q616 307 503 310"><title>Async collectives ↔ Async hierarchical transfers</title></path>
+<path d="M734 250L689 327"><title>Async collectives ↔ Sharding</title></path>
+<path d="M452 327L689 327"><title>Async hierarchical transfers ↔ Sharding</title></path>
+</g>
+<rect x="483.5" y="124" width="151" height="34" rx="17" fill="white" stroke="#bfcac7"/>
+<text x="559" y="146.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="500" fill="#1c2428">Microbatch size</text>
+<rect x="370.5" y="166" width="145" height="34" rx="17" fill="white" stroke="#bfcac7"/>
+<text x="443" y="188.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="500" fill="#1c2428">Recomputation</text>
+<rect x="605.5" y="171" width="121" height="34" rx="17" fill="white" stroke="#bfcac7"/>
+<text x="666" y="193.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="500" fill="#1c2428">Parallelism</text>
+<rect x="324" y="233" width="104" height="34" rx="17" fill="white" stroke="#bfcac7"/>
+<text x="376" y="255.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="500" fill="#1c2428">Chunking</text>
+<rect x="483.5" y="237" width="135" height="34" rx="17" fill="white" stroke="#bfcac7"/>
+<text x="551" y="259.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="500" fill="#1c2428">Task ordering</text>
+<rect x="656" y="233" width="156" height="34" rx="17" fill="white" stroke="#bfcac7"/>
+<text x="734" y="255.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="500" fill="#1c2428">Async collectives</text>
+<rect x="335" y="310" width="234" height="34" rx="17" fill="white" stroke="#bfcac7"/>
+<text x="452" y="332.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="500" fill="#1c2428">Async hierarchical transfers</text>
+<rect x="635.5" y="310" width="107" height="34" rx="17" fill="white" stroke="#bfcac7"/>
+<text x="689" y="332.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="500" fill="#1c2428">Sharding</text>
+<rect x="504.5" y="65" width="111" height="34" rx="17" fill="#245938" stroke="#245938"/>
+<text x="560" y="87.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="700" fill="white">Compute</text>
+<rect x="251" y="373" width="104" height="34" rx="17" fill="#855b18" stroke="#855b18"/>
+<text x="303" y="395.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="700" fill="white">Memory</text>
+<rect x="707" y="373" width="156" height="34" rx="17" fill="#8e2a35" stroke="#8e2a35"/>
+<text x="785" y="395.7" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="700" fill="white">Communication</text>
+</svg>

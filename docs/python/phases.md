@@ -16,7 +16,8 @@ uploads local `builds.lm`, downloads `measurements.lm` and returns its path.
 `plan_training(global_batch=batch, report="plans.html", workers=8)` reads `measurements.lm`, compares
 candidates on CPU and writes `plans.lm` plus a report. Reuse both GPU phases when changing the global batch size or memory budgets.
 
-Follow [Qwen3-30B-A3B pretraining](../examples/qwen-pretraining.md) for a
+See [Build, measure, plan, execute](build-measure-plan-execute.md) for the Python
+calls and [Qwen3-30B-A3B pretraining](../examples/qwen-pretraining.md) for a
 complete run. [Advanced Build](advanced/build/index.md) covers parallelism,
 stage policies and trainable parameters. [Advanced Plan](advanced/planning.md)
 covers budgets, custom transfer rates, recomputation and named plans.

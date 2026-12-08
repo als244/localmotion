@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 555" width="1120" height="555" role="img" aria-label="LocalMotion pipeline">
+  <title>LocalMotion pipeline</title>
+  <desc>Build saves programs, Measure records costs, Plan chooses a schedule within budget, and Execute produces trained weights. An illustrative step with two stages shows all-gathers before weight use, gradient reduce-scatters before optimizer updates, and overlapping host transfers.</desc>
+  <defs>
+    <linearGradient id="compute-region" gradientUnits="userSpaceOnUse" x1="560" y1="82" x2="560" y2="286">
+      <stop stop-color="#c4dfcc"/>
+      <stop offset="1" stop-color="#eef5ef"/>
+    </linearGradient>
+    <linearGradient id="memory-region" gradientUnits="userSpaceOnUse" x1="283" y1="390" x2="560" y2="286">
+      <stop stop-color="#f0d9a8"/>
+      <stop offset="1" stop-color="#fbf3e0"/>
+    </linearGradient>
+    <linearGradient id="communication-region" gradientUnits="userSpaceOnUse" x1="837" y1="390" x2="560" y2="286">
+      <stop stop-color="#edcad2"/>
+      <stop offset="1" stop-color="#f9ecee"/>
+    </linearGradient>
+    <linearGradient id="memFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#b07c22" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#b07c22" stop-opacity="0.04"/>
+    </linearGradient>
+    <marker id="arrDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#55646c"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2d6491"/>
+    </marker>
+    <marker id="arrOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#c46224"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1120" height="555" rx="12" fill="#fcfcfb" stroke="#d8dfe3" stroke-width="1"/>
+
+<text x="27" y="42" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="32" font-weight="700" fill="#1c2428">LocalMotion pipeline</text>
+<rect x="24" y="64" width="247" height="201" rx="10" fill="white" stroke="#d8dfe3"/>
+<rect x="25" y="65" width="245" height="5" rx="2" fill="#245938" stroke="none"/>
+<text x="40" y="108" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#245938">Build</text>
+<text x="40" y="133" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16" font-weight="600" fill="#55646c">One compatible GPU</text>
+<text x="40" y="172" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#1c2428">Compile candidates for</text>
+<text x="40" y="195" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#1c2428">input shapes and layouts.</text>
+<rect x="35" y="215" width="225" height="38" rx="6" fill="#edf5ef" stroke="none"/>
+<text x="45" y="240" text-anchor="start" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="17" font-weight="600" fill="#245938">builds.lm</text>
+<path d="M273 162h20" fill="none" stroke="#55646c" stroke-width="2" marker-end="url(#arrDark)"/>
+<rect x="298" y="64" width="247" height="201" rx="10" fill="white" stroke="#d8dfe3"/>
+<rect x="299" y="65" width="245" height="5" rx="2" fill="#8e2a35" stroke="none"/>
+<text x="314" y="108" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#8e2a35">Measure</text>
+<text x="314" y="133" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16" font-weight="600" fill="#55646c">Target GPUs</text>
+<text x="314" y="172" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#1c2428">Measure compute, memory</text>
+<text x="314" y="195" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#1c2428">and communication costs.</text>
+<rect x="309" y="215" width="225" height="38" rx="6" fill="#f9edef" stroke="none"/>
+<text x="319" y="240" text-anchor="start" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="17" font-weight="600" fill="#8e2a35">measurements.lm</text>
+<path d="M547 162h20" fill="none" stroke="#55646c" stroke-width="2" marker-end="url(#arrDark)"/>
+<rect x="572" y="64" width="247" height="201" rx="10" fill="white" stroke="#d8dfe3"/>
+<rect x="573" y="65" width="245" height="5" rx="2" fill="#815a19" stroke="none"/>
+<text x="588" y="108" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#815a19">Plan</text>
+<text x="588" y="133" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16" font-weight="600" fill="#55646c">CPU</text>
+<text x="588" y="172" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#1c2428">Choose a schedule within</text>
+<text x="588" y="195" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#1c2428">device and spill budgets.</text>
+<rect x="583" y="215" width="225" height="38" rx="6" fill="#fbf4e6" stroke="none"/>
+<text x="593" y="240" text-anchor="start" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="17" font-weight="600" fill="#815a19">plans.lm</text>
+<path d="M821 162h20" fill="none" stroke="#55646c" stroke-width="2" marker-end="url(#arrDark)"/>
+<rect x="846" y="64" width="247" height="201" rx="10" fill="white" stroke="#d8dfe3"/>
+<rect x="847" y="65" width="245" height="5" rx="2" fill="#245938" stroke="none"/>
+<text x="862" y="108" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#245938">Execute</text>
+<text x="862" y="133" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16" font-weight="600" fill="#55646c">Training ranks</text>
+<text x="862" y="172" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#1c2428">Apply updates from the</text>
+<text x="862" y="195" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#1c2428">saved plan and input data.</text>
+<rect x="857" y="215" width="225" height="38" rx="6" fill="#edf5ef" stroke="none"/>
+<text x="867" y="240" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#245938">Trained weights</text>
+<path d="M26 282H1094" fill="none" stroke="#d8dfe3" stroke-width="1" />
+<text x="27" y="314" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#1c2428">Planned step timeline</text>
+<text x="28" y="362" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="600" fill="#1c2428">Device memory</text>
+<path d="M165 338H1093" fill="none" stroke="#95651a" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="1093" y="332" text-anchor="end" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="400" fill="#795319">Memory budget</text>
+<polygon points="165,371 165.0,363.3 257.8,355.6 322.8,346.7 452.7,348.3 499.1,342.8 656.8,344.8 694.0,350.2 796.0,348.6 953.8,357.2 1093.0,361.7 1093,371" fill="url(#memFill)"/>
+<polyline points="165.0,363.3 257.8,355.6 322.8,346.7 452.7,348.3 499.1,342.8 656.8,344.8 694.0,350.2 796.0,348.6 953.8,357.2 1093.0,361.7" fill="none" stroke="#b07c22" stroke-width="2.2"/>
+<text x="28" y="402" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="600" fill="#1c2428">Compute</text>
+<rect x="165" y="382" width="928" height="28" rx="4" fill="#edf5ef" stroke="none"/>
+<rect x="255.944" y="382" width="159.616" height="28" rx="3.5" fill="#245938" stroke="none"/>
+<text x="335.752" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Forward 1</text>
+<rect x="419.272" y="382" width="132.704" height="28" rx="3.5" fill="#245938" stroke="none"/>
+<text x="485.624" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Forward 2</text>
+<rect x="555.688" y="382" width="134.56" height="28" rx="3.5" fill="#245938" stroke="none"/>
+<text x="622.968" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Backward 2</text>
+<rect x="693.96" y="382" width="179.104" height="28" rx="3.5" fill="#245938" stroke="none"/>
+<text x="783.512" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Backward 1</text>
+<rect x="876.776" y="382" width="98.368" height="28" rx="3.5" fill="#245938" stroke="none"/>
+<text x="925.96" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Opt 2</text>
+<rect x="994.632" y="382" width="96.512" height="28" rx="3.5" fill="#245938" stroke="none"/>
+<text x="1042.89" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Opt 1</text>
+<text x="28" y="438" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="600" fill="#1c2428">Collectives</text>
+<rect x="165" y="418" width="928" height="28" rx="4" fill="#f9edef" stroke="none"/>
+<rect x="166.856" y="418" width="85.376" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
+<text x="209.544" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">AG 1</text>
+<rect x="264.296" y="418" width="145.696" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
+<text x="337.144" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">AG 2</text>
+<rect x="693.96" y="418" width="164.256" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
+<text x="776.088" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">RS 2</text>
+<rect x="876.776" y="418" width="113.216" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
+<text x="933.384" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">RS 1</text>
+<text x="28" y="474" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="600" fill="#1c2428">Host → device</text>
+<rect x="165" y="454" width="928" height="28" rx="4" fill="#fbf4e6" stroke="none"/>
+<rect x="187.272" y="454" width="173.536" height="28" rx="3.5" fill="#91651f" stroke="none"/>
+<text x="274.04" y="473.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Fetch</text>
+<rect x="457.32" y="454" width="185.6" height="28" rx="3.5" fill="#91651f" stroke="none"/>
+<text x="550.12" y="473.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Fetch</text>
+<rect x="716.232" y="454" width="150.336" height="28" rx="3.5" fill="#91651f" stroke="none"/>
+<text x="791.4" y="473.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Fetch</text>
+<text x="28" y="510" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="600" fill="#1c2428">Device → host</text>
+<rect x="165" y="490" width="928" height="28" rx="4" fill="#fbf4e6" stroke="none"/>
+<rect x="419.272" y="490" width="166.112" height="28" rx="3.5" fill="#91651f" stroke="none"/>
+<text x="502.328" y="509.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Evict</text>
+<rect x="611.368" y="490" width="167.04" height="28" rx="3.5" fill="#91651f" stroke="none"/>
+<text x="694.888" y="509.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Evict</text>
+<rect x="904.616" y="490" width="175.392" height="28" rx="3.5" fill="#91651f" stroke="none"/>
+<text x="992.312" y="509.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Evict</text>
+<text x="1093" y="542" text-anchor="end" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#55646c">Time →</text>
+</svg>
