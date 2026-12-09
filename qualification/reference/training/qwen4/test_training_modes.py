@@ -135,3 +135,39 @@ def test_two_update_reference(tmp_path, monkeypatch, mode):
                 if adapters and step == 1:
                     assert p.grad.count_nonzero(), name
         assert torch.equal(first, local.blocks[0].moe.experts.gate_up_weight)
+
+
+def test_training_audit_checks_tensor_directions_and_final_loss(tmp_path):
+    from qualification.reference.training.qwen4.compare import training_failures
+
+    good = {"relative_l2": 0.0, "cosine": 1.0, "sign_agreement": 1.0}
+    kinds = ("gradient", "master_delta", "first_moment", "second_moment")
+    metrics = dict.fromkeys(kinds, good)
+    steps = [
+        {"loss": 3.0, "public_loss": 3.0, "comparison": metrics},
+        {"loss": 2.0, "public_loss": 2.0},
+    ]
+    report = tmp_path / "reference.json"
+    details = tmp_path / "tensors-1.json"
+    report.write_text(json.dumps(steps))
+    details.write_text(json.dumps({"blocks.0.moe.experts.lora_down_b": metrics}))
+    assert training_failures(tmp_path) == []
+    details.write_text(
+        json.dumps(
+            {
+                "blocks.0.moe.experts.lora_down_b": {
+                    **metrics,
+                    "gradient": {**good, "sign_agreement": 0.8},
+                }
+            }
+        )
+    )
+    steps[-1]["public_loss"] = 1.9
+    report.write_text(json.dumps(steps))
+    assert training_failures(tmp_path) == [
+        "step 1 gradient (1/1 tensors outside tolerance)",
+        "step 2 loss",
+    ]
+    report.write_text(json.dumps(steps[:1]))
+    with pytest.raises(ValueError, match="final evaluation"):
+        training_failures(tmp_path)

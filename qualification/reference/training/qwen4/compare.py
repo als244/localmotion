@@ -2,10 +2,13 @@
 
 import json
 import math
+from pathlib import Path
 
 import torch
 
 from qualification.numerical.tolerances import (
+    LOSS_ABSOLUTE_TOLERANCE,
+    LOSS_RELATIVE_TOLERANCE,
     MAXIMUM_RELATIVE_L2,
     MAXIMUM_RELATIVE_L2_OPTIMIZER,
     MINIMUM_COSINE,
@@ -58,6 +61,44 @@ def passes(metric, kind):
         and metric["cosine"] >= MINIMUM_COSINE
         and metric["sign_agreement"] >= MINIMUM_SIGN_AGREEMENT
     )
+
+
+def loss_agrees(reference, actual):
+    return abs(reference - actual) <= (
+        LOSS_ABSOLUTE_TOLERANCE + LOSS_RELATIVE_TOLERANCE * abs(reference)
+    )
+
+
+def training_failures(directory):
+    """Audit a completed training comparison, including its final evaluation."""
+    steps = json.loads((directory / "reference.json").read_text())
+    if len(steps) < 2 or "comparison" in steps[-1]:
+        raise ValueError("expected at least one update and a final evaluation")
+    failures = []
+    for number, row in enumerate(steps, 1):
+        reference, actual = (
+            (row["reference_loss"], row["workload_loss"])
+            if "reference_loss" in row
+            else (row["loss"], row["public_loss"])
+        )
+        if not loss_agrees(reference, actual):
+            failures.append(f"step {number} loss")
+        if number == len(steps):
+            break
+        tensors = json.loads((directory / f"tensors-{number}.json").read_text())
+        if not tensors:
+            raise ValueError(f"step {number} has no parameter comparisons")
+        for kind in ("gradient", "master_delta", "first_moment", "second_moment"):
+            aggregate = row["comparison"][kind]
+            if aggregate.get("tensors", len(tensors)) != len(tensors):
+                raise ValueError(f"step {number} has incomplete {kind} coverage")
+            count = sum(not passes(result[kind], kind) for result in tensors.values())
+            if count or not passes(aggregate, kind):
+                failures.append(
+                    f"step {number} {kind} "
+                    f"({count}/{len(tensors)} tensors outside tolerance)"
+                )
+    return failures
 
 
 def sample_indices(size, count):
@@ -184,6 +225,24 @@ def compare_step(initial, folder, step, masters, optimizer, output):
         }
         for k, t in totals.items()
     }
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Check completed Qwen4 training comparisons."
+    )
+    parser.add_argument("directories", type=Path, nargs="+")
+    failed = False
+    for directory in parser.parse_args().directories:
+        try:
+            errors = training_failures(directory)
+        except (OSError, KeyError, ValueError) as error:
+            errors = [f"incomplete comparison ({error})"]
+        failed |= bool(errors)
+        print(directory, "FAIL" if errors else "PASS", *errors, sep="\n  ")
+    raise SystemExit(int(failed))
 
 
 def verify_public_optimizer(folder):

@@ -32,3 +32,10 @@ The CUDA reference holds the frozen Engram shards on the host, stores layer boun
 The default reference follows eager Transformers routing. `--router-dtype float32 --stable-selection` evaluates top-k logits in FP32, normalizes the selected experts, sums their weighted outputs in FP32 and uses upstream's stable sparse-index tie order, matching the workload conventions. Long CUDA runs use Transformers' grouped linear implementation for those expert projections. For a full-checkpoint FP32 control, `python -m qualification.reference.training.qwen4.paired` takes `--model`, `--initial`, `--tokens` and `--output`. It streams both implementations through CPU memory and uses a short document by default. The CPU control and the compiled BF16 comparison have separate evidence files.
 
 Use `reference --implementation workload-eager` to compare the compiled service with ordinary autograd over the workload's own operators. This additional diagnostic shares the production operators and helps locate differences between eager and compiled execution.
+
+Check the saved FP32 or CUDA comparisons for both training modes from the LocalMotion checkout. The command checks every reported gradient, master update and moment against the project tolerances, including each aggregate and the final loss. It exits with a failing status if a case misses a threshold or lacks comparison data.
+
+```bash
+python -m qualification.reference.training.qwen4.compare \
+    "$output/lora/upstream" "$output/last-two/upstream"
+```

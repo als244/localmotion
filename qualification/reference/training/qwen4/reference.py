@@ -14,11 +14,7 @@ import torch.nn.functional as F
 from transformers.models.qwen4_moe import Qwen4MoeTextConfig
 from transformers.models.qwen4_moe import modeling_qwen4_moe as hf
 
-from qualification.numerical.tolerances import (
-    LOSS_ABSOLUTE_TOLERANCE,
-    LOSS_RELATIVE_TOLERANCE,
-)
-
+from .compare import loss_agrees
 from .decoder import PREFIX, layer
 from .weights import Checkpoint, RankArchive
 
@@ -200,9 +196,7 @@ def run(args):
         if public_records is not None:
             public_loss = public_records[i]["loss"]
             record["public_loss"] = public_loss
-            record["loss_within_tolerance"] = abs(
-                loss - public_loss
-            ) <= LOSS_ABSOLUTE_TOLERANCE + LOSS_RELATIVE_TOLERANCE * abs(loss)
+            record["loss_within_tolerance"] = loss_agrees(loss, public_loss)
         if grads and args.public:
             from .compare import compare_step
 
