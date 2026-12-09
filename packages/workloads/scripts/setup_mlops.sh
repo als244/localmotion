@@ -9,7 +9,7 @@
 #   setup_mlops.sh --python PATH [--torch-backend BACKEND] [--expert-parallel quack|te|both]
 set -euo pipefail
 
-readonly mlops_revision="e3a3f9c2398b52eb1c28c60d2ad91d845e7656ea"
+readonly mlops_revision="8c084ba7bc671ba1afc971336b3c24ea34cad02c"
 readonly repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
 python_executable=""

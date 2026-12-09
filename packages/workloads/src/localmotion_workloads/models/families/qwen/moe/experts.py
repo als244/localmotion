@@ -39,6 +39,7 @@ class MoE(nn.Module):
         shared = SharedExpert(config) if config.d_ff_shared else None
         experts = expert_factory()
         self.expert_parallel = experts is not None
+        self.expert_compute_precision = "auto_block_128" if any(block_fp8) else None
         # Preserve parameter order for PyTorch optimizers saved by ordinal.
         if self.expert_parallel:
             self.shared = shared
@@ -96,6 +97,7 @@ class MoE(nn.Module):
                 self.router.weight,
                 self.experts.gate_up_weight,
                 self.experts.down_weight,
+                compute_precision=self.expert_compute_precision,
                 **routing,
             )
         else:
@@ -107,6 +109,7 @@ class MoE(nn.Module):
                 self.experts.down_weight,
                 *factors(self.experts),
                 scale=lora.scale,
+                compute_precision=self.expert_compute_precision,
                 **routing,
             )
         if self.shared is not None:

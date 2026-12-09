@@ -57,8 +57,9 @@ export QWEN_VARIANT=last-two-64k
 export LOCALMOTION_OUTPUT=runs/qwen4-fp8-last-two-64k
 ```
 
-The frozen routed experts keep their E4M3 data and block scales. In the
-last-two-block variants the trainable banks in blocks 38 and 39 use BF16
+The frozen routed experts keep their E4M3 data and block scales. Their native
+FP8 projections compute an activation scale for every 128 features of each row.
+In the last-two-block variants, the trainable banks in blocks 38 and 39 use BF16
 compute weights by default. The frozen Engram table occupies 19.07 GiB of
 mapped host memory. [Checkpoint formats and precision options](../../../packages/workloads/src/localmotion_workloads/models/families/qwen/qwen4moe/README.md#checkpoint-precision)
 
