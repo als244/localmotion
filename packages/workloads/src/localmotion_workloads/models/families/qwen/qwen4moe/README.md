@@ -41,6 +41,29 @@ Long sequences can use the same `projection_chunks` and `moe_chunks` build optio
 
 On a single RTX 5090 with 188 GiB of host RAM, rank-16 LoRA completed an update on one 98,304-token sequence with 4,096-token projection and expert chunks, `retention=["attention-input"]`, and an extra checkpoint boundary at `*blocks.1.attn_hyper_connection`. Its Plan peaked at 30.65 GiB on device and 176.58 GiB in host spill. Training the final two base blocks completed a 131,072-token update with the same chunks and an additional boundary at `*blocks.*.mlp_hyper_connection`. Its Plan peaked at 31.25 GiB on device and 130.13 GiB in spill. Both runs used FP32 gradients, masters and AdamW moments.
 
+The same 4,096-token chunks and block 1 boundary also completed an update on 106,496 tokens with BF16 gradient, master and moment storage and stochastic rounding. The planner reported 31.19 GiB on device and 176.28 GiB in host spill. The depthwise SiLU convolution uses 64-bit addresses when a strided QKV projection or its gradient spans more than 2³¹ elements. It reads that projection directly and reconstructs the preactivation during backward.
+
+For the last two base blocks, a 163,840-token document completed an FP32 AdamW update using 2,048-token projection and expert chunks. The plan peaked at 31.06 GiB on device and 143.51 GiB in host spill. This case used `attention-input` retention and the following `before_modules@1` patterns in addition to the standard decoder block boundaries.
+
+```python
+[
+    "*blocks.1.attn_hyper_connection",
+    "*blocks.*.mixer",
+    "*blocks.*.mlp_hyper_connection",
+    "*blocks.38.mixer.lin_norm",
+    "*blocks.3[89].moe",
+    "*blocks.39.attn_hyper_connection",
+]
+```
+
+Adding `*blocks.3[89].moe.shared` to those patterns and reducing both chunk sizes to 1,024 supported a 196,608-token update on the same GPU. The plan used 31.25 GiB on device and 150.64 GiB in host spill. Block 38's DeltaNet backward used 22.64 GiB of workspace. Its recurrent state and state gradient each store a BF16 128 × 128 matrix for every chunk slot and value head. With 3,074 slots and 32 heads, each allocation occupied 3.002 GiB.
+
+At 212,992 tokens every task completed measurement, but the planner rejected the schedule at 31.4 GiB device and 188.4 GiB spill. At 262,144 tokens block 38 backward exhausted physical device memory during measurement, requesting 2 GiB with 374 MiB free. These lengths describe a single document per update with the final two blocks trainable.
+
+The full-checkpoint FP32 reference checks two AdamW updates on a 16-token document. All 360 active adapter tensors and all 41 active tensors in the last two base blocks met the gradient, master update and moment thresholds in their respective runs. At BF16 with four 32,768-token documents, both public losses stayed within 1% of the independent reference before and after the update. The sampled gradient relative L2 errors were 17.84% for LoRA and 2.75% for the last two blocks, above the 2.5% bound. [Training reference and comparison commands](../../../../../../../../qualification/reference/training/qwen4/README.md)
+
+In a 2,304-token BF16 diagnostic, each implementation received identical block inputs, incoming gradients and selected expert IDs. Both computed routing probabilities and their derivatives independently. Sampled gradients for every active tensor in both modes met the thresholds in that check. With independently computed activations and backward passes, the first-step gradient relative L2 errors were 9.05% for LoRA and 3.59% for the last two blocks even with the same expert IDs.
+
 ## Engram placement and training
 
 The published Engram table occupies 40,960,917,504 bytes in BF16. It defaults to frozen in the pinned host spill pool. Build accepts ordinary PyTorch parameter names or glob patterns for placement. The same options work with other compatible embeddings. Kernels read pinned spill pages using their CUDA device pointers. Include the full table in the host spill budget.
