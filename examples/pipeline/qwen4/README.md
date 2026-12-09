@@ -40,6 +40,10 @@ document EOS, then writes up to seven million tokens to `QWEN_DATA` (default
 supervises every next token. [Data preparation](prepare_data.py) ·
 [Pinned dataset](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu/tree/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9/sample/10BT)
 
+To plan with different memory limits, pass them in GiB, for example
+`python -m examples.pipeline.qwen4.plan --device-gib 22 --spill-gib 120`.
+The same measurements can be used for each budget on that GPU.
+
 ## FP8 checkpoint
 
 Set `QWEN_CHECKPOINT` before Build to run any of the three variants with the
