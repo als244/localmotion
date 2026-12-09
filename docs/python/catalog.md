@@ -127,3 +127,5 @@ To run a custom PyTorch model with the engine API, see [LocalMotion Pipeline](ph
 The Qwen4 Engram table defaults to frozen in pinned host spill. Default LoRA covers attention, DeltaNet and routed experts. A single-rank worker can also train the Engram table with dense or row-sparse gradients. [Pinned host parameters](advanced/build/trainable-parameters.md#pinned-host-parameters)
 
 For long documents, `text_build_candidates` can chunk token-local projections and routed experts independently. DeltaNet and indexed attention keep the complete document history. [Configure long-context chunks and checkpoint boundaries](advanced/build/chunking.md)
+
+The single-GPU pipeline example trains rank-32 adapters on one 65,536-token sequence per update with a 24 GiB device budget. Build compares unchunked projections and experts with 8,192-token chunks for both. [Qwen4-35B-A3B pipeline example](../../examples/pipeline/qwen4/README.md)
