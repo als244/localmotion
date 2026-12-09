@@ -31,6 +31,9 @@ contracts.
 """
 
 CONTRACTS = {
+    # The low-rank GEMM adds its result directly to the base projection. Its
+    # output and any layout conversion depend only on shape, dtype and strides.
+    "torch.ops.mlops.lora_projection_add.default": "mlops/lora-projection-add@1",
     # Every supported token objective uses only geometry-sized rowwise tensors.
     # Each projection is consumed once, its requested unit VJPs accumulated,
     # and its logits released before the next chunk. Backward scales saved VJPs.

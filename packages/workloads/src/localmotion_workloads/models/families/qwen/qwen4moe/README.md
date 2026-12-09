@@ -14,6 +14,8 @@ MLOps scores compressed keys in tiles and applies grouped-query sparse attention
 
 On CUDA, per-stream RMSNorm reuses the tiled MLOps reduction with one learned gain vector per stream. The Qwen4 stream mixer applies a sigmoid to each feature and averages the gated features across streams. Residual injection broadcasts one learned scalar gate per stream. Both operations have fused forward and backward kernels. The Engram gate combines its key and query normalizations with their dot product. Packed n-gram hashing and the dilated lexical convolution also run as fused operations.
 
+With frozen stream gains, the compiled RMSNorm input gradient can fuse the incoming branch sums and the outgoing skip addition into one row reduction. Dense low-rank adapters on supported CUDA shapes add their update inside the low-rank GEMM, preserving the interleaved query and gate layout.
+
 Both graph-pair variants retain the indexer's discrete block starts and the attention log-sum-exp values. At 32,768 tokens these tensors occupy 64.125 MiB and 2 MiB per sparse layer and microbatch. The default `cost-input` policy replays the attention forward when recomputing a block. The `cost-attention` policy also retains the 256 MiB BF16 attention result, so that block needs only the backward kernel. The planner can spill retained activations between uses.
 
 A 32K sequence fits in one physical microbatch. To accumulate four such sequences per optimizer update, pass the following geometry to Build and Plan. The chunk sizes determine how many tokens run together inside token-local projections and expert operations. The attention window and packed boundaries still cover the complete sequence.
