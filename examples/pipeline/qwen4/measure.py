@@ -1,4 +1,4 @@
-"""Measure both saved 64K candidates on the training GPU."""
+"""Measure the saved 64K candidates on the training GPU."""
 
 import os
 
