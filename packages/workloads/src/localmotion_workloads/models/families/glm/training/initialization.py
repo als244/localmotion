@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from dataclasses import replace
 
+from localmotion.checkpoint.file_ranges import RANGE_METADATA_BYTES
 from localmotion.training.components import ModelInitialization
 from localmotion_workloads.initialization import hub_files, local_files, weight_files
 from localmotion_workloads.models.families import family_module
@@ -93,7 +94,7 @@ def describe(config, context):
             )
 
     return ModelInitialization(
-        peak_bytes=1 << 30,
+        peak_bytes=(1 << 30) + RANGE_METADATA_BYTES,
         chunk_bytes=16 << 20,
         open=open_pretrained,
         disk_bytes=local_files.disk_bytes(manifest)

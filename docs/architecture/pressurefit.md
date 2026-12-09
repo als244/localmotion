@@ -386,11 +386,12 @@ last span is retained, released, or evicted.
 ### Legal fetch windows
 
 Actions are emitted in ascending trigger order, with releases before evictions
-and fetches. Fetches sharing a trigger are ordered by their **earliest next input
-consumer**, then alias index. A fetch required only for final residency follows
-fetches needed by tasks. This ordering also applies after repair moves a trigger.
-The FIFO copy lane therefore preserves consumer urgency when several desired
-start times map to the same task boundary.
+and fetches. Fetches sharing a trigger serve the **earliest next input
+consumer** first. When several inputs feed that same task, the largest
+assembled device input goes first, with alias index breaking equal-size ties.
+This gives a large weight's all-gather time to run while smaller inputs are
+copied. Fetches required only for final residency follow task inputs in alias
+order. The planner applies the same ordering after repairing a trigger.
 
 For reload $r$ of alias $a$, let $[E_r,L_r]$ be its inclusive legal trigger
 window and $e_r$ the later span's entry boundary.

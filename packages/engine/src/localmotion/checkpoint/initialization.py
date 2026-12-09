@@ -16,10 +16,19 @@ def validate_chunk(request: TensorChunk, destination: torch.Tensor) -> None:
         destination.device.type != "cpu"
         or destination.ndim != 1
         or not destination.is_contiguous()
-        or request.storage_offset
+    ):
+        raise ValueError("initialization requires a contiguous CPU tensor chunk")
+    validate_range(request, destination.numel())
+
+
+def validate_range(request: TensorChunk, elements: int) -> None:
+    """Check a file or generated slice against the declared tensor geometry."""
+    if (
+        request.storage_offset
         or request.storage_elements != math.prod(request.shape)
         or request.offset < 0
-        or request.offset + destination.numel() > request.storage_elements
+        or elements < 0
+        or request.offset + elements > request.storage_elements
     ):
         raise ValueError("initialization requires a contiguous CPU tensor chunk")
 

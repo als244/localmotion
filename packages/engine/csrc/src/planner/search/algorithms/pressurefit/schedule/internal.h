@@ -48,6 +48,7 @@ typedef struct Action {
     uint32_t alias;
     uint32_t next_consumer;
     uint8_t kind;
+    uint64_t fetch_bytes;
 } Action;
 
 uint64_t localmotion_schedule_cell(uint32_t alias, uint32_t count, uint32_t index);

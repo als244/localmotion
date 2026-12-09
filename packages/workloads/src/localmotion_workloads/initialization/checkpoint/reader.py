@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from math import prod
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from mlops.sequential_moe.precision.safetensors import SafeTensors
 
 from localmotion.checkpoint.tensor_copy import copy_into
 
+from .files import FileIndex
 from .sources import Source
 
 
@@ -31,6 +33,7 @@ class Checkpoint:
         self.metadata = json.loads(metadata_path.read_text())
         self.config = type(self).config_from_metadata(self.metadata, **overrides)
         self.reader = SafeTensors(self.directory)
+        self.file_index = FileIndex(self.reader)
 
     def sources(self, name: str, config: Any) -> Source:
         """The checkpoint tensors parameter ``name`` is made of."""
@@ -53,6 +56,29 @@ class Checkpoint:
         if tuple(source.read(self.reader, meta=True).shape) != tuple(shape):
             raise ValueError(f"checkpoint shape differs for {name}")
         source.copy_into(self.reader, offset, destination)
+
+    def checkpoint_ranges(self, request, elements):
+        source = self._source_for_destination(request.name, request.dtype)
+        if source.flat_keys is None:
+            return None
+        if tuple(source.read(self.reader, meta=True).shape) != tuple(request.shape):
+            raise ValueError(f"checkpoint shape differs for {request.name}")
+
+        def parts():
+            offset, remaining = request.offset, elements
+            for key in source.flat_keys:
+                length = prod(self.reader.info[key]["shape"])
+                take = min(remaining, length - offset)
+                if take > 0:
+                    yield key, offset, take
+                    remaining -= take
+                    if not remaining:
+                        return
+                offset = max(0, offset - length)
+            if remaining:
+                raise ValueError(f"checkpoint slice leaves {request.name}")
+
+        return self.file_index.ranges(parts, request.dtype)
 
     def load_into(
         self,

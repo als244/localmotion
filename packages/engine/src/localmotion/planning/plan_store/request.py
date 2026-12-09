@@ -45,6 +45,12 @@ class PlanRequest:
     def key(self) -> str:
         payload = {
             **self.fields(),
+            # PressureFit used alias order for equal deadlines before revision 1.
+            **(
+                {"pressurefit_fetch_order_revision": 1}
+                if self.options.resolved_algorithm.name == "pressurefit"
+                else {}
+            ),
             "placement_digest": self.placement.digest
             if self.placement is not None
             else None,

@@ -35,19 +35,21 @@ class Departure:
 
 
 def action_priority(facts, trigger, alias, kind):
-    """Same-boundary fetches serve the earliest next consumer first."""
+    """Serve earlier consumers first, largest assembled input first on ties."""
     kind_order = {
         MemoryActionKind.RELEASE: 0,
         MemoryActionKind.EVICT: 1,
         MemoryActionKind.FETCH: 2,
     }
     consumer = len(facts.tasks)
+    fetch_bytes = 0
     if kind is MemoryActionKind.FETCH:
         consumers = facts.input_tasks[alias]
         i = bisect_right(consumers, trigger)
         if i < len(consumers):
             consumer = consumers[i]
-    return trigger, kind_order[kind], consumer, alias
+            fetch_bytes = facts.alias_sizes[alias]
+    return trigger, kind_order[kind], consumer, -fetch_bytes, alias
 
 
 def _events_in_span(

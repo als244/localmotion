@@ -5,7 +5,11 @@ from dataclasses import replace
 
 import torch
 
-from localmotion.checkpoint.initialization import fill_generated, validate_chunk
+from localmotion.checkpoint.initialization import (
+    fill_generated,
+    validate_chunk,
+    validate_range,
+)
 from localmotion_workloads.models.expert_names import current_name, seed_name
 from localmotion_workloads.models.families.glm.checkpoint import physical_state
 from localmotion_workloads.models.families.glm.initialization.roles import (
@@ -19,6 +23,7 @@ class Initialize:
     def __init__(self, model, *, source=None, initialization="random", seed=0):
         self.seed, self.std = seed, model.config.initializer_range
         self.source = source if initialization == "checkpoint" else None
+        self.checkpoint_ranges = self._ranges if self.source is not None else None
         tensors = physical_state(model)
         self.geometry = {
             name: (tuple(tensor.shape), tensor.dtype)
@@ -62,6 +67,15 @@ class Initialize:
                     self.roles[request.name]
                 ),
             )
+
+    def _ranges(self, request, elements):
+        validate_range(request, elements)
+        name = current_name("glm", request.name)
+        if name in self.roles:
+            return None
+        if self.geometry[name] != (tuple(request.shape), request.dtype):
+            raise ValueError(f"initialization shape or dtype differs for {name}")
+        return self.source.checkpoint_ranges(replace(request, name=name), elements)
 
     def values(self, name, shape, start, stop, generator):
         role = self.roles[name]

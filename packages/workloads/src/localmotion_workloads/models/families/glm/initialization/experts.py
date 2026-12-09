@@ -5,15 +5,17 @@ from dataclasses import replace
 
 import torch
 
-from localmotion.checkpoint.initialization import validate_chunk
+from localmotion.checkpoint.initialization import validate_chunk, validate_range
 
 
 class Initialize:
     def __init__(self, base, *, rank, ranks):
         self.base, self.rank, self.ranks = base, rank, ranks
+        self.checkpoint_ranges = (
+            self._ranges if callable(getattr(base, "checkpoint_ranges", None)) else None
+        )
 
-    def __call__(self, request, destination):
-        validate_chunk(request, destination)
+    def _mapped(self, request):
         name = request.name.removeprefix("master.")
         mapped = name
         if mapped not in self.base.geometry and mapped.endswith("._data"):
@@ -29,7 +31,7 @@ class Initialize:
             expected = shape
         if tuple(request.shape) != tuple(expected):
             raise ValueError(f"local checkpoint geometry differs for {request.name}")
-        mapped_request = replace(
+        return replace(
             request,
             name=mapped,
             shape=shape,
@@ -38,6 +40,18 @@ class Initialize:
             storage_elements=math.prod(shape),
             region_offset=request.region_offset + shift,
         )
+
+    def _ranges(self, request, elements):
+        validate_range(request, elements)
+        mapped = self._mapped(request)
+        if request.dtype != mapped.dtype:
+            return None
+        return self.base.checkpoint_ranges(mapped, elements)
+
+    def __call__(self, request, destination):
+        validate_chunk(request, destination)
+        mapped_request = self._mapped(request)
+        dtype = mapped_request.dtype
         if dtype == destination.dtype:
             self.base(mapped_request, destination)
         elif dtype in (torch.float32, torch.bfloat16) and destination.dtype in (

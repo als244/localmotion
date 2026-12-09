@@ -528,6 +528,19 @@ def test_a_checkpoint_initializes_a_run_chunk_by_chunk(tmp_path, family):
                     initialize(request, value[start : start + width])
                 values.append(value.reshape(tensor.shape))
             torch.testing.assert_close(*values, rtol=0, atol=0)
+            full = values[0].reshape(-1)
+            count = full.numel()
+            request = TensorChunk(
+                tensor_name, tuple(tensor.shape), tensor.dtype, 0, count
+            )
+            spans = initialize.checkpoint_ranges(request, count)
+            if spans is not None:
+                contents = bytearray()
+                for span in spans:
+                    with span.path.open("rb") as stream:
+                        stream.seek(span.offset)
+                        contents.extend(stream.read(span.nbytes))
+                assert contents == full.view(torch.uint8).numpy().tobytes(), tensor_name
             if tensor_name in expected:
                 torch.testing.assert_close(
                     values[0], expected[tensor_name], rtol=0, atol=0
