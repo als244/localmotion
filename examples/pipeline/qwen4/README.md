@@ -220,3 +220,24 @@ averaging **8,861 tokens/s** or 14.79 seconds per update.
 The runtime trace for update 51 recorded 14.77 seconds, including
 1.86 seconds outside compute tasks (12.59%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/runtime.html)
+
+### H100 benchmark
+
+Use `QWEN_VARIANT=last-two-128k` and pass `--moe-chunks 8192 32768` to Build.
+This run used one H100 with a 24 GiB device budget and a 160 GiB host spill budget.
+
+| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
+| ---: | ---: | ---: | --- |
+| 8,192 tokens | 8,192 tokens | 15.11 GiB | Predicted 9.40 s per update. |
+| 8,192 tokens | 32,768 tokens | 15.11 GiB | Selected. Predicted 9.40 s per update. |
+| 1,024 tokens | 1,024 tokens | 15.11 GiB | Predicted 13.86 s per update. |
+
+The selected plan peaked at 23.80 GiB on device and 135.38 GiB in host spill.
+Of its 9.40 seconds per update, it predicted 1.95 seconds between compute tasks
+(20.77%).
+
+Fifty ordinary updates processed 6,553,600 target tokens in 437.05 seconds,
+averaging **14,995 tokens/s** or 8.74 seconds per update. The runtime trace for
+update 51 recorded 8.69 seconds, including 1.98 seconds outside compute tasks
+(22.80%). Both the plan and the trace recorded zero stage recomputation.
+[Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html)
