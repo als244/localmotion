@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from itertools import groupby
 from operator import attrgetter
@@ -50,6 +51,7 @@ class _Copy(NamedTuple):
 # borrowed spill buffers. Even disk-backed spill borrows at most one chunk total.
 MAX_PENDING_RANGES = 32768
 RANGE_METADATA_BYTES = 16 << 20
+_PARALLEL_READ_BYTES = 8 << 20
 
 
 def _batches(
@@ -91,6 +93,23 @@ def _read_into(fd: int, offset: int, buffers: list[memoryview]) -> None:
             buffers[0] = buffers[0][size:]
 
 
+def _read_batch(
+    helper: ThreadPoolExecutor, fd: int, offset: int, buffers: list[memoryview]
+) -> None:
+    if len(buffers) != 1 or buffers[0].nbytes <= _PARALLEL_READ_BYTES:
+        _read_into(fd, offset, buffers)
+        return
+    # A large, contiguous tensor can use a second reader without borrowing
+    # another spill buffer. Join it before the caller releases the lease.
+    buffer = buffers[0]
+    middle = buffer.nbytes // 2
+    second = helper.submit(_read_into, fd, offset + middle, [buffer[middle:]])
+    try:
+        _read_into(fd, offset, [buffer[:middle]])
+    finally:
+        second.result()
+
+
 def fill_file_ranges(
     targets: Iterable[tuple[str, TensorChunk, int]],
     ranges: CheckpointRanges,
@@ -104,23 +123,26 @@ def fill_file_ranges(
 
     def drain() -> None:
         pending.sort(key=attrgetter("path", "source"))
-        for path, file_copies in groupby(pending, key=attrgetter("path")):
-            with path.open("rb", buffering=0) as stream:
-                for batch in _batches(file_copies, chunk_bytes, max_buffers):
-                    with ExitStack() as leases:
-                        buffers = []
-                        for item in batch:
-                            value = leases.enter_context(
-                                spill.buffer(
-                                    item.alias,
-                                    item.target,
-                                    item.size,
-                                    read=False,
-                                    write=True,
+        with ThreadPoolExecutor(max_workers=1) as helper:
+            for path, file_copies in groupby(pending, key=attrgetter("path")):
+                with path.open("rb", buffering=0) as stream:
+                    for batch in _batches(file_copies, chunk_bytes, max_buffers):
+                        with ExitStack() as leases:
+                            buffers = []
+                            for item in batch:
+                                value = leases.enter_context(
+                                    spill.buffer(
+                                        item.alias,
+                                        item.target,
+                                        item.size,
+                                        read=False,
+                                        write=True,
+                                    )
                                 )
+                                buffers.append(memoryview(value.numpy()))
+                            _read_batch(
+                                helper, stream.fileno(), batch[0].source, buffers
                             )
-                            buffers.append(memoryview(value.numpy()))
-                        _read_into(stream.fileno(), batch[0].source, buffers)
         pending.clear()
 
     for alias, request, elements in targets:

@@ -1,6 +1,7 @@
 """File-ordered initialization uses only the slices assigned to this worker."""
 
 import os
+from threading import Barrier
 
 import pytest
 import torch
@@ -8,6 +9,7 @@ import torch
 from engine_tests.execution._spill import MemorySpill
 from engine_tests.execution.test_shard_initialization import fixture, host_storage
 from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint import file_ranges
 from localmotion.checkpoint.file_ranges import (
     FileRange,
     FileTensorInitializer,
@@ -94,3 +96,38 @@ def test_physical_order_coalesces_disjoint_destinations_and_handles_short_reads(
     assert len(worker.transfers) == 3
     with pytest.raises(ValueError, match="do not cover"):
         fill_file_ranges(targets, lambda *_: [], worker, 16)
+
+
+@pytest.mark.parametrize("truncate", [False, True])
+def test_large_contiguous_read_borrows_one_lease(tmp_path, monkeypatch, truncate):
+    path = tmp_path / "tensor"
+    payload = bytes(range(23))
+    path.write_bytes(payload[:-1] if truncate else payload)
+    value = torch.full((23,), 255, dtype=torch.uint8)
+    spill = MemorySpill({"weight": value})
+    target = TensorChunk("weight", (23,), value.dtype, 0, 23)
+    barrier = Barrier(2, timeout=10)
+    preadv = os.preadv
+
+    def concurrent_read(fd, buffers, offset):
+        if offset in (0, 11):
+            barrier.wait()
+        return preadv(fd, buffers, offset)
+
+    monkeypatch.setattr(file_ranges, "_PARALLEL_READ_BYTES", 8)
+    monkeypatch.setattr(os, "preadv", concurrent_read)
+
+    def load():
+        return fill_file_ranges(
+            [("weight", target, 23)], lambda *_: [FileRange(path, 0, 23)], spill, 23
+        )
+
+    if truncate:
+        with pytest.raises(EOFError):
+            load()
+        assert spill.transfers == []
+        assert value.tolist() == [255] * 23
+    else:
+        assert load() == {"weight"}
+        assert value.tolist() == list(payload)
+        assert spill.transfers == [("weight", 0, 23, "write")]
