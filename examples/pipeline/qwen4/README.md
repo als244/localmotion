@@ -117,17 +117,24 @@ adapters. [Profiler captures](../../../docs/python/advanced/service-client.md#ru
 
 ### RTX 5090 benchmark
 
+Build included the optional 32,768-token expert chunk.
+
 | Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
 | ---: | ---: | ---: | --- |
-| Full sequence | Full sequence | 18.36 GiB | Rejected. One task needed 4.76 GiB for its inputs and outputs with 4.15 GiB available. |
-| 8,192 tokens | 8,192 tokens | 11.92 GiB | Selected. Predicted 20.65 s per update with 23.47 GiB on device and 157.18 GiB in host spill. |
-| 8,192 tokens | 32,768 tokens | 17.43 GiB | Tested separately. The planner found no schedule within the 24 GiB device and 160 GiB spill budgets. |
+| Full sequence | Full sequence | 18.36 GiB | One task needed 4.76 GiB for inputs and outputs with 4.42 GiB available. |
+| 8,192 tokens | 8,192 tokens | 11.92 GiB | Selected. Predicted 19.59 s per update. |
+| 8,192 tokens | 32,768 tokens | 17.43 GiB | The planner found no schedule within the 24 GiB device and 160 GiB spill budgets. |
 
-The selected plan trained on 3,276,800 target tokens in 944.56 seconds over
-50 ordinary updates, averaging **3,469 tokens/s** or 18.89 seconds per
-update. The executable kept the 38.15 GiB Engram table in mapped host
-memory throughout. [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/plans.html) ·
-[Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/runtime.html)
+The selected plan predicted 19.59 seconds per update, including
+0.10 seconds between compute tasks (0.53%) and zero stage recomputation.
+It peaked at 23.97 GiB on device and 156.18 GiB in host spill.
+The 38.15 GiB Engram table stayed in mapped host memory.
+
+Fifty ordinary updates processed 3,276,800 target tokens in 907.53 seconds,
+averaging **3,611 tokens/s** or 18.15 seconds per update.
+The runtime trace for update 51 recorded 18.12 seconds, including
+0.10 seconds outside compute tasks (0.54%) and zero stage recomputation.
+[Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/runtime.html)
 
 ## 64K last two blocks
 
@@ -166,17 +173,25 @@ with head grouping off.
 
 ### RTX 5090 benchmark
 
-All three builds fit the 24 GiB device budget at 64K. The planner predicted
-6.93 seconds per update for full-sequence projections and experts, 7.56 seconds
-for 8,192-token chunks and 7.61 seconds for 1,024-token chunks. It selected
-full-sequence execution, with 0.49 seconds between compute tasks (7.01%),
-zero stage recomputation, and planned peaks of 23.45 GiB on device and
-126.11 GiB in host spill.
+Build included the optional 32,768-token expert chunk.
 
-The 50 ordinary updates processed 3,276,800 target tokens in 342.32 seconds,
-averaging **9,572 tokens/s** or 6.85 seconds per update. In the runtime trace
-for update 51, the worker spent 0.48 of 6.79 seconds outside compute tasks
-(7.13%) and zero time on stage recomputation. [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/runtime.html)
+| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
+| ---: | ---: | ---: | --- |
+| Full sequence | Full sequence | 9.05 GiB | Selected. Predicted 6.20 s per update. |
+| 8,192 tokens | 8,192 tokens | 8.63 GiB | Predicted 6.82 s per update. |
+| 8,192 tokens | 32,768 tokens | 8.63 GiB | Predicted 6.82 s per update. |
+| 1,024 tokens | 1,024 tokens | 8.63 GiB | Predicted 6.82 s per update. |
+
+The selected plan predicted 6.20 seconds per update, including
+0.48 seconds between compute tasks (7.75%) and zero stage recomputation.
+It peaked at 23.18 GiB on device and 126.11 GiB in host spill.
+The 38.15 GiB Engram table stayed in mapped host memory.
+
+Fifty ordinary updates processed 3,276,800 target tokens in 305.78 seconds,
+averaging **10,716 tokens/s** or 6.12 seconds per update.
+The runtime trace for update 51 recorded 6.08 seconds, including
+0.48 seconds outside compute tasks (7.93%) and zero stage recomputation.
+[Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/runtime.html)
 
 ## 128K last two blocks
 
@@ -187,13 +202,21 @@ corpus also covers the two optional profiler updates.
 
 ### RTX 5090 benchmark
 
-The planner predicted 18.83 seconds per update with 8,192-token projection
-and expert chunks and 18.92 seconds with 1,024-token chunks. It selected
-8,192-token chunks and saved every backward stage. It predicted 1.89 seconds
-between compute tasks (10.05%) and peaks of 23.46 GiB on device and 143.38 GiB
-in host spill. The 38.15 GiB Engram table stayed in mapped host memory.
+Build included the optional 32,768-token expert chunk.
 
-The 50 ordinary updates processed 6,553,600 target tokens in 911.61 seconds,
-averaging **7,189 tokens/s** or 18.23 seconds per update. In the runtime
-trace for update 51, the worker spent 1.86 of 18.16 seconds outside compute
-tasks (10.22%) and zero time on stage recomputation. [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/runtime.html)
+| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
+| ---: | ---: | ---: | --- |
+| 8,192 tokens | 8,192 tokens | 15.10 GiB | Predicted 15.42 s per update. |
+| 8,192 tokens | 32,768 tokens | 15.10 GiB | Selected. Predicted 15.42 s per update. |
+| 1,024 tokens | 1,024 tokens | 15.10 GiB | Predicted 15.59 s per update. |
+
+The selected plan predicted 15.42 seconds per update, including
+1.86 seconds between compute tasks (12.09%) and zero stage recomputation. The 8,192- and 32,768-token expert chunks had the same predicted step time. Execute used the 32,768-token expert chunk.
+It peaked at 23.46 GiB on device and 143.38 GiB in host spill.
+The 38.15 GiB Engram table stayed in mapped host memory.
+
+Fifty ordinary updates processed 6,553,600 target tokens in 739.59 seconds,
+averaging **8,861 tokens/s** or 14.79 seconds per update.
+The runtime trace for update 51 recorded 14.77 seconds, including
+1.86 seconds outside compute tasks (12.59%) and zero stage recomputation.
+[Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/runtime.html)
