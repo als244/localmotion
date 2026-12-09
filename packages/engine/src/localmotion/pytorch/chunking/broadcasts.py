@@ -48,6 +48,8 @@ def align_broadcasts(
             "aten.detach.default",
             "aten.alias.default",
             "aten._to_copy.default",
+            "aten.to.dtype",
+            "aten.to.device",
             "prims.convert_element_type.default",
         }:
             inner = repeated(source, axis)

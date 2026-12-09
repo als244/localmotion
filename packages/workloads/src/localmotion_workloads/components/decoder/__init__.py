@@ -40,6 +40,7 @@ def register(
     settings,
     *,
     create=configuration.create,
+    configure=None,
     build=configuration.build,
     initialization=configuration.initialization,
     capture_context=training_options.capture_context,
@@ -121,7 +122,7 @@ def register(
             + (("router_statistics",) if settings.moe else ()),
             input_adapter=inputs.adapter,
             preparation=preset,
-            configure=partial(training_options.configure, label=family),
+            configure=configure or partial(training_options.configure, label=family),
             layout_implementation=expert_parallel.layout_implementation
             if settings.moe
             else None,

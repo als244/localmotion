@@ -1,8 +1,24 @@
 # Qwen4 MoE text decoder
 
-The `qwen4moe` family provides `tiny` and `35b-a3b`. The published text checkpoint has 40 decoder blocks, 256 routed experts with top-8 routing, a shared expert, four hyper-connection streams and a per-layer n-gram embedding (Engram). Thirty blocks use gated DeltaNet and ten use indexed attention. The published Qwen4 text configuration and 1,102 checkpoint tensors account for 55,518,065,792 parameters. This family accepts text inputs. The multimodal checkpoint also contains a vision encoder and multi-token prediction weights.
+The `qwen4moe` family provides `tiny` and `35b-a3b`. The published text checkpoint has 40 decoder blocks, 256 routed experts with top-8 routing, a shared expert, four hyper-connection streams and a per-layer n-gram embedding (Engram). Thirty blocks use gated DeltaNet and ten use indexed attention. The published BF16 text configuration and 1,102 checkpoint tensors account for 55,518,065,792 parameters. This family accepts text inputs. The multimodal checkpoint also contains a vision encoder and multi-token prediction weights.
 
 The checkpoint reader accepts the conditional-generation and text-only prefixes. It reads the Engram shards in numeric order and loads the three integer hash buffers. Packed sequences restart their n-grams, dilated convolution and indexed attention independently. The upstream reference is the released Qwen4 MoE implementation in Transformers 5.26.0. [Transformers source](https://github.com/huggingface/transformers/blob/v5.26.0/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py)
+
+## Checkpoint precision
+
+`Model.from_pretrained` recognizes both the BF16 and FP8 releases from their metadata. Both resolve to `localmotion/qwen4moe@1`. In the FP8 release all 40 blocks store every routed expert's gate, up and down projections in E4M3 with one FP32 scale per 128×128 block. Their shared experts, routers and mixer projections use BF16. The 128 Engram shards store E4M3 values with one shared BF16 scale. The lookup reads selected rows directly from mapped host memory and returns BF16. [Checkpoint configuration](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json)
+
+Frozen expert banks retain their checkpoint representation. For the local grouped expert path, GPUs with compute capability 8.9 or newer support native FP8 products. Older CUDA GPUs use BF16 products with tiled weight decoding. The default for trainable routed banks is a BF16 compute weight. To keep them in their original format, use the model setting below with an FP32 optimizer master. The encoder recomputes the scales from the updated master each step. A trainable Engram table uses the default BF16 compute-weight setting.
+
+```python
+from localmotion_client import Model
+
+model = Model.from_pretrained(
+    "/models/Qwen4-35B-A3B-FP8",
+    trainable=("blocks.39.moe.experts.*",),
+    config={"trainable_compute_weights": "checkpoint"},
+)
+```
 
 ## Text fine-tuning
 

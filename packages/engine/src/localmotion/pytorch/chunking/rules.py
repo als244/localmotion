@@ -73,14 +73,33 @@ _ELEMENTWISE = {
     "detach",
     "clone",
     "contiguous",
+    "to",
     "_to_copy",
     "convert_element_type",
     "zeros_like",
     "ones_like",
     "empty_like",
 }
-_MOVING = {"clone", "contiguous", "_to_copy", "convert_element_type", "alias", "detach"}
-_RESHAPE = {"view", "reshape", "_unsafe_view", "flatten", "squeeze", "unsqueeze"}
+_MOVING = {
+    "clone",
+    "contiguous",
+    "to",
+    "_to_copy",
+    "convert_element_type",
+    "alias",
+    "detach",
+}
+_RESHAPE = {
+    "view",
+    "reshape",
+    "reshape_as",
+    "view_as",
+    "_unsafe_view",
+    "flatten",
+    "unflatten",
+    "squeeze",
+    "unsqueeze",
+}
 
 
 def _shape(value: Any) -> tuple[int, ...]:

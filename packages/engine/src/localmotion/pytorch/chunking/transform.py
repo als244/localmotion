@@ -280,6 +280,22 @@ def _chunk_artifact(
                 layout = layout.axis
             target = str(old.target)
             if isinstance(layout, ChunkAxis) and target in {
+                "aten.unflatten.int",
+                "aten.reshape_as.default",
+                "aten.view_as.default",
+            }:
+                # Unflatten is a view. Express its verified chunk shape directly,
+                # including when the chunked coordinate is one of the new axes.
+                node.target = (
+                    torch.ops.aten.reshape.default
+                    if target == "aten.reshape_as.default"
+                    else torch.ops.aten.view.default
+                )
+                node.args = (
+                    node.args[0],
+                    layout.shape(tuple(old.meta["val"].shape), size),
+                )
+            elif isinstance(layout, ChunkAxis) and target in {
                 "aten.view.default",
                 "aten.reshape.default",
                 "aten._unsafe_view.default",

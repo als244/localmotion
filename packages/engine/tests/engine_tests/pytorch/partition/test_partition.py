@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import operator
+
 import pytest
 import torch
 import torch.nn as nn
@@ -111,6 +113,36 @@ def test_custom_partition_policy_is_normalized_and_shared_by_forward() -> None:
     assert partitioned.repeated_groups == ()
     assert len(partitioned.stages) == 2
     assert len(artifacts) == 2
+
+
+def test_tuple_results_are_unpacked_before_crossing_a_stage_boundary():
+    class Network(nn.Module):
+        def forward(self, value):
+            values, indices = value.max(-1)
+            return values + indices
+
+    class AfterMax:
+        def assign_stages(self, graph_module, module):
+            return {
+                node.name: int(node.target != torch.ops.aten.max.dim)
+                for node in graph_module.graph.nodes
+                if node.op == "call_function"
+            }
+
+    model = Network()
+    inputs = (torch.randn(4, 8),)
+    with torch.no_grad():
+        split = partition_export(
+            capture_forward(model, inputs), model, partition=AfterMax()
+        )
+        first, second = capture_forward_stage_artifacts(split)
+        # Both tuple elements must reach the next stage as independent tensors.
+        outputs = first.graph_module(*inputs)
+        assert [node.target for node in first.graph_module.graph.nodes].count(
+            operator.getitem
+        ) == 2
+        assert len(outputs) == 2
+        torch.testing.assert_close(second.graph_module(*outputs), model(*inputs))
 
 
 def test_custom_partition_policy_rejects_incomplete_or_noncontiguous_labels() -> None:

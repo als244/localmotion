@@ -2,6 +2,7 @@
 and routed-expert LoRA factors (``localmotion_workloads.lora.routed``)."""
 
 import mlops
+import torch
 from mlops.lora.experts import expert_lora
 from torch import nn
 
@@ -31,7 +32,7 @@ class SharedExpert(nn.Module):
 
 
 class MoE(nn.Module):
-    def __init__(self, config, *, expert_factory):
+    def __init__(self, config, *, expert_factory, block_fp8=(False, False)):
         super().__init__()
         accept_legacy_state(self, config.model_family)
         self.config = config
@@ -44,7 +45,7 @@ class MoE(nn.Module):
             self.router = take_router(experts)
             self.experts = experts
         else:
-            self.experts = ExpertBanks.empty(*self.expert_shapes)
+            self.experts = ExpertBanks.empty(*self.expert_shapes, block_fp8=block_fp8)
             self.shared = shared
             self.router = Linear(
                 config.d_model, config.n_experts, std=config.initializer_range
@@ -62,10 +63,20 @@ class MoE(nn.Module):
 
     def reset_parameters(self):
         if not self.expert_parallel:
-            nn.init.normal_(
-                self.experts.gate_up_weight, std=self.config.initializer_range
-            )
-            nn.init.normal_(self.experts.down_weight, std=self.config.initializer_range)
+            from mlops.block_fp8 import BlockFP8Weight
+
+            for weight in (self.experts.gate_up_weight, self.experts.down_weight):
+                if isinstance(weight, BlockFP8Weight):
+                    if weight.device.type != "meta":
+                        with torch.no_grad():
+                            weight.copy_(
+                                nn.init.normal_(
+                                    torch.empty_like(weight),
+                                    std=self.config.initializer_range,
+                                )
+                            )
+                else:
+                    nn.init.normal_(weight, std=self.config.initializer_range)
             if getattr(self.experts, "lora_config", None) is not None:
                 reset_factors(self.experts)
 

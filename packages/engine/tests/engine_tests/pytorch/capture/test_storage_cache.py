@@ -97,3 +97,15 @@ def test_cache_holds_metadata_only_and_clears_on_error():
             assert nested is cache
         raise RuntimeError("stop")
     assert current_storage_cache.get() is None and not cache._entries
+
+
+def test_strict_export_to_distinguishes_alias_cast_and_forced_copy():
+    class Casts(torch.nn.Module):
+        def forward(self, x):
+            return x.to(x.dtype), x.to(torch.float64), x.to(x.dtype, copy=True)
+
+    x = torch.randn(7, 12)
+    graph = torch.export.export(Casts(), (x,), strict=True).graph_module
+    contract = capture_task_storage_contract(graph, (x,))
+    assert [root.kind.value for root in contract.roots] == ["input", "fresh", "fresh"]
+    assert [view.root_id for view in contract.output_views] == [0, 1, 2]

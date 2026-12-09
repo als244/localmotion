@@ -12,6 +12,7 @@ import torch
 from mlops.sequential_moe.precision.safetensors import SafeTensors
 
 from localmotion.checkpoint.tensor_copy import copy_into
+from localmotion.pytorch.representations import tensor_components
 
 from .files import FileIndex
 from .sources import Source
@@ -54,7 +55,7 @@ class Checkpoint:
     def copy_chunk(self, name, shape, offset, destination) -> None:
         """Load a parameter's flat range into supplied storage, with bounded scratch."""
         source = self._source_for_destination(name, destination.dtype)
-        if tuple(source.read(self.reader, meta=True).shape) != tuple(shape):
+        if source.geometry(self.reader) != tuple(shape):
             raise ValueError(f"checkpoint shape differs for {name}")
         source.copy_into(self.reader, offset, destination)
 
@@ -62,7 +63,7 @@ class Checkpoint:
         source = self._source_for_destination(request.name, request.dtype)
         if source.flat_keys is None:
             return None
-        if tuple(source.read(self.reader, meta=True).shape) != tuple(request.shape):
+        if source.geometry(self.reader) != tuple(request.shape):
             raise ValueError(f"checkpoint shape differs for {request.name}")
 
         def parts():
@@ -113,7 +114,11 @@ class Checkpoint:
         used: set[str] = set()
         written: list[str] = []
         seen: dict[int, str] = {}
-        parameters = list(model.named_parameters())
+        parameters = [
+            (".".join((name, *path)), leaf)
+            for name, parameter in model.named_parameters()
+            for path, leaf in tensor_components(parameter)
+        ]
         parameters.extend(
             (name, buf)
             for name, buf in model.named_buffers()
@@ -148,6 +153,20 @@ class Checkpoint:
                     offset += value.numel()
                     del value
                     reader.release_pages(key)
+            elif (
+                source.copy_range is not None
+                and source.flat_keys is None
+                and source.shape is not None
+            ):
+                if tuple(parameter.shape) != source.geometry(reader):
+                    raise ValueError(f"checkpoint shape differs for {name}")
+                flat = parameter.view(-1)
+                chunk = (16 << 20) // parameter.element_size()
+                scratch = torch.empty(min(chunk, flat.numel()), dtype=parameter.dtype)
+                for offset in range(0, flat.numel(), chunk):
+                    part = scratch[: min(chunk, flat.numel() - offset)]
+                    source.copy_into(reader, offset, part)
+                    copy(flat[offset : offset + part.numel()], part)
             else:
                 value = source.read(reader)
                 copy(parameter, value)

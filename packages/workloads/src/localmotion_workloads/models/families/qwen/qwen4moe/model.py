@@ -28,7 +28,15 @@ class Block(nn.Module):
             self.mixer.lin_norm.activation = config.output_gate_type
         else:
             self.mixer = SparseAttention(config)
-        self.moe = MoE(config, expert_factory=expert_factory)
+        self.moe = MoE(
+            config,
+            expert_factory=expert_factory,
+            block_fp8=tuple(
+                config.fp8_checkpoint
+                and f"blocks.{index}.moe.experts.{bank}" not in config.bf16_from_fp8
+                for bank in ("gate_up_weight", "down_weight")
+            ),
+        )
 
     def forward(
         self, hidden, packing, rotary, cumulative, chunks, *, tokens, router_mask=None

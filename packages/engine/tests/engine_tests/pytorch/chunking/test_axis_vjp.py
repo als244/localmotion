@@ -6,6 +6,7 @@ from torch.fx.experimental.proxy_tensor import make_fx
 
 from localmotion.errors import CaptureError
 from localmotion.pytorch.capture.aot import capture_graph_pair
+from localmotion.pytorch.capture.artifacts import GraphArtifact
 from localmotion.pytorch.chunking import AxisChunks
 from localmotion.pytorch.chunking.executable import ChunkedExecutable
 from localmotion.pytorch.chunking.geometry import ChunkAxis
@@ -75,6 +76,24 @@ def test_sequence_softmax_is_refused():
     pair = capture_graph_pair(graph, (x,), original_output=x.softmax(0))
     with pytest.raises(CaptureError, match="mixes rows"):
         chunk_artifact(pair.forward, (ChunkAxis(0),), 17, AxisChunks(7, {0: 0}))
+
+
+def test_strict_export_views_and_casts_preserve_uneven_chunks():
+    class Projections(torch.nn.Module):
+        def forward(self, x, shape):
+            heads = x.to(torch.float64).unflatten(1, (2, 3))
+            return heads.view_as(shape).sin(), heads.reshape_as(shape).cos()
+
+    model = Projections()
+    inputs = (torch.randn(17, 6), torch.empty(17, 3, 2))
+    graph = torch.export.export(model, inputs, strict=True).graph_module
+    artifact = GraphArtifact.capture(
+        kind="forward", graph_module=graph, example_inputs=inputs
+    )
+    chunked = chunk_artifact(
+        artifact, (ChunkAxis(0), ChunkAxis(0)), 17, AxisChunks(7, {0: 0, 1: 0})
+    )
+    torch.testing.assert_close(executable(chunked)(*inputs), model(*inputs))
 
 
 @pytest.mark.parametrize("budget", [0.0, 1.0])

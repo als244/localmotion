@@ -8,6 +8,7 @@ work of splitting and observing the stage contract. Semantic projection lives in
 
 from __future__ import annotations
 
+import operator
 from dataclasses import dataclass
 from typing import Any
 
@@ -59,6 +60,19 @@ def split_export_graph(
     """Split and observe one exported graph under validated assignments."""
 
     graph_module = capture.exported_program.graph_module
+    # A stage consumes flat tensors. Unpack tuple-returning operations in the
+    # producing stage, including tuples returned by higher-order export ops.
+    assignments = dict(assignments)
+    for node in graph_module.graph.nodes:
+        if node.op == "call_function" and node.target is operator.getitem:
+            source, index = node.args[:2]
+            if (
+                isinstance(source, Node)
+                and source in assignments
+                and isinstance(index, int)
+                and isinstance(source.meta.get("val"), (tuple, list))
+            ):
+                assignments[node] = assignments[source]
     try:
         root = split_module(
             graph_module,

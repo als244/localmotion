@@ -31,6 +31,8 @@ class ParameterInfo(Record):
         Parameter dtype after workload precision rules have been applied.
     trainable : bool
         Whether this parameter requires gradients after adapter and selector setup.
+    storage_dtypes : tuple of str
+        Physical storage dtypes for an encoded logical parameter.
     """
 
     name: str
@@ -38,6 +40,7 @@ class ParameterInfo(Record):
     shape: tuple[int, ...]
     dtype: str
     trainable: bool
+    storage_dtypes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         text(self.name, "parameter name")
@@ -51,6 +54,9 @@ class ParameterInfo(Record):
             self, "shape", tuple(integer(n, "dimension") for n in self.shape)
         )
         text(self.dtype, "parameter dtype")
+        object.__setattr__(
+            self, "storage_dtypes", names(self.storage_dtypes, "encoded storage dtypes")
+        )
         if type(self.trainable) is not bool:
             raise TypeError("trainable must be boolean")
 
@@ -91,9 +97,10 @@ def _group_rows(parameters: Sequence[ParameterInfo]) -> list[str]:
         if index is not None and not item.aliases:
             number = int(parts[index])
             parts[index] = ""
-        indices = groups.setdefault(
-            (tuple(parts), item.aliases, item.dtype, item.shape), []
-        )
+        dtype = item.dtype
+        if item.storage_dtypes:
+            dtype += " (stored " + " + ".join(item.storage_dtypes) + ")"
+        indices = groups.setdefault((tuple(parts), item.aliases, dtype, item.shape), [])
         if number is not None:
             indices.append(number)
     rows = [("Elements", "Dtype", "Shape", "Name")]

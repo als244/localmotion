@@ -40,6 +40,24 @@ document EOS, then writes up to seven million tokens to `QWEN_DATA` (default
 supervises every next token. [Data preparation](prepare_data.py) ·
 [Pinned dataset](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu/tree/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9/sample/10BT)
 
+## FP8 checkpoint
+
+Set `QWEN_CHECKPOINT` before Build to run any of the three variants with the
+FP8 checkpoint. Use a separate output directory for each checkpoint and
+variant. The variants use the same decoder, adapter targets, batch sizes,
+and optimizer settings.
+
+```bash
+export QWEN_CHECKPOINT=/models/Qwen4-35B-A3B-FP8
+export QWEN_VARIANT=last-two-64k
+export LOCALMOTION_OUTPUT=runs/qwen4-fp8-last-two-64k
+```
+
+The frozen routed experts keep their E4M3 data and block scales. In the
+last-two-block variants the trainable banks in blocks 38 and 39 use BF16
+compute weights by default. The frozen Engram table occupies 19.07 GiB of
+mapped host memory. [Checkpoint formats and precision options](../../../packages/workloads/src/localmotion_workloads/models/families/qwen/qwen4moe/README.md#checkpoint-precision)
+
 ## Parameter summary
 
 Build prints the workload before capturing its first candidate. To inspect it separately on CPU, run this from the repository root. [Parameter inspection](../../../docs/python/advanced/build/trainable-parameters.md#inspect-a-workload-on-cpu)

@@ -1,0 +1,124 @@
+"""Quantized Qwen4 storage, bounded checkpoint conversion and precision selection."""
+
+import os
+from math import prod
+from pathlib import Path
+
+import pytest
+import torch
+
+from localmotion import parameter_summary
+from localmotion.execution.tensors import TensorChunk
+from localmotion_client import LoRA, Model, Objective, TrainingSetup
+from localmotion_workloads.initialization.decoder import FromCheckpoint
+from localmotion_workloads.models.catalog import reader
+
+
+@pytest.fixture(scope="module")
+def directory():
+    root = Path(
+        os.environ.get(
+            "QWEN_CHECKPOINT", Path.home() / "training/models/Qwen4-35B-A3B-FP8"
+        )
+    )
+    if not (root / "model.safetensors.index.json").exists():
+        pytest.skip("requires the Qwen4-35B-A3B-FP8 checkpoint")
+    return root
+
+
+def test_checkpoint_slices_cross_projection_and_engram_shard_boundaries(directory):
+    with reader("qwen4moe")(directory) as checkpoint:
+        assert checkpoint.config.fp8_checkpoint
+        name = "blocks.38.moe.experts.gate_up_weight"
+        shape = (256, 1024, 2048)
+        root = "model.language_model.layers.38.mlp.experts.0."
+        offset = 512 * 2048 - 9
+        for dtype, field in ((torch.float8_e4m3fn, "._data"), (torch.float32, "")):
+            actual = torch.empty(23, dtype=dtype)
+            checkpoint.copy_chunk(name + field, shape, offset, actual)
+            expected = []
+            for proj, row, cols in (
+                ("gate_proj", 511, slice(-9, None)),
+                ("up_proj", 0, slice(14)),
+            ):
+                key = root + proj
+                raw = checkpoint.reader.tensor(key + ".weight")[row, cols].float()
+                idx = -1 if row else 0
+                scale = checkpoint.reader.tensor(key + ".weight_scale_inv")[
+                    row // 128, idx
+                ]
+                expected.append(raw if field else raw * scale)
+            assert torch.equal(actual.float(), torch.cat(expected))
+        actual = torch.empty(10)
+        checkpoint.copy_chunk(name + "._scale", (256, 8, 16), 4 * 16 - 3, actual)
+        expected = torch.cat(
+            (
+                checkpoint.reader.tensor(root + "gate_proj.weight_scale_inv").flatten()[
+                    -3:
+                ],
+                checkpoint.reader.tensor(root + "up_proj.weight_scale_inv").flatten()[
+                    :7
+                ],
+            )
+        )
+        assert torch.equal(actual, expected)
+        name = "blocks.1.ple.ple_embedding.ngram_embedding.weight"
+        source = checkpoint.sources(name, checkpoint.config)
+        keys = source.keys
+        assert len(keys) == 128
+        first, second = [checkpoint.reader.tensor(k) for k in keys[:2]]
+        raw = torch.cat((first.flatten()[-5:].float(), second.flatten()[:13].float()))
+        scale = checkpoint.reader.tensor(
+            keys[0].rsplit("shard_", 1)[0] + "weight_scale"
+        )
+        for dtype in (torch.float8_e4m3fn, torch.bfloat16):
+            actual = torch.empty(18, dtype=dtype)
+            checkpoint.copy_chunk(name, (160003584, 128), first.numel() - 5, actual)
+            expected = raw if dtype == torch.float8_e4m3fn else (raw * scale).bfloat16()
+            assert torch.equal(actual.float(), expected.float())
+
+
+def test_fp32_master_loads_dequantized_slice_from_logical_bank(directory):
+    name = "blocks.39.moe.experts.down_weight"
+    shape = (256, 2048, 512)
+    request = TensorChunk("master." + name, shape, torch.float32, 126, prod(shape))
+    destination = torch.empty(5)
+    with FromCheckpoint("qwen4moe", directory) as loader:
+        assert loader.checkpoint_ranges(request, destination.numel()) is None
+        loader(request, destination)
+        raw = "model.language_model.layers.39.mlp.experts.0.down_proj."
+        data = loader.checkpoint.reader.tensor(raw + "weight")[0, 126:131].float()
+        scales = loader.checkpoint.reader.tensor(raw + "weight_scale_inv")[0]
+        torch.testing.assert_close(
+            destination, data * scales[torch.arange(126, 131) // 128]
+        )
+
+
+@pytest.mark.parametrize("mode", ["lora", "last", "checkpoint"])
+def test_trainable_bank_precision_and_logical_names(directory, mode):
+    name = "blocks.39.moe.experts.gate_up_weight"
+    model = Model.from_pretrained(
+        str(directory),
+        trainable=(name,) if mode != "lora" else None,
+        lora=LoRA(rank=32, alpha=32) if mode == "lora" else None,
+        config={"trainable_compute_weights": "checkpoint"}
+        if mode == "checkpoint"
+        else {},
+    )
+    summary = parameter_summary(
+        TrainingSetup(model=model, objective=Objective("cross_entropy"))
+    )
+    bank = {r.name: r for r in summary.parameters}
+    assert bank[name].trainable == (mode != "lora")
+    assert bank[name].storage_dtypes == (
+        () if mode == "last" else ("float8_e4m3fn", "float32")
+    )
+    assert bank["blocks.39.moe.experts.down_weight"].storage_dtypes == (
+        "float8_e4m3fn",
+        "float32",
+    )
+    assert (
+        bank["blocks.1.ple.ple_embedding.ngram_embedding.weight"].dtype
+        == "float8_e4m3fn"
+    )
+    assert not any(r.trainable for r in summary.parameters if ".indexer." in r.name)

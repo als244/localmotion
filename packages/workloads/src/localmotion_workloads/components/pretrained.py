@@ -18,6 +18,7 @@ from .source import component_source
 # These settings select the stored tensors or their layout. Other supported
 # overrides (e.g. rotary capacity/frequencies or top-k) do not reshape weights.
 WEIGHT_GEOMETRY = {
+    "fp8_checkpoint",
     "n_layers",
     "d_model",
     "n_heads",

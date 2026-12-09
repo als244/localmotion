@@ -32,9 +32,16 @@ class Config(qwen35.Config):
     seed: int = 1234
     eos_token_id: int = 248044
     output_gate_type: str = "sigmoid"
+    fp8_checkpoint: bool = False
+    bf16_from_fp8: tuple[str, ...] = ()
 
     def __post_init__(self):
         super().__post_init__()
+        object.__setattr__(self, "bf16_from_fp8", tuple(self.bf16_from_fp8))
+        if self.fp8_checkpoint and self.d_ff_expert % 128:
+            raise ValueError(
+                "block-FP8 fused gate/up requires 128-row-aligned expert width"
+            )
         layers = tuple(self.ple_layer_ids)
         if tuple(sorted(set(layers))) != layers or any(
             not 1 <= i <= self.n_layers or self.layer_kind(i - 1) != "linear"
@@ -162,6 +169,25 @@ def from_huggingface(metadata, **overrides):
         max_seq_len=int(text["max_position_embeddings"]),
         output_gate_type=text.get("output_gate_type") or text.get("hidden_act", "silu"),
     )
+    quantization = metadata.get("quantization_config") or text.get(
+        "quantization_config"
+    )
+    if quantization and (
+        quantization.get("quant_method") != "fp8"
+        or quantization.get("fmt", "e4m3") != "e4m3"
+        or quantization.get("weight_block_size") != [128, 128]
+        or quantization.get("activation_scheme") != "dynamic"
+    ):
+        raise ValueError(
+            "Qwen4 FP8 requires dynamic activations and E4M3 128x128 expert scales"
+        )
+    if "fp8_checkpoint" in overrides and overrides["fp8_checkpoint"] != bool(
+        quantization
+    ):
+        raise ValueError(
+            "Qwen4 storage differs from the checkpoint quantization declaration"
+        )
+    values["fp8_checkpoint"] = bool(quantization)
     config = mixture_config(Config, metadata, _TYPES, **(values | overrides))
     validate_pretrained(text, config)
     return config
@@ -178,3 +204,61 @@ def to_huggingface(config):
         **{key: getattr(config, key) for key in _EXTRA},
     )
     return metadata
+
+
+def pretrained_storage(metadata, tensors, architecture):
+    """Validate native expert and embedding geometry at checkpoint resolution."""
+    if not architecture["fp8_checkpoint"]:
+        if any(t["dtype"].startswith("F8_") for t in tensors.values()):
+            raise ValueError("Qwen4 FP8 weights require quantization metadata")
+        return {}
+    config = Config(**architecture)
+    prefix = (
+        "model." if "model.embed_tokens.weight" in tensors else "model.language_model."
+    )
+    expected_fp8 = set()
+
+    def require(key, shape, dtype):
+        item = tensors.get(key)
+        if item is None or tuple(item["shape"]) != shape or item["dtype"] != dtype:
+            raise ValueError(f"expected {dtype} {shape} for {key}")
+        if dtype == "F8_E4M3":
+            expected_fp8.add(key)
+
+    for layer in range(config.n_layers):
+        root = f"{prefix}layers.{layer}."
+        for expert in range(config.n_experts):
+            for proj in ("gate_proj", "up_proj", "down_proj"):
+                n, k = config.d_ff_expert, config.d_model
+                if proj == "down_proj":
+                    n, k = k, n
+                name = f"{root}mlp.experts.{expert}.{proj}."
+                require(name + "weight", (n, k), "F8_E4M3")
+                require(name + "weight_scale_inv", (-(-n // 128), -(-k // 128)), "F32")
+        if layer + 1 in config.ple_layer_ids:
+            from .ngram import constants
+
+            base = root + "ple.ple_embedding.ngram_embedding."
+            sizes = constants(config, layer)["ngram_heads_vocab_sizes"]
+            multiple = config.make_ngram_vocab_size_divisible_by
+            rows = -(-sum(sizes) // multiple) * multiple
+            width = config.ple_embed_dim // len(sizes)
+            total = 0
+            for i in range(config.split_ngram_parts):
+                key = f"{base}shard_{i}.weight"
+                shape = tensors.get(key, {}).get("shape", ())
+                if len(shape) != 2 or shape[0] < 1:
+                    raise ValueError(f"missing or invalid Qwen4 Engram shard {key}")
+                require(key, (shape[0], width), "F8_E4M3")
+                total += shape[0]
+            if total != rows:
+                raise ValueError("Qwen4 Engram shard rows differ from model geometry")
+            require(base + "weight_scale", (1,), "BF16")
+    for key, entry in tensors.items():
+        if (
+            key.startswith((prefix, "lm_head."))
+            and entry["dtype"].startswith("F8_")
+            and key not in expected_fp8
+        ):
+            raise ValueError(f"unsupported quantized Qwen4 tensor {key}")
+    return {}

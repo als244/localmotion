@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from math import prod
 
 import torch
 from mlops.sequential_moe.precision.safetensors import SafeTensors
@@ -18,6 +19,15 @@ class Source:
     copy_range: Callable[[SafeTensors, int, torch.Tensor], None] | None = None
     # File keys in flat destination order. Custom transforms keep copy_range.
     flat_keys: tuple[str, ...] | None = None
+
+    shape: tuple[int, ...] | None = None
+
+    def geometry(self, reader):
+        return (
+            self.shape
+            if self.shape is not None
+            else tuple(self.read(reader, meta=True).shape)
+        )
 
     def read(self, reader: SafeTensors, *, meta: bool = False) -> torch.Tensor:
         values = [
@@ -42,10 +52,7 @@ class Source:
             raise ValueError(
                 "checkpoint destination must be a flat contiguous CPU buffer"
             )
-        if (
-            offset < 0
-            or offset + destination.numel() > self.read(reader, meta=True).numel()
-        ):
+        if offset < 0 or offset + destination.numel() > prod(self.geometry(reader)):
             raise ValueError("checkpoint slice leaves tensor bounds")
         try:
             if self.copy_range is not None:

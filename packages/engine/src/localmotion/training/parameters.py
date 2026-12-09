@@ -21,6 +21,8 @@ _construction_lock = RLock()
 
 
 def _inventory(model: nn.Module) -> tuple[ParameterInfo, ...]:
+    from localmotion.pytorch.representations import is_wrapper, tensor_components
+
     names: dict[int, list[str]] = defaultdict(list)
     for name, parameter in model.named_parameters(remove_duplicate=False):
         names[id(parameter)].append(name)
@@ -31,6 +33,14 @@ def _inventory(model: nn.Module) -> tuple[ParameterInfo, ...]:
             tuple(parameter.shape),
             str(parameter.dtype).removeprefix("torch."),
             parameter.requires_grad,
+            tuple(
+                dict.fromkeys(
+                    str(leaf.dtype).removeprefix("torch.")
+                    for _, leaf in tensor_components(parameter)
+                )
+            )
+            if is_wrapper(parameter)
+            else (),
         )
         for name, parameter in model.named_parameters()
     )

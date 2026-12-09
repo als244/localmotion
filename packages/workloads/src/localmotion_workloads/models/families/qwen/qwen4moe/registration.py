@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from ..qwen35moe.registration import FAMILY as QWEN35
-from .config import validate_pretrained
+from .config import pretrained_storage, validate_pretrained
 from .ngram import buffer_values
 
 FAMILY = replace(
@@ -24,5 +24,6 @@ FAMILY = replace(
     checkpoint_reader="Qwen4MoECheckpoint",
     checkpoint_types=("qwen4_moe", "qwen4_moe_text"),
     training="localmotion_workloads.models.families.qwen.qwen4moe.training:register",
+    pretrained_config=pretrained_storage,
     validate_pretrained=validate_pretrained,
 )

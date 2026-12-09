@@ -13,8 +13,22 @@ class ExpertBanks(nn.Module):
         self.down_weight = down_weight
 
     @classmethod
-    def empty(cls, gate_up, down):
-        return cls(nn.Parameter(torch.empty(gate_up)), nn.Parameter(torch.empty(down)))
+    def empty(cls, gate_up, down, *, block_fp8=(False, False)):
+        def parameter(shape, encoded):
+            if not encoded:
+                return nn.Parameter(torch.empty(shape))
+            from mlops.block_fp8 import BlockFP8Weight
+            from mlops.kernels.block_fp8 import scale_shape
+
+            return nn.Parameter(
+                BlockFP8Weight(
+                    torch.empty(shape, dtype=torch.float8_e4m3fn),
+                    torch.empty(scale_shape(*shape), dtype=torch.float32),
+                    dtype=torch.get_default_dtype(),
+                )
+            )
+
+        return cls(parameter(gate_up, block_fp8[0]), parameter(down, block_fp8[1]))
 
 
 def take_router(experts):

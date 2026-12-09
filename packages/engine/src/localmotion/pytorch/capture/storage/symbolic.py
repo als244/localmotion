@@ -170,7 +170,28 @@ def _schema_alias_source(node: Node, result_index: int) -> Node | None:
             f"node={node.name}, target={node.target}, result={result_index}, "
             f"sources={[item.name for item in unique]}"
         )
-    return unique[0]
+    source = unique[0]
+    # aten::to may return its input, but changing dtype/device or requesting
+    # a copy creates new storage. Strict Export can retain this overload.
+    if schema.name == "aten::to":
+        value, result = source.meta.get("val"), node.meta.get("val")
+        if (
+            isinstance(value, torch.Tensor)
+            and isinstance(result, torch.Tensor)
+            and (
+                value.dtype != result.dtype
+                or value.device != result.device
+                or value.stride() != result.stride()
+            )
+        ):
+            return None
+        for index, argument in enumerate(contract.arguments):
+            if (
+                argument.name == "copy"
+                and _schema_argument_value(node, index, "copy") is True
+            ):
+                return None
+    return source
 
 
 def _capture_mutations(

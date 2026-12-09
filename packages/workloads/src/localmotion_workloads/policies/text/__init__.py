@@ -24,6 +24,7 @@ def retention(name, *, chunked):
             "mlops.lora_sonicmoe_down_fwd.default",
             "mlops.lora_assignment_layout.default",
             "mlops.lora_dispatch.default",
+            "mlops.block_fp8_grouped_projection.default",
             "mlops.lora_grouped_linear_fwd.default",
             "mlops.swiglu_builtin_triton_fwd.default",
         )
@@ -53,6 +54,7 @@ def chunks(
                 for direction in ("up", "down")
                 for phase in ("fwd", "bwd")
             ),
+            "mlops.block_fp8_grouped_projection.default",
             "mlops.lora_grouped_linear_fwd.default",
             "mlops.lora_grouped_linear_bwd.default",
         ),

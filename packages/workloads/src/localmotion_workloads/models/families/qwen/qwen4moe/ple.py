@@ -11,6 +11,18 @@ from .hyper_connection import GroupNorm
 from .ngram import constants
 
 
+class ScaledEmbedding(nn.Module):
+    def __init__(self, rows, width):
+        super().__init__()
+        self.weight = nn.Parameter(
+            torch.zeros((rows, width), dtype=torch.float8_e4m3fn), requires_grad=False
+        )
+        self.register_buffer("weight_scale", torch.ones(1, dtype=torch.bfloat16))
+
+    def reset_parameters(self):
+        self.weight_scale.fill_(1)
+
+
 class NGramEmbedding(nn.Module):
     def __init__(self, config, layer):
         super().__init__()
@@ -22,8 +34,12 @@ class NGramEmbedding(nn.Module):
         divisor = config.make_ngram_vocab_size_divisible_by
         sizes = metadata["ngram_heads_vocab_sizes"]
         rows = (sum(sizes) + divisor - 1) // divisor * divisor
-        self.ngram_embedding = Embedding(
-            rows, config.ple_embed_dim // len(sizes), std=config.initializer_range
+        width = config.ple_embed_dim // len(sizes)
+        name = f"blocks.{layer}.ple.ple_embedding.ngram_embedding.weight"
+        self.ngram_embedding = (
+            ScaledEmbedding(rows, width)
+            if config.fp8_checkpoint and name not in config.bf16_from_fp8
+            else Embedding(rows, width, std=config.initializer_range)
         )
         self.ngram_embedding.weight.requires_grad_(False)
 
@@ -41,7 +57,12 @@ class NGramEmbedding(nn.Module):
             self.ngram_heads_offsets,
             self.config.eos_token_id,
         )
-        return mlops.embedding(ids, self.ngram_embedding.weight).flatten(-2)
+        table = self.ngram_embedding
+        if isinstance(table, ScaledEmbedding):
+            return mlops.scaled_fp8_embedding(
+                ids, table.weight, table.weight_scale
+            ).flatten(-2)
+        return mlops.embedding(ids, table.weight).flatten(-2)
 
 
 class PerLayerEmbedding(nn.Module):

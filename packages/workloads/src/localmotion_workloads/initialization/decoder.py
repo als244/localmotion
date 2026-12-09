@@ -152,16 +152,16 @@ class FromCheckpoint(Initialize):
         super().__init__(family, self.checkpoint.config, seed=seed, lora_seed=lora_seed)
 
     def __call__(self, request, destination):
-        name = current_name(self.family, request.name)
+        name = current_name(self.family, request.name.removeprefix("master."))
         if name.startswith("rotary.") or name.rsplit(".", 1)[-1] in LORA_LEAVES:
-            super().__call__(request, destination)
+            super().__call__(replace(request, name=name), destination)
         else:
             validate_chunk(request, destination)
             self.checkpoint.copy_chunk(name, request.shape, request.offset, destination)
 
     def checkpoint_ranges(self, request, elements):
         validate_range(request, elements)
-        name = current_name(self.family, request.name)
+        name = current_name(self.family, request.name.removeprefix("master."))
         if name.startswith("rotary.") or name.rsplit(".", 1)[-1] in LORA_LEAVES:
             return None
         return self.checkpoint.checkpoint_ranges(replace(request, name=name), elements)

@@ -105,7 +105,15 @@ def capture_inference_artifact(
 ) -> GraphArtifact:
     """Lower logical representations only after inference semantics are captured."""
     components: tuple[tuple[int, tuple[str, ...]], ...] = ()
-    if any(is_wrapper(value) for value in example_inputs):
+    # Strict Export can preserve a nested grad-mode scope when the model
+    # contains tensor subclasses. An inference task can trace its body under
+    # no_grad so planning sees the primitive operations and their storage.
+    grad_scope = any(
+        node.op == "call_function"
+        and node.target is torch.ops.higher_order.wrap_with_set_grad_enabled
+        for node in graph_module.graph.nodes
+    )
+    if grad_scope or any(is_wrapper(value) for value in example_inputs):
         from torch.fx.experimental.proxy_tensor import make_fx
 
         from ..provenance import physical_input_provenance
