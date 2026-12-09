@@ -38,6 +38,9 @@ _BUILTIN = {
     "torch.ops.localmotion.accumulate_matmul_.default": (
         "localmotion/accumulate-matmul-allocation@1"
     ),
+    # For the strided physical tensors in a task, copy_ writes an existing
+    # destination. Conversion and overlap checks depend on geometry and dtype.
+    "torch.ops.aten.copy_.default": "localmotion/aten-strided-copy-allocation@1",
     # Task-boundary gradient storage uses an input-shaped clone or a captured
     # padded element count plus an input-shaped view. Neither reads values to
     # choose allocation extents; the implementation is part of the engine pin.

@@ -94,7 +94,8 @@ def test_measured_bytes_cannot_supply_missing_all_value_allocation_evidence():
             "torch.ops.localmotion.materialize_gradient.default",
             "torch.ops.localmotion.pad_storage.default",
         )
-    ],
+    ]
+    + [("torch.ops.aten.copy_.default", "localmotion/aten-strided-copy-allocation@1")],
 )
 def test_opaque_contracts_are_explicit_source_owned_and_never_cover_unknown_wrappers(
     operator,
