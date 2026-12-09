@@ -39,6 +39,8 @@ global_batch = BatchConfig(
 
 Long sequences can use the same `projection_chunks` and `moe_chunks` build options as the Qwen3.5 MoE recipe. The routed adapter path processes token assignments in chunks. The causal convolution, DeltaNet recurrence and sparse attention keep their sequence history. Above 8,192 candidate blocks, the CUDA indexer ranks 4,096 candidates per tile and merges the best candidates, with ties resolved by physical block order. The published 2,048-token index budget keeps 512 complete blocks plus the causal tail. The four-stream residual occupies `tokens × 4 × 2048 × 2` bytes in BF16. Account for retained residuals when adding checkpoint boundaries. [Execution chunking](../../../../../../../../docs/python/advanced/build/chunking.md)
 
+On a single RTX 5090 with 188 GiB of host RAM, rank-16 LoRA completed an update on one 98,304-token sequence with 4,096-token projection and expert chunks, `retention=["attention-input"]`, and an extra checkpoint boundary at `*blocks.1.attn_hyper_connection`. Its Plan peaked at 30.65 GiB on device and 176.58 GiB in host spill. Training the final two base blocks completed a 131,072-token update with the same chunks and an additional boundary at `*blocks.*.mlp_hyper_connection`. Its Plan peaked at 31.25 GiB on device and 130.13 GiB in spill. Both runs used FP32 gradients, masters and AdamW moments.
+
 ## Engram placement and training
 
 The published Engram table occupies 40,960,917,504 bytes in BF16. It defaults to frozen in the pinned host spill pool. Build accepts ordinary PyTorch parameter names or glob patterns for placement. The same options work with other compatible embeddings. Kernels read pinned spill pages using their CUDA device pointers. Include the full table in the host spill budget.

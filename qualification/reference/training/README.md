@@ -1,5 +1,7 @@
 # PyTorch text reference
 
+The Qwen4 harness streams the published checkpoint and compares all-layer routed-expert LoRA and partial base-weight training with upstream Transformers. [Qwen4 reference](qwen4/README.md)
+
 Run an independent training reference with ordinary PyTorch:
 
 ```python
