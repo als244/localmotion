@@ -35,11 +35,12 @@ from localmotion_client.protocol.requests import ArtifactRef
 PAYLOAD = b"opaque startup artifact"
 REFERENCE = ArtifactRef("bundle", hashlib.sha256(PAYLOAD).hexdigest(), len(PAYLOAD))
 CHILD = """
-import socket, sys
+import sys
+from localmotion.orchestration.launch.connected import worker_control_socket
 from localmotion.training.worker.channel import read_message
 from localmotion.training.worker.protocol import WorkerLaunch
 from localmotion.training.worker.startup import await_start, report_ready
-with socket.socket(fileno=int(sys.argv[1])) as peer:
+with worker_control_socket(int(sys.argv[1]), wrapped=len(sys.argv) == 3) as peer:
     with peer.makefile('rwb', buffering=0) as stream:
         launch = read_message(stream)
         assert isinstance(launch, WorkerLaunch)
