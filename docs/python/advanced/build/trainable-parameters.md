@@ -4,6 +4,41 @@ Choose trainable parameters on the model before Build. Build captures the
 backward and optimizer work for that selection. Changing the selection, adapter
 rank or adapter targets requires a new build and measure.
 
+## Inspect a workload on CPU
+
+The engine can inspect a workload before you choose a batch size, memory budget or parallel layout. It resolves the registered model, applies its adapters and trainability rules, and reads the shapes and dtypes from a PyTorch model on the meta device. This takes no GPU or storage for the weights.
+
+```python
+from localmotion import parameter_summary
+from localmotion_client import Model, Objective, Optimizer, TrainingSetup
+
+workload = TrainingSetup(
+    model=Model.from_pretrained(
+        "Qwen/Qwen3-30B-A3B", trainable=["blocks.46.*", "blocks.47.*"]
+    ),
+    objective=Objective("cross_entropy"),
+    optimizer=Optimizer("adamw"),
+)
+summary = parameter_summary(workload)
+print(summary)
+selected = [p.name for p in summary.parameters if p.trainable]
+assert sum(p.numel for p in summary.parameters if p.trainable) == summary.trainable_parameters
+```
+
+The printed tables show trainable and frozen tensors separately. A range such as `blocks.[46-47]` gives the exact blocks included. Each row shows the shape of one tensor and the number of elements across that row. Tied names refer to one parameter and count once. Buffers and optimizer state are excluded from parameter counts. Trainability reflects the workload's `requires_grad` flags. The loss determines which of those tensors actually receive a gradient on a step.
+
+The header includes model compute precision, optimizer settings, and default per-update controls. A learning rate passed to `training.step(..., optim={"lr": ...})` applies to that update. The record exposes the resolved optimizer and its defaults, precision and groups.
+
+A laptop using the lightweight client can send the same `TrainingSetup` to a service. The model definitions and pretrained checkpoint metadata live on the service. The client can also read a saved inventory with `ParameterSummary.from_dict(json.loads(...))`.
+
+```python
+from localmotion_client import ServiceClient
+
+with ServiceClient("http://127.0.0.1:8000") as service:
+    summary = service.parameter_summary(workload).result()
+print(summary)
+```
+
 ## Select parameters
 
 A custom PyTorch model can set `requires_grad` when it constructs its

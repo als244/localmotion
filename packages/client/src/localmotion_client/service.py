@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import json
 import os
 import ssl
 from collections.abc import Sequence
@@ -23,6 +25,7 @@ from .config.preparation import MeasurementConfig
 from .creation import create_training_client, get_training_client
 from .downloads import CHECKPOINT_SCRATCH_BYTES, FILE_SCRATCH_BYTES
 from .metrics import MetricQueries
+from .parameters import MAX_SUMMARY_BYTES, SUMMARY_MEDIA_TYPE, ParameterSummary
 from .plans import PlansHandle, get_plans
 from .preparation import (
     PreparationHandle,
@@ -234,6 +237,43 @@ class ServiceClient:
 
     def _describe(self, request: TrainingDescription) -> TrainingPreview:
         return self._request("POST", "/v1/training/describe", TrainingPreview, request)
+
+    def parameter_summary(
+        self, workload: TrainingSetup | ResolvedTraining
+    ) -> CallFuture[ParameterSummary]:
+        """Inspect a workload using model definitions installed on the service.
+
+        The service computes the same logical inventory as
+        `~localmotion.parameter_summary` on CPU. A client needs only the workload
+        settings. Print the result or inspect its named parameters locally.
+
+        Parameters
+        ----------
+        workload : TrainingSetup or ResolvedTraining
+            Model, trainability, precision and optimizer settings.
+
+        Returns
+        -------
+        CallFuture of ParameterSummary
+            The complete workload parameter summary.
+        """
+        settings = self._setup(workload, {})
+
+        def inspect() -> ParameterSummary:
+            ref = self._request(
+                "POST", "/v1/training/parameters", ArtifactRef, settings
+            )
+            if (
+                ref.media_type != SUMMARY_MEDIA_TYPE
+                or ref.size_bytes > MAX_SUMMARY_BYTES
+            ):
+                raise ProtocolError("invalid parameter summary artifact")
+            with io.BytesIO() as data:
+                self._transport.download("/v1/artifacts/" + ref.id, ref, data)
+                data.seek(0)
+                return ParameterSummary.from_dict(json.load(data))
+
+        return self._work.submit(inspect)
 
     def describe_training(
         self,

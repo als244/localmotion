@@ -1,5 +1,6 @@
 """Shared registration for packed decoder families using the extension API."""
 
+from dataclasses import replace
 from functools import partial
 
 from localmotion.training.components import ModelComponent, PreparationComponent
@@ -24,6 +25,14 @@ def _create_training_decoder(factory, settings):
             "Use mlops.modules.LanguageModelHead or implement its bounded objective."
         )
     return model
+
+
+def _logical_settings(model):
+    # Each local expert bank contains the full tensor under its ordinary name.
+    config = dict(model.config)
+    config.pop("implementation", None)
+    config.pop("expert_options", None)
+    return replace(model, config=config, implementation=None)
 
 
 def register(
@@ -105,6 +114,7 @@ def register(
             settings,
             partial(_create_training_decoder, create),
             inputs.schema,
+            logical_settings=_logical_settings if settings.moe else None,
             capabilities=capabilities
             if capabilities is not None
             else ("target_logprobs",)

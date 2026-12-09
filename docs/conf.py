@@ -93,6 +93,8 @@ numpydoc_validation_checks = {
 #: constructor arguments.
 RETURNED_ONLY = {
     "localmotion_client": (
+        "ParameterInfo",
+        "ParameterSummary",
         "TrainingClient",
         "RequestQueries",
         "CallFuture",

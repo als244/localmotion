@@ -84,6 +84,8 @@ class ModelComponent:
     parameter_dtypes: Mapping[str, str] = field(default_factory=dict)
     #: Choose a model's default implementation for a requested physical layout.
     layout_implementation: Callable[[Parallelism], str | None] | None = None
+    #: Select unpartitioned constructor settings for logical parameter inspection.
+    logical_settings: Callable[[Model], Model] | None = None
 
     def __post_init__(self) -> None:
         versioned_id(self.id)
@@ -119,7 +121,7 @@ class ModelComponent:
             self.gradient_destination_rules
         ):
             raise TypeError("gradient_destination_rules must be an installed factory")
-        for name in ("initialization", "temporary_initialization"):
+        for name in ("initialization", "temporary_initialization", "logical_settings"):
             hook = getattr(self, name)
             if hook is not None and not callable(hook):
                 raise TypeError(f"{name} must be an installed CPU description function")

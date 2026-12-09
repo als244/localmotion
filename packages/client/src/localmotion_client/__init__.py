@@ -25,6 +25,8 @@ from .datum import Datum
 from .parallelism import Parallelism
 
 if TYPE_CHECKING:
+    from .parameters import ParameterInfo as ParameterInfo
+    from .parameters import ParameterSummary as ParameterSummary
     from .protocol.setup import TrainingSetup as TrainingSetup
     from .service import ServiceClient as ServiceClient
     from .training import TrainingClient as TrainingClient
@@ -45,6 +47,8 @@ __all__ = [
     "Operation",
     "Optimizer",
     "Parallelism",
+    "ParameterInfo",
+    "ParameterSummary",
     "PlanCandidates",
     "PlanCase",
     "Resources",
@@ -59,6 +63,8 @@ __all__ = [
 
 def __getattr__(name: str) -> Any:
     modules = {
+        "ParameterInfo": ".parameters",
+        "ParameterSummary": ".parameters",
         "ServiceClient": ".service",
         "TrainingClient": ".training",
         "TrainingSetup": ".protocol.setup",

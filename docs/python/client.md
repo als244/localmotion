@@ -30,6 +30,8 @@ service = ServiceClient("http://127.0.0.1:8000")
 
 For SSH, import `SSH` from `localmotion_client` and use `ServiceClient(ssh=SSH("training-host", 8000))`. For an HTTPS endpoint, pass its URL to `ServiceClient`.
 
+To inspect a model before creating a run, pass a `TrainingSetup` to `service.parameter_summary(workload).result()`. The service resolves the model on CPU and returns its trainable and frozen weights, compute precision and optimizer settings. [Inspect a workload on CPU](advanced/build/trainable-parameters.md#inspect-a-workload-on-cpu)
+
 ## Create a training run
 
 Use the pretrained Qwen3.5-9B weights, cross-entropy loss and BF16 AdamW. Each worker has a 24 GiB device budget and a 128 GiB spill budget.

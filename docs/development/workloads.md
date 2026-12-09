@@ -83,6 +83,12 @@ registered components. Phase-by-phase workloads belong in `examples/pipeline/`, 
    Then exercise public `step()`, split `forward_backward()`/`optim_step()` and
    checkpoint continuation. Test trainable selection and LoRA when supplied.
 
+The workload parameter summary constructs the model on PyTorch's meta device.
+If execution uses rank-local parameter banks, register `ModelComponent.logical_settings`
+to select the full, unsharded constructor settings for inspection. Preserve the
+architecture, tied names, adapter configuration, precision and trainable selection.
+The shared decoder registration does this for expert-parallel models.
+
 ### Output head for a packed training decoder
 
 Expose the final hidden states and the head through `token_features`. For a

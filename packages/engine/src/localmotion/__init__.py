@@ -14,6 +14,7 @@ _PUBLIC = {
     "build_forward_backward": "build.training",
     "build_step": "build.step",
     "build_training": "training.preparation.prebuilt",
+    "parameter_summary": "training.parameters",
     "prebuild_training": "training.preparation.prebuilt",
     "plan_training": "training.preparation.offline.executable",
     "validate_plans": "training.preparation.artifacts.receipts",

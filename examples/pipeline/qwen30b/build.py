@@ -14,7 +14,7 @@ candidates = BuildCandidates(
 )
 
 if __name__ == "__main__":
-    from localmotion import build_training
+    from localmotion import build_training, parameter_summary
 
     from .layouts import benchmark_8, benchmark_16
 
@@ -23,6 +23,7 @@ if __name__ == "__main__":
         "--layout", choices=["dp8", "compare-8", "compare-16"], default="dp8"
     )
     layout = parser.parse_args().layout
+    print(parameter_summary(workload), flush=True)
     build_training(
         OUTPUT / "builds.lm",
         workload,

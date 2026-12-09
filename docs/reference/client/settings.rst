@@ -28,6 +28,17 @@ client call can supply all of these settings together.
 
 .. autoclass:: localmotion_client.Memory
 
+Parameter summary
+-----------------
+
+`~localmotion.parameter_summary` and `ServiceClient.parameter_summary` return
+the same record. Print it for a grouped table or inspect individual tensor names
+and shapes through its ``parameters`` attribute.
+
+.. autoclass:: localmotion_client.ParameterSummary
+
+.. autoclass:: localmotion_client.ParameterInfo
+
 Execution and resource controls
 -------------------------------
 

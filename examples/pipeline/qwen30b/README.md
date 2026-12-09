@@ -21,6 +21,37 @@ Build writes `builds.lm`, Measure writes `measurements.lm`, and Plan writes
 `plans.lm` and `plans.html`. Execute prints training losses and saves `runtime.html`.
 Its default is ten updates with a warmup and cosine learning-rate schedule.
 
+## Parameter summary
+
+Build prints the workload before capturing its first candidate. To inspect it separately on CPU, run this from the repository root. [Parameter inspection](../../../docs/python/advanced/build/trainable-parameters.md#inspect-a-workload-on-cpu)
+
+```python
+from localmotion import parameter_summary
+from examples.pipeline.qwen30b.settings import workload
+
+print(parameter_summary(workload))
+```
+
+Excerpt from the benchmark workload.
+
+```text
+Model  localmotion/qwen3moe@1
+Parameters  30,532,122,624 total | 30,532,122,624 trainable | 0 frozen
+Model compute dtype  bfloat16
+Optimizer  mlops/adamw@1
+Optimizer precision  gradient_dtype=float32, master_dtype=float32, opt_state_dtype=float32
+Optimizer rounding  opt_state_rounding=nearest, parameter_rounding=nearest
+Optimizer settings  maximize=false
+Optimizer defaults per update  beta1=0.9, beta2=0.999, eps=1e-08, lr=0.001, weight_decay=0.01
+
+Trainable (531 tensors)
+        Elements  Dtype     Shape              Name
+          98,304  bfloat16  (2048,)            blocks.[0-47].attn_norm.weight
+  …
+
+Frozen (0 tensors)
+```
+
 ## Eight GPUs
 
 The eight-GPU benchmark compared DP8 and EP8 with 8K, 16K, 32K and 64K

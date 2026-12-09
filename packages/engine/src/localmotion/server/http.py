@@ -34,13 +34,19 @@ from localmotion_client.protocol.creation import PlanSelection
 from localmotion_client.protocol.hardware import HardwareInventory
 from localmotion_client.protocol.payload_io import BufferReader
 from localmotion_client.protocol.preview import TrainingDescription, TrainingPreview
-from localmotion_client.protocol.requests import OperationRequest, identifier
+from localmotion_client.protocol.requests import (
+    ArtifactRef,
+    OperationRequest,
+    identifier,
+)
 from localmotion_client.protocol.results import RequestStatus
 from localmotion_client.protocol.service import (
     CONTROL_MEDIA_TYPE,
     ServiceError,
     ServiceInfo,
 )
+from localmotion_client.protocol.setup import TrainingSetup
+from localmotion_client.protocol.training import ResolvedTraining
 
 from .artifacts import ArtifactStore
 from .authentication import BearerTokens
@@ -200,6 +206,10 @@ class HTTPService(ThreadingHTTPServer):
         memory: BufferBudget,
         jobs: RunJobs | None = None,
         describe: Callable[[TrainingDescription], TrainingPreview] | None = None,
+        parameter_summary: Callable[
+            [TrainingSetup | ResolvedTraining, str, float], ArtifactRef
+        ]
+        | None = None,
         hardware: Callable[[], HardwareInventory] | None = None,
         check_plan_placement: artifact_routes.PlanPlacementCheck | None = None,
         nodes: NodeRegistry | None = None,
@@ -216,6 +226,7 @@ class HTTPService(ThreadingHTTPServer):
         # The deployment callback reserves its CPU resolution envelope. HTTP
         # keeps decoded request/response metadata in its existing scratch owner.
         self.describe = describe
+        self.parameter_summary = parameter_summary
         self.hardware = hardware
         self.check_plan_placement = check_plan_placement
         if (nodes is None) != (node_authentication is None) or (
@@ -538,6 +549,22 @@ class _Handler(BaseHTTPRequestHandler):
             return
         if parts[:2] == ("v1", "uploads") and not query:
             artifact_routes.uploads(self, owner, parts[2:], body)
+            return
+        if (
+            parts == ("v1", "training", "parameters")
+            and self.command == "POST"
+            and not query
+        ):
+            if self.server.parameter_summary is None:
+                raise KeyError("parameter inspection is unavailable")
+            if self.headers.get("Content-Type") != CONTROL_MEDIA_TYPE:
+                raise ProtocolError("parameter inspection requires control metadata")
+            workload = body.record()
+            if not isinstance(workload, (TrainingSetup, ResolvedTraining)):
+                raise ProtocolError("parameter inspection requires workload settings")
+            self._reply(
+                self.server.parameter_summary(workload, owner, self.remaining_time())
+            )
             return
         if (
             parts == ("v1", "training", "describe")

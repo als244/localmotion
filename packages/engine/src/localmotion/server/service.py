@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import ssl
 from collections.abc import Sequence
+from functools import partial
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from threading import Event, RLock, Thread
@@ -22,6 +23,7 @@ from localmotion.server.startup.daemon_execution import (
     DaemonNodeExecution,
     OrderedCommander,
 )
+from localmotion.server.startup.parameter_summary import publish_summary
 from localmotion.training.components import load_registry
 from localmotion_client._records import names
 from localmotion_client.buffers import BufferBudget
@@ -354,6 +356,7 @@ class Server:
             artifacts=self._storage.artifacts,
             jobs=self._jobs,
             describe=describe,
+            parameter_summary=partial(publish_summary, factory),
             hardware=factory.inventory,
             check_plan_placement=factory.check_plan_placement,
             memory=http_memory,

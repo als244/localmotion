@@ -19,6 +19,8 @@ Connection
      - Close the client connection and any managed SSH tunnel (leaves server runs active).
    * - `ServiceClient.list_hardware`, `ServiceClient.describe_training`
      - Inspect server devices or preview resolved settings before preparing.
+   * - `ServiceClient.parameter_summary`
+     - Inspect a workload on the service's CPU and return its trainable and frozen parameter inventory.
    * - `ServiceClient.measure_training`
      - Measure a saved build on its target GPUs and save the measurements for CPU planning.
    * - `ServiceClient.prepare_training`, `ServiceClient.plan_training`

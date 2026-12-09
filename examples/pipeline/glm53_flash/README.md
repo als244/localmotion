@@ -19,6 +19,41 @@ cited passages, and trims an uncited document suffix to reach exactly 32768
 next-token positions. `GLM_SFT_DATA` selects the corpus directory (default
 `data/longcite-glm53-flash-32k-424`). [Data preparation](prepare_data.py) · [Pinned LongCite dataset](https://huggingface.co/datasets/zai-org/LongCite-45k/tree/b776b01faf6e132a3d9cc373de1b46cd6630d772)
 
+## Parameter summary
+
+Build prints the workload before capturing its first candidate. To inspect it separately on CPU, run this from the repository root. [Parameter inspection](../../../docs/python/advanced/build/trainable-parameters.md#inspect-a-workload-on-cpu)
+
+```python
+from localmotion import parameter_summary
+from examples.pipeline.glm53_flash.settings import workload
+
+print(parameter_summary(workload()))
+```
+
+Excerpt from the benchmark workload.
+
+```text
+Model  localmotion/glm53_flash@1
+Parameters  318,963,055,614 total | 5,636,096,000 trainable | 313,326,959,614 frozen
+Model compute dtype  bfloat16
+LoRA  rank=32, alpha=32
+Optimizer  mlops/adamw@1
+Optimizer precision  gradient_dtype=float32, master_dtype=float32, opt_state_dtype=float32
+Optimizer rounding  opt_state_rounding=nearest, parameter_rounding=nearest
+Optimizer settings  maximize=false
+Optimizer defaults per update  beta1=0.9, beta2=0.999, eps=1e-08, lr=0.001, weight_decay=0.01
+
+Trainable (568 tensors)
+       Elements  Dtype     Shape            Name
+      4,456,448  bfloat16  (32, 4096)       layers.[0-2,4-6,8-10,12-14,16-18,20-22,24-26,28-30,32-34,36-38,40-42,44].self_attn.q_proj.lora_a
+  …
+
+Frozen (1,399 tensors)
+         Elements  Dtype          Shape              Name
+      634,388,480  bfloat16       (154880, 4096)     embed_tokens.weight
+  …
+```
+
 | Phase | Input | Result |
 | --- | --- | --- |
 | [Build](build.py) | Pretrained model, LoRA, one 32K sequence per rank | `builds.lm` |

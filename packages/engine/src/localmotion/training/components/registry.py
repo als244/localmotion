@@ -143,7 +143,7 @@ class ResolvedModel:
         return atomic_groups(len(batch.fields), groups)
 
     def create(self, *, build: ModelBuild | None = None) -> Any:
-        """Construct only when requested by preparation, never during inspection."""
+        """Construct the model and apply its parameter precision and trainability."""
         configured, _ = _configuration(
             self.component.config, self.config if build is None else build.config
         )
@@ -568,6 +568,7 @@ class Registry:
         source: ComponentSource | None = None,
         settings: Model | None = None,
         parallelism: Parallelism | None = None,
+        logical: bool = False,
     ) -> ResolvedModel:
         model, installed = _lookup(self._models, name, "model")
         if source is not None and source != installed:
@@ -576,8 +577,11 @@ class Registry:
             if settings.name != name or config is not None:
                 raise ValueError("model settings cannot overlap another configuration")
             settings = replace(settings, name=model.id)
-            if (
-                parallelism is not None
+            if logical and model.logical_settings is not None:
+                settings = model.logical_settings(settings)
+            elif (
+                not logical
+                and parallelism is not None
                 and model.layout_implementation is not None
                 and settings.implementation is None
                 and "implementation" not in settings.config

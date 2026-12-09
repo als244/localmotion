@@ -10,6 +10,15 @@ For worked examples of ``partition=`` and ``chunking=``, see
 :doc:`Stage partitioning <../../examples/custom-partitioning>` and
 :doc:`Axis chunking <../../python/advanced/build/chunking>`.
 
+Workload inspection
+-------------------
+
+Before choosing a layout or a microbatch, inspect the model on CPU. The remote
+equivalent is `ServiceClient.parameter_summary`. Both return a
+`ParameterSummary` with the full, unsharded parameter shapes.
+
+.. autofunction:: localmotion.parameter_summary
+
 Builders
 --------
 
