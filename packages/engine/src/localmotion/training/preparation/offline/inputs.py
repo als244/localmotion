@@ -97,8 +97,13 @@ class PlanningInputs:
                 with files.open(name) as stream:
                     files.verify(name, stream)
                     stream.seek(0)
+                    # Calibrated programs include the allocator trace for every
+                    # token chunk. Communication records are much smaller.
+                    metadata_limit = (512 if kind is MeasuredProgram else 256) << 20
                     return kind.load(
-                        stream, max_metadata_bytes=256 << 20, max_payload_bytes=8 << 30
+                        stream,
+                        max_metadata_bytes=metadata_limit,
+                        max_payload_bytes=8 << 30,
                     )
 
             requests = {
