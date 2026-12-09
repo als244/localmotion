@@ -1,4 +1,4 @@
-"""Resolve kernel-visible backing by logical parameter name before finalization."""
+"""Resolve mapped memory placement by logical parameter name before finalization."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
@@ -28,12 +28,12 @@ def parameter_placements(
         if patterns:
             validate_selectors(names, patterns)
             if any(value != "host" for value in patterns.values()):
-                raise ValueError("mapped parameter backing must be host")
+                raise ValueError("mapped parameter placement must be host")
     selected = {}
     for names in groups.values():
-        backing = select(names, overrides or {}, select(names, defaults or {}, None))
-        if backing is not None:
-            selected.update(dict.fromkeys(names, backing))
+        placement = select(names, overrides or {}, select(names, defaults or {}, None))
+        if placement is not None:
+            selected.update(dict.fromkeys(names, placement))
     return selected
 
 
@@ -123,7 +123,7 @@ def _specialize_calls(
     mapped: Mapping[str, str],
     aliases: Mapping[str, str],
 ) -> tuple[tuple[TaskSpec, ...], tuple[TaskDefinition, ...], dict[str, bytes]]:
-    """Give identical code separate measurement identities per input backing."""
+    """Measure identical code separately for each input placement."""
     definitions = {item.measurement_key: item for item in program.task_definitions}
     specializations: dict[str, dict[str, dict[str, str]]] = defaultdict(dict)
 

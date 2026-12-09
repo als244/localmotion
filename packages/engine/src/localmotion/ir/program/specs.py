@@ -237,7 +237,7 @@ class AliasGroupSpec:
                 and self.shared_residency is not None
                 and self.transfer is None,
                 "alias_group.mapped_backing",
-                "mapped memory requires stationary pinned host backing",
+                "mapped memory requires stationary pinned host storage",
             )
         require(
             self.transfer is None or isinstance(self.transfer, TransferSpec),

@@ -56,7 +56,7 @@ class Storage(TensorLayout):
         for alias, (source, key) in sources.items():
             if self.mapped.get(alias) != source.mapped.get(key):
                 raise ValueError(
-                    f"shared alias {alias} has different mapped backing across Plans"
+                    f"shared alias {alias} has different mapped placements across Plans"
                 )
         self.owned_byte_offsets = owned_view_offsets(
             plan.program, logical_rank, in_bytes=True

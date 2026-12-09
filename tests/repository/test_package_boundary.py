@@ -27,6 +27,7 @@ def test_top_level_public_surface_is_explicit() -> None:
         "load_plans",
         "backward_program",
         "optimizer_program",
+        "parameter_summary",
         "instantiate_examples",
         "Program",
         "Measurements",
