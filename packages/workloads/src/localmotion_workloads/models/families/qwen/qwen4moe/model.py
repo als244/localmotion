@@ -67,4 +67,5 @@ class Model(QwenMoE):
         return HyperConnection(config, inject=False)
 
     def embed_tokens(self, tokens):
-        return super().embed_tokens(tokens).repeat(1, 1, self.config.hc_count)
+        embedded = super().embed_tokens(tokens)
+        return torch.cat((embedded,) * self.config.hc_count, dim=-1)

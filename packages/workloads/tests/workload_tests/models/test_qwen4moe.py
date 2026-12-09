@@ -167,3 +167,75 @@ def test_sparse_attention_and_ngrams_reset_at_packed_boundaries(seed):
         packed = model(tokens, [5, 10])
         independent = torch.cat((model(tokens[:, :5]), model(tokens[:, 5:])), dim=1)
     torch.testing.assert_close(packed, independent, atol=3e-6, rtol=1e-4)
+
+
+@pytest.mark.skipif(
+    not torch.cuda.is_available(), reason="requires CUDA sparse attention"
+)
+@pytest.mark.parametrize("policy", ["cost-input", "cost-attention", "attention-input"])
+@pytest.mark.parametrize("variant,budget", [("save", 1), ("recompute", 0)])
+def test_sparse_variants_use_forward_choices_and_saved_normalizers(
+    policy, variant, budget
+):
+    import mlops
+    from torch.fx.experimental.proxy_tensor import make_fx
+
+    from localmotion.pytorch.capture.aot import capture_graph_pair
+    from localmotion_workloads.policies.text import retention
+
+    torch.manual_seed(911)
+    tokens = 31
+    q, k, v = [
+        torch.randn(
+            1,
+            tokens,
+            heads,
+            32,
+            device="cuda",
+            dtype=torch.bfloat16,
+            requires_grad=True,
+        )
+        for heads in (8, 2, 2)
+    ]
+    pos = torch.arange(tokens, device="cuda")[None]
+    end = pos[:, 3::4].contiguous()
+
+    def apply(q, k, v, end, pos):
+        starts = mlops.select_compressed_blocks(
+            q.detach(), k.detach()[:, 3::4, 0], end, pos, 4, 12
+        )
+        return mlops.selected_block_attention(q, k, v, starts, 4).sigmoid()
+
+    inputs = (q, k, v, end, pos)
+    expected = apply(*inputs)
+    tangent = torch.randn_like(expected)
+    gradients = torch.autograd.grad(expected, (q, k, v), tangent)
+    pair = capture_graph_pair(
+        make_fx(apply)(*inputs),
+        inputs,
+        original_output=expected,
+        memory_budget=budget,
+        retention=retention(policy, chunked=False).variant(variant),
+    )
+    fwd, bwd = pair.forward.graph_module, pair.backward.graph_module
+    assert (
+        "mlops.select_compressed_blocks.default" not in pair.backward.operator_targets
+    )
+    if variant == "recompute" or policy == "attention-input":
+        replayed = (
+            "mlops.selected_block_gqa_fwd.default" in pair.backward.operator_targets
+        )
+        assert replayed == (variant == "recompute" and policy != "cost-attention")
+    with torch.no_grad():
+        result = fwd(*inputs)
+        saved = result[-pair.saved_value_count :]
+        assert any(
+            tuple(x.shape) == (1, tokens, 4) and x.dtype == torch.int32 for x in saved
+        )
+        assert any(
+            tuple(x.shape) == (1, tokens, 8) and x.dtype == torch.float32 for x in saved
+        )
+        actual = bwd(*saved, tangent)
+    torch.testing.assert_close(result[0], expected)
+    for want, got in zip(gradients, actual[:3], strict=True):
+        torch.testing.assert_close(got, want, rtol=0.016, atol=0.008)

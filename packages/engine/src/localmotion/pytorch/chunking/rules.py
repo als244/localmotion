@@ -59,6 +59,8 @@ _ELEMENTWISE = {
     "__xor__",
     "clamp",
     "clamp_min",
+    "sign",
+    "sgn",
     "clamp_max",
     "maximum",
     "minimum",

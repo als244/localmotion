@@ -47,6 +47,7 @@ from typing import Any, Literal
 
 import torch
 from torch._functorch import config as functorch_config
+from torch._functorch._aot_autograd.descriptors import PlainAOTOutput
 from torch._functorch.partitioners import min_cut_rematerialization_partition
 from torch.fx.node import map_arg
 from torch.utils._pytree import tree_flatten
@@ -94,12 +95,47 @@ def _is_forward_choice(node: torch.fx.Node) -> bool:
     )
 
 
-def _forward_choices(module: torch.fx.GraphModule) -> dict[str, str]:
-    return {
-        str(node.target): "retain"
-        for node in module.graph.nodes
-        if _is_forward_choice(node)
-    }
+def _retained_output_indices(node: torch.fx.Node) -> tuple[int, ...]:
+    indices = getattr(node.target, "retain_output_indices_for_backward", ())
+    if type(indices) is tuple and not indices:
+        return ()
+    schema = getattr(node.target, "_schema", None)
+    if (
+        type(indices) is not tuple
+        or schema is None
+        or len(schema.returns) < 2
+        or any(type(i) is not int or not 0 <= i < len(schema.returns) for i in indices)
+        or len(set(indices)) != len(indices)
+        or any(schema.returns[i].type.kind() != "TensorType" for i in indices)
+    ):
+        raise CaptureError(
+            f"{node.target}.retain_output_indices_for_backward must be a tuple "
+            "of distinct indices into the operator's returns"
+        )
+    return tuple(sorted(indices))
+
+
+def _retained_items(node: torch.fx.Node) -> Iterable[torch.fx.Node]:
+    indices = _retained_output_indices(node)
+    if indices:
+        for user in node.users:
+            if user.target is operator.getitem and user.args[1] in indices:
+                yield user
+
+
+def _provider_actions(module: torch.fx.GraphModule) -> dict[str, str]:
+    actions: dict[str, str] = {}
+    for node in module.graph.nodes:
+        if (
+            node.op != "call_function"
+            or node.meta.get("partitioner_tag") == "is_backward"
+        ):
+            continue
+        if _is_forward_choice(node):
+            _record_action(actions, node, "retain")
+        for item in _retained_items(node):
+            _record_action(actions, item, "retain")
+    return actions
 
 
 #: The partitioner bans that encode "recompute is free only when the compiler
@@ -370,6 +406,14 @@ class RetentionPolicy:
                 if _is_forward_choice(node)
             }
         )
+        output_indices = {
+            str(node.target): list(indices)
+            for node in graph_module.graph.nodes
+            if node.op == "call_function"
+            and (indices := _retained_output_indices(node))
+        }
+        if output_indices:
+            result["retained_output_indices"] = output_indices
         if choices:
             # ATen's built-in choice is listed too, since operator_classes
             # omits builtins: the forward choices enter the capture identity.
@@ -492,7 +536,7 @@ def partition_function(
             policy.default != "recompute"
             or policy.rules
             or annotated_save
-            or any(_is_forward_choice(node) for node in joint_module.graph.nodes)
+            or _provider_actions(joint_module)
         ):
             budget = 1.0
         # The inputs-only fast path reads no save marks. Replay annotations
@@ -502,8 +546,8 @@ def partition_function(
             _mark_retained(joint_module, policy, scopes=scopes) if budget else ((), ())
         )
         with functorch_config.patch(activation_memory_budget=budget, **_LIFTED_BANS):
-            forward, backward = min_cut_rematerialization_partition(
-                joint_module, joint_inputs, **kwargs
+            forward, backward = _partition_with_retained_outputs(
+                joint_module, joint_inputs, kwargs
             )
         join_recomputed_effects(
             forward, backward, num_fwd_outputs=kwargs["num_fwd_outputs"]
@@ -523,6 +567,60 @@ def partition_function(
     return partition
 
 
+def _retained_tuple_item(outputs: tuple[torch.Tensor, ...], index: int) -> torch.Tensor:
+    return outputs[index]
+
+
+def _partition_with_retained_outputs(
+    joint: torch.fx.GraphModule, inputs: object, options: dict[str, Any]
+) -> tuple[torch.fx.GraphModule, torch.fx.GraphModule]:
+    # PyTorch treats tuple extraction as free even under MUST_SAVE. Expose
+    # the selected results as forward roots and ordinary tensor operations
+    # only while AOT chooses its cut. Its saved-tensor/symbol ABI stays intact.
+    items = [
+        item
+        for node in joint.graph.nodes
+        if node.op == "call_function"
+        for item in _retained_items(node)
+        if item.meta.get("recompute") == CheckpointPolicy.MUST_SAVE
+        and item.meta.get("partitioner_tag") != "is_backward"
+    ]
+    if not items:
+        return min_cut_rematerialization_partition(joint, inputs, **options)
+    output = next(iter(joint.graph.find_nodes(op="output")))
+    count = options["num_fwd_outputs"]
+    original, descriptors = output.args, output.meta["desc"]
+    flat, _ = tree_flatten(original[0])
+    flat_desc, _ = tree_flatten(descriptors)
+    extra = slice(count, count + len(items))
+    flat[count:count] = items
+    flat_desc[count:count] = [PlainAOTOutput(i) for i in range(extra.start, extra.stop)]
+    output.args, output.meta["desc"] = (flat,), flat_desc
+    for item in items:
+        item.target = _retained_tuple_item
+    try:
+        forward, backward = min_cut_rematerialization_partition(
+            joint, inputs, **{**options, "num_fwd_outputs": extra.stop}
+        )
+    finally:
+        output.args, output.meta["desc"] = original, descriptors
+        for item in items:
+            item.target = operator.getitem
+    result = next(iter(forward.graph.find_nodes(op="output")))
+    values = list(result.args[0])
+    del values[extra]
+    result.args = (tuple(values),)
+    del result.meta["desc"][extra]
+    if backward.graph.find_nodes(op="call_function", target=_retained_tuple_item):
+        raise CaptureError("the captured backward replays a retained tuple output")
+    for node in forward.graph.find_nodes(
+        op="call_function", target=_retained_tuple_item
+    ):
+        node.target = operator.getitem
+    forward.recompile()
+    return forward, backward
+
+
 def _mark_retained(
     joint_module: torch.fx.GraphModule,
     policy: RetentionPolicy,
@@ -534,7 +632,7 @@ def _mark_retained(
     marked: list[str] = []
     unknown: set[str] = set()
     actions = _rule_actions(joint_module, policy, scopes)
-    choices = _operator_actions(joint_module, _forward_choices(joint_module))
+    choices = _provider_actions(joint_module)
     required = _operator_actions(
         joint_module,
         {
@@ -747,7 +845,7 @@ def _validate_rules(
     scopes: tuple[_RetentionScope, ...],
 ) -> None:
     actions = _rule_actions(joint, policy, scopes)
-    choices = _operator_actions(joint, _forward_choices(joint))
+    choices = _provider_actions(joint)
     for node in joint.graph.nodes:
         if node.name in choices and node.meta.get("recompute") not in (
             CheckpointPolicy.MUST_RECOMPUTE,

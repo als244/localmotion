@@ -3,7 +3,6 @@
 import mlops
 import torch
 from torch import nn
-from torch.nn import functional as F
 
 from ..moe.attention import Attention, rms_norm
 from ..moe.initialization import Linear
@@ -23,7 +22,6 @@ class Indexer(nn.Module):
 
     def project(self, hidden, positions, rotary):
         c = self.config
-        batch, sequence, _ = hidden.shape
         r = c.indexer_compress_ratio
         projected = self.index_qk_proj(hidden).unflatten(-1, (-1, c.indexer_head_dim))
         q, k = projected[:, :, :-1], projected[:, :, -1]
@@ -35,19 +33,10 @@ class Indexer(nn.Module):
             rotary.cosine,
             rotary.sine,
         )
-        token = torch.arange(sequence, device=k.device)
-        # Two successive complete block ends are at least r tokens apart,
-        # even when a packed sequence starts in the middle of a physical tile.
-        ends = torch.where((positions + 1) % r == 0, token, -1)
-        ends = F.pad(ends, (0, -sequence % r), value=-1).unflatten(-1, (-1, r)).amax(-1)
-        starts = (ends - r + 1).clamp_min(0)
-        offsets = torch.arange(r, device=k.device)
-        batch_index = torch.arange(batch, device=k.device)
-        rows = (starts.unsqueeze(-1) + offsets).clamp_max(sequence - 1)
-        pooled = k[batch_index[:, None, None], rows].float().mean(2).to(k.dtype)
+        pooled, ends, start_positions = mlops.qwen4.compress_keys(k, positions, r)
         pooled = mlops.partial_rope(
             self.k_layernorm(pooled).unsqueeze(2),
-            positions.gather(1, starts).flatten(),
+            start_positions.flatten(),
             c.rope_base,
             c.rotary_width,
             rotary.cosine,

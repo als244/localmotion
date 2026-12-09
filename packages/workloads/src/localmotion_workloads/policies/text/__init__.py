@@ -13,6 +13,7 @@ def retention(name, *, chunked):
         name,
         retained_targets=(
             "mlops.flash_attention_builtin_aten_fwd.default",
+            "mlops.selected_block_gqa_fwd.default",
             "mlops.relative_gqa_fused.default",
             "mlops.relative_gqa_query_blocks.default",
             "mlops.projected_relative_gqa.default",

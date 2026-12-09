@@ -1,5 +1,6 @@
 """Per-stream, zero-centered RMS normalization and Qwen4 gated residuals."""
 
+import mlops
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -15,11 +16,11 @@ class GroupNorm(nn.Module):
         self.weight = nn.Parameter(torch.zeros(config.hc_count * self.width))
 
     def forward(self, value):
-        streams = value.float().unflatten(-1, (-1, self.width))
-        normed = streams * torch.rsqrt(
-            streams.square().mean(-1, keepdim=True) + self.epsilon
-        )
-        return (normed.flatten(-2) * (1 + self.weight.float())).to(value.dtype)
+        streams = value.unflatten(-1, (-1, self.width))
+        gain = self.weight.view(-1, self.width)
+        return mlops.grouped_rms_norm(
+            streams, gain, self.epsilon, zero_centered=True
+        ).flatten(-2)
 
 
 class HyperConnection(nn.Module):
@@ -43,10 +44,9 @@ class HyperConnection(nn.Module):
     def forward(self, residual):
         normed = self.hc_norm(residual)
         factors = F.silu(self.input_mix_weight_down(normed) / self.streams)
-        mixed = (
-            (self.input_mix_weight_up(factors).sigmoid() * normed)
-            .unflatten(-1, (self.streams, -1))
-            .mean(-2)
+        mixed = mlops.qwen4.stream_mix(
+            normed.unflatten(-1, (self.streams, -1)),
+            self.input_mix_weight_up(factors).unflatten(-1, (self.streams, -1)),
         )
         if self.block_inject_weight is None:
             return mixed
@@ -54,4 +54,5 @@ class HyperConnection(nn.Module):
 
 
 def inject(residual, update, weights):
-    return residual + (update.unsqueeze(-2) * weights.unsqueeze(-1)).flatten(-2)
+    streams = residual.unflatten(-1, (weights.shape[-1], -1))
+    return mlops.qwen4.stream_inject(streams, update, weights).flatten(-2)

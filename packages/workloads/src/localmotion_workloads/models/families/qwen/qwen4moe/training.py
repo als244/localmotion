@@ -39,12 +39,29 @@ def build(settings, context):
     # Query tiles, candidate blocks and grouped KV gradients use shape-bounded
     # scratch. Packed positions only select which rows enter each tile.
     attention = "mlops/selected-block-gqa@1"
-    ranking = "mlops/compressed-block-topk@1"
+    ranking = "mlops/compressed-block-topk@2"
     return replace(
         result,
         allocation_invariants={
             **result.allocation_invariants,
+            **{
+                f"torch.ops.mlops.{operator}.default": "mlops/qwen4-packed-text@1"
+                for operator in (
+                    "qwen4_normalized_dot",
+                    "qwen4_normalized_dot_bwd",
+                    "qwen4_stream_mix",
+                    "qwen4_stream_mix_bwd",
+                    "qwen4_stream_inject",
+                    "qwen4_stream_inject_bwd",
+                    "qwen4_compress_keys",
+                    "qwen4_ngram_indices",
+                    "qwen4_ple_conv_fwd",
+                    "qwen4_ple_conv_bwd",
+                )
+            },
             "torch.ops.mlops.select_compressed_blocks.default": ranking,
+            "torch.ops.mlops.grouped_rms_norm_fwd.default": "mlops/grouped-rmsnorm@1",
+            "torch.ops.mlops.grouped_rms_norm_bwd.default": "mlops/grouped-rmsnorm@1",
             "torch.ops.mlops.selected_block_gqa_fwd.default": attention,
             "torch.ops.mlops.selected_block_gqa_bwd.default": attention,
             (

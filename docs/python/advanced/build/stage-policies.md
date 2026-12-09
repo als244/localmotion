@@ -92,8 +92,11 @@ or `build_step`. To apply the rule to a subset of layers, supply a
 `module_pattern` on the rule. For example, `"*blocks.47.mixer"` selects
 the last Qwen attention module.
 
-The installed preset also recognizes relative-attention operators used by
-other models. When projection or expert chunking is enabled, it keeps
+The installed preset also recognizes relative attention and selected-block
+grouped-query attention. On Qwen4, both graph variants retain the selected
+block starts and FP32 log-sum-exp. `cost-attention` also keeps the BF16
+attention output in recomputed stages, so backward runs the sparse VJP
+directly. When projection or expert chunking is enabled, it keeps
 selected provider scratch values local to a chunk.
 [Packed-text policy implementation](../../../../packages/workloads/src/localmotion_workloads/policies/text/__init__.py)
 

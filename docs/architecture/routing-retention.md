@@ -5,7 +5,7 @@ and operators whose providers declare the saved-state default described below.
 A decomposed router can use this to preserve its selected expert IDs and
 routing weights. The default applies even when a
 variant uses `RetentionPolicy(default="recompute")`, and when its explicit
-rules select only dense-attention retention.
+rules select attention outputs.
 
 Top-k is a discrete choice. Small numerical differences in regenerated logits
 can choose different experts near a tie. Backward must use the branch taken by
@@ -52,6 +52,16 @@ rule that contradicts it is refused), then an explicit rule, then this default,
 then the variant's `default`, then cost classification. Both variants retain
 random values needed by backward. Selective cuts also preserve ordered-effect
 results. A rule requesting replay of a random or ordered operation fails capture.
+
+An operator with multiple tensor returns can declare individual outputs with
+`retain_output_indices_for_backward`, a tuple of distinct zero-based return
+indices. For example, `mlops.selected_block_gqa_fwd.default` declares
+`(1,)` to retain the per-query log-sum-exp values. The block selector
+declares `retain_for_backward = True` for the forward choices. The policy
+may still replay attention to regenerate the larger attended values. An
+explicit rule to retain the whole attention operator also saves its output.
+The default declarations enter the capture identity, and both forms of saved
+state follow the Plan's ordinary device and spill placement.
 
 ## Advanced overrides
 

@@ -10,6 +10,29 @@ Use `Model.from_pretrained(path, lora=LoRA(rank=16))` for the standard adapter t
 
 Short sequences use the existing causal attention kernel. Beyond the 2,048-token index budget and its unfinished four-token block, the indexer selects complete blocks independently within each packed sequence. MLOps scores compressed keys in tiles and applies grouped-query sparse attention directly to their key/value rows. The fused CUDA forward and backward support FP16 and BF16. The text decoder also has an eager FP32 reference path.
 
+On CUDA, per-stream RMSNorm reuses the tiled MLOps reduction with one learned gain vector per stream. The Qwen4 stream mixer applies a sigmoid to each feature and averages the gated features across streams. Residual injection broadcasts one learned scalar gate per stream. Both operations have fused forward and backward kernels. The Engram gate combines its key and query normalizations with their dot product. Packed n-gram hashing and the dilated lexical convolution also run as fused operations.
+
+Both graph-pair variants retain the indexer's discrete block starts and the attention log-sum-exp values. At 32,768 tokens these tensors occupy 64.125 MiB and 2 MiB per sparse layer and microbatch. The default `cost-input` policy replays the attention forward when recomputing a block. The `cost-attention` policy also retains the 256 MiB BF16 attention result, so that block needs only the backward kernel. The planner can spill retained activations between uses.
+
+A 32K sequence fits in one physical microbatch. To accumulate four such sequences per optimizer update, pass the following geometry to Build and Plan. The chunk sizes determine how many tokens run together inside token-local projections and expert operations. The attention window and packed boundaries still cover the complete sequence.
+
+```python
+from localmotion_client import BatchConfig
+from localmotion_client.text import text_build_candidates
+
+build_candidates = text_build_candidates(
+    microbatch_tokens=[32768],
+    max_sequences_per_microbatch=1,
+    max_sequence_length=32768,
+    projection_chunks=[0],
+    moe_chunks=[0],
+    retention=["cost-attention"],
+)
+global_batch = BatchConfig(
+    limits={"token_capacity": 131072, "max_sequences": 4, "max_sequence_length": 32768}
+)
+```
+
 ## Engram placement and training
 
 The published Engram table occupies 40,960,917,504 bytes in BF16. It defaults to frozen in the pinned host spill pool. Build accepts ordinary PyTorch parameter names or glob patterns for placement. The same options work with other compatible embeddings. Kernels read pinned spill pages using their CUDA device pointers. Include the full table in the host spill budget.

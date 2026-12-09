@@ -78,6 +78,10 @@ def linear_attention_head_chunks(stage, chunk_size, variants):
 
 
 def is_barrier(target):
+    from mlops.operator_metadata import COMPLETE_SEQUENCE_TARGETS
+
+    if target in COMPLETE_SEQUENCE_TARGETS:
+        return True
     # Stacking per-stage statistics combines complete row reductions with
     # earlier stages' summaries. Keep that aggregation outside a row region.
     return target in {

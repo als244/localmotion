@@ -157,20 +157,14 @@ class GraphPairPolicy:
                 name: identity["operators"] for name, identity in variants.items()
             },
         }
-        scoped = {
-            name: identity["scoped"]
-            for name, identity in variants.items()
-            if "scoped" in identity
-        }
-        if scoped:
-            result["scoped"] = scoped
-        choices = {
-            name: identity["forward_choices"]
-            for name, identity in variants.items()
-            if "forward_choices" in identity
-        }
-        if choices:
-            result["forward_choices"] = choices
+        for key in ("scoped", "forward_choices", "retained_output_indices"):
+            variant_values = {
+                name: identity[key]
+                for name, identity in variants.items()
+                if key in identity
+            }
+            if variant_values:
+                result[key] = variant_values
         return result
 
 
