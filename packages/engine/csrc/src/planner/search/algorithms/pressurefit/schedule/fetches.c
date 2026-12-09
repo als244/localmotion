@@ -13,6 +13,9 @@ static int action_compare(const void *left_value, const void *right_value) {
     if (left->next_consumer != right->next_consumer) {
         return left->next_consumer < right->next_consumer ? -1 : 1;
     }
+    if (left->fetch_bytes != right->fetch_bytes) {
+        return left->fetch_bytes > right->fetch_bytes ? -1 : 1;
+    }
     if (left->alias != right->alias) {
         return left->alias < right->alias ? -1 : 1;
     }
@@ -25,14 +28,17 @@ void localmotion_schedule_sort_actions(
     uint32_t count
 ) {
     /* Trigger quantization and repair can put different deadlines on one
-     * boundary. Preserve consumer urgency in that boundary's FIFO queue;
-     * alias order is only a deterministic final tie break. No-consumer
-     * fetches (for final residency) follow fetches needed by compute. */
+     * boundary. Serve earlier consumers first. For the same consumer, start
+     * the largest assembled input first so its collective can overlap the
+     * remaining copies. Fetches for final residency retain alias order. */
     for (uint32_t index = 0U; index < count; ++index) {
         Action *action = &actions[index];
         action->next_consumer = action->kind == LOCALMOTION_MEMORY_FETCH
             ? localmotion_schedule_next_input_consumer(facts, action->alias, action->trigger)
             : UINT32_MAX;
+        action->fetch_bytes = action->next_consumer != UINT32_MAX
+            ? facts->problem->context.simulation->alias_size_bytes[action->alias]
+            : 0U;
     }
     qsort(actions, count, sizeof(*actions), action_compare);
 }

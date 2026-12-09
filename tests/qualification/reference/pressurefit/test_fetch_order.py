@@ -1,4 +1,4 @@
-"""Quantized fetch triggers retain the next consumer's priority."""
+"""Fetch queues honor consumer deadlines and assembled input sizes."""
 
 from __future__ import annotations
 
@@ -89,3 +89,41 @@ def test_same_trigger_fetches_follow_consumer_order_and_avoid_exposed_stall(rule
         program, replace(result.schedule, actions=tuple(old)), config=config()
     )
     assert delayed.makespan_ns == 4_000
+
+
+@pytest.mark.parametrize("rule", ["latest-safe", "packed-fifo", "packed-fit"])
+def test_equal_deadline_fetches_start_largest_input_first(rule):
+    sizes = {"later": 160, "small": 4, "tie_z": 80, "tie_a": 80, "middle": 32}
+    program = LocalMotionProgram(
+        devices=(DEVICE,),
+        alias_groups=tuple(AliasGroupSpec(k, "cuda_0", n) for k, n in sizes.items()),
+        objects=tuple(ObjectSpec(k, k, 0, n) for k, n in sizes.items()),
+        measurements=(TaskCost("cost", 0, 0, "task_abi"),),
+        tasks=(
+            TaskSpec("setup", COMPUTE, "cost"),
+            TaskSpec(
+                "consume", COMPUTE, "cost", inputs=("small", "tie_z", "middle", "tie_a")
+            ),
+            TaskSpec("last", COMPUTE, "cost", inputs=("later",)),
+        ),
+    )
+    arguments = dict(
+        initial_residency=tuple(ResidencySpec(k, MemoryLocation.SPILL) for k in sizes),
+        config=config(capacity=sum(sizes.values())),
+        generic=GenericPlanningOptions(minimum_object_bytes_evict_eligible=0),
+        workers=1,
+    )
+    options = PressureFitOptions(
+        residency_strategies=("tight-stall",), fetch_rules=(rule,)
+    )
+    result = PressureFit(options)(program, **arguments)
+    reference = reference_pressurefit(program, algorithm_options=options, **arguments)
+    assert result.schedule == reference.schedule
+    fetches = [a for a in result.schedule.actions if a.kind is MemoryActionKind.FETCH]
+    assert [(a.trigger_task_id, a.alias_group_id) for a in fetches] == [
+        ("setup", "tie_z"),
+        ("setup", "tie_a"),
+        ("setup", "middle"),
+        ("setup", "small"),
+        ("consume", "later"),
+    ]
