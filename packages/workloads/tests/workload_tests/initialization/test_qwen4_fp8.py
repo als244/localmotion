@@ -1,17 +1,68 @@
 """Quantized Qwen4 storage, bounded checkpoint conversion and precision selection."""
 
+import json
 import os
 from math import prod
 from pathlib import Path
 
 import pytest
 import torch
+from safetensors.torch import save_file
 
 from localmotion import parameter_summary
 from localmotion.execution.tensors import TensorChunk
 from localmotion_client import LoRA, Model, Objective, TrainingSetup
 from localmotion_workloads.initialization.decoder import FromCheckpoint
-from localmotion_workloads.models.catalog import reader
+from localmotion_workloads.models.catalog import entry, reader
+from localmotion_workloads.models.families.qwen.qwen4moe.config import to_huggingface
+
+
+def test_packed_master_and_encoded_components_read_the_same_checkpoint(tmp_path):
+    config = entry("qwen4moe-tiny").config()
+    metadata = to_huggingface(config)
+    metadata["quantization_config"] = {
+        "quant_method": "fp8",
+        "weight_block_size": [128, 128],
+        "activation_scheme": "dynamic",
+    }
+    (tmp_path / "config.json").write_text(json.dumps(metadata))
+    weights = {}
+    for expert in range(config.n_experts):
+        for index, field in enumerate(("gate_proj", "up_proj")):
+            key = f"model.language_model.layers.1.mlp.experts.{expert}.{field}."
+            value = 2 * expert + index + 1
+            weights[key + "weight"] = torch.full((128, 128), float(value)).to(
+                torch.float8_e4m3fn
+            )
+            weights[key + "weight_scale_inv"] = torch.tensor([[value * 0.25]])
+    save_file(weights, tmp_path / "model.safetensors")
+    bank = "blocks.1.moe.experts.gate_up_weight"
+    shape = (config.n_experts, 256, 128)
+    # The last row of expert 0's up projection precedes expert 1's gate.
+    offset = 256 * 128 - 1
+    with FromCheckpoint("qwen4moe", tmp_path) as loader:
+        for suffix, prefix, dtype, expected in (
+            ("._data", "", torch.float8_e4m3fn, [2, 3]),
+            ("", "master.", torch.float32, [1, 2.25]),
+        ):
+            out = torch.empty(2, dtype=dtype)
+            loader(
+                TensorChunk(prefix + bank + suffix, shape, dtype, offset, prod(shape)),
+                out,
+            )
+            torch.testing.assert_close(out.float(), torch.tensor(expected).float())
+        out = torch.empty(2)
+        loader(
+            TensorChunk(
+                bank + "._scale",
+                (config.n_experts, 2, 1),
+                out.dtype,
+                1,
+                2 * config.n_experts,
+            ),
+            out,
+        )
+        torch.testing.assert_close(out, torch.tensor([0.5, 0.75]))
 
 
 @pytest.fixture(scope="module")
