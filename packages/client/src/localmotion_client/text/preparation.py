@@ -16,6 +16,7 @@ def text_build_candidates(
     projection_chunks: Sequence[int] = (0,),
     moe_chunks: Sequence[int] = (0,),
     retention: Sequence[str] = ("cost-input",),
+    partition: Policy | None = None,
     parallelism: Sequence[Parallelism] | None = None,
 ) -> BuildCandidates:
     """Make the build candidates for packed text from sizes and chunk choices.
@@ -51,6 +52,9 @@ def text_build_candidates(
         chosen by cost; inputs only), ``"cost-attention"`` (values chosen by
         cost; attention outputs) or ``"attention-input"`` (attention outputs;
         inputs only).
+    partition : Policy, optional
+        Checkpoint-stage boundaries shared by the candidates. Omit to inherit
+        the workload's existing partition. Chunk sizes remain independent.
     parallelism : sequence of Parallelism, optional
         Rank layouts to compile for each token capacity and policy combination.
 
@@ -107,6 +111,7 @@ def text_build_candidates(
             BuildCase(
                 tokens,
                 BuildOptions(
+                    **({"partition": partition} if partition is not None else {}),
                     chunking=(
                         None
                         if projection == expert == 0

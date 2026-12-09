@@ -39,7 +39,7 @@ def build(settings, context):
     # Query tiles, candidate blocks and grouped KV gradients use shape-bounded
     # scratch. Packed positions only select which rows enter each tile.
     attention = "mlops/selected-block-gqa@1"
-    ranking = "mlops/compressed-block-topk@2"
+    ranking = "mlops/compressed-block-topk@3"
     return replace(
         result,
         allocation_invariants={

@@ -11,6 +11,7 @@ def register(registry):
     from localmotion_workloads.models.families import families
 
     from .adamw import register as register_adamw
+    from .module_boundaries import register as register_module_boundaries
     from .moe_objective import register as register_moe_objective
     from .pretrained import register as register_pretrained
     from .text_policies import register as register_text_policies
@@ -25,3 +26,4 @@ def register(registry):
             getattr(import_module(module), name)(registry)
     register_pretrained(registry)
     register_text_policies(registry)
+    register_module_boundaries(registry)

@@ -54,6 +54,22 @@ def test_invalid_build_candidates_fail_on_the_client(field, values):
         text_build_candidates(**options)
 
 
+def test_text_candidates_share_requested_checkpoint_boundaries():
+    from localmotion_client.preparation import Policy
+    from localmotion_client.text import text_build_candidates
+
+    boundary = Policy("localmotion/before_modules@1", {"patterns": ["*blocks.1.moe"]})
+    candidates = text_build_candidates(
+        microbatch_tokens=[128], projection_chunks=[0, 32], partition=boundary
+    )
+    assert all(
+        case.build.to_dict()["partition"] == boundary.to_dict()
+        for case in candidates.cases
+    )
+    default = text_build_candidates(microbatch_tokens=[128])
+    assert "partition" not in default.cases[0].build.to_dict()
+
+
 def test_per_microbatch_sequence_capacity_survives_portable_roundtrip():
     from localmotion_client.preparation import BuildCandidates
     from localmotion_client.text import text_build_candidates

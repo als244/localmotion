@@ -32,6 +32,24 @@ against the cost of the additional calls. Run
 `python examples/advanced/qwen_build_policies.py chunking` to write `chunking/builds.lm`.
 [Runnable Qwen example](../../../../examples/advanced/qwen_build_policies.py)
 
+For a model with a large intermediate inside a decoder block, `partition` can add a checkpoint boundary at entry to a PyTorch module. Patterns match full module paths in the captured objective. Each matching call starts a new stage. With `base="auto"` the ordinary block boundaries are also kept. A new boundary can reduce one backward task's workspace and increase the activations that survive between tasks. Measure and Plan account for both effects.
+
+```python
+from localmotion_client.preparation import Policy
+
+candidates = text_build_candidates(
+    microbatch_tokens=[65536],
+    max_sequence_length=65536,
+    max_sequences_per_microbatch=1,
+    projection_chunks=[8192],
+    moe_chunks=[8192],
+    partition=Policy(
+        "localmotion/before_modules@1",
+        {"patterns": ["*blocks.1.attn_hyper_connection"], "base": "auto"},
+    ),
+)
+```
+
 (how-chunk-regions-work)=
 ## Execution regions and chunks
 
