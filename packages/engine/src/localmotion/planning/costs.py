@@ -56,7 +56,8 @@ def simulation_inputs(
             "distributed training transfer lowering is not implemented"
         )
     if any(
-        alias.shared_residency is not None or alias.transfer is not None
+        (alias.shared_residency is not None and alias.mapped_backing is None)
+        or alias.transfer is not None
         for alias in program.alias_groups
     ):
         raise NotImplementedError(

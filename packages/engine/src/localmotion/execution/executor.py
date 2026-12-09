@@ -608,6 +608,16 @@ class Executor:
             path.bridge.require_initial_residency(path.plan.schedule.initial_residency)
             path.controls.apply(hyperparams or {})
             stage_inputs(path.storage, args, kwargs, input_loader)
+            if kind in {"forward_backward", "step"} and not accumulate_gradients:
+                for alias in path.plan.program.bindings.get("mapped_gradients", ()):
+                    with path.storage.spill.buffer(
+                        alias,
+                        0,
+                        path.storage.spill_sizes[alias],
+                        read=False,
+                        write=True,
+                    ) as gradient:
+                        gradient.zero_()
             return path
 
         path = coordinated(distributed, prepare)

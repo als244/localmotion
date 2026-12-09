@@ -36,6 +36,8 @@ def build_step(
     master_dtype: torch.dtype | None = None,
     runtime_gradient_scale: bool = False,
     parallelism: Parallelism | None = None,
+    mapped_parameters: Mapping[str, str] | None = None,
+    sparse_gradient_rows: Mapping[str, int] | None = None,
     resources: Mapping[str, Resource] | None = None,
     operator_preparation: Sequence[OperatorPreparation] = (),
     rank_map: Mapping[int, int] | None = None,
@@ -106,6 +108,12 @@ def build_step(
         gradients unchanged.
     parallelism : Parallelism, optional
         Ownership across ranks. By default one rank.
+    mapped_parameters : mapping of str to str, optional
+        Parameter names or globs selecting pinned host spill (``"host"``) for
+        direct CUDA kernel access. Overrides the model's declarations.
+    sparse_gradient_rows : mapping of str to int, optional
+        Per-update row capacity for mapped parameters with compact gradient
+        producer and optimizer contracts. Accumulation uses FP32.
     resources : mapping of str to Resource, optional
         Shared resources the model's operators use, by name.
     operator_preparation : sequence of OperatorPreparation, default ()
@@ -156,6 +164,8 @@ def build_step(
         master_dtype=master_dtype,
         runtime_gradient_scale=runtime_gradient_scale,
         parallelism=parallelism,
+        mapped_parameters=mapped_parameters,
+        sparse_gradient_rows=sparse_gradient_rows,
         resources=resources,
         operator_preparation=operator_preparation,
         rank_map=rank_map,

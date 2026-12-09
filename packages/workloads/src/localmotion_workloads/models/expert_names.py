@@ -51,7 +51,8 @@ def seed_name(family, name):
 
 def accept_legacy_state(module, family):
     """Accept older PyTorch state dicts without publishing duplicate parameters."""
-    module.register_load_state_dict_pre_hook(partial(_load_legacy_fields, family))
+    if family in _LOCAL_BANKS:
+        module.register_load_state_dict_pre_hook(partial(_load_legacy_fields, family))
 
 
 def _load_legacy_fields(family, module, state, prefix, *args):

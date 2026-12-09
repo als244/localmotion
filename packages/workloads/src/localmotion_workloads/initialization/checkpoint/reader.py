@@ -24,6 +24,7 @@ class Checkpoint:
     config_from_metadata: Callable[..., Any]
     #: Key prefixes the family's text decoder does not use.
     ignored_prefixes: tuple[str, ...] = ()
+    checkpoint_buffers: frozenset[str] = frozenset()
 
     def __init__(self, directory: str | Path, **overrides: Any) -> None:
         self.directory = Path(directory)
@@ -113,6 +114,11 @@ class Checkpoint:
         written: list[str] = []
         seen: dict[int, str] = {}
         parameters = list(model.named_parameters())
+        parameters.extend(
+            (name, buf)
+            for name, buf in model.named_buffers()
+            if name.rsplit(".", 1)[-1] in self.checkpoint_buffers
+        )
         for index, (name, parameter) in enumerate(parameters, start=1):
             parent, _, leaf = name.rpartition(".")
             if leaf in {*FACTORS, "lora_a", "lora_b"} and hasattr(
@@ -125,12 +131,30 @@ class Checkpoint:
             if rename is not None:
                 name = rename(name)
             source = self._source_for_destination(name, parameter.dtype)
-            value = source.read(reader)
-            copy(parameter, value)
+            if (
+                source.flat_keys
+                and len(source.flat_keys) > 1
+                and parameter.is_contiguous()
+            ):
+                if source.read(reader, meta=True).shape != parameter.shape:
+                    raise ValueError(f"checkpoint shape differs for {name}")
+                offset = 0
+                for key in source.flat_keys:
+                    value = reader.tensor(key)
+                    copy(
+                        parameter.view(-1).narrow(0, offset, value.numel()),
+                        value.reshape(-1),
+                    )
+                    offset += value.numel()
+                    del value
+                    reader.release_pages(key)
+            else:
+                value = source.read(reader)
+                copy(parameter, value)
+                del value
+                for key in source.keys:
+                    reader.release_pages(key)
             used.update(source.keys)
-            for key in source.keys:
-                reader.release_pages(key)
-            del value
             written.append(name)
             if progress is not None:
                 progress(index, len(parameters), name)

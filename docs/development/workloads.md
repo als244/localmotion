@@ -30,7 +30,7 @@ localmotion_workloads/
 ```
 
 Each concrete family owns its configuration, checkpoint key mappings and registration.
-Qwen3 and Qwen3.5 mixtures use the same [MoE backbone](../../packages/workloads/src/localmotion_workloads/models/families/qwen/moe/model.py).
+Qwen3 and Qwen3.5 mixtures use the same [MoE backbone](../../packages/workloads/src/localmotion_workloads/models/families/qwen/moe/model.py). Qwen4 shares the routed experts and DeltaNet path. Its family owns the indexer, residual mixing, n-gram hashes and checkpoint layout. The model declares its default off-device weights in `mapped_parameters` using ordinary PyTorch parameter names.
 The two GLM models share checkpoint and training code. Flash owns its hyper-connections,
 forget gate and vision encoder. Cross-family decoder primitives and independent PyTorch
 reference operations live in [models/decoder](../../packages/workloads/src/localmotion_workloads/models/decoder).

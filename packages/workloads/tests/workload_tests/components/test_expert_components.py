@@ -31,7 +31,7 @@ from localmotion_client.parallelism import expert_parallel
 from localmotion_client.preparation import BuildCandidates, PlanningOptions
 from localmotion_workloads.components.expert_parallel import ownership
 
-FAMILIES = ("qwen3moe", "qwen35moe", "olmoe")
+FAMILIES = ("qwen3moe", "qwen35moe", "qwen4moe", "olmoe")
 
 
 def settings(family, *, grad_dtype="float32"):

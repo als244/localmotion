@@ -25,6 +25,9 @@ def resolve_build_policies(
     for case in preparation.cases:
         values: dict[str, Any] = {}
         for name, value in case.build.to_dict().items():
+            if name in {"mapped_parameters", "sparse_gradient_rows"}:
+                values[name] = value
+                continue
             if value is None:
                 values[name] = None
                 continue
@@ -57,10 +60,17 @@ def materialize_build_options(
     sources: Mapping[str, ComponentSource],
 ) -> dict[str, Any]:
     """Use ordinary engine policy objects; no Python is decoded from requests."""
-    if set(options.values) != {"partition", "chunking", "graph_pair_policy"}:
+    if set(options.values) - {"mapped_parameters", "sparse_gradient_rows"} != {
+        "partition",
+        "chunking",
+        "graph_pair_policy",
+    }:
         raise ValueError("materialize only completely resolved build options")
     result: dict[str, Any] = {}
     for name, value in options.to_dict().items():
+        if name in {"mapped_parameters", "sparse_gradient_rows"}:
+            result[name] = value
+            continue
         if value is None:
             if name == "partition":
                 raise ValueError("partition requires an installed policy")

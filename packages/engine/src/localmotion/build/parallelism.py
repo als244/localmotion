@@ -1,5 +1,6 @@
 """Resolve the model inventory before capture or any live-resource setup."""
 
+from collections.abc import Collection
 from dataclasses import replace
 
 from torch import nn
@@ -12,7 +13,10 @@ from localmotion.pytorch.representations import tensor_components
 
 
 def model_parallelism(
-    model: nn.Module, parallelism: Parallelism | None
+    model: nn.Module,
+    parallelism: Parallelism | None,
+    *,
+    mapped_names: Collection[str] = (),
 ) -> tuple[Parallelism, tuple[ParameterOwnership, ...]]:
     spec = parallelism or Parallelism.dp()
     if not isinstance(spec, Parallelism):
@@ -44,7 +48,23 @@ def model_parallelism(
         )
         for key, value in values.items()
     )
-    return spec, resolve_parameters(spec, geometry)
+    resolved = resolve_parameters(spec, geometry)
+    if mapped_names and spec.world_size > 1:
+        # Each rank reads its local kernel-visible mapping. An all-gather
+        # would materialize a device copy of the selected parameter.
+        local = tuple((rank,) for rank in range(spec.world_size))
+        resolved = tuple(
+            replace(
+                item,
+                compute_weights=replace(item.compute_weights, groups=local),
+                optimizer=replace(item.optimizer, groups=local),
+                gradients=replace(item.gradients, groups=local),
+            )
+            if any(name in mapped_names for name in item.names)
+            else item
+            for item in resolved
+        )
+    return spec, resolved
 
 
 def attach_parallelism(

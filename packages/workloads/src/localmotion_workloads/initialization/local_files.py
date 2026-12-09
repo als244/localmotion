@@ -142,7 +142,7 @@ def disk_bytes(manifest):
 def snapshot(reference, manifest, runtime):
     if runtime.disk_bytes < disk_bytes(manifest):
         raise ValueError("local checkpoint links exceed admitted initialization disk")
-    source = Path(reference)
+    source = Path(reference).resolve(strict=True)
     before = {file.name: _identity(source / file.name) for file in manifest}
     header_digests = {}
     headers.read(source, manifest, header_digests=header_digests)

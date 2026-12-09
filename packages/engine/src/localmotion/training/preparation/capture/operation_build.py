@@ -79,6 +79,7 @@ def build_operation(
                 "graph_pair_policy",
                 "grad_dtype",
                 "master_dtype",
+                "sparse_gradient_rows",
                 "gradient_destination_rules",
                 "fuse_narrow_gradient_accumulation",
             ):

@@ -33,6 +33,9 @@ from .transfers import TransferSpec
 PROGRAM_SCHEMA = artifact_schema("program")
 
 
+MAPPED_ALIGNMENT = 64
+
+
 @dataclass(frozen=True, slots=True)
 class DeviceSpec:
     """One device the program's tasks run on.
@@ -203,6 +206,9 @@ class AliasGroupSpec:
     transfer : TransferSpec, optional
         How the group moves when a move is more than one copy of
         ``size_bytes``; None for one copy each way.
+    mapped_backing : str, optional
+        Set to ``"host"`` when task kernels access this group's pinned spill
+        pages directly. The planner reserves its stationary host storage.
 
     Raises
     ------
@@ -218,12 +224,21 @@ class AliasGroupSpec:
     retain_spill_copy: bool = False
     shared_residency: SharedResidencyPolicy | None = None
     transfer: TransferSpec | None = None
+    mapped_backing: str | None = None
 
     def __post_init__(self) -> None:
         require_identifier(self.alias_group_id, "alias_group.alias_group_id")
         require_identifier(self.device_id, "alias_group.device_id")
         require_non_negative(self.size_bytes, "alias_group.size_bytes")
         require_non_negative(self.initial_version, "alias_group.initial_version")
+        if self.mapped_backing is not None:
+            require(
+                self.mapped_backing == "host"
+                and self.shared_residency is not None
+                and self.transfer is None,
+                "alias_group.mapped_backing",
+                "mapped memory requires stationary pinned host backing",
+            )
         require(
             self.transfer is None or isinstance(self.transfer, TransferSpec),
             "alias_group.transfer",
@@ -247,6 +262,10 @@ class AliasGroupSpec:
 
         ``transfer.spill_size_bytes`` with a transfer recipe, ``size_bytes`` without.
         """
+        if self.mapped_backing == "host" and self.size_bytes:
+            # A spill backend may offer byte-aligned leases. Leave space for
+            # an aligned kernel address within this permanently held lease.
+            return self.size_bytes + MAPPED_ALIGNMENT - 1
         return (
             self.size_bytes if self.transfer is None else self.transfer.spill_size_bytes
         )
@@ -269,6 +288,7 @@ class AliasGroupSpec:
                 None if self.shared_residency is None else self.shared_residency.value
             ),
             "size_bytes": self.size_bytes,
+            **({"mapped_backing": self.mapped_backing} if self.mapped_backing else {}),
             **({} if self.transfer is None else {"transfer": self.transfer.to_dict()}),
         }
 
@@ -326,6 +346,11 @@ class AliasGroupSpec:
                 f"{path}.retain_spill_copy",
             ),
             shared_residency=shared_residency,
+            mapped_backing=(
+                None
+                if data.get("mapped_backing") is None
+                else expect_string(data["mapped_backing"], f"{path}.mapped_backing")
+            ),
             transfer=(
                 None
                 if data.get("transfer") is None

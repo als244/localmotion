@@ -28,6 +28,7 @@ from localmotion.resources.description import validate_resources
 from .common import build_setup, compile_artifacts
 from .finalize import finalize_tasks
 from .gradient_ops import capture_gradient_operations
+from .mapped import map_parameters, model_placements
 from .mutations import pad_mutations
 from .optimizer import capture_update
 from .optimizer_alignment import optimizer_input_offsets
@@ -55,6 +56,8 @@ def build_forward_backward(
     graph_pair_policy: GraphPairPolicy | None = None,
     grad_dtype: torch.dtype | None = None,
     parallelism: Parallelism | None = None,
+    mapped_parameters: Mapping[str, str] | None = None,
+    sparse_gradient_rows: Mapping[str, int] | None = None,
     resources: Mapping[str, Resource] | None = None,
     operator_preparation: Sequence[OperatorPreparation] = (),
     rank_map: Mapping[int, int] | None = None,
@@ -111,6 +114,12 @@ def build_forward_backward(
         Dtype of stored gradients. By default each parameter's dtype.
     parallelism : Parallelism, optional
         Ownership across ranks. By default one rank.
+    mapped_parameters : mapping of str to str, optional
+        Parameter names or globs selecting pinned host spill (``"host"``) for
+        direct CUDA kernel access. Overrides the model's declarations.
+    sparse_gradient_rows : mapping of str to int, optional
+        Per-update row capacity for mapped parameters with compact gradient
+        producer and optimizer contracts. Accumulation uses FP32.
     resources : mapping of str to Resource, optional
         Shared resources the model's operators use, by name.
     operator_preparation : sequence of OperatorPreparation, default ()
@@ -158,6 +167,8 @@ def build_forward_backward(
         graph_pair_policy=graph_pair_policy,
         grad_dtype=grad_dtype,
         parallelism=parallelism,
+        mapped_parameters=mapped_parameters,
+        sparse_gradient_rows=sparse_gradient_rows,
         resources=resources,
         operator_preparation=operator_preparation,
         rank_map=rank_map,
@@ -185,6 +196,8 @@ def _build_training(
     master_dtype: torch.dtype | None = None,
     runtime_gradient_scale: bool = False,
     chunking: ChunkPolicy | ChunkRegions | None = None,
+    mapped_parameters: Mapping[str, str] | None = None,
+    sparse_gradient_rows: Mapping[str, int] | None = None,
     resources: Mapping[str, Resource] | None = None,
     operator_preparation: Sequence[OperatorPreparation] = (),
     rank_map: Mapping[int, int] | None = None,
@@ -199,7 +212,21 @@ def _build_training(
         graph_pair_policy, GraphPairPolicy
     ):
         raise TypeError("graph_pair_policy must be a GraphPairPolicy or None")
-    spec, parameters = model_parallelism(model, parallelism)
+    placements = model_placements(model, mapped_parameters)
+    spec, parameters = model_parallelism(model, parallelism, mapped_names=placements)
+    for parameter in parameters:
+        if (
+            parameter.trainable
+            and any(name in placements for name in parameter.names)
+            and any(len(group) > 1 for group in parameter.copy_groups)
+        ):
+            # Replicated gradients normally reduce during device eviction or
+            # through a full device reduction buffer. A stationary host table
+            # needs a collective over its pinned gradient destination.
+            raise ValueError(
+                f"{parameter.name}: training a replicated mapped parameter "
+                "requires a host gradient collective"
+            )
     validate_resources(resources or {}, spec)
     if optimizer is not None:
         validate_step(spec, parameters)
@@ -207,6 +234,14 @@ def _build_training(
     assert device.index is not None
     if type(finalize) is not bool:
         raise TypeError("finalize must be a bool")
+    from .sparse_gradients import compact_optimizer, row_capacities
+
+    capacities = row_capacities(model, sparse_gradient_rows, placements)
+    if capacities and spec.world_size > 1:
+        raise ValueError(
+            "row-sparse gradient reduction across ranks requires a sparse collective"
+        )
+
     captured = capture_training_model(
         model,
         objective,
@@ -220,6 +255,8 @@ def _build_training(
         graph_pair_policy=graph_pair_policy,
         gradient_dtype=grad_dtype,
         device_index=device.index,
+        mapped_parameters=frozenset(f"model.{name}" for name in placements),
+        sparse_rows={f"model.{name}": n for name, n in capacities.items()},
         gradient_shards={
             name: len(parameter.gradients.groups[0])
             for parameter in parameters
@@ -270,6 +307,7 @@ def _build_training(
             runtime_gradient_scale=runtime_gradient_scale,
         )
     )
+    update = compact_optimizer(update, optimizer, capacities)
     if update is not None:
         from localmotion.pytorch.capture.artifacts import GraphArtifact
 
@@ -288,6 +326,7 @@ def _build_training(
         gradient_dtype=grad_dtype,
         update=update,
         gradient_operations=gradient_operations,
+        sparse_rows=capacities,
         parallelism=spec,
         parameter_ownership=parameters if spec.world_size > 1 else (),
     )
@@ -298,6 +337,7 @@ def _build_training(
     program = attach_resources(
         attach_parallelism(program, spec, parameters), resources or {}
     )
+    program = map_parameters(program, placements)
     if not finalize:
         return replace(
             program,

@@ -79,7 +79,9 @@ class Initialize:
     def constant(self, name):
         """Constant leaves need no RNG blocks or temporary full-precision copy."""
         leaf = name.rsplit(".", 1)[-1]
-        if leaf in self.distribution.zero_leaves:
+        if leaf in self.distribution.zero_leaves or name.endswith(
+            self.distribution.zero_suffixes
+        ):
             return 0
         if leaf in self.distribution.one_leaves:
             return 1
@@ -97,6 +99,10 @@ class Initialize:
         return None
 
     def values(self, name, shape, start, stop, generator):
+        if self.distribution.buffer_values is not None:
+            values = self.distribution.buffer_values(self.config, name)
+            if values is not None:
+                return torch.tensor(values[start:stop], dtype=torch.long)
         if name in {"rotary.cosine", "rotary.sine"}:
             return self.rotary(name, start, stop)
         values = torch.empty(stop - start, dtype=torch.float32)

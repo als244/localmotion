@@ -51,6 +51,7 @@ def lower_training(
     gradient_dtype: torch.dtype | None,
     update: BuiltOptimizer | None = None,
     gradient_operations: dict[str, GradientOperations] | None = None,
+    sparse_rows: dict[str, int] | None = None,
     parallelism: Parallelism | None = None,
     parameter_ownership: tuple[ParameterOwnership, ...] = (),
 ) -> Program:
@@ -67,6 +68,7 @@ def lower_training(
             captures,
             None if update is None or parameter_ownership else update.captured,
             device_id="cuda_0",
+            sparse_rows=sparse_rows,
             gradient_dtypes={
                 name: gradient_dtype or parameter.dtype
                 for name, parameter in captured.model.named_parameters()

@@ -1,0 +1,31 @@
+# Qwen4 MoE text decoder
+
+The `qwen4moe` family provides `tiny` and `35b-a3b`. The published text checkpoint has 40 decoder blocks, 256 routed experts with top-8 routing, a shared expert, four hyper-connection streams and a per-layer n-gram embedding (Engram). Thirty blocks use gated DeltaNet and ten use indexed attention. The published Qwen4 text configuration and 1,102 checkpoint tensors account for 55,518,065,792 parameters. This family accepts text inputs. The multimodal checkpoint also contains a vision encoder and multi-token prediction weights.
+
+The checkpoint reader accepts the conditional-generation and text-only prefixes. It reads the Engram shards in numeric order and loads the three integer hash buffers. Packed sequences restart their n-grams, dilated convolution and indexed attention independently. The upstream reference is the released Qwen4 MoE implementation in Transformers 5.26.0. [Transformers source](https://github.com/huggingface/transformers/blob/v5.26.0/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py)
+
+## Text fine-tuning
+
+Use `Model.from_pretrained(path, lora=LoRA(rank=16))` for the standard adapter targets. They include the routed experts' fused gate/up and down banks in every block, the full-attention projections, and the DeltaNet input and output projections. Use `Model.from_pretrained(path, trainable=("blocks.38.*", "blocks.39.*"))` to train the final two blocks of the published decoder. The data-parallel and expert-parallel models expose the same base parameter names. These fine-tuning examples use the data-parallel model.
+
+Short sequences use the existing causal attention kernel. Beyond the 2,048-token index budget and its unfinished four-token block, the indexer selects complete blocks independently within each packed sequence. MLOps scores compressed keys in tiles and applies grouped-query sparse attention directly to their key/value rows. The fused CUDA forward and backward support FP16 and BF16. The text decoder also has an eager FP32 reference path.
+
+## Engram placement and training
+
+The published Engram table occupies 40,960,917,504 bytes in BF16. It defaults to frozen in the pinned host spill pool. Build accepts ordinary PyTorch parameter names or glob patterns for placement. The same options work with other compatible embeddings. Kernels read pinned spill pages using their CUDA device pointers. Include the full table in the host spill budget.
+
+```python
+from localmotion_client import BuildCandidates, BuildCase, LoRA, Model
+from localmotion_client.preparation import BuildOptions
+
+table = "*.ple.ple_embedding.ngram_embedding.weight"
+model = Model.from_pretrained("/models/Qwen4-35B-A3B", lora=LoRA(rank=16))
+candidates = BuildCandidates(
+    cases=[BuildCase(2048, build=BuildOptions(mapped_parameters={table: "host"}))],
+    microbatch_limits={"max_sequence_length": 2048, "max_sequences": 8},
+)
+```
+
+The table's ordinary parameter name is `blocks.1.ple.ple_embedding.ngram_embedding.weight` for the published model. `trainable=("*",)` trains the whole text model including this table. `trainable=(table,)` trains only the selected table.
+
+A single-rank worker can train the mapped table. A replicated table can be frozen across ranks. Training uses a dense mapped gradient by default. For a single-rank step with FP32 gradient accumulation and MLOps AdamW, set `BuildOptions(mapped_parameters={table: "host"}, sparse_gradient_rows={table: 65536})`. Size the capacity for distinct rows across the optimizer update, including accumulation. The compact gradient reserves two hash slots per requested row and a status row. Each slot holds an int32 row ID and an FP32 gradient vector. Repeated IDs share the same slot. AdamW streams the mapped weights and moments, reading zero gradients for missing rows so that momentum and weight decay follow ordinary AdamW. Its moments and an optional master weight still require table-sized backing.

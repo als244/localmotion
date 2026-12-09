@@ -119,7 +119,10 @@ class ResolvedPreparation(Record):
             raise ValueError("resolved preparation requires complete build cases")
         cases = tuple(record(BuildCase, item, "case") for item in self.cases)
         for index, case in enumerate(cases):
-            if set(case.build.values) != {"partition", "chunking", "graph_pair_policy"}:
+            if (
+                not {"partition", "chunking", "graph_pair_policy"}
+                <= case.build.values.keys()
+            ):
                 raise ValueError("resolved build cases require every phase choice")
             if case in cases[:index]:
                 raise ValueError("resolved build cases must be distinct")

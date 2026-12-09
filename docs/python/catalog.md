@@ -15,6 +15,7 @@ These architectures are supplied by `localmotion-workloads`:
 | `glm53` | GLM-5.3 text decoder with sparse attention. | `tiny`, `published` |
 | `glm53_flash` | GLM-5.3-Flash text decoder with hybrid attention. | `tiny`, `published` |
 | `qwen35` | Dense hybrid-attention text decoder shared by Qwen3.5, Qwen3.6 and Qwen3.8. | `tiny`, `0.8b`, `2b`, `4b`, `9b`, `27b` |
+| `qwen4moe` | Qwen4 text decoder with indexed attention, hyper-connections and a per-layer n-gram table. | `tiny`, `35b-a3b` |
 | `qwen35moe` | Hybrid-attention mixture-of-experts text decoder shared by Qwen3.5-MoE and Qwen3.6-MoE. | `tiny`, `35b-a3b`, `122b-a10b`, `397b-a17b` |
 | `qwen3` | Qwen3 dense text decoder. | `tiny`, `0.6b`, `1.7b`, `4b`, `8b`, `14b`, `32b` |
 | `qwen3moe` | Qwen3 mixture-of-experts text decoder. | `tiny`, `30b-a3b`, `235b-a22b` |
@@ -120,3 +121,7 @@ builds one step by step, and the [component hooks](advanced/components.md) give
 the full contracts.
 
 To run a custom PyTorch model with the engine API, see [LocalMotion Pipeline](phases.md).
+
+### Qwen4 text training
+
+The Qwen4 Engram table defaults to frozen in pinned host spill. Default LoRA covers attention, DeltaNet and routed experts. A single-rank worker can also train the Engram table with dense or row-sparse gradients. [Pinned host parameters](advanced/build/trainable-parameters.md#pinned-host-parameters)

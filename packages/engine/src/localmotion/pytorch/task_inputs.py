@@ -56,13 +56,17 @@ def prepare_inputs(
         on_device = geometry["device_type"] == DEVICE_TYPE
         target = device if on_device else torch.device("cpu")
         capacity = max(_extent(geometries[position]) for position in positions)
-        storage = (
-            existing[0].untyped_storage()
-            if existing
-            else torch.zeros(
+        mapped = description.get("mapped_inputs", {}).get(str(positions[0]))
+        if existing:
+            storage = existing[0].untyped_storage()
+        elif mapped:
+            from .mapped import representative_storage
+
+            storage = representative_storage(capacity, device)
+        else:
+            storage = torch.zeros(
                 capacity, dtype=torch.uint8, device=target
             ).untyped_storage()
-        )
         for position in missing:
             geometry = geometries[position]
             value = torch.empty(0, dtype=_dtype(geometry), device=target).set_(

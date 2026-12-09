@@ -48,6 +48,16 @@ class Storage(TensorLayout):
         super().__init__(plan, logical_rank=logical_rank, shared_aliases=sources)
         self.bridge, self.device = bridge, device
         self.spill = SpillStorage(bridge, self.spill_sizes)
+        self.mapped = {
+            a.alias_group_id: a.mapped_backing
+            for a in plan.program.alias_groups
+            if a.mapped_backing
+        }
+        for alias, (source, key) in sources.items():
+            if self.mapped.get(alias) != source.mapped.get(key):
+                raise ValueError(
+                    f"shared alias {alias} has different mapped backing across Plans"
+                )
         self.owned_byte_offsets = owned_view_offsets(
             plan.program, logical_rank, in_bytes=True
         )
@@ -63,9 +73,11 @@ class Storage(TensorLayout):
             bridge.objects.borrow(borrowed)
         self.outputs: dict[str, torch.Tensor] = {}
         self.host_values = HostValues(plan)
-        self.initial = {
-            r.alias_group_id for r in plan.schedule.initial_residency
-        } | set(extra_initial)
+        self.initial = (
+            {r.alias_group_id for r in plan.schedule.initial_residency}
+            | set(extra_initial)
+            | set(plan.program.bindings.get("mapped_initial", ()))
+        )
         if any(
             r.location is not MemoryLocation.SPILL
             for r in plan.schedule.initial_residency
@@ -74,6 +86,7 @@ class Storage(TensorLayout):
         retain = {
             a.alias_group_id: a.retain_spill_copy for a in plan.program.alias_groups
         }
+        self.spill.aligned_aliases = set(self.mapped)
         for alias in self.initial - bridge.objects.registered_aliases():
             bridge.objects.reserve_spill(
                 alias,
@@ -92,6 +105,23 @@ class Storage(TensorLayout):
                 retain_spill_copy=retain[alias],
                 transfer_address=(transfer_descriptors or {}).get(alias, 0),
             )
+
+        if self.mapped:
+            from localmotion.pytorch.mapped import device_view
+
+            for alias in self.mapped:
+                if self.sizes[alias] == 0:
+                    self.owners[alias] = torch.empty(
+                        0, device=self.device, dtype=torch.uint8
+                    )
+                    continue
+                if not self.spill.addressable:
+                    raise ValueError(
+                        "host-mapped parameters require a local pinned host spill pool"
+                    )
+                if alias not in sources:
+                    with self.spill.buffer(alias, 0, self.spill_sizes[alias]) as host:
+                        self.owners[alias] = device_view(host, self.device)
 
     def owner(self, alias: str) -> torch.Tensor:
         if alias not in self.owners:

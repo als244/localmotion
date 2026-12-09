@@ -14,6 +14,7 @@ registration and training APIs.
 | [Qwen 3.5](models/families/qwen/qwen35/README.md) | Gated DeltaNet and gated GQA, dense MLPs | `pytorch`, `mlops` |
 | [OLMoE](models/families/olmoe/README.md) | GQA and routed SwiGLU experts | `pytorch`, `mlops` |
 | [Qwen 3 MoE](models/families/qwen/qwen3moe/README.md) | GQA and routed experts | `mlops` |
+| [Qwen4 MoE](models/families/qwen/qwen4moe/README.md) | Text decoder with gated DeltaNet, indexed attention, hyper-connections and a mapped n-gram table | `mlops`, `mlops_ep` |
 | [Qwen 3.5 MoE](models/families/qwen/qwen35moe/README.md) | Hybrid attention, routed and gated shared experts | `mlops` |
 | [GLM-5.3](models/families/glm/glm53/README.md) | Positional sparse MLA and routed/shared experts | `mlops` |
 | [GLM-5.3-Flash](models/families/glm/glm53_flash/README.md) | KDA and NoPE sparse MLA, mHC streams and routed/shared experts | `mlops` |
@@ -68,6 +69,8 @@ They are **total parameters**, not the subset used by one routed token.
 | `qwen3moe-tiny` | 2 | 128 | 4 / 2 | 32 | 128 | 8 / 2 | 1,024 | 1,149,696 |
 | `qwen3moe-30b-a3b` | 48 | 2,048 | 32 / 4 | 128 | 768 | 128 / 8 | 151,936 | 30,532,122,624 |
 | `qwen3moe-235b-a22b` | 94 | 4,096 | 64 / 4 | 128 | 1,536 | 128 / 8 | 151,936 | 235,093,634,560 |
+| `qwen4moe-tiny` | 2 | 128 | 4 / 2 | 32 | 128 routed + 128 shared | 8 / 2 | 256 | 1,209,928 |
+| `qwen4moe-35b-a3b` | 40 | 2,048 | 16 / 2 | 256 | 512 routed + 512 shared | 256 / 8 | 248,320 | 55,518,065,792 |
 | `qwen35moe-tiny` | 2 | 128 | 4 / 2 | 32 | 128 routed + 128 shared | 8 / 2 | 1,024 | 1,283,048 |
 | `qwen35moe-35b-a3b` | 40 | 2,048 | 16 / 2 | 256 | 512 routed + 512 shared | 256 / 8 | 248,320 | 34,660,610,688 |
 | `qwen35moe-122b-a10b` | 48 | 3,072 | 32 / 2 | 256 | 1,024 routed + 1,024 shared | 256 / 8 | 248,320 | 122,111,526,912 |

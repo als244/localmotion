@@ -77,8 +77,9 @@ def shared_residency_footprint(program: LocalMotionProgram) -> SharedResidencyFo
     for alias in program.alias_groups:
         if not isinstance(alias.shared_residency, SharedResidencyPolicy):
             continue
-        by_device[alias.device_id] += alias.size_bytes
-        if alias.retain_spill_copy:
+        if alias.mapped_backing is None:
+            by_device[alias.device_id] += alias.size_bytes
+        if alias.mapped_backing or alias.retain_spill_copy:
             spill_bytes += alias.spill_size_bytes
         aliases.append(alias.alias_group_id)
     return SharedResidencyFootprint(

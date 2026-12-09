@@ -77,6 +77,7 @@ if(Torch_FOUND)
   target_sources(localmotion_pytorch PRIVATE
     storage/cpu.cpp
     storage/device/views.cpp
+    storage/device/mapped.cpp
     storage/device/acquire.cpp
     storage/device/publish.cpp
     storage/device/replacements.cpp

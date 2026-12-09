@@ -155,7 +155,13 @@ def prepare(
                     measurement, retained_output_leaves=retained
                 )
             envelope = envelopes[envelope_key]
-        input_aliases = tuple(dict.fromkeys(aliases[o] for o in task.inputs))
+        input_aliases = tuple(
+            dict.fromkeys(
+                aliases[o]
+                for o in task.inputs
+                if aliases[o] not in bridge.mapped_aliases
+            )
+        )
         task_actions = actions.get(task.task_id, ())
         handle = admit_task(
             bridge,

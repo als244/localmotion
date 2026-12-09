@@ -94,7 +94,8 @@ def verify_initialization(state: Storage) -> None:
             for s in slots
             if sources[s["leaf_index"]]["kind"] == "USER_INPUT"
         )
-    missing = state.initial - covered
+    # Mapped gradient destinations are zeroed at the first fresh invocation.
+    missing = state.initial - covered - set(bindings.get("mapped_gradients", ()))
     if missing:
         raise ValueError(
             f"Plan has initial tensors without a loader binding: {sorted(missing)}"

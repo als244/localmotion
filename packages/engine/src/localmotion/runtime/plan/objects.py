@@ -54,7 +54,10 @@ class PlanObjects:
             item.object_id: item.alias_group_id for item in program.objects
         }
         self._size_by_alias: dict[str, int] = {
-            item.alias_group_id: item.size_bytes for item in program.alias_groups
+            item.alias_group_id: item.spill_size_bytes
+            if item.mapped_backing == "host"
+            else item.size_bytes
+            for item in program.alias_groups
         }
         self._spill_size_by_alias = {
             item.alias_group_id: item.spill_size_bytes for item in program.alias_groups

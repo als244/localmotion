@@ -69,6 +69,24 @@ model's default modules. The adapter scale is `alpha / rank`, and `alpha`
 defaults to `rank`. The supplied text implementations use zero adapter dropout.
 See the [model catalog](../../catalog.md) for supported models.
 
+## Pinned host parameters
+
+`BuildOptions.mapped_parameters` selects parameters by their ordinary PyTorch names or glob patterns. The `"host"` placement reserves the bytes in the pinned host spill pool. CUDA kernels use the mapped device pointer directly. Include the table size in the Plan's spill budget. Qwen4 uses this placement by default for its frozen Engram table.
+
+A single-rank worker can also train the table. With FP32 gradient accumulation and MLOps AdamW, `sparse_gradient_rows` sets the maximum number of distinct rows across all microbatches in one update. Repeated rows share a slot. Exceeding capacity raises an error. The parameter, its AdamW moments and any master weight each retain their own pinned storage.
+
+```python
+from localmotion_client import BuildCase, Model
+from localmotion_client.preparation import BuildOptions
+
+table = "*.ngram_embedding.weight"
+model = Model.from_pretrained("/models/Qwen4-35B-A3B", trainable=(table,))
+case = BuildCase(2048, build=BuildOptions(
+    mapped_parameters={table: "host"},
+    sparse_gradient_rows={table: 65_536},
+))
+```
+
 ## What changes in the plan
 
 - **Backward and optimizer work.** A frozen parameter has no parameter gradient

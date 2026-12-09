@@ -44,6 +44,9 @@ def communication_transfers(
     requests = transfer_collectives(source.bindings)
     aliases = []
     for alias in costed.alias_groups:
+        if alias.mapped_backing is not None:
+            aliases.append(alias)
+            continue
         key = alias.alias_group_id
         record = weights.get(key, gradients.get(key))
         if record is None:

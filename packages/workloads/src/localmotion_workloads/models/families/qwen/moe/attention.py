@@ -64,16 +64,23 @@ class Attention(nn.Module):
             rotary.cosine,
             rotary.sine,
         )
-        attended = mlops.flash_attention(
-            query.reshape(-1, c.n_heads, c.head_dim),
-            key.reshape(-1, c.n_kv_heads, c.head_dim),
-            self.wv(hidden).reshape(-1, c.n_kv_heads, c.head_dim),
-            packing.cu_seqlens,
-            packing.max_seqlen,
-        ).reshape(batch, sequence, c.attention_width)
+        value = self.wv(hidden).reshape(batch, sequence, c.n_kv_heads, c.head_dim)
+        attended = self.attend(hidden, query, key, value, packing, rotary).reshape(
+            batch, sequence, c.attention_width
+        )
         if c.attention_gate:
             attended = attended * gate.reshape_as(attended).sigmoid()
         return self.wo(attended)
+
+    def attend(self, hidden, query, key, value, packing, rotary):
+        c = self.config
+        return mlops.flash_attention(
+            query.reshape(-1, c.n_heads, c.head_dim),
+            key.reshape(-1, c.n_kv_heads, c.head_dim),
+            value.reshape(-1, c.n_kv_heads, c.head_dim),
+            packing.cu_seqlens,
+            packing.max_seqlen,
+        )
 
 
 class GatedDeltaNet(_DeltaNet):

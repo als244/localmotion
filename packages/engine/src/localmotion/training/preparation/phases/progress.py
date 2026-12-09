@@ -52,6 +52,14 @@ def describe_candidate(inventory: TemplateInventory, template: CaptureTemplate) 
         "graph_pair_policy": "Retention",
     }
     for name, value in template.build.to_dict().items():
+        if name == "sparse_gradient_rows":
+            event(
+                f"Sparse gradient row capacities: {json.dumps(value, sort_keys=True)}"
+            )
+            continue
+        if name == "mapped_parameters":
+            event(f"Mapped parameters: {json.dumps(value, sort_keys=True)}")
+            continue
         if value is None:
             description = defaults[name]
         else:

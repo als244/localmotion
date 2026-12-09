@@ -16,6 +16,8 @@ class ParameterInitialization:
     normal_leaves: tuple[str, ...] = ("gate_up_weight", "down_weight")
     zero_leaves: tuple[str, ...] = ()
     one_leaves: tuple[str, ...] = ()
+    zero_suffixes: tuple[str, ...] = ()
+    buffer_values: Callable | None = None
 
 
 @dataclass(frozen=True)

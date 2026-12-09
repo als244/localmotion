@@ -7,6 +7,7 @@ from typing import cast
 
 import torch
 
+from localmotion.ir.program.specs import MAPPED_ALIGNMENT
 from localmotion.runtime.plan.bridge import RuntimeBridge
 from localmotion.runtime.plan.common import require_status
 
@@ -18,6 +19,7 @@ class SpillStorage:
         self.bridge = bridge
         self.objects = bridge.objects
         self.sizes = dict(sizes)
+        self.aligned_aliases: set[str] = set()
         self.addressable = next(
             pool.addressable
             for pool in bridge.runtime.pools.values()
@@ -36,7 +38,9 @@ class SpillStorage:
     ) -> Iterator[torch.Tensor]:
         if start < 0 or size < 0 or start + size > self.sizes[alias]:
             raise ValueError("spill range lies outside its physical lease")
-        if self.addressable:
+        if size == 0:
+            yield torch.empty(0, dtype=torch.uint8)
+        elif self.addressable:
             location = self.objects.spill_location(alias)
             if location is None:
                 raise RuntimeError(f"no current spill lease for {alias}")
@@ -49,6 +53,7 @@ class SpillStorage:
                     address,
                     self.objects.runtime_object_id(alias),
                     capacity,
+                    -address % MAPPED_ALIGNMENT if alias in self.aligned_aliases else 0,
                 ),
             )
             yield owner[start : start + size]

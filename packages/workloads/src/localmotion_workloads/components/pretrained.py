@@ -53,6 +53,19 @@ WEIGHT_GEOMETRY = {
     "linear_head_dim",
     "linear_conv_kernel_dim",
     "hc_mult",
+    "hc_count",
+    "hc_lowrank",
+    "indexer_n_heads",
+    "indexer_kv_heads",
+    "indexer_head_dim",
+    "ple_layer_ids",
+    "ple_embed_dim",
+    "ple_conv_kernel_size",
+    "ngram_size",
+    "heads_per_ngram",
+    "ngram_vocab_size_base",
+    "make_ngram_vocab_size_divisible_by",
+    "split_ngram_parts",
 }
 
 
@@ -78,7 +91,7 @@ def architecture(metadata, overrides):
         registration.validate_pretrained(text, original)
     values = asdict(original)
     for name in WEIGHT_GEOMETRY & overrides.keys():
-        if name in values and values[name] != overrides[name]:
+        if name in values and plain(values[name]) != plain(overrides[name]):
             raise ValueError(f"pretrained override changes checkpoint geometry: {name}")
     return family, asdict(replace(original, **overrides))
 
@@ -106,7 +119,7 @@ def resolve_local(requested):
     weights = requested.initialize
     if weights.metadata and set(weights.metadata) != {"files"}:
         raise ValueError("local checkpoint requires a resolved file manifest")
-    reference, metadata, manifest = local_files.describe(
+    _, metadata, manifest = local_files.describe(
         weights.reference,
         weights.metadata.get("files"),
         verify_checksums=weights.verify_checksums,
@@ -114,7 +127,6 @@ def resolve_local(requested):
     revision = local_files.revision(manifest)
     if weights.revision is not None and weights.revision != revision:
         raise ValueError("local checkpoint differs from its pinned content revision")
-    requested = replace(requested, initialize=replace(weights, reference=reference))
     return _resolved(requested, revision, metadata, [asdict(file) for file in manifest])
 
 

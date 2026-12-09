@@ -29,6 +29,7 @@ def register_training_objects(
     *,
     device_id: str,
     gradient_dtypes: Mapping[str, torch.dtype] | None = None,
+    sparse_rows: dict[str, int] | None = None,
 ) -> TrainingObjects:
     catalog = ObjectCatalog(device_id=device_id)
     registrations, parameter_objects = register_model_state(model, catalog)
@@ -50,6 +51,7 @@ def register_training_objects(
         parameter_objects,
         receives_gradient=dtypes,
         dtypes=dtypes,
+        sparse_rows=sparse_rows,
     )
     gradient_by_parameter = {
         item.parameter_object_id: item.gradient_object_id for item in gradients
@@ -120,6 +122,7 @@ def _register_gradients(
     *,
     receives_gradient: Collection[str],
     dtypes: Mapping[str, torch.dtype],
+    sparse_rows: dict[str, int] | None = None,
 ) -> tuple[GradientBinding, ...]:
     """Give a gradient object to every parameter a task will write one for,
     at the dtype ``dtypes`` names for it, or the parameter's own.
@@ -152,6 +155,10 @@ def _register_gradients(
                 dtype=dtypes.get(name, parameter.dtype),
             )
         )
+        if sparse_rows and name in sparse_rows:
+            from ...sparse_gradients import compact_gradient
+
+            gradient = compact_gradient(parameter, sparse_rows[name])
         gradient_id = inventory.add(
             gradient, role=ObjectRole.GRADIENT, persistence=Persistence.STEP
         )

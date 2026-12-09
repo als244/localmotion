@@ -55,6 +55,8 @@ def capture_training_model(
     gradient_dtype: torch.dtype | None,
     device_index: int,
     gradient_shards: Mapping[str, int] | None = None,
+    mapped_parameters: frozenset[str] = frozenset(),
+    sparse_rows: Mapping[str, int] | None = None,
     gradient_destination_rules: Sequence[GradientDestinationRule] = (),
 ) -> TrainingCapture:
     if isinstance(num_examples, bool) or not isinstance(num_examples, int):
@@ -135,6 +137,8 @@ def capture_training_model(
             captures.append(
                 include_shared_gradients(
                     partitioned,
+                    mapped_parameters=mapped_parameters,
+                    sparse_rows=sparse_rows,
                     fuse_narrow_gradient_accumulation=fuse_narrow_gradient_accumulation,
                     gradient_destination_rules=gradient_destination_rules,
                 )

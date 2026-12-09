@@ -1,6 +1,6 @@
 """Put cross-stage gradient additions inside the captured backward."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from localmotion.pytorch.capture.gradients import (
@@ -16,6 +16,8 @@ def include_shared_gradients(
     capture: PartitionedTrainingCapture,
     *,
     fuse_narrow_gradient_accumulation: bool = True,
+    mapped_parameters: frozenset[str] = frozenset(),
+    sparse_rows: Mapping[str, int] | None = None,
     gradient_destination_rules: Sequence[GradientDestinationRule] = (),
 ) -> PartitionedTrainingCapture:
     """Repeated parameter uses and residual branches add to prior gradients.
@@ -52,10 +54,21 @@ def include_shared_gradients(
                 and item.role in {TaskInputRole.PARAMETER, TaskInputRole.ACTIVATION}
             }
             names.update(destinations.values())
+            # Mapped gradients have a storage destination even on the first
+            # contribution. Execution clears it before a fresh invocation.
+            fresh = {
+                leaf
+                for leaf, (role, name) in destinations.items()
+                if role is TaskInputRole.PARAMETER
+                and name in mapped_parameters
+                and (role, name) not in seen
+                and not variant.accumulates
+            }
             prior = tuple(
                 leaf
                 for leaf, key in destinations.items()
-                if key in seen
+                if leaf in fresh
+                or key in seen
                 or (variant.accumulates and key[0] is TaskInputRole.PARAMETER)
             )
             if prior:
@@ -70,6 +83,29 @@ def include_shared_gradients(
                             gradient_destination_rules=gradient_destination_rules,
                         ),
                     ),
+                )
+            if sparse_rows:
+                from .sparse_gradients import resize_gradient_inputs
+
+                backward = variant.pair.backward
+                positions = {}
+                for mutation in backward.storage_contract.mutations:
+                    if mutation.replacement_output_leaf is None:
+                        continue
+                    source = destinations.get(mutation.replacement_output_leaf)
+                    if source and source[1] in sparse_rows:
+                        positions[mutation.input_position] = sparse_rows[source[1]]
+                backward = resize_gradient_inputs(
+                    backward,
+                    positions,
+                    {
+                        rule.replacement
+                        for rule in gradient_destination_rules
+                        if rule.supports_row_sparse
+                    },
+                )
+                variant = replace(
+                    variant, pair=replace(variant.pair, backward=backward)
                 )
             variants.append(variant)
         seen.update(names)

@@ -29,7 +29,15 @@ class Block(nn.Module):
         self.moe = MoE(config, expert_factory=expert_factory)
 
     def forward(
-        self, hidden, packing, rotary, cumulative, chunk_indices, *, router_mask=None
+        self,
+        hidden,
+        packing,
+        rotary,
+        cumulative,
+        chunk_indices,
+        *,
+        tokens=None,
+        router_mask=None,
     ):
         normalized = self.attn_norm(hidden)
         if self.kind == "full":
@@ -54,6 +62,14 @@ class QwenMoE(nn.Module):
     """
 
     SUPPORTS_PACKED = True
+    block_class = Block
+
+    @staticmethod
+    def output_mixer(config):
+        return rms_norm(config.d_model, config)
+
+    def embed_tokens(self, tokens):
+        return mlops.embedding(tokens, self.embed.weight)
 
     def __init__(
         self,
@@ -98,8 +114,8 @@ class QwenMoE(nn.Module):
                 config.rotary_width, base=config.rope_base, capacity=config.max_seq_len
             )
             for index in range(config.n_layers):
-                self.blocks.append(Block(config, index, experts))
-            self.final_norm = rms_norm(config.d_model, config)
+                self.blocks.append(self.block_class(config, index, experts))
+            self.final_norm = self.output_mixer(config)
             self.lm_head = Head(
                 config.d_model, config.vocab_size, std=config.initializer_range
             )
@@ -136,7 +152,7 @@ class QwenMoE(nn.Module):
                 sequence_lengths if packing.lengths is None else packing.lengths,
                 tokens,
             )
-        hidden = mlops.embedding(tokens, self.embed.weight)
+        hidden = self.embed_tokens(tokens)
         counts, probabilities = [], []
         for block in self.blocks:
             hidden, count, probability = block(
@@ -145,6 +161,7 @@ class QwenMoE(nn.Module):
                 self.rotary,
                 cumulative,
                 chunks,
+                tokens=tokens,
                 router_mask=router_mask,
             )
             counts.append(count)

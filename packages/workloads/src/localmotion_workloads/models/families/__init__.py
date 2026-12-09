@@ -11,6 +11,7 @@ _PACKAGES = {
     "olmoe": "olmoe",
     "qwen3moe": "qwen.qwen3moe",
     "qwen35moe": "qwen.qwen35moe",
+    "qwen4moe": "qwen.qwen4moe",
     "glm53": "glm.glm53",
     "glm53_flash": "glm.glm53_flash",
     "inkling2_mini": "inkling2_mini",

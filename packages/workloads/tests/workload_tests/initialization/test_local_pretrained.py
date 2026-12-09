@@ -266,7 +266,11 @@ def test_local_predicate_requires_an_absolute_server_path(reference):
 
 
 def test_local_resolution_needs_no_framework_or_network(tmp_path):
-    checkpoint(tmp_path)
+    directory = tmp_path / "weights"
+    directory.mkdir()
+    checkpoint(directory)
+    link = tmp_path / "current"
+    link.symlink_to(directory, target_is_directory=True)
     code = """
 import builtins, sys
 original = builtins.__import__
@@ -286,4 +290,4 @@ assert component == 'localmotion/local_safetensors@1'
 resolved = registry.resolve_model(model.name, settings=model)
 assert resolved.config['architecture']['d_model'] == 32
 """
-    subprocess.run([sys.executable, "-c", code, str(tmp_path)], check=True, timeout=60)
+    subprocess.run([sys.executable, "-c", code, str(link)], check=True, timeout=60)

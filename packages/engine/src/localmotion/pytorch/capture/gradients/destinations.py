@@ -161,6 +161,8 @@ class GradientDestinationRule:
         reached through views and copies at an unchanged dtype, and, unless
         narrow-precision accumulation is permitted, only into a destination
         of full precision.
+    supports_row_sparse : bool, default False
+        Whether the replacement can accumulate into a compact FP32 row table.
 
     Raises
     ------
@@ -179,6 +181,7 @@ class GradientDestinationRule:
     mapper: (
         Callable[[GradientDestinationContext], GradientDestinationMapping | None] | None
     ) = None
+    supports_row_sparse: bool = False
 
     def __post_init__(self) -> None:
         for name in (self.target, self.replacement):

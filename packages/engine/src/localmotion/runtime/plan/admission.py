@@ -268,7 +268,9 @@ def _runtime_mutations(
     return tuple(
         mutation
         for mutation in mutations
-        if bridge.objects.requires_storage(
+        if bridge.objects.alias_for_object(mutation.object_id)
+        not in bridge.mapped_aliases
+        and bridge.objects.requires_storage(
             bridge.objects.alias_for_object(mutation.object_id)
         )
     )

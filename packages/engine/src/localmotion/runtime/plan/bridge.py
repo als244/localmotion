@@ -42,6 +42,9 @@ class RuntimeBridge:
         self.slab_owner = slab_owner
         self.execution_pool_id = execution_pool_id
         self.spill_pool_id = spill_pool_id
+        self.mapped_aliases = frozenset(
+            a.alias_group_id for a in program.alias_groups if a.mapped_backing
+        )
         self.objects = PlanObjects(
             runtime,
             self.runtime_library,

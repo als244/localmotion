@@ -24,6 +24,7 @@ from localmotion.resources.description import validate_resources
 from .capture import capture_forward_model
 from .common import build_setup, compile_artifacts
 from .finalize import finalize_tasks
+from .mapped import map_parameters, model_placements
 from .parallelism import attach_parallelism, model_parallelism
 from .resources import attach_resources
 
@@ -38,6 +39,7 @@ def build_forward(
     partition: PartitionSpec = "auto",
     chunking: ChunkPolicy | ChunkRegions | None = None,
     parallelism: Parallelism | None = None,
+    mapped_parameters: Mapping[str, str] | None = None,
     resources: Mapping[str, Resource] | None = None,
     operator_preparation: Sequence[OperatorPreparation] = (),
     rank_map: Mapping[int, int] | None = None,
@@ -81,6 +83,9 @@ def build_forward(
         memory. By default none.
     parallelism : Parallelism, optional
         Ownership across ranks. By default one rank.
+    mapped_parameters : mapping of str to str, optional
+        Parameter names or globs selecting pinned host spill (``"host"``) for
+        direct CUDA kernel access. Overrides the model's declarations.
     resources : mapping of str to Resource, optional
         Shared resources the model's operators use, by name.
     operator_preparation : sequence of OperatorPreparation, default ()
@@ -113,7 +118,8 @@ def build_forward(
     NotImplementedError
         If a distributed call changes anything but rank-local model buffers.
     """
-    spec, parameters = model_parallelism(model, parallelism)
+    placements = model_placements(model, mapped_parameters)
+    spec, parameters = model_parallelism(model, parallelism, mapped_names=placements)
     validate_resources(resources or {}, spec)
     device = resolve_device(target)
     assert device.index is not None
@@ -147,6 +153,7 @@ def build_forward(
     program = attach_resources(
         attach_parallelism(program, spec, parameters), resources or {}
     )
+    program = map_parameters(program, placements)
     if not finalize:
         return replace(
             program,

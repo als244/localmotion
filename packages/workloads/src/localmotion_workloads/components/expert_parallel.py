@@ -38,7 +38,7 @@ def describe(config, family, parallelism, tokens, *, grad_dtype):
     provider's own configuration, retaining its defaults and ABI validation.
     Tokens name the exact physical input shape, including scheduled padding.
     """
-    if family not in {"qwen3moe", "qwen35moe", "olmoe"}:
+    if family not in {"qwen3moe", "qwen35moe", "qwen4moe", "olmoe"}:
         raise ValueError("unsupported expert-parallel model family")
     if grad_dtype not in {"float32", "bfloat16"}:
         raise ValueError("expert gradients must be float32 or bfloat16")

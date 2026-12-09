@@ -120,7 +120,7 @@ model-hook constraints are:
 
 | Families | EP training and initialization |
 | --- | --- |
-| OLMoE, Qwen3 MoE, Qwen3.5 MoE | BF16 full training with random initialization or a training checkpoint. |
+| OLMoE, Qwen3 MoE, Qwen3.5 MoE, Qwen4 MoE text | BF16 full training with random initialization or a training checkpoint. |
 | GLM-5.3, GLM-5.3-Flash | LoRA with BF16 factors and rank divisible by 16; BF16 or native block-FP8 expert storage. |
 
 Each physical token capacity has a communication resource; operations at the
@@ -259,7 +259,7 @@ rejected. The same resolved settings are rechecked when creating a training run.
 
 The supplied `localmotion/huggingface@1` resolver accepts Hub repository IDs for
 every catalog family that declares checkpoint types: Llama 3, Qwen3, Qwen3.5,
-Qwen3 MoE, Qwen3.5 MoE, OLMoE, GLM-5.3 and GLM-5.3-Flash. It reads bounded
+Qwen3 MoE, Qwen3.5 MoE, Qwen4 MoE, OLMoE, GLM-5.3 and GLM-5.3-Flash. It reads bounded
 config/index metadata and shard sizes/checksums, pins the immutable Hub commit and
 uses the existing catalog parsers. Tensor payloads are fetched only after worker
 resources are reserved.

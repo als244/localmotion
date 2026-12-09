@@ -38,20 +38,21 @@ MIXTURE = {
 
 
 class Qwen35MoECheckpoint(Checkpoint):
+    prefix = PREFIX
     config_from_metadata = staticmethod(from_huggingface)
     ignored_prefixes = ("model.visual.", "mtp.")
 
     def sources(self, name: str, config) -> Source:
         if name == "embed.weight":
-            return tensor(PREFIX + "embed_tokens.weight")
+            return tensor(self.prefix + "embed_tokens.weight")
         if name == "final_norm.weight":
-            return tensor(PREFIX + "norm.weight")
+            return tensor(self.prefix + "norm.weight")
         if name == "lm_head.weight":
             return tensor("lm_head.weight")
         block = layer_name(name)
         if block is not None:
             layer, rest = block
-            prefix = f"{PREFIX}layers.{layer}."
+            prefix = f"{self.prefix}layers.{layer}."
             if rest == "mixer.wq.weight" and config.layer_kind(layer) == "full":
                 return tensor(prefix + "self_attn.q_proj.weight")
             if rest in MIXTURE:

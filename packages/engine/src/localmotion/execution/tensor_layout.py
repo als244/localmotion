@@ -20,7 +20,7 @@ class TensorLayout:
         self.plan = plan
         self.spill_sizes = {
             alias.alias_group_id: alias.size_bytes
-            if alias.spill_size_bytes is None
+            if alias.spill_size_bytes is None or alias.mapped_backing == "host"
             else alias.spill_size_bytes
             for alias in plan._costed_program.alias_groups
         }

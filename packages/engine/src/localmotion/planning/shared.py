@@ -141,7 +141,11 @@ def _spill_bytes(
         keys = {alias: mapping.get(alias, (name, alias)) for alias in groups}
         entries = (*plan.schedule.initial_residency, *plan.program.final_residency)
         held = {e.alias_group_id for e in entries if e.location is MemoryLocation.SPILL}
-        held |= {alias for alias, group in groups.items() if group.retain_spill_copy}
+        held |= {
+            alias
+            for alias, group in groups.items()
+            if group.mapped_backing or group.retain_spill_copy
+        }
         for alias in held:
             size = groups[alias].spill_size_bytes
             if persistent.setdefault(keys[alias], size) != size:

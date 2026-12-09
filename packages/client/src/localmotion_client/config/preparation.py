@@ -70,11 +70,17 @@ class BuildOptions(Record):
         Retention policy: what each stage's save and recompute variants keep
         for the backward pass. The engine default, None, uses cost-input
         retention.
+    mapped_parameters : mapping of str to str, optional
+        Logical parameter names or glob patterns selecting ``host`` pinned
+        spill storage for direct kernel access.
+    sparse_gradient_rows : mapping of str to int, optional
+        Distinct rows per update to reserve for compatible mapped parameters.
+        Requires a row-gradient producer and optimizer with compact-row support.
 
     Attributes
     ----------
     values : mapping
-        The options given, by name, each as a policy record or None.
+        The supplied policies, parameter placement and gradient capacities.
     """
 
     values: Mapping[str, Value]
@@ -85,6 +91,8 @@ class BuildOptions(Record):
         partition: Policy | Mapping[str, Any] | _Omitted | None = _OMITTED,
         chunking: Policy | Mapping[str, Any] | _Omitted | None = _OMITTED,
         graph_pair_policy: Policy | Mapping[str, Any] | _Omitted | None = _OMITTED,
+        mapped_parameters: Mapping[str, str] | None = None,
+        sparse_gradient_rows: Mapping[str, int] | None = None,
     ) -> None:
         values = {}
         for name, value in (
@@ -96,6 +104,24 @@ class BuildOptions(Record):
                 values[name] = (
                     None if value is None else record(Policy, value, name).to_dict()
                 )
+        if sparse_gradient_rows is not None:
+            if not isinstance(sparse_gradient_rows, Mapping) or any(
+                not isinstance(name, str) or not name or type(n) is not int or n < 1
+                for name, n in sparse_gradient_rows.items()
+            ):
+                raise ValueError(
+                    "sparse_gradient_rows must map selectors to positive row capacities"
+                )
+            values["sparse_gradient_rows"] = dict(sparse_gradient_rows)
+        if mapped_parameters is not None:
+            if not isinstance(mapped_parameters, Mapping) or any(
+                not isinstance(name, str) or not name or backing != "host"
+                for name, backing in mapped_parameters.items()
+            ):
+                raise ValueError(
+                    "mapped_parameters must map parameter names or globs to host"
+                )
+            values["mapped_parameters"] = dict(mapped_parameters)
         object.__setattr__(self, "values", mapping(values, "build options"))
 
     def to_dict(self) -> dict[str, Any]:
