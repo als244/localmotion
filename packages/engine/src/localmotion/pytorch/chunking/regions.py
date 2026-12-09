@@ -314,7 +314,8 @@ def region_artifact(
                 variant=variant,
             )
             if config.domain is not None:
-                for slot, axis in zip(input_slots, axes, strict=True):
+                assert child.chunking is not None
+                for slot, axis in zip(input_slots, child.chunking.inputs, strict=True):
                     if isinstance(axis, ChunkAxis):
                         domains[slot][config.domain] = axis
         inherit_nested_rules(child, contracts)

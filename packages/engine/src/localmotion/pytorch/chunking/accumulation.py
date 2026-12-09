@@ -32,6 +32,42 @@ def _same_geometry(left: Node, right: Node) -> bool:
     )
 
 
+def sliced_gradient_updates(
+    graph: GraphModule, artifact: GraphArtifact, positions: set[int]
+) -> dict[Node, tuple[int, Node, Node]]:
+    """Find full returned updates that can assemble a disjoint slice of a prior."""
+    if not positions:
+        return {}
+    placeholders = [n for n in graph.graph.nodes if n.op == "placeholder"]
+    outputs, _ = tree_flatten(
+        next(n for n in graph.graph.nodes if n.op == "output").args[0]
+    )
+    aliases = artifact.tensor_argument_alias_groups
+    updates = {}
+    for mutation in artifact.storage_contract.mutations:
+        position, leaf = mutation.input_position, mutation.replacement_output_leaf
+        if position not in positions or leaf is None:
+            continue
+        prior = placeholders[position]
+        if (
+            len(prior.users) != 1
+            or aliases.count(aliases[position]) != 1
+            or torch._debug_has_internal_overlap(prior.meta["val"]) != 0
+            or (artifact.input_components and artifact.input_components[position][1])
+        ):
+            continue
+        update = next(iter(prior.users))
+        if (
+            outputs[leaf] is update
+            and update.target is torch.ops.aten.add_.Tensor
+            and update.args[0] is prior
+            and isinstance(produced := update.args[1], Node)
+            and _same_geometry(prior, produced)
+        ):
+            updates[update] = position, prior, produced
+    return updates
+
+
 def _sum(node: Node) -> bool:
     alpha = node.kwargs.get("alpha", 1)
     return (

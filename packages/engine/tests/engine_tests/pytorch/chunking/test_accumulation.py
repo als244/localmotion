@@ -6,11 +6,34 @@ from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
+from localmotion.errors import CaptureError
 from localmotion.pytorch.capture.artifacts import GraphArtifact
 from localmotion.pytorch.capture.gradients import accumulate_gradient_outputs
 from localmotion.pytorch.chunking import AxisChunks, ChunkAxis
 from localmotion.pytorch.chunking.transform import chunk_artifact
 from localmotion.pytorch.operations import ACCUMULATE_MATMUL
+
+
+def test_carried_activation_gradient_uses_its_contributions_axis():
+    value = torch.randn(2, 7, 5)
+    prior = torch.randn_like(value)
+    with FakeTensorMode() as mode:
+        example = mode.from_tensor(value)
+        base = GraphArtifact.capture(
+            kind="backward",
+            graph_module=make_fx(lambda x: (x.sin(),))(example),
+            example_inputs=(example,),
+        )
+    artifact = accumulate_gradient_outputs(base, (0,))
+    config = AxisChunks(3, {0: 1})
+    chunked = chunk_artifact(artifact, (ChunkAxis(1), None), 7, config)
+    assert chunked.chunking.inputs == (ChunkAxis(1), ChunkAxis(1))
+    expected = prior + value.sin()
+    (updated,) = executable(chunked)(value, prior)
+    assert updated.data_ptr() == prior.data_ptr()
+    torch.testing.assert_close(prior, expected)
+    with pytest.raises(CaptureError, match="align its chunk domains"):
+        chunk_artifact(artifact, (ChunkAxis(1), ChunkAxis(0)), 7, config)
 
 
 def test_nested_accumulation_names_do_not_collide_with_retained_prior_arguments():

@@ -24,6 +24,7 @@ from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
 from localmotion.task.inputs import TaskInputRole
 from localmotion.task.storage import StorageRootKind
 
+from .accumulation import sliced_gradient_updates
 from .broadcasts import align_broadcasts
 from .contract import materialized_storage
 from .geometry import ChunkAxis, ChunkTask, Layout, LocalLayout
@@ -178,8 +179,15 @@ def _chunk_artifact(
     rules = {rule.target: rule for rule in config.rules}
     outputs: tuple[Layout, ...] = ()
     broadcasts: dict[Node, ChunkAxis] = {}
+    # A cut can expose a carried activation gradient whose forward input was
+    # shared. The elementwise update proves the prior has its contribution's
+    # coordinates. A reduction into a parameter still needs the full prior.
+    sliced_updates = sliced_gradient_updates(
+        graph, artifact, {position for position in explicit if inputs[position] is None}
+    )
+    resolved_inputs = list(inputs)
     while True:
-        positions = iter(inputs)
+        positions = iter(resolved_inputs)
         for node in graph.graph.nodes:
             if node.op == "placeholder":
                 layouts[node] = next(positions)
@@ -193,6 +201,10 @@ def _chunk_artifact(
                     )[0]
                 )
             elif node.op == "call_function":
+                if node in sliced_updates:
+                    position, prior, produced = sliced_updates[node]
+                    if isinstance(axis := layouts[produced], ChunkAxis):
+                        resolved_inputs[position] = layouts[prior] = axis
                 try:
                     layouts[node] = (
                         broadcasts[node]
@@ -213,6 +225,7 @@ def _chunk_artifact(
         if not found:
             break
         broadcasts.update(found)
+    inputs = tuple(resolved_inputs)
     if any(isinstance(layout, LocalLayout) for layout in outputs):
         leaves, _ = tree_flatten(
             next(n for n in graph.graph.nodes if n.op == "output").args[0]
