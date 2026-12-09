@@ -65,9 +65,17 @@ def huggingface_state(family, model, config):
                     name = f"layers.{i}.{leaf}"
             state["model.llm." + name] = value.detach().contiguous()
         return state
-    prefix = "model.language_model." if family in ("qwen35", "qwen35moe") else "model."
+    prefix = (
+        "model.language_model."
+        if family in ("qwen35", "qwen35moe", "qwen4moe")
+        else "model."
+    )
     state[prefix + "embed_tokens.weight"] = parameters["embed.weight"]
-    state[prefix + "norm.weight"] = parameters["final_norm.weight"]
+    if family == "qwen4moe":
+        for name, value in model.final_norm.named_parameters():
+            state[prefix + "hyper_connection_mixer." + name] = value
+    else:
+        state[prefix + "norm.weight"] = parameters["final_norm.weight"]
     if not getattr(config, "tied_embeddings", False):
         state["lm_head.weight"] = parameters["lm_head.weight"]
     for layer in range(config.n_layers):
@@ -77,8 +85,24 @@ def huggingface_state(family, model, config):
             for key, value in parameters.items()
             if key.startswith(f"blocks.{layer}.")
         }
-        state[at + "input_layernorm.weight"] = ours["attn_norm.weight"]
-        state[at + "post_attention_layernorm.weight"] = ours["ffn_norm.weight"]
+        if family == "qwen4moe":
+            for name, value in model.blocks[layer].state_dict().items():
+                if name == "ple.ple_embedding.ngram_embedding.weight":
+                    for i, shard in enumerate(
+                        value.tensor_split(config.split_ngram_parts)
+                    ):
+                        state[
+                            at + f"ple.ple_embedding.ngram_embedding.shard_{i}.weight"
+                        ] = shard
+                elif name.startswith(
+                    ("ple.", "attn_hyper_connection.", "mlp_hyper_connection.")
+                ):
+                    state[at + name] = value
+                elif name.startswith("mixer.indexer."):
+                    state[at + "self_attn." + name.removeprefix("mixer.")] = value
+        else:
+            state[at + "input_layernorm.weight"] = ours["attn_norm.weight"]
+            state[at + "post_attention_layernorm.weight"] = ours["ffn_norm.weight"]
         mixer = "attn" if family in ("llama3", "qwen3", "olmoe") else "mixer"
         kind = config.layer_kind(layer) if hasattr(config, "layer_kind") else "full"
         if kind == "full":
@@ -123,7 +147,7 @@ def huggingface_state(family, model, config):
             state[at + "mlp.gate.weight"] = ours["moe.router.weight"]
             w13 = ours["moe.experts.gate_up_weight"]
             w2 = ours["moe.experts.down_weight"]
-            if family == "qwen35moe":
+            if family in ("qwen35moe", "qwen4moe"):
                 state[at + "mlp.experts.gate_up_proj"] = w13
                 state[at + "mlp.experts.down_proj"] = w2
                 state[at + "mlp.shared_expert.gate_proj.weight"] = ours[
@@ -279,6 +303,35 @@ def metadata(family, config):
         "router_aux_loss_coef": config.router_aux_loss_coef,
         **linear,
     }
+    if family == "qwen4moe":
+        text.update(
+            model_type="qwen4_moe_text",
+            max_position_embeddings=config.max_seq_len,
+            eos_token_id=config.eos_token_id,
+            output_gate_type=config.output_gate_type,
+            ple_layer_ids=list(config.ple_layer_ids),
+            **{
+                name: getattr(config, name)
+                for name in (
+                    "hc_count",
+                    "hc_lowrank",
+                    "indexer_n_heads",
+                    "indexer_kv_heads",
+                    "indexer_head_dim",
+                    "indexer_budget",
+                    "indexer_compress_ratio",
+                    "ple_embed_dim",
+                    "ple_conv_kernel_size",
+                    "ngram_size",
+                    "heads_per_ngram",
+                    "ngram_vocab_size_base",
+                    "make_ngram_vocab_size_divisible_by",
+                    "split_ngram_parts",
+                    "seed",
+                )
+            },
+        )
+        return {"model_type": "qwen4_moe", "text_config": text}
     return {"model_type": "qwen3_5_moe", "text_config": text}
 
 
@@ -332,12 +385,21 @@ def test_a_family_reads_its_own_layout_back(tmp_path, family):
     with torch.no_grad():
         for parameter in target.parameters():
             parameter.zero_()
+        for name, buffer in target.named_buffers():
+            if name.rsplit(".", 1)[-1] in checkpoint.checkpoint_buffers:
+                buffer.zero_()
     with checkpoint:
         report = checkpoint.load_into(target)
     assert report["unused"] == []
     expected = dict(source.named_parameters())
     for parameter_name, parameter in target.named_parameters():
         assert torch.equal(parameter, expected[parameter_name]), parameter_name
+    for name, buffer in source.named_buffers():
+        if name.rsplit(".", 1)[-1] in checkpoint.checkpoint_buffers:
+            assert name in report["written"] and torch.equal(
+                target.get_buffer(name), buffer
+            )
+            expected[name] = buffer
     assert set(report["written"]) <= set(expected)
 
 

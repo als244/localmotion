@@ -41,8 +41,8 @@ class _FamilyImports:
                 "implementations.mlops."
             ):
                 child = "model" + child.removeprefix("implementations.mlops")
-        if name in {"qwen3moe", "qwen35moe"}:
-            # Both backends now live alongside their common Qwen backbone.
+        if name in {"qwen3moe", "qwen35moe", "qwen4moe"}:
+            # Each Qwen MoE family declares its backend class in the catalog.
             if child == "implementations":
                 return ModuleSpec(fullname, _FamilyAlias(), is_package=True)
             if child == "implementations.mlops":

@@ -112,6 +112,19 @@ def test_exact_shapes_have_distinct_resources_and_operations_reuse_them(family):
         build = template.model_build
         assert build.grad_dtype == "float32"
         assert not build.operator_preparation  # No single-device Sonic preparation.
+        # Local FP8 operators have their own contracts. This resource serves
+        # the BF16 Quack expert-parallel operators at each microbatch size.
+        prefix = "torch.ops.mlops_ep_quack_v1."
+        assert {
+            op.removeprefix(prefix)
+            for op in build.allocation_invariants
+            if op.startswith(prefix)
+        } == {
+            "forward.default",
+            "backward.default",
+            "bf16_forward.default",
+            "bf16_backward.default",
+        }
         assert len(build.resources) == 1
         name, resource = next(iter(build.resources.items()))
         size = resource.options["config"]["tokens_per_rank"]
@@ -127,7 +140,6 @@ def test_exact_shapes_have_distinct_resources_and_operations_reuse_them(family):
         assert name == f"experts.tokens-{size}"
     assert set(resources) == {8, 16} and all(count > 1 for count in uses.values())
     assert resources[8].options["runtime"] != resources[16].options["runtime"]
-    assert not any("fp8" in name for name in build.allocation_invariants)
 
 
 @pytest.mark.parametrize("family", FAMILIES)
