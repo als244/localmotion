@@ -57,6 +57,7 @@ def build(args):
         max_sequence_length=args.length,
         projection_chunks=[args.chunk],
         moe_chunks=[args.chunk],
+        linear_attention_head_chunks=[args.linear_attention_head_chunk_size],
         retention=[args.retention],
         partition=Policy(
             "localmotion/before_modules@1",
@@ -217,6 +218,7 @@ def main():
     p.add_argument("--length", type=int, required=True)
     p.add_argument("--sequences", type=int, default=1)
     p.add_argument("--chunk", type=int, default=0)
+    p.add_argument("--linear-attention-head-chunk-size", type=int, default=0)
     p.add_argument(
         "--retention",
         choices=("cost-input", "cost-attention", "attention-input"),

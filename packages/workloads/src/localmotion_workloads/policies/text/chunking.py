@@ -17,6 +17,23 @@ from localmotion.task.inputs import TaskInputRole
 from localmotion_workloads.integrations.mlops import operator_chunk_rules
 
 _LINEAR_ATTENTION = "mlops.linear_attention_fla_gated_delta_rule_fwd.default"
+_LINEAR_BACKWARD = "mlops.linear_attention_fla_gated_delta_rule_bwd.default"
+LINEAR_ATTENTION_TARGETS = (_LINEAR_ATTENTION, _LINEAR_BACKWARD)
+
+
+def _linear_head_rules(ratio):
+    return (
+        OperatorRule(
+            _LINEAR_ATTENTION,
+            "head-groups-1",
+            (AxisFrom(2), ChunkAxis(2, after=ratio), ChunkAxis(2, after=ratio)),
+        ),
+        OperatorRule(
+            _LINEAR_BACKWARD,
+            "head-groups-1",
+            tuple(AxisFrom(i) for i in range(1, 8)),
+        ),
+    )
 
 
 def linear_attention_head_chunks(stage, chunk_size, variants):
@@ -26,6 +43,30 @@ def linear_attention_head_chunks(stage, chunk_size, variants):
     Its sequence metadata stays shared. The shape checks refuse other layouts
     rather than treating an arbitrary attention stage as head independent.
     """
+    if stage.isolated_call is not None:
+        target, positions = stage.isolated_call
+        backward = target == _LINEAR_BACKWARD
+        # The backward signature prepends dOutput and appends the gate and
+        # triangular factor saved in forward before the packed controls.
+        base = int(backward)
+        q = stage.inputs[positions[base]]
+        v = stage.inputs[positions[base + 2]]
+        heads = q.shape[1]
+        if chunk_size >= heads:
+            return None
+        ratio, remainder = divmod(v.shape[1], heads)
+        if not ratio or remainder:
+            raise ValueError("value heads must be a positive multiple of key heads")
+        key = ChunkAxis(1)
+        value = ChunkAxis(1, after=ratio)
+        parameter = ChunkAxis(0, after=ratio)
+        layouts = (key, key, value, value, value, parameter, parameter)
+        if backward:
+            saved = ChunkAxis(2, after=ratio)
+            layouts = (value, *layouts, saved, saved)
+        axes = dict(zip(positions[: len(layouts)], layouts, strict=True))
+        return AxisChunks(chunk_size, axes, variants, _linear_head_rules(ratio))
+
     matrices = {
         i: value
         for i, (value, role) in enumerate(
@@ -62,19 +103,7 @@ def linear_attention_head_chunks(stage, chunk_size, variants):
             raise ValueError(
                 f"unclassified linear-attention head input {i}: {value.shape}"
             )
-    rules = (
-        OperatorRule(
-            _LINEAR_ATTENTION,
-            "head-groups-1",
-            (AxisFrom(2), ChunkAxis(2, after=ratio), ChunkAxis(2, after=ratio)),
-        ),
-        OperatorRule(
-            "mlops.linear_attention_fla_gated_delta_rule_bwd.default",
-            "head-groups-1",
-            tuple(AxisFrom(i) for i in range(1, 8)),
-        ),
-    )
-    return AxisChunks(chunk_size, axes, variants, rules)
+    return AxisChunks(chunk_size, axes, variants, _linear_head_rules(ratio))
 
 
 def is_barrier(target):

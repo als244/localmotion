@@ -32,12 +32,20 @@ def retention(name, *, chunked):
     )
 
 
-def chunks(*, sequence_length, batch_size, chunk_size, expert_chunk_size):
+def chunks(
+    *,
+    sequence_length,
+    batch_size,
+    chunk_size,
+    expert_chunk_size,
+    linear_attention_head_chunk_size=None,
+):
     return text_execution_chunks(
         sequence_length=sequence_length,
         batch_size=batch_size,
         chunk_size=chunk_size,
         expert_chunk_size=expert_chunk_size,
+        linear_attention_head_chunk_size=linear_attention_head_chunk_size,
         rules=(*operator_chunk_rules(batch_size), *sonicmoe_chunk_rules()),
         expert_targets=(
             *(

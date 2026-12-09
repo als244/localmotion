@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from types import MappingProxyType
@@ -41,6 +42,33 @@ class RegionTask:
     output_domains: tuple[dict[str, ChunkAxis], ...]
     domain_rules: dict[str, tuple[OperatorRule, ...]]
     lifetime_report: dict[str, Any] | None = None
+
+
+def _isolated_call(graph):
+    inputs = {}
+    call = None
+    for node in graph.nodes:
+        if node.op == "placeholder":
+            inputs[node] = len(inputs)
+        elif node.op == "output" or (
+            call is not None
+            and node.target is operator.getitem
+            and node.args[0] is call
+        ):
+            continue
+        elif call is None and node.op == "call_function" and not node.kwargs:
+            if any(isinstance(arg, (list, tuple, dict)) for arg in node.args) or any(
+                value not in inputs for value in node.all_input_nodes
+            ):
+                return None
+            call = node
+        else:
+            return None
+    if call is None:
+        return None
+    return str(call.target), tuple(
+        inputs[arg] if isinstance(arg, Node) else None for arg in call.args
+    )
 
 
 def region_artifact(
@@ -246,6 +274,7 @@ def region_artifact(
                 checkpoint_stage_id or stage_id,
                 child.compatibility_digest,
                 tuple(MappingProxyType(dict(item)) for item in inherited),
+                _isolated_call(child.graph_module.graph),
             )
         )
         if config is not None:

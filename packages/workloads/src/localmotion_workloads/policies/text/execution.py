@@ -23,7 +23,7 @@ from localmotion.pytorch import (
 from localmotion.pytorch.partition import IsolateOperations
 from localmotion.task.inputs import TaskInputRole
 
-from .chunking import is_barrier
+from .chunking import LINEAR_ATTENTION_TARGETS, is_barrier, linear_attention_head_chunks
 
 
 def keep_local_intervals(graph, assignments, rules):
@@ -160,8 +160,18 @@ class TextExecutionChunks:
     inner_targets: tuple[str, ...] = ()
     variants: tuple[str, ...] = ("recompute",)
     inner: bool = False
+    linear_attention_head_chunk_size: int | None = None
 
     def configure_stage(self, stage):
+        if (
+            self.linear_attention_head_chunk_size
+            and not stage.terminal
+            and stage.isolated_call
+            and stage.isolated_call[0] in LINEAR_ATTENTION_TARGETS
+        ):
+            return linear_attention_head_chunks(
+                stage, self.linear_attention_head_chunk_size, self.variants
+            )
         # The target-logprob head already bounds each projection block. Its
         # forward-only export retains cross entropy with complete-microbatch
         # reductions; keep that region whole, as for a terminal training stage.

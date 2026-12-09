@@ -15,15 +15,15 @@ def text_build_candidates(
     max_sequence_length: int | None = None,
     projection_chunks: Sequence[int] = (0,),
     moe_chunks: Sequence[int] = (0,),
+    linear_attention_head_chunks: Sequence[int] = (0,),
     retention: Sequence[str] = ("cost-input",),
     partition: Policy | None = None,
     parallelism: Sequence[Parallelism] | None = None,
 ) -> BuildCandidates:
     """Make the build candidates for packed text from sizes and chunk choices.
 
-    Every combination of ``microbatch_tokens``, ``projection_chunks``,
-    ``moe_chunks`` and ``retention`` becomes one `BuildCase`, for
-    the ``build_candidates`` argument of `~localmotion.build_training`.
+    Each combination of microbatch length, chunk sizes and retention policy
+    produces one `BuildCase` for `~localmotion.build_training`.
     Each chunked case preserves attention boundaries within the batch.
     Standalone Build takes both packed sequence limits. These bounds size
     the attention kernels and the per-microbatch sequence metadata.
@@ -46,6 +46,10 @@ def text_build_candidates(
     moe_chunks : sequence of int, default (0,)
         Chunk sizes, in tokens, to try for expert computations, independently
         of ``projection_chunks``. Zero leaves them at the full microbatch.
+    linear_attention_head_chunks : sequence of int, default (0,)
+        Number of Q/K heads per group for the FLA gated DeltaNet recurrence.
+        Each group processes all tokens and the corresponding value heads.
+        Zero keeps all heads together.
     retention : sequence of str, default ("cost-input",)
         Retention policies to try. Each names what a stage keeps for backward
         in its saving and its recomputing variant: ``"cost-input"`` (values
@@ -79,6 +83,7 @@ def text_build_candidates(
     for label, choices in (
         ("projection_chunks", projection_chunks),
         ("moe_chunks", moe_chunks),
+        ("linear_attention_head_chunks", linear_attention_head_chunks),
     ):
         if not choices:
             raise ValueError(f"{label} must contain at least one size")
@@ -114,13 +119,18 @@ def text_build_candidates(
                     **({"partition": partition} if partition is not None else {}),
                     chunking=(
                         None
-                        if projection == expert == 0
+                        if projection == expert == heads == 0
                         else Policy(
                             "localmotion/text_chunks@1",
                             {
                                 "token_capacity": tokens,
                                 "chunk_size": projection or tokens,
                                 "expert_chunk_size": expert or tokens,
+                                **(
+                                    {"linear_attention_head_chunk_size": heads}
+                                    if heads
+                                    else {}
+                                ),
                             },
                         )
                     ),
@@ -132,11 +142,12 @@ def text_build_candidates(
                 max_datums=max_sequences_per_microbatch,
                 parallelism=layout,
             )
-            for layout, tokens, projection, expert, choice in product(
+            for layout, tokens, projection, expert, heads, choice in product(
                 axes.parallelism or (None,),
                 sizes,
                 projection_chunks,
                 moe_chunks,
+                linear_attention_head_chunks,
                 retention,
             )
         ],

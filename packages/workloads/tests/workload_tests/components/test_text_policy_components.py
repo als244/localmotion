@@ -204,6 +204,7 @@ def test_retention_component_keeps_existing_recipe_choices(name, chunked):
         {"token_capacity": 8, "chunk_size": True},
         {"token_capacity": 8, "chunk_size": 4.0},
         {"token_capacity": 8, "chunk_size": 4, "expert_chunk_size": 0},
+        {"token_capacity": 8, "chunk_size": 4, "linear_attention_head_chunk_size": 0},
         {"token_capacity": 2**31, "chunk_size": 4},
     ],
 )
@@ -213,6 +214,16 @@ def test_invalid_chunk_geometry_fails_before_policy_construction(config):
         registry.resolve_policy(
             "localmotion/text_chunks@1", kind="chunking", config=config
         )
+
+
+def test_saved_token_chunk_geometry_roundtrips_without_an_added_default():
+    registry = load_registry(["localmotion-workloads"])
+    geometry = {"token_capacity": 8, "chunk_size": 4, "expert_chunk_size": 4}
+    policy = registry.resolve_policy(
+        "localmotion/text_chunks@1", kind="chunking", config=geometry
+    )
+    assert policy.config == geometry
+    assert policy.create().chunking.linear_attention_head_chunk_size is None
 
 
 def test_policy_provider_change_invalidates_saved_source(monkeypatch):

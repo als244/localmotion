@@ -278,6 +278,10 @@ class StageInfo:
     input_domains : tuple of mapping of str to ChunkAxis
         For each execution-region input, the axes it is known to carry, by
         domain name; empty for a checkpoint stage.
+    isolated_call : tuple or None
+        For a region containing one operator and optional output unpacking,
+        its overload name and the region input position of each positional
+        operand. Literal operands have position None.
     """
 
     stage_id: str
@@ -290,6 +294,7 @@ class StageInfo:
     checkpoint_stage_id: str | None = None
     structural_contract: str | None = None
     input_domains: tuple[Mapping[str, ChunkAxis], ...] = ()
+    isolated_call: tuple[str, tuple[int | None, ...]] | None = None
 
 
 @runtime_checkable

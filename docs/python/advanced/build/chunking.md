@@ -90,6 +90,13 @@ implementation, `ChunkRegions` can nest. For example, the policy can run
 an expert region in 16384-token slices and its router projection in
 8192-token slices inside each one.
 
+For the FLA gated DeltaNet recurrence, `linear_attention_head_chunks=[0, 2]`
+builds candidates with all Q/K heads together and with two Q/K heads per
+call. Every group processes the complete packed sequence in forward and
+backward, with its corresponding value heads. The setting is independent
+of `projection_chunks` and `moe_chunks`. On Qwen4-35B-A3B, two Q/K heads
+per group give eight calls of four value heads each.
+
 ## Backward through the same 128K sequence
 
 Build differentiates the complete checkpoint stage first. It then applies

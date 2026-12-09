@@ -22,6 +22,20 @@ class Chunks:
             raise ValueError("text chunk geometry exceeds int32 token offsets")
 
 
+@dataclass(frozen=True, kw_only=True)
+class HeadChunks(Chunks):
+    linear_attention_head_chunk_size: int
+
+
+def chunk_config(*, linear_attention_head_chunk_size=None, **geometry):
+    # Unchanged candidates keep the canonical configuration in saved measurements.
+    if linear_attention_head_chunk_size is None:
+        return Chunks(**geometry)
+    return HeadChunks(
+        **geometry, linear_attention_head_chunk_size=linear_attention_head_chunk_size
+    )
+
+
 @dataclass(frozen=True)
 class Retention:
     name: str = "cost-input"
@@ -42,6 +56,9 @@ def chunks(config):
         batch_size=1,
         chunk_size=config.chunk_size,
         expert_chunk_size=config.expert_chunk_size,
+        linear_attention_head_chunk_size=getattr(
+            config, "linear_attention_head_chunk_size", None
+        ),
     )
 
 
@@ -63,7 +80,7 @@ def register(registry):
         providers=("mlops",),
     )
     registry.add_policy(
-        PolicyComponent("localmotion/text_chunks@1", "chunking", Chunks, chunks),
+        PolicyComponent("localmotion/text_chunks@1", "chunking", chunk_config, chunks),
         source=source,
     )
     registry.add_policy(

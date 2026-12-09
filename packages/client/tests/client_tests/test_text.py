@@ -41,6 +41,8 @@ def test_default_fields_remain_schema_defaults_and_explicit_datum_is_unshifted()
         ("projection_chunks", [-1]),
         ("moe_chunks", [True]),
         ("moe_chunks", [0, 0]),
+        ("linear_attention_head_chunks", [-1]),
+        ("linear_attention_head_chunks", [True]),
         ("retention", []),
         ("retention", ["cost-input", "cost-input"]),
         ("retention", ["unknown"]),
@@ -52,6 +54,21 @@ def test_invalid_build_candidates_fail_on_the_client(field, values):
     options = {"microbatch_tokens": [8192], field: values}
     with pytest.raises(ValueError):
         text_build_candidates(**options)
+
+
+def test_linear_attention_head_candidates_serialize_with_token_chunking_disabled():
+    from localmotion_client.text import text_build_candidates
+
+    whole, grouped = text_build_candidates(
+        microbatch_tokens=[257], linear_attention_head_chunks=[0, 3]
+    ).cases
+    assert whole.build.to_dict()["chunking"] is None
+    assert grouped.build.to_dict()["chunking"]["config"] == {
+        "token_capacity": 257,
+        "chunk_size": 257,
+        "expert_chunk_size": 257,
+        "linear_attention_head_chunk_size": 3,
+    }
 
 
 def test_text_candidates_share_requested_checkpoint_boundaries():

@@ -5,11 +5,14 @@ import torch
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
+from engine_tests.pytorch.chunking.test_composition import executable as execute_regions
 from localmotion.pytorch.capture.aot import capture_graph_pair
 from localmotion.pytorch.capture.artifacts import GraphArtifact, TensorGeometry
 from localmotion.pytorch.chunking import AxisChunks, ChunkAxis, StageInfo
+from localmotion.pytorch.chunking.regions import region_artifact
 from localmotion.pytorch.chunking.transform import chunk_artifact
 from localmotion.task.inputs import TaskInputRole
+from localmotion.training.components import load_registry
 from localmotion_workloads.integrations.mlops import operator_chunk_rules
 from localmotion_workloads.policies.text.chunking import TextAxisChunks, is_barrier
 
@@ -200,16 +203,41 @@ def test_linear_attention_head_groups_preserve_complete_packed_recurrence(budget
             gradients = executable(backward)(
                 *actual[-pair.saved_value_count :], tangent
             )
-        for value, reference in zip(
-            (actual[0], *gradients), (expected[0], *full), strict=True
-        ):
-            if reference is None:
-                assert value is None
-                continue
-            relative = (
-                value.float() - reference.float()
-            ).norm() / reference.float().norm().clamp_min(1e-8)
-            assert relative < 0.02, float(relative)
+        # Exercise the registered text policy after differentiation. Region
+        # placeholders can be in a different order from provider operands.
+        policy = (
+            load_registry(["localmotion-workloads"])
+            .resolve_policy(
+                "localmotion/text_chunks@1",
+                kind="chunking",
+                config={
+                    "token_capacity": 259,
+                    "chunk_size": 7,
+                    "linear_attention_head_chunk_size": 3,
+                },
+            )
+            .create()
+        )
+        fwd = region_artifact(pair.forward, policy, stage_id="linear", variant=variant)
+        bwd = region_artifact(pair.backward, policy, stage_id="linear", variant=variant)
+        for task, direction in ((fwd, "fwd"), (bwd, "bwd")):
+            target = f"mlops.linear_attention_fla_gated_delta_rule_{direction}.default"
+            assert any(target in r.operator_targets for r in task.regions.children)
+            for region in task.regions.children:
+                if target in region.operator_targets:
+                    assert region.chunking.identity["rows"] == 4
+                    assert region.chunking.identity["chunk_size"] == 3
+        out = execute_regions(fwd)(*inputs)
+        adjoints = execute_regions(bwd)(*out[-pair.saved_value_count :], tangent)
+        for values in ((actual[0], *gradients), (out[0], *adjoints)):
+            for value, reference in zip(values, (expected[0], *full), strict=True):
+                if reference is None:
+                    assert value is None
+                    continue
+                relative = (
+                    value.float() - reference.float()
+                ).norm() / reference.float().norm().clamp_min(1e-8)
+                assert relative < 0.02, float(relative)
 
 
 @pytest.mark.cuda
