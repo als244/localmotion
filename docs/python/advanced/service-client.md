@@ -655,6 +655,13 @@ The deployment installs Nsight and provides collector host, disk and finalizatio
 allowances through `ServerLimits.creation.profiler`; client settings contain no
 server paths or executable names. Captured timings include profiler overhead.
 
+Size `disk_bytes` for the peak temporary storage of one collector. Nsight
+can write several GiB of scratch while flushing a much smaller final report.
+At launch, each selected worker's node checks free space on the scratch
+filesystem against that allowance. Other processes can still consume space
+during capture. On Chicago, two 64K Qwen4 updates used 5.99 GiB of scratch
+for a 375 MiB report. [Qwen4 example](../../../examples/pipeline/qwen4/README.md)
+
 The [regression walkthrough](training-workflow.md) uses NumPy batches to show
 whole updates, gradient accumulation and checkpoint resume. For a runnable
 example with a token corpus, see [Llama checkpoint continuation](../../../examples/advanced/checkpoint_resume.py).

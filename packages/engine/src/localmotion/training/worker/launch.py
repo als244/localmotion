@@ -132,6 +132,7 @@ def launch_worker(
         log_limit_bytes=logs.limit_bytes,
         startup_timeout=startup_timeout,
         shutdown_grace_seconds=5 if capture is None else capture.limits.finish_seconds,
+        wrapped=capture is not None,
     )
     try:
         if capture is not None:

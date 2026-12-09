@@ -1,6 +1,7 @@
 """Actual inherited private sockets, startup/execute fencing and owned cleanup."""
 
 import os
+import select
 import socket
 import sys
 from dataclasses import replace
@@ -95,6 +96,36 @@ def test_private_control_survives_large_logs_and_closes_orderly_on_eof(tmp_path,
         log.bytes_seen == 1 << 20 and log.truncated for log in child.process.logs
     )
     assert all(log.bytes_written == 1024 for log in child.process.logs)
+
+
+def test_worker_death_closes_control_while_collector_remains_alive(tmp_path):
+    script = """
+import os, signal, sys
+from localmotion.orchestration.launch.connected import worker_control_socket
+
+if os.fork() == 0:
+    with worker_control_socket(int(sys.argv[1]), wrapped=True) as control:
+        control.sendall(b'ready')
+        assert control.recv(1) == b'x'
+        os._exit(42)
+os.wait()
+signal.pause()
+"""
+    with ConnectedProcess(
+        lambda fd: [sys.executable, "-c", script, str(fd)],
+        environment=os.environ,
+        directory=tmp_path / "logs",
+        cwd=tmp_path,
+        startup_timeout=5,
+        shutdown_grace_seconds=0,
+        wrapped=True,
+    ) as child:
+        assert child.stream.read(5) == b"ready"
+        child.ready()
+        child.stream.write(b"x")
+        assert select.select([child.stream], [], [], 5)[0]
+        assert child.stream.read(1) == b""
+        assert child.process.returncode is None
 
 
 @pytest.mark.parametrize("guard", [False, True])

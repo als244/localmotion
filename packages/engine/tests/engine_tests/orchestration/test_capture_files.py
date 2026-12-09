@@ -1,5 +1,6 @@
 """Native reports share existing output ownership and require actual producer exit."""
 
+import errno
 import os
 import sys
 from contextlib import contextmanager
@@ -8,10 +9,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from localmotion.orchestration.capture import files as capture_files
 from localmotion.orchestration.capture.files import (
     CaptureFiles,
     CollectorLimits,
     capture_worker_environment,
+    require_capture_space,
 )
 from localmotion.orchestration.capture.progress import write_progress
 from localmotion.orchestration.capture.settings import ProfilerSettings
@@ -167,6 +170,19 @@ def test_collector_exit_failure_survives_complete_worker_evidence(
         result = ctx.files.outcome()
         assert result.window.state == "complete" and result.status == "failed"
         assert result.report is not None and result.error
+
+
+def test_capture_checks_physical_free_space_before_worker_launch(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        capture_files.shutil, "disk_usage", lambda _: SimpleNamespace(free=1024)
+    )
+    require_capture_space(tmp_path, 1024)
+    with (
+        pytest.raises(OSError, match="1024 bytes available") as failure,
+        capture(tmp_path),
+    ):
+        pytest.fail("started a collector with insufficient scratch space")
+    assert failure.value.errno == errno.ENOSPC
 
 
 def test_failed_reservation_releases_capture_metadata_and_disk(tmp_path):

@@ -1,8 +1,9 @@
 """Node-daemon-owned child control sockets, separate from bounded process logs."""
 
 import os
-from collections.abc import Callable, Mapping, Sequence
-from contextlib import suppress
+import socket
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from socket import SHUT_RDWR, socketpair
 from tempfile import TemporaryDirectory
@@ -15,6 +16,33 @@ from .supervision import OwnedProcess
 
 # Leave space in a Unix socket address for a provider's subdirectory and socket.
 _SOCKET_TMPDIR_BYTES = 64
+
+
+@contextmanager
+def _launch_fd(endpoint: socket.socket, wrapped: bool) -> Iterator[int]:
+    if not wrapped:
+        yield endpoint.fileno()
+        return
+    # A collector may retain every inherited fd after its worker dies. Pass
+    # the control endpoint in a message only the worker will receive.
+    sender, receiver = socketpair()
+    with sender, receiver:
+        socket.send_fds(sender, [b"\0"], [endpoint.fileno()])
+        yield receiver.fileno()
+
+
+def worker_control_socket(fd: int, *, wrapped: bool) -> socket.socket:
+    """Open the private control endpoint in the actual worker process."""
+    inherited = socket.socket(fileno=fd)
+    if not wrapped:
+        return inherited
+    with inherited:
+        _, descriptors, _, _ = socket.recv_fds(inherited, 1, 1)
+    if len(descriptors) != 1:
+        raise ValueError("missing worker control descriptor")
+    control = socket.socket(fileno=descriptors[0])
+    control.set_inheritable(False)
+    return control
 
 
 class ConnectedProcess:
@@ -36,6 +64,7 @@ class ConnectedProcess:
         startup_timeout: float = 120,
         shutdown_grace_seconds: float = 5,
         guard_fds: Sequence[int] | None = None,
+        wrapped: bool = False,
     ) -> None:
         if number(startup_timeout, "worker startup timeout", minimum=0) == 0:
             raise ValueError("worker startup timeout must be positive")
@@ -63,15 +92,16 @@ class ConnectedProcess:
                         alias = Path(self._short_tmp.name) / "tmp"
                         alias.symlink_to(target, target_is_directory=True)
                         environment = {**environment, "TMPDIR": str(alias)}
-                self.process = OwnedProcess(
-                    command(child.fileno()),
-                    environment=environment,
-                    directory=directory,
-                    cwd=cwd,
-                    log_limit_bytes=log_limit_bytes,
-                    pass_fds=(child.fileno(),),
-                    guard_fds=guard_fds,
-                )
+                with _launch_fd(child, wrapped) as descriptor:
+                    self.process = OwnedProcess(
+                        command(descriptor),
+                        environment=environment,
+                        directory=directory,
+                        cwd=cwd,
+                        log_limit_bytes=log_limit_bytes,
+                        pass_fds=(descriptor,),
+                        guard_fds=guard_fds,
+                    )
             except BaseException:
                 self.stream.close()
                 raise

@@ -23,6 +23,7 @@ from uuid import uuid4
 from localmotion.orchestration.capture.files import (
     capture_worker_environment,
     check_capture_directory,
+    require_capture_space,
 )
 from localmotion.orchestration.capture.nsight import (
     DEFAULT_EXECUTABLE,
@@ -609,6 +610,7 @@ class DaemonAssignments:
                 profiler_settings, executable=self._profiler_executable, output_dir=None
             )
             capture_dir = worker_root / "profiler"
+            require_capture_space(worker_root, disk_bytes)
             capture_dir.mkdir(mode=0o700, exist_ok=True)
             (capture_dir / "tmp").mkdir(mode=0o700, exist_ok=True)
             progress_path = capture_dir / "window.json"
@@ -663,6 +665,7 @@ class DaemonAssignments:
             log_limit_bytes=log_limit_bytes,
             startup_timeout=float(startup_timeout),
             shutdown_grace_seconds=shutdown_grace_seconds,
+            wrapped=capture_state is not None,
         )
         # Service-side RelayedStream enforces startup_timeout; the daemon's
         # local AF_UNIX relay must stay open across idle gaps between steps.

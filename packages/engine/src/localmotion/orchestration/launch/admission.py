@@ -253,6 +253,7 @@ class NodeLease:
         log_limit_bytes: int = 64 << 20,
         startup_timeout: float = 120,
         shutdown_grace_seconds: float = 5,
+        wrapped: bool = False,
     ) -> ConnectedProcess:
         """Launch once on a reserved slot, setting visibility before any import."""
         with self._lock:
@@ -276,6 +277,7 @@ class NodeLease:
                 startup_timeout=startup_timeout,
                 shutdown_grace_seconds=shutdown_grace_seconds,
                 guard_fds=self._owner.guard_fds,
+                wrapped=wrapped,
             )
             self._children[device_id] = child
             return child

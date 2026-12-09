@@ -9,6 +9,7 @@ from typing import BinaryIO, cast
 from localmotion.checkpoint.file_digest import checksum_cache
 from localmotion.diagnostics.progress import Progress, phase
 from localmotion.orchestration.capture.progress import write_progress
+from localmotion.orchestration.launch.connected import worker_control_socket
 from localmotion.orchestration.launch.file_grants import resolve_file, verify_file
 from localmotion.training.components import InitializationRuntime, load_registry
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
@@ -125,7 +126,9 @@ def main() -> None:
     with (
         Progress(lambda message: print(message, flush=True)).activate(),
         checksum_cache(args.checksum_cache),
-        socket.socket(fileno=args.control_fd) as control,
+        worker_control_socket(
+            args.control_fd, wrapped=args.profiler_progress is not None
+        ) as control,
     ):
         if control.family != socket.AF_UNIX or control.type != socket.SOCK_STREAM:
             raise ValueError("worker requires an inherited private stream socket")

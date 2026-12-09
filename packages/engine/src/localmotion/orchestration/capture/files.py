@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import errno
 import getpass
 import hashlib
 import os
 import re
+import shutil
 import tempfile
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -135,6 +137,17 @@ def capture_worker_environment(
     return env
 
 
+def require_capture_space(directory: Path, disk_bytes: int) -> None:
+    """Check the configured per-rank allowance on the collector's filesystem."""
+    free = shutil.disk_usage(directory).free
+    if free < disk_bytes:
+        raise OSError(
+            errno.ENOSPC,
+            f"profiler scratch filesystem has {free} bytes available, "
+            f"below the configured collector allowance of {disk_bytes} bytes",
+        )
+
+
 def check_capture_directory(
     directory: Path, *, max_files: int, disk_bytes: int
 ) -> None:
@@ -176,6 +189,7 @@ class CaptureFiles:
             raise ValueError("capture requires a live node lease")
         if device_id is not None and device_id not in lease.request.devices:
             raise ValueError("collector device is not reserved")
+        require_capture_space(root, limits.disk_bytes)
         self.settings = replace(settings, executable=limits.executable, output_dir=None)
         self.limits, self._lease = limits, lease
         self._device = device_id
