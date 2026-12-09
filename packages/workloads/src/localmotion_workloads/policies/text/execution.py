@@ -120,9 +120,21 @@ class TextExecutionBoundaries:
             if node.name not in assigned:
                 continue
             value = node.meta.get("val")
+            provenance = node.meta.get("execution_provenance")
+            # A scalar offset of a model weight is shared by every token.
+            # Keeping it with its consumers lets the compiler fuse the offset
+            # without materializing all token activations across a region cut.
+            weight_offset = (
+                provenance is not None
+                and provenance.role in (TaskInputRole.PARAMETER, TaskInputRole.BUFFER)
+                and node.target
+                in (torch.ops.aten.add.Tensor, torch.ops.aten.sub.Tensor)
+                and any(isinstance(arg, (int, float)) for arg in node.args[:2])
+            )
             shared = (
                 str(node.target)
                 in ("aten.add.Tensor", "aten.sub.Tensor", "aten.cat.default")
+                and not weight_offset
                 and hasattr(value, "shape")
                 and not any(
                     int(dim) >= self.sequence_length

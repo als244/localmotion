@@ -19,6 +19,40 @@ from localmotion_workloads.policies.text.execution import (
 )
 
 
+def test_scalar_weight_offset_keeps_token_intermediates_inside_the_chunk():
+    def backward(x, weight, dy):
+        y = x.sin()
+        effective_weight = weight.float() + 1.0
+        return dy * y * effective_weight
+
+    inputs = torch.randn(1, 17, 5), torch.randn(5).bfloat16(), torch.randn(1, 17, 5)
+    artifact = GraphArtifact.capture(
+        kind="backward",
+        graph_module=make_fx(backward)(*inputs),
+        example_inputs=inputs,
+        input_provenance=tuple(
+            TaskInputProvenance(role)
+            for role in (
+                TaskInputRole.ACTIVATION,
+                TaskInputRole.PARAMETER,
+                TaskInputRole.ACTIVATION,
+            )
+        ),
+    )
+    policy = text_execution_chunks(
+        sequence_length=17,
+        batch_size=1,
+        chunk_size=8,
+        expert_chunk_size=8,
+        rules=(),
+        expert_targets=(),
+    )
+    result = region_artifact(artifact, policy, stage_id="backward", variant=None)
+    (region,) = result.regions.children
+    assert region.chunking is not None
+    torch.testing.assert_close(executable(result)(*inputs), (backward(*inputs),))
+
+
 @pytest.mark.parametrize("batch", [1, 2])
 def test_forward_loss_joins_completed_token_reduction_once(batch):
     # Evaluation combines a complete head loss with auxiliary * valid tokens.
