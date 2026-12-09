@@ -8,7 +8,7 @@ The checkpoint reader accepts the conditional-generation and text-only prefixes.
 
 `Model.from_pretrained` recognizes both the BF16 and FP8 releases from their metadata. Both resolve to `localmotion/qwen4moe@1`. In the FP8 release all 40 blocks store every routed expert's gate, up and down projections in E4M3 with one FP32 scale per 128×128 block. Their shared experts, routers and mixer projections use BF16. The 128 Engram shards store E4M3 values with one shared BF16 scale. The lookup reads selected rows directly from mapped host memory and returns BF16. [Checkpoint configuration](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json)
 
-Frozen expert banks retain their checkpoint representation. On GPUs with compute capability 8.9 or newer, the local grouped expert path computes a dynamic activation scale per row and 128 input features inside each FP8 projection. This applies to forward and input gradients with or without routed-expert LoRA. Older CUDA GPUs use BF16 products with tiled weight decoding. The default for trainable routed banks is a BF16 compute weight. To keep them in their original format, use the model setting below with an FP32 optimizer master. The encoder recomputes the weight scales from the updated master each step. A trainable Engram table uses the default BF16 compute-weight setting.
+Frozen expert banks retain their checkpoint representation. On GPUs with compute capability 8.9 or newer, the local grouped expert path quantizes each activation row once per projection with a dynamic scale per 128 input features. Output tiles reuse the quantized activations and scales in forward and input-gradient products, with or without routed-expert LoRA. Older CUDA GPUs use BF16 products with tiled weight decoding. The default for trainable routed banks is a BF16 compute weight. To keep them in their original format, use the model setting below with an FP32 optimizer master. The encoder recomputes the weight scales from the updated master each step. A trainable Engram table uses the default BF16 compute-weight setting.
 
 ```python
 from localmotion_client import Model
@@ -21,6 +21,10 @@ model = Model.from_pretrained(
 ```
 
 ## Text fine-tuning
+
+The Qwen4 `mlops_ep` resource currently requests BF16 expert compute. The
+1×128 activation scaling described above applies to the local `mlops`
+implementation.
 
 Use `Model.from_pretrained(path, lora=LoRA(rank=16))` for the standard adapter targets. They include the routed experts' fused gate/up and down banks in every block, the full-attention projections, and the DeltaNet input and output projections. The last-two-block pipeline variants train block 38 and the attention, experts and hyper-connections in block 39 at 64K or 128K. All hard top-k indexers stay frozen. The data-parallel and expert-parallel models expose the same base parameter names. These fine-tuning examples use the data-parallel model. [64K pipeline example](../../../../../../../../examples/pipeline/qwen4/README.md#64k-last-two-blocks) · [128K pipeline example](../../../../../../../../examples/pipeline/qwen4/README.md#128k-last-two-blocks)
 
