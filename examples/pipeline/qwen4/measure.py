@@ -1,4 +1,4 @@
-"""Measure the saved 64K candidates on the training GPU."""
+"""Measure the selected Qwen4 variant's candidates on the training GPU."""
 
 import os
 

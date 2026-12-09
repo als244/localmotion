@@ -106,7 +106,7 @@ See the [model catalog](../../catalog.md) for supported models.
 
 ## Pinned host parameters
 
-`BuildOptions.mapped_parameters` selects parameters by their ordinary PyTorch names or glob patterns. The `"host"` placement reserves the bytes in the pinned host spill pool. CUDA kernels use the mapped device pointer directly. Include the table size in the Plan's spill budget. Qwen4 uses this placement by default for its frozen Engram table.
+`BuildOptions.mapped_parameters` selects parameters by their ordinary PyTorch names or glob patterns. The `"host"` placement reserves the bytes in the pinned host spill pool. Kernels read the parameter directly from pinned memory through its mapped pointer. Include the table size in the Plan's spill budget. Qwen4 uses this placement by default for its frozen Engram table.
 
 A single-rank worker can also train the table. With FP32 gradient accumulation and MLOps AdamW, `sparse_gradient_rows` sets the maximum number of distinct rows across all microbatches in one update. Repeated rows share a slot. Exceeding capacity raises an error. The parameter, its AdamW moments and any master weight each retain their own pinned storage.
 

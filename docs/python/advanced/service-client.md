@@ -659,8 +659,7 @@ Size `disk_bytes` for the peak temporary storage of one collector. Nsight
 can write several GiB of scratch while flushing a much smaller final report.
 At launch, each selected worker's node checks free space on the scratch
 filesystem against that allowance. Other processes can still consume space
-during capture. On Chicago, two 64K Qwen4 updates used 5.99 GiB of scratch
-for a 375 MiB report. [Qwen4 example](../../../examples/pipeline/qwen4/README.md)
+during capture.
 
 The [regression walkthrough](training-workflow.md) uses NumPy batches to show
 whole updates, gradient accumulation and checkpoint resume. For a runnable

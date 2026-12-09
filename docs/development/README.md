@@ -20,6 +20,8 @@ tooling belongs in `tools/`. Examples, planning tools and release qualification
 consume installed APIs and do not contain alternate engine implementations.
 
 Public documentation is normative and describes only shipped behavior.
+Identify benchmark systems by accelerator model, count and memory budget.
+Use repository-relative paths and configurable endpoints in public examples.
 Root-cause narratives, engineering plans, and logs belong under the ignored
 internal documentation tree, `docs/internal/`.
 

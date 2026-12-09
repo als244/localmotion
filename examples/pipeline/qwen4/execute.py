@@ -1,4 +1,4 @@
-"""Train on consecutive 64K windows and trace the update after timing."""
+"""Train on consecutive full-length windows and trace the update after timing."""
 
 import argparse
 import json
@@ -12,7 +12,7 @@ from localmotion_client import Execution, ServiceClient
 from localmotion_client.display import CommandTable
 from localmotion_client.text import text_batch_statistics
 
-from .settings import DATA, OUTPUT, SEQUENCE_LENGTH, STAGING_BYTES
+from .settings import DATA, LAST_TWO, OUTPUT, SEQUENCE_LENGTH, STAGING_BYTES
 
 
 def save_capture(training):
@@ -32,7 +32,7 @@ def main():
     parser.add_argument(
         "--profile", action="store_true", help="Capture two more updates"
     )
-    parser.add_argument("--export-weights", type=Path, help="Save the trained adapters")
+    parser.add_argument("--export-weights", type=Path, help="Save the trained weights")
     args = parser.parse_args()
     if args.ordinary_steps < 1:
         parser.error("--ordinary-steps must be positive")
@@ -82,7 +82,8 @@ def main():
             rate = args.ordinary_steps * SEQUENCE_LENGTH / ordinary_seconds
             print(f"{args.ordinary_steps} ordinary updates: {rate:,.1f} tokens/s")
             if args.export_weights:
-                weights = training.export_weights(name="qwen4-lora").result()
+                name = "qwen4-last-two" if LAST_TWO else "qwen4-lora"
+                weights = training.export_weights(name=name).result()
                 weights.download(args.export_weights).result()
         finally:
             training.close().result()

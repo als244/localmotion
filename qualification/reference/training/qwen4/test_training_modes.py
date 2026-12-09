@@ -7,6 +7,7 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
+from examples.pipeline.qwen4.settings import last_two_parameters
 from localmotion.training.components import load_registry
 from localmotion_client import LoRA, Model
 from localmotion_workloads.models.catalog import reader
@@ -37,7 +38,7 @@ def test_two_update_reference(tmp_path, monkeypatch, mode):
         **(
             {"lora": LoRA(rank=16, alpha=16)}
             if adapters
-            else {"trainable": ("blocks.2.*", "blocks.3.*")}
+            else {"trainable": last_two_parameters(final_block=3)}
         ),
     )
     local = (
@@ -71,12 +72,20 @@ def test_two_update_reference(tmp_path, monkeypatch, mode):
     else:
         for block in reference.model.layers[-2:]:
             block.requires_grad_(True)
+        reference.model.layers[-1].self_attn.indexer.requires_grad_(False)
         reference_parameters = [p for p in reference.parameters() if p.requires_grad]
         assert all(name.startswith(("blocks.2.", "blocks.3.")) for name in trained)
     local_optim, ref_optim = [
-        torch.optim.AdamW(params, lr=0.0003, eps=1e-6, weight_decay=0, foreach=False)
+        torch.optim.AdamW(params, lr=0.0003, eps=1e-6, weight_decay=0.01, foreach=False)
         for params in (list(trained.values()), reference_parameters)
     ]
+    indexers = [
+        (p, p.detach().clone(), opt)
+        for model, opt in ((local, local_optim), (reference, ref_optim))
+        for name, p in model.named_parameters()
+        if ".indexer." in name
+    ]
+    assert indexers
     tokens = torch.randint(3, local.config.vocab_size, (1, 42))
     targets = tokens.roll(-1, -1).flatten()
     first = local.blocks[0].moe.experts.gate_up_weight.detach().clone()
@@ -110,9 +119,7 @@ def test_two_update_reference(tmp_path, monkeypatch, mode):
                 opt.step()
             for name, p in trained.items():
                 _, index, suffix = name.split(".", 2)
-                if p.grad is None:
-                    assert not adapters and ".indexer." in name
-                    continue
+                assert p.grad is not None, name
                 for which, actual in (
                     ("gradient", p.grad),
                     ("weight", p),
@@ -135,6 +142,9 @@ def test_two_update_reference(tmp_path, monkeypatch, mode):
                 if adapters and step == 1:
                     assert p.grad.count_nonzero(), name
         assert torch.equal(first, local.blocks[0].moe.experts.gate_up_weight)
+        for p, initial, opt in indexers:
+            assert not p.requires_grad and p.grad is None and p not in opt.state
+            assert torch.equal(p, initial)
 
 
 def test_training_audit_checks_tensor_directions_and_final_loss(tmp_path):

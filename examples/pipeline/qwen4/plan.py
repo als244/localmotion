@@ -1,4 +1,4 @@
-"""Choose a 64K-token LoRA schedule within a 24 GiB device budget."""
+"""Plan one full sequence per update within a 24 GiB device budget."""
 
 from localmotion import plan_training
 from localmotion_client import BatchConfig, Memory, PlanCandidates

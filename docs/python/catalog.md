@@ -128,4 +128,4 @@ The Qwen4 Engram table defaults to frozen in pinned host spill. Default LoRA cov
 
 For long documents, `text_build_candidates` can chunk token-local projections and routed experts independently. DeltaNet and indexed attention keep the complete document history. [Configure long-context chunks and checkpoint boundaries](advanced/build/chunking.md)
 
-The single-GPU pipeline example trains rank-32 adapters on one 65,536-token sequence per update with a 24 GiB device budget. Build compares unchunked projections and experts with 8,192-token chunks for both. [Qwen4-35B-A3B pipeline example](../../examples/pipeline/qwen4/README.md)
+The single-GPU pipeline uses one sequence per update and a 24 GiB device budget. It trains rank-32 adapters in all 40 blocks at 65,536 tokens, or fine-tunes the final two blocks at 65,536 or 131,072 tokens with all sparse indexers frozen. Each variant prints the workload's parameter summary before Build. [64K LoRA](../../examples/pipeline/qwen4/README.md#64k-lora) · [64K last two blocks](../../examples/pipeline/qwen4/README.md#64k-last-two-blocks) · [128K last two blocks](../../examples/pipeline/qwen4/README.md#128k-last-two-blocks)

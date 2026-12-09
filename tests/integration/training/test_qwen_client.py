@@ -10,6 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from localmotion import parameter_summary
 from localmotion.parallelism import Parallelism
 from localmotion.training.components import load_registry
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
@@ -169,3 +170,27 @@ def test_chunk_and_retention_choices_resolve_with_checkpoint_router_weight(
                 )
                 <= 16
             )
+
+
+@pytest.mark.parametrize(
+    "variant,length", [("last-two-64k", 65536), ("last-two-128k", 131072)]
+)
+def test_qwen4_last_two_variant_freezes_every_sparse_indexer(
+    monkeypatch, variant, length
+):
+    monkeypatch.setenv("QWEN_VARIANT", variant)
+    monkeypatch.delenv("LOCALMOTION_OUTPUT", raising=False)
+    recipe = runpy.run_module("examples.pipeline.qwen4.settings")
+    assert recipe["SEQUENCE_LENGTH"] == length
+    assert recipe["OUTPUT"] == Path(f"runs/qwen4-{variant}")
+    workload = recipe["workload"]()
+    model = replace(
+        workload.model, name="qwen4moe", config={"preset": "35b-a3b"}, initialize=None
+    )
+    summary = parameter_summary(replace(workload, model=model))
+    selected = [p for p in summary.parameters if p.trainable]
+    indexers = [p for p in summary.parameters if ".mixer.indexer." in p.name]
+    assert len(selected) == 41 and summary.trainable_parameters == 1_695_879_872
+    assert len(indexers) == 30 and all(not p.trainable for p in indexers)
+    assert {p.name.split(".")[1] for p in selected} == {"38", "39"}
+    assert model.lora is None

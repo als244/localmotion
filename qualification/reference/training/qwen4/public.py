@@ -12,6 +12,7 @@ from pathlib import Path
 
 import torch
 
+from examples.pipeline.qwen4.settings import last_two_parameters
 from localmotion import build_training, load_plans, plan_training
 from localmotion.server import BearerTokens, Server, ServerLimits
 from localmotion_client import (
@@ -34,7 +35,7 @@ def build(args):
     selection = (
         {"lora": LoRA(rank=16, alpha=16)}
         if args.mode == "lora"
-        else {"trainable": ("blocks.38.*", "blocks.39.*")}
+        else {"trainable": last_two_parameters(final_block=39)}
     )
     dtype = "float32" if args.optimizer_precision == "fp32" else "bfloat16"
     precision = {
