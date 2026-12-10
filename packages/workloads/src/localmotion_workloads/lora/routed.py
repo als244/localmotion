@@ -68,7 +68,16 @@ def expert_lora(
     top_k,
     routing_mode,
     scale,
+    compute_precision=None,
 ):
+    """Evaluate dense expert banks and adapters in their native tensor dtype."""
+    if compute_precision is not None and not (
+        compute_precision == "bf16" and hidden.dtype == torch.bfloat16
+    ):
+        raise ValueError(
+            f"PyTorch routed LoRA with {hidden.dtype} inputs cannot model "
+            f"compute_precision={compute_precision!r}"
+        )
     flat = hidden.reshape(-1, hidden.shape[-1])
     logits = F.linear(flat.to(router_weight.dtype), router_weight).float()
     probabilities = logits.softmax(-1)
