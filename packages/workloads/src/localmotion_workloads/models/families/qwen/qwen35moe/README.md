@@ -74,6 +74,15 @@ bf16 = Model.from_pretrained("Qwen/Qwen3.8-2.4T-A95B")
 fp8 = Model.from_pretrained("Qwen/Qwen3.8-2.4T-A95B-FP8")
 ```
 
+If the checkpoint is already on shared storage, pass its absolute directory
+to `Model.from_pretrained`, for example
+`Model.from_pretrained("/models/Qwen3.8-2.4T-A95B-FP8")`. Workers validate
+the index and shard headers in place. Each worker reads matching-dtype weights
+in file order directly into its assigned host storage. An expert-parallel
+worker reads only its own expert rows. BF16 gate/up banks require a row
+interleave for expert parallelism. FP8 scales and promoted trainable weights
+use bounded CPU conversions.
+
 ## Construction
 
 ```python
