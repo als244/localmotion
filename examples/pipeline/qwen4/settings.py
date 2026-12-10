@@ -32,11 +32,13 @@ STAGING_BYTES = 1152 << 20
 
 
 def last_two_parameters(final_block):
-    """Train the final DeltaNet and sparse-attention blocks, freezing the indexer."""
+    """Select the final two blocks with fixed MoE routers and sparse indexers."""
+    blocks = (final_block - 1, final_block)
     return (
-        f"blocks.{final_block - 1}.*",
-        f"blocks.{final_block}.*hyper_connection.*",
-        f"blocks.{final_block}.moe.*",
+        *(f"blocks.{i}.*hyper_connection.*" for i in blocks),
+        *(f"blocks.{i}.moe.experts.*" for i in blocks),
+        *(f"blocks.{i}.moe.shared.*" for i in blocks),
+        f"blocks.{final_block - 1}.mixer.*",
         f"blocks.{final_block}.mixer.w*",
         f"blocks.{final_block}.mixer.[qk]_norm.*",
     )

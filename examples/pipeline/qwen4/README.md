@@ -7,8 +7,8 @@ frozen Engram table in pinned host memory. [Workload settings](settings.py)
 | Variant | Sequence and global batch | Trainable weights |
 | --- | ---: | --- |
 | `lora-64k` (default) | 65,536 tokens | Rank-32 LoRA, alpha 32, on the attention, DeltaNet and routed expert projections in all 40 blocks |
-| `last-two-64k` | 65,536 tokens | 41 tensors in decoder blocks 38 and 39, with all sparse indexers frozen |
-| `last-two-128k` | 131,072 tokens | 41 tensors in decoder blocks 38 and 39, with all sparse indexers frozen |
+| `last-two-64k` | 65,536 tokens | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
+| `last-two-128k` | 131,072 tokens | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
 
 From the repository root, set `QWEN_CHECKPOINT` to the checkpoint directory
 available to Build, data preparation and the training service. The default
@@ -150,9 +150,10 @@ python -m examples.pipeline.qwen4.plan
 python -m examples.pipeline.qwen4.execute
 ```
 
-AdamW updates 21 parameter tensors in block 38 (851,167,424 scalars) and 20
-in block 39 (844,712,448 scalars). Both blocks train their experts and
-hyper-connections. Block 38 also trains its DeltaNet mixer, and block 39
+AdamW updates 20 parameter tensors in block 38 (850,643,136 scalars) and 19
+in block 39 (844,188,160 scalars). Both blocks train their routed experts,
+shared experts (including their gates), and hyper-connections. All 40 MoE
+router projections stay frozen. Block 38 also trains its DeltaNet mixer, and block 39
 trains its attention projections and query/key norms. The three weights in
 block 39's separate indexer choose integer top-k block IDs. Cross-entropy
 has no gradient through that choice. The workload explicitly freezes all 30
@@ -163,7 +164,7 @@ Build prints the following counts. Model compute uses BF16. AdamW accumulates
 gradients and stores its master weights and moments in FP32.
 
 ```text
-Parameters  55,518,065,792 total | 1,695,879,872 trainable | 53,822,185,920 frozen
+Parameters  55,518,065,792 total | 1,694,831,296 trainable | 53,823,234,496 frozen
 ```
 
 Both last-two-block variants use the same parameters, optimizer and 0.00001

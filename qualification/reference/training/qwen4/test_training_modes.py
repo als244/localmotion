@@ -72,20 +72,23 @@ def test_two_update_reference(tmp_path, monkeypatch, mode):
     else:
         for block in reference.model.layers[-2:]:
             block.requires_grad_(True)
+            block.mlp.gate.requires_grad_(False)
         reference.model.layers[-1].self_attn.indexer.requires_grad_(False)
         reference_parameters = [p for p in reference.parameters() if p.requires_grad]
         assert all(name.startswith(("blocks.2.", "blocks.3.")) for name in trained)
+        assert all(f"blocks.{i}.moe.shared.gate.weight" in trained for i in (2, 3))
     local_optim, ref_optim = [
         torch.optim.AdamW(params, lr=0.0003, eps=1e-6, weight_decay=0.01, foreach=False)
         for params in (list(trained.values()), reference_parameters)
     ]
-    indexers = [
+    frozen_routing = [
         (p, p.detach().clone(), opt)
         for model, opt in ((local, local_optim), (reference, ref_optim))
         for name, p in model.named_parameters()
         if ".indexer." in name
+        or name.endswith((".moe.router.weight", ".mlp.gate.weight"))
     ]
-    assert indexers
+    assert frozen_routing
     tokens = torch.randint(3, local.config.vocab_size, (1, 42))
     targets = tokens.roll(-1, -1).flatten()
     first = local.blocks[0].moe.experts.gate_up_weight.detach().clone()
@@ -142,7 +145,7 @@ def test_two_update_reference(tmp_path, monkeypatch, mode):
                 if adapters and step == 1:
                     assert p.grad.count_nonzero(), name
         assert torch.equal(first, local.blocks[0].moe.experts.gate_up_weight)
-        for p, initial, opt in indexers:
+        for p, initial, opt in frozen_routing:
             assert not p.requires_grad and p.grad is None and p not in opt.state
             assert torch.equal(p, initial)
 
