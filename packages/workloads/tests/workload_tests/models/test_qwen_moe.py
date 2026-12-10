@@ -35,6 +35,29 @@ def tiny(config):
 
 
 @pytest.mark.parametrize(
+    "options,expected",
+    [
+        ({}, (False, False)),
+        ({"block_fp8": (False, True)}, (False, True)),
+        ({"index": 0}, (True, True)),
+        ({"index": 1}, (True, False)),
+    ],
+)
+def test_standalone_and_layer_expert_bank_precision(options, expected):
+    from mlops.block_fp8 import BlockFP8Weight
+
+    from localmotion_workloads.models.families.qwen.moe.experts import MoE
+
+    config = Qwen35MoEConfig(
+        fp8_checkpoint=True, bf16_from_fp8=("blocks.1.moe.experts.down_weight",)
+    )
+    with torch.device("meta"):
+        experts = MoE(config, expert_factory=lambda: None, **options).experts
+    weights = (experts.gate_up_weight, experts.down_weight)
+    assert tuple(isinstance(weight, BlockFP8Weight) for weight in weights) == expected
+
+
+@pytest.mark.parametrize(
     "name,count",
     [("qwen3moe-30b-a3b", 30_532_122_624), ("qwen35moe-35b-a3b", 34_660_610_688)],
 )

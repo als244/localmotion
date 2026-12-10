@@ -32,18 +32,22 @@ class SharedExpert(nn.Module):
 
 
 class MoE(nn.Module):
-    def __init__(self, config, index, *, expert_factory):
+    def __init__(self, config, index=None, *, expert_factory, block_fp8=None):
         super().__init__()
         accept_legacy_state(self, config.model_family)
         self.config = config
         shared = SharedExpert(config) if config.d_ff_shared else None
         experts = expert_factory()
         self.expert_parallel = experts is not None
-        block_fp8 = tuple(
-            getattr(config, "fp8_checkpoint", False)
-            and f"blocks.{index}.moe.experts.{bank}" not in config.bf16_from_fp8
-            for bank in ("gate_up_weight", "down_weight")
-        )
+        if block_fp8 is None:
+            # Decoder blocks select precision by layer. Standalone callers can
+            # supply either bank's layout explicitly and default to floating weights.
+            encoded = index is not None and getattr(config, "fp8_checkpoint", False)
+            block_fp8 = tuple(
+                encoded
+                and f"blocks.{index}.moe.experts.{bank}" not in config.bf16_from_fp8
+                for bank in ("gate_up_weight", "down_weight")
+            )
         self.expert_compute_precision = "auto_block_128" if any(block_fp8) else None
         # Preserve parameter order for PyTorch optimizers saved by ordinal.
         if self.expert_parallel:
