@@ -33,6 +33,21 @@ class Config(QwenMoEConfig):
     zero_centered_norm: bool = True
     attention_gate: bool = True
     full_attention_interval: int = 4
+    fp8_checkpoint: bool = False
+    bf16_from_fp8: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        super().__post_init__()
+        object.__setattr__(self, "bf16_from_fp8", tuple(self.bf16_from_fp8))
+        if self.fp8_checkpoint and self.d_ff_expert % 128:
+            raise ValueError(
+                "block-FP8 fused gate/up requires 128-row-aligned expert width"
+            )
+
+    def fp8_parameters(self, layer):
+        """Logical checkpoint weights and whether they support native FP8 updates."""
+        for bank in ("gate_up_weight", "down_weight"):
+            yield f"blocks.{layer}.moe.experts.{bank}", True
 
 
 #: The named shapes the catalog serves, by size.
@@ -77,14 +92,47 @@ PRESETS: Mapping[str, Config] = {
         n_experts=512,
         top_k=10,
     ),
+    "2.4t-a95b": Config(
+        n_layers=92,
+        d_model=8_192,
+        n_heads=64,
+        n_kv_heads=4,
+        lin_v_heads=128,
+        d_ff_expert=2_048,
+        d_ff_shared=2_048,
+        n_experts=512,
+        top_k=10,
+    ),
 }
 
 
 def from_huggingface(metadata, **overrides):
     """The ``Config`` a Hugging Face ``config.json`` of this family describes."""
+    from ..moe.fp8_metadata import checkpoint_fp8
+
+    overrides["fp8_checkpoint"] = checkpoint_fp8(metadata, overrides)
     return _from_huggingface(
         Config, metadata, ("qwen3_5_moe", "qwen3_5_moe_text"), **overrides
     )
+
+
+def pretrained_storage(metadata, tensors, architecture):
+    from ..moe.fp8_metadata import validate_expert_tensors
+
+    prefix = (
+        "model." if "model.embed_tokens.weight" in tensors else "model.language_model."
+    )
+    weights = validate_expert_tensors(
+        tensors, Config(**architecture), prefix, scale_dtypes=("BF16", "F32")
+    )
+    for name, info in tensors.items():
+        if (
+            name.startswith((prefix, "lm_head."))
+            and info["dtype"].startswith("F8_")
+            and name not in weights
+        ):
+            raise ValueError(f"unsupported quantized Qwen MoE tensor {name}")
+    return {}
 
 
 def to_huggingface(config):

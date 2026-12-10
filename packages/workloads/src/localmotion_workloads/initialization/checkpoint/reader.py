@@ -141,7 +141,7 @@ class Checkpoint:
                 and len(source.flat_keys) > 1
                 and parameter.is_contiguous()
             ):
-                if source.read(reader, meta=True).shape != parameter.shape:
+                if source.geometry(reader) != tuple(parameter.shape):
                     raise ValueError(f"checkpoint shape differs for {name}")
                 offset = 0
                 for key in source.flat_keys:

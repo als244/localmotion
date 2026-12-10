@@ -45,6 +45,7 @@ def test_every_entry_resolves_to_its_preset_and_implementations(item) -> None:
         ("qwen35-4b", 4_205_751_296),
         ("qwen35moe-122b-a10b", 122_111_526_912),
         ("qwen35moe-397b-a17b", 396_346_350_336),
+        ("qwen35moe-2.4t-a95b", 2_419_804_697_984),
     ],
 )
 def test_published_text_decoder_parameter_counts(name, count) -> None:

@@ -5,6 +5,8 @@ from functools import partial
 from localmotion_workloads.components.text_metadata import validate_decoder
 from localmotion_workloads.models.registration import Family, ParameterInitialization
 
+from .config import pretrained_storage
+
 FAMILY = Family(
     name="qwen35moe",
     lora_targets=(
@@ -25,6 +27,7 @@ FAMILY = Family(
         ("35b-a3b", "Qwen3.5-35B-A3B's text decoder"),
         ("122b-a10b", "Qwen3.5-122B-A10B's text decoder"),
         ("397b-a17b", "Qwen3.5-397B-A17B's text decoder"),
+        ("2.4t-a95b", "Qwen3.8-2.4T-A95B's text decoder"),
     ),
     implementations=("mlops",),
     mixture=True,
@@ -42,4 +45,6 @@ FAMILY = Family(
     ),
     training="localmotion_workloads.models.families.qwen.qwen35moe.training:register",
     validate_pretrained=partial(validate_decoder, mixture=True),
+    pretrained_config=pretrained_storage,
+    inspect_quantized_only=True,
 )

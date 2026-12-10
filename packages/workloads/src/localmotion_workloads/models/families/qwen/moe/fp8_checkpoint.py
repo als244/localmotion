@@ -1,17 +1,12 @@
-"""Native Qwen4 expert banks and bounded reads into floating master/compute weights."""
+"""Bounded reads of Qwen block-FP8 expert banks, scales and floating weights."""
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from itertools import accumulate
 from math import prod
 
 import torch
 
-from localmotion_workloads.initialization.checkpoint import (
-    Source,
-    bank,
-    concatenated,
-    tensor,
-)
+from localmotion_workloads.initialization.checkpoint import Source
 
 
 def scaled_matrices(reader, pairs, shape, *, scalar=False):
@@ -63,18 +58,25 @@ def scaled_matrices(reader, pairs, shape, *, scalar=False):
             decoded.append((data.float() * scale).flatten())
         return torch.cat(decoded).reshape(shape)
 
-    return Source(keys, assemble, copy_range, shape=shape)
+    def release_keys(offset, count):
+        if not count:
+            return ()
+        first, stop = bisect_right(ends, offset), bisect_left(ends, offset + count) + 1
+        return tuple(dict.fromkeys(key for pair in pairs[first:stop] for key in pair))
+
+    return Source(keys, assemble, copy_range, shape=shape, release_keys=release_keys)
 
 
 def experts(reader, prefix, rest, config):
     bank_name, _, component = rest.removeprefix("moe.experts.").partition(".")
     if bank_name not in ("gate_up_weight", "down_weight"):
-        raise ValueError(f"unsupported Qwen4 routed expert bank {bank_name}")
+        raise ValueError(f"unsupported Qwen routed expert bank {bank_name}")
     up = bank_name == "gate_up_weight"
     projections = ("gate_proj", "up_proj") if up else ("down_proj",)
     matrices = tuple(
-        tuple(f"{prefix}mlp.experts.{i}.{projection}" for projection in projections)
+        f"{prefix}mlp.experts.{i}.{projection}"
         for i in range(config.n_experts)
+        for projection in projections
     )
     rows, width = (
         (2 * config.d_ff_expert, config.d_model)
@@ -83,16 +85,41 @@ def experts(reader, prefix, rest, config):
     )
     if component:
         suffix = {"_data": ".weight", "_scale": ".weight_scale_inv"}[component]
-        return bank(
-            tuple(
-                concatenated(*(p + suffix for p in group))
-                if up
-                else tensor(group[0] + suffix)
-                for group in matrices
-            )
+        keys = tuple(p + suffix for p in matrices)
+        matrix_rows = rows // len(projections)
+        if component == "_scale":
+            matrix_rows, width = -(-matrix_rows // 128), -(-width // 128)
+        shape = (config.n_experts, len(projections) * matrix_rows, width)
+        for key in keys:
+            if tuple(reader.info.get(key, {}).get("shape", ())) != (matrix_rows, width):
+                raise ValueError(f"unexpected expert component shape for {key}")
+
+        size = matrix_rows * width
+
+        def copy_range(source, offset, destination):
+            # Jump to the first touched projection, including rank-local slices.
+            written = 0
+            while written < destination.numel():
+                index, inner = divmod(offset + written, size)
+                count = min(size - inner, destination.numel() - written)
+                source.copy_into(
+                    keys[index], inner, destination.narrow(0, written, count)
+                )
+                written += count
+
+        def release_keys(offset, count):
+            return keys[offset // size : -(-(offset + count) // size)] if count else ()
+
+        return Source(
+            keys,
+            lambda values: torch.cat(values).reshape(shape),
+            copy_range,
+            flat_keys=keys,
+            shape=shape,
+            release_keys=release_keys,
         )
     return scaled_matrices(
         reader,
-        [(p + ".weight", p + ".weight_scale_inv") for group in matrices for p in group],
+        [(p + ".weight", p + ".weight_scale_inv") for p in matrices],
         (config.n_experts, rows, width),
     )

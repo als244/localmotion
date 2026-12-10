@@ -105,8 +105,9 @@ def prepared(family, *, parallelism=None, grad_dtype="float32", model=None):
 
 
 @pytest.mark.parametrize("adapters", [False, True])
-def test_qwen4_fp8_placement_preserves_parameters_and_selects_expert_math(adapters):
-    requested = settings("qwen4moe")
+@pytest.mark.parametrize("family", ["qwen35moe", "qwen4moe"])
+def test_fp8_placement_preserves_parameters_and_selects_expert_math(family, adapters):
+    requested = settings(family)
     architecture = {**requested.config["architecture"], "fp8_checkpoint": True}
     requested = replace(
         requested,
@@ -115,7 +116,7 @@ def test_qwen4_fp8_placement_preserves_parameters_and_selects_expert_math(adapte
         trainable=None if adapters else ("blocks.1.moe.experts.*",),
     )
     placement = expert_parallel(2, experts=["blocks.*.moe.experts.*"])
-    setup, inventory = prepared("qwen4moe", parallelism=placement, model=requested)
+    setup, inventory = prepared(family, parallelism=placement, model=requested)
     local = replace(requested, implementation="mlops")
     registry = load_registry(["localmotion-workloads"])
     with torch.device("meta"):

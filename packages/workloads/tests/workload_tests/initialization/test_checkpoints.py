@@ -367,18 +367,30 @@ PUBLISHED = {
 }
 
 
-@pytest.mark.parametrize("family", READERS)
-def test_a_family_reads_its_own_layout_back(tmp_path, family):
+@pytest.mark.parametrize(
+    "family,text_only",
+    [
+        *((name, False) for name in READERS),
+        pytest.param("qwen35moe", True, id="qwen38-text"),
+    ],
+)
+def test_a_family_reads_its_own_layout_back(tmp_path, family, text_only):
     name = f"{family.replace('_', '-')}-tiny"
     entry = catalog.entry(name)
     changes = PUBLISHED.get(family, {})
     source = materialized(name, **changes)
     config = entry.config(**changes)
     state = huggingface_state(family, source, config)
+    details = metadata(family, config)
+    if text_only:
+        state = {
+            k.replace("model.language_model.", "model."): v for k, v in state.items()
+        }
+        details = details["text_config"]
     directory = tmp_path / "checkpoint"
     directory.mkdir()
     save_file(state, directory / "model.safetensors")
-    (directory / "config.json").write_text(json.dumps(metadata(family, config)))
+    (directory / "config.json").write_text(json.dumps(details))
     checkpoint = reader(family)(directory, max_seq_len=config.max_seq_len)
     assert checkpoint.config == config
     target = built(name, **changes)

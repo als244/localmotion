@@ -32,13 +32,18 @@ class SharedExpert(nn.Module):
 
 
 class MoE(nn.Module):
-    def __init__(self, config, *, expert_factory, block_fp8=(False, False)):
+    def __init__(self, config, index, *, expert_factory):
         super().__init__()
         accept_legacy_state(self, config.model_family)
         self.config = config
         shared = SharedExpert(config) if config.d_ff_shared else None
         experts = expert_factory()
         self.expert_parallel = experts is not None
+        block_fp8 = tuple(
+            getattr(config, "fp8_checkpoint", False)
+            and f"blocks.{index}.moe.experts.{bank}" not in config.bf16_from_fp8
+            for bank in ("gate_up_weight", "down_weight")
+        )
         self.expert_compute_precision = "auto_block_128" if any(block_fp8) else None
         # Preserve parameter order for PyTorch optimizers saved by ordinal.
         if self.expert_parallel:

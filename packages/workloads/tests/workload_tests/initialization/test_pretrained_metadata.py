@@ -121,6 +121,51 @@ def test_metadata_sets_capacity_and_rejects_incompatible_checkpoint_overrides(fa
             pretrained.architecture(metadata(family), {field: values[field] + 1})
 
 
+@pytest.mark.parametrize("fault", [None, "missing", "shape", "dtype", "extra"])
+def test_qwen38_fp8_headers_require_a_scale_for_every_expert(monkeypatch, fault):
+    from localmotion_workloads.models.families.qwen.qwen35moe import config as qwen
+
+    config = replace(qwen.PRESETS["tiny"], n_layers=1, n_experts=2, d_model=256)
+    data = qwen.to_huggingface(config)
+    data["quantization_config"] = {
+        "quant_method": "fp8",
+        "weight_block_size": [128, 128],
+        "activation_scheme": "dynamic",
+    }
+    tensors = {"model.embed_tokens.weight": {"dtype": "BF16"}}
+    for expert in range(config.n_experts):
+        for field in ("gate_proj", "up_proj", "down_proj"):
+            key = f"model.layers.0.mlp.experts.{expert}.{field}.weight"
+            rows, cols = (256, 128) if field == "down_proj" else (128, 256)
+            tensors[key] = {"dtype": "F8_E4M3", "shape": [rows, cols]}
+            tensors[key + "_scale_inv"] = {
+                "dtype": "BF16",
+                "shape": [rows // 128, cols // 128],
+            }
+    scale = "model.layers.0.mlp.experts.1.down_proj.weight_scale_inv"
+    if fault == "missing":
+        del tensors[scale]
+    elif fault == "shape":
+        tensors[scale]["shape"] = [1, 2]
+    elif fault == "dtype":
+        tensors[scale]["dtype"] = "F8_E4M3"
+    elif fault == "extra":
+        tensors["model.norm.weight"] = {"dtype": "F8_E4M3", "shape": [256]}
+    monkeypatch.setattr(hub, "config", lambda *args: (REVISION, data))
+    monkeypatch.setattr(hub_files, "describe", lambda *args: FILES)
+    monkeypatch.setattr(pretrained.headers, "from_hub", lambda *args: tensors)
+    requested = Model.from_pretrained("fixture/model")
+    if fault is None:
+        resolved = pretrained.resolve(requested)
+        assert resolved.name == "localmotion/qwen35moe@1"
+        assert resolved.config["architecture"]["fp8_checkpoint"]
+    else:
+        with pytest.raises(
+            ValueError, match="model.norm.weight" if fault == "extra" else scale
+        ):
+            pretrained.resolve(requested)
+
+
 @pytest.mark.parametrize(
     "field, value",
     [

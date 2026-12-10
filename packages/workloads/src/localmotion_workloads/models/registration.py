@@ -45,6 +45,7 @@ class Family:
     pretrained_config: Callable[[dict, dict, dict], dict] | None = None
     parameter_dtypes: Mapping[str, str] = field(default_factory=dict)
     quantization_file: str | None = None
+    inspect_quantized_only: bool = False
 
     def __post_init__(self):
         from localmotion_client.config.precision import parameter_dtypes

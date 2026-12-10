@@ -139,8 +139,11 @@ def _resolved(requested, revision, metadata, manifest):
         raise ValueError("pretrained architecture overrides must be a mapping")
     family, values = architecture(metadata, overrides)
     config = {**config, "architecture": values}
-    describe = family_definition(family).pretrained_config
-    if describe is not None:
+    definition = family_definition(family)
+    describe = definition.pretrained_config
+    text = metadata.get("text_config", metadata)
+    quantized = metadata.get("quantization_config") or text.get("quantization_config")
+    if describe is not None and (quantized or not definition.inspect_quantized_only):
         from pathlib import Path
 
         from localmotion_workloads.initialization.weight_files import files
@@ -197,6 +200,7 @@ def register(registry):
                 )
             ),
             "models/families/qwen/moe/config.py",
+            "models/families/qwen/moe/fp8_metadata.py",
         ),
         providers=("huggingface_hub", "httpx", "httpcore", "httpx2", "httpcore2"),
     )

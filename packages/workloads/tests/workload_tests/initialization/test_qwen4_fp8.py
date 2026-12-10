@@ -1,4 +1,4 @@
-"""Quantized Qwen4 storage, bounded checkpoint conversion and precision selection."""
+"""Quantized Qwen MoE storage, bounded checkpoint conversion and precision selection."""
 
 import json
 import os
@@ -14,33 +14,54 @@ from localmotion.execution.tensors import TensorChunk
 from localmotion_client import LoRA, Model, Objective, TrainingSetup
 from localmotion_workloads.initialization.decoder import FromCheckpoint
 from localmotion_workloads.models.catalog import entry, reader
-from localmotion_workloads.models.families.qwen.qwen4moe.config import to_huggingface
+from localmotion_workloads.models.families.qwen.qwen4moe import config as qwen4
+from localmotion_workloads.models.families.qwen.qwen35moe import config as qwen35
 
 
-def test_packed_master_and_encoded_components_read_the_same_checkpoint(tmp_path):
-    config = entry("qwen4moe-tiny").config()
-    metadata = to_huggingface(config)
+@pytest.mark.parametrize(
+    "family,module,root,scale_dtype",
+    [
+        ("qwen35moe", qwen35, "model.", torch.bfloat16),
+        ("qwen4moe", qwen4, "model.language_model.", torch.float32),
+    ],
+)
+def test_packed_master_and_encoded_components_read_the_same_checkpoint(
+    tmp_path, monkeypatch, family, module, root, scale_dtype
+):
+    config = entry(f"{family}-tiny").config()
+    metadata = module.to_huggingface(config)
     metadata["quantization_config"] = {
         "quant_method": "fp8",
         "weight_block_size": [128, 128],
         "activation_scheme": "dynamic",
     }
     (tmp_path / "config.json").write_text(json.dumps(metadata))
-    weights = {}
+    weights = {root + "embed_tokens.weight": torch.empty((1, 1), dtype=torch.bfloat16)}
     for expert in range(config.n_experts):
         for index, field in enumerate(("gate_proj", "up_proj")):
-            key = f"model.language_model.layers.1.mlp.experts.{expert}.{field}."
+            key = f"{root}layers.1.mlp.experts.{expert}.{field}."
             value = 2 * expert + index + 1
             weights[key + "weight"] = torch.full((128, 128), float(value)).to(
                 torch.float8_e4m3fn
             )
-            weights[key + "weight_scale_inv"] = torch.tensor([[value * 0.25]])
+            weights[key + "weight_scale_inv"] = torch.tensor(
+                [[value * 0.25]], dtype=scale_dtype
+            )
     save_file(weights, tmp_path / "model.safetensors")
     bank = "blocks.1.moe.experts.gate_up_weight"
     shape = (config.n_experts, 256, 128)
     # The last row of expert 0's up projection precedes expert 1's gate.
     offset = 256 * 128 - 1
-    with FromCheckpoint("qwen4moe", tmp_path) as loader:
+    with FromCheckpoint(family, tmp_path) as loader:
+        released = []
+        source = loader.checkpoint.reader
+        release_pages = source.release_pages
+
+        def record(key):
+            released.append(key)
+            release_pages(key)
+
+        monkeypatch.setattr(source, "release_pages", record)
         for suffix, prefix, dtype, expected in (
             ("._data", "", torch.float8_e4m3fn, [2, 3]),
             ("", "master.", torch.float32, [1, 2.25]),
@@ -51,18 +72,28 @@ def test_packed_master_and_encoded_components_read_the_same_checkpoint(tmp_path)
                 out,
             )
             torch.testing.assert_close(out.float(), torch.tensor(expected).float())
+        touched = {
+            f"{root}layers.1.mlp.experts.{field}"
+            for field in ("0.up_proj", "1.gate_proj")
+        }
+        assert set(released) == {
+            f"{p}.{s}" for p in touched for s in ("weight", "weight_scale_inv")
+        }
         out = torch.empty(2)
-        loader(
-            TensorChunk(
-                bank + "._scale",
-                (config.n_experts, 2, 1),
-                out.dtype,
-                1,
-                2 * config.n_experts,
-            ),
-            out,
+        request = TensorChunk(
+            bank + "._scale",
+            (config.n_experts, 2, 1),
+            out.dtype,
+            1,
+            2 * config.n_experts,
         )
+        loader(request, out)
         torch.testing.assert_close(out, torch.tensor([0.5, 0.75]))
+        spans = loader.checkpoint_ranges(request, out.numel())
+        if scale_dtype == torch.float32:
+            assert sum(span.nbytes for span in spans) == out.nbytes
+        else:
+            assert spans is None
 
 
 @pytest.fixture(scope="module")

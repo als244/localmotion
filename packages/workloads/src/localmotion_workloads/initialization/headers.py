@@ -9,7 +9,7 @@ from localmotion.checkpoint.inspection import check_json
 from .hub import read_config
 from .weight_files import INDEX, MAX_TENSORS, read_index, shard_name
 
-HEADER_BYTES = 32 << 20
+HEADER_BYTES = 40 << 20
 
 
 def validate(directory, manifest):

@@ -300,7 +300,7 @@ The Hub loader verifies content checksums, streams downloads in
 files are read without modification. New files live in a private temporary directory
 and are removed when the loader closes, including on failure; a later restore can
 fetch the same pinned source again. Config/index/aggregate-header bounds are
-1/32/32 MiB, with at most 512 shards and 262,144 tensor declarations. The declared host
+1/32/40 MiB, with at most 512 shards and 327,680 tensor declarations. The declared host
 allowance covers metadata decoding, retained reader state, conversion and generated
 buffers; full model tensors are never assembled by the loader. Derived rotary
 buffers and fresh LoRA factors use the existing deterministic initializer. Fresh

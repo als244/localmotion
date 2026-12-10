@@ -24,6 +24,7 @@ their widths and parameter counts.
 | `qwen35moe-35b-a3b` | Qwen3.5-35B-A3B's text decoder |
 | `qwen35moe-122b-a10b` | Qwen3.5-122B-A10B, with 8 of 256 routed experts active per token |
 | `qwen35moe-397b-a17b` | Qwen3.5-397B-A17B, with 10 of 512 routed experts active per token |
+| `qwen35moe-2.4t-a95b` | Qwen3.8-2.4T-A95B, with 10 of 512 routed experts active per token |
 
 ## Configuration
 
@@ -42,20 +43,32 @@ full-attention block every fourth layer.
 
 ## Checkpoint
 
-`checkpoint.py` reads a local Hugging Face Qwen 3.5 MoE checkpoint, the
-vision-language model whose text decoder's keys begin
-`model.language_model.` (the vision tower and the multi-token-prediction
-head are ignored): `Qwen35MoECheckpoint(directory)` turns the `text_config`
-into this family's `Config` through `config.from_huggingface` and
-`load_into(model)` writes every parameter once, through a plain tensor or
-this rank's rows of an FSDP2 shard. The full-attention query projection keeps
-the checkpoint's per-head interleaving of queries and gates, which this
-family's attention splits per head; the other attention and linear-attention
-parameters load as the dense Qwen 3.5 family's do; the routed experts are
-the checkpoint's fused banks, `mlp.experts.gate_up_proj` of shape
-`[E, 2I, H]` with each expert's gate rows before its up rows and
-`mlp.experts.down_proj` of `[E, H, I]`, which are `moe.experts.gate_up_weight` and `moe.experts.down_weight` as they
-are; the shared expert's gate and up projections join as its `gate_up`.
+The reader accepts text weights under `model.` and multimodal checkpoints with
+text weights under `model.language_model.`. For Qwen3.8-2.4T-A95B it loads the
+embedding, all 92 decoder blocks, final norm and language-model head. The separate
+`mtp.*` weights belong to the optional multi-token prediction head.
+
+For a local checkpoint, `Qwen35MoECheckpoint(directory).load_into(model)`
+fills ordinary parameters or the rank-local rows of FSDP2 shards. The reader
+preserves the interleaved query and gate rows for each attention head. It packs
+the shared expert's gate and up projections into `moe.shared.gate_up.weight`.
+
+The Qwen3.8 BF16 checkpoint stores fused `mlp.experts.gate_up_proj` and
+`mlp.experts.down_proj` banks. They map to `moe.experts.gate_up_weight` of shape
+`[experts, 2 × intermediate, hidden]`, with gate rows first, and
+`moe.experts.down_weight` of shape `[experts, hidden, intermediate]`.
+The FP8 checkpoint stores gate, up and down per expert, each with one BF16
+scale per 128 × 128 weight block. Loading keeps frozen expert payloads in
+E4M3 and widens their scales exactly to FP32. Trainable banks use BF16 compute
+weights by default. Set `config={"trainable_compute_weights": "checkpoint"}`
+to requantize those banks from the floating masters after each optimizer update.
+Both checkpoints use the same logical parameter names. [FP8 checkpoint](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B-FP8)
+
+```python
+from localmotion_client import Model
+
+model = Model.from_pretrained("Qwen/Qwen3.8-2.4T-A95B-FP8")
+```
 
 ## Construction
 

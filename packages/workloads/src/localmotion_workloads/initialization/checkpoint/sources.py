@@ -21,6 +21,8 @@ class Source:
     flat_keys: tuple[str, ...] | None = None
 
     shape: tuple[int, ...] | None = None
+    # Large banks can identify the file tensors touched by one destination slice.
+    release_keys: Callable[[int, int], Sequence[str]] | None = None
 
     def geometry(self, reader):
         return (
@@ -64,7 +66,12 @@ class Source:
                     "checkpoint transform has no bounded copy implementation"
                 )
         finally:
-            for key in self.keys:
+            keys = (
+                self.keys
+                if self.release_keys is None
+                else self.release_keys(offset, destination.numel())
+            )
+            for key in keys:
                 reader.release_pages(key)
 
 

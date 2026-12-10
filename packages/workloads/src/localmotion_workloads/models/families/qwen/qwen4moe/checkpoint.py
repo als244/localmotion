@@ -1,7 +1,5 @@
 """Bounded text checkpoint reads, including numeric PLE shard order."""
 
-from dataclasses import replace
-
 import torch
 
 from localmotion_workloads.initialization.checkpoint import (
@@ -10,9 +8,9 @@ from localmotion_workloads.initialization.checkpoint import (
     tensor,
 )
 
+from ..moe.fp8_checkpoint import scaled_matrices
 from ..qwen35moe.checkpoint import Qwen35MoECheckpoint
 from .config import from_huggingface
-from .fp8_checkpoint import experts, scaled_matrices
 
 
 class Qwen4MoECheckpoint(Qwen35MoECheckpoint):
@@ -29,8 +27,6 @@ class Qwen4MoECheckpoint(Qwen35MoECheckpoint):
     def __init__(self, directory, **overrides):
         super().__init__(directory, **overrides)
         self._sources = {}
-        if "model.embed_tokens.weight" in self.reader.info:
-            self.prefix = "model."
 
     def _source_for_destination(self, name, dtype):
         key = (name, dtype)
@@ -61,9 +57,6 @@ class Qwen4MoECheckpoint(Qwen35MoECheckpoint):
         if block is not None:
             index, rest = block
             prefix = f"{self.prefix}layers.{index}."
-            if config.fp8_checkpoint and rest.startswith("moe.experts."):
-                source = experts(self.reader, prefix, rest, config)
-                return replace(source, shape=source.geometry(self.reader))
             if rest == "ple.ple_embedding.ngram_embedding.weight":
                 table = prefix + rest.removesuffix("weight")
                 if table + "weight" in self.reader.info:

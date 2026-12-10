@@ -9,6 +9,8 @@ from localmotion_workloads.models.families.qwen.moe.config import (
 )
 from localmotion_workloads.models.families.qwen.qwen35moe import config as qwen35
 
+from ..moe.fp8_metadata import checkpoint_fp8, validate_expert_tensors
+
 
 @dataclass(frozen=True, kw_only=True)
 class Config(qwen35.Config):
@@ -32,16 +34,14 @@ class Config(qwen35.Config):
     seed: int = 1234
     eos_token_id: int = 248044
     output_gate_type: str = "sigmoid"
-    fp8_checkpoint: bool = False
-    bf16_from_fp8: tuple[str, ...] = ()
+
+    def fp8_parameters(self, layer):
+        yield from super().fp8_parameters(layer)
+        if layer + 1 in self.ple_layer_ids:
+            yield f"blocks.{layer}.ple.ple_embedding.ngram_embedding.weight", False
 
     def __post_init__(self):
         super().__post_init__()
-        object.__setattr__(self, "bf16_from_fp8", tuple(self.bf16_from_fp8))
-        if self.fp8_checkpoint and self.d_ff_expert % 128:
-            raise ValueError(
-                "block-FP8 fused gate/up requires 128-row-aligned expert width"
-            )
         layers = tuple(self.ple_layer_ids)
         if tuple(sorted(set(layers))) != layers or any(
             not 1 <= i <= self.n_layers or self.layer_kind(i - 1) != "linear"
@@ -169,25 +169,7 @@ def from_huggingface(metadata, **overrides):
         max_seq_len=int(text["max_position_embeddings"]),
         output_gate_type=text.get("output_gate_type") or text.get("hidden_act", "silu"),
     )
-    quantization = metadata.get("quantization_config") or text.get(
-        "quantization_config"
-    )
-    if quantization and (
-        quantization.get("quant_method") != "fp8"
-        or quantization.get("fmt", "e4m3") != "e4m3"
-        or quantization.get("weight_block_size") != [128, 128]
-        or quantization.get("activation_scheme") != "dynamic"
-    ):
-        raise ValueError(
-            "Qwen4 FP8 requires dynamic activations and E4M3 128x128 expert scales"
-        )
-    if "fp8_checkpoint" in overrides and overrides["fp8_checkpoint"] != bool(
-        quantization
-    ):
-        raise ValueError(
-            "Qwen4 storage differs from the checkpoint quantization declaration"
-        )
-    values["fp8_checkpoint"] = bool(quantization)
+    values["fp8_checkpoint"] = checkpoint_fp8(metadata, overrides)
     config = mixture_config(Config, metadata, _TYPES, **(values | overrides))
     validate_pretrained(text, config)
     return config
@@ -216,7 +198,9 @@ def pretrained_storage(metadata, tensors, architecture):
     prefix = (
         "model." if "model.embed_tokens.weight" in tensors else "model.language_model."
     )
-    expected_fp8 = set()
+    expected_fp8 = validate_expert_tensors(
+        tensors, config, prefix, scale_dtypes=("F32",)
+    )
 
     def require(key, shape, dtype):
         item = tensors.get(key)
@@ -227,14 +211,6 @@ def pretrained_storage(metadata, tensors, architecture):
 
     for layer in range(config.n_layers):
         root = f"{prefix}layers.{layer}."
-        for expert in range(config.n_experts):
-            for proj in ("gate_proj", "up_proj", "down_proj"):
-                n, k = config.d_ff_expert, config.d_model
-                if proj == "down_proj":
-                    n, k = k, n
-                name = f"{root}mlp.experts.{expert}.{proj}."
-                require(name + "weight", (n, k), "F8_E4M3")
-                require(name + "weight_scale_inv", (-(-n // 128), -(-k // 128)), "F32")
         if layer + 1 in config.ple_layer_ids:
             from .ngram import constants
 

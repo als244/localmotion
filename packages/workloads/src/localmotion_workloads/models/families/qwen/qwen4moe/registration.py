@@ -25,5 +25,6 @@ FAMILY = replace(
     checkpoint_types=("qwen4_moe", "qwen4_moe_text"),
     training="localmotion_workloads.models.families.qwen.qwen4moe.training:register",
     pretrained_config=pretrained_storage,
+    inspect_quantized_only=False,
     validate_pretrained=validate_pretrained,
 )

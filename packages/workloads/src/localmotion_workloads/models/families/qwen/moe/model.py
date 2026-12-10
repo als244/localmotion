@@ -26,7 +26,7 @@ class Block(nn.Module):
         self.attn_norm = rms_norm(config.d_model, config)
         self.mixer = Attention(config) if self.kind == "full" else GatedDeltaNet(config)
         self.ffn_norm = rms_norm(config.d_model, config)
-        self.moe = MoE(config, expert_factory=expert_factory)
+        self.moe = MoE(config, index, expert_factory=expert_factory)
 
     def forward(
         self,

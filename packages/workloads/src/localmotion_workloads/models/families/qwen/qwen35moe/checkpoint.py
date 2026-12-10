@@ -2,11 +2,9 @@
 
 The query/gate projection keeps Hugging Face's per-head interleaving, as
 the MoE attention implementation expects. Other attention and linear-attention
-parameters load as the dense Qwen 3.5 family's do. The routed experts are the
-checkpoint's fused banks,
-``mlp.experts.gate_up_proj`` of shape ``[E, 2I, H]`` with each expert's
-gate rows before its up rows and ``mlp.experts.down_proj`` of ``[E, H,
-I]``. These load directly into ``gate_up_weight`` and ``down_weight``.
+parameters load as the dense Qwen 3.5 family's do. Floating checkpoints store
+fused gate/up and down banks. Block-FP8 checkpoints store one gate, up and down
+matrix per expert with separate scales. Both layouts load into the same banks.
 The router is ``mlp.gate``; the shared expert's gate and up projections join as its
 ``gate_up``, its down projection and its own gate load as they are. The
 vision tower and the multi-token-prediction head are ignored.
@@ -42,6 +40,12 @@ class Qwen35MoECheckpoint(Checkpoint):
     config_from_metadata = staticmethod(from_huggingface)
     ignored_prefixes = ("model.visual.", "mtp.")
 
+    def __init__(self, directory, **overrides):
+        super().__init__(directory, **overrides)
+        if "model.embed_tokens.weight" in self.reader.info:
+            self.prefix = "model."
+        self._expert_sources = {}
+
     def sources(self, name: str, config) -> Source:
         if name == "embed.weight":
             return tensor(self.prefix + "embed_tokens.weight")
@@ -53,6 +57,14 @@ class Qwen35MoECheckpoint(Checkpoint):
         if block is not None:
             layer, rest = block
             prefix = f"{self.prefix}layers.{layer}."
+            if config.fp8_checkpoint and rest.startswith("moe.experts."):
+                from ..moe.fp8_checkpoint import experts
+
+                if name not in self._expert_sources:
+                    self._expert_sources[name] = experts(
+                        self.reader, prefix, rest, config
+                    )
+                return self._expert_sources[name]
             if rest == "mixer.wq.weight" and config.layer_kind(layer) == "full":
                 return tensor(prefix + "self_attn.q_proj.weight")
             if rest in MIXTURE:

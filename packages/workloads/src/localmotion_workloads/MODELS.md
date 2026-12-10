@@ -75,6 +75,7 @@ They are **total parameters**, not the subset used by one routed token.
 | `qwen35moe-35b-a3b` | 40 | 2,048 | 16 / 2 | 256 | 512 routed + 512 shared | 256 / 8 | 248,320 | 34,660,610,688 |
 | `qwen35moe-122b-a10b` | 48 | 3,072 | 32 / 2 | 256 | 1,024 routed + 1,024 shared | 256 / 8 | 248,320 | 122,111,526,912 |
 | `qwen35moe-397b-a17b` | 60 | 4,096 | 32 / 2 | 256 | 1,024 routed + 1,024 shared | 512 / 10 | 248,320 | 396,346,350,336 |
+| `qwen35moe-2.4t-a95b` | 92 | 8,192 | 64 / 4 | 256 | 2,048 routed + 2,048 shared | 512 / 10 | 248,320 | 2,419,804,697,984 |
 | `inkling2-mini-tiny` | 4 | 32 | 4 / 2 | 8 | 32 | 4 / 2 | 89 | 86,016 |
 | `inkling2-mini` | 24 | 2,304 | 24 / 8 | 128 | 1,152 | 128 / 8 | 200,058 | 26,068,159,488 |
 
@@ -89,7 +90,7 @@ Published Qwen 3.5 decoders use full attention every fourth layer and
 DeltaNet in the other three. Their DeltaNet keys and values have width 128.
 The dense 0.8B and 2B models use 16 key / 16 value heads, the dense 4B, 9B
 and MoE 35B use 16 / 32, the dense 27B uses 16 / 48 and the MoE 122B and
-397B use 16 / 64.
+397B use 16 / 64. Qwen3.8-2.4T-A95B uses 16 / 128.
 
 Parameter counts are independent of dtype. Physical storage also depends on
 dtype, tensor representations, sharding, and runtime resources.

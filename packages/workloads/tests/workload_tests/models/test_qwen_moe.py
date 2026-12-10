@@ -221,15 +221,27 @@ def _copy_reference(model, reference):
 
 
 @pytest.mark.parametrize(
-    "cls,config",
-    [(Qwen3MoE, Qwen3MoEConfig()), (Qwen35MoE, Qwen35MoEConfig())],
-    ids=["qwen3moe", "qwen35moe"],
+    "cls,c",
+    [
+        (Qwen3MoE, tiny(Qwen3MoEConfig())),
+        (Qwen35MoE, tiny(Qwen35MoEConfig())),
+        (
+            Qwen35MoE,
+            replace(
+                tiny(Qwen35MoEConfig()),
+                n_heads=16,
+                n_kv_heads=1,
+                lin_k_heads=1,
+                lin_v_heads=8,
+                n_experts=12,
+                top_k=10,
+            ),
+        ),
+    ],
+    ids=["qwen3moe", "qwen35moe", "qwen38-2.4t-ratios"],
 )
-def test_logits_and_all_parameter_gradients_match_transformers(
-    cls, config, monkeypatch
-):
+def test_logits_and_all_parameter_gradients_match_transformers(cls, c, monkeypatch):
     torch.manual_seed(607)
-    c = tiny(config)
     reference = _reference(c)
     if c.attention_gate:
         import inspect
@@ -263,3 +275,8 @@ def test_logits_and_all_parameter_gradients_match_transformers(
         torch.testing.assert_close(target.grad, gradient, atol=8e-5, rtol=8e-4)
     _, auxiliary = model.hidden(tokens)
     torch.testing.assert_close(auxiliary, expected.aux_loss, atol=2e-6, rtol=2e-5)
+    for network in (model, reference):
+        torch.optim.SGD(network.parameters(), lr=1e-4).step()
+    torch.testing.assert_close(
+        model(tokens), reference(tokens, use_cache=False).logits, atol=3e-6, rtol=3e-5
+    )

@@ -80,8 +80,8 @@ def describe(family, config, context):
             ) as loader:
                 yield loader
 
-    # Metadata limits: 1 MiB config, 32 MiB index, 32 MiB aggregate headers,
-    # <=262144 fixed-schema tensor declarations, rank<=8 and bounded key strings.
+    # The bounded index and fixed-schema shard headers are validated before
+    # opening weight payloads (see weight_files and headers for the limits).
     # Includes decoding/retained reader state, 1 MiB HTTP/hash chunks and a 16 MiB
     # destination chunk (large enough for the reader's bounded parallel reads),
     # mapped dtype conversion pages and the existing deterministic generator.
