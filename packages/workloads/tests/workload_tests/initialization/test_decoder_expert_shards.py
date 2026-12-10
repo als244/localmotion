@@ -1,12 +1,14 @@
 """Verify checkpoint and adapter subranges for both expert storage layouts."""
 
 import math
+import os
 from dataclasses import replace
 
 import pytest
 import torch
 
 from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint.file_ranges import FileRange
 from localmotion_workloads.initialization.expert_parallel import ShardedCheckpoint
 
 
@@ -23,6 +25,37 @@ class Values:
 
     def checkpoint_ranges(self, request, elements):
         return (request.name, tuple(request.shape), request.offset, elements)
+
+
+@pytest.mark.skipif(not hasattr(os, "preadv"), reason="requires preadv")
+def test_rank_owned_gate_up_reads_complete_pairs_into_their_final_rows(tmp_path):
+    name = "blocks.0.moe.experts.gate_up_weight"
+    full = torch.arange(4 * 14 * 5, dtype=torch.int16).reshape(4, 14, 5)
+    path = tmp_path / "experts"
+    path.write_bytes(full.numpy().tobytes())
+    scalar_reads = []
+
+    class FileValues(Values):
+        def checkpoint_ranges(self, request, elements):
+            width = request.dtype.itemsize
+            return [FileRange(path, request.offset * width, elements * width)]
+
+        def __call__(self, request, destination):
+            scalar_reads.append(destination.numel())
+            super().__call__(request, destination)
+
+    read = ShardedCheckpoint(FileValues(name, full), rank=1, ranks=2)
+    expected = full[2:].view(2, 2, 7, 5).transpose(1, 2).reshape(-1)
+    request = TensorChunk(name, (2, 14, 5), full.dtype, 0, expected.numel())
+    for first, end in ((0, len(expected)), (7, 124), (69, 72), (134, 140)):
+        scalar_reads.clear()
+        output = torch.empty(end - first, dtype=full.dtype)
+        read(replace(request, offset=first), output)
+        assert torch.equal(output, expected[first:end])
+        if first == 0:
+            assert not scalar_reads
+        else:
+            assert all(n <= 5 for n in scalar_reads)
 
 
 @pytest.mark.parametrize(

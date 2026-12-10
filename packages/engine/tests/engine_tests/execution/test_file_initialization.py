@@ -14,6 +14,7 @@ from localmotion.checkpoint.file_ranges import (
     FileRange,
     FileTensorInitializer,
     fill_file_ranges,
+    read_file_rows,
 )
 from localmotion.execution.tensors import visit_tensors
 
@@ -96,6 +97,36 @@ def test_physical_order_coalesces_disjoint_destinations_and_handles_short_reads(
     assert len(worker.transfers) == 3
     with pytest.raises(ValueError, match="do not cover"):
         fill_file_ranges(targets, lambda *_: [], worker, 16)
+
+
+@pytest.mark.skipif(not hasattr(os, "preadv"), reason="requires preadv")
+def test_file_rows_preserve_neighbours_on_short_and_split_reads(tmp_path, monkeypatch):
+    rows = torch.arange(21, dtype=torch.int16).reshape(7, 3)
+    path = tmp_path / "weights"
+    path.write_bytes(b"prefix" + rows.numpy().tobytes())
+    span = FileRange(path, 6, rows.nbytes)
+    parent = torch.full((10, 3, 6), -1, dtype=rows.dtype)
+    target = parent[1:8, 1, 2:5]
+    expected = parent.clone()
+    expected[1:8, 1, 2:5].copy_(rows)
+    calls = []
+    preadv = os.preadv
+
+    def short(fd, buffers, offset):
+        calls.append((offset, len(buffers)))
+        return preadv(fd, [buffers[0][:3]] if len(calls) == 1 else buffers, offset)
+
+    monkeypatch.setattr(os, "preadv", short)
+    monkeypatch.setattr(os, "sysconf", lambda name: 3)
+    assert not read_file_rows(None, target)
+    assert not read_file_rows([span, span], target)
+    assert not calls
+    assert read_file_rows([span], target)
+    assert torch.equal(parent, expected)
+    assert calls == [(6, 3), (9, 3), (24, 3), (42, 1)]
+    path.write_bytes(b"prefix")
+    with pytest.raises(EOFError):
+        read_file_rows([span], target)
 
 
 @pytest.mark.parametrize("truncate", [False, True])

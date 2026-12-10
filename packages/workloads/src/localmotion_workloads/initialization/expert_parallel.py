@@ -26,6 +26,7 @@ from dataclasses import replace
 import torch
 
 from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint.file_ranges import read_file_rows
 from localmotion.checkpoint.initialization import fill_generated, validate_chunk
 from localmotion_workloads.models.expert_names import current_name, seed_name
 
@@ -218,20 +219,38 @@ class ShardedCheckpoint:
         half = rows // 2
         if rows != 2 * half:
             raise ValueError("gate/up checkpoint requires paired projections")
+        if not destination.numel():
+            return
         offset = mapped.offset
+        pairs_per_read = max(1, (8 << 20) // (width * destination.element_size()))
+        ranges = getattr(self.base, "checkpoint_ranges", None)
         while destination.numel():
             expert, local = divmod(offset, rows * width)
-            pair, column = divmod(local, 2 * width)
-            # Read at most 128 gate/up pairs together, including partial edge rows.
-            pairs = min(
-                128, half - pair, -(-(column + destination.numel()) // (2 * width))
-            )
-            lanes = torch.empty((2, pairs, width), dtype=destination.dtype)
-            for lane, data in enumerate(lanes):
-                first = (expert * rows + lane * half + pair) * width
-                self.base(replace(mapped, offset=first), data.flatten())
-            interleaved_rows = lanes.transpose(0, 1).reshape(-1)
-            take = min(destination.numel(), interleaved_rows.numel() - column)
-            destination[:take].copy_(interleaved_rows[column : column + take])
+            row, column = divmod(local, width)
+            pair, lane = divmod(row, 2)
+            first = (expert * rows + pair) * width
+            if column or lane or destination.numel() < 2 * width:
+                take = min(width - column, destination.numel())
+                start = first + lane * half * width + column
+                self.base(replace(mapped, offset=start), destination[:take])
+            else:
+                pairs = min(
+                    half - pair, destination.numel() // (2 * width), pairs_per_read
+                )
+                take = 2 * pairs * width
+                output = destination[:take].view(pairs, 2, width)
+                for lane in range(2):
+                    request = replace(mapped, offset=first + lane * half * width)
+                    target = output[:, lane]
+                    if ranges is not None and read_file_rows(
+                        ranges(request, target.numel()), target
+                    ):
+                        continue
+                    # Generated, converted or fragmented rows use the normal
+                    # callback with at most one contiguous lane of scratch.
+                    scratch = torch.empty(target.shape, dtype=target.dtype)
+                    self.base(request, scratch.view(-1))
+                    target.copy_(scratch)
+                    del scratch
             offset += take
             destination = destination[take:]

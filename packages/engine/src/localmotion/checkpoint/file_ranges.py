@@ -93,6 +93,47 @@ def _read_into(fd: int, offset: int, buffers: list[memoryview]) -> None:
             buffers[0] = buffers[0][size:]
 
 
+def read_file_rows(spans: Iterable[FileRange] | None, target: torch.Tensor) -> bool:
+    """Scatter one contiguous file extent into the rows of a strided CPU matrix.
+
+    Return False when the source requires assembly or a dtype conversion, or
+    when positional vector reads are unavailable. The caller owns the target
+    storage until this synchronous read completes.
+    """
+    if spans is None or not hasattr(os, "preadv"):
+        return False
+    parts = iter(spans)
+    span = next(parts, None)
+    if span is None or next(parts, None) is not None:
+        return False
+    if target.device.type != "cpu" or target.ndim != 2:
+        raise ValueError("checkpoint row reads require a CPU matrix")
+    rows, columns = target.shape
+    step = target.stride(0)
+    if target.stride(1) != 1 or step < columns or not rows or not columns:
+        raise ValueError("checkpoint rows must be contiguous and disjoint")
+    if span.offset < 0 or span.nbytes != target.nbytes:
+        raise ValueError("checkpoint range does not cover the destination rows")
+
+    import torch
+
+    # The matrix can start on either lane of a borrowed spill slice. Preserve
+    # its storage offset and expose only the bytes through its last column.
+    flat = target.as_strided(((rows - 1) * step + columns,), (1,))
+    buffer = memoryview(flat.detach().view(torch.uint8).numpy())
+    width = columns * target.element_size()
+    stride = step * target.element_size()
+    limit = max(1, os.sysconf("SC_IOV_MAX"))
+    with span.path.open("rb", buffering=0) as stream:
+        for first in range(0, rows, limit):
+            buffers = [
+                buffer[row * stride : row * stride + width]
+                for row in range(first, min(rows, first + limit))
+            ]
+            _read_into(stream.fileno(), span.offset + first * width, buffers)
+    return True
+
+
 def _read_batch(
     helper: ThreadPoolExecutor, fd: int, offset: int, buffers: list[memoryview]
 ) -> None:
