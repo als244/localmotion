@@ -143,6 +143,9 @@ Server(service_root="runs/service", limits=limits).serve()
 For the GLM example's two-update profiler capture, the benchmark also set
 `limits.creation.profiler` to 2 GiB of host memory (`host_bytes`), 3 GiB of
 disk (`disk_bytes`) per worker, and 240 seconds to finalize (`finish_seconds`).
+On one node, each captured worker reserves that disk allowance twice, once for
+Nsight's working files and once for the downloadable report. At 3 GiB per
+worker, all eight captures together reserve 48 GiB of temporary disk.
 
 ## Checkpoint lookup and component packages
 

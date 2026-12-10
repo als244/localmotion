@@ -98,6 +98,12 @@ Frozen (872 tensors)
   …
 ```
 
+All three variants use the chunked language-model output head. For this
+checkpoint's 248,320-token vocabulary, the fused cross-entropy operator
+processes 512 token positions at a time. Each BF16 logits block occupies
+242.5 MiB at either sequence length. This chunk size is independent of the
+projection, MoE and DeltaNet head-group settings.
+
 ## 64K LoRA
 
 For LoRA, Build compares two candidates by default. The first runs projections and routed experts
@@ -123,18 +129,18 @@ Build included the optional 32,768-token expert chunk.
 | Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
 | ---: | ---: | ---: | --- |
 | Full sequence | Full sequence | 18.36 GiB | One task needed 4.76 GiB for inputs and outputs with 4.42 GiB available. |
-| 8,192 tokens | 8,192 tokens | 11.92 GiB | Selected. Predicted 19.59 s per update. |
+| 8,192 tokens | 8,192 tokens | 11.92 GiB | Selected. Predicted 19.92 s per update. |
 | 8,192 tokens | 32,768 tokens | 17.43 GiB | The planner found no schedule within the 24 GiB device and 160 GiB spill budgets. |
 
-The selected plan predicted 19.59 seconds per update, including
+The selected plan predicted 19.92 seconds per update, including
 0.10 seconds between compute tasks (0.53%) and zero stage recomputation.
-It peaked at 23.97 GiB on device and 156.18 GiB in host spill.
+It peaked at 23.00 GiB on device and 152.68 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
-Fifty ordinary updates processed 3,276,800 target tokens in 907.53 seconds,
-averaging **3,611 tokens/s** or 18.15 seconds per update.
-The runtime trace for update 51 recorded 18.12 seconds, including
-0.10 seconds outside compute tasks (0.54%) and zero stage recomputation.
+Fifty ordinary updates processed 3,276,800 target tokens in 929.79 seconds,
+averaging **3,524 tokens/s** or 18.60 seconds per update.
+The runtime trace for update 51 recorded 18.58 seconds, including
+0.09 seconds outside compute tasks (0.51%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/runtime.html)
 
 ## 64K last two blocks
@@ -179,20 +185,20 @@ Build included the optional 32,768-token expert chunk.
 
 | Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
 | ---: | ---: | ---: | --- |
-| Full sequence | Full sequence | 9.05 GiB | Selected. Predicted 6.14 s per update. |
-| 8,192 tokens | 8,192 tokens | 8.63 GiB | Predicted 6.77 s per update. |
-| 8,192 tokens | 32,768 tokens | 8.63 GiB | Predicted 6.77 s per update. |
-| 1,024 tokens | 1,024 tokens | 8.63 GiB | Predicted 7.11 s per update. |
+| Full sequence | Full sequence | 9.05 GiB | Selected. Predicted 6.15 s per update. |
+| 8,192 tokens | 8,192 tokens | 8.63 GiB | Predicted 6.78 s per update. |
+| 8,192 tokens | 32,768 tokens | 8.63 GiB | Predicted 6.78 s per update. |
+| 1,024 tokens | 1,024 tokens | 8.63 GiB | Predicted 6.86 s per update. |
 
-The selected plan predicted 6.14 seconds per update, including
-0.46 seconds between compute tasks (7.43%) and zero stage recomputation.
+The selected plan predicted 6.15 seconds per update, including
+0.44 seconds between compute tasks (7.12%) and zero stage recomputation.
 It peaked at 23.57 GiB on device and 127.10 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
-Fifty ordinary updates processed 3,276,800 target tokens in 305.41 seconds,
-averaging **10,729 tokens/s** or 6.11 seconds per update.
-The runtime trace for update 51 recorded 6.07 seconds, including
-0.48 seconds outside compute tasks (7.88%) and zero stage recomputation.
+Fifty ordinary updates processed 3,276,800 target tokens in 305.45 seconds,
+averaging **10,728 tokens/s** or 6.11 seconds per update.
+The runtime trace for update 51 recorded 6.10 seconds, including
+0.50 seconds outside compute tasks (8.16%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/runtime.html)
 
 ## 128K last two blocks
@@ -208,19 +214,19 @@ Build included the optional 32,768-token expert chunk.
 
 | Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
 | ---: | ---: | ---: | --- |
-| 8,192 tokens | 8,192 tokens | 15.10 GiB | Predicted 14.68 s per update. |
-| 8,192 tokens | 32,768 tokens | 15.10 GiB | Selected. Predicted 14.68 s per update. |
-| 1,024 tokens | 1,024 tokens | 15.10 GiB | Predicted 14.79 s per update. |
+| 8,192 tokens | 8,192 tokens | 15.10 GiB | Predicted 14.69 s per update. |
+| 8,192 tokens | 32,768 tokens | 15.10 GiB | Selected. Predicted 14.69 s per update. |
+| 1,024 tokens | 1,024 tokens | 15.10 GiB | Predicted 14.81 s per update. |
 
-The selected plan predicted 14.68 seconds per update, including
+The selected plan predicted 14.69 seconds per update, including
 1.16 seconds between compute tasks (7.89%) and zero stage recomputation. The 8,192- and 32,768-token expert chunks had the same predicted step time. Execute used the 32,768-token expert chunk.
 It peaked at 23.31 GiB on device and 143.37 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
-Fifty ordinary updates processed 6,553,600 target tokens in 704.08 seconds,
-averaging **9,308 tokens/s** or 14.08 seconds per update.
-The runtime trace for update 51 recorded 14.05 seconds, including
-1.14 seconds outside compute tasks (8.12%) and zero stage recomputation.
+Fifty ordinary updates processed 6,553,600 target tokens in 704.29 seconds,
+averaging **9,305 tokens/s** or 14.09 seconds per update.
+The runtime trace for update 51 recorded 14.06 seconds, including
+1.15 seconds outside compute tasks (8.15%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/runtime.html)
 
 ### H100 benchmark
@@ -230,17 +236,17 @@ This run used one H100 with a 24 GiB device budget and a 160 GiB host spill budg
 
 | Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
 | ---: | ---: | ---: | --- |
-| 8,192 tokens | 8,192 tokens | 15.11 GiB | Predicted 9.35 s per update. |
-| 8,192 tokens | 32,768 tokens | 15.11 GiB | Selected. Predicted 9.35 s per update. |
-| 1,024 tokens | 1,024 tokens | 15.11 GiB | Predicted 13.61 s per update. |
+| 8,192 tokens | 8,192 tokens | 15.11 GiB | Predicted 9.38 s per update. |
+| 8,192 tokens | 32,768 tokens | 15.11 GiB | Selected. Predicted 9.38 s per update. |
+| 1,024 tokens | 1,024 tokens | 15.11 GiB | Predicted 13.77 s per update. |
 
-The selected plan predicted 9.35 seconds per update, including
-1.95 seconds between compute tasks (20.89%) and zero stage recomputation. The 8,192- and 32,768-token expert chunks had the same predicted step time. Execute used the 32,768-token expert chunk.
+The selected plan predicted 9.38 seconds per update, including
+1.95 seconds between compute tasks (20.82%) and zero stage recomputation. The 8,192- and 32,768-token expert chunks had the same predicted step time. Execute used the 32,768-token expert chunk.
 It peaked at 23.79 GiB on device and 135.37 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
-Fifty ordinary updates processed 6,553,600 target tokens in 436.90 seconds,
-averaging **15,000 tokens/s** or 8.74 seconds per update.
-The runtime trace for update 51 recorded 8.66 seconds, including
-1.99 seconds outside compute tasks (22.92%) and zero stage recomputation.
+Fifty ordinary updates processed 6,553,600 target tokens in 435.71 seconds,
+averaging **15,041 tokens/s** or 8.71 seconds per update.
+The runtime trace for update 51 recorded 8.67 seconds, including
+1.97 seconds outside compute tasks (22.77%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html)
