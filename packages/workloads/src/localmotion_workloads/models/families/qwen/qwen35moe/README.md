@@ -62,12 +62,16 @@ scale per 128 × 128 weight block. Loading keeps frozen expert payloads in
 E4M3 and widens their scales exactly to FP32. Trainable banks use BF16 compute
 weights by default. Set `config={"trainable_compute_weights": "checkpoint"}`
 to requantize those banks from the floating masters after each optimizer update.
-Both checkpoints use the same logical parameter names. [FP8 checkpoint](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B-FP8)
+
+`Model.from_pretrained` selects the expert storage from checkpoint metadata.
+Both releases resolve to `localmotion/qwen35moe@1` and use the same parameter
+names, LoRA targets and trainable patterns. [BF16 checkpoint](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B) · [FP8 checkpoint](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B-FP8)
 
 ```python
 from localmotion_client import Model
 
-model = Model.from_pretrained("Qwen/Qwen3.8-2.4T-A95B-FP8")
+bf16 = Model.from_pretrained("Qwen/Qwen3.8-2.4T-A95B")
+fp8 = Model.from_pretrained("Qwen/Qwen3.8-2.4T-A95B-FP8")
 ```
 
 ## Construction

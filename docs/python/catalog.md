@@ -16,7 +16,7 @@ These architectures are supplied by `localmotion-workloads`:
 | `glm53_flash` | GLM-5.3-Flash text decoder with hybrid attention. | `tiny`, `published` |
 | `qwen35` | Dense hybrid-attention text decoder shared by Qwen3.5, Qwen3.6 and Qwen3.8. | `tiny`, `0.8b`, `2b`, `4b`, `9b`, `27b` |
 | `qwen4moe` | Qwen4 text decoder with indexed attention, hyper-connections and a per-layer n-gram table. | `tiny`, `35b-a3b` |
-| `qwen35moe` | Hybrid-attention mixture-of-experts text decoder shared by Qwen3.5-MoE, Qwen3.6-MoE and Qwen3.8-2.4T-A95B. | `tiny`, `35b-a3b`, `122b-a10b`, `397b-a17b`, `2.4t-a95b` |
+| `qwen35moe` | Hybrid-attention mixture-of-experts text decoder shared by Qwen3.5-MoE, Qwen3.6-MoE and Qwen3.8-2.4T-A95B. [Load the BF16 or FP8 Qwen3.8 checkpoint](../../packages/workloads/src/localmotion_workloads/models/families/qwen/qwen35moe/README.md#checkpoint) | `tiny`, `35b-a3b`, `122b-a10b`, `397b-a17b`, `2.4t-a95b` |
 | `qwen3` | Qwen3 dense text decoder. | `tiny`, `0.6b`, `1.7b`, `4b`, `8b`, `14b`, `32b` |
 | `qwen3moe` | Qwen3 mixture-of-experts text decoder. | `tiny`, `30b-a3b`, `235b-a22b` |
 | `olmoe` | OLMoE mixture-of-experts decoder. | `tiny`, `7b-a1b` |
