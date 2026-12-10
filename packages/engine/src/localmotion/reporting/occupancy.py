@@ -18,6 +18,7 @@ from localmotion.planning.serialization.simulation_result import simulation_resu
 from localmotion.planning.training.order import coordinates
 
 from .bandwidth import bandwidth_details
+from .transfer_names import transfer_names
 
 
 def occupancy_data(
@@ -82,12 +83,14 @@ def occupancy_views(
     result = attribute(selection, program, diagnostics=diagnostics)
     collective_tasks = plan.program.bindings.get("collective_tasks", {})
     allocation = plan.summary
+    covers = task_parts(plan.program)
     common = page_data(
         result,
         plan=plan.program.name or "Plan",
         tokens_per_step=tokens_per_step,
         gpu_count=allocation["logical_ranks"],
         task_names=plan.program.bindings.get("task_names", {}),
+        transfer_names=transfer_names(plan.program, result, covers),
         task_collectives={
             task.task_id: collective_shape(
                 record["operation"], record["tensor_bytes"], len(record["groups"][0])
@@ -104,13 +107,14 @@ def occupancy_views(
         ],
         positions=_positions(plan),
         labels={key: name.task for key, name in task_form_names(plan.program).items()},
-        covers=task_parts(plan.program),
+        covers=covers,
         measured_ns=_measured(diagnostics),
     )
     common["configuration"] = execution_configuration(plan)
     transfers = (
         transfer_collectives(plan.program.bindings) if diagnostics is None else {}
     )
+    action_sequences = {span.action_index: span.sequence for span in result.transfers}
     for rank, description in labels:
         data = {**common, "plan": description or common["plan"]}
         if diagnostics is None:
@@ -122,7 +126,9 @@ def occupancy_views(
                 ]
                 for alias, requests in transfers.items()
             }
-            data["transfer_phases"] = predicted_phases(program, selection, collectives)
+            data["transfer_phases"] = predicted_phases(
+                program, selection, collectives, action_sequences=action_sequences
+            )
         data["allocation"] = allocation
         data["bandwidth"] = bandwidth_details(communication, rank)
         data["simulation_only_reasons"] = plan.simulation_only_reasons

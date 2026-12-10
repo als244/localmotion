@@ -142,8 +142,12 @@ def write_report(
         if plots:
             plot_plan(result, destination)
         prefix, suffix = html_parts(result.program.name or "Plan report")
+        timeline = occupancy_data(result)
+        parameters = result.program.bindings.get("parameter_summary")
+        if parameters is not None:
+            timeline["parameter_summary"] = dict(parameters)
         (destination / "timeline.html").write_text(
-            prefix + script_json(occupancy_data(result)) + suffix
+            prefix + script_json(timeline) + suffix
         )
         note = (
             (

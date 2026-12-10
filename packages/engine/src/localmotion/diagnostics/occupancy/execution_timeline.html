@@ -45,6 +45,7 @@
   .build-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 8px 0 16px; gap: 10px 20px; }
   .build-facts dt { font-size: 12px; color: var(--muted); }
   .build-facts dd { margin: 3px 0; font-weight: 600; }
+  .parameter-inventory { white-space: pre; overflow-x: auto; padding: 8px 0; }
   .rate-tables { display: flex; flex-wrap: wrap; gap: 12px 32px; }
   .rate-tables table { width: auto; }
   .rate-tables caption, .accounting h3 { text-align: left; font: 600 14px system-ui, sans-serif; margin: 6px 0; }
@@ -242,6 +243,15 @@ async function renderView(signal, comparisonState, focusedPicker) {
   }
   const preciseBytes = b => b == null ? "Unavailable" : fmtBytes(b);
 
+  const parameters = DOCUMENT.parameter_summary;
+  if (parameters) {
+    const root = document.getElementById("prepared");
+    root.className = "panel";
+    const inventory = element("details", null, root);
+    element("summary", "Parameter summary · " + parameters.trainable.toLocaleString()
+      + " trainable of " + parameters.total.toLocaleString(), inventory);
+    element("pre", parameters.text, inventory).className = "parameter-inventory";
+  }
   if (DOCUMENT.views) {
     const root = document.getElementById("prepared");
     root.className = "panel";
@@ -579,8 +589,22 @@ async function renderView(signal, comparisonState, focusedPicker) {
       d => phases?.[d]?.some(p => p.kind === "collective"));
     function transfers(direction) {
       const start = height, parts = phases?.[direction] || [];
-      const items = parts.filter(p => p.end_ns > p.start_ns).map(p => [
-        p.start_ns / 1e9, p.end_ns / 1e9, p.execution_bytes, p.label, p.alias_group_id, p.host_bytes, p]);
+      const parents = DATA[direction] || [];
+      const bySequence = new Map(parents.map(parent => [parent[6], parent]));
+      // Previously saved inspection views have lane times and aliases but no sequence.
+      const byAlias = new Map();
+      if (parts.some(p => p.sequence == null)) {
+        for (const parent of parents) {
+          if (!byAlias.has(parent[4])) byAlias.set(parent[4], []);
+          byAlias.get(parent[4]).push(parent);
+        }
+      }
+      const items = parts.filter(p => p.end_ns > p.start_ns).map(p => {
+        const parent = p.sequence == null
+          ? byAlias.get(p.alias_group_id)?.find(it => it[0] * 1e9 <= p.start_ns + 1 && it[1] * 1e9 >= p.end_ns - 1)
+          : bySequence.get(p.sequence);
+        return [p.start_ns / 1e9, p.end_ns / 1e9, p.execution_bytes, p.label, p.alias_group_id, p.host_bytes, p, parent];
+      }).sort((a, b) => a[0] - b[0]);
       if (items.length) {
         const copies = items.filter(it => it[6].kind === "copy");
         const collectives = items.filter(it => it[6].kind === "collective");
@@ -589,14 +613,14 @@ async function renderView(signal, comparisonState, focusedPicker) {
         const name = operations.length > 1 ? "Collectives"
           : operations[0] || (fetching ? "All-gather" : "Reduce-scatter");
         const split = distributed || collectives.length;
-        if (split && !fetching) track("part", name, collectives, 26);
-        track("part", fetching ? "H2D" : "D2H", copies, split ? (fetching ? 26 : 21) : 32);
-        if (split && fetching) track("part", name, collectives, 21);
+        if (split && !fetching) track("transfer-collective", name, collectives, 26);
+        track("copy", fetching ? "H2D" : "D2H", copies, split ? (fetching ? 26 : 21) : 32);
+        if (split && fetching) track("transfer-collective", name, collectives, 21);
         const missing = items.filter(it => it[6].kind === "unresolved" && it[6].operation !== "overhead");
         if (missing.length) unsplit.push({kind: "unsplit", items: missing,
           y: split ? start + 26 : height - 2, label: human(direction)});
       } else {
-        track("object", "", DATA[direction] || [], 38);
+        track("object", "", parents.map(parent => [...parent.slice(0, 6), null, parent]), 38);
       }
       groups.push({label: human(direction), start, end: height, hasParts: items.length > 0});
       height += 7;
@@ -667,18 +691,13 @@ async function renderView(signal, comparisonState, focusedPicker) {
     const collectiveOrder = ["all-gather", "reduce-scatter", "all-reduce", "all-to-all"];
     group("Collectives", [...collectiveOrder.filter(k => operations.has(k)),
       ...[...operations].filter(k => !collectiveOrder.includes(k)).sort()]);
-    const copyLabels = {"host to device copy": "H2D", "device to host copy": "D2H"};
-    const copies = lanes.flatMap(l => l.items.filter(it => it[6]?.kind === "copy").map(it => it[3]));
-    group("Local Transfers", Object.keys(copyLabels).filter(k => copies.includes(k)), k => copyLabels[k]);
-    const aggregate = new Set(lanes.filter(l => l.kind === "object").flatMap(l => l.items.map(it => it[3])));
-    if (aggregate.size) {
-      const other = element("details", null, panel.legend); element("summary", "Transfer objects", other);
-      for (const name of aggregate) {
-        const mark = element("span", human(name), other); mark.style.setProperty("--c", color(name));
-      }
-    }
+    const category = item => item[7]?.[3] || "unattributed";
+    const tensorName = item => DATA.transfer_names?.[item[7]?.[7]];
+    const categories = new Set([...(DATA.fetch || []), ...(DATA.evict || [])].map(parent => parent[3]));
+    group("Transfers", [...categories]);
     const guide = element("details", null, panel.root); element("summary", "Reading the timeline", guide);
     element("p", "Drag to zoom, shift-drag to pan, or use the zoom buttons. All plots share the same time axis. Select a bar for its timing details.", guide);
+    element("p", "Transfer colors match the memory pools. Vertical marks separate transfers. Close starts share a short tick until you zoom in. A stripe on a collective shows the transferred object’s category.", guide);
     if (DATA.view === "traced") element("p", "Memory occupancy is reconstructed from the saved object lifetimes on the device clock. Collective bandwidth uses the larger per-rank input or output payload divided by elapsed time, including waits for peers.", guide);
     if (changes.length) element("p", "Triangles above Compute mark stage changes. Ticks below it mark microbatch changes. Hover over a task to see both numbers.", guide);
     if (phases) element("p", "H2D moves data from host to GPU. D2H moves it back. Copy and collective bars use their individual timestamps. Each empty span has no timed event of that type.", guide);
@@ -731,7 +750,9 @@ async function renderView(signal, comparisonState, focusedPicker) {
             paint(it[0], split, "recompute");
             paint(split, it[1], it[2]);
           } else {
-            paint(it[0], it[1], kind === "compute" ? taskColor(it) : it[3]);
+            const fill = kind === "compute" ? taskColor(it)
+              : kind === "copy" || kind === "object" ? category(it) : it[3];
+            paint(it[0], it[1], fill);
           }
         }
         let runStart = -1, runCat = null;
@@ -744,7 +765,31 @@ async function renderView(signal, comparisonState, focusedPicker) {
             runStart = col; runCat = cat;
           }
         }
-        if (kind === "compute") {
+        if (["copy", "object", "transfer-collective"].includes(kind)) {
+          let lastTick = -Infinity;
+          for (const it of items) {
+            if (it[1] <= view.t0 || it[0] >= view.t1 || it[0] >= it[1]) continue;
+            const start = tToX(panel, it[0]), end = Math.min(W - RIGHT, tToX(panel, it[1]));
+            const left = Math.max(plotLeft, start);
+            if (kind === "transfer-collective") {
+              ctx.fillStyle = color(category(it)); ctx.fillRect(left, y + BAR - 4, Math.max(0.6, end - left), 4);
+            } else if (end - left >= 60) {
+              const name = tensorName(it);
+              ctx.font = laneFont; ctx.textAlign = "left";
+              if (name && ctx.measureText(name).width + 8 <= end - left) {
+                ctx.fillStyle = color(category(it)) === PALETTE.weights ? "#fff" : "#152025";
+                ctx.fillText(name, left + 4, y + BAR / 2 + 4);
+              }
+              ctx.font = axisFont;
+            }
+            const x = Math.round(start);
+            if (start < plotLeft || x >= W - RIGHT || x - lastTick < 3) continue;
+            const tick = end - start >= 4 ? BAR - 3 : 4;
+            ctx.fillStyle = style.getPropertyValue("--ink");
+            ctx.fillRect(x, y + BAR - 1 - tick, 1, tick);
+            lastTick = x;
+          }
+        } else if (kind === "compute") {
           let lastStage = -Infinity, lastTick = -Infinity;
           for (const [time, type] of changes) {
             if (time < view.t0 || time >= view.t1) continue;
@@ -762,11 +807,18 @@ async function renderView(signal, comparisonState, focusedPicker) {
         }
       });
       for (const line of unsplit) {
-        ctx.fillStyle = color("copy / dispatch / wait (unsplit)");
-        for (const [start, end] of line.items) {
+        let lastTick = -Infinity;
+        for (const item of line.items) {
+          const [start, end] = item;
           if (end <= view.t0 || start >= view.t1) continue;
           const a = Math.max(plotLeft, tToX(panel, start)), b = Math.min(W - RIGHT, tToX(panel, end));
+          ctx.fillStyle = color("copy / dispatch / wait (unsplit)");
           ctx.fillRect(a, line.y - 1, Math.max(.6, b - a), 2);
+          ctx.fillStyle = color(category(item)); ctx.fillRect(a, line.y + 1, Math.max(.6, b - a), 2);
+          if (start >= view.t0 && a - lastTick >= 3) {
+            ctx.fillStyle = style.getPropertyValue("--ink");
+            ctx.fillRect(Math.round(a), line.y - 2, 1, 5); lastTick = a;
+          }
         }
       }
       timeAxis(ctx, panel);
@@ -785,7 +837,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
         row.items.find(it => it[0] < it[1] && it[0] - tolerance <= time && time < it[1] + tolerance);
       return item && {row, item};
     }
-    function eventInfo({row, item}) {
+    function eventInfo({row, item}, showStorage = true) {
       const duration = fmtDuration(item[1] - item[0]), p = item[6];
       if (row.kind === "compute") {
         const place = item[5] && "Stage " + item[5][1] + " · Microbatch " + item[5][0];
@@ -793,15 +845,21 @@ async function renderView(signal, comparisonState, focusedPicker) {
         return [(auxiliary[item[2]] || human(item[2])) + " · " + duration, place].filter(Boolean);
       }
       const elapsed = item[1] - item[0];
-      if (p?.kind === "collective") return collectiveInfo(p, elapsed);
-      if (p?.kind === "copy") return [row.label + " · " + duration,
+      const identity = [];
+      if (showStorage && item[4]) {
+        const name = tensorName(item);
+        if (name) identity.push(name);
+        identity.push(item[7] ? item[4] + " · " + human(category(item)) : item[4]);
+      }
+      if (p?.kind === "collective") return [...identity, ...collectiveInfo(p, elapsed)];
+      if (p?.kind === "copy") return [...identity, row.label + " · " + duration,
         [fmtBytes(p.bytes), bandwidth(p.bytes, elapsed)].filter(Boolean).join(" · ")];
       if (row.kind === "unsplit") {
         const whole = p.parent_start_ns == null || (p.start_ns === p.parent_start_ns && p.end_ns === p.parent_end_ns);
-        return [row.label + " · " + duration, whole && bandwidth(p.execution_bytes, elapsed, true),
+        return [...identity, row.label + " · " + duration, whole && bandwidth(p.execution_bytes, elapsed, true),
           "No separate phase timing"].filter(Boolean);
       }
-      return [human(item[3]) + " · " + duration,
+      return [...identity, duration,
         [fmtBytes(item[2]), bandwidth(item[2], elapsed, true)].filter(Boolean).join(" · ")];
     }
     panel.hover = (x, y) => {
@@ -815,10 +873,14 @@ async function renderView(signal, comparisonState, focusedPicker) {
         if (v == null) return;
         const div = element("div", null, detail); element("dt", k, div); element("dd", v, div);
       };
-      add("Event", eventInfo(event).join(" · ")); add("Start", item[0].toFixed(9) + " s"); add("End", item[1].toFixed(9) + " s");
+      add("Event", eventInfo(event, false).join(" · ")); add("Start", item[0].toFixed(9) + " s"); add("End", item[1].toFixed(9) + " s");
       if (row.kind === "compute") add("Task", item[3]);
       if (p) { add("Timing", p.timing); add("Group", p.group); add("Sequence", p.group_sequence); }
-      if (row.kind !== "compute") add("Storage", item[4]);
+      if (row.kind !== "compute" && item[4]) {
+        add("Tensor", tensorName(item));
+        if (item[7]) add("Category", human(category(item)));
+        add("Storage alias", item[4]);
+      }
       inspector.hidden = false; inspector.open = true;
     };
   }
@@ -826,14 +888,6 @@ async function renderView(signal, comparisonState, focusedPicker) {
   // --- the pools: stacked areas ------------------------------------------------
   (DATA.pools || []).forEach((pool) => {
     const rows = {...pool.rows};
-    if (DATA.pool_grouping !== "role") {
-      const smaller = ["buffers", "inputs", "control", "other"].filter(name => rows[name]);
-      if (smaller.length) {
-        const combined = pool.times.map((_, i) => smaller.reduce((sum, name) => sum + rows[name][i], 0));
-        smaller.forEach(name => delete rows[name]);
-        if (combined.some(value => value > 0)) rows.other = combined;
-      }
-    }
     const names = Object.keys(rows);
     const meta = "peak " + fmtGiB(pool.peak_gib) + " at " + fmtS(pool.peak_seconds)
       + (pool.reported_peak_gib != null ? " · planner " + fmtGiB(pool.reported_peak_gib) : "")

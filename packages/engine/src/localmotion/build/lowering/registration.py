@@ -24,6 +24,10 @@ class RegistrationBinding:
     parameter: bool
     component_path: tuple[str, ...] = ()
 
+    @property
+    def source_name(self) -> str:
+        return ".".join((self.name, *self.component_path))
+
 
 def register_model_state(
     model: nn.Module,

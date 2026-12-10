@@ -202,8 +202,14 @@ def test_nested_payloads_are_packed_once_and_checked(tmp_path):
 
 
 def test_report_from_restored_plan_has_numeric_rows_and_figures(tmp_path):
+    source = measured()
+    parameters = {"total": 16, "trainable": 16, "text": "Trainable: linear.weight"}
+    program = replace(
+        source.program,
+        bindings={**source.program.bindings, "parameter_summary": parameters},
+    )
     plan = plan_program(
-        measured(),
+        replace(source, program=program),
         memory_budgets=MemoryBudgets(100, 64),
         communication_info=communication(2e-6),
         search_options=options(),
@@ -222,6 +228,7 @@ def test_report_from_restored_plan_has_numeric_rows_and_figures(tmp_path):
     )
     assert payload["summary"]["seconds"] == restored.timeline.makespan_ns / 1e9
     assert payload["allocation"] == restored.summary
+    assert payload["parameter_summary"] == parameters
     assert payload["compute"] and payload["fetch"]
     assert {pool["name"] for pool in payload["pools"]} == {"spill"}
     assert payload["simulation_only_reasons"]  # No invented physical layout.

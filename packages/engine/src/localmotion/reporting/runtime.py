@@ -4,6 +4,7 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
+from localmotion.artifacts._values import plain
 from localmotion.artifacts.plan import Plan
 from localmotion.diagnostics.occupancy.page import html_parts
 
@@ -34,7 +35,9 @@ def runtime_html(
 
     prefix, suffix = html_parts("Runtime trace")
     append(prefix)
-    append('{"kind":"runtime_trace","rows":')
+    append('{"kind":"runtime_trace","parameter_summary":')
+    write_json(plain(plan.program.bindings.get("parameter_summary")))
+    append(',"rows":')
     write_json([{"kind": "invocation", "values": invocation}])
     append(',"views":[')
     # The trace is timed against the tokens its request supplied; the saved

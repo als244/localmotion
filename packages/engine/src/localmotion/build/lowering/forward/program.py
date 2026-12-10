@@ -65,7 +65,7 @@ def lower_forward(
     sources: dict[str, list[str]] = defaultdict(list)
     for registration in objects.registrations:
         sources[objects.catalog.alias_id(registration.object_id)].append(
-            registration.name
+            registration.source_name
         )
     roots = root_sources(captured.exported, captured.constant_values)
     for slot in objects.root_input_slots:

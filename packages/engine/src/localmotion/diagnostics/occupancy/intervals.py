@@ -99,6 +99,8 @@ class TransferSpan:
     #: Full execution object served by this transfer; ``bytes`` above counts
     #: only the host-copy payload. Neither measures collective fabric traffic.
     execution_bytes: int
+    action_index: int
+    sequence: int
 
 
 def _category_rank(name: str) -> tuple[int, str]:

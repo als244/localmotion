@@ -98,6 +98,7 @@ def page_data(
     plan: str = "",
     task_names: Mapping[str, str] | None = None,
     task_collectives: Mapping[str, Mapping[str, Any]] | None = None,
+    transfer_names: Mapping[tuple[str, str | None], str] | None = None,
 ) -> dict[str, Any]:
     """What a page draws: the step's summary, the pools sampled over the
     step, execution then spill, and the lanes, all on this view's clock;
@@ -176,15 +177,28 @@ def page_data(
             ]
         )
     data["compute"] = compute
+    names_by_object = transfer_names or {}
+    name_indices = {
+        name: index for index, name in enumerate(sorted(set(names_by_object.values())))
+    }
+    data["transfer_names"] = list(name_indices)
+    # Keep the first six columns compatible with saved views. The sequence
+    # joins timed phases to their transfer; the last column indexes its name.
     for direction in ("fetch", "evict"):
         data[direction] = [
             [
                 span.start_ns / 1e9,
                 span.end_ns / 1e9,
                 span.execution_bytes,
-                span.category,
+                result.facts.objects[span.object_id].role
+                if by == "role" and span.object_id is not None
+                else span.category,
                 span.alias_group_id,
                 span.bytes,
+                span.sequence,
+                name_indices.get(
+                    names_by_object.get((span.alias_group_id, span.object_id), "")
+                ),
             ]
             for span in sorted(result.transfers, key=lambda span: span.start_ns)
             if span.direction == direction

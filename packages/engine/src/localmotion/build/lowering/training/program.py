@@ -28,6 +28,7 @@ from localmotion.planning.training.communication import order_collectives
 from localmotion.planning.training.identity import canonicalize_tasks
 from localmotion.planning.training.optimizer import place_optimizer
 from localmotion.planning.training.tasks import assemble_training
+from localmotion.pytorch.optimizer import OptimizerTensorRole
 from localmotion.pytorch.optimizer.staging import training_parameters_with_gradients
 from localmotion.step.ordering import StepDataOrdering
 
@@ -136,15 +137,27 @@ def lower_training(
             final_by_alias[alias] = ResidencySpec(alias, MemoryLocation.SPILL)
     sources: dict[str, list[str]] = defaultdict(list)
     for item in objects.registrations:
-        sources[alias_by_object[item.object_id]].append(item.name)
+        sources[alias_by_object[item.object_id]].append(item.source_name)
     for gradient in objects.gradients:
         sources[alias_by_object[gradient.gradient_object_id]].append(
             f"{gradient.parameter_name}.grad"
         )
     for optimizer_object in objects.optimizer_objects:
         sources[alias_by_object[optimizer_object.object_id]].append(
-            optimizer_object.name
+            f"{optimizer_object.name} (master weight)"
+            if optimizer_object.role is OptimizerTensorRole.PARAMETER
+            else optimizer_object.name
         )
+    for reduction in completions:
+        if reduction["stored"] != reduction["source"]:
+            sources[alias_by_object[reduction["stored"]]].append(
+                f"{reduction['name']}.grad (reduced)"
+            )
+        padding = reduction["padding"]
+        if padding and padding["output"] != reduction["stored"]:
+            sources[alias_by_object[padding["output"]]].append(
+                f"{reduction['name']}.grad (padded)"
+            )
     roots_by_example = [
         root_sources(c.training.exported, values)
         for c, values in zip(captures, captured.constant_values, strict=True)

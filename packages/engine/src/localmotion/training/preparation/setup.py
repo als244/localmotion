@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from functools import cached_property
 from types import MappingProxyType
 from typing import Any, Literal, cast
 
@@ -77,7 +78,22 @@ class ResolvedSetup:
     optimizer: ResolvedOptimizer | None
     expansions: Mapping[OperationKey, ExpandedPreparation]
     preset: ResolvedPreparationComponent
+    registry: Registry = field(repr=False, compare=False)
     capture_setup: ResolvedSetup | None = None
+
+    @cached_property
+    def parameter_summary_snapshot(self) -> Mapping[str, int | str]:
+        """Logical inventory shared by the templates captured in this process."""
+        from localmotion.training.parameters import summarize_workload
+
+        summary = summarize_workload(self.registry, self.config)
+        return MappingProxyType(
+            {
+                "total": summary.total_parameters,
+                "trainable": summary.trainable_parameters,
+                "text": str(summary),
+            }
+        )
 
     @property
     def batches(self) -> Sequence[BatchConfig]:
@@ -355,6 +371,7 @@ def _assemble(
         optimizer,
         MappingProxyType(expansions),
         preset,
+        registry,
     )
     if geometry is None or not config.batches:
         return captured

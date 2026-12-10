@@ -84,10 +84,22 @@ def write_training_report(prepared: PreparedPlans, destination: Path) -> None:
         output.write(suffix.encode())
 
 
+def family_parameter_summary(prepared: PreparedPlans) -> dict[str, int | str] | None:
+    """The Build captured one logical workload for all ranks and operations."""
+    for worker in prepared.plans.values():
+        for plan in worker.values():
+            summary = plan.program.bindings.get("parameter_summary")
+            if summary is not None:
+                return dict(summary)
+    return None
+
+
 def write_training_data(prepared: PreparedPlans, output: BinaryIO) -> None:
     """Stream worker views so the report writer only holds one timeline at a time."""
     tokens = scheduled_tokens(prepared)
-    output.write(b'{"rows":[')
+    output.write(b'{"parameter_summary":')
+    output.write(script_json(family_parameter_summary(prepared)).encode())
+    output.write(b',"rows":[')
     for index, row in enumerate(summary_rows(prepared)):
         if index:
             output.write(b",")

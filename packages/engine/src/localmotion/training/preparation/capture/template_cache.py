@@ -41,7 +41,7 @@ from localmotion.training.preparation.capture.templates import (
 )
 from localmotion_client.parallelism.spec import saved_parallelism
 
-_TEMPLATE_CACHE_FORMAT = 1
+_TEMPLATE_CACHE_FORMAT = 2
 
 
 def template_cache_dir() -> Path | None:

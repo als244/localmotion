@@ -6,7 +6,12 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import replace
 
-from localmotion.reporting.training_plans import scheduled_tokens, shared_plan_views
+from localmotion.diagnostics.occupancy.page import script_json
+from localmotion.reporting.training_plans import (
+    family_parameter_summary,
+    scheduled_tokens,
+    shared_plan_views,
+)
 from localmotion.training.preparation.artifacts.inspection import summary_rows
 from localmotion.training.preparation.planning.records import PreparedPlans
 from localmotion_client._records import Value, mapping
@@ -44,6 +49,17 @@ def publish_summary(
     )
 
 
+def _json_artifact(
+    artifacts: ArtifactStore, prefix: str, payload: bytes
+) -> ArtifactRef:
+    checksum = hashlib.sha256(payload).hexdigest()
+    reference = ArtifactRef(
+        prefix + "." + checksum, checksum, len(payload), "application/json"
+    )
+    artifacts.put(reference, lambda _: io.BytesIO(payload))
+    return reference
+
+
 def _inspection_rows(
     artifacts: ArtifactStore, prepared: PreparedPlans
 ) -> Iterable[PlanSummaryRow]:
@@ -53,19 +69,20 @@ def _inspection_rows(
     ):
         if len(payload) > 16 << 20:
             raise ValueError("one Plan inspection view exceeds 16 MiB")
-        checksum = hashlib.sha256(payload).hexdigest()
-        reference = ArtifactRef(
-            "plan-view." + checksum, checksum, len(payload), "application/json"
-        )
-
-        def open_payload(_: ArtifactRef, data: bytes = payload) -> io.BytesIO:
-            return io.BytesIO(data)
-
-        artifacts.put(reference, open_payload)
+        reference = _json_artifact(artifacts, "plan-view", payload)
         views[rank, identity].append(
             mapping({"mode": mode, "data": reference.to_dict()}, "Plan view")
         )
     for row in summary_rows(prepared):
+        if row.kind == "configuration":
+            summary = family_parameter_summary(prepared)
+            if summary is not None:
+                reference = _json_artifact(
+                    artifacts, "plan-parameters", script_json(summary).encode()
+                )
+                row = replace(
+                    row, values={**row.values, "parameter_summary": reference.to_dict()}
+                )
         if row.kind == "worker_plan":
             row_rank, row_id = row.values["rank"], row.values["id"]
             assert isinstance(row_rank, int) and isinstance(row_id, str)

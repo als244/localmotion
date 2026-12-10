@@ -6,10 +6,10 @@ from collections.abc import Mapping
 from dataclasses import asdict
 from typing import Any
 
-from torch import Tensor, nn
+from torch import Tensor, fx, nn
 from torch._subclasses.fake_tensor import FakeTensor
 from torch.export.graph_signature import InputKind
-from torch.utils._pytree import treespec_dumps
+from torch.utils._pytree import tree_leaves, treespec_dumps
 
 from localmotion.build.lowering.registration import RegistrationBinding
 from localmotion.pytorch.capture.artifacts import GraphArtifact
@@ -99,6 +99,15 @@ def root_sources(
                 record["value"] = value.tolist()
         result.append(record)
     return result
+
+
+def output_names(artifact: GraphArtifact) -> list[str | None]:
+    """FX value at each flattened output slot of this compiled task form."""
+    output = next(iter(artifact.graph_module.graph.find_nodes(op="output")))
+    return [
+        value.name if isinstance(value, fx.Node) else None
+        for value in tree_leaves(output.args[0])
+    ]
 
 
 def task_inputs(artifact: GraphArtifact) -> dict[str, Any]:

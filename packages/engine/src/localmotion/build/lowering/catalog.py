@@ -11,7 +11,7 @@ from localmotion.task.geometry import TaskStorageGeometry
 from localmotion.task.storage import TaskStorageContract
 
 from ..compilation import BuiltTask
-from ..metadata import task_inputs
+from ..metadata import output_names, task_inputs
 
 
 class CompiledTasks:
@@ -61,6 +61,7 @@ class CompiledTasks:
                 "structural_contract": artifact.compatibility_digest,
                 "kind": artifact.kind,
                 "operators": artifact.operator_targets,
+                "output_names": output_names(artifact),
                 "numerical_contracts": item.numerical_contracts,
             }
             if artifact.chunking is not None:

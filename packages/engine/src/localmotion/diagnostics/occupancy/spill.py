@@ -65,14 +65,16 @@ def spill_occupancy(
                 )
             )
 
-    def transfer(alias_id: str, kind: str, trigger: str) -> tuple[int, int, int] | None:
+    def transfer(
+        action_index: int, alias_id: str, kind: str, trigger: str
+    ) -> tuple[int, int, int] | None:
         key = (alias_id, kind, trigger)
         times = clock.transfers.get(key, ())
         index = cursors[key]
         cursors[key] += 1
-        if index >= len(times):
+        if index >= len(times) or (timed := times[index]) is None:
             return None
-        issued_ns, start_ns, end_ns = times[index]
+        issued_ns, start_ns, end_ns, sequence = timed
         holder = facts.occupant(alias_id, clock.task_start_ns, start_ns)
         spans.append(
             TransferSpan(
@@ -87,6 +89,8 @@ def spill_occupancy(
                 UNATTRIBUTED if holder is None else holder.category,
                 trigger,
                 facts.alias_size[alias_id],
+                action_index,
+                sequence,
             )
         )
         return issued_ns, start_ns, end_ns
@@ -96,7 +100,7 @@ def spill_occupancy(
     for item in schedule.get("initial_residency", ()):
         if item["location"] == "host":
             opened.setdefault(item["alias_group_id"], 0)
-    for action in schedule["actions"]:
+    for action_index, action in enumerate(schedule["actions"]):
         alias_id, kind, trigger = (
             action["alias_group_id"],
             action["kind"],
@@ -105,12 +109,12 @@ def spill_occupancy(
         if facts.alias_size.get(alias_id, 0) == 0:
             continue
         if kind in ("evict", "write_back"):
-            times = transfer(alias_id, kind, trigger)
+            times = transfer(action_index, alias_id, kind, trigger)
             opened.setdefault(
                 alias_id, times[0] if times else clock.task_end_ns.get(trigger, 0)
             )
         elif kind == "fetch":
-            times = transfer(alias_id, kind, trigger)
+            times = transfer(action_index, alias_id, kind, trigger)
             if alias_id not in facts.retained:
                 close(
                     alias_id, times[2] if times else clock.task_end_ns.get(trigger, 0)

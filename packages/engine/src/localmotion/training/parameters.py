@@ -15,6 +15,8 @@ from localmotion_client.protocol.training import ResolvedTraining
 if TYPE_CHECKING:
     from torch import nn
 
+    from localmotion.training.components import Registry
+
 
 # Some registered constructors temporarily set PyTorch's process-wide default dtype.
 _construction_lock = RLock()
@@ -71,9 +73,15 @@ def parameter_summary(
     ParameterSummary
         Logical counts, trainable and frozen names, and optimizer settings.
     """
+    return summarize_workload(load_registry(packages), workload)
+
+
+def summarize_workload(
+    registry: Registry, workload: TrainingSetup | ResolvedTraining
+) -> ParameterSummary:
+    """Use the same logical inventory for inspection and a registered Build."""
     import torch
 
-    registry = load_registry(packages)
     model = workload.model
     if (
         isinstance(workload, TrainingSetup)

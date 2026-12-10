@@ -105,7 +105,13 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
     import numpy as np
     import torch
 
-    from localmotion import PlanningInputs, build_training, load_plans, plan_training
+    from localmotion import (
+        PlanningInputs,
+        build_training,
+        load_plans,
+        parameter_summary,
+        plan_training,
+    )
     from localmotion.planning.memory_search.algorithm import SearchOptions
     from localmotion.server import BearerTokens, Server
     from localmotion.training.preparation import setup
@@ -136,6 +142,19 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
             precision={"gradient_dtype": "float32", "opt_state_dtype": "float32"},
         ),
     )
+    inventory = parameter_summary(workload)
+    expected_summary = {
+        "total": inventory.total_parameters,
+        "trainable": inventory.trainable_parameters,
+        "text": str(inventory),
+    }
+
+    def report_summary(path):
+        payload = path.read_text().split(
+            '<script id="data" type="application/json">', 1
+        )
+        return json.loads(payload[1].split("</script>", 1)[0])["parameter_summary"]
+
     # A compatible installation can measure the captured Programs across commits.
     engine, client = setup.setup_sources()
     with monkeypatch.context() as capture:
@@ -200,6 +219,9 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
             report=report_path,
         )
         (saved,) = load_plans(plans_by_size[size]).values()
+        assert (
+            saved.for_rank(0).program.bindings["parameter_summary"] == expected_summary
+        )
         assert saved.settings["memory"] == memory.to_dict()
         assert saved.for_rank(0).timeline.makespan_ns > 0
         assert report_path.stat().st_size > 0
@@ -215,6 +237,13 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
                 plans = service.artifacts.upload(path).result(60)
                 training = service.create_training_client(plans=plans).result(120)
                 try:
+                    plan_report = training.plans.report().result(60)
+                    assert (
+                        report_summary(
+                            plan_report.download(f"traces/{size}/plans.html").result(60)
+                        )
+                        == expected_summary
+                    )
                     config = training.get_config()
                     assert config.batches == (
                         BatchConfig(limits={"max_examples": size}),
@@ -248,7 +277,7 @@ def test_separate_phases_use_saved_build_and_planning_budget(tmp_path, monkeypat
                         .download_report(f"traces/{size}/runtime.html")
                         .result(60)
                     )
-                    assert report.stat().st_size > 0
+                    assert report_summary(report) == expected_summary
                     with pytest.raises(FileExistsError):
                         result.traces[0].download_report(report).result(60)
                 finally:

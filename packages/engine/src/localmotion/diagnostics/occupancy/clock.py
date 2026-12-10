@@ -7,6 +7,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+type TransferTime = tuple[int, int, int, int]
+
 
 @dataclass(frozen=True, slots=True)
 class Clock:
@@ -16,11 +18,11 @@ class Clock:
     task_start_ns: Mapping[str, int]
     task_end_ns: Mapping[str, int]
     #: ``(alias_group_id, kind, trigger_task_id)`` -> the matching transfers'
-    #: ``(issued_ns, start_ns, end_ns)`` in issue order. A transfer is issued
+    #: ``(issued_ns, start_ns, end_ns, sequence)`` in issue order. A transfer is issued
     #: when the simulator submits it, its ``ready_ns``, or on the device at
     #: its trigger task's end, and starts when its lane takes it up, which
     #: can be much later.
-    transfers: Mapping[tuple[str, str, str], Sequence[tuple[int, int, int]]]
+    transfers: Mapping[tuple[str, str, str], Sequence[TransferTime | None]]
     makespan_ns: int
     #: What a traced step calls each task, when there is one.
     task_names: Mapping[str, str]
@@ -40,9 +42,7 @@ class Clock:
         intervals = simulation["task_intervals"]
         task_start = {item["task_id"]: int(item["start_ns"]) for item in intervals}
         task_end = {item["task_id"]: int(item["end_ns"]) for item in intervals}
-        transfers: dict[tuple[str, str, str], list[tuple[int, int, int]]] = defaultdict(
-            list
-        )
+        transfers: dict[tuple[str, str, str], list[TransferTime]] = defaultdict(list)
         times: dict[tuple[str, int], tuple[int, int]] = {}
         for item in sorted(
             simulation["transfer_intervals"], key=lambda item: int(item["sequence"])
@@ -56,7 +56,7 @@ class Clock:
             )
             transfers[
                 (item["alias_group_id"], item["kind"], item["trigger_task_id"])
-            ].append((issued, *span))
+            ].append((issued, *span, int(item["sequence"])))
             times[(item["direction"], int(item["sequence"]))] = span
         return cls(
             task_start, task_end, transfers, int(simulation["makespan_ns"]), {}, times
@@ -108,7 +108,7 @@ class Clock:
                     int(started * seconds),
                     int(finished * seconds),
                 )
-        transfers: dict[tuple[str, str, str], list[tuple[int, int, int]]] = defaultdict(
+        transfers: dict[tuple[str, str, str], list[TransferTime | None]] = defaultdict(
             list
         )
         untimed = 0
@@ -116,17 +116,24 @@ class Clock:
             simulation["transfer_intervals"], key=lambda item: int(item["sequence"])
         ):
             key = (item["direction"], int(item["sequence"]))
+            occurrences = transfers[
+                item["alias_group_id"], item["kind"], item["trigger_task_id"]
+            ]
             if key not in lanes:
                 untimed += 1
+                occurrences.append(None)
                 continue
             start_ns, end_ns = lanes[key]
-            transfers[
-                (item["alias_group_id"], item["kind"], item["trigger_task_id"])
-            ].append(
-                (task_end.get(item["trigger_task_id"], start_ns), start_ns, end_ns)
+            occurrences.append(
+                (
+                    task_end.get(item["trigger_task_id"], start_ns),
+                    start_ns,
+                    end_ns,
+                    key[1],
+                )
             )
         makespan = max(
-            [end for ends in transfers.values() for _, _, end in ends]
+            [t[2] for times in transfers.values() for t in times if t is not None]
             + list(task_end.values()),
             default=0,
         )

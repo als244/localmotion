@@ -27,6 +27,23 @@ Fixed runtime/reserved GPU memory is listed separately from execution-pool usage
 number of participating GPUs. The prediction uses scheduled tokens. The runtime
 trace uses the actual submitted tokens.
 
+Expand **Parameter summary** in `plans.html` or `runtime.html` for the
+workload's trainable and frozen tensors, their shapes and dtypes, model compute
+precision, and optimizer settings. Build saves the same logical inventory as
+`localmotion.parameter_summary(workload)`. Every rank and accumulation view
+uses the full-model counts. Older Builds can still produce reports with the
+metadata they recorded. [Parameter inventories](build/trainable-parameters.md)
+
+The **Fetch** and **Evict** lanes use the same category colors as the execution
+and spill memory plots. Each vertical mark identifies the start of a copy.
+Zoom into a dense run of short ticks to see individual transfers. A collective
+inside a transfer has a stripe in the object's color. Wide copy bars show the
+tensor name directly. Hover for its name, storage alias and timing, or select
+the bar to keep those details open. Registered weights, tied names, gradients
+and optimizer state use their Build names.
+Intermediate tensors show the producing task and its FX output name when
+available.
+
 Open **Timing and memory details** to see fetch and eviction bandwidth, both
 when a direction runs alone and when the two run together. Measured collectives
 show the largest timed payload for each operation and group size. **Scale-up**

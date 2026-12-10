@@ -67,6 +67,16 @@ def test_runtime_html_uses_measured_clocks_and_preserves_saved_plan_identity():
         html.split('type="application/json">', 1)[1].split("</script>", 1)[0]
     )
     measured, predicted = [view["data"] for view in payload["views"]]
+    assert payload["parameter_summary"] is None  # an older, low-level Program
+    for view in (measured, predicted):
+        for direction in ("fetch", "evict"):
+            (parent,) = view[direction]
+            (phase,) = view["transfer_phases"][direction]
+            assert (phase["alias_group_id"], phase["sequence"]) == (
+                parent[4],
+                parent[6],
+            )
+            assert view["transfer_names"][parent[7]] == "linear.weight"
     assert payload["rows"][0]["values"] == invocation
     assert measured["view"] == "traced" and predicted["view"] == "simulated"
     assert measured["summary"]["seconds"] == pytest.approx(

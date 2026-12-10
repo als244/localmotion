@@ -24,6 +24,8 @@ def predicted_phases(
     program: Mapping[str, Any],
     selection: Mapping[str, Any],
     collectives: Mapping[str, Sequence[tuple[str, int, int]]],
+    *,
+    action_sequences: Mapping[int, int] | None = None,
 ) -> dict[str, Any]:
     simulation = selection["simulation_result"]
     actions = selection["schedule"]["actions"]
@@ -67,6 +69,9 @@ def predicted_phases(
                 "start_ns": start,
                 "end_ns": end,
                 "alias_group_id": alias,
+                "sequence": action_sequences.get(action_index)
+                if action_sequences is not None
+                else None,
                 "timing": "Schedule simulation",
             }
         )
@@ -90,6 +95,7 @@ def predicted_phases(
                 "start_ns": interval["start_ns"],
                 "end_ns": interval["end_ns"],
                 "alias_group_id": alias,
+                "sequence": interval.get("sequence"),
                 "timing": "Schedule simulation",
             }
         )

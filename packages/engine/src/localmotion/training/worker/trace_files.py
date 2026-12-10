@@ -97,6 +97,9 @@ def plan_trace_budget(plan: Plan) -> TraceBudget:
         + len(plan.schedule.actions)
     )
     report_bytes = report_items * (4 << 10) + (4 << 20)
+    summary = plan.program.bindings.get("parameter_summary")
+    if summary is not None:
+        report_bytes += len(json.dumps(dict(summary)).replace("<", "\\u003c"))
     file_bytes = (
         raw
         + (len(tasks) + len(plan.schedule.actions)) * (2 << 10)

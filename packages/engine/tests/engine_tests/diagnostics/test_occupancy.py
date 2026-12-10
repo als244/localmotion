@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import localmotion
+from localmotion.artifacts.program import Program, TaskDefinition
 from localmotion.diagnostics.occupancy import (
     CATEGORY_ORDER,
     ROLE_PRIORITY,
@@ -53,6 +54,7 @@ from localmotion.planning.memory_search.admission.layout.model import (
 )
 from localmotion.planning.serialization.simulation_result import simulation_result_value
 from localmotion.planning.training.order import traversal
+from localmotion.reporting.transfer_names import transfer_names
 from localmotion.schema import (
     ARTIFACT_VERSION,
     TASK_COST_ID,
@@ -680,6 +682,37 @@ def test_the_spill_walk_follows_the_simulator_and_names_what_it_holds() -> None:
     ]
 
 
+@pytest.mark.parametrize("fx_names", [[], [None, "silu"]])
+def test_transfer_names_follow_tied_weights_and_the_active_output(fx_names):
+    raw = _program()
+    result = attribute(_selection(), raw)
+    ir = LocalMotionProgram.from_dict(raw)
+    task_name = "example_0000.stage_0004.forward"
+    program = Program(
+        devices=ir.devices,
+        alias_groups=ir.alias_groups,
+        objects=ir.objects,
+        tasks=ir.tasks,
+        task_definitions=tuple(
+            TaskDefinition(item.measurement_id, item.compatibility_digest)
+            for item in ir.measurements
+        ),
+        task_alternative_groups=ir.task_alternative_groups,
+        sources={"A_w": ["embed.weight", "head.weight"], "A_a": ["example[0].input"]},
+        bindings={
+            "task_names": {"t1": task_name},
+            "task_metadata": {"p_one": {"output_names": fx_names}} if fx_names else {},
+            "entrypoints": [
+                {"task_id": "t1", "output_slots": [{"object_id": "a", "leaf_index": 1}]}
+            ],
+        },
+    )
+    names = transfer_names(program, result, {"t1": (("blocks", 4),)})
+    assert names["A_w", "w"] == "embed.weight, head.weight"
+    output = "silu" if fx_names else "output 1"
+    assert names["A_a", "a"] == f"{output} · block 4 · {task_name}"
+
+
 def test_an_evicts_spill_copy_is_held_from_its_issue() -> None:
     """The simulator charges an evict's spill copy when it submits the
     transfer, at its ``ready_ns``: a's evict, issued at t2's end, 3 s, and on
@@ -858,6 +891,24 @@ def test_a_transfer_the_trace_could_not_time_is_left_off_the_lanes() -> None:
     assert result.spill.at(int(1.2 * S)) == {"weights": 100 * MIB, "inputs": 8 * MIB}
     assert result.spill.at(int(1.6 * S)) == {"weights": 100 * MIB}
     assert page_data(result)["untimed_transfers"] == 1
+
+
+def test_missing_first_copy_does_not_relabel_the_next_copy_of_the_same_alias():
+    selection, diagnostics = _selection(), _diagnostics()
+    actions = selection["schedule"]["actions"]
+    actions.insert(1, actions[0].copy())
+    intervals = selection["simulation_result"]["transfer_intervals"]
+    intervals.append({**intervals[0], "sequence": 4})
+    fetches = diagnostics["transfers"]["fetch"]
+    fetches["fetch_4"] = {
+        **fetches.pop("fetch_0"),
+        "sequence": 4,
+        "transfer_id": "fetch_4",
+    }
+    result = attribute(selection, _program(), diagnostics=diagnostics)
+    assert result.untimed_transfers == 1
+    (weight,) = [span for span in result.transfers if span.alias_group_id == "A_w"]
+    assert (weight.action_index, weight.sequence) == (1, 4)
 
 
 def test_a_traced_step_places_each_lease_at_its_events_device_times() -> None:

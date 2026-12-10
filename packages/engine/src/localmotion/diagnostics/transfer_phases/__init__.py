@@ -75,6 +75,7 @@ def transfer_phase_data(
             geometry = aliases.get(alias, {})
             context = {
                 "transfer_id": transfer["transfer_id"],
+                "sequence": transfer.get("sequence"),
                 "alias_group_id": alias,
                 "source": direction,
                 "parent_start_ns": start,

@@ -43,9 +43,16 @@ def _render(store: ArtifactStore, plans: ArtifactRef) -> Iterator[bytes]:
     prefix, suffix = html_parts("Training plans")
     yield prefix.encode()
     yield b'{"rows":['
+    summary = None
     for index, row in enumerate(_rows(store, plans)):
         yield (b"," if index else b"") + script_json(row.to_dict()).encode()
-    yield b'],"views":['
+        if row.kind == "configuration":
+            summary = row.values.get("parameter_summary")
+    yield b"]"
+    if isinstance(summary, Mapping):
+        yield b',"parameter_summary":'
+        yield from _embedded(store, ArtifactRef.from_dict(summary))
+    yield b',"views":['
     count = 0
     for row in _rows(store, plans):
         if row.kind != "worker_plan":
@@ -62,22 +69,25 @@ def _render(store: ArtifactStore, plans: ArtifactRef) -> Iterator[bytes]:
             if not isinstance(data, Mapping):
                 raise ValueError("invalid saved Plan view reference")
             reference = ArtifactRef.from_dict(data)
-            if store.get(reference.id) != reference:
-                raise ValueError("Plan view differs from its saved reference")
             yield (b"," if count else b"") + b'{"rank":'
             yield script_json(row.values["rank"]).encode() + b',"id":'
             yield script_json(row.values["id"]).encode() + b',"mode":'
             yield script_json(view["mode"]).encode() + b',"data":'
-            with store.open(reference) as stream:
-                while chunk := stream.read(COPY_BYTES):
-                    # Keep embedded JSON safe even when chunks split HTML tags.
-                    yield chunk.replace(b"<", b"\\u003c")
+            yield from _embedded(store, reference)
             yield b"}"
             count += 1
     if not count:
         raise ValueError("saved Plans contain no report views")
     yield b"]}"
     yield suffix.encode()
+
+
+def _embedded(store: ArtifactStore, reference: ArtifactRef) -> Iterator[bytes]:
+    if store.get(reference.id) != reference:
+        raise ValueError("Plan report data differs from its saved reference")
+    with store.open(reference) as stream:
+        while chunk := stream.read(COPY_BYTES):
+            yield chunk.replace(b"<", b"\\u003c")
 
 
 def generate_plan_report(

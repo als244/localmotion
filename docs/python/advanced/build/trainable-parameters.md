@@ -29,6 +29,9 @@ The printed tables show trainable and frozen tensors separately. A range such as
 
 The header includes model compute precision, optimizer settings, and default per-update controls. A learning rate passed to `training.step(..., optim={"lr": ...})` applies to that update. The record exposes the resolved optimizer and its defaults, precision and groups.
 
+Build also saves the grouped inventory for the **Parameter summary** section in
+the plan and runtime HTML reports. You can inspect it offline after training.
+
 A laptop using the lightweight client can send the same `TrainingSetup` to a service. The model definitions and pretrained checkpoint metadata live on the service. The client can also read a saved inventory with `ParameterSummary.from_dict(json.loads(...))`.
 
 ```python

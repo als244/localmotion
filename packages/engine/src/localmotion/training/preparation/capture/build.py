@@ -108,6 +108,7 @@ def build_template(
         program,
         bindings={
             **program.bindings,
+            "parameter_summary": setup.parameter_summary_snapshot,
             "preparation_template": template.signature(),
             MEASUREMENT_SCENARIO: template.signature()["scenario"],
         },
