@@ -1135,17 +1135,21 @@ async function renderView(signal, comparisonState, focusedPicker) {
         else if (firstBlock.get(name) !== block) sharedModules.add(name);
       }
     }
-    const stageLocation = (components) => {
+    const stageLocation = (components, modules = []) => {
+      const paths = [...new Set(modules)];
+      if (paths.length) return (paths.length <= 4 ? paths : [...paths.slice(0, 3), "…", paths.at(-1)]).join(", ");
       const all = components || [];
       const local = all.some(([, index]) => index != null)
         ? all.filter(([name, index]) => index != null || !sharedModules.has(name)) : all;
       return parts(local, 4);
     };
     // Where each kind occurs on the map: its stages and its microbatches.
-    const where = ALTERNATIVES.forms.map(() => ({rows: [], columns: []}));
+    const where = ALTERNATIVES.forms.map(() => ({rows: [], columns: [], modules: new Set()}));
     if (ALTERNATIVES.map) ALTERNATIVES.map.rows.forEach((row) => row.cells.forEach((cell, index) => {
-      if (!cell) return;
-      where[cell[1]].rows.push(row.row); where[cell[1]].columns.push(ALTERNATIVES.map.columns[index]);
+      if (!Array.isArray(cell)) return;
+      const found = where[cell[1]];
+      found.rows.push(row.row); found.columns.push(ALTERNATIVES.map.columns[index]);
+      for (const path of row.modules || []) found.modules.add(path);
     }));
     const title = form => "Kind " + form.kind;
     // A kind with how many stages are of it, and which when they are more than `rows`.
@@ -1178,8 +1182,9 @@ async function renderView(signal, comparisonState, focusedPicker) {
     ALTERNATIVES.forms.slice().sort((a, b) => first(where[a.index].rows) - first(where[b.index].rows)
       || first(where[a.index].columns) - first(where[b.index].columns) || a.index - b.index).forEach((form) => {
       const panel = make("div", null, detail, "panel stage"); panel.id = "form-" + form.index;
-      const covered = stageLocation(form.covers);
-      make("h3", "Kind " + form.kind + (covered ? " · " + covered : ""), panel).title = parts(form.covers);
+      const covered = stageLocation(form.covers, where[form.index].modules);
+      make("h3", "Kind " + form.kind + (covered ? " · " + covered : ""), panel).title =
+        [...where[form.index].modules, parts(form.covers)].filter(Boolean).join("\n");
       const place = [span(where[form.index].rows, "stage", "stages", 6), span(where[form.index].columns, "microbatch", "microbatches", 6)].filter(Boolean).join(" × ");
       make("div", form.instances + (form.instances === 1 ? " occurrence" : " occurrences") + (place ? " · " + place : "")
         + " · chosen: " + form.options.map((option) => option.option + " " + option.chosen).join(" · ")
@@ -1216,6 +1221,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       ["task", "covers", "phase", "count"].concat(columns.slice(1)).forEach((name) => make("th", human(name), header));
       ALTERNATIVES.single.slice().sort((a, b) => (b.runtime_ns || 0) * b.count - (a.runtime_ns || 0) * a.count).forEach((row) => {
         const tr = make("tr", null, table);
+        if (row.index != null) tr.id = "single-" + row.index;
         [row.label || row.phase, parts(row.covers, 4) || "—", row.phase, row.count.toLocaleString()].concat(cells(row).slice(1)).forEach((value, index) => {
           const td = make("td", value, tr); if (traced && index === 5) td.title = measuredTitle(row);
         });

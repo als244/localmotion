@@ -217,6 +217,45 @@ def test_a_program_without_alternatives_has_only_single_tasks():
     assert [row["phase"] for row in data["single"]] == ["optimizer"]
 
 
+def test_fixed_prefix_links_to_its_measurement_alongside_tail_choices():
+    described = program(1)
+    described["tasks"].append(task("prefix", "forward", "prefix-f", ["o0"], ["o3"]))
+    data = alternatives_data(
+        described,
+        chosen("save"),
+        positions={"g0": (0, 1)},
+        task_positions={"prefix": (0, 0)},
+        modules={0: ("embedding",), 1: ("layers.4.mixer",)},
+        measured_ns={"prefix": [13, 17]},
+    )
+    prefix, tail = data["map"]["rows"]
+    (index,) = prefix["cells"][0]["fixed"]
+    measurement = data["single"][index]
+    assert (prefix["row"], prefix["modules"]) == (0, ["embedding"])
+    assert (measurement["index"], measurement["phase"]) == (index, "forward")
+    assert measurement["measurement"] == "prefix-f"
+    assert measurement["measured"]["median_ns"] == 15
+    assert (tail["cells"], tail["modules"]) == ([["save", 0]], ["layers.4.mixer"])
+    assert data["forms"][0]["instances"] == 1
+    assert data["options"] == ["save", "recompute"]
+
+
+def test_forward_only_program_can_map_a_reused_executable_without_choices():
+    described = program(0)
+    for name in ("left", "right"):
+        described["tasks"].append(task(name, "forward", "linear", ["o0"], ["o3"]))
+    data = alternatives_data(
+        described, [], positions={}, task_positions={"left": (0, 0), "right": (1, 1)}
+    )
+    assert data["map"]["columns"] == [0, 1]
+    first, second = data["map"]["rows"]
+    (index,) = first["cells"][0]["fixed"]
+    assert first["cells"] == [{"fixed": [index]}, None]
+    assert second["cells"] == [None, {"fixed": [index]}]
+    assert data["single"][index]["count"] == 2
+    assert data["options"] == data["forms"] == []
+
+
 def test_task_names_give_back_their_microbatch_and_stage():
     assert coordinates(task_id("backward", 3, 47, "recompute")) == (3, 47)
     for name in ("invocation_start", "example_0001.stage_x.save.forward", "a.b.c.d"):

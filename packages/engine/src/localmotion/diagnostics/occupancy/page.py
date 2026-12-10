@@ -97,6 +97,7 @@ def page_data(
     gpu_count: int | None = None,
     plan: str = "",
     task_names: Mapping[str, str] | None = None,
+    task_positions: Mapping[str, tuple[int, int]] | None = None,
     task_collectives: Mapping[str, Mapping[str, Any]] | None = None,
     transfer_names: Mapping[tuple[str, str | None], str] | None = None,
 ) -> dict[str, Any]:
@@ -162,6 +163,7 @@ def page_data(
     compute = []
     names = task_names or {}
     collectives = task_collectives or {}
+    places = task_positions or {}
     for span in sorted(result.tasks, key=lambda span: span.start_ns):
         name = names.get(span.task_id) or span.name
         compute.append(
@@ -171,7 +173,7 @@ def page_data(
                 span.phase,
                 name,
                 None if span.overhead_ns is None else span.overhead_ns / 1e9,
-                coordinates(name),
+                places.get(span.task_id) or coordinates(name),
                 collectives.get(span.task_id),
                 span.task_id,
             ]

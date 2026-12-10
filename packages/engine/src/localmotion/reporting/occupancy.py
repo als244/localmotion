@@ -15,9 +15,9 @@ from localmotion.diagnostics.transfer_phases.predicted import (
     predicted_phases,
 )
 from localmotion.planning.serialization.simulation_result import simulation_result_value
-from localmotion.planning.training.order import coordinates
 
 from .bandwidth import bandwidth_details
+from .stages import stage_modules, task_positions
 from .transfer_names import transfer_names
 
 
@@ -84,12 +84,14 @@ def occupancy_views(
     collective_tasks = plan.program.bindings.get("collective_tasks", {})
     allocation = plan.summary
     covers = task_parts(plan.program)
+    places = task_positions(plan.program)
     common = page_data(
         result,
         plan=plan.program.name or "Plan",
         tokens_per_step=tokens_per_step,
         gpu_count=allocation["logical_ranks"],
         task_names=plan.program.bindings.get("task_names", {}),
+        task_positions=places,
         transfer_names=transfer_names(plan.program, result, covers),
         task_collectives={
             task.task_id: collective_shape(
@@ -105,7 +107,9 @@ def occupancy_views(
             {"group_id": choice.group_id, "option_id": choice.option_id}
             for choice in plan.selections
         ],
-        positions=_positions(plan),
+        positions=_positions(plan, places),
+        task_positions=places,
+        modules=stage_modules(plan.program, places),
         labels={key: name.task for key, name in task_form_names(plan.program).items()},
         covers=covers,
         measured_ns=_measured(diagnostics),
@@ -159,13 +163,14 @@ def execution_configuration(plan: Plan) -> dict[str, Any]:
     }
 
 
-def _positions(plan: Plan) -> dict[str, tuple[int, int]] | None:
-    """Each alternative group's microbatch and stage, from its tasks' names."""
-    names = plan.program.bindings.get("task_names", {})
+def _positions(
+    plan: Plan, places: Mapping[str, tuple[int, int]]
+) -> dict[str, tuple[int, int]] | None:
+    """Each alternative group belongs to the coordinate shared by its tasks."""
     placed: dict[str, tuple[int, int]] = {}
     for group in plan.program.task_alternative_groups:
         found = {
-            coordinates(names.get(task, ""))
+            places.get(task)
             for option in group.options
             for task in option.active_task_ids
         }

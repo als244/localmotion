@@ -178,8 +178,11 @@ are read against one time axis.
 
 ### Stage choices
 
-In **Tasks**, green and yellow cells show where each microbatch saves or
-recomputes. Small red arrows follow consecutive compute visits. At the end of
+In **Tasks**, the **Model stages** table follows the partitions created by
+Build. A decoder block can span several stages. Gray **Forward only** cells
+show the frozen prefix of a fine-tuning workload. Select one to open its
+forward measurement. Green and yellow cells show where each microbatch saves
+or recomputes activations. Small red arrows follow consecutive compute visits. At the end of
 a row or pass, a return arrow runs between cells to the next visit. Choose
 **Forward** or **Backward**. For four microbatches, a 1 × 4 forward traversal
 moves right across each stage and wraps to the next row. A 4 × 1 traversal
@@ -199,9 +202,10 @@ number of stages of that kind and, when they are elsewhere too, which.
 Consecutive stages with the same executable forms share a line. In each
 microbatch column, a split color shows the fraction of those stages that
 selected each option. Hover for the counts or use **Expand stages** to see
-them individually. For numbered blocks the location label omits modules shared across blocks. Hover
-over the location or card title for all modules referenced by the tasks'
-registered parameters and buffers. Select a choice in the map to open its
+them individually. **Model location** uses the registered parameter owners
+for that stage, such as `blocks.38.moe.shared`. A stage that only reads
+buffers uses their owning modules. Hover over a location for additional
+references, including shared buffers. Select a choice in the map to open its
 executable measurements. A model
 whose layers each compile differently has one kind per stage. A card sets a
 kind's alternatives side by side, the selected one

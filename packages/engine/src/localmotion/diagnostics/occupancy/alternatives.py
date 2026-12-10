@@ -74,6 +74,8 @@ def alternatives_data(
     selections: Iterable[Mapping[str, str]],
     *,
     positions: Mapping[str, tuple[int, int]] | None = None,
+    task_positions: Mapping[str, tuple[int, int]] | None = None,
+    modules: Mapping[int, Sequence[str]] | None = None,
     labels: Mapping[str, str] | None = None,
     covers: Mapping[str, Sequence[Sequence[Any]]] | None = None,
     measured_ns: Mapping[str, Sequence[int]] | None = None,
@@ -96,6 +98,10 @@ def alternatives_data(
     say where in the model it is; a form's ``covers`` is every place its kind
     occurs.
 
+    A cell with a fixed schedule refers to its rows in `single` by index.
+    It has a stage and microbatch but does not contribute a retention choice.
+    `modules` supplies owning module paths for each stage occurrence.
+
     A task's sizes are the device bytes its inputs, outputs and mutated objects
     reach. Its total is the bytes all three reach together plus its measured
     workspace: what must be resident for the task to run. A measurement without a
@@ -104,6 +110,8 @@ def alternatives_data(
 
     labels = labels or {}
     covers = covers or {}
+    task_positions = task_positions or {}
+    modules = modules or {}
     measured_ns = measured_ns or {}
     chosen = {item["group_id"]: item["option_id"] for item in selections}
     tasks = {task["task_id"]: task for task in program["tasks"]}
@@ -225,45 +233,60 @@ def alternatives_data(
             entry["runtime_ns"] = None if None in times else sum(times)
         listed.append(form)
 
+    single: dict[tuple[str, str], dict[str, Any]] = {}
+    seen_single: dict[tuple[str, str], list[int]] = defaultdict(list)
+    fixed: dict[tuple[int, int], list[int]] = defaultdict(list)
+    row_covers: dict[int, list[list[Any]]] = defaultdict(list)
+    for task in program["tasks"]:
+        task_id = task["task_id"]
+        if task_id in grouped:
+            continue
+        form_key = (str(task.get("phase")), task[TASK_COST_ID])
+        if form_key not in single:
+            single[form_key] = {
+                "index": len(single),
+                "count": 0,
+                "covers": [],
+                **describe(task),
+            }
+        entry = single[form_key]
+        entry["count"] += 1
+        parts = reached((task_id,))
+        merge(entry["covers"], parts)
+        seen_single[form_key].extend(measured_ns.get(task_id, ()))
+        place = task_positions.get(task_id)
+        if place is not None:
+            fixed[place].append(entry["index"])
+            merge(row_covers[place[1]], parts)
+    for form_key, row in single.items():
+        row["measured"] = _observed(seen_single[form_key])
+
     grid = None
-    if positions is not None and form_of and form_of.keys() <= positions.keys():
-        columns = sorted({positions[group][0] for group in form_of})
-        rows = sorted({positions[group][1] for group in form_of})
-        cells: dict[tuple[int, int], tuple[str | None, int]] = {
-            (positions[group][1], positions[group][0]): (chosen.get(group), index)
-            for group, index in form_of.items()
+    if (
+        positions is not None
+        and (fixed or form_of)
+        and form_of.keys() <= positions.keys()
+    ):
+        cells: dict[tuple[int, int], Any] = {
+            place: {"fixed": indices} for place, indices in fixed.items()
         }
-        row_covers: dict[int, list[list[Any]]] = {row: [] for row in rows}
-        for group in form_of:
-            merge(row_covers[positions[group][1]], covered[group])
+        for group, index in form_of.items():
+            place = positions[group]
+            cells[place] = [chosen.get(group), index]
+            merge(row_covers[place[1]], covered[group])
+        columns = sorted({column for column, _ in cells})
         grid = {
             "columns": columns,
             "rows": [
                 {
-                    "row": row,
-                    "cells": [
-                        None if (row, column) not in cells else list(cells[row, column])
-                        for column in columns
-                    ],
-                    "covers": row_covers[row],
+                    "row": stage,
+                    "cells": [cells.get((column, stage)) for column in columns],
+                    "covers": row_covers[stage],
+                    **({"modules": list(modules[stage])} if modules.get(stage) else {}),
                 }
-                for row in rows
+                for stage in sorted({stage for _, stage in cells})
             ],
         }
-
-    single: dict[tuple[str, str], dict[str, Any]] = {}
-    seen_single: dict[tuple[str, str], list[int]] = defaultdict(list)
-    for task in program["tasks"]:
-        if task["task_id"] in grouped:
-            continue
-        form_key = (str(task.get("phase")), task[TASK_COST_ID])
-        if form_key not in single:
-            single[form_key] = {"count": 0, "covers": [], **describe(task)}
-        single[form_key]["count"] += 1
-        merge(single[form_key]["covers"], reached((task["task_id"],)))
-        seen_single[form_key].extend(measured_ns.get(task["task_id"], ()))
-    for form_key, row in single.items():
-        row["measured"] = _observed(seen_single[form_key])
     return {
         "options": option_ids,
         "forms": listed,

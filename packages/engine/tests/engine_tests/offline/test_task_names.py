@@ -20,6 +20,7 @@ from localmotion.ir import (
     TaskAlternativeOption,
     TaskSpec,
 )
+from localmotion.reporting.stages import stage_modules, task_positions
 from localmotion.schema import TASK_FORM_KEY
 
 DASH, DOTS, DOT = chr(0x2013), chr(0x2026), f" {chr(0xB7)} "
@@ -141,6 +142,75 @@ def test_a_task_covers_the_registered_storage_it_touches():
     assert covered["stage1.save.backward"] == ()
     assert covered["update"] == (("layers", 1),)
     assert set(task_parts(program(registered=False)).values()) == {()}
+
+
+def test_stage_location_uses_the_occurrences_own_parameter_views_and_buffers():
+    registrations = [
+        ("a", "blocks.3.moe.experts.down_weight", True),
+        ("b", "blocks.3.moe.router.weight", True),
+        ("c", "blocks.4.moe.shared.gate.weight", True),
+        ("d", "blocks.4.moe.shared.down.weight", True),
+        ("buffer", "rotary.inv_freq", False),
+    ]
+    objects = [ObjectSpec(key, key, 0, 8) for key, _, _ in registrations]
+    objects.append(ObjectSpec("a_view", "a", 0, 4))
+    tasks = [
+        task("left", "shared-code", "forward", ["buffer", "a_view", "b"]),
+        task("right", "shared-code", "forward", ["c", "d", "buffer"]),
+        task("backward", "bwd", "backward", ["a"]),
+        task("precompute", "rotary", "forward", ["buffer"]),
+    ]
+    located = SimpleNamespace(
+        objects=objects,
+        tasks=tasks,
+        bindings={
+            "registrations": [
+                {"object_id": key, "name": name, "parameter": param}
+                for key, name, param in registrations
+            ],
+            "task_names": {
+                "backward": "example_0002.stage_0001.save.backward",
+                "right": "example_0002.stage_0001.save.forward",
+            },
+            "entrypoints": [
+                {"task_id": name, "options": {"phase": "forward", "stage_index": i}}
+                for i, name in enumerate(["left", "right", "precompute"])
+            ],
+        },
+    )
+    places = task_positions(located)
+    assert places == {
+        "left": (0, 0),
+        "right": (2, 1),
+        "backward": (2, 1),
+        "precompute": (0, 2),
+    }
+    assert stage_modules(located, places) == {
+        0: ("blocks.3.moe",),
+        1: ("blocks.4.moe.shared",),
+        2: ("rotary",),
+    }
+
+
+def test_adjacent_partitions_of_one_module_show_which_projections_they_use():
+    names = ["q", "k", "norm", "out"]
+    split = SimpleNamespace(
+        objects=[ObjectSpec(name, name, 0, 8) for name in names],
+        bindings={
+            "registrations": [
+                {"object_id": name, "name": f"blocks.3.mixer.{name}.weight"}
+                for name in names
+            ]
+        },
+        tasks=[
+            task("input", "x", "forward", ["q", "k"]),
+            task("output", "y", "forward", ["norm", "out"]),
+        ],
+    )
+    assert stage_modules(split, {"input": (0, 0), "output": (0, 1)}) == {
+        0: ("blocks.3.mixer.q", "blocks.3.mixer.k"),
+        1: ("blocks.3.mixer.norm", "blocks.3.mixer.out"),
+    }
 
 
 def test_a_measurement_is_named_by_what_it_does_and_where_its_stages_are():

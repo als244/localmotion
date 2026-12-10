@@ -3,13 +3,21 @@ if (ALTERNATIVES.map) {
   const grid = ALTERNATIVES.map;
   const panel = make("div", null, root, "panel map");
   const head = make("div", null, panel, "head");
-  make("h2", "Stage choices", head);
-  make("span", grid.rows.length + " stages · " + grid.columns.length + " microbatches", head, "meta");
+  make("h2", "Model stages", head);
+  make("span", grid.rows.length + (grid.rows.length === 1 ? " stage" : " stages") + " · " + grid.columns.length
+    + (grid.columns.length === 1 ? " microbatch" : " microbatches"), head, "meta");
+  make("p", "Build can split a model block into several stages that the planner schedules separately.", panel, "meta");
   const legend = make("div", null, panel, "legend");
   const options = [...new Set(["save", "recompute", ...ALTERNATIVES.options])].filter(name => ALTERNATIVES.options.includes(name));
   for (const name of options) {
     make("span", human(name), legend).style.setProperty("--c", optionColor(name));
   }
+  function fixedLabel(cell) {
+    const phases = [...new Set(cell.fixed.map(i => ALTERNATIVES.single[i].phase))];
+    return phases.length === 1 ? human(phases[0]) + " only" : phases.map(human).join(" + ");
+  }
+  const fixedLabels = new Set(grid.rows.flatMap(row => row.cells.filter(cell => cell?.fixed).map(fixedLabel)));
+  for (const label of fixedLabels) make("span", label, legend).style.setProperty("--c", PALETTE.control);
   const controls = make("div", null, panel, "grid-controls");
   const visits = {forward: new Map(), backward: new Map()};
   for (const [, , phase, , , coordinate] of DATA.compute || []) {
@@ -28,7 +36,7 @@ if (ALTERNATIVES.map) {
 
   const compact = [];
   for (const row of grid.rows) {
-    const forms = JSON.stringify(row.cells.map(cell => cell?.[1] ?? null)), last = compact.at(-1);
+    const forms = JSON.stringify(row.cells.map(cell => cell?.fixed ?? cell?.[1] ?? null)), last = compact.at(-1);
     if (last?.forms === forms && row.row === last.members.at(-1).row + 1) last.members.push(row);
     else compact.push({forms, members: [row]});
   }
@@ -100,7 +108,9 @@ if (ALTERNATIVES.map) {
         for (const [i, row] of grid.rows.entries()) {
           const directions = new Map();
           row.cells.forEach((cell, j) => {
-            const old = other.rows[i].cells[j]?.[0], current = cell?.[0];
+            const peerCell = other.rows[i].cells[j];
+            if (!Array.isArray(peerCell) && !Array.isArray(cell)) return;
+            const old = peerCell?.fixed ? "fixed" : peerCell?.[0], current = cell?.fixed ? "fixed" : cell?.[0];
             if (old != null || current != null) total++;
             if (old === current) return;
             count++;
@@ -212,13 +222,34 @@ if (ALTERNATIVES.map) {
       const tr = make("tr", null, table);
       const stageLabel = span(stages, "stage", "stages");
       make("td", stageLabel, tr);
-      make("td", stageLocation(covers) || "—", tr).title = parts(covers);
+      const modules = [...new Set(members.flatMap(row => row.modules || []))];
+      make("td", stageLocation(covers, modules) || "—", tr).title = [...modules, parts(covers)].filter(Boolean).join("\n");
       const cells = members[0].cells.map((cell, j) => {
         const td = make("td", null, tr, "choice-cell");
         if (!cell) { make("span", "·", td, "none"); return null; }
         const column = grid.columns[j];
         const link = make("a", null, td);
-        link.href = "#form-" + cell[1];
+        const ordinal = stepAt.get([column, stages[0]].join(","));
+        const next = ordinal != null && visitsInOrder[ordinal + 1];
+        const visit = members.length === 1 && ordinal != null ? "\n" + human(phase) + " " + (ordinal + 1) + " of " + visitsInOrder.length
+          + (next ? " → stage " + next[1] + ", microbatch " + next[0] : "") : "";
+        function destination(id, label) {
+          link.href = "#" + id;
+          link.title = stageLabel + " · microbatch " + column + " · " + label + visit;
+          link.setAttribute("aria-label", link.title);
+          link.onclick = event => {
+            event.preventDefault();
+            const target = document.getElementById(id);
+            target.closest("details").open = true;
+            target.scrollIntoView({behavior: "smooth", block: "center"});
+          };
+        }
+        if (cell.fixed) {
+          const index = cell.fixed.find(i => ALTERNATIVES.single[i].phase === phase) ?? cell.fixed[0];
+          link.style.setProperty("--c", PALETTE.control);
+          destination("single-" + index, fixedLabel(cell));
+          return td;
+        }
         const counts = new Map();
         for (const row of members) {
           const choice = row.cells[j][0];
@@ -242,18 +273,13 @@ if (ALTERNATIVES.map) {
           link.style.backgroundImage = "linear-gradient(to right, " + stops.join(", ") + ")";
           selected = labels.join(" · ");
         }
-        const label = stageLabel + " · microbatch " + column + " · " + selected + " · " + title(ALTERNATIVES.forms[cell[1]]);
-        const ordinal = stepAt.get([column, stages[0]].join(","));
-        const next = ordinal != null && visitsInOrder[ordinal + 1];
-        link.title = label + (members.length === 1 && ordinal != null ? "\n" + human(phase) + " " + (ordinal + 1) + " of " + visitsInOrder.length
-          + (next ? " → stage " + next[1] + ", microbatch " + next[0] : "") : "");
-        link.setAttribute("aria-label", link.title);
-        link.onclick = event => { event.preventDefault(); detail.open = true; document.getElementById("form-" + cell[1]).scrollIntoView({behavior: "smooth", block: "start"}); };
+        destination("form-" + cell[1], selected + " · " + title(ALTERNATIVES.forms[cell[1]]));
         return td;
       });
       tiles.push(cells);
-      const forms = [...new Set(members[0].cells.filter(Boolean).map(cell => cell[1]))];
-      make("td", forms.map(index => kind(ALTERNATIVES.forms[index], stages)).join(" / "), tr);
+      const forms = new Set(members[0].cells.filter(Boolean).map(cell =>
+        cell.fixed ? fixedLabel(cell) : kind(ALTERNATIVES.forms[cell[1]], stages)));
+      make("td", [...forms].join(" / "), tr);
     }
     // Neighboring visits use short arrows. Each remaining visible transition gets a return path.
     const symbols = {right: "→", left: "←", down: "↓", up: "↑"};

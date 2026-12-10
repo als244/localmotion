@@ -118,6 +118,11 @@ qualification. An aggregate workspace peak cannot certify allocation lifetimes.
 
 ## Unique stages and graph pairs
 
+The **Tasks** tab shows the model modules in each Build partition. A single
+decoder block can have separate stages for its attention and experts. With
+only the last blocks trainable, the frozen prefix appears as forward-only
+stages and the trainable tail shows its save or recompute choices.
+
 `program.tasks` carries the built task alternatives, including save/recompute
 forms. `measured_program.task_measurements` holds their applied timing and workspace
 records. Task compatibility identities allow reuse across stage occurrences;
