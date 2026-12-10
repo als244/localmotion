@@ -56,8 +56,12 @@ class InvocationTrace:
         numerical = [b.entry.task_id for b in path.tasks if b.task.phase != "control"]
         self.first, self.last = numerical[0], numerical[-1]
 
-    def start(self) -> None:
+    def prepare(self) -> None:
+        """Allocate and bind this worker's recorder before the entry rendezvous."""
+
         self.timing.arm(self.description)
+
+    def start(self) -> None:
         armed = self.timing.armed
         assert armed is not None
         stream = torch.cuda.current_stream()

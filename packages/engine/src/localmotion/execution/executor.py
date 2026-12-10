@@ -558,7 +558,10 @@ class Executor:
         if distributed is not None:
             check_invocation(distributed, plan, accumulate_gradients, observe)
 
+        trace: InvocationTrace | None = None
+
         def prepare() -> ExecutionPath:
+            nonlocal trace
             if type(profiler_annotations) is not bool:
                 raise TypeError("profiler_annotations must be a bool")
             if type(runtime_trace) is not bool:
@@ -618,9 +621,20 @@ class Executor:
                         write=True,
                     ) as gradient:
                         gradient.zero_()
+            if runtime_trace:
+                # Finish rank-local recorder setup before the workers report
+                # readiness. Otherwise early ranks time their peers' setup
+                # inside the first model collective.
+                trace = InvocationTrace(path, trace_capacity)
+                trace.prepare()
             return path
 
-        path = coordinated(distributed, prepare)
+        try:
+            path = coordinated(distributed, prepare)
+        except BaseException:
+            if trace is not None:
+                trace.timing.release()
+            raise
         kind = path.plan.program.bindings.get("kind")
         if kind == "forward_backward":
             self._gradients_held = True
@@ -631,7 +645,6 @@ class Executor:
         annotations = (
             TaskBoundaryAnnotations(path.bridge) if profiler_annotations else None
         )
-        trace = InvocationTrace(path, trace_capacity) if runtime_trace else None
         try:
             if trace is not None:
                 trace.start()

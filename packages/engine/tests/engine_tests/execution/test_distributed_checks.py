@@ -4,6 +4,45 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 
+def check_trace_setup_failure(rank, context):
+    from unittest.mock import Mock, patch
+
+    import pytest
+
+    from localmotion.execution.executor import Executor
+
+    plan = SimpleNamespace(
+        schedule=SimpleNamespace(initial_residency=()),
+        program=SimpleNamespace(bindings={"kind": "step", "num_examples": 0}),
+    )
+    path = SimpleNamespace(
+        plan=plan,
+        storage=SimpleNamespace(plan=plan),
+        controls=Mock(),
+        bridge=Mock(),
+        numerical_contracts=(),
+    )
+    executor = SimpleNamespace(
+        synchronize=lambda: None,
+        parameter_norms=False,
+        _independent=set(),
+        _distributed=context,
+        _initialized=True,
+        _paths=(path,),
+        _gradients_held=False,
+    )
+    with patch("localmotion.execution.executor.InvocationTrace", autospec=True) as make:
+        trace = make.return_value
+        trace.timing = Mock()
+        if rank == 1:
+            trace.prepare.side_effect = RuntimeError("recorder allocation failed")
+        with pytest.raises(RuntimeError, match="worker 1: recorder allocation failed"):
+            Executor.run(executor, runtime_trace=True)
+        trace.prepare.assert_called_once_with()
+        trace.start.assert_not_called()
+        trace.timing.release.assert_called_once_with()
+
+
 def worker(rank, rendezvous):
     import pytest
     import torch.distributed as dist
@@ -49,6 +88,7 @@ def worker(rank, rendezvous):
         with pytest.raises(ValueError, match="observations"):
             check_invocation(context, None, False, bool(rank))
         assert coordinated(context, lambda: rank) == rank
+        check_trace_setup_failure(rank, context)
     finally:
         if groups is not None:
             groups.close()

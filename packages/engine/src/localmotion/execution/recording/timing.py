@@ -76,6 +76,7 @@ class ExecutionTiming:
         self._trace_end_event: Marker | None = None
         self._trace_origin_event: Marker | None = None
         self._trace_task_events: dict[str, tuple[Marker, Marker, Marker, Marker]] = {}
+        self._trace_markers: list[Marker] = []
 
     @property
     def span_pending(self) -> bool:
@@ -119,7 +120,10 @@ class ExecutionTiming:
             raise
 
     def _marker(self) -> Marker:
-        return Marker(self._runtime_handle)
+        marker = Marker(self._runtime_handle)
+        # Own each lease immediately, including a partially built task tuple.
+        self._trace_markers.append(marker)
+        return marker
 
     def release(self) -> None:
         """Give every marker back to the runtime; this executor is done.
@@ -133,19 +137,12 @@ class ExecutionTiming:
         self._release_trace_markers()
 
     def _release_trace_markers(self) -> None:
-        for marker in (
-            self._trace_origin_event,
-            self._trace_start_event,
-            self._trace_end_event,
-        ):
-            if marker is not None:
-                marker.release()
+        for marker in self._trace_markers:
+            marker.release()
+        self._trace_markers.clear()
         self._trace_origin_event = None
         self._trace_start_event = None
         self._trace_end_event = None
-        for markers in self._trace_task_events.values():
-            for marker in markers:
-                marker.release()
         self._trace_task_events = {}
 
     def arm(self, traced: TracedInvocation) -> None:

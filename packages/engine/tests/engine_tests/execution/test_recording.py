@@ -106,3 +106,22 @@ def test_trace_preparation_is_reusable_and_recovers_from_failure(
     assert len(attempts) == 2
     timing.release()
     assert len(library.released) == 14
+
+
+def test_partial_task_marker_allocation_returns_every_lease(monkeypatch):
+    library = install(monkeypatch, TimingLibrary())
+    create = library.localmotion_timing_marker_create
+    attempts = 0
+
+    def fail_mid_task(runtime, out):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 9:
+            return 1
+        return create(runtime, out)
+
+    monkeypatch.setattr(library, "localmotion_timing_marker_create", fail_mid_task)
+    timing = ExecutionTiming(cast(Any, _bridge()), ("first", "second"), _CAPACITIES)
+    with pytest.raises(RuntimeError, match="take a timing marker"):
+        timing.prepare()
+    assert sorted(library.released) == list(range(1, 9))

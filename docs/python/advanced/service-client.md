@@ -595,6 +595,13 @@ for worker, trace in enumerate(result.traces):
     trace.download_report(Path("traces") / name).result()
 ```
 
+Each worker starts its device timeline after preparing the recorder. For a Plan
+with collectives, participating workers first rendezvous so the first collective
+measures execution after all recorders are ready. The HTML reports the duration
+on the selected rank. For steady-state throughput, divide the tokens processed
+over several ordinary updates by the sum of their `result.execution_seconds`.
+Each update's duration uses the slowest participating worker.
+
 The HTML labels the measured and predicted clocks. Memory curves reconstruct
 object lifetimes using traced timings; interpolated lease times and transfers
 without timing evidence remain explicit. The device timeline excludes client
