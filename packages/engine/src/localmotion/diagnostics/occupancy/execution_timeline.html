@@ -199,6 +199,8 @@ async function renderView(signal, comparisonState, focusedPicker) {
   const FALLBACK = ["#f06292", "#ba68c8", "#4dd0e1", "#aed581", "#ffb74d", "#a1887f"];
   let fallbackIndex = 0;
   const color = (name) => PALETTE[name] || (PALETTE[name] = FALLBACK[fallbackIndex++ % FALLBACK.length]);
+  const otherMemory = new Set(["buffer", "buffers", "input", "inputs", "control"]);
+  const memoryCategory = name => otherMemory.has(name) ? "other" : name;
   const fmtGiB = (v) => v >= 100 ? v.toFixed(0) + " GiB" : v >= 10 ? v.toFixed(1) + " GiB" : v.toFixed(2) + " GiB";
   const fmtBytes = (b) => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(2) + " GiB" : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + " MiB" : b >= 1024 ? (b / 1024).toFixed(0) + " KiB" : b + " B";
   const human = value => {
@@ -691,13 +693,14 @@ async function renderView(signal, comparisonState, focusedPicker) {
     const collectiveOrder = ["all-gather", "reduce-scatter", "all-reduce", "all-to-all"];
     group("Collectives", [...collectiveOrder.filter(k => operations.has(k)),
       ...[...operations].filter(k => !collectiveOrder.includes(k)).sort()]);
-    const category = item => item[7]?.[3] || "unattributed";
+    const transferCategory = parent => memoryCategory(parent?.[3] || "unattributed");
     const tensorName = item => DATA.transfer_names?.[item[7]?.[7]];
-    const categories = new Set([...(DATA.fetch || []), ...(DATA.evict || [])].map(parent => parent[3]));
+    const categories = new Set([...(DATA.fetch || []), ...(DATA.evict || [])].map(transferCategory));
+    if (categories.delete("other")) categories.add("other");
     group("Transfers", [...categories]);
     const guide = element("details", null, panel.root); element("summary", "Reading the timeline", guide);
     element("p", "Drag to zoom, shift-drag to pan, or use the zoom buttons. All plots share the same time axis. Select a bar for its timing details.", guide);
-    element("p", "Transfer colors match the memory pools. Vertical marks separate transfers. Close starts share a short tick until you zoom in. A stripe on a collective shows the transferred object’s category.", guide);
+    element("p", "Transfer colors match the memory pools. Other includes inputs, buffers and controls. Vertical marks separate transfers. Close starts share a short tick until you zoom in. A stripe on a collective shows the transferred object’s category.", guide);
     if (DATA.view === "traced") element("p", "Memory occupancy is reconstructed from the saved object lifetimes on the device clock. Collective bandwidth uses the larger per-rank input or output payload divided by elapsed time, including waits for peers.", guide);
     if (changes.length) element("p", "Triangles above Compute mark stage changes. Ticks below it mark microbatch changes. Hover over a task to see both numbers.", guide);
     if (phases) element("p", "H2D moves data from host to GPU. D2H moves it back. Copy and collective bars use their individual timestamps. Each empty span has no timed event of that type.", guide);
@@ -751,7 +754,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
             paint(split, it[1], it[2]);
           } else {
             const fill = kind === "compute" ? taskColor(it)
-              : kind === "copy" || kind === "object" ? category(it) : it[3];
+              : kind === "copy" || kind === "object" ? transferCategory(it[7]) : it[3];
             paint(it[0], it[1], fill);
           }
         }
@@ -772,12 +775,12 @@ async function renderView(signal, comparisonState, focusedPicker) {
             const start = tToX(panel, it[0]), end = Math.min(W - RIGHT, tToX(panel, it[1]));
             const left = Math.max(plotLeft, start);
             if (kind === "transfer-collective") {
-              ctx.fillStyle = color(category(it)); ctx.fillRect(left, y + BAR - 4, Math.max(0.6, end - left), 4);
+              ctx.fillStyle = color(transferCategory(it[7])); ctx.fillRect(left, y + BAR - 4, Math.max(0.6, end - left), 4);
             } else if (end - left >= 60) {
               const name = tensorName(it);
               ctx.font = laneFont; ctx.textAlign = "left";
               if (name && ctx.measureText(name).width + 8 <= end - left) {
-                ctx.fillStyle = color(category(it)) === PALETTE.weights ? "#fff" : "#152025";
+                ctx.fillStyle = color(transferCategory(it[7])) === PALETTE.weights ? "#fff" : "#152025";
                 ctx.fillText(name, left + 4, y + BAR / 2 + 4);
               }
               ctx.font = axisFont;
@@ -814,7 +817,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
           const a = Math.max(plotLeft, tToX(panel, start)), b = Math.min(W - RIGHT, tToX(panel, end));
           ctx.fillStyle = color("copy / dispatch / wait (unsplit)");
           ctx.fillRect(a, line.y - 1, Math.max(.6, b - a), 2);
-          ctx.fillStyle = color(category(item)); ctx.fillRect(a, line.y + 1, Math.max(.6, b - a), 2);
+          ctx.fillStyle = color(transferCategory(item[7])); ctx.fillRect(a, line.y + 1, Math.max(.6, b - a), 2);
           if (start >= view.t0 && a - lastTick >= 3) {
             ctx.fillStyle = style.getPropertyValue("--ink");
             ctx.fillRect(Math.round(a), line.y - 2, 1, 5); lastTick = a;
@@ -849,7 +852,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       if (showStorage && item[4]) {
         const name = tensorName(item);
         if (name) identity.push(name);
-        identity.push(item[7] ? item[4] + " · " + human(category(item)) : item[4]);
+        identity.push(item[7] ? item[4] + " · " + human(item[7][3]) : item[4]);
       }
       if (p?.kind === "collective") return [...identity, ...collectiveInfo(p, elapsed)];
       if (p?.kind === "copy") return [...identity, row.label + " · " + duration,
@@ -878,7 +881,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       if (p) { add("Timing", p.timing); add("Group", p.group); add("Sequence", p.group_sequence); }
       if (row.kind !== "compute" && item[4]) {
         add("Tensor", tensorName(item));
-        if (item[7]) add("Category", human(category(item)));
+        if (item[7]) add("Category", human(item[7][3]));
         add("Storage alias", item[4]);
       }
       inspector.hidden = false; inspector.open = true;
@@ -888,6 +891,12 @@ async function renderView(signal, comparisonState, focusedPicker) {
   // --- the pools: stacked areas ------------------------------------------------
   (DATA.pools || []).forEach((pool) => {
     const rows = {...pool.rows};
+    const others = Object.keys(rows).filter(name => memoryCategory(name) === "other");
+    if (others.length) {
+      const combined = pool.times.map((_, i) => others.reduce((sum, name) => sum + rows[name][i], 0));
+      others.forEach(name => delete rows[name]);
+      rows.other = combined;
+    }
     const names = Object.keys(rows);
     const meta = "peak " + fmtGiB(pool.peak_gib) + " at " + fmtS(pool.peak_seconds)
       + (pool.reported_peak_gib != null ? " · planner " + fmtGiB(pool.reported_peak_gib) : "")

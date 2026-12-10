@@ -35,12 +35,13 @@ uses the full-model counts. Older Builds can still produce reports with the
 metadata they recorded. [Parameter inventories](build/trainable-parameters.md)
 
 The **Fetch** and **Evict** lanes use the same category colors as the execution
-and spill memory plots. Each vertical mark identifies the start of a copy.
+and spill memory plots. All three group inputs, buffers and controls under
+**Other**. Each vertical mark identifies the start of a copy.
 Zoom into a dense run of short ticks to see individual transfers. A collective
 inside a transfer has a stripe in the object's color. Wide copy bars show the
-tensor name directly. Hover for its name, storage alias and timing, or select
-the bar to keep those details open. Registered weights, tied names, gradients
-and optimizer state use their Build names.
+tensor name directly. Hover for its name, original category, storage alias and
+timing, or select the bar to keep those details open. Registered weights, tied
+names, gradients and optimizer state use their Build names.
 Intermediate tensors show the producing task and its FX output name when
 available.
 
