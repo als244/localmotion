@@ -149,3 +149,89 @@ class Initialize:
             std=self.std, generator=generator
         )
         return values.to(torch.bfloat16)
+
+
+class ShardedCheckpoint:
+    """Read rank-owned experts from the ordinary global checkpoint or adapter seed.
+
+    Native block FP8 preserves checkpoint order so every 128-row scale still
+    covers its original rows. BF16 Quack banks and gate/up LoRA B use adjacent
+    gate/up rows. The other tensors retain their ordinary decoder coordinates.
+    """
+
+    def __init__(self, base, *, rank, ranks, native_banks=(), bf16_masters=()):
+        self.base, self.rank, self.ranks = base, rank, ranks
+        self.native_banks = frozenset(native_banks)
+        self.bf16_masters = frozenset(bf16_masters)
+
+    def _map(self, request):
+        name = request.name.removeprefix("master.")
+        logical = name.removesuffix("._data").removesuffix("._scale")
+        if logical not in self.native_banks:
+            name = name.removesuffix("._data")
+        if ".moe.experts." not in name:
+            return replace(request, name=name), False
+        local_experts, *rest = request.shape
+        shape = (local_experts * self.ranks, *rest)
+        shift = self.rank * math.prod(request.shape)
+        interleaved = logical.endswith(".lora_gate_up_b") or (
+            logical.endswith(".gate_up_weight") and logical not in self.native_banks
+        )
+        return replace(
+            request,
+            name=name,
+            shape=shape,
+            storage_elements=math.prod(shape),
+            offset=shift + request.offset,
+            region_offset=shift + request.region_offset,
+        ), interleaved
+
+    def checkpoint_ranges(self, request, elements):
+        from localmotion.checkpoint.initialization import validate_range
+
+        validate_range(request, elements)
+        mapped, interleaved = self._map(request)
+        ranges = getattr(self.base, "checkpoint_ranges", None)
+        if interleaved or ranges is None or request.name in self.bf16_masters:
+            return None
+        return ranges(mapped, elements)
+
+    def __call__(self, request, destination):
+        validate_chunk(request, destination)
+        mapped, interleaved = self._map(request)
+        if request.name in self.bf16_masters:
+            # The rank may own a master shard outside its local compute copy.
+            # Match initialization from a BF16 compute weight in that case too.
+            for target in destination.split(1 << 16):
+                rounded = torch.empty_like(target, dtype=torch.bfloat16)
+                self._read(replace(mapped, dtype=rounded.dtype), rounded, interleaved)
+                target.copy_(rounded)
+                mapped = replace(mapped, offset=mapped.offset + target.numel())
+            return
+        self._read(mapped, destination, interleaved)
+
+    def _read(self, mapped, destination, interleaved):
+        if not interleaved:
+            self.base(mapped, destination)
+            return
+        _, rows, width = mapped.shape
+        half = rows // 2
+        if rows != 2 * half:
+            raise ValueError("gate/up checkpoint requires paired projections")
+        offset = mapped.offset
+        while destination.numel():
+            expert, local = divmod(offset, rows * width)
+            pair, column = divmod(local, 2 * width)
+            # Read at most 128 gate/up pairs together, including partial edge rows.
+            pairs = min(
+                128, half - pair, -(-(column + destination.numel()) // (2 * width))
+            )
+            lanes = torch.empty((2, pairs, width), dtype=destination.dtype)
+            for lane, data in enumerate(lanes):
+                first = (expert * rows + lane * half + pair) * width
+                self.base(replace(mapped, offset=first), data.flatten())
+            interleaved_rows = lanes.transpose(0, 1).reshape(-1)
+            take = min(destination.numel(), interleaved_rows.numel() - column)
+            destination[:take].copy_(interleaved_rows[column : column + take])
+            offset += take
+            destination = destination[take:]

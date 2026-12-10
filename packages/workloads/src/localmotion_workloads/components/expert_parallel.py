@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import asdict, replace
+from fnmatch import fnmatchcase
 from math import isfinite
 
 from localmotion import Parallelism, ParameterStorage, Replicated, Resource, Sharded
@@ -115,8 +116,19 @@ def validate(config):
     if config.implementation == "mlops_ep":
         if config.compute_dtype != "bfloat16":
             raise ValueError("Quack EP requires BF16 compute")
-        if config.lora is not None and not getattr(config, "expert_lora", False):
-            raise ValueError("the installed EP components support full training")
+        if config.lora is not None:
+            if not config.expert_lora:
+                raise ValueError("the installed EP components support full training")
+            if config.lora_dtype != "bfloat16" or config.lora["rank"] % 16:
+                targets = _lora_targets(config, config.family)
+                if any(
+                    fnmatchcase(f"blocks.{layer}.moe", pattern)
+                    for layer in range(config.architecture["n_layers"])
+                    for pattern in targets
+                ):
+                    raise ValueError(
+                        "EP expert LoRA requires BF16 factors and rank divisible by 16"
+                    )
     elif config.expert_options is not None:
         raise ValueError("expert resource settings require the mlops_ep implementation")
 
@@ -176,6 +188,11 @@ def build(config, architecture, family, context):
     resource = describe(
         architecture, family, context.parallelism, tokens, grad_dtype=config.grad_dtype
     )
+    native = getattr(config, "native_expert_banks", ())
+    if native or config.lora is not None:
+        return _projection_resources(
+            config, architecture, family, context, tokens, resource, native
+        )
     options = plain(resource.options)
     return ModelBuild(
         {**asdict(config), "expert_options": options},
@@ -185,6 +202,72 @@ def build(config, architecture, family, context):
         # GEMM choices; the exact BF16 calls have separate allocation contracts.
         allocation_invariants={**CONTRACTS, **EXPERT_CONTRACTS},
         component_layouts=component_layouts(architecture, family, config.grad_dtype),
+    )
+
+
+def _projection_resources(
+    config, architecture, family, context, tokens, resource, native
+):
+    from localmotion_workloads.lora.routed import FACTORS
+
+    base = plain(resource.options)["config"]
+    descriptors, bindings = {}, {}
+    patterns = _lora_targets(config, family)
+    for index in range(architecture.n_layers):
+        module = f"blocks.{index}.moe"
+        banks = tuple(
+            f"{module}.experts.{bank}" for bank in ("gate_up_weight", "down_weight")
+        )
+        encoded = tuple(name in native for name in banks)
+        if encoded[0] != encoded[1]:
+            raise ValueError(
+                "EP requires both expert banks in a layer to share compute precision"
+            )
+        precision = "fp8_block" if encoded[0] else "bf16"
+        spec = dict(base, compute_precision=precision)
+        if encoded[0]:
+            spec["block_activation_group_size"] = config.block_activation_group_size
+        adapted = any(fnmatchcase(module, pattern) for pattern in patterns)
+        name = f"{runtime_name(tokens)}.{precision}" + (".lora" if adapted else "")
+        binding = {"config": spec}
+        if adapted:
+            binding["lora"] = {key: config.lora[key] for key in ("rank", "alpha")}
+            binding["lora"]["gradient_dtype"] = config.grad_dtype
+            factor_names = tuple(f"{module}.experts.{factor}" for factor in FACTORS)
+            validate_parameters(context.parallelism, (*banks, *factor_names))
+        descriptors[name], bindings[module] = binding, name
+    layouts = _bf16_layouts(config, architecture, family)
+    options = {"runtimes": descriptors, "bindings": bindings}
+    return ModelBuild(
+        {**asdict(config), "expert_options": options},
+        resources={
+            runtime_name(tokens): Resource(
+                EXPERT_RESOURCE_FACTORY, {"runtimes": descriptors}, resource.groups
+            )
+        },
+        component_layouts=tuple(layouts),
+        grad_dtype=config.grad_dtype,
+        allocation_invariants={
+            **CONTRACTS,
+            **EXPERT_CONTRACTS,
+            **{
+                f"torch.ops.mlops_ep_quack_lora.{operator}.default": (
+                    "localmotion/quack-ep-lora-allocation@1"
+                )
+                for operator in (
+                    "forward",
+                    "backward",
+                    "physical_forward",
+                    "physical_backward",
+                )
+            },
+            **{
+                f"torch.ops.mlops_ep_quack_v1.{operator}.default": (
+                    "mlops/quack-ep-block-fp8@1"
+                )
+                for operator in ("fp8_forward", "fp8_backward")
+            },
+        },
     )
 
 
@@ -207,17 +290,74 @@ def component_layouts(architecture, family, grad_dtype):
     )
 
 
+def _lora_targets(config, family):
+    if not config.lora:
+        return ()
+    from localmotion_workloads.models.families import family as entry
+
+    targets = config.lora.get("targets")
+    return entry(family).lora_targets if targets is None else targets
+
+
+def _bf16_layouts(config, architecture, family):
+    from localmotion_workloads.lora.routed import FACTORS
+
+    native = getattr(config, "native_expert_banks", ())
+    layouts = [
+        layout
+        for layout in component_layouts(architecture, family, config.grad_dtype)
+        if layout.parameter not in native
+    ]
+    if config.grad_dtype == "float32" and config.lora:
+        targets = _lora_targets(config, family)
+        for index in range(architecture.n_layers):
+            module = f"blocks.{index}.moe"
+            if any(fnmatchcase(module, target) for target in targets):
+                layouts.extend(
+                    ComponentLayout(
+                        f"{module}.experts.{factor}",
+                        ("_data",),
+                        (0, 1, 2),
+                        "mlops/bf16-compute@1",
+                    )
+                    for factor in FACTORS
+                )
+    return tuple(layouts)
+
+
 def initialization(config, architecture, family, context):
     from localmotion_workloads.initialization.pretrained import describe as base
 
     exchange = validate_ownership(architecture, context.parallelism)
     if context.temporary is not None:
         return base(family, architecture, context)
-    if context.weights.kind != "random":
-        raise ValueError(
-            "installed EP initialization requires random weights or resume"
-        )
     description = base(family, architecture, context)
+
+    # A BF16 compute parameter initializes its FP32 master from the rounded
+    # compute value in every layout. Native FP8 uses its checkpoint master.
+    copies = {
+        f"master.{layout.parameter}": f"{layout.parameter}._data"
+        for layout in _bf16_layouts(config, architecture, family)
+    }
+    if context.weights.kind == "pretrained" or config.lora is not None:
+        native = getattr(config, "native_expert_banks", ())
+
+        @contextmanager
+        def open_checkpoint(runtime):
+            from localmotion_workloads.initialization.expert_parallel import (
+                ShardedCheckpoint,
+            )
+
+            with description.open(runtime) as loader:
+                yield ShardedCheckpoint(
+                    loader,
+                    rank=exchange.index(context.logical_rank),
+                    ranks=exchange.size,
+                    native_banks=native,
+                    bf16_masters=copies,
+                )
+
+        return replace(description, open=open_checkpoint, local_copies=copies)
 
     @contextmanager
     def open_experts(runtime):
@@ -234,10 +374,4 @@ def initialization(config, architecture, family, context):
                 router_dtype=torch.float32 if family == "olmoe" else torch.bfloat16,
             )
 
-    # This loader rounds both draws to the packed weight's BF16 values.
-    # Other component encodings and checkpoint loaders own their own precision.
-    copies = {
-        f"master.{layout.parameter}": f"{layout.parameter}._data"
-        for layout in component_layouts(architecture, family, config.grad_dtype)
-    }
     return replace(description, open=open_experts, local_copies=copies)

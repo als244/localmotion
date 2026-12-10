@@ -57,7 +57,7 @@ def settings(family, *, grad_dtype="float32"):
     )
 
 
-def prepared(family, *, parallelism=None, grad_dtype="float32"):
+def prepared(family, *, parallelism=None, grad_dtype="float32", model=None):
     registry = load_registry(["localmotion-workloads"])
     parallelism = ownership(2, 1) if parallelism is None else parallelism
     parallelism = replace(
@@ -78,7 +78,7 @@ def prepared(family, *, parallelism=None, grad_dtype="float32"):
     )
     setup = resolve_training(
         registry,
-        model=settings(family, grad_dtype=grad_dtype),
+        model=settings(family, grad_dtype=grad_dtype) if model is None else model,
         objective=Objective.sum(
             {
                 "tokens": Objective("localmotion/cross_entropy@1"),
@@ -102,6 +102,50 @@ def prepared(family, *, parallelism=None, grad_dtype="float32"):
         planning=PlanningOptions(microbatch_counts=[1]),
     )
     return setup, capture_inventory(prepare_layouts(setup))
+
+
+@pytest.mark.parametrize("adapters", [False, True])
+def test_qwen4_fp8_placement_preserves_parameters_and_selects_expert_math(adapters):
+    requested = settings("qwen4moe")
+    architecture = {**requested.config["architecture"], "fp8_checkpoint": True}
+    requested = replace(
+        requested,
+        config={"architecture": architecture},
+        lora=LoRA(rank=32, alpha=32) if adapters else None,
+        trainable=None if adapters else ("blocks.1.moe.experts.*",),
+    )
+    placement = expert_parallel(2, experts=["blocks.*.moe.experts.*"])
+    setup, inventory = prepared("qwen4moe", parallelism=placement, model=requested)
+    local = replace(requested, implementation="mlops")
+    registry = load_registry(["localmotion-workloads"])
+    with torch.device("meta"):
+        reference = registry.resolve_model(local.name, settings=local).create()
+    build = next(iter(inventory.templates.values())).model_build
+    model = setup.model.create(build=build)
+    assert (
+        dict(model.named_parameters()).keys()
+        == dict(reference.named_parameters()).keys()
+    )
+    spec = build.config["expert_options"]
+    for i, block in enumerate(model.blocks):
+        name = f"blocks.{i}.moe"
+        runtime = spec["runtimes"][spec["bindings"][name]]
+        precision = runtime["config"]["compute_precision"]
+        expected = "fp8_block" if i == 0 or adapters else "bf16"
+        assert precision == expected
+        assert runtime["config"].get("block_activation_group_size") == (
+            128 if expected == "fp8_block" else None
+        )
+        assert ("lora" in runtime) == adapters
+        assert block.moe.experts.gate_up_weight.shape[0] == 2
+        formats = {
+            layout.encoding
+            for layout in build.component_layouts
+            if layout.parameter == f"{name}.experts.gate_up_weight"
+        }
+        assert formats == {
+            "mlops/block-fp8@1" if expected == "fp8_block" else "mlops/bf16-compute@1"
+        }
 
 
 @pytest.mark.parametrize("family", FAMILIES)

@@ -20,11 +20,22 @@ model = Model.from_pretrained(
 )
 ```
 
-## Text fine-tuning
+## Expert parallelism
 
-The Qwen4 `mlops_ep` resource currently requests BF16 expert compute. The
-1×128 activation scaling described above applies to the local `mlops`
-implementation.
+Use the same `Model.from_pretrained(...)` workload for a local or expert-parallel
+run. In Build, pass `expert_parallel(2, experts=["blocks.*.moe.experts.*"])` from
+`localmotion_client.parallelism` as a parallelism candidate. The pattern also
+shards the routed LoRA factors. Each rank processes its own packed sequences,
+holds a slice of the expert axis, and uses the ordinary decoder parameter names.
+The same call supports BF16 and block-FP8 checkpoints on Hopper.
+
+Frozen FP8 banks retain their checkpoint payloads and 128×128 weight scales.
+The EP expert GEMMs use dynamic activation scales per 128 features, as in local
+execution. Trainable banks use the workload's compute-weight policy. Both banks
+in an EP layer must have the same compute precision. When a trainable bank
+uses BF16 compute, its FP32 master starts from those rounded BF16 values.
+
+## Text fine-tuning
 
 Use `Model.from_pretrained(path, lora=LoRA(rank=16))` for the standard adapter targets. They include the routed experts' fused gate/up and down banks in every block, the full-attention projections, and the DeltaNet input and output projections. The last-two-block pipeline variants train block 38 and the attention, experts and hyper-connections in block 39 at 64K or 128K. All hard top-k indexers stay frozen. The data-parallel and expert-parallel models expose the same base parameter names. These fine-tuning examples use the data-parallel model. [64K pipeline example](../../../../../../../../examples/pipeline/qwen4/README.md#64k-last-two-blocks) · [128K pipeline example](../../../../../../../../examples/pipeline/qwen4/README.md#128k-last-two-blocks)
 

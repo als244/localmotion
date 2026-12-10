@@ -26,13 +26,23 @@ def initialize(*, name, device, groups, options):
     from mlops.expert_parallel.quack.config import config_signature
     from mlops.expert_parallel.quack.resources import initialize as initialize_provider
 
-    signature = config_signature(configuration(options["config"]))
-    if "lora" in options:
-        from mlops.expert_parallel.lora import signature as lora_signature
+    def signature(options):
+        base = config_signature(configuration(options["config"]))
+        if "lora" in options:
+            from mlops.expert_parallel.lora import signature as lora_signature
 
-        signature = lora_signature(signature, lora_configuration(options["lora"]))
-    names = (options["runtime"],) if "runtime" in options else options["layers"]
-    layers = [{"name": layer, "config": signature} for layer in names]
+            return lora_signature(base, lora_configuration(options["lora"]))
+        return base
+
+    if "runtimes" in options:
+        layers = [
+            {"name": key, "config": signature(spec)}
+            for key, spec in options["runtimes"].items()
+        ]
+    else:
+        names = (options["runtime"],) if "runtime" in options else options["layers"]
+        spec = signature(options)
+        layers = [{"name": layer, "config": spec} for layer in names]
     return initialize_provider(
         name=name, device=device, groups=groups, options={"layers": layers}
     )
@@ -103,3 +113,29 @@ def construct(model_class, config, options, layer_names):
         dtype=torch.bfloat16,
         expert_factory=lambda: QuackMoE.from_resource(options, next(names)),
     )
+
+
+def bind_decoder(model, options):
+    """Bind each decoder MoE to the runtime for its weight storage."""
+    from mlops.expert_parallel import QuackMoE, QuackMoELoRA
+
+    from localmotion_workloads.models.experts import take_router
+
+    for module_name, name in options["bindings"].items():
+        module = model.get_submodule(module_name)
+        spec = options["runtimes"][name]
+        config = configuration(spec["config"])
+        if "lora" in spec:
+            experts = QuackMoELoRA.from_resource(
+                config, name, lora=lora_configuration(spec["lora"])
+            )
+        else:
+            experts = QuackMoE.from_resource(config, name)
+        router = take_router(experts)
+        router.weight.requires_grad_(module.router.weight.requires_grad)
+        logical = dict(module.experts.named_parameters())
+        for key, parameter in experts.named_parameters():
+            parameter.requires_grad_(logical[key].requires_grad)
+        module.router, module.experts = router, experts
+        module.expert_parallel = True
+    return model

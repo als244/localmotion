@@ -20,6 +20,21 @@ class Settings(DecoderSettings):
     catalog = config
     moe = True
     hybrid = True
+    expert_lora = True
+
+    @property
+    def native_expert_banks(self):
+        if not self.architecture["fp8_checkpoint"]:
+            return ()
+        return tuple(
+            name
+            for layer in range(self.architecture["n_layers"])
+            for bank in ("gate_up_weight", "down_weight")
+            if (name := f"blocks.{layer}.moe.experts.{bank}")
+            not in self.architecture["bf16_from_fp8"]
+        )
+
+    block_activation_group_size = 128
 
 
 def configure(model):
@@ -30,7 +45,10 @@ def configure(model):
     architecture = values.get("architecture", {})
     if not architecture.get("fp8_checkpoint"):
         return values
-    c = config.Config(**architecture)
+    preset = values.get("preset", "tiny")
+    if preset not in config.PRESETS:
+        raise ValueError(f"unknown {Settings.family} preset: {preset}")
+    c = replace(config.PRESETS[preset], **architecture)
     converted = []
     for layer in range(c.n_layers):
         root = f"blocks.{layer}."
@@ -78,7 +96,7 @@ def build(settings, context):
     attention = "mlops/selected-block-gqa@1"
     ranking = "mlops/compressed-block-topk@3"
     layouts = list(result.component_layouts)
-    if settings.architecture["fp8_checkpoint"] and settings.implementation == "mlops":
+    if settings.native_expert_banks:
         from localmotion.training.components import ComponentLayout
 
         c = config.Config(**settings.architecture)

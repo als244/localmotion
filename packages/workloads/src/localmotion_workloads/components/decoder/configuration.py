@@ -108,6 +108,12 @@ def create(config):
 
         if config.expert_options is None:
             raise ValueError("EP model construction requires a described ModelBuild")
+        if "bindings" in config.expert_options:
+            with torch.device("meta"):
+                local = create(
+                    replace(config, implementation="mlops", expert_options=None)
+                )
+            return resources.bind_decoder(local, config.expert_options)
         return resources.construct(
             model_class,
             config.catalog.Config(**config.architecture),
