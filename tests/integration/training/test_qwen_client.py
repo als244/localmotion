@@ -175,7 +175,7 @@ def test_chunk_and_retention_choices_resolve_with_checkpoint_router_weight(
 @pytest.mark.parametrize(
     "variant,length", [("last-two-64k", 65536), ("last-two-128k", 131072)]
 )
-def test_qwen4_last_two_variant_freezes_every_sparse_indexer(
+def test_qwen4_last_two_variant_freezes_routers_and_sparse_indexers(
     monkeypatch, variant, length
 ):
     monkeypatch.setenv("QWEN_VARIANT", variant)
@@ -190,7 +190,13 @@ def test_qwen4_last_two_variant_freezes_every_sparse_indexer(
     summary = parameter_summary(replace(workload, model=model))
     selected = [p for p in summary.parameters if p.trainable]
     indexers = [p for p in summary.parameters if ".mixer.indexer." in p.name]
-    assert len(selected) == 41 and summary.trainable_parameters == 1_695_879_872
+    routers = [p for p in summary.parameters if p.name.endswith(".moe.router.weight")]
+    assert len(selected) == 39 and summary.trainable_parameters == 1_694_831_296
     assert len(indexers) == 30 and all(not p.trainable for p in indexers)
+    assert len(routers) == 40 and all(not p.trainable for p in routers)
+    assert {p.name for p in selected if p.name.endswith(".moe.shared.gate.weight")} == {
+        "blocks.38.moe.shared.gate.weight",
+        "blocks.39.moe.shared.gate.weight",
+    }
     assert {p.name.split(".")[1] for p in selected} == {"38", "39"}
     assert model.lora is None
