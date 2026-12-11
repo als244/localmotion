@@ -1,28 +1,29 @@
 # Qwen4-35B-A3B fine-tuning
 
-Train the text decoder on FineWeb-Edu using one sequence per optimizer update
-and a 24 GiB GPU budget. Choose a variant with `QWEN_VARIANT`. All three keep the
-frozen Engram table in pinned host memory. [Workload settings](settings.py)
+Train Qwen4 on FineWeb-Edu using one sequence per optimizer update. Choose a
+variant with `QWEN_VARIANT`. Each keeps the frozen Engram table in pinned host
+memory. [Workload settings](settings.py)
 
-| Variant | Sequence and global batch | Trainable weights |
-| --- | ---: | --- |
-| `lora-64k` (default) | 65,536 tokens | Rank-32 LoRA, alpha 32, on the attention, DeltaNet and routed expert projections in all 40 blocks |
-| `last-two-64k` | 65,536 tokens | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
-| `last-two-128k` | 131,072 tokens | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
+| Variant | Sequence and global batch | Device / spill budget | Trainable weights |
+| --- | ---: | ---: | --- |
+| `lora-64k` (default) | 65,536 tokens | 24 / 160 GiB | Rank-32 LoRA, alpha 32, on the attention, DeltaNet and routed expert projections in all 40 blocks |
+| `lora-200k` | 204,800 tokens | 75 / 256 GiB | Same rank-32 adapters in all 40 blocks |
+| `last-two-64k` | 65,536 tokens | 24 / 160 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
+| `last-two-128k` | 131,072 tokens | 24 / 160 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
 
 From the repository root, set `QWEN_CHECKPOINT` to the checkpoint directory
 available to Build, data preparation and the training service. The default
 is `models/Qwen4-35B-A3B`. Set `LOCALMOTION_TOKEN` for the service and
 `LOCALMOTION_URL` if it runs somewhere other than `http://127.0.0.1:8000`.
-The output directories are `runs/qwen4`, `runs/qwen4-last-two-64k` and
-`runs/qwen4-last-two-128k`, respectively. Set `LOCALMOTION_OUTPUT` to override one.
+The default variant writes to `runs/qwen4`. The others write to
+`runs/qwen4-${QWEN_VARIANT}`. Set `LOCALMOTION_OUTPUT` to override the directory.
 [Start a service](../../../docs/python/client.md#start-the-service)
 
 | Phase | Input | Result |
 | --- | --- | --- |
 | [Build](build.py) | Text decoder, trainable selection and chunking options | Parameter summary and `builds.lm` |
 | [Measure](measure.py) | Saved builds and the training GPU | `measurements.lm` |
-| [Plan](plan.py) | Measurements, one sequence, 24 GiB device and 160 GiB spill | `plans.lm`, `plans.html` |
+| [Plan](plan.py) | Measurements, one sequence and the variant's device and spill budgets | `plans.lm`, `plans.html` |
 | [Execute](execute.py) | Saved plan, checkpoint and tokenized documents | Per-update losses and times in `updates.jsonl`, plus `runtime.html` |
 
 ```bash
@@ -35,7 +36,7 @@ python -m examples.pipeline.qwen4.execute --profile
 
 Data preparation reads the first shard of the FineWeb-Edu 10BT sample with
 the checkpoint's `tokenizer-compat` tokenizer. It appends the text decoder's
-document EOS, then writes up to seven million tokens to `QWEN_DATA` (default
+document EOS, then writes up to eleven million tokens to `QWEN_DATA` (default
 `data/fineweb-qwen4`). Execute takes consecutive fixed windows and
 supervises every next token. [Data preparation](prepare_data.py) ·
 [Pinned dataset](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu/tree/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9/sample/10BT)
@@ -46,7 +47,7 @@ The same measurements can be used for each budget on that GPU.
 
 ## FP8 checkpoint
 
-Set `QWEN_CHECKPOINT` before Build to run any of the three variants with the
+Set `QWEN_CHECKPOINT` before Build to run a variant with the
 FP8 checkpoint. Use a separate output directory for each checkpoint and
 variant. The variants use the same decoder, adapter targets, batch sizes,
 and optimizer settings.
@@ -98,15 +99,15 @@ Frozen (872 tensors)
   …
 ```
 
-All three variants use the chunked language-model output head. For this
+All variants use the chunked language-model output head. For this
 checkpoint's 248,320-token vocabulary, the fused cross-entropy operator
 processes 512 token positions at a time. Each BF16 logits block occupies
-242.5 MiB at either sequence length. This chunk size is independent of the
+242.5 MiB at every sequence length. This chunk size is independent of the
 projection, MoE and DeltaNet head-group settings.
 
 ## 64K LoRA
 
-For LoRA, Build compares two candidates by default. The first runs projections and routed experts
+At 64K, Build compares two LoRA candidates by default. The first runs projections and routed experts
 on all 65,536 tokens at once. The second runs both in chunks of 8,192 tokens.
 To also measure 32,768-token expert chunks with 8,192-token projections, run
 `python -m examples.pipeline.qwen4.build --moe-chunks 8192 32768` in the Build
@@ -116,9 +117,9 @@ boundary before block 1's attention hyper-connection. [Chunking options](../../.
 
 Execute uses a constant learning rate of 0.00001 and AdamW with BF16
 gradients, master parameters and moments, with stochastic rounding for
-parameter and moment updates. Throughput divides the tokens in the 50
-ordinary updates by their total worker execution time. The runtime report
-covers update 51. With `--profile`, the service captures updates 52 and 53
+parameter and moment updates. Execute prints the average rate across 50
+ordinary updates. The benchmark table uses the throughput in the runtime
+report for update 51. With `--profile`, the service captures updates 52 and 53
 in `nsys/rank-0.nsys-rep`. Pass `--export-weights PATH` to save the trained
 adapters. [Profiler captures](../../../docs/python/advanced/service-client.md#runtime-tracing-and-profiler-captures)
 
@@ -138,15 +139,42 @@ It peaked at 23.97 GiB on device and 156.18 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
 Fifty ordinary updates processed 3,276,800 target tokens in 881.81 seconds,
-averaging **3,716 tokens/s** or 17.64 seconds per update.
-The runtime trace for update 51 recorded 17.61 seconds, including
+averaging 3,716 tokens/s or 17.64 seconds per update.
+Update 51 ran at **3,722 tokens/s** in the runtime trace (17.61 seconds), including
 0.10 seconds outside compute tasks (0.57%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/runtime.html)
+
+## 200K LoRA
+
+Train rank-32 adapters (alpha 32) on one H100 with the BF16 checkpoint.
+Each AdamW update processes one 204,800-token sequence. The variant uses
+8,192-token projection chunks, 32,768-token routed-expert chunks, and the
+same stage boundaries and attention-input retention as 64K LoRA.
+Plan defaults to 75 GiB on device and 256 GiB of host spill.
+
+```bash
+export QWEN_VARIANT=lora-200k
+python -m examples.pipeline.qwen4.build
+python -m examples.pipeline.qwen4.measure
+python -m examples.pipeline.qwen4.plan
+python -m examples.pipeline.qwen4.execute --profile
+```
+
+The 50 ordinary updates, one traced update and two profiler updates require
+10,854,401 token IDs. If your existing corpus was prepared with the older
+seven-million-token limit, set `QWEN_DATA` to a fresh directory and run
+`python -m examples.pipeline.qwen4.prepare_data` before Execute.
+
+The 45-stage plan predicted 32.22 seconds per update with zero stage
+recomputation. Its execution pool peaked at 72.17 GiB and its host spill
+pool at 236.76 GiB, including the 38.15 GiB frozen Engram table. Update 51
+processed 204,800 tokens in 31.31 seconds, or **6,541 tokens/s**.
+[Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-200k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-200k-h100/runtime.html)
 
 ## 64K last two blocks
 
 Set the variant for all four phases. One 65,536-token sequence supplies the
-global batch. The prepared corpus can be reused across all three variants.
+global batch. The prepared corpus can be reused across variants.
 
 ```bash
 export QWEN_VARIANT=last-two-64k
@@ -196,8 +224,8 @@ It peaked at 23.57 GiB on device and 127.10 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
 Fifty ordinary updates processed 3,276,800 target tokens in 308.35 seconds,
-averaging **10,627 tokens/s** or 6.17 seconds per update.
-The runtime trace for update 51 recorded 6.05 seconds, including
+averaging 10,627 tokens/s or 6.17 seconds per update.
+Update 51 ran at **10,836 tokens/s** in the runtime trace (6.05 seconds), including
 0.50 seconds outside compute tasks (8.20%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/runtime.html)
 
@@ -205,7 +233,7 @@ The runtime trace for update 51 recorded 6.05 seconds, including
 
 Set `QWEN_VARIANT=last-two-128k` and run Build, Measure, Plan and Execute as
 above. The global batch is one 131,072-token sequence. Fifty ordinary updates
-and one traced update require 6,684,673 token IDs. The seven-million-token
+and one traced update require 6,684,673 token IDs. The prepared
 corpus also covers the two optional profiler updates.
 
 ### RTX 5090 benchmark
@@ -225,8 +253,8 @@ It peaked at 23.31 GiB on device and 143.37 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
 Fifty ordinary updates processed 6,553,600 target tokens in 700.63 seconds,
-averaging **9,354 tokens/s** or 14.01 seconds per update.
-The runtime trace for update 51 recorded 13.95 seconds, including
+averaging 9,354 tokens/s or 14.01 seconds per update.
+Update 51 ran at **9,396 tokens/s** in the runtime trace (13.95 seconds), including
 1.15 seconds outside compute tasks (8.22%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/runtime.html)
 
@@ -248,7 +276,7 @@ It peaked at 23.79 GiB on device and 135.37 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
 Fifty ordinary updates processed 6,553,600 target tokens in 371.02 seconds,
-averaging **17,664 tokens/s** or 7.42 seconds per update.
-The runtime trace for update 51 recorded 7.35 seconds, including
+averaging 17,664 tokens/s or 7.42 seconds per update.
+Update 51 ran at **17,824 tokens/s** in the runtime trace (7.35 seconds), including
 0.74 seconds outside compute tasks (10.06%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html)

@@ -9,7 +9,7 @@ Each workload has a Build, Measure, Plan and Execute script. The scripts pass
 | --- | --- |
 | [Qwen3-30B-A3B pretraining](pipeline/qwen30b/README.md) | Fixed-length FineWeb-Edu batches, microbatch search and eight- or sixteen-rank layout comparisons |
 | [GLM-5.3-Flash LoRA fine-tuning](pipeline/glm53_flash/README.md) | Loading a pretrained model, assistant-only supervision on 32K conversations and exporting trained adapters |
-| [Qwen4-35B-A3B fine-tuning](pipeline/qwen4/README.md) | One FineWeb-Edu sequence per update, with rank-32 LoRA at 64K or the last two decoder blocks trainable at 64K or 128K |
+| [Qwen4-35B-A3B fine-tuning](pipeline/qwen4/README.md) | One FineWeb-Edu sequence per update, with rank-32 LoRA at 64K or 200K, or the last two decoder blocks trainable at 64K or 128K |
 
 ## Training client
 
