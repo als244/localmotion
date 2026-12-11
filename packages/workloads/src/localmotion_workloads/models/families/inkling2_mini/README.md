@@ -20,10 +20,14 @@ AttnRes mixes block histories independently at each token. The kernel reads the 
 
 | Rank-32 targets on the published checkpoint | Trainable tensors | Trainable parameters |
 | --- | ---: | ---: |
-| Default Q, K, V and output projections plus routed expert gate/up and down projections | 288 | 806,092,800 |
-| Only the four attention projections | 192 | 13,369,344 |
+| Default attention and routed experts with shared outer factors | 384 | 364,609,536 |
+| Only the six attention projections | 288 | 19,562,496 |
+| Only Q, K, V and output projections | 192 | 13,369,344 |
 
-Explicit `LoRA.targets` replace the defaults. The attention-only targets are `layers.*.attn.wq_du`, `layers.*.attn.wk_dv`, `layers.*.attn.wv_dv` and `layers.*.attn.wo_ud`. Include `lm_head` in the target list for head adapters. To train the full output matrix alongside the default adapters, use `trainable=["*.lora_*", "lm_head.weight"]`. [Default targets](registration.py)
+Explicit `LoRA.targets` replace the defaults. For attention only, use
+`layers.*.attn.wq_du`, `layers.*.attn.wk_dv`, `layers.*.attn.wv_dv`,
+`layers.*.attn.wo_ud`, `layers.*.attn.wr_du` and `layers.*.attn.gate_attn`.
+The last two adapt relative positions and attention output gating. Include `lm_head` in the target list for head adapters. To train the full output matrix alongside the default adapters, use `trainable=["*.lora_*", "lm_head.weight"]`. [Default targets](registration.py)
 
 The shared chunked head applies the logit softcap after the base and adapter projections and before cross entropy. It consumes vocabulary values one chunk of token rows at a time. A frozen head saves the hidden-state gradient when needed. A trainable head also accumulates its weight or adapter gradients. The base projection writes FP32 logits by default. Set `head_fp32_projection=False` under `config["architecture"]` to round the projection to the activation dtype before the FP32 softcap. Both prediction and training honor this setting.
 

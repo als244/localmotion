@@ -36,7 +36,14 @@ HOPPER_CALLS = (
 @pytest.mark.parametrize("implementation", ["mlops", "mlops_ep"])
 def test_public_glm_hopper_allocation_coverage(family, implementation):
     parallelism = (
-        expert_parallel(8, experts=["layers.*.mlp.experts.*"])
+        expert_parallel(
+            8,
+            experts=[
+                "layers.*.mlp.experts.*_weight",
+                "layers.*.mlp.experts.lora_gate_up_b",
+                "layers.*.mlp.experts.lora_down_a",
+            ],
+        )
         if implementation == "mlops_ep"
         else data_parallel(8, min_shard_bytes=0)
     )

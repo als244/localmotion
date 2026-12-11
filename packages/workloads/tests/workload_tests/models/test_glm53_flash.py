@@ -89,9 +89,8 @@ def test_multimodal_lora_freezes_base_and_selects_only_projection_factors(head):
         )
         for name in trainable
     )
-    assert not any(
-        ".indexer." in name or ".shared_experts." in name for name in trainable
-    )
+    assert "layers.1.mlp.shared_experts.gate_proj.lora_a" in trainable
+    assert not any(".indexer." in name or "_b_proj." in name for name in trainable)
     assert not model.visual.patch_embed.proj.weight.requires_grad
     assert not model.visual.downsample.weight.requires_grad
 

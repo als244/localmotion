@@ -89,8 +89,7 @@ model = Model(PRESETS["9b"])
 declares the same model on `meta`. The
 [model catalog](../../../../MODELS.md) covers dtypes, LoRA, inputs and the loss.
 
-
-LoRA defaults are declared in [the family registration](registration.py), shared by the family's
-implementations; explicit caller targets override the defaults. DeltaNet
-`w_ba` (beta/decay) stays frozen. Packed QKV+Z and the output projection remain
-targets, alongside the full-attention projections and the dense MLP.
+The [default LoRA targets](registration.py) include full attention,
+DeltaNet Q/K/V/Z and output projections, and the dense MLP.
+Packed Q/K/V/Z projections have separate input factors. DeltaNet
+`w_ba` (beta/decay) stays frozen. Explicit targets replace the defaults.

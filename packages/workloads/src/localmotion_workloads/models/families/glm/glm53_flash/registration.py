@@ -9,9 +9,7 @@ FAMILY = Family(
     name="glm53_flash",
     lora_targets=(
         "layers.*.self_attn.q_a_proj",
-        "layers.*.self_attn.q_b_proj",
         "layers.*.self_attn.kv_a_proj_with_mqa",
-        "layers.*.self_attn.kv_b_proj",
         "layers.*.self_attn.o_proj",
         "layers.*.self_attn.q_proj",
         "layers.*.self_attn.k_proj",

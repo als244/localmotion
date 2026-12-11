@@ -6,7 +6,7 @@ memory. [Workload settings](settings.py)
 
 | Variant | Sequence and global batch | Device / spill budget | Trainable weights |
 | --- | ---: | ---: | --- |
-| `lora-64k` (default) | 65,536 tokens | 24 / 160 GiB | Rank-32 LoRA, alpha 32, on the attention, DeltaNet and routed expert projections in all 40 blocks |
+| `lora-64k` (default) | 65,536 tokens | 24 / 160 GiB | Rank-32 LoRA, alpha 32, on attention, DeltaNet, routed experts and shared MLPs in all 40 blocks |
 | `lora-200k` | 204,800 tokens | 75 / 256 GiB | Same rank-32 adapters in all 40 blocks |
 | `last-two-64k` | 65,536 tokens | 24 / 160 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
 | `last-two-128k` | 131,072 tokens | 24 / 160 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
@@ -79,23 +79,23 @@ Excerpt from the benchmark workload with `QWEN_VARIANT=lora-64k`.
 
 ```text
 Model  localmotion/qwen4moe@1
-Parameters  57,390,101,632 total | 1,872,035,840 trainable | 55,518,065,792 frozen
+Parameters  56,071,517,312 total | 553,451,520 trainable | 55,518,065,792 frozen
 Model compute dtype  bfloat16
-LoRA  rank=32, alpha=32
+LoRA  rank=32, alpha=32, routed_experts=shared_outer, shared_experts=True, split_projections=True
 Optimizer  mlops/adamw@1
 Optimizer precision  gradient_dtype=bfloat16, master_dtype=bfloat16, opt_state_dtype=bfloat16
 Optimizer rounding  opt_state_rounding=stochastic, parameter_rounding=stochastic
 Optimizer settings  maximize=false
 Optimizer defaults per update  beta1=0.9, beta2=0.999, eps=1e-08, lr=0.001, weight_decay=0.01
 
-Trainable (360 tensors)
+Trainable (520 tensors)
      Elements  Dtype     Shape            Name
-  671,088,640  bfloat16  (256, 32, 2048)  blocks.[0-39].moe.experts.lora_gate_up_a
+    5,242,880  bfloat16  (1, 64, 2048)    blocks.[0-39].moe.experts.lora_gate_up_a
   …
 
 Frozen (872 tensors)
         Elements  Dtype     Shape              Name
-  20,480,458,752  bfloat16  (160003584, 128)   blocks.1.ple.ple_embedding.ngram_embedding.weight
+         327,680  bfloat16  (8192,)            blocks.[0-39].attn_hyper_connection.hc_norm.weight
   …
 ```
 

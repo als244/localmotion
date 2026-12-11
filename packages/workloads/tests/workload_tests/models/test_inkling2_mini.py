@@ -497,7 +497,9 @@ def test_bf16_storage_selects_grouped_projection_and_preserves_lora(
         expert_storage=storage,
     )
     # The outer model's FP32 dtype also exercises explicit BF16 bank storage.
-    model = configure_lora(Model(c), rank=2, alpha=alpha)
+    # Only per-expert LoRA adapts inside projection(). Shared A operates on
+    # the original tokens in the enclosing forward.
+    model = configure_lora(Model(c), rank=2, alpha=alpha, routed_experts="per_expert")
     offsets = torch.tensor([0, 2, 2, 3, 4], dtype=torch.int32)
     x = torch.randn(4, c.d_model, requires_grad=True)
     expert = model.layers[layer].mlp

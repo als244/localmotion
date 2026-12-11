@@ -51,6 +51,26 @@ def test_resolved_weight_metadata_is_owned_and_roundtrips_with_the_model():
         restored.initialize.metadata["files"][0]["checksum"] = "changed"
 
 
+def test_lora_defaults_and_explicit_choices_roundtrip():
+    default = LoRA.from_dict({"rank": 32})
+    assert default.routed_experts == "shared_outer"
+    assert default.shared_experts is True and default.split_projections is True
+    attention = LoRA(32, targets=["blocks.*.mixer.wq"])
+    assert attention.shared_experts is False
+    for settings in (
+        default,
+        attention,
+        replace(attention, shared_experts=True),
+        LoRA(
+            32,
+            routed_experts="per_expert",
+            shared_experts=False,
+            split_projections=False,
+        ),
+    ):
+        assert LoRA.from_dict(settings.to_dict()) == settings
+
+
 @pytest.mark.parametrize(
     "record",
     [

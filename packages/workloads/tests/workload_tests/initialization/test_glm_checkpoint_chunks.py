@@ -130,7 +130,12 @@ def test_rank_local_expert_file_ranges_match_scalar_loader(mixed_checkpoint):
             for name, (shape, dtype) in base.geometry.items():
                 if ".mlp.experts." not in name:
                     continue
-                local_shape = (shape[0] // experts.size, *shape[1:])
+                replicated = name.endswith((".lora_gate_up_a", ".lora_down_b"))
+                if replicated:
+                    assert shape[0] == 1
+                local_shape = (
+                    shape if replicated else (shape[0] // experts.size, *shape[1:])
+                )
                 total = prod(local_shape)
                 start = min(1, total - 1)
                 count = min(37, total - start)

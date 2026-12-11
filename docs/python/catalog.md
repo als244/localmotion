@@ -108,7 +108,10 @@ See the [objective recipes](advanced/objectives.md) and
 ## LoRA and trainable parameters
 
 Choose adapter target modules and trainable parameters on the model before
-Build. For adapter-only training, a trainable output head, or both together, see
+Build. By default, `LoRA(rank=32)` shares outer factors across routed experts
+within each layer, adapts shared MLPs and splits supported packed projections.
+[MoE LoRA and Tinker](advanced/build/moe-lora.md) compares family targets and
+explains how to select other layouts. For adapter-only training, a trainable output head, or both together, see
 [Trainable parameters and LoRA](advanced/build/trainable-parameters.md).
 
 ## Extensions
@@ -124,7 +127,7 @@ To run a custom PyTorch model with the engine API, see [LocalMotion Pipeline](ph
 
 ### Qwen4 text training
 
-The Qwen4 Engram table defaults to frozen in pinned host spill. Default LoRA covers attention, DeltaNet and routed experts. A single-rank worker can also train the Engram table with dense or row-sparse gradients. [Pinned host parameters](advanced/build/trainable-parameters.md#pinned-host-parameters)
+The Qwen4 Engram table defaults to frozen in pinned host spill. Default LoRA covers attention, DeltaNet, routed experts and shared MLPs. A single-rank worker can also train the Engram table with dense or row-sparse gradients. [Pinned host parameters](advanced/build/trainable-parameters.md#pinned-host-parameters)
 
 For long documents, `text_build_candidates` can chunk token-local projections and routed experts independently. DeltaNet and indexed attention keep the complete document history. [Configure long-context chunks and checkpoint boundaries](advanced/build/chunking.md)
 

@@ -39,9 +39,12 @@ The registered family name is `glm53`; see the
 
 ## LoRA and precision
 
-[Family registration](registration.py) targets the main MLA projections, dense MLP projections and
-routed experts. Indexers, routers, normalization and base weights stay frozen;
-shared-expert projections and the output head are optional targets.
+The [default targets](registration.py) include the MLA input projections
+`q_a_proj` and `kv_a_proj_with_mqa`, the output projection `o_proj`, dense
+MLPs, shared MLPs and routed experts. The routed adapters share their
+outer factors across experts within each layer. The expansion projections
+`q_b_proj` and `kv_b_proj`, indexers, routers, normalization, the output
+head and base weights stay frozen.
 
 Sparse attention requires BF16 compute. Compressed dense projections retain their
 stored representation and decode for BF16 GEMMs; `expert_storage="fp8_block"`

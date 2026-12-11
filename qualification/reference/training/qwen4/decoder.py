@@ -12,14 +12,37 @@ from .weights import ShardedEmbedding
 PREFIX = "model.language_model."
 
 
-def linear_with_adapter(x, *, weight, bias, a, b):
-    return F.linear(x, weight, bias) + F.linear(F.linear(x, a), b)
+def linear_with_adapter(x, *, weight, bias, a, b, widths):
+    if widths:
+        update = torch.cat(
+            [
+                F.linear(F.linear(x, left), right)
+                for left, right in zip(
+                    a.chunk(len(widths)), b.split(widths), strict=True
+                )
+            ],
+            dim=-1,
+        )
+    else:
+        update = F.linear(F.linear(x, a), b)
+    return F.linear(x, weight, bias) + update
 
 
-def attach_linear(module, a, b):
+def attach_linear(module, a, b, widths=()):
     module.forward = partial(
-        linear_with_adapter, weight=module.weight, bias=module.bias, a=a, b=b
+        linear_with_adapter,
+        weight=module.weight,
+        bias=module.bias,
+        a=a,
+        b=b,
+        widths=widths,
     )
+
+
+def shared_outer(factors):
+    return bool(factors) and factors["gate_up_a"].size(1) == 2 * factors[
+        "gate_up_b"
+    ].size(2)
 
 
 def expert_forward(
@@ -32,22 +55,32 @@ def expert_forward(
     sorted_outputs = []
     gates, downs = gate_up_weight.unbind(0), down_weight.unbind(0)
     adapters = {k: v.unbind(0) for k, v in factors.items()}
+    shared = shared_outer(factors)
     for e, assignments in enumerate(order.split(counts)):
         if not assignments.numel():
             continue
         rows = assignments // indices.size(1)
         inp = x[rows]
-        gate_up = F.linear(inp, gates[e])
         if adapters:
-            gate_up = gate_up + F.linear(
-                F.linear(inp, adapters["gate_up_a"][e]), adapters["gate_up_b"][e]
+            # Apply both outer factors inside each expert. The grouped
+            # reference below instead combines the rank vectors first.
+            gate_up = linear_with_adapter(
+                inp,
+                weight=gates[e],
+                bias=None,
+                a=adapters["gate_up_a"][0 if shared else e],
+                b=adapters["gate_up_b"][e],
+                widths=(downs[e].size(1),) * 2 if shared else (),
             )
+        else:
+            gate_up = F.linear(inp, gates[e])
         gate, up = gate_up.chunk(2, dim=-1)
         hidden = activation(gate) * up
         out = F.linear(hidden, downs[e])
         if adapters:
             out = out + F.linear(
-                F.linear(hidden, adapters["down_a"][e]), adapters["down_b"][e]
+                F.linear(hidden, adapters["down_a"][e]),
+                adapters["down_b"][0 if shared else e],
             )
         sorted_outputs.append(out)
     # The public operation combines top-k slots in FP32 in original slot order.
@@ -67,18 +100,44 @@ def grouped_expert_forward(
         0, dtype=torch.int32
     )
 
+    shared = shared_outer(factors)
+
     def project(value, bank, prefix):
         base = _grouped_linear(value, bank, offsets)
-        if factors:
+        if factors and not shared:
             low = _grouped_linear(value, factors[prefix + "_a"], offsets)
             base = base + _grouped_linear(low, factors[prefix + "_b"], offsets)
         return base
 
-    rows = x[order // indices.size(1)]
-    gate, up = project(rows, gate_up_weight, "gate_up").chunk(2, dim=-1)
-    output = project(activation(gate) * up, down_weight, "down")
-    dispatched = output[order.argsort()].view(*indices.shape, -1)
-    return (dispatched.float() * probabilities.float().unsqueeze(-1)).sum(1).to(x.dtype)
+    inverse = order.argsort()
+
+    def combine(value):
+        dispatched = value[inverse].view(*indices.shape, -1)
+        return (
+            (dispatched.float() * probabilities.float().unsqueeze(-1))
+            .sum(1)
+            .to(x.dtype)
+        )
+
+    rows = order // indices.size(1)
+    gate_up = project(x[rows], gate_up_weight, "gate_up")
+    if shared:
+        inputs = F.linear(x, factors["gate_up_a"][0]).chunk(2, dim=-1)
+        banks = factors["gate_up_b"].chunk(2, dim=1)
+        gate_up = gate_up + torch.cat(
+            [
+                _grouped_linear(low[rows], bank.contiguous(), offsets)
+                for low, bank in zip(inputs, banks, strict=True)
+            ],
+            dim=-1,
+        )
+    gate, up = gate_up.chunk(2, dim=-1)
+    active = activation(gate) * up
+    output = combine(project(active, down_weight, "down"))
+    if shared:
+        low = _grouped_linear(active, factors["down_a"], offsets)
+        output = output + F.linear(combine(low), factors["down_b"][0])
+    return output
 
 
 def attach_experts(experts, factors, grouped):
@@ -194,8 +253,14 @@ def attach_adapters(block, parameters, *, grouped=False):
         qkv, z = b.split(
             [attention.in_proj_qkv.out_features, attention.in_proj_z.out_features]
         )
-        attach_linear(attention.in_proj_qkv, a, qkv)
-        attach_linear(attention.in_proj_z, a, z)
+        if a.size(0) == 4 * b.size(1):
+            qkv_a, z_a = a.split((3 * b.size(1), b.size(1)))
+            widths = (attention.key_dim, attention.key_dim, attention.value_dim)
+        else:
+            qkv_a = z_a = a
+            widths = ()
+        attach_linear(attention.in_proj_qkv, qkv_a, qkv, widths)
+        attach_linear(attention.in_proj_z, z_a, z)
         attach_linear(
             attention.out_proj,
             parameters["mixer.w_out.lora_a"],
@@ -213,6 +278,19 @@ def attach_adapters(block, parameters, *, grouped=False):
                 parameters[f"mixer.{local}.lora_a"],
                 parameters[f"mixer.{local}.lora_b"],
             )
+    if "moe.shared.gate_up.lora_a" in parameters:
+        shared = block.mlp.shared_expert
+        a = parameters["moe.shared.gate_up.lora_a"]
+        b = parameters["moe.shared.gate_up.lora_b"]
+        gate_a, up_a = a.chunk(2) if a.size(0) == 2 * b.size(1) else (a, a)
+        gate_b, up_b = b.chunk(2)
+        attach_linear(shared.gate_proj, gate_a, gate_b)
+        attach_linear(shared.up_proj, up_a, up_b)
+        attach_linear(
+            shared.down_proj,
+            parameters["moe.shared.down.lora_a"],
+            parameters["moe.shared.down.lora_b"],
+        )
     attach_experts(
         block.mlp.experts,
         {

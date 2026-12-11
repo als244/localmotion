@@ -4,7 +4,7 @@ import pytest
 import torch
 
 
-@pytest.mark.parametrize("adapters", [False, True])
+@pytest.mark.parametrize("adapters", [None, "per_expert", "shared_outer"])
 @pytest.mark.parametrize("device", ["cpu", "cuda"])
 def test_grouped_experts_match_individual_projections(device, adapters):
     pytest.importorskip("transformers.models.qwen4_moe.modeling_qwen4_moe")
@@ -27,12 +27,13 @@ def test_grouped_experts_match_individual_projections(device, adapters):
     probabilities = values(*indices.shape)
     gate_up = values(4, 64, 64)
     down = values(4, 64, 32)
+    shared = adapters == "shared_outer"
     factors = (
         dict(
-            gate_up_a=values(4, 16, 64),
+            gate_up_a=values(1, 32, 64) if shared else values(4, 16, 64),
             gate_up_b=values(4, 64, 16),
             down_a=values(4, 16, 32),
-            down_b=values(4, 64, 16),
+            down_b=values(1 if shared else 4, 64, 16),
         )
         if adapters
         else {}

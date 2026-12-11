@@ -10,6 +10,7 @@ import torch
 from torch import nn
 
 from localmotion.pytorch.trainable import select_trainable
+from localmotion_client import LoRA
 from localmotion_workloads.lora.routed import add_factors
 from localmotion_workloads.models.experts import ExpertBanks
 from localmotion_workloads.models.families import BUILTINS, family
@@ -23,9 +24,9 @@ def configure_lora(
     factor_dtype="bfloat16",
     targets=None,
     head="frozen",
-    routed_experts="per_expert",
-    shared_experts=False,
-    split_projections=False,
+    routed_experts=LoRA.routed_experts,
+    shared_experts=None,
+    split_projections=LoRA.split_projections,
     trainable_base=(),
 ):
     """Use the registered model family's adapter targets by default.
@@ -33,14 +34,12 @@ def configure_lora(
     Custom models without a preset select their linear projections and declared
     routed experts.
 
-    Inside a module that declares routed experts (``expert_shapes``) nothing
-    else is selected unless ``shared_experts`` adds its linear projections
-    other than its router; inside a module that declares ``takes_lora =
-    False`` nothing is selected. Embeddings, norms and the head remain frozen
-    unless explicitly selected. head is frozen, lora or full; trainable_base
-    contains parameter globs. Explicit targets, module globs, replace the
-    default module selection; selecting a routed module
-    adds factors alongside its expert weights.
+    Family defaults include shared MLP projections. Explicit module globs
+    replace those defaults. Pass ``shared_experts=True`` to add shared MLPs
+    to an explicit selection. Selecting a routed module adds factors
+    alongside its expert weights. Embeddings, norms, routers, modules marked
+    ``takes_lora=False`` and the head stay frozen by default. The head can be
+    frozen, lora or full. ``trainable_base`` contains parameter globs.
     """
     from mlops.lora import LoRAConfig, apply_lora
 
@@ -72,6 +71,8 @@ def configure_lora(
 
     model_family = getattr(getattr(model, "config", None), "model_family", None)
     defaults = family(model_family) if model_family in BUILTINS else None
+    if shared_experts is None:
+        shared_experts = targets is None
     if targets is None:
         preset = getattr(
             model, "LORA_TARGETS", None if defaults is None else defaults.lora_targets

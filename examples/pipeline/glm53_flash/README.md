@@ -34,23 +34,23 @@ Excerpt from the benchmark workload.
 
 ```text
 Model  localmotion/glm53_flash@1
-Parameters  318,963,055,614 total | 5,636,096,000 trainable | 313,326,959,614 frozen
+Parameters  315,815,427,070 total | 2,488,467,456 trainable | 313,326,959,614 frozen
 Model compute dtype  bfloat16
-LoRA  rank=32, alpha=32
+LoRA  rank=32, alpha=32, routed_experts=shared_outer, shared_experts=True, split_projections=True
 Optimizer  mlops/adamw@1
 Optimizer precision  gradient_dtype=float32, master_dtype=float32, opt_state_dtype=float32
 Optimizer rounding  opt_state_rounding=nearest, parameter_rounding=nearest
 Optimizer settings  maximize=false
 Optimizer defaults per update  beta1=0.9, beta2=0.999, eps=1e-08, lr=0.001, weight_decay=0.01
 
-Trainable (568 tensors)
+Trainable (776 tensors)
        Elements  Dtype     Shape            Name
       4,456,448  bfloat16  (32, 4096)       layers.[0-2,4-6,8-10,12-14,16-18,20-22,24-26,28-30,32-34,36-38,40-42,44].self_attn.q_proj.lora_a
   …
 
 Frozen (1,399 tensors)
-         Elements  Dtype          Shape              Name
-      634,388,480  bfloat16       (154880, 4096)     embed_tokens.weight
+         Elements  Dtype                                      Shape              Name
+      634,388,480  bfloat16                                   (154880, 4096)     embed_tokens.weight
   …
 ```
 

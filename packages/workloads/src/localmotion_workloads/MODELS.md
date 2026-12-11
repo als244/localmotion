@@ -117,11 +117,11 @@ Choose trainable parameters, LoRA rank/targets and optimizer in the
 [client configuration](../../../../docs/python/catalog.md). Each family’s `registration.py` supplies its default adapter targets. Explicit targets replace those defaults;
 base weights stay frozen when LoRA is enabled.
 
-For routed MoE, `LoRA(routed_experts="shared_outer", rank=32)` shares
-the gate and up input factors and the down output factor across experts
-within each layer. The default `"per_expert"` keeps independent adapters,
-and `"none"` skips the routed bank. `shared_experts=True` also adapts the
-always-active MLP where available. See [MoE LoRA and Tinker](../../../../docs/python/advanced/build/moe-lora.md)
+For routed MoE, `LoRA(rank=32)` shares the gate and up input factors and the
+down output factor across experts within each layer. The defaults also adapt
+the always-active MLP and give packed Q/K/V/Z and shared gate/up projections
+separate input factors. Use `routed_experts="per_expert"` for independent
+expert adapters or `"none"` to skip the routed bank. See [MoE LoRA and Tinker](../../../../docs/python/advanced/build/moe-lora.md)
 for the family comparison, packed projection options and EP placement.
 
 Parameter storage overrides, gradient/master/state dtypes and stochastic rounding

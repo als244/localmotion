@@ -23,7 +23,16 @@ for mode in lora last-two; do
 done
 ```
 
-The LoRA case trains adapters throughout all 40 blocks. The partial-training case uses the same 39 trainable base tensors in blocks 38 and 39 as the 64K and 128K pipeline variants. Both modes freeze every MoE router projection and sparse-attention indexer. The partial-training case updates both final shared-expert gates. The manifest identifies trainable weights, including FP32 parameters that serve as their own masters. The comparison checks gradient availability against every saved AdamW binding. [Pipeline example](../../../../examples/pipeline/qwen4/README.md#64k-last-two-blocks)
+The LoRA case trains 520 adapter tensors throughout all 40 blocks. The
+reference splits packed Q/K/V/Z and shared MLP gate/up factors and uses
+the same gate/up A and down B for each routed expert in a layer. The
+partial-training case uses the same 39 trainable base tensors in blocks
+38 and 39 as the 64K and 128K pipeline variants. Both modes freeze every
+MoE router projection and sparse-attention indexer. The partial-training
+case updates both final shared-expert gates. The manifest identifies
+trainable weights, including FP32 parameters that serve as their own
+masters. The comparison checks gradient availability against every saved
+AdamW binding. [Pipeline example](../../../../examples/pipeline/qwen4/README.md#64k-last-two-blocks)
 
 The GPU reference holds the frozen Engram shards on the host, stores layer boundaries on the host and recomputes each layer for backward. Vocabulary projections run in 64-token tiles. Beyond 4,096 tokens the harness also tiles sparse attention queries, carries the differentiable DeltaNet state across tiles and checkpoints the expert calls. Each attention query still uses its complete document history.
 

@@ -15,7 +15,6 @@ from dataclasses import replace
 import mlops
 import torch
 from mlops import packed_swiglu
-from mlops.lora import LoRAConfig
 from mlops.lora.experts import expert_lora
 from torch import nn
 
@@ -124,14 +123,6 @@ class MoE(nn.Module):
             if c.n_shared_experts
             else None
         )
-        if c.lora_rank:
-            self.configure_expert_lora(
-                LoRAConfig(
-                    rank=c.lora_rank,
-                    alpha=c.lora_alpha,
-                    factor_dtype=getattr(torch, c.lora_factor_dtype),
-                ),
-            )
 
     def configure_expert_lora(self, config):
         if self.expert_factory is None:

@@ -19,7 +19,7 @@ def adapter_layout(config):
         for pattern in targets
     ):
         return "none"
-    return config.lora.get("routed_experts", "per_expert")
+    return config.lora["routed_experts"]
 
 
 def layouts(config):

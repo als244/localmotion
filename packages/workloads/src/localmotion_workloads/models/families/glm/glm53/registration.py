@@ -9,9 +9,7 @@ FAMILY = Family(
     name="glm53",
     lora_targets=(
         "layers.*.self_attn.q_a_proj",
-        "layers.*.self_attn.q_b_proj",
         "layers.*.self_attn.kv_a_proj_with_mqa",
-        "layers.*.self_attn.kv_b_proj",
         "layers.*.self_attn.o_proj",
         "layers.*.mlp.gate_proj",
         "layers.*.mlp.up_proj",

@@ -96,8 +96,10 @@ model = Qwen35MoE(PRESETS["35b-a3b"])
 declares the same model on `meta`. The
 [model catalog](../../../../MODELS.md) covers dtypes, LoRA, inputs and the loss.
 
-
-LoRA defaults are declared in [the family registration](registration.py), shared by the family's
-implementations; explicit caller targets override the defaults. DeltaNet
-`w_ba` (beta/decay) stays frozen. Packed QKV+Z and the output projection remain
-targets, alongside the full-attention projections and the routed experts.
+The [default LoRA targets](registration.py) include full attention,
+DeltaNet Q/K/V/Z and output projections, and the shared MLP and routed experts.
+Packed Q/K/V/Z projections have separate input factors. DeltaNet
+`w_ba` (beta/decay) stays frozen. Explicit targets replace the defaults.
+The shared MLP also has separate gate and up input factors. Routed experts
+share the gate and up input factors and the down output factor within each
+layer. The router and shared-expert gate stay frozen.

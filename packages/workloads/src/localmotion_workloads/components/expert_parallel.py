@@ -257,7 +257,7 @@ def _projection_resources(
         if adapted:
             binding["lora"] = {key: config.lora[key] for key in ("rank", "alpha")}
             binding["lora"]["gradient_dtype"] = config.grad_dtype
-            layout = config.lora.get("routed_experts", "per_expert")
+            layout = config.lora["routed_experts"]
             binding["lora"]["routed_experts"] = layout
             factor_names = sharded_factors(context.parallelism, module, layout)
             validate_parameters(context.parallelism, (*banks, *factor_names))
@@ -317,7 +317,7 @@ def component_layouts(architecture, family, grad_dtype):
 
 
 def _lora_targets(config, family):
-    if not config.lora or config.lora.get("routed_experts") == "none":
+    if not config.lora or config.lora["routed_experts"] == "none":
         return ()
     from localmotion_workloads.models.families import family as entry
 
@@ -382,8 +382,7 @@ def initialization(config, architecture, family, context):
                     native_banks=native,
                     bf16_masters=copies,
                     shared_outer=bool(
-                        config.lora
-                        and config.lora.get("routed_experts") == "shared_outer"
+                        config.lora and config.lora["routed_experts"] == "shared_outer"
                     ),
                 )
 

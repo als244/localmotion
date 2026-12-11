@@ -11,6 +11,8 @@ FAMILY = Family(
         "layers.*.attn.wk_dv",
         "layers.*.attn.wv_dv",
         "layers.*.attn.wo_ud",
+        "layers.*.attn.wr_du",
+        "layers.*.attn.gate_attn",
         "layers.*.mlp",
     ),
     presets=(

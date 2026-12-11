@@ -210,12 +210,19 @@ def test_meta_initialization_tied_head_and_full_parameter_override():
     assert model.embed.weight.grad is not None
 
 
-def test_shared_expert_lora_is_explicit():
-    model = configure_lora(
-        tiny_model("mlops", "qwen35moe"), rank=4, shared_experts=True
-    )
+@pytest.mark.parametrize(
+    "options,shared",
+    [
+        ({}, True),
+        ({"shared_experts": False}, False),
+        ({"targets": ["blocks.*.mixer.w_out"]}, False),
+        ({"targets": ["blocks.*.mixer.w_out"], "shared_experts": True}, True),
+    ],
+)
+def test_shared_expert_lora_selection(options, shared):
+    model = configure_lora(tiny_model("mlops", "qwen35moe"), rank=4, **options)
     names = [name for name, p in model.named_parameters() if p.requires_grad]
-    assert any(".moe.shared." in name and "lora_" in name for name in names)
+    assert any(".moe.shared." in name for name in names) is shared
     assert all("lora_" in name for name in names)
     assert not any(".shared.gate.lora_" in name for name in names)
 
@@ -267,10 +274,10 @@ def test_routed_factors_follow_the_declared_shapes(implementation, family):
         (experts, gate_up_out, gate_up_in), (_, down_out, down_in) = (
             module.expert_shapes
         )
-        assert module.experts.lora_gate_up_a.shape == (experts, 4, gate_up_in)
+        assert module.experts.lora_gate_up_a.shape == (1, 8, gate_up_in)
         assert module.experts.lora_gate_up_b.shape == (experts, gate_up_out, 4)
         assert module.experts.lora_down_a.shape == (experts, 4, down_in)
-        assert module.experts.lora_down_b.shape == (experts, down_out, 4)
+        assert module.experts.lora_down_b.shape == (1, down_out, 4)
         banks = [
             parameter
             for name, parameter in module.experts.named_parameters(recurse=False)

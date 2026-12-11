@@ -32,25 +32,29 @@ def experts(module, hidden, residual, *, observe=None):
     coefficients = chosen.softmax(-1)
     contributions = []
     lora = getattr(module.experts, "lora_config", None)
+    shared = lora is not None and lora.routed_experts == "shared_outer"
+
+    def factor(x, name, index):
+        weight = getattr(module.experts, name)[index].detach().to(x.dtype)
+        return linear(x, weight, f"experts.{name}", index)
+
+    if shared:
+        # Each token uses the same two input projections for every expert.
+        inputs = factor(x, "lora_gate_up_a", 0).chunk(2, dim=-1)
+        down_inputs = []
 
     def project(x, name, prefix, expert):
         result = linear(
             x, getattr(module.experts, name)[expert].detach(), f"experts.{name}", expert
         )
-        if lora is not None:
-            a, b = f"lora_{prefix}_a", f"lora_{prefix}_b"
-            inner = linear(
-                x,
-                getattr(module.experts, a)[expert].detach().to(x.dtype),
-                f"experts.{a}",
-                expert,
-            )
-            result = result + lora.scale * linear(
-                inner,
-                getattr(module.experts, b)[expert].detach().to(x.dtype),
-                f"experts.{b}",
-                expert,
-            )
+        if shared and prefix == "gate_up":
+            width = result.shape[-1] // 2
+            gate = factor(inputs[0], "lora_gate_up_b", (expert, slice(0, width)))
+            up = factor(inputs[1], "lora_gate_up_b", (expert, slice(width, None)))
+            result = result + lora.scale * torch.cat((gate, up), dim=-1)
+        elif lora is not None and not shared:
+            inner = factor(x, f"lora_{prefix}_a", expert)
+            result = result + lora.scale * factor(inner, f"lora_{prefix}_b", expert)
         return result
 
     for expert in range(module.config.n_experts):
@@ -59,11 +63,15 @@ def experts(module, hidden, residual, *, observe=None):
         output = project(activated, "down_weight", "down", expert)
         selected = (coefficients * (indices == expert)).sum(-1)
         contributions.append(output.float() * selected[:, None])
-    return (
-        (sum(contributions) + residual.reshape_as(x).float())
-        .to(hidden.dtype)
-        .reshape_as(hidden)
-    )
+        if shared:
+            low = factor(activated, "lora_down_a", expert)
+            down_inputs.append(low.float() * selected[:, None])
+    result = (sum(contributions) + residual.reshape_as(x).float()).to(x.dtype)
+    if shared:
+        # Combine at rank width before the one shared output projection.
+        inner = sum(down_inputs).to(x.dtype)
+        result = result + lora.scale * factor(inner, "lora_down_b", 0)
+    return result.reshape_as(hidden)
 
 
 class WeightGradients(DenseGradients):

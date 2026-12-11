@@ -23,11 +23,10 @@ model = Model.from_pretrained(
 ## Expert parallelism
 
 Use the same `Model.from_pretrained(...)` workload for a local or expert-parallel
-run. In Build, pass `expert_parallel(2, experts=["blocks.*.moe.experts.*"])` from
-`localmotion_client.parallelism` as a parallelism candidate. The pattern also
-shards all four routed LoRA factors for the default layout. For
-`routed_experts="shared_outer"`, shard only `gate_up_weight`, `down_weight`,
+run. With default LoRA, shard only `gate_up_weight`, `down_weight`,
 `lora_gate_up_b` and `lora_down_a` under `blocks.*.moe.experts.`.
+Use `expert_parallel(2, experts=["blocks.*.moe.experts.*"])` for base-weight
+training or `routed_experts="per_expert"`.
 The [placement example](../../../../../../../../docs/python/advanced/build/moe-lora.md#use-the-same-layout-in-data-and-expert-parallel-training)
 keeps gate/up A and down B replicated. Each rank processes its own packed sequences,
 holds a slice of the expert axis, and uses the ordinary decoder parameter names.
@@ -41,7 +40,7 @@ uses BF16 compute, its FP32 master starts from those rounded BF16 values.
 
 ## Text fine-tuning
 
-Use `Model.from_pretrained(path, lora=LoRA(rank=16))` for the standard adapter targets. They include the routed experts' fused gate/up and down banks in every block, the full-attention projections, and the DeltaNet input and output projections. The last-two-block pipeline variants train block 38 and the attention, experts and hyper-connections in block 39 at 64K or 128K. All hard top-k indexers stay frozen. The data-parallel and expert-parallel models expose the same base parameter names. These fine-tuning examples use the data-parallel model. [64K pipeline example](../../../../../../../../examples/pipeline/qwen4/README.md#64k-last-two-blocks) · [128K pipeline example](../../../../../../../../examples/pipeline/qwen4/README.md#128k-last-two-blocks)
+Use `Model.from_pretrained(path, lora=LoRA(rank=16))` for the standard adapter targets. They include the routed and shared MLPs in every block, the full-attention projections, and the DeltaNet input and output projections. The default shares outer factors across routed experts and splits packed Q/K/V/Z and shared gate/up adapters. Routers and shared-expert gates stay frozen. The last-two-block pipeline variants train block 38 and the attention, experts and hyper-connections in block 39 at 64K or 128K. All hard top-k indexers stay frozen. The data-parallel and expert-parallel models expose the same base parameter names. These fine-tuning examples use the data-parallel model. [64K pipeline example](../../../../../../../../examples/pipeline/qwen4/README.md#64k-last-two-blocks) · [128K pipeline example](../../../../../../../../examples/pipeline/qwen4/README.md#128k-last-two-blocks)
 
 Short sequences use the existing causal FlashAttention path. For longer sequences, the indexer averages its key features over each completed group of four tokens. Each query ranks those groups by summing rectified dot products from four index heads. It selects up to 512 complete groups and includes the visible part of the unfinished group. The main attention then uses the original key and value rows, with 16 query heads sharing two KV heads. Packed documents have independent positions, groups and attention boundaries.
 
@@ -76,7 +75,7 @@ Long sequences can use the same `projection_chunks` and `moe_chunks` build optio
 
 The checkpoint's 2,048-token index budget selects 512 complete four-token blocks plus the causal tail. CUDA batches queries for both scoring and ranking at every supported sequence length. The 64K and 128K examples score 1,024 and 512 queries per launch, respectively. The ranking kernel inspects every candidate, sorts a bounded list of possible winners and uses exact radix selection when that list cannot establish the top 512. The score and candidate buffers together peak at 68 MiB for 64K and 66 MiB for 128K. Equal scores favor the earlier physical block, and selections respect packed sequence boundaries.
 
-On a single RTX 5090 with 188 GiB of host RAM, rank-16 LoRA completed an update on one 98,304-token sequence with 4,096-token projection and expert chunks, `retention=["attention-input"]`, and an extra checkpoint boundary at `*blocks.1.attn_hyper_connection`. Its Plan peaked at 30.65 GiB on device and 176.58 GiB in host spill. Training the final two base blocks completed a 131,072-token update with the same chunks and an additional boundary at `*blocks.*.mlp_hyper_connection`. Its Plan peaked at 31.25 GiB on device and 130.13 GiB in spill. Both runs used FP32 gradients, masters and AdamW moments.
+On a single RTX 5090 with 188 GiB of host RAM, the earlier per-expert rank-16 LoRA configuration completed an update on one 98,304-token sequence with 4,096-token projection and expert chunks, `retention=["attention-input"]`, and an extra checkpoint boundary at `*blocks.1.attn_hyper_connection`. Its Plan peaked at 30.65 GiB on device and 176.58 GiB in host spill. Training the final two base blocks completed a 131,072-token update with the same chunks and an additional boundary at `*blocks.*.mlp_hyper_connection`. Its Plan peaked at 31.25 GiB on device and 130.13 GiB in spill. Both runs used FP32 gradients, masters and AdamW moments.
 
 The same 4,096-token chunks and block 1 boundary also completed an update on 106,496 tokens with BF16 gradient, master and moment storage and stochastic rounding. The planner reported 31.19 GiB on device and 176.28 GiB in host spill. The depthwise SiLU convolution uses 64-bit addresses when a strided QKV projection or its gradient spans more than 2³¹ elements. It reads that projection directly and reconstructs the preactivation during backward.
 
@@ -103,7 +102,7 @@ Adding `*blocks.3[89].moe.shared` to those patterns and reducing both chunk size
 
 At 212,992 tokens every task completed measurement, but the planner rejected the schedule at 31.4 GiB device and 188.4 GiB spill. At 262,144 tokens block 38 backward exhausted physical device memory during measurement, requesting 2 GiB with 374 MiB free. These lengths describe a single document per update with the final two blocks trainable.
 
-The full-checkpoint FP32 reference checks two AdamW updates on a 16-token document. All 360 active adapter tensors and all 41 active tensors in the last two base blocks met the gradient, master update and moment thresholds in their respective runs. At BF16 with four 32,768-token documents, both public losses stayed within 1% of the independent reference before and after the update. The sampled gradient relative L2 errors were 17.84% for LoRA and 2.75% for the last two blocks, above the 2.5% bound. [Training reference and comparison commands](../../../../../../../../qualification/reference/training/qwen4/README.md)
+The following historical comparisons used per-expert LoRA with shared MLPs frozen and one input factor for packed Q/K/V/Z. The full-checkpoint FP32 reference checked two AdamW updates on a 16-token document. All 360 active adapter tensors and all 41 active tensors in the last two base blocks met the gradient, master update and moment thresholds in their respective runs. At BF16 with four 32,768-token documents, both public losses stayed within 1% of the independent reference before and after the update. The sampled gradient relative L2 errors were 17.84% for LoRA and 2.75% for the last two blocks, above the 2.5% bound. [Training reference and comparison commands](../../../../../../../../qualification/reference/training/qwen4/README.md)
 
 In a 2,304-token BF16 diagnostic, each implementation received identical block inputs and incoming gradients. Giving them the same top-eight expert IDs raised the aggregate LoRA gradient cosine from 0.999877 to 0.999968 and the final-two-block cosine from 0.999980 to 0.999986. Both computed routing probabilities and their derivatives independently. Sampled gradients for every active tensor in both modes met the thresholds with matched IDs. With independently computed activations and backward passes, the first-step gradient relative L2 errors were 9.05% for LoRA and 3.59% for the last two blocks even with the same expert IDs.
 

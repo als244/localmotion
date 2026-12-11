@@ -196,13 +196,15 @@ class LoRA(Record):
         Module-name patterns to adapt, such as ``"blocks.*.attn.wq"``.
         Nonempty and without duplicates when given. None uses the
         model's default targets.
-    routed_experts : {"per_expert", "shared_outer", "none"}
-        For selected expert banks, train independent factors, share the
-        hidden-side factors within each layer, or omit these adapters.
-    shared_experts : bool
-        Also adapt the always-active shared MLPs where the family declares
-        them. This leaves the routing projections frozen.
-    split_projections : bool
+    routed_experts : {"shared_outer", "per_expert", "none"}, default "shared_outer"
+        Share the gate and up input factors and down output factor across
+        experts within each layer, train independent factors, or omit routed
+        adapters.
+    shared_experts : bool, optional
+        Also adapt the family's always-active shared MLPs. Defaults to True
+        with family targets and False with an explicit target list. Routing
+        projections stay frozen by default.
+    split_projections : bool, default True
         Give each declared part of a packed dense projection a separate
         input factor. Applies to Qwen Q/K/V/Z and shared MLP gate/up.
     """
@@ -211,16 +213,18 @@ class LoRA(Record):
     alpha: float | None = None
     dropout: float = 0.0
     targets: Sequence[str] | None = None
-    routed_experts: str = "per_expert"
-    shared_experts: bool = False
-    split_projections: bool = False
+    routed_experts: str = "shared_outer"
+    shared_experts: bool | None = None
+    split_projections: bool = True
 
     def __post_init__(self) -> None:
         if self.routed_experts not in ("per_expert", "shared_outer", "none"):
             raise ValueError("routed_experts must be per_expert, shared_outer or none")
         if type(self.split_projections) is not bool:
             raise TypeError("split_projections must be boolean")
-        if type(self.shared_experts) is not bool:
+        if self.shared_experts is None:
+            object.__setattr__(self, "shared_experts", self.targets is None)
+        elif type(self.shared_experts) is not bool:
             raise TypeError("shared_experts must be boolean")
         integer(self.rank, "rank", minimum=1)
         alpha = self.rank if self.alpha is None else self.alpha

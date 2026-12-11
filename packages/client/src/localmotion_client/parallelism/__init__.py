@@ -153,9 +153,9 @@ def expert_parallel(
     fields : sequence of sequence of str, optional
         Input fields each worker receives, as in `data_parallel`.
     experts : sequence of str
-        Name patterns of the expert parameters, such as
-        ``"layers.*.mlp.experts.*"``. Each is split across the workers along
-        its first dimension.
+        Name patterns of parameters to split along their expert axis.
+        For default routed LoRA, select the two base banks, ``lora_gate_up_b``
+        and ``lora_down_a``. Keep the shared gate/up A and down B replicated.
     ranks_per_expert_group : int, optional
         Ranks that split the expert bank and exchange tokens. Defaults to all
         ranks. With multiple groups, corresponding ranks retain the same

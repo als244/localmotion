@@ -115,7 +115,11 @@ def test_fp8_placement_preserves_parameters_and_selects_expert_math(family, adap
         lora=LoRA(rank=32, alpha=32) if adapters else None,
         trainable=None if adapters else ("blocks.1.moe.experts.*",),
     )
-    placement = expert_parallel(2, experts=["blocks.*.moe.experts.*"])
+    prefix = "blocks.*.moe.experts."
+    shards = [prefix + "*_weight"]
+    if adapters:
+        shards.extend([prefix + "lora_gate_up_b", prefix + "lora_down_a"])
+    placement = expert_parallel(2, experts=shards)
     setup, inventory = prepared(family, parallelism=placement, model=requested)
     local = replace(requested, implementation="mlops")
     registry = load_registry(["localmotion-workloads"])
@@ -518,19 +522,16 @@ print('portable')
 
 
 @pytest.mark.parametrize("family", FAMILIES)
-@pytest.mark.parametrize("layout", ["shared_outer", "none"])
+@pytest.mark.parametrize("layout", ["shared_outer", "per_expert", "none"])
 def test_routed_factor_ownership(family, layout):
     requested = replace(settings(family), lora=LoRA(rank=16, routed_experts=layout))
     banks = "blocks.*.moe.experts."
-    parallelism = expert_parallel(
-        2,
-        experts=[banks + "*_weight"]
-        + (
-            [banks + "lora_gate_up_b", banks + "lora_down_a"]
-            if layout == "shared_outer"
-            else []
-        ),
-    )
+    shards = [banks + "*_weight"]
+    if layout == "shared_outer":
+        shards.extend([banks + "lora_gate_up_b", banks + "lora_down_a"])
+    elif layout == "per_expert":
+        shards.append(banks + "lora_*")
+    parallelism = expert_parallel(2, experts=shards)
     setup, inventory = prepared(family, parallelism=parallelism, model=requested)
     build = next(iter(inventory.templates.values())).model_build
     model = setup.model.create(build=build)
@@ -540,11 +541,12 @@ def test_routed_factor_ownership(family, layout):
     if layout == "none":
         assert not any(key.startswith(prefix + "lora") for key in weights)
     else:
+        outer = 1 if layout == "shared_outer" else 2
         for name, width in (
-            ("gate_up_a", 1),
+            ("gate_up_a", outer),
             ("gate_up_b", 2),
             ("down_a", 2),
-            ("down_b", 1),
+            ("down_b", outer),
         ):
             value = weights[prefix + "lora_" + name]
             assert value.shape[0] == width and value.requires_grad
@@ -552,9 +554,7 @@ def test_routed_factor_ownership(family, layout):
 
 def test_ep_rejects_sharding_shared_outer_factors():
     family = "qwen4moe"
-    requested = replace(
-        settings(family), lora=LoRA(rank=16, routed_experts="shared_outer")
-    )
+    requested = replace(settings(family), lora=LoRA(rank=16))
     with pytest.raises(ValueError, match="replicated outer factors"):
         prepared(
             family,

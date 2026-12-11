@@ -103,7 +103,10 @@ model = Model.from_pretrained(
 
 This Llama example updates the adapters **and** the head. Remove the
 `trainable` argument for adapter-only training. Omit `targets` to use the
-model's default modules. The adapter scale is `alpha / rank`, and `alpha`
+model's default modules, including shared MLPs. With explicit targets, add
+`shared_experts=True` to also include the family's shared MLPs. The default
+routed layout shares gate/up input factors and the down output factor
+within each layer. The adapter scale is `alpha / rank`, and `alpha`
 defaults to `rank`. The supplied text implementations use zero adapter dropout.
 See the [model catalog](../../catalog.md) for supported models.
 See [MoE LoRA and Tinker](moe-lora.md) for routed factor shapes, target selection and parameter counts by family.
