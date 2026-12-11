@@ -30,7 +30,7 @@ def main():
     with TemporaryDirectory(dir=DATA.parent) as temporary:
         corpus = Path(temporary) / "corpus"
         counts = tokenize(
-            tokenizer, [shard], corpus, val_tokens=0, max_train_tokens=7_000_000
+            tokenizer, [shard], corpus, val_tokens=0, max_train_tokens=11_000_000
         )
         write_meta(
             corpus,

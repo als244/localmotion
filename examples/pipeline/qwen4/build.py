@@ -7,7 +7,7 @@ from localmotion_client import BuildCandidates
 from localmotion_client.preparation import Policy
 from localmotion_client.text import text_build_candidates
 
-from .settings import LAST_TWO, OUTPUT, SEQUENCE_LENGTH, workload
+from .settings import DEFAULT_MOE_CHUNK, LAST_TWO, OUTPUT, SEQUENCE_LENGTH, workload
 
 
 def candidates(moe_chunks):
@@ -54,9 +54,9 @@ if __name__ == "__main__":
         "--moe-chunks",
         type=int,
         nargs="+",
-        default=[8192],
+        default=[DEFAULT_MOE_CHUNK],
         metavar="TOKENS",
-        help="Expert chunk sizes to try with 8K projections (default: 8192)",
+        help=f"MoE chunk sizes with 8K projections (default: {DEFAULT_MOE_CHUNK})",
     )
     args = parser.parse_args()
     training = workload()

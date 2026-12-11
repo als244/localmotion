@@ -1,4 +1,4 @@
-"""Fine-tune Qwen4 with adapters at 64K or its last two blocks at 64K or 128K."""
+"""Fine-tune Qwen4 with LoRA or train its last two blocks."""
 
 import os
 from pathlib import Path
@@ -19,15 +19,24 @@ CHECKPOINT = (
 )
 DATA = Path(os.environ.get("QWEN_DATA", "data/fineweb-qwen4")).expanduser()
 VARIANT = os.environ.get("QWEN_VARIANT", "lora-64k")
-if VARIANT not in ("lora-64k", "last-two-64k", "last-two-128k"):
-    raise ValueError("QWEN_VARIANT must be lora-64k, last-two-64k or last-two-128k")
-LAST_TWO = VARIANT != "lora-64k"
+SEQUENCE_LENGTHS = {
+    "lora-64k": 65_536,
+    "lora-200k": 204_800,
+    "last-two-64k": 65_536,
+    "last-two-128k": 131_072,
+}
+if VARIANT not in SEQUENCE_LENGTHS:
+    raise ValueError(f"QWEN_VARIANT must be one of {', '.join(SEQUENCE_LENGTHS)}")
+SEQUENCE_LENGTH = SEQUENCE_LENGTHS[VARIANT]
+LAST_TWO = VARIANT.startswith("last-two-")
+DEFAULT_MOE_CHUNK = 32_768 if VARIANT == "lora-200k" else 8192
+DEVICE_GIB, SPILL_GIB = (75, 256) if VARIANT == "lora-200k" else (24, 160)
 OUTPUT = Path(
     os.environ.get(
-        "LOCALMOTION_OUTPUT", f"runs/qwen4-{VARIANT}" if LAST_TWO else "runs/qwen4"
+        "LOCALMOTION_OUTPUT",
+        "runs/qwen4" if VARIANT == "lora-64k" else f"runs/qwen4-{VARIANT}",
     )
 )
-SEQUENCE_LENGTH = 131072 if VARIANT == "last-two-128k" else 65536
 STAGING_BYTES = 1152 << 20
 
 
