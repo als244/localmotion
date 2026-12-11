@@ -51,6 +51,9 @@ def adapt(model, config):
             rank=lora.rank,
             alpha=lora.alpha,
             targets=lora.targets,
+            routed_experts=lora.routed_experts,
+            shared_experts=lora.shared_experts,
+            split_projections=lora.split_projections,
             factor_dtype=config.lora_dtype,
         )
     return model

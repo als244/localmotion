@@ -2,9 +2,8 @@
 
 Each module's ``expert_shapes`` declaration supplies the gate/up and down bank
 shapes as ``[experts, out, in]``, including during sharded construction.
-Each projection gets factors of shapes ``[experts, rank, in]`` and
-``[experts, out, rank]``. The bank stores its factors and ``lora_config``
-together for the forward pass.
+The bank stores the four factors alongside its LoRA configuration.
+Shared outer factors have a singleton expert axis.
 """
 
 import torch
@@ -20,20 +19,14 @@ FACTORS = ("lora_gate_up_a", "lora_gate_up_b", "lora_down_a", "lora_down_b")
 def add_factors(module: nn.Module, config) -> None:
     """Register and initialize LoRA factors alongside the expert weights."""
 
-    (experts, gate_up_out, gate_up_in), (_, down_out, down_in) = module.expert_shapes
+    from mlops.lora.experts import factor_shapes
+
     options = {"device": next(module.parameters()).device, "dtype": config.factor_dtype}
-    shapes = {
-        "lora_gate_up_a": (experts, config.rank, gate_up_in),
-        "lora_gate_up_b": (experts, gate_up_out, config.rank),
-        "lora_down_a": (experts, config.rank, down_in),
-        "lora_down_b": (experts, down_out, config.rank),
-    }
+    shapes = factor_shapes(*module.expert_shapes, config.rank, config.routed_experts)
     banks = getattr(module, "experts", None)
     owner = banks if isinstance(banks, ExpertBanks) else module
-    for name in FACTORS:
-        owner.register_parameter(
-            name, nn.Parameter(torch.empty(shapes[name], **options))
-        )
+    for name, shape in zip(FACTORS, shapes, strict=True):
+        owner.register_parameter(name, nn.Parameter(torch.empty(shape, **options)))
     owner.lora_config = config
     reset_factors(owner)
 
@@ -95,14 +88,26 @@ def expert_lora(
         * ((counts.float() / ids.numel()) * probabilities.mean(0)).sum()
     )
     output = torch.zeros_like(flat, dtype=torch.float32)
+    shared = a13.shape[1] == 2 * b13.shape[2]
     for expert in range(gate_up.shape[0]):
-        h13 = F.linear(flat, gate_up[expert]) + scale * F.linear(
-            F.linear(flat, a13[expert].to(flat.dtype)), b13[expert].to(flat.dtype)
-        )
+        if shared:
+            delta = torch.cat(
+                [
+                    F.linear(F.linear(flat, a.to(flat.dtype)), b.to(flat.dtype))
+                    for a, b in zip(a13[0].chunk(2), b13[expert].chunk(2), strict=True)
+                ],
+                dim=-1,
+            )
+        else:
+            delta = F.linear(
+                F.linear(flat, a13[expert].to(flat.dtype)), b13[expert].to(flat.dtype)
+            )
+        h13 = F.linear(flat, gate_up[expert]) + scale * delta
         gate, up = h13.chunk(2, -1)
         active = F.silu(gate.float()).to(gate.dtype) * up
         y = F.linear(active, down[expert]) + scale * F.linear(
-            F.linear(active, a2[expert].to(active.dtype)), b2[expert].to(active.dtype)
+            F.linear(active, a2[expert].to(active.dtype)),
+            b2[0 if shared else expert].to(active.dtype),
         )
         coefficient = (weights * (ids == expert)).sum(-1)
         output = output + coefficient[:, None] * y.float()

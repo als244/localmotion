@@ -61,12 +61,13 @@ def create(config):
         config.catalog.Config(**config.architecture), expert_factory=factory
     )
     model = training_options.adapt(model, config)
-    if factory is not None and any(
-        getattr(layer.mlp, "expert_factory", None) is not None
-        and layer.mlp.experts is None
-        for layer in model.layers
-    ):
-        raise ValueError("EP LoRA targets must include every routed expert module")
+    if factory is not None:
+        for layer in model.layers:
+            if (
+                getattr(layer.mlp, "expert_factory", None) is not None
+                and layer.mlp.experts is None
+            ):
+                layer.mlp.experts = factory(None)
     return apply(model, config.storage, names.source_name)
 
 

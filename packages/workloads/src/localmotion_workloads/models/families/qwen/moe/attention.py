@@ -96,6 +96,12 @@ class GatedDeltaNet(_DeltaNet):
         self.w_qkvz = Linear(
             config.d_model, config.qkvz_width, std=config.initializer_range
         )
+        self.w_qkvz.lora_splits = (
+            config.linear_key_width,
+            config.linear_key_width,
+            config.linear_value_width,
+            config.linear_value_width,
+        )
         self.w_ba = Linear(
             config.d_model, 2 * config.lin_v_heads, std=config.initializer_range
         )

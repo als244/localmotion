@@ -43,6 +43,8 @@ CONTRACTS = {
             "lora_sum_rows",
             "lora_combine_bwd",
             "lora_grouped_linear_fwd",
+            "lora_shared_gate_up",
+            "lora_shared_gate_up_bwd",
             "lora_grouped_linear_bwd",
             "lora_grouped_linear_bwd_accumulate",
         )

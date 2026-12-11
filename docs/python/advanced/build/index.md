@@ -18,6 +18,7 @@ Stage partitioning <../../../examples/custom-partitioning>
 Axis chunking <chunking>
 Graph-pair policies <stage-policies>
 Trainable parameters and LoRA <trainable-parameters>
+MoE LoRA and Tinker <moe-lora>
 ```
 
 ## Physical microbatch limits

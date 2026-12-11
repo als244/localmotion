@@ -63,6 +63,7 @@ def lora_configuration(values):
 
     return LoRAConfig(
         rank=values["rank"],
+        routed_experts=values.get("routed_experts", "per_expert"),
         alpha=values["alpha"],
         gradient_dtype=getattr(torch, values["gradient_dtype"]),
     )
@@ -77,10 +78,21 @@ def lora_factory(options):
     lora = lora_configuration(options["lora"])
 
     def create(selected):
-        if (selected.rank, selected.alpha, selected.factor_dtype) != (
+        if selected is None:
+            if lora.routed_experts != "none":
+                raise ValueError(
+                    "EP LoRA targets must include every routed expert module"
+                )
+        elif (
+            selected.rank,
+            selected.alpha,
+            selected.factor_dtype,
+            selected.routed_experts,
+        ) != (
             lora.rank,
             lora.alpha,
             lora.compute_dtype,
+            lora.routed_experts,
         ):
             raise ValueError("routed adapter differs from its prepared resource")
         result = QuackMoELoRA.from_resource(config, next(names), lora=lora)

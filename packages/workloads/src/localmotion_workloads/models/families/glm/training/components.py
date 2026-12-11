@@ -9,8 +9,22 @@ def layers(architecture):
     )
 
 
+def adapter_layout(config):
+    from fnmatch import fnmatchcase
+
+    targets = config.lora.get("targets")
+    if targets is not None and not any(
+        fnmatchcase(f"layers.{layer}.mlp", pattern)
+        for layer in layers(config.architecture)
+        for pattern in targets
+    ):
+        return "none"
+    return config.lora.get("routed_experts", "per_expert")
+
+
 def layouts(config):
     ep = config.implementation == "mlops_ep"
+    uses_adapters = ep and adapter_layout(config) != "none"
     fields = []
     for layer in layers(config.architecture):
         root = f"layers.{layer}.mlp."
@@ -35,7 +49,7 @@ def layouts(config):
                 fields.append(
                     ComponentLayout(name, ("_data",), (0, 1, 2), "mlops/bf16-compute@1")
                 )
-        if ep and config.grad_dtype == "float32":
+        if uses_adapters and config.grad_dtype == "float32":
             fields.extend(
                 ComponentLayout(
                     root + "experts.lora_" + factor,

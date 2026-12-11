@@ -244,8 +244,9 @@ def test_linear_attention_head_groups_preserve_complete_packed_recurrence(budget
 @pytest.mark.parametrize("batch", [1, 2])
 @pytest.mark.parametrize("mode", ["topk_then_softmax", "sigmoid_noaux_tc"])
 @pytest.mark.parametrize("distribution", ["random", "single_pair"])
+@pytest.mark.parametrize("shared_outer", [False, True])
 def test_routed_rows_restore_order_and_accumulate_statistics_and_gradients(
-    batch, mode, distribution
+    batch, mode, distribution, shared_outer
 ):
     if not torch.cuda.is_available():
         pytest.skip("requires device provider kernels")
@@ -265,10 +266,15 @@ def test_routed_rows_restore_order_and_accumulate_statistics_and_gradients(
         draw(experts, width, dtype=torch.float32),
         draw(experts, 2 * hidden, width, train=False),
         draw(experts, width, hidden, train=False),
-        draw(experts, rank, width, dtype=torch.float32),
+        draw(
+            1 if shared_outer else experts,
+            2 * rank if shared_outer else rank,
+            width,
+            dtype=torch.float32,
+        ),
         draw(experts, 2 * hidden, rank, dtype=torch.float32),
         draw(experts, rank, hidden, dtype=torch.float32),
-        draw(experts, width, rank, dtype=torch.float32),
+        draw(1 if shared_outer else experts, width, rank, dtype=torch.float32),
     )
     if distribution == "single_pair":
         with torch.no_grad():

@@ -176,6 +176,32 @@ def validate_parameters(parallelism, names):
     return exchange
 
 
+def sharded_factors(parallelism, module, layout):
+    """Only factors indexed by expert are sharded over the exchange group."""
+    from localmotion_workloads.lora.routed import FACTORS
+
+    if layout == "none":
+        return ()
+    names = []
+    for factor in FACTORS:
+        name = f"{module}.experts.{factor}"
+        if layout == "shared_outer" and factor in ("lora_gate_up_a", "lora_down_b"):
+            placement = select(
+                (name,),
+                parallelism.parameter_placements,
+                parallelism.default_parameter_placement,
+            )
+            if not isinstance(placement, Replicated):
+                raise ValueError(
+                    f"{name}: shared_outer requires replicated outer factors. "
+                    "Shard only gate_up_weight, down_weight, lora_gate_up_b "
+                    "and lora_down_a."
+                )
+        else:
+            names.append(name)
+    return tuple(names)
+
+
 def build(config, architecture, family, context):
     """Bind each exact physical size to the existing named resource lifetime.
 
@@ -208,8 +234,6 @@ def build(config, architecture, family, context):
 def _projection_resources(
     config, architecture, family, context, tokens, resource, native
 ):
-    from localmotion_workloads.lora.routed import FACTORS
-
     base = plain(resource.options)["config"]
     descriptors, bindings = {}, {}
     patterns = _lora_targets(config, family)
@@ -233,7 +257,9 @@ def _projection_resources(
         if adapted:
             binding["lora"] = {key: config.lora[key] for key in ("rank", "alpha")}
             binding["lora"]["gradient_dtype"] = config.grad_dtype
-            factor_names = tuple(f"{module}.experts.{factor}" for factor in FACTORS)
+            layout = config.lora.get("routed_experts", "per_expert")
+            binding["lora"]["routed_experts"] = layout
+            factor_names = sharded_factors(context.parallelism, module, layout)
             validate_parameters(context.parallelism, (*banks, *factor_names))
         descriptors[name], bindings[module] = binding, name
     layouts = _bf16_layouts(config, architecture, family)
@@ -291,7 +317,7 @@ def component_layouts(architecture, family, grad_dtype):
 
 
 def _lora_targets(config, family):
-    if not config.lora:
+    if not config.lora or config.lora.get("routed_experts") == "none":
         return ()
     from localmotion_workloads.models.families import family as entry
 
@@ -355,6 +381,10 @@ def initialization(config, architecture, family, context):
                     ranks=exchange.size,
                     native_banks=native,
                     bf16_masters=copies,
+                    shared_outer=bool(
+                        config.lora
+                        and config.lora.get("routed_experts") == "shared_outer"
+                    ),
                 )
 
         return replace(description, open=open_checkpoint, local_copies=copies)

@@ -80,10 +80,18 @@ def tiny_model(implementation, family):
     return model_type(config)
 
 
-@pytest.mark.parametrize("implementation,family", MODELS)
+@pytest.mark.parametrize(
+    "implementation,family,layout",
+    [(impl, name, "per_expert") for impl, name in MODELS]
+    + [
+        ("mlops", name, mode)
+        for name in ("olmoe", "qwen3moe", "qwen35moe")
+        for mode in ("shared_outer", "none")
+    ],
+)
 @pytest.mark.parametrize("head", ["frozen", "lora"])
 def test_full_model_losses_gradients_updates_and_frozen_state(
-    implementation, family, head
+    implementation, family, head, layout
 ):
     torch.manual_seed(641)
     model = tiny_model(implementation, family)
@@ -92,7 +100,16 @@ def test_full_model_losses_gradients_updates_and_frozen_state(
     before_logits = model(tokens, (3, 4)).detach()
     original = {name: p.detach().clone() for name, p in model.named_parameters()}
     # FP32 factors: the reference comparison below holds FP32 tolerances.
-    configure_lora(model, rank=4, alpha=4, head=head, factor_dtype="float32")
+    options = dict(
+        rank=4,
+        alpha=4,
+        head=head,
+        factor_dtype="float32",
+        routed_experts=layout,
+        shared_experts=layout == "shared_outer",
+        split_projections=layout == "shared_outer",
+    )
+    configure_lora(model, **options)
     torch.testing.assert_close(
         model(tokens, (3, 4)), before_logits, atol=2e-6, rtol=3e-5
     )
@@ -139,10 +156,7 @@ def test_full_model_losses_gradients_updates_and_frozen_state(
     )
     restored = configure_lora(
         tiny_model(implementation, family),
-        rank=4,
-        alpha=4,
-        head=head,
-        factor_dtype="float32",
+        **options,
     )
     restored.load_state_dict(model.state_dict(), strict=True)
     torch.testing.assert_close(restored(tokens), model(tokens))

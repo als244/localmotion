@@ -30,7 +30,7 @@ def sonic_rules(batch):
     return (*operator_chunk_rules(batch), *sonicmoe_chunk_rules())
 
 
-def inputs_for(batch, distribution, *, device="cpu"):
+def inputs_for(batch, distribution, *, device="cpu", shared_outer=False):
     sequence, rank = (37, 8) if batch == 1 else (65, 3)
     generator = torch.Generator().manual_seed(731)
 
@@ -44,10 +44,10 @@ def inputs_for(batch, distribution, *, device="cpu"):
         draw((8, 64), torch.float32),
         draw((8, 80, 64), train=False),
         draw((8, 64, 40), train=False),
-        draw((8, rank, 64), torch.float32),
+        draw((1, 2 * rank, 64) if shared_outer else (8, rank, 64), torch.float32),
         draw((8, 80, rank), torch.float32),
         draw((8, rank, 40), torch.float32),
-        draw((8, 64, rank), torch.float32),
+        draw((1 if shared_outer else 8, 64, rank), torch.float32),
     )
     if distribution == "single_pair":
         with torch.no_grad():
@@ -102,11 +102,12 @@ def captured(inputs, mode, batch):
 
 @pytest.mark.parametrize("batch", [1, 2])
 @pytest.mark.parametrize("mode", ["topk_then_softmax", "sigmoid_noaux_tc"])
-def test_sonic_contract_capture_and_local_escape_refusal(batch, mode):
+@pytest.mark.parametrize("shared_outer", [False, True])
+def test_sonic_contract_capture_and_local_escape_refusal(batch, mode, shared_outer):
     # Other suite tests may already own a context. This CPU capture must not
     # initialize one itself; its assertion is local to this operation.
     cuda_initialized = torch.cuda.is_initialized()
-    values = inputs_for(batch, "random")
+    values = inputs_for(batch, "random", shared_outer=shared_outer)
     pair, forward, backward = captured(values, mode, batch)
     assert "mlops.lora_route.default" not in pair.backward.operator_targets
     assert "mlops.lora_route.default" not in pair.retention.regenerated_operators

@@ -75,8 +75,10 @@ def test_attention_output_retention_in_recompute(local, settings, operator):
 
 
 @pytest.mark.parametrize("projection_dtype", ["bfloat16", "float32"])
+@pytest.mark.parametrize("layout", ["per_expert", "shared_outer"])
 def test_expert_partition_splits_only_global_visits_in_the_repeated_core(
     projection_dtype,
+    layout,
 ):
     from torch.fx.passes.split_module import split_module
 
@@ -94,7 +96,12 @@ def test_expert_partition_splits_only_global_visits_in_the_repeated_core(
                 dtype=projection_dtype,
                 device="cpu",
                 config=PRESETS["tiny"],
-                lora={"rank": 4, "alpha": 4, "factor_dtype": "float32"},
+                lora={
+                    "rank": 4,
+                    "alpha": 4,
+                    "factor_dtype": "float32",
+                    "routed_experts": layout,
+                },
             )
 
         def forward(self, tokens):

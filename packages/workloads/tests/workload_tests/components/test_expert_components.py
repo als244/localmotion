@@ -515,3 +515,49 @@ print('portable')
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip() == "portable"
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+@pytest.mark.parametrize("layout", ["shared_outer", "none"])
+def test_routed_factor_ownership(family, layout):
+    requested = replace(settings(family), lora=LoRA(rank=16, routed_experts=layout))
+    banks = "blocks.*.moe.experts."
+    parallelism = expert_parallel(
+        2,
+        experts=[banks + "*_weight"]
+        + (
+            [banks + "lora_gate_up_b", banks + "lora_down_a"]
+            if layout == "shared_outer"
+            else []
+        ),
+    )
+    setup, inventory = prepared(family, parallelism=parallelism, model=requested)
+    build = next(iter(inventory.templates.values())).model_build
+    model = setup.model.create(build=build)
+    weights = dict(model.named_parameters())
+    prefix = "blocks.0.moe.experts."
+    assert weights[prefix + "gate_up_weight"].shape[0] == 2
+    if layout == "none":
+        assert not any(key.startswith(prefix + "lora") for key in weights)
+    else:
+        for name, width in (
+            ("gate_up_a", 1),
+            ("gate_up_b", 2),
+            ("down_a", 2),
+            ("down_b", 1),
+        ):
+            value = weights[prefix + "lora_" + name]
+            assert value.shape[0] == width and value.requires_grad
+
+
+def test_ep_rejects_sharding_shared_outer_factors():
+    family = "qwen4moe"
+    requested = replace(
+        settings(family), lora=LoRA(rank=16, routed_experts="shared_outer")
+    )
+    with pytest.raises(ValueError, match="replicated outer factors"):
+        prepared(
+            family,
+            parallelism=expert_parallel(2, experts=["blocks.*.moe.experts.*"]),
+            model=requested,
+        )

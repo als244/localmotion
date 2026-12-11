@@ -8,6 +8,7 @@ from mlops.groupwise_experts import (
 )
 from mlops.groupwise_experts import grouped_linear as packed_linear
 from mlops.inkling_activation import routed_softcapped_swiglu
+from mlops.lora import shared_outer
 from mlops.lora.grouped import grouped_linear
 from mlops.lora.routing import dispatch_rows, layout, routing_logits, sum_rows
 from mlops.routing import sigmoid_topk
@@ -72,7 +73,10 @@ class Experts(nn.Module):
                 )
             )
         )
-        adapter = hasattr(self, "lora_config")
+        adapter = (
+            hasattr(self, "lora_config")
+            and self.lora_config.routed_experts != "shared_outer"
+        )
         a = getattr(self, "lora_" + prefix + "_a").to(x.dtype) if adapter else None
         low = None
         if routing is not None and not native:
@@ -120,7 +124,34 @@ class Experts(nn.Module):
         )
         order, offsets, slots = layout(ids, c.n_experts)
         gu = self.projection(x, "w13", "gate_up", offsets, (order, slots))
+        shared = (
+            hasattr(self, "lora_config")
+            and self.lora_config.routed_experts == "shared_outer"
+        )
+        if shared:
+            gu = shared_outer.gate_up(
+                gu,
+                x,
+                self.lora_gate_up_a,
+                self.lora_gate_up_b,
+                offsets,
+                order,
+                slots,
+                self.lora_config.scale,
+            )
         gamma = weights.reshape(-1).index_select(0, order.long()).unsqueeze(-1)
         active = routed_softcapped_swiglu(gu, gamma, c.gate_cap, c.up_cap)
         y = self.projection(active, "w2", "down", offsets)
-        return sum_rows(y, order, slots).reshape_as(hidden)
+        result = sum_rows(y, order, slots)
+        if shared:
+            result = shared_outer.down(
+                result,
+                active,
+                self.lora_down_a,
+                self.lora_down_b,
+                offsets,
+                order,
+                slots,
+                self.lora_config.scale,
+            )
+        return result.reshape_as(hidden)

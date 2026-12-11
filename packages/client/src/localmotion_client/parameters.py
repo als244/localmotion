@@ -199,6 +199,12 @@ class ParameterSummary(Record):
             alpha = self.lora.alpha
             assert alpha is not None
             description = f"rank={self.lora.rank}, alpha={alpha:g}"
+            if self.lora.routed_experts != "per_expert":
+                description += f", routed_experts={self.lora.routed_experts}"
+            if self.lora.shared_experts:
+                description += ", shared_experts=True"
+            if self.lora.split_projections:
+                description += ", split_projections=True"
             if self.lora.targets is not None:
                 description += f", targets={', '.join(self.lora.targets)}"
             if self.lora.dropout:

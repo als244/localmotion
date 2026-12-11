@@ -6,40 +6,35 @@ from localmotion import Resource
 from localmotion.training.components import ModelBuild
 from localmotion_workloads.components.expert_parallel import (
     runtime_name,
+    sharded_factors,
     validate_parameters,
 )
 from localmotion_workloads.integrations import EXPERT_RESOURCE_FACTORY
 
-from .components import layers, layouts
-
-PARAMETERS = (
-    "gate_up_weight",
-    "down_weight",
-    "lora_gate_up_a",
-    "lora_gate_up_b",
-    "lora_down_a",
-    "lora_down_b",
-)
+from .components import adapter_layout, layers, layouts
 
 
 def validate(config):
     if config.lora is None:
         raise ValueError("GLM expert parallelism requires LoRA")
-    if config.lora_dtype != "bfloat16" or config.lora["rank"] % 16:
+    if adapter_layout(config) != "none" and (
+        config.lora_dtype != "bfloat16" or config.lora["rank"] % 16
+    ):
         raise ValueError("EP LoRA requires BF16 factors and rank divisible by 16")
     if config.architecture["expert_storage"] not in ("bf16", "fp8_block"):
         raise ValueError("EP LoRA supports BF16 or native block-FP8 expert storage")
 
 
 def ownership(config, parallelism):
-    return validate_parameters(
-        parallelism,
-        (
-            f"layers.{layer}.mlp.experts.{name}"
-            for layer in layers(config.architecture)
-            for name in PARAMETERS
-        ),
-    )
+    names = []
+    layout = adapter_layout(config)
+    for layer in layers(config.architecture):
+        prefix = f"layers.{layer}.mlp"
+        names.extend(
+            f"{prefix}.experts.{name}" for name in ("gate_up_weight", "down_weight")
+        )
+        names.extend(sharded_factors(parallelism, prefix, layout))
+    return validate_parameters(parallelism, names)
 
 
 def describe(config, parallelism, tokens):
@@ -73,6 +68,7 @@ def describe(config, parallelism, tokens):
             },
             "lora": {
                 "rank": config.lora["rank"],
+                "routed_experts": adapter_layout(config),
                 "alpha": config.lora["alpha"],
                 "gradient_dtype": config.grad_dtype,
             },

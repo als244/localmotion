@@ -22,7 +22,9 @@ class Initialize:
             mapped = mapped.removesuffix("._data")
         shape, dtype = self.base.geometry[mapped]
         shift = 0
-        if ".mlp.experts." in name:
+        if ".mlp.experts." in name and not (
+            shape[0] == 1 and mapped.endswith((".lora_gate_up_a", ".lora_down_b"))
+        ):
             if shape[0] % self.ranks:
                 raise ValueError("checkpoint expert axis does not divide over workers")
             expected = (shape[0] // self.ranks, *shape[1:])

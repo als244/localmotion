@@ -23,7 +23,9 @@ def configure_lora(
     factor_dtype="bfloat16",
     targets=None,
     head="frozen",
+    routed_experts="per_expert",
     shared_experts=False,
+    split_projections=False,
     trainable_base=(),
 ):
     """Use the registered model family's adapter targets by default.
@@ -49,6 +51,8 @@ def configure_lora(
     config = LoRAConfig(
         rank=rank,
         alpha=alpha,
+        routed_experts=routed_experts,
+        split_projections=split_projections,
         factor_dtype=getattr(torch, factor_dtype)
         if isinstance(factor_dtype, str)
         else factor_dtype,
@@ -98,6 +102,8 @@ def configure_lora(
             "LORA_SHARED_TARGETS",
             None if defaults is None else defaults.shared_expert_targets,
         )
+        if defaults is not None and not shared_preset:
+            shared_preset = ()
         selected += [
             name
             for name, module in modules.items()
@@ -113,6 +119,8 @@ def configure_lora(
     routed = [
         modules[name] for name in selected if hasattr(modules[name], "expert_shapes")
     ]
+    if routed_experts == "none":
+        routed = []
     if any(
         (banks := getattr(module, "experts", None)) is not None
         and not isinstance(banks, ExpertBanks)
@@ -124,6 +132,8 @@ def configure_lora(
         dense.append("lm_head")
     if head == "full":
         trainable_base = [*trainable_base, "lm_head.weight"]
+    if not dense and not routed and not trainable_base:
+        raise ValueError("LoRA selection left no trainable targets")
     if dense:
         model = apply_lora(model, config, targets=dense, trainable_base=trainable_base)
     else:

@@ -160,17 +160,22 @@ class ShardedCheckpoint:
     gate/up rows. The other tensors retain their ordinary decoder coordinates.
     """
 
-    def __init__(self, base, *, rank, ranks, native_banks=(), bf16_masters=()):
+    def __init__(
+        self, base, *, rank, ranks, native_banks=(), bf16_masters=(), shared_outer=False
+    ):
         self.base, self.rank, self.ranks = base, rank, ranks
         self.native_banks = frozenset(native_banks)
         self.bf16_masters = frozenset(bf16_masters)
+        self.shared_outer = shared_outer
 
     def _map(self, request):
         name = request.name.removeprefix("master.")
         logical = name.removesuffix("._data").removesuffix("._scale")
         if logical not in self.native_banks:
             name = name.removesuffix("._data")
-        if ".moe.experts." not in name:
+        if ".moe.experts." not in name or (
+            self.shared_outer and logical.endswith((".lora_gate_up_a", ".lora_down_b"))
+        ):
             return replace(request, name=name), False
         local_experts, *rest = request.shape
         shape = (local_experts * self.ranks, *rest)

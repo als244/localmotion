@@ -19,6 +19,12 @@ class GatedDeltaNet(nn.Module):
         )
         self.config = config
         self.w_qkvz = nn.Linear(config.d_model, config.qkvz_width, bias=False)
+        self.w_qkvz.lora_splits = (
+            config.linear_key_width,
+            config.linear_key_width,
+            config.linear_value_width,
+            config.linear_value_width,
+        )
         self.w_ba = nn.Linear(config.d_model, 2 * config.lin_v_heads, bias=False)
         self.conv = nn.Conv1d(
             config.convolution_width,

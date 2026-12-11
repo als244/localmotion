@@ -12,12 +12,12 @@ registration and training APIs.
 | [Llama 3](models/families/llama3/README.md) | GQA and dense SwiGLU | `pytorch`, `mlops` |
 | [Qwen 3](models/families/qwen/qwen3/README.md) | GQA with Q/K norms and dense SwiGLU | `pytorch`, `mlops` |
 | [Qwen 3.5](models/families/qwen/qwen35/README.md) | Gated DeltaNet and gated GQA, dense MLPs | `pytorch`, `mlops` |
-| [OLMoE](models/families/olmoe/README.md) | GQA and routed SwiGLU experts | `pytorch`, `mlops` |
-| [Qwen 3 MoE](models/families/qwen/qwen3moe/README.md) | GQA and routed experts | `mlops` |
+| [OLMoE](models/families/olmoe/README.md) | GQA and routed SwiGLU experts | `pytorch`, `mlops`, `mlops_ep` |
+| [Qwen 3 MoE](models/families/qwen/qwen3moe/README.md) | GQA and routed experts | `mlops`, `mlops_ep` |
 | [Qwen4 MoE](models/families/qwen/qwen4moe/README.md) | Text decoder with gated DeltaNet, indexed attention, hyper-connections and a mapped n-gram table | `mlops`, `mlops_ep` |
-| [Qwen 3.5 MoE](models/families/qwen/qwen35moe/README.md) | Hybrid attention, routed and gated shared experts | `mlops` |
-| [GLM-5.3](models/families/glm/glm53/README.md) | Positional sparse MLA and routed/shared experts | `mlops` |
-| [GLM-5.3-Flash](models/families/glm/glm53_flash/README.md) | KDA and NoPE sparse MLA, mHC streams and routed/shared experts | `mlops` |
+| [Qwen 3.5 MoE](models/families/qwen/qwen35moe/README.md) | Hybrid attention, routed and gated shared experts | `mlops`, `mlops_ep` |
+| [GLM-5.3](models/families/glm/glm53/README.md) | Positional sparse MLA and routed/shared experts | `mlops`, `mlops_ep` |
+| [GLM-5.3-Flash](models/families/glm/glm53_flash/README.md) | KDA and NoPE sparse MLA, mHC streams and routed/shared experts | `mlops`, `mlops_ep` |
 | [Inkling 2 Mini](models/families/inkling2_mini/README.md) | Fixed-loop text MoE with block attention residuals and native mixed-precision experts | `mlops` |
 
 A family owns its configuration, computation, checkpoint mapping, LoRA targets
@@ -116,6 +116,13 @@ the frozen base; see [saved Plans and checkpoints](../../../../docs/python/advan
 Choose trainable parameters, LoRA rank/targets and optimizer in the
 [client configuration](../../../../docs/python/catalog.md). Each family’s `registration.py` supplies its default adapter targets. Explicit targets replace those defaults;
 base weights stay frozen when LoRA is enabled.
+
+For routed MoE, `LoRA(routed_experts="shared_outer", rank=32)` shares
+the gate and up input factors and the down output factor across experts
+within each layer. The default `"per_expert"` keeps independent adapters,
+and `"none"` skips the routed bank. `shared_experts=True` also adapts the
+always-active MLP where available. See [MoE LoRA and Tinker](../../../../docs/python/advanced/build/moe-lora.md)
+for the family comparison, packed projection options and EP placement.
 
 Parameter storage overrides, gradient/master/state dtypes and stochastic rounding
 are described in [precision](../../../../docs/python/advanced/precision.md).

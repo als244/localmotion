@@ -12,6 +12,8 @@ class Settings(DecoderSettings):
     family = "olmoe"
     catalog = config
     moe = True
+    expert_lora = True
+    block_activation_group_size = None
 
     def __post_init__(self):
         super().__post_init__()

@@ -12,6 +12,8 @@ class Settings(DecoderSettings):
     family = "qwen3moe"
     catalog = config
     moe = True
+    expert_lora = True
+    block_activation_group_size = None
     hybrid = False
 
 

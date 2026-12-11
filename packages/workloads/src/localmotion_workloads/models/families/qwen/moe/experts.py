@@ -21,6 +21,7 @@ class SharedExpert(nn.Module):
         self.gate_up = Linear(
             config.d_model, 2 * config.d_ff_shared, std=config.initializer_range
         )
+        self.gate_up.lora_splits = (config.d_ff_shared, config.d_ff_shared)
         self.down = Linear(
             config.d_ff_shared, config.d_model, std=config.initializer_range
         )

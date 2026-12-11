@@ -196,14 +196,32 @@ class LoRA(Record):
         Module-name patterns to adapt, such as ``"blocks.*.attn.wq"``.
         Nonempty and without duplicates when given. None uses the
         model's default targets.
+    routed_experts : {"per_expert", "shared_outer", "none"}
+        For selected expert banks, train independent factors, share the
+        hidden-side factors within each layer, or omit these adapters.
+    shared_experts : bool
+        Also adapt the always-active shared MLPs where the family declares
+        them. This leaves the routing projections frozen.
+    split_projections : bool
+        Give each declared part of a packed dense projection a separate
+        input factor. Applies to Qwen Q/K/V/Z and shared MLP gate/up.
     """
 
     rank: int
     alpha: float | None = None
     dropout: float = 0.0
     targets: Sequence[str] | None = None
+    routed_experts: str = "per_expert"
+    shared_experts: bool = False
+    split_projections: bool = False
 
     def __post_init__(self) -> None:
+        if self.routed_experts not in ("per_expert", "shared_outer", "none"):
+            raise ValueError("routed_experts must be per_expert, shared_outer or none")
+        if type(self.split_projections) is not bool:
+            raise TypeError("split_projections must be boolean")
+        if type(self.shared_experts) is not bool:
+            raise TypeError("shared_experts must be boolean")
         integer(self.rank, "rank", minimum=1)
         alpha = self.rank if self.alpha is None else self.alpha
         if number(alpha, "alpha") <= 0:

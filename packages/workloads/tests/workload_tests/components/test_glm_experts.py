@@ -32,6 +32,12 @@ from workload_tests.initialization.test_pretrained_initialization import fill
 
 
 def prepared(model, *, grad_dtype="float32"):
+    prefix = "layers.*.mlp.experts."
+    experts = [prefix + "*_weight"]
+    if model.lora.routed_experts == "per_expert":
+        experts = [prefix + "*"]
+    elif model.lora.routed_experts == "shared_outer":
+        experts.extend([prefix + "lora_gate_up_b", prefix + "lora_down_a"])
     registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
@@ -47,7 +53,7 @@ def prepared(model, *, grad_dtype="float32"):
             }
         ),
         build_candidates=BuildCandidates(
-            parallelism=[expert_parallel(2, experts=["layers.*.mlp.experts.*"])],
+            parallelism=[expert_parallel(2, experts=experts)],
             microbatch_sizes=[32, 64],
         ),
     )
@@ -57,8 +63,9 @@ def prepared(model, *, grad_dtype="float32"):
 @pytest.mark.parametrize("family", ["glm53", "glm53_flash"])
 @pytest.mark.parametrize("storage", ["bf16", "fp8_block"])
 @pytest.mark.parametrize("grad_dtype", ["float32", "bfloat16"])
+@pytest.mark.parametrize("layout", ["per_expert", "shared_outer", "none"])
 def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
-    family, storage, grad_dtype, monkeypatch
+    family, storage, grad_dtype, monkeypatch, layout
 ):
     from mlops.expert_parallel.lora import parse_signature
 
@@ -72,7 +79,7 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
                 "preset": "tiny",
                 "architecture": {"hidden_size": 128, "expert_storage": storage},
             },
-            lora=LoRA(16),
+            lora=LoRA(16, routed_experts=layout, shared_experts=True),
             initialize=Weights.random(seed=17),
         ),
         grad_dtype=grad_dtype,
@@ -102,11 +109,13 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
         assert {
             (x.parameter, x.component_path) for x in build.component_layouts
         } == components.keys()
-        for layout in build.component_layouts:
-            parameter, leaf = components[(layout.parameter, layout.component_path)]
+        for component in build.component_layouts:
+            parameter, leaf = components[
+                (component.parameter, component.component_path)
+            ]
             assert leaf.shape == tuple(
                 (parameter.shape[a] + b - 1) // b
-                for a, b in zip(layout.axes, layout.blocks, strict=True)
+                for a, b in zip(component.axes, component.blocks, strict=True)
             )
         current = []
         for layer in model.layers:
@@ -118,6 +127,10 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
             assert experts.config.swiglu_limit == model.config.swiglu_limit
             _, lora = parse_signature(experts.resource_spec)
             assert lora.rank == 16 and lora.gradient_dtype == getattr(torch, grad_dtype)
+            assert lora.routed_experts == layout
+            assert len(list(experts.lora_parameters())) == (
+                0 if layout == "none" else 4
+            )
             current.append(experts._handle)
         handles[size] = set(current)
         assert len(handles[size]) == 1
@@ -130,8 +143,9 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
 
 @pytest.mark.parametrize("family", ["glm53", "glm53_flash"])
 @pytest.mark.parametrize("fp8", [False, True])
+@pytest.mark.parametrize("layout", ["per_expert", "shared_outer"])
 def test_native_checkpoint_expert_slices_and_lora_seeds_match_global_loader(
-    tmp_path, family, fp8
+    tmp_path, family, fp8, layout
 ):
     module = family_module(family, "checkpoint")
     config = family_module(family, "config").Config.tiny(hidden_size=128)
@@ -146,7 +160,11 @@ def test_native_checkpoint_expert_slices_and_lora_seeds_match_global_loader(
     )
     mark_family(tmp_path, family)
     setup, inventory = prepared(
-        Model.from_pretrained(str(tmp_path), implementation="mlops_ep", lora=LoRA(16))
+        Model.from_pretrained(
+            str(tmp_path),
+            implementation="mlops_ep",
+            lora=LoRA(16, routed_experts=layout),
+        )
     )
     registry = load_registry(["localmotion-workloads"])
     dense_settings = replace(
@@ -197,7 +215,7 @@ def test_native_checkpoint_expert_slices_and_lora_seeds_match_global_loader(
                 if mapped not in global_values:
                     mapped = mapped.removesuffix("._data")
                 expected = global_values[mapped]
-                if ".mlp.experts." in name:
+                if ".mlp.experts." in name and expected.shape[0] != 1:
                     expected = expected.chunk(2)[rank]
                 assert torch.equal(
                     value.view(torch.uint8), expected.view(torch.uint8)

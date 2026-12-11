@@ -58,3 +58,44 @@ def test_service_returns_same_summary_with_no_assigned_devices(tmp_path):
     assert actual == expected
     assert actual.trainable_parameters and actual.frozen_parameters
     assert all("lora_" in row.name for row in actual.parameters if row.trainable)
+
+
+@pytest.mark.parametrize(
+    "layout,options,scalars,tensors",
+    [
+        ("per_expert", {}, 234_004_480, 360),
+        ("shared_outer", {}, 67_215_360, 360),
+        (
+            "shared_outer",
+            dict(shared_experts=True, split_projections=True),
+            69_181_440,
+            520,
+        ),
+        ("none", {}, 3_317_760, 200),
+    ],
+)
+def test_qwen4_adapter_inventory_counts_scalars_and_packed_tensors(
+    layout, options, scalars, tensors
+):
+    from localmotion_client import Model
+
+    workload = TrainingSetup(
+        model=Model(
+            "qwen4moe",
+            config={"preset": "35b-a3b"},
+            lora=LoRA(rank=4, alpha=32, routed_experts=layout, **options),
+        ),
+        objective=Objective("cross_entropy"),
+        optimizer=Optimizer("adamw"),
+    )
+    summary = parameter_summary(workload)
+    trainable = {p.name: tuple(p.shape) for p in summary.parameters if p.trainable}
+    assert len(trainable) == tensors
+    assert summary.trainable_parameters == scalars
+    assert all("lora_" in name and ".router." not in name for name in trainable)
+    if layout == "shared_outer":
+        prefix = "blocks.0.moe.experts.lora_"
+        assert trainable[prefix + "gate_up_a"] == (1, 8, 2048)
+        assert trainable[prefix + "gate_up_b"] == (256, 1024, 4)
+        assert trainable[prefix + "down_a"] == (256, 4, 512)
+        assert trainable[prefix + "down_b"] == (1, 2048, 4)

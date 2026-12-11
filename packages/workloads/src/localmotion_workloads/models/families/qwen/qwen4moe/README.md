@@ -25,7 +25,11 @@ model = Model.from_pretrained(
 Use the same `Model.from_pretrained(...)` workload for a local or expert-parallel
 run. In Build, pass `expert_parallel(2, experts=["blocks.*.moe.experts.*"])` from
 `localmotion_client.parallelism` as a parallelism candidate. The pattern also
-shards the routed LoRA factors. Each rank processes its own packed sequences,
+shards all four routed LoRA factors for the default layout. For
+`routed_experts="shared_outer"`, shard only `gate_up_weight`, `down_weight`,
+`lora_gate_up_b` and `lora_down_a` under `blocks.*.moe.experts.`.
+The [placement example](../../../../../../../../docs/python/advanced/build/moe-lora.md#use-the-same-layout-in-data-and-expert-parallel-training)
+keeps gate/up A and down B replicated. Each rank processes its own packed sequences,
 holds a slice of the expert axis, and uses the ordinary decoder parameter names.
 The same call supports BF16 and block-FP8 checkpoints on Hopper.
 
