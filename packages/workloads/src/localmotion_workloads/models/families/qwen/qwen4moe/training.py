@@ -61,6 +61,9 @@ def build(settings, context):
             "torch.ops.mlops.grouped_rms_norm_bwd.default": "mlops/grouped-rmsnorm@1",
             "torch.ops.mlops.selected_block_gqa_fwd.default": attention,
             "torch.ops.mlops.selected_block_gqa_bwd.default": attention,
+            "torch.ops.mlops.selected_block_gqa_grouped_bwd.default": (
+                "mlops/selected-block-gqa-grouped@1"
+            ),
             (
                 "torch.ops.mlops.embedding_builtin_deterministic_bwd_accumulate.default"
             ): "mlops/embedding-segmented-accumulation@1",
