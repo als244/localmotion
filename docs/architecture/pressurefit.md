@@ -618,6 +618,12 @@ acceptable candidate raises `PlanInfeasibleError`, with available failure
 details and diagnostics. A search failure does not prove that every possible
 schedule is infeasible.
 
+### First-use prefetch
+
+A fetch can finish after a compute task ends and hold up the next task. After choosing a schedule, PressureFit examines the first fetch of each object that starts in spill. When the next task waits for its input, the search tries starting the fetch one task earlier. It first tries the affected boundaries together, then subdivides a rejected group within the trial limit. Each trial preserves the action order at a shared boundary.
+
+An advance is accepted only if simulation and fixed-layout placement admit it within the budgets and the certified step time decreases. The selected policy then has a `+first-use-prefetch` suffix. Its search trace includes the base policy’s cut history and the final transfer schedule.
+
 ## Options and execution
 
 | PressureFit option | Default | Role |
@@ -628,6 +634,7 @@ schedule is infeasible.
 | `fetch_rules` | `packed-fifo`, `packed-fit`, `latest-safe`, `demand` | Fetch-trigger assignment. |
 | `max_repair_attempts` | 256 | Bound fetch/pressure repair attempts. |
 | `capacity_refinement_bytes` | 256 MiB | Bound the give-back in each layout-capacity round; zero takes the whole overrun. |
+| `first_use_prefetch_trials` | 48 | Maximum schedules to try advancing first-use fetches. Set to zero to keep the original fetch triggers. |
 | `record_reduction_steps` | `False` | Save schedule-level search steps in diagnostics. |
 
 The default portfolio has $2\times4=8$ plain policies per resolved program.

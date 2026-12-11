@@ -401,6 +401,16 @@ class PressureFit(SearchAlgorithm):
         finally:
             if owned is not None:
                 owned.close()
+        if (
+            placement is not None
+            and admission is None
+            and self.options.first_use_prefetch_trials
+        ):
+            from .prefetch import advance_first_use
+
+            result = advance_first_use(
+                result, placement, self.options.first_use_prefetch_trials
+            )
         return replace(
             result,
             diagnostics=replace(

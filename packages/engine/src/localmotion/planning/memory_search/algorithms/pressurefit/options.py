@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from fractions import Fraction
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from localmotion.planning.memory_search.request import OptionRecord
 from localmotion.planning.memory_search.toolkit.resolution import (
@@ -72,6 +72,10 @@ class PressureFitOptions(OptionRecord):
         below 2**64.
     record_reduction_steps : bool, default False
         Record every plan each candidate held, as `CandidateDiagnostic.steps`.
+    first_use_prefetch_trials : int, default 48
+        Maximum schedules to try advancing first-use fetches by one task.
+        A faster schedule must fit the same fixed layout budget. Zero disables
+        this refinement.
 
     Raises
     ------
@@ -130,7 +134,14 @@ class PressureFitOptions(OptionRecord):
     #: explain a plan, and not worth paying in a sweep.
     record_reduction_steps: bool = False
 
+    first_use_prefetch_trials: int | None = 48
+
     def __post_init__(self) -> None:
+        if self.first_use_prefetch_trials is not None and (
+            type(self.first_use_prefetch_trials) is not int
+            or self.first_use_prefetch_trials < 0
+        ):
+            raise ValueError("first_use_prefetch_trials must be a non-negative integer")
         # The planner reads it as a 64-bit count, which would wrap.
         if not 0 <= self.capacity_refinement_bytes < 1 << 64:
             raise ValueError("capacity_refinement_bytes is invalid")
@@ -172,6 +183,13 @@ class PressureFitOptions(OptionRecord):
             self, "tail_save_counts", validate_tail_save_counts(self.tail_save_counts)
         )
 
+    def to_dict(self) -> dict[str, Any]:
+        """Preserve the exact search record of archives written before prefetch."""
+        record = super(PressureFitOptions, self).to_dict()
+        if self.first_use_prefetch_trials is None:
+            del record["first_use_prefetch_trials"]
+        return record
+
     @classmethod
     def from_dict(cls, record: Mapping[str, object]) -> PressureFitOptions:
         """Read options back from what `OptionRecord.to_dict` wrote.
@@ -197,7 +215,10 @@ class PressureFitOptions(OptionRecord):
             raise ValueError(
                 f"unsupported PressureFit options: {', '.join(sorted(unknown))}"
             )
-        return super(PressureFitOptions, cls).from_dict(record)
+        # Plans written before this option used just the compiled fetch rules.
+        return super(PressureFitOptions, cls).from_dict(
+            {"first_use_prefetch_trials": None, **record}
+        )
 
 
 __all__ = ["FETCH_RULES", "RESIDENCY_STRATEGIES", "PressureFitOptions"]

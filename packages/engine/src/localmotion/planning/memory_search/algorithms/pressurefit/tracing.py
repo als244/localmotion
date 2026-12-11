@@ -89,6 +89,8 @@ def record_plan_trace(
     algorithm = options.resolved_algorithm.options
     if not isinstance(algorithm, PressureFitOptions):
         raise TypeError("PressureFit tracing requires PressureFitOptions")
+    from .prefetch import PREFETCH_SUFFIX
+
     diagnostics = result.diagnostics
     pairs = options.trace_candidates
     if pairs is None:
@@ -100,6 +102,17 @@ def record_plan_trace(
         pairs = (
             (diagnostics.selected_selection_id, diagnostics.selected_candidate_id),
         )
+    # The binary cut history belongs to the base policy. Preserve the
+    # subsequent trigger changes in the same trace alongside that history.
+    pairs = tuple(
+        dict.fromkeys(
+            (selection, candidate.removesuffix(PREFETCH_SUFFIX))
+            if (selection, candidate)
+            == (diagnostics.selected_selection_id, diagnostics.selected_candidate_id)
+            else (selection, candidate)
+            for selection, candidate in pairs
+        )
+    )
     resolutions = {
         _selection_id(resolution): (index, resolution)
         for index, resolution in enumerate(
@@ -141,6 +154,15 @@ def record_plan_trace(
         "contexts": [],
         "candidates": [],
     }
+
+    if diagnostics.selected_candidate_id.endswith(PREFETCH_SUFFIX):
+        manifest["first_use_prefetch"] = {
+            "base_candidate_id": diagnostics.selected_candidate_id.removesuffix(
+                PREFETCH_SUFFIX
+            ),
+            "certified_makespan_ns": diagnostics.selected_makespan_ns,
+            "schedule": result.schedule.to_dict(),
+        }
 
     def save_manifest() -> None:
         temporary = directory / "manifest.json.tmp"
