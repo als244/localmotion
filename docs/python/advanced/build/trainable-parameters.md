@@ -113,7 +113,7 @@ See [MoE LoRA and Tinker](moe-lora.md) for routed factor shapes, target selectio
 
 ## Pinned host parameters
 
-`BuildOptions.mapped_parameters` selects parameters by their ordinary PyTorch names or glob patterns. The `"host"` placement reserves the bytes in the pinned host spill pool. Kernels read the parameter directly from pinned memory through its mapped pointer. Include the table size in the Plan's spill budget. Qwen4 uses this placement by default for its frozen Engram table.
+`BuildOptions.mapped_parameters` selects parameters by their ordinary PyTorch names or glob patterns. The `"host"` placement reserves the bytes in the pinned host spill pool. Kernels read the parameter directly from pinned memory through its mapped pointer. Include the table size in the Plan's spill budget. Qwen4 selects this placement automatically when the Engram table is trainable. You can also request it for a frozen table to avoid file reads during training.
 
 A single-rank worker can also train the table. With FP32 gradient accumulation and MLOps AdamW, `sparse_gradient_rows` sets the maximum number of distinct rows across all microbatches in one update. Repeated rows share a slot. Exceeding capacity raises an error. The parameter, its AdamW moments and any master weight each retain their own pinned storage.
 
@@ -132,9 +132,9 @@ case = BuildCase(2048, build=BuildOptions(
 ## File-backed frozen embeddings
 
 Use `"ssd"` for a frozen embedding when the table would take too much pinned
-host memory. Other parameters and adapters can still train. For example, to
-fine-tune Qwen4 with a cache of up to 65,536 rows per worker, use this case
-with your usual packed-text limits.
+host memory. Qwen4 uses this placement by default for its frozen Engram table
+with both BF16 and FP8 checkpoints. Other parameters and adapters can still
+train. This example limits the cache to 65,536 rows per worker.
 
 ```python
 from localmotion_client import BuildCase, LoRA, Model
@@ -143,10 +143,12 @@ from localmotion_client.preparation import BuildOptions
 table = "*.ngram_embedding.weight"
 model = Model.from_pretrained("/models/Qwen4-35B-A3B", lora=LoRA(rank=32))
 case = BuildCase(2048, build=BuildOptions(
-    mapped_parameters={table: "ssd"},
     ssd_cache_rows={table: 65_536},
 ))
 ```
+
+For another compatible model, select file backing explicitly with
+`BuildOptions(mapped_parameters={table: "ssd"})` using its parameter name.
 
 Build accepts a contiguous, frozen 2D parameter used only for row lookups.
 Supported consumers include `torch.nn.Embedding`, `index_select` on dimension

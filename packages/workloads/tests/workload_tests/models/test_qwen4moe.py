@@ -15,6 +15,16 @@ from localmotion_workloads.models.families.qwen.qwen4moe.config import to_huggin
 from localmotion_workloads.models.families.qwen.qwen4moe.ngram import constants
 
 
+def test_engram_placement_follows_trainability_at_build_time():
+    model = build_on_meta("qwen4moe-35b-a3b", "mlops", dtype="bfloat16")
+    name = "blocks.1.ple.ple_embedding.ngram_embedding.weight"
+    assert model.mapped_parameters == {name: "ssd"}
+    model.get_parameter(name).requires_grad_(True)
+    assert model.mapped_parameters == {name: "host"}
+    model.requires_grad_(False)
+    assert model.mapped_parameters == {name: "ssd"}
+
+
 def test_default_lora_trains_both_routed_expert_projections():
     torch.manual_seed(73)
     settings = Model(

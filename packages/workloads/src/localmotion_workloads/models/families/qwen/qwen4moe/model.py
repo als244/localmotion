@@ -57,10 +57,14 @@ class Model(QwenMoE):
 
     @property
     def mapped_parameters(self):
-        return {
-            f"blocks.{i - 1}.ple.ple_embedding.ngram_embedding.weight": "host"
-            for i in self.config.ple_layer_ids
-        }
+        # Trainability is resolved after construction, before Build.
+        placements = {}
+        for i in self.config.ple_layer_ids:
+            name = f"blocks.{i - 1}.ple.ple_embedding.ngram_embedding.weight"
+            placements[name] = (
+                "host" if self.get_parameter(name).requires_grad else "ssd"
+            )
+        return placements
 
     @staticmethod
     def output_mixer(config):

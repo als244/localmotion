@@ -110,7 +110,18 @@ With independent routing, 2,048-token projection and expert chunks, and one 2,30
 
 ## Engram placement and training
 
-The published Engram table occupies 40,960,917,504 bytes in BF16. It defaults to frozen in the pinned host spill pool. Build accepts ordinary PyTorch parameter names or glob patterns for placement. The same options work with other compatible embeddings. Kernels read pinned spill pages using their CUDA device pointers. Include the full table in the host spill budget.
+Qwen4 freezes the Engram table by default. For LoRA and for training other
+layers, Build selects `"ssd"`. The 38.15 GiB BF16 table or 19.07 GiB FP8
+table stays in the checkpoint files. Keep them available and unchanged on a
+fast local filesystem while the worker runs. The worker reads missing rows
+into a pinned cache of about 64 MiB. The GPU reads rows and slot indices
+directly from the cache. Lookups larger than the cache run in windows.
+Use `ssd_cache_rows={table: 65_536}` to set a row limit. Measure times the
+gather with a populated cache, so cold file reads add time to Execute.
+
+When the full table fits in pinned spill, you can avoid file reads during
+training by overriding the placement at Build. Include the full table in
+the spill budget for this option.
 
 ```python
 from localmotion_client import BuildCandidates, BuildCase, LoRA, Model
@@ -124,15 +135,6 @@ candidates = BuildCandidates(
 )
 ```
 
-For LoRA or training other layers, set `mapped_parameters={table: "ssd"}` to
-leave the frozen table in its checkpoint files. This works with the 38.15 GiB
-BF16 table and the 19.07 GiB FP8 table with its scalar scale. Each worker
-reserves about 64 MiB of pinned spill by default. The GPU kernel reads rows
-and slot indices directly from this cache. A lookup larger than the cache
-runs in windows. Use `ssd_cache_rows={table: 65_536}` to set a row limit.
-Cold reads add time that the synthetic Measure pass cannot predict.
-Keep the files unchanged while the worker runs. Use `"host"` to train the table.
-
-The table's ordinary parameter name is `blocks.1.ple.ple_embedding.ngram_embedding.weight` for the published model. `trainable=("*",)` trains the whole text model including this table. `trainable=(table,)` trains only the selected table.
+The table's ordinary parameter name is `blocks.1.ple.ple_embedding.ngram_embedding.weight` for the published model. `trainable=("*",)` trains the whole text model including this table. `trainable=(table,)` trains only the selected table. Either selection automatically uses `"host"` for this table. Build rejects an explicit `"ssd"` override for a trainable table.
 
 A single-rank worker can train the mapped table. A replicated table can be frozen across ranks. Training uses a dense mapped gradient by default. For a single-rank step with FP32 gradient accumulation and MLOps AdamW, set `BuildOptions(mapped_parameters={table: "host"}, sparse_gradient_rows={table: 65536})`. Size the capacity for distinct rows across the optimizer update, including accumulation. The compact gradient reserves two hash slots per requested row and a status row. Each slot holds an int32 row ID and an FP32 gradient vector. Repeated IDs share the same slot. AdamW streams the mapped weights and moments, reading zero gradients for missing rows so that momentum and weight decay follow ordinary AdamW. Its moments and an optional master weight still require table-sized backing.

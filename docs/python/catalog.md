@@ -127,7 +127,7 @@ To run a custom PyTorch model with the engine API, see [LocalMotion Pipeline](ph
 
 ### Qwen4 text training
 
-The Qwen4 Engram table defaults to frozen in pinned host spill. Both BF16 and FP8 checkpoints support [file-backed frozen embeddings](advanced/build/trainable-parameters.md#file-backed-frozen-embeddings) with a bounded pinned row cache. Default LoRA covers attention, DeltaNet, routed experts and shared MLPs. A single-rank worker can also train the Engram table with dense or row-sparse gradients. [Pinned host parameters](advanced/build/trainable-parameters.md#pinned-host-parameters)
+Qwen4 freezes the Engram table by default. Both BF16 and FP8 checkpoints use [file-backed storage](advanced/build/trainable-parameters.md#file-backed-frozen-embeddings) with a 64 MiB pinned row cache per worker. Default LoRA covers attention, DeltaNet, routed experts and shared MLPs. Training the table itself selects [pinned host storage](advanced/build/trainable-parameters.md#pinned-host-parameters) automatically. A single-rank worker supports dense and row-sparse gradients for the table.
 
 For long documents, `text_build_candidates` can chunk token-local projections and routed experts independently. DeltaNet and indexed attention keep the complete document history. [Configure long-context chunks and checkpoint boundaries](advanced/build/chunking.md)
 

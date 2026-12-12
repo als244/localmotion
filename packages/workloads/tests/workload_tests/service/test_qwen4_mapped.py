@@ -107,16 +107,16 @@ def exported_table_checksum(training, destination):
 
 @pytest.mark.cuda
 @pytest.mark.parametrize(
-    "backing,train_table,capacity",
+    "override,train_table,capacity,backing",
     [
-        ("host", False, None),
-        ("ssd", False, None),
-        ("host", True, None),
-        ("host", True, 40),
+        ("host", False, None, "host"),
+        (None, False, None, "ssd"),
+        (None, True, None, "host"),
+        (None, True, 40, "host"),
     ],
-    ids=["frozen", "ssd", "dense", "row-sparse"],
+    ids=["frozen-host-override", "frozen-ssd", "dense", "row-sparse"],
 )
-def test_engram_public_training(tmp_path, backing, train_table, capacity):
+def test_engram_public_training(tmp_path, override, train_table, capacity, backing):
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
     table = "*.ngram_embedding.weight"
@@ -146,7 +146,7 @@ def test_engram_public_training(tmp_path, backing, train_table, capacity):
                 BuildCase(
                     8,
                     build=BuildOptions(
-                        mapped_parameters={table: backing},
+                        mapped_parameters={table: override} if override else None,
                         ssd_cache_rows={table: 5} if backing == "ssd" else None,
                         sparse_gradient_rows=None
                         if capacity is None
