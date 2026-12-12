@@ -26,6 +26,7 @@ def retention(name, *, chunked):
             "mlops.lora_dispatch.default",
             "mlops.block_fp8_grouped_projection.default",
             "mlops.lora_grouped_linear_fwd.default",
+            "mlops.lora_shared_gate_up.default",
             "mlops.swiglu_builtin_triton_fwd.default",
         )
         if chunked
@@ -57,6 +58,8 @@ def chunks(
             "mlops.block_fp8_grouped_projection.default",
             "mlops.lora_grouped_linear_fwd.default",
             "mlops.lora_grouped_linear_bwd.default",
+            "mlops.lora_shared_gate_up.default",
+            "mlops.lora_shared_gate_up_bwd.default",
         ),
         inner_targets=("mlops.lora_router_logits.default",),
         variants=("save", "recompute"),

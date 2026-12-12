@@ -2,6 +2,7 @@
 
 import pytest
 import torch
+from torch._subclasses.fake_tensor import FakeTensorMode
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from engine_tests.pytorch.chunking.test_axis_vjp import executable
@@ -14,6 +15,7 @@ from localmotion.pytorch.chunking.transform import chunk_artifact
 from localmotion.task.inputs import TaskInputRole
 from localmotion.training.components import load_registry
 from localmotion_workloads.integrations.mlops import operator_chunk_rules
+from localmotion_workloads.policies.text import retention
 from localmotion_workloads.policies.text.chunking import TextAxisChunks, is_barrier
 
 
@@ -240,13 +242,61 @@ def test_linear_attention_head_groups_preserve_complete_packed_recurrence(budget
                 assert relative < 0.02, float(relative)
 
 
+def test_chunked_save_regenerates_shared_gate_up_in_expert_order():
+    from mlops.lora.experts import expert_lora
+
+    def region(*values):
+        return expert_lora(
+            *values,
+            top_k=8,
+            routing_mode="topk_then_softmax",
+            scale=1,
+            implementation="builtin",
+        )[0]
+
+    # The cost-based SAVE cut would keep the sorted gate/up result. Each
+    # chunk has its own ordering, so this result cannot cross the boundary.
+    def tensor(*shape, train=True):
+        return torch.empty(*shape, dtype=torch.bfloat16, requires_grad=train)
+
+    tokens = 131072
+    with FakeTensorMode(allow_non_fake_inputs=True):
+        inputs = (
+            tensor(1, tokens, 2048),
+            tensor(1, tokens, 2048),
+            tensor(256, 2048, train=False),
+            tensor(256, 1024, 2048, train=False),
+            tensor(256, 2048, 512, train=False),
+            tensor(1, 64, 2048),
+            tensor(256, 1024, 32),
+            tensor(256, 32, 512),
+            tensor(1, 2048, 32),
+        )
+        pair = capture_graph_pair(
+            make_fx(region)(*inputs),
+            inputs,
+            original_output=region(*inputs),
+            retention=retention("cost-attention", chunked=True).save,
+        )
+        axis = ChunkAxis(1)
+        config = AxisChunks(8192, {0: axis, 1: axis}, rules=operator_chunk_rules(1))
+        forward = chunk_artifact(
+            pair.forward, (axis, axis, *(None,) * 7), tokens, config
+        )
+        saved = forward.chunking.outputs[-pair.saved_value_count :]
+        chunk_artifact(pair.backward, (*saved, axis), tokens, config)
+    assert "mlops.lora_shared_gate_up.default" in pair.retention.regenerated_operators
+    assert "mlops.lora_route.default" not in pair.backward.operator_targets
+
+
 @pytest.mark.cuda
 @pytest.mark.parametrize("batch", [1, 2])
 @pytest.mark.parametrize("mode", ["topk_then_softmax", "sigmoid_noaux_tc"])
 @pytest.mark.parametrize("distribution", ["random", "single_pair"])
 @pytest.mark.parametrize("shared_outer", [False, True])
+@pytest.mark.parametrize("variant", ["save", "recompute"])
 def test_routed_rows_restore_order_and_accumulate_statistics_and_gradients(
-    batch, mode, distribution, shared_outer
+    batch, mode, distribution, shared_outer, variant
 ):
     if not torch.cuda.is_available():
         pytest.skip("requires device provider kernels")
@@ -300,7 +350,8 @@ def test_routed_rows_restore_order_and_accumulate_statistics_and_gradients(
             make_fx(region)(*inputs),
             inputs,
             original_output=region(*inputs),
-            memory_budget=0.0,
+            memory_budget=1.0 if variant == "save" else 0.0,
+            retention=retention("cost-attention", chunked=True).variant(variant),
         )
         config = AxisChunks(11, {0: 1, 1: 1}, rules=operator_chunk_rules(batch))
         forward = chunk_artifact(
