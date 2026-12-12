@@ -131,6 +131,12 @@ Qwen4 freezes the Engram table by default. Both BF16 and FP8 checkpoints use [fi
 
 For long documents, `text_build_candidates` can chunk token-local projections and routed experts independently. DeltaNet and indexed attention keep the complete document history. [Configure long-context chunks and checkpoint boundaries](advanced/build/chunking.md)
 
-The single-GPU pipeline trains rank-32 adapters in all 40 blocks with one sequence per update. The 65,536-token example uses a 24 GiB device budget. The 204,800-token H100 example uses 75 GiB on device and 256 GiB of host spill. [64K LoRA](../../examples/pipeline/qwen4/README.md#64k-lora) · [200K LoRA](../../examples/pipeline/qwen4/README.md#200k-lora)
+Each single-GPU example uses one sequence per update and prints the parameter summary before Build. LoRA trains rank-32 adapters in all 40 blocks. The last-two-block examples freeze all MoE router projections and sparse indexers and train both final shared-expert gates.
 
-The last-two-block examples train at 65,536 or 131,072 tokens with a 24 GiB device budget. All MoE router projections and sparse indexers are frozen, and both final shared-expert gates are trainable. Each pipeline variant prints the workload's parameter summary before Build. [64K last two blocks](../../examples/pipeline/qwen4/README.md#64k-last-two-blocks) · [128K last two blocks](../../examples/pipeline/qwen4/README.md#128k-last-two-blocks)
+| Training | Tokens per update | Device budget | Host spill budget |
+| --- | ---: | ---: | ---: |
+| [64K LoRA](../../examples/pipeline/qwen4/README.md#64k-lora) | 65,536 | 24 GiB | 112 GiB |
+| [200K LoRA](../../examples/pipeline/qwen4/README.md#200k-lora) | 204,800 | 75 GiB | 200 GiB |
+| [256K LoRA](../../examples/pipeline/qwen4/README.md#256k-lora) | 262,144 | 75 GiB | 256 GiB |
+| [64K last two blocks](../../examples/pipeline/qwen4/README.md#64k-last-two-blocks) | 65,536 | 24 GiB | 112 GiB |
+| [128K last two blocks](../../examples/pipeline/qwen4/README.md#128k-last-two-blocks) | 131,072 | 24 GiB | 112 GiB |

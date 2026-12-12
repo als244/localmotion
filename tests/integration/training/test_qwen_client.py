@@ -175,8 +175,9 @@ def test_chunk_and_retention_choices_resolve_with_checkpoint_router_weight(
 @pytest.mark.parametrize(
     "variant,length,device,spill,moe_chunk,output",
     [
-        ("lora-64k", 65_536, 24, 160, 8192, "runs/qwen4"),
-        ("lora-200k", 204_800, 75, 256, 32_768, "runs/qwen4-lora-200k"),
+        ("lora-64k", 65_536, 24, 112, 8192, "runs/qwen4"),
+        ("lora-200k", 204_800, 75, 200, 32_768, "runs/qwen4-lora-200k"),
+        ("lora-256k", 262_144, 75, 256, 32_768, "runs/qwen4-lora-256k"),
     ],
 )
 def test_qwen4_lora_variant(
@@ -202,6 +203,8 @@ def test_qwen4_last_two_variant_freezes_routers_and_sparse_indexers(
     monkeypatch.delenv("LOCALMOTION_OUTPUT", raising=False)
     recipe = runpy.run_module("examples.pipeline.qwen4.settings")
     assert recipe["SEQUENCE_LENGTH"] == length
+    assert (recipe["DEVICE_GIB"], recipe["SPILL_GIB"]) == (24, 112)
+    assert recipe["DEFAULT_MOE_CHUNK"] == 8192
     assert recipe["OUTPUT"] == Path(f"runs/qwen4-{variant}")
     workload = recipe["workload"]()
     model = replace(

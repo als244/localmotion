@@ -19,18 +19,18 @@ CHECKPOINT = (
 )
 DATA = Path(os.environ.get("QWEN_DATA", "data/fineweb-qwen4")).expanduser()
 VARIANT = os.environ.get("QWEN_VARIANT", "lora-64k")
-SEQUENCE_LENGTHS = {
-    "lora-64k": 65_536,
-    "lora-200k": 204_800,
-    "last-two-64k": 65_536,
-    "last-two-128k": 131_072,
+VARIANTS = {
+    # Sequence length, device GiB, spill GiB, MoE chunk size.
+    "lora-64k": (65_536, 24, 112, 8192),
+    "lora-200k": (204_800, 75, 200, 32_768),
+    "lora-256k": (262_144, 75, 256, 32_768),
+    "last-two-64k": (65_536, 24, 112, 8192),
+    "last-two-128k": (131_072, 24, 112, 8192),
 }
-if VARIANT not in SEQUENCE_LENGTHS:
-    raise ValueError(f"QWEN_VARIANT must be one of {', '.join(SEQUENCE_LENGTHS)}")
-SEQUENCE_LENGTH = SEQUENCE_LENGTHS[VARIANT]
+if VARIANT not in VARIANTS:
+    raise ValueError(f"QWEN_VARIANT must be one of {', '.join(VARIANTS)}")
+SEQUENCE_LENGTH, DEVICE_GIB, SPILL_GIB, DEFAULT_MOE_CHUNK = VARIANTS[VARIANT]
 LAST_TWO = VARIANT.startswith("last-two-")
-DEFAULT_MOE_CHUNK = 32_768 if VARIANT == "lora-200k" else 8192
-DEVICE_GIB, SPILL_GIB = (75, 256) if VARIANT == "lora-200k" else (24, 160)
 OUTPUT = Path(
     os.environ.get(
         "LOCALMOTION_OUTPUT",

@@ -29,8 +29,9 @@ def main():
     DATA.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=DATA.parent) as temporary:
         corpus = Path(temporary) / "corpus"
+        # Cover 50 ordinary, one traced and two profiled updates at 256K.
         counts = tokenize(
-            tokenizer, [shard], corpus, val_tokens=0, max_train_tokens=11_000_000
+            tokenizer, [shard], corpus, val_tokens=0, max_train_tokens=14_000_000
         )
         write_meta(
             corpus,
