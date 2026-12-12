@@ -378,7 +378,14 @@ def _chunk_artifact(
                 )
             )
     identity = {
-        "schema": 5,
+        "schema": 6,
+        # Archived compositions omit this flag and must replay their measured
+        # allocations. A graph using absolute storage offsets needs private
+        # zero-based chunks even for read-only contiguous inputs.
+        "borrow_slices": not any(
+            "as_strided" in str(node.target) or "storage_offset" in str(node.target)
+            for node in graph.graph.nodes
+        ),
         "graph": artifact.compatibility_digest,
         "rows": rows,
         "chunk_size": config.chunk_size,

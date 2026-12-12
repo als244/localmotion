@@ -33,6 +33,10 @@ class ChunkedExecutable:
         self.outputs = tuple(
             ChunkAxis(**x) if isinstance(x, dict) else x for x in metadata["outputs"]
         )
+        self.borrow_slices = metadata.get("borrow_slices", False)
+        self.mutated_inputs = {
+            item["input_position"] for item in metadata["storage"]["mutations"]
+        }
         self.mutated_leaves = {
             item["replacement_output_leaf"] for item in metadata["storage"]["mutations"]
         }
@@ -69,6 +73,27 @@ class ChunkedExecutable:
             },
         )
 
+    def _slice(
+        self,
+        index: int,
+        axis: ChunkAxis,
+        value: torch.Tensor,
+        rows: int,
+        start: int,
+        count: int,
+    ) -> torch.Tensor:
+        part = axis.slice(value, rows, start, count)
+        # Compiled children expect dense chunks and vector-aligned pointers.
+        # Keep mutations isolated until assembly writes the explicit result.
+        if (
+            self.borrow_slices
+            and index not in self.mutated_inputs
+            and part.is_contiguous()
+            and part.data_ptr() % 16 == 0
+        ):
+            return part
+        return part.clone(memory_format=torch.preserve_format)
+
     @torch.no_grad()
     def __call__(self, *arguments: torch.Tensor) -> tuple[Any, ...]:
         metadata = self.metadata
@@ -79,14 +104,14 @@ class ChunkedExecutable:
             # Keep dense permutation order: a captured transpose+view may rely
             # on it even when the logical chunk axis is not the second dimension.
             chunk_inputs = tuple(
-                axis.slice(value, rows, start, count).clone(
-                    memory_format=torch.preserve_format
-                )
+                self._slice(index, axis, value, rows, start, count)
                 if isinstance(axis, ChunkAxis)
                 else torch.zeros_like(value)
                 if axis == REDUCED and start != 0
                 else value
-                for axis, value in zip(self.inputs, arguments, strict=True)
+                for index, (axis, value) in enumerate(
+                    zip(self.inputs, arguments, strict=True)
+                )
             )
             if start and self.accumulation_leaves:
                 assert result is not None
@@ -97,6 +122,10 @@ class ChunkedExecutable:
                 )
             else:
                 values, _ = tree_flatten(self.children[count](*chunk_inputs))
+            if self.borrow_slices and count == rows and not self.mutated_inputs:
+                # A nested chunk can cover its entire parent. Adopt exact
+                # child storage and copy only incompatible boundary layouts.
+                return tuple(boundary_values(metadata, arguments, values))
             if result is None:
                 # A first gradient contribution already owns a full-sized
                 # buffer. Adopt it if its exact public storage contract agrees;
