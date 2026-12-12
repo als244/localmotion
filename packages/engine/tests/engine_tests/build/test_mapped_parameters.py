@@ -8,15 +8,16 @@ from localmotion.build.mapped import model_placements
 from localmotion.pytorch import IsolateOperations
 
 
-def test_tied_names_agree_on_physical_storage():
+@pytest.mark.parametrize("placement", ["host", "ssd"])
+def test_tied_names_agree_on_physical_storage(placement):
     model = torch.nn.Module()
     model.first = torch.nn.Embedding(64, 8)
     model.second = model.first
-    assert model_placements(model, {"second.weight": "host"}) == {
-        "first.weight": "host",
-        "second.weight": "host",
+    assert model_placements(model, {"second.weight": placement}) == {
+        "first.weight": placement,
+        "second.weight": placement,
     }
-    with pytest.raises(ValueError, match="backing must be host"):
+    with pytest.raises(ValueError, match="placement must be host or ssd"):
         model_placements(model, {"first.weight": "unsupported"})
     with pytest.raises(ValueError, match="matches no registered tensor"):
         model_placements(model, {"missing.*": "host"})
