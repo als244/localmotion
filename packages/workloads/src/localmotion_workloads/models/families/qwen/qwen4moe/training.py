@@ -31,7 +31,7 @@ def _row_ids(c, layer, arrays):
     return (
         mlops.qwen4.ngram_indices(
             tokens,
-            positions,
+            positions.reshape_as(tokens),
             torch.tensor(buffers["layer_multipliers"]),
             torch.tensor(buffers["ngram_heads_vocab_sizes"]),
             torch.tensor(buffers["ngram_heads_offsets"]),

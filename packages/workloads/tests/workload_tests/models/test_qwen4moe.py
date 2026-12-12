@@ -249,3 +249,36 @@ def test_sparse_variants_use_forward_choices_and_saved_normalizers(
     torch.testing.assert_close(result[0], expected)
     for want, got in zip(gradients, actual[:3], strict=True):
         torch.testing.assert_close(got, want, rtol=0.016, atol=0.008)
+
+
+@pytest.mark.parametrize("preset", ["tiny", "35b-a3b"])
+def test_cpu_row_hint_matches_packed_embedding_with_eos(preset):
+    import numpy as np
+
+    from localmotion_workloads.inputs.text.preparation import LENGTHS, TOKENS
+    from localmotion_workloads.models.families.qwen.qwen4moe.config import PRESETS
+    from localmotion_workloads.models.families.qwen.qwen4moe.training import _row_ids
+
+    c = PRESETS[preset]
+    tokens = np.array([[13, 17, c.eos_token_id, 28, 9, 12, 23, 11]], dtype=np.int64)
+    lengths = np.array([5, 3, 0], dtype=np.int32)
+    layer = c.ple_layer_ids[0] - 1
+    ids = _row_ids(c, layer, {TOKENS: tokens, LENGTHS: lengths})
+    # Compute each sequence's n-grams independently, including EOS padding.
+    buffers = constants(c, layer)
+    expected = []
+    for doc in (tokens[0, :5].tolist(), tokens[0, 5:].tolist()):
+        for i, token in enumerate(doc):
+            mixed = token * buffers["layer_multipliers"][0]
+            history = True
+            for lag in range(1, c.ngram_size):
+                history = history and i >= lag and doc[i - lag] != c.eos_token_id
+                prev = doc[i - lag] if history else c.eos_token_id
+                mixed ^= prev * buffers["layer_multipliers"][lag]
+                for h in range(c.heads_per_ngram):
+                    j = (lag - 1) * c.heads_per_ngram + h
+                    expected.append(
+                        mixed % buffers["ngram_heads_vocab_sizes"][j]
+                        + buffers["ngram_heads_offsets"][j]
+                    )
+    np.testing.assert_array_equal(ids, expected)
