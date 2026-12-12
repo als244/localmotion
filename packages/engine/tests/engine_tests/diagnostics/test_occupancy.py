@@ -646,6 +646,22 @@ def test_the_occupant_of_a_slot_is_the_generation_whose_producer_has_started() -
     assert facts.occupant("A_w", clock.task_start_ns, 5 * S).object_id == "w"
 
 
+@pytest.mark.parametrize("backing, cache", [("ssd", 2 * MIB), ("host", None)])
+def test_mapped_spill_counts_the_pinned_lease_and_keeps_the_logical_table(
+    backing, cache
+):
+    program = _program()
+    group = program["alias_groups"][0]
+    group.update(mapped_backing=backing, shared_residency="shared_read_only")
+    if cache is not None:
+        group["mapped_cache_bytes"] = cache
+    facts = ProgramFacts.build(program, _selection()["selections"])
+    expected = AliasGroupSpec.from_value(group, "weight").spill_size_bytes
+    assert facts.alias_size["A_w"] == 100 * MIB
+    assert facts.alias_spill_size["A_w"] == expected
+    assert attribute(_selection(), program).spill.at(0)["weights"] == expected
+
+
 def test_the_spill_walk_follows_the_simulator_and_names_what_it_holds() -> None:
     result = attribute(_selection(), _program())
     spill = result.spill

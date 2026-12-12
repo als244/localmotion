@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from localmotion.ir import AliasGroupSpec
 from localmotion.schema import TASK_COST_ID, TASK_COSTS
 
 from .intervals import ROLE_PRIORITY, ObjectFacts
@@ -263,9 +264,15 @@ class ProgramFacts:
                 for group in program["alias_groups"]
             },
             alias_spill_size={
-                group["alias_group_id"]: int(
-                    (group.get("transfer") or {}).get(
-                        "spill_size_bytes", group["size_bytes"]
+                # A mapped alias reserves aligned pinned storage. A file-backed
+                # alias can have a logical table much larger than this lease.
+                group["alias_group_id"]: (
+                    AliasGroupSpec.from_value(group, "alias_group").spill_size_bytes
+                    if group.get("mapped_backing")
+                    else int(
+                        (group.get("transfer") or {}).get(
+                            "spill_size_bytes", group["size_bytes"]
+                        )
                     )
                 )
                 for group in program["alias_groups"]
