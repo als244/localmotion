@@ -287,8 +287,8 @@ class FileRowCache:
         if self._pending is not None:
             torch.cuda.current_stream(tokens.device).wait_event(self._pending)
         request = self._scratch.view(tokens.dtype)[: tokens.numel()]
-        # Blocking D2H into the existing pinned index buffer orders the CPU
-        # refill after the preceding GPU read. resolve replaces IDs with slots.
+        # The blocking ID copy into pinned scratch waits for the preceding GPU
+        # read to finish before resolve replaces the IDs with slot indices.
         request.copy_(tokens)
         self.resolve(request.numpy())
 

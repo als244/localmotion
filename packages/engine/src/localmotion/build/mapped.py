@@ -28,7 +28,7 @@ def parameter_placements(
         if patterns:
             validate_selectors(names, patterns)
             if any(value not in ("host", "ssd") for value in patterns.values()):
-                raise ValueError("mapped parameter backing must be host or ssd")
+                raise ValueError("mapped parameter placement must be host or ssd")
     selected = {}
     for names in groups.values():
         placement = select(names, overrides or {}, select(names, defaults or {}, None))

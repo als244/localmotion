@@ -211,7 +211,7 @@ class AliasGroupSpec:
         (``"host"``) or its file-backed row cache (``"ssd"``).
     mapped_cache_bytes : int, optional
         Pinned payload of an SSD cache, including its lookup indices.
-        The logical tensor keeps its full ``size_bytes``.
+        The alias group keeps its full logical ``size_bytes``.
 
     Raises
     ------
