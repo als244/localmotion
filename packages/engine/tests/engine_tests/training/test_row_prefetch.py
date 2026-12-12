@@ -86,3 +86,71 @@ def test_direct_frame_hint_rotates_only_on_matching_digest(tmp_path, match):
         reader.close()
     assert budget.used == (0, 0)
     assert not list(tmp_path.glob("*.sock"))
+
+
+@pytest.mark.parametrize("action", ["begin", "invalidate", "close"])
+def test_early_next_frame_waits_for_the_pending_bank(tmp_path, action, monkeypatch):
+    budget = BufferBudget(8 << 20)
+    original = next(iter(pipeline()[4].values()))
+    calls = []
+
+    def predict(arrays):
+        calls.append(1)
+        return np.array([2])
+
+    binding = InputBinding(
+        original.layout,
+        replace(original.adapter, row_lookups={"w": RowLookup(1, predict)}),
+    )
+    frame = binding.frame
+    source = tmp_path / "frame"
+    with source.open("wb") as stream:
+        ref = frame.write(
+            stream,
+            {
+                k: np.zeros(shape, dtype=storage_dtype(frame.dtypes[k]))
+                for k, shape in frame.shapes.items()
+            },
+            budget,
+            "input",
+        )
+    weights = tmp_path / "weights"
+    weights.write_bytes(bytes(range(16)))
+    host = torch.empty(FileCache(1, 4, double_buffer=True).nbytes, dtype=torch.uint8)
+    table = FileRowCache(host, (4, 2), torch.int16, double_buffer=True)
+    table.bind([FileRange(weights, 0, 16)])
+    reader = RowPrefetch(tmp_path, 0, {"w": table}, [binding], budget)
+    waiting, returned = Event(), Event()
+    wait = reader._available.wait
+    fill = reader._fill
+
+    def observed_wait(*args):
+        waiting.set()
+        return wait(*args)
+
+    def observed_fill(*args):
+        fill(*args)
+        returned.set()
+
+    try:
+        # Two consecutive calls can legitimately use the same packed data.
+        fill(ref.sha256, source)
+        monkeypatch.setattr(reader._available, "wait", observed_wait)
+        monkeypatch.setattr(reader, "_fill", observed_fill)
+        offer_rows(tmp_path, 0, source, ref.sha256)
+        assert waiting.wait(5)
+        assert calls == [1]
+        if action == "begin":
+            reader.begin(ref.sha256)
+            assert table.current() is table.peer
+            assert returned.wait(5)
+            reader.begin(ref.sha256)
+            assert table.current() is table
+            assert calls == [1, 1]
+        else:
+            getattr(reader, action)()
+            assert returned.wait(5)
+            assert calls == [1]
+    finally:
+        reader.close()
+    assert budget.used == (0, 0)

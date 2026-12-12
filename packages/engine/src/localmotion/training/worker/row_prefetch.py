@@ -7,7 +7,7 @@ import os
 import socket
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from threading import Event, Lock, Thread
+from threading import Condition, Event, Thread
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -45,7 +45,7 @@ class RowPrefetch:
         self._pending: tuple[str, Event] | None = None
         self._busy: Event | None = None
         self._paused = False
-        self._lock = Lock()
+        self._available = Condition()
         self._stop = Event()
         self._path = root / f"rows-{rank}.sock"
         self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -91,8 +91,14 @@ class RowPrefetch:
                     break
             else:
                 return
-        with self._lock:
-            if self._pending is not None or self._paused or self._stop.is_set():
+        with self._available:
+            # A queued frame can arrive before the worker enters the current
+            # call, e.g. while starting the profiler. Hold just its descriptor
+            # until the pending bank rotates. Never wait on the GPU thread.
+            self._available.wait_for(
+                lambda: self._pending is None or self._paused or self._stop.is_set()
+            )
+            if self._paused or self._stop.is_set():
                 return
             ready = Event()
             self._busy = ready
@@ -117,18 +123,20 @@ class RowPrefetch:
 
     def begin(self, digest: str) -> None:
         """Only the verified first frame of the actual call may claim a fill."""
-        with self._lock:
+        with self._available:
             self._paused = False
             if self._pending is not None and self._pending[0] == digest:
                 for table in self._tables.values():
                     table.activate(self._pending[1])
             self._pending = None
+            self._available.notify_all()
 
     def invalidate(self) -> None:
         """Drain the only writer before a restore can replace the extents."""
-        with self._lock:
+        with self._available:
             self._paused = True
             self._pending = None
+            self._available.notify_all()
             busy = self._busy
         if busy is not None:
             busy.wait()
@@ -136,7 +144,9 @@ class RowPrefetch:
     def close(self) -> None:
         if self._stop.is_set():
             return
-        self._stop.set()
+        with self._available:
+            self._stop.set()
+            self._available.notify_all()
         self._thread.join()
         self._tables = {}
         self._socket.close()
