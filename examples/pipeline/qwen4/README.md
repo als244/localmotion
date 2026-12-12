@@ -129,19 +129,19 @@ Build included the optional 32,768-token expert chunk.
 
 | Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
 | ---: | ---: | ---: | --- |
-| Full sequence | Full sequence | 19.01 GiB | One task needed 4.76 GiB for inputs and outputs with 4.42 GiB available. |
-| 8,192 tokens | 8,192 tokens | 11.92 GiB | Selected. Predicted 17.35 s per update. |
-| 8,192 tokens | 32,768 tokens | 17.43 GiB | The planner found no schedule within the 24 GiB device and 160 GiB spill budgets. |
+| Full sequence | Full sequence | 15.33 GiB | The planner found no schedule within the 24 GiB device and 160 GiB spill budgets. |
+| 8,192 tokens | 8,192 tokens | 11.87 GiB | Selected. Predicted 16.51 s per update. |
+| 8,192 tokens | 32,768 tokens | 16.86 GiB | Predicted 20.92 s per update. |
 
-The selected plan predicted 17.35 seconds per update, including
-0.10 seconds between compute tasks (0.59%) and zero stage recomputation.
-It peaked at 23.97 GiB on device and 156.18 GiB in host spill.
+The selected plan predicted 16.51 seconds per update, including
+0.09 seconds between compute tasks (0.56%) and zero stage recomputation.
+It peaked at 23.97 GiB on device and 149.81 GiB in host spill.
 The 38.15 GiB Engram table stayed in mapped host memory.
 
-Fifty ordinary updates processed 3,276,800 target tokens in 881.81 seconds,
-averaging 3,716 tokens/s or 17.64 seconds per update.
-Update 51 ran at **3,722 tokens/s** in the runtime trace (17.61 seconds), including
-0.10 seconds outside compute tasks (0.57%) and zero stage recomputation.
+Fifty ordinary updates processed 3,276,800 target tokens in 852.02 seconds,
+averaging 3,846 tokens/s or 17.04 seconds per update.
+Update 51 ran at **3,856 tokens/s** in the runtime trace (17.00 seconds), including
+0.11 seconds outside compute tasks (0.65%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/runtime.html)
 
 ## 200K LoRA
@@ -165,10 +165,10 @@ The 50 ordinary updates, one traced update and two profiler updates require
 seven-million-token limit, set `QWEN_DATA` to a fresh directory and run
 `python -m examples.pipeline.qwen4.prepare_data` before Execute.
 
-The 45-stage plan predicted 32.22 seconds per update with zero stage
-recomputation. Its execution pool peaked at 72.17 GiB and its host spill
-pool at 236.76 GiB, including the 38.15 GiB frozen Engram table. Update 51
-processed 204,800 tokens in 31.31 seconds, or **6,541 tokens/s**.
+The 45-stage plan predicted 33.12 seconds per update with zero stage
+recomputation. Its execution pool peaked at 73.89 GiB and its host spill
+pool at 232.53 GiB, including the 38.15 GiB frozen Engram table. Update 51
+processed 204,800 tokens in 32.52 seconds, or **6,297 tokens/s**.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-200k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-200k-h100/runtime.html)
 
 ## 64K last two blocks

@@ -107,6 +107,15 @@ The Tinker exports checked below use six keys per routed layer. Top-k affects
 how much work a token does, while all E experts contribute to parameter
 storage. Changing the rank scales both scalar totals linearly.
 
+With shared outer factors, the layer computes two rank vectors per token,
+`z_gate = A_gate x` and `z_up = A_up x`. For each selected expert the
+adapter contributes `B_gate z_gate` to the gate and `B_up z_up` to the up
+projection. A paired grouped matrix multiply keeps the two inputs separate.
+On the local BF16 SonicMoE path it writes the two results in the interleaved
+order that Quack consumes in its fused base projection and SwiGLU. For the
+down adapter, the layer sums the route-weighted rank vectors before applying
+the shared B once per token.
+
 For Qwen4, `E=256`, `D=2048`, `F=512` and `r=4`. Across 40 routed layers
 sharing reduces the routed count from 230,686,720 to 63,897,600. Adapting the always-active
 MLPs with separate gate/up adds 1,228,800 scalars. Separate Q/K/V/Z input
