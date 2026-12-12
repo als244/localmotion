@@ -76,7 +76,8 @@ def _batches(
         yield batch
 
 
-def _read_into(fd: int, offset: int, buffers: list[memoryview]) -> None:
+def read_into(fd: int, offset: int, buffers: list[memoryview]) -> None:
+    """Fill consecutive buffers from a file offset, consuming the buffer list."""
     while buffers:
         size = os.preadv(fd, buffers, offset)
         if not size:
@@ -130,7 +131,7 @@ def read_file_rows(spans: Iterable[FileRange] | None, target: torch.Tensor) -> b
                 buffer[row * stride : row * stride + width]
                 for row in range(first, min(rows, first + limit))
             ]
-            _read_into(stream.fileno(), span.offset + first * width, buffers)
+            read_into(stream.fileno(), span.offset + first * width, buffers)
     return True
 
 
@@ -138,15 +139,15 @@ def _read_batch(
     helper: ThreadPoolExecutor, fd: int, offset: int, buffers: list[memoryview]
 ) -> None:
     if len(buffers) != 1 or buffers[0].nbytes <= _PARALLEL_READ_BYTES:
-        _read_into(fd, offset, buffers)
+        read_into(fd, offset, buffers)
         return
     # A large, contiguous tensor can use a second reader without borrowing
     # another spill buffer. Join it before the caller releases the lease.
     buffer = buffers[0]
     middle = buffer.nbytes // 2
-    second = helper.submit(_read_into, fd, offset + middle, [buffer[middle:]])
+    second = helper.submit(read_into, fd, offset + middle, [buffer[middle:]])
     try:
-        _read_into(fd, offset, [buffer[:middle]])
+        read_into(fd, offset, [buffer[:middle]])
     finally:
         second.result()
 

@@ -163,12 +163,17 @@ alignment in pinned spill. The full logical shape and parameter name stay
 in the checkpoint and parameter summary. Use the same placement and capacity
 for all plans sharing a table.
 
-Each lookup sends row IDs to the CPU. The worker reads missing rows from
-the local files into the pinned cache, reuses duplicate rows and processes
-oversized requests in windows. A GPU kernel reads the mapped indices and
-rows directly. Only the lookup result needs device storage. File pages
-remain reclaimable by the OS. This path uses neither unified memory
-nor host-to-device copies of table weights.
+Each lookup sends row IDs to the CPU. The worker collapses duplicate IDs
+and uses parallel positional reads to fill missing rows directly in their
+pinned slots. A GPU kernel reads the mapped indices and rows in place.
+Only the lookup result needs device storage. The OS can reclaim file pages.
+This path uses neither unified memory nor host-to-device copies of weights.
+
+Requests larger than the cache run in windows. The worker remembers the
+last window's IDs and slot order in ordinary CPU memory. When the next
+window has exactly the same IDs in the same order, the worker can skip
+sorting and file reads. To use this path for backward recomputation, size
+the cache for all IDs in one lookup, including duplicates.
 
 Keep the checkpoint files available and unchanged for the worker's lifetime.
 For a matching safetensors layout, the worker opens read-only ranges without

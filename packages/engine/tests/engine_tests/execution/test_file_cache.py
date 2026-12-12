@@ -16,6 +16,51 @@ def make_cache():
     return cache, host
 
 
+@pytest.mark.parametrize("dtype", [torch.int32, torch.int64])
+def test_recomputed_ids_reuse_exact_slot_order(tmp_path, monkeypatch, dtype):
+    cache, host = make_cache()
+    path = tmp_path / "rows"
+    weights = torch.arange(60, dtype=torch.int16).reshape(12, 5)
+    path.write_bytes(weights.numpy().tobytes())
+    cache.bind([FileRange(path, 0, weights.nbytes)])
+    scratch = host[-24:].view(dtype)[:3]
+    slots = host[-24:].view(torch.int64)
+
+    def lookup(ids):
+        # Simulate D2H overwriting the same pinned bytes as the previous slots.
+        scratch.copy_(torch.tensor(ids, dtype=dtype))
+        cache.resolve(scratch.numpy())
+        assert torch.equal(
+            host[:30].view(torch.int16).reshape(3, 5)[slots], weights[ids]
+        )
+
+    lookup([7, 4, 7])
+    with monkeypatch.context() as patch:
+        patch.setattr(np, "unique", lambda *a, **k: pytest.fail("sorted twice"))
+        lookup([7, 4, 7])
+    lookup([4, 7, 7])
+    lookup([9, 8, 11])
+    lookup([7, 4, 7])
+
+
+def test_short_read_invalidates_overwritten_slots(tmp_path):
+    cache, host = make_cache()
+    path = tmp_path / "rows"
+    weights = torch.arange(60, dtype=torch.int16).reshape(12, 5)
+    path.write_bytes(weights.numpy().tobytes())
+    cache.bind([FileRange(path, 0, weights.nbytes)])
+    ids = np.array([0, 1, 2])
+    cache.resolve(ids)
+    with path.open("r+b") as stream:
+        stream.truncate(47)
+    # The first complete row and part of the second have overwritten old hits.
+    with pytest.raises(EOFError, match="checkpoint ended"):
+        cache.resolve(np.array([3, 4, 5]))
+    cache.resolve(ids)
+    slots = host[-24:].view(torch.int64)
+    assert torch.equal(host[:30].view(torch.int16).reshape(3, 5)[slots], weights[:3])
+
+
 def test_file_order_hits_eviction_and_bounded_export(tmp_path, monkeypatch):
     weights = torch.arange(60, dtype=torch.int16).reshape(12, 5)
     first, second = tmp_path / "z", tmp_path / "a"
@@ -82,15 +127,31 @@ def test_invalid_checkpoint_rejected_before_lookup(tmp_path):
         cache.bind([FileRange(path, 0, 110)])
 
 
+def test_reject_invalid_storage_and_id_geometry(tmp_path):
+    cache, host = make_cache()
+    with pytest.raises(ValueError, match="contiguous host"):
+        FileRowCache(host.repeat(2)[::2], (12, 5), torch.int16)
+    path = tmp_path / "weights"
+    path.write_bytes(bytes(120))
+    cache.bind([FileRange(path, 0, 120)])
+    for ids in (np.array([0.5]), np.array([[1]])):
+        with pytest.raises(ValueError, match="vector"):
+            cache.resolve(ids)
+    with pytest.raises(ValueError, match="capacity"):
+        cache.resolve(np.arange(4))
+
+
 def test_parallel_misses_and_repeated_evictions(tmp_path):
     rng = np.random.default_rng(555)
     data = rng.integers(0, 256, (8192, 17), dtype=np.uint8)
     spec = FileCache(rows=500, row_bytes=17)
     path = tmp_path / "weights"
-    path.write_bytes(b"header" + data.tobytes())
+    # Two unaligned ranges share one file descriptor in reverse file order.
+    half = data.nbytes // 2
+    path.write_bytes(b"head" + data[4096:].tobytes() + b"gap" + data[:4096].tobytes())
     host = torch.empty(spec.nbytes, dtype=torch.uint8)
     cache = FileRowCache(host, data.shape, torch.uint8)
-    cache.bind([FileRange(path, 6, data.nbytes)])
+    cache.bind([FileRange(path, half + 7, half), FileRange(path, 4, half)])
     for _ in range(5):
         ids = rng.integers(0, 8192, 500)
         cache.resolve(ids)

@@ -116,8 +116,15 @@ table stays in the checkpoint files. Keep them available and unchanged on a
 fast local filesystem while the worker runs. The worker reads missing rows
 into a pinned cache of about 64 MiB. The GPU reads rows and slot indices
 directly from the cache. Lookups larger than the cache run in windows.
-Use `ssd_cache_rows={table: 65_536}` to set a row limit. Measure times the
-gather with a populated cache, so cold file reads add time to Execute.
+Measure times the gather with a populated cache. Execute also pays for ID
+processing and any file reads.
+
+The published checkpoint requests 16 rows per token. A 65,536-token lookup
+uses five windows with the default BF16 cache. To fit it in one window, set
+`ssd_cache_rows={"*.ngram_embedding.weight": 1_048_576}` in `BuildOptions`.
+This reserves 264 MiB of pinned spill for BF16 rows and slot indices. When
+backward recomputes the same lookup, the worker can reuse the exact slot
+order without sorting or reading rows again.
 
 When the full table fits in pinned spill, you can avoid file reads during
 training by overriding the placement at Build. Include the full table in
