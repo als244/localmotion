@@ -124,6 +124,10 @@ def region_artifact(
         gradient_leaves=gradient_leaves,
     )
     assignments, _ = resolve_partition_assignments(graph, graph, policy.partition)
+    if policy.reuse_packed_views and artifact.kind == "backward":
+        from .packed_views import reuse_packed_views
+
+        reuse_packed_views(graph, assignments)
     mode = detect_fake_mode(artifact.example_arguments)
     if mode is None:
         from torch._subclasses.fake_tensor import FakeTensorMode

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
@@ -351,6 +351,10 @@ class ChunkRegions:
         Operation scheduling on the whole task, applied before gradient
         destinations and regions are formed. Accepted on an outer
         `ChunkRegions` only. None keeps the captured schedule.
+    reuse_packed_views : bool, default False
+        In backward, rebuild read-only projection slices inside a consuming
+        region that already reads their packed input. The chunk policy sees
+        the simplified region inputs.
 
     Raises
     ------
@@ -365,8 +369,11 @@ class ChunkRegions:
     chunking: ChunkPolicy
     variants: tuple[str, ...] = ("save", "recompute")
     lifetimes: ExecutionLifetimes | None = None
+    reuse_packed_views: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
+        if type(self.reuse_packed_views) is not bool:
+            raise TypeError("reuse_packed_views must be a bool")
         if self.lifetimes is not None and not isinstance(
             self.lifetimes, ExecutionLifetimes
         ):

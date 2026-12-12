@@ -307,4 +307,5 @@ def text_execution_chunks(*, lifetimes: ExecutionLifetimes | None = None, **opti
         chunks,
         variants=chunks.variants,
         lifetimes=lifetimes,
+        reuse_packed_views=True,
     )

@@ -66,6 +66,16 @@ region and returns `AxisChunks` to select an axis and slice size, or
 values passed between regions count toward that task’s workspace.
 [Packed-text chunk policy](../../../../packages/workloads/src/localmotion_workloads/policies/text/execution.py)
 
+The packed-text policy enables `ChunkRegions(..., reuse_packed_views=True)`.
+When a backward region already receives a packed gradient, Build can
+recreate its slices there as views. For example, a region that multiplies
+both the full gradient and its Q, K and V slices by different matrices can
+receive just the full gradient. This avoids assembling and copying each
+slice across the region boundary. Build checks that the source owns its
+storage and that every use of the tensor and its views leads to a read-only
+matrix product. It leaves mutations, opaque uses and task outputs alone.
+Custom policies opt in because their input indices can change.
+
 In the Qwen block, projection regions run once per 8K chunk. The attention
 region runs once for the entire sequence.
 
