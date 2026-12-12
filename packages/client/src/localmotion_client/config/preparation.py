@@ -53,9 +53,9 @@ _OMITTED = _Omitted()
 class BuildOptions(Record):
     """Fixed build policy choices.
 
-    An option left out inherits the preparation preset, then the engine
-    default; an explicit None is kept. Each value is a `Policy` or a mapping
-    of its fields.
+    Omitted options inherit the preparation preset and then the engine
+    default. For stage policies, an explicit None is kept. Parameter options
+    use mappings keyed by parameter names or globs.
 
     Parameters
     ----------
@@ -139,7 +139,7 @@ class BuildOptions(Record):
         Returns
         -------
         dict
-            Each given option by name, as a policy record or None.
+            Supplied policies and parameter options by name.
         """
         return dict(plain(self.values))
 
@@ -150,8 +150,7 @@ class BuildOptions(Record):
         Parameters
         ----------
         value : mapping
-            Options by name: any of ``partition``, ``chunking`` and
-            ``graph_pair_policy``.
+            Options with the same names as the constructor arguments.
 
         Returns
         -------
