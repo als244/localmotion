@@ -11,6 +11,8 @@ from localmotion_client.preparation import BuildOptions, Policy
 from localmotion_client.protocol.components import ComponentSource
 from localmotion_client.protocol.preparation import ResolvedPreparation
 
+_PARAMETER_OPTIONS = {"mapped_parameters", "sparse_gradient_rows", "ssd_cache_rows"}
+
 
 def resolve_build_policies(
     registry: Registry,
@@ -25,7 +27,7 @@ def resolve_build_policies(
     for case in preparation.cases:
         values: dict[str, Any] = {}
         for name, value in case.build.to_dict().items():
-            if name in {"mapped_parameters", "sparse_gradient_rows"}:
+            if name in _PARAMETER_OPTIONS:
                 values[name] = value
                 continue
             if value is None:
@@ -60,7 +62,7 @@ def materialize_build_options(
     sources: Mapping[str, ComponentSource],
 ) -> dict[str, Any]:
     """Use ordinary engine policy objects; no Python is decoded from requests."""
-    if set(options.values) - {"mapped_parameters", "sparse_gradient_rows"} != {
+    if set(options.values) - _PARAMETER_OPTIONS != {
         "partition",
         "chunking",
         "graph_pair_policy",
@@ -68,7 +70,7 @@ def materialize_build_options(
         raise ValueError("materialize only completely resolved build options")
     result: dict[str, Any] = {}
     for name, value in options.to_dict().items():
-        if name in {"mapped_parameters", "sparse_gradient_rows"}:
+        if name in _PARAMETER_OPTIONS:
             result[name] = value
             continue
         if value is None:

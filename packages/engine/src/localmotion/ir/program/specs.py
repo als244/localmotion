@@ -207,8 +207,11 @@ class AliasGroupSpec:
         How the group moves when a move is more than one copy of
         ``size_bytes``; None for one copy each way.
     mapped_backing : str, optional
-        Set to ``"host"`` when task kernels access this group's pinned spill
-        pages directly. The planner reserves its stationary host storage.
+        Direct kernel access to pinned spill pages for a whole parameter
+        (``"host"``) or its file-backed row cache (``"ssd"``).
+    mapped_cache_bytes : int, optional
+        Pinned payload of an SSD cache, including its lookup indices.
+        The logical tensor keeps its full ``size_bytes``.
 
     Raises
     ------
@@ -225,15 +228,31 @@ class AliasGroupSpec:
     shared_residency: SharedResidencyPolicy | None = None
     transfer: TransferSpec | None = None
     mapped_backing: str | None = None
+    mapped_cache_bytes: int | None = None
 
     def __post_init__(self) -> None:
         require_identifier(self.alias_group_id, "alias_group.alias_group_id")
         require_identifier(self.device_id, "alias_group.device_id")
         require_non_negative(self.size_bytes, "alias_group.size_bytes")
         require_non_negative(self.initial_version, "alias_group.initial_version")
+        if self.mapped_backing == "ssd":
+            require(
+                self.shared_residency is SharedResidencyPolicy.SHARED_READ_ONLY
+                and self.mapped_cache_bytes is not None,
+                "alias_group.mapped_backing",
+                "SSD parameters require a read-only cache",
+            )
+            assert self.mapped_cache_bytes is not None
+            require_positive(self.mapped_cache_bytes, "alias_group.mapped_cache_bytes")
+        else:
+            require(
+                self.mapped_cache_bytes is None,
+                "alias_group.mapped_cache_bytes",
+                "only SSD parameters have a row cache",
+            )
         if self.mapped_backing is not None:
             require(
-                self.mapped_backing == "host"
+                self.mapped_backing in ("host", "ssd")
                 and self.shared_residency is not None
                 and self.transfer is None,
                 "alias_group.mapped_backing",
@@ -260,12 +279,13 @@ class AliasGroupSpec:
     def spill_size_bytes(self) -> int:
         """Size of the group's spill copy, in bytes.
 
-        ``transfer.spill_size_bytes`` with a transfer recipe, ``size_bytes`` without.
+        Mapped groups include alignment padding. An SSD group reserves its
+        cache payload. Other groups use their transfer size or logical size.
         """
-        if self.mapped_backing == "host" and self.size_bytes:
+        if self.mapped_backing and self.size_bytes:
             # A spill backend may offer byte-aligned leases. Leave space for
             # an aligned kernel address within this permanently held lease.
-            return self.size_bytes + MAPPED_ALIGNMENT - 1
+            return (self.mapped_cache_bytes or self.size_bytes) + MAPPED_ALIGNMENT - 1
         return (
             self.size_bytes if self.transfer is None else self.transfer.spill_size_bytes
         )
@@ -288,6 +308,11 @@ class AliasGroupSpec:
                 None if self.shared_residency is None else self.shared_residency.value
             ),
             "size_bytes": self.size_bytes,
+            **(
+                {"mapped_cache_bytes": self.mapped_cache_bytes}
+                if self.mapped_cache_bytes
+                else {}
+            ),
             **({"mapped_backing": self.mapped_backing} if self.mapped_backing else {}),
             **({} if self.transfer is None else {"transfer": self.transfer.to_dict()}),
         }
@@ -346,6 +371,13 @@ class AliasGroupSpec:
                 f"{path}.retain_spill_copy",
             ),
             shared_residency=shared_residency,
+            mapped_cache_bytes=(
+                None
+                if data.get("mapped_cache_bytes") is None
+                else expect_integer(
+                    data["mapped_cache_bytes"], f"{path}.mapped_cache_bytes"
+                )
+            ),
             mapped_backing=(
                 None
                 if data.get("mapped_backing") is None

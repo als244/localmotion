@@ -12,6 +12,7 @@ from localmotion.ir import MemoryLocation
 from localmotion.parallelism.views import owned_view_offsets
 from localmotion.runtime.plan.bridge import RuntimeBridge
 
+from .file_cache import FileRowCache
 from .host_values import HostValues
 from .spill import SpillStorage
 from .tensor_layout import TensorLayout
@@ -47,7 +48,16 @@ class Storage(TensorLayout):
         sources = dict(shared_sources or {})
         super().__init__(plan, logical_rank=logical_rank, shared_aliases=sources)
         self.bridge, self.device = bridge, device
-        self.spill = SpillStorage(bridge, self.spill_sizes)
+        # TensorLayout describes logical checkpoint ranges. The runtime
+        # leases only the bounded cache for an SSD table.
+        cache_bytes = {
+            a.alias_group_id: a.mapped_cache_bytes
+            for a in plan.program.alias_groups
+            if a.mapped_cache_bytes is not None
+        }
+        self.spill = SpillStorage(bridge, {**self.spill_sizes, **cache_bytes})
+        self.file_caches: dict[str, FileRowCache] = {}
+        self.caches_by_pointer: dict[int, FileRowCache] = {}
         self.mapped = {
             a.alias_group_id: a.mapped_backing
             for a in plan.program.alias_groups
@@ -119,9 +129,30 @@ class Storage(TensorLayout):
                     raise ValueError(
                         "host-mapped parameters require a local pinned host spill pool"
                     )
-                if alias not in sources:
-                    with self.spill.buffer(alias, 0, self.spill_sizes[alias]) as host:
-                        self.owners[alias] = device_view(host, self.device)
+                if alias in sources:
+                    if alias in cache_bytes:
+                        source, key = sources[alias]
+                        if cache_bytes[alias] != source.spill.sizes[key]:
+                            raise ValueError(
+                                "shared SSD parameter has differing cache sizes"
+                            )
+                        self.file_caches[alias] = source.file_caches[key]
+                    continue
+                with self.spill.buffer(alias, 0, self.spill.sizes[alias]) as host:
+                    self.owners[alias] = device_view(host, self.device)
+                    if alias in cache_bytes:
+                        geometry = next(
+                            self.geometry[row["object_id"]]
+                            for row in plan.program.bindings["registrations"]
+                            if self.aliases[row["object_id"]] == alias
+                        )
+                        self.file_caches[alias] = FileRowCache(
+                            host, tuple(geometry["shape"]), dtype_of(geometry)
+                        )
+            self.caches_by_pointer = {
+                self.owners[alias].data_ptr(): cache
+                for alias, cache in self.file_caches.items()
+            }
 
     def owner(self, alias: str) -> torch.Tensor:
         if alias not in self.owners:
@@ -139,14 +170,27 @@ class Storage(TensorLayout):
         )
         if remainder:
             raise ValueError(f"{object_id}: owned byte offset is unaligned for {dtype}")
+        alias = self.aliases[object_id]
+        if self.file_caches and alias in self.file_caches:
+            cache = self.file_caches[alias]
+            if (
+                offset
+                or geometry.get("storage_offset", 0)
+                or tuple(geometry["shape"])
+                != (cache.capacity, cache.row_bytes // dtype.itemsize)
+                or tuple(geometry["stride"]) != (geometry["shape"][1], 1)
+            ):
+                raise ValueError("invalid SSD task input geometry")
         return torch.empty(0, dtype=dtype, device=self.device).set_(
-            self.owner(self.aliases[object_id]).untyped_storage(),
+            self.owner(alias).untyped_storage(),
             geometry.get("storage_offset", 0) + offset,
             geometry["shape"],
             geometry["stride"],
         )
 
     def clear_views(self) -> None:
+        self.file_caches.clear()
+        self.caches_by_pointer.clear()
         self.outputs.clear()
         self.host_values.values.clear()
         self.owners.local.clear()

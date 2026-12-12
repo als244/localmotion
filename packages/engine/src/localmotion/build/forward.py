@@ -24,7 +24,7 @@ from localmotion.resources.description import validate_resources
 from .capture import capture_forward_model
 from .common import build_setup, compile_artifacts
 from .finalize import finalize_tasks
-from .mapped import map_parameters, model_placements
+from .mapped import file_caches, map_parameters, model_placements
 from .parallelism import attach_parallelism, model_parallelism
 from .resources import attach_resources
 
@@ -40,6 +40,7 @@ def build_forward(
     chunking: ChunkPolicy | ChunkRegions | None = None,
     parallelism: Parallelism | None = None,
     mapped_parameters: Mapping[str, str] | None = None,
+    ssd_cache_rows: Mapping[str, int] | None = None,
     resources: Mapping[str, Resource] | None = None,
     operator_preparation: Sequence[OperatorPreparation] = (),
     rank_map: Mapping[int, int] | None = None,
@@ -84,8 +85,11 @@ def build_forward(
     parallelism : Parallelism, optional
         Ownership across ranks. By default one rank.
     mapped_parameters : mapping of str to str, optional
-        Parameter names or globs selecting pinned host spill (``"host"``) for
-        direct CUDA kernel access. Overrides the model's declarations.
+        Parameter names or globs selecting pinned host spill (``"host"``) or
+        a frozen file-backed embedding (``"ssd"``). Overrides model defaults.
+    ssd_cache_rows : mapping of str to int, optional
+        Maximum resident rows per SSD table. Defaults to a 64 MiB cache.
+        Requests larger than the cache are processed in batches.
     resources : mapping of str to Resource, optional
         Shared resources the model's operators use, by name.
     operator_preparation : sequence of OperatorPreparation, default ()
@@ -119,6 +123,7 @@ def build_forward(
         If a distributed call changes anything but rank-local model buffers.
     """
     placements = model_placements(model, mapped_parameters)
+    caches = file_caches(model, placements, ssd_cache_rows)
     spec, parameters = model_parallelism(model, parallelism, mapped_names=placements)
     validate_resources(resources or {}, spec)
     device = resolve_device(target)
@@ -132,6 +137,7 @@ def build_forward(
         forward_fn=forward_fn,
         partition=partition,
         device_index=device.index,
+        caches=caches,
         preserve_buffers=preserve_buffers,
     )
     if chunking is not None:
@@ -153,7 +159,7 @@ def build_forward(
     program = attach_resources(
         attach_parallelism(program, spec, parameters), resources or {}
     )
-    program = map_parameters(program, placements)
+    program = map_parameters(program, placements, caches)
     if not finalize:
         return replace(
             program,

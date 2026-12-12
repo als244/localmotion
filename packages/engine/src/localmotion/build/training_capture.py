@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import torch
@@ -28,6 +28,8 @@ from localmotion.pytorch.guards import InputSignature, capture_input_signature
 from localmotion.pytorch.partition import PartitionSpec
 
 from .constants import literal_values
+from .file_embedding import logical_roots, specialize_file_lookups
+from .mapped import FileCache
 from .outputs import own_public_outputs
 from .shared_gradients import include_shared_gradients
 
@@ -57,6 +59,7 @@ def capture_training_model(
     gradient_shards: Mapping[str, int] | None = None,
     mapped_parameters: frozenset[str] = frozenset(),
     sparse_rows: Mapping[str, int] | None = None,
+    caches: Mapping[str, FileCache] | None = None,
     gradient_destination_rules: Sequence[GradientDestinationRule] = (),
 ) -> TrainingCapture:
     if isinstance(num_examples, bool) or not isinstance(num_examples, int):
@@ -96,6 +99,13 @@ def capture_training_model(
                 template = capture_training_objective(
                     replica, objective, fake_args, kwargs=fake_kwargs
                 )
+                if caches:
+                    template = replace(
+                        template,
+                        exported=specialize_file_lookups(
+                            template.exported, caches, prefix="model."
+                        ),
+                    )
                 constants = literal_values(template.exported)
                 own_public_outputs(template.exported)
                 roots = tuple(
@@ -105,6 +115,9 @@ def capture_training_model(
                         args,
                         kwargs=kwargs,
                         constant_values=constants,
+                        nonresident_parameters=frozenset(
+                            f"model.{name}" for name in caches or ()
+                        ),
                     )
                 )
                 previous = None
@@ -128,6 +141,13 @@ def capture_training_model(
                 template=previous,
                 derive_controls=False,
             )
+            if caches:
+                partitioned = replace(
+                    partitioned,
+                    partitioned=logical_roots(
+                        partitioned.partitioned, replica, caches, prefix="model."
+                    ),
+                )
             templates[signature.digest] = (
                 template,
                 constants,

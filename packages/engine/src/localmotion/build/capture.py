@@ -29,6 +29,8 @@ from localmotion.pytorch.partition import (
 )
 
 from .constants import literal_values
+from .file_embedding import logical_roots, specialize_file_lookups
+from .mapped import FileCache
 from .outputs import own_public_outputs
 
 
@@ -54,6 +56,7 @@ def capture_forward_model(
     partition: PartitionSpec,
     device_index: int,
     preserve_buffers: Sequence[str] = (),
+    caches: Mapping[str, FileCache] | None = None,
 ) -> ForwardCapture:
     if preserve_buffers:
         from localmotion.pytorch.capture.buffers import preserved_buffer_names
@@ -76,6 +79,8 @@ def capture_forward_model(
         exported = capture_forward(replica, fake_args, kwargs=fake_kwargs)
         if view is not None:
             restore_module_paths(exported, replica, view)
+        if caches:
+            exported = specialize_file_lookups(exported, caches)
         constants = literal_values(exported)
         own_public_outputs(exported)
         if preserve_buffers:
@@ -84,7 +89,12 @@ def capture_forward_model(
             exported = preserve(exported, preserve_buffers)
         roots = tuple(
             flat_runtime_arguments(
-                exported, model, args, kwargs=kwargs, constant_values=constants
+                exported,
+                model,
+                args,
+                kwargs=kwargs,
+                constant_values=constants,
+                nonresident_parameters=frozenset(caches or ()),
             )
         )
         partitioned = partition_export(
@@ -95,6 +105,8 @@ def capture_forward_model(
             derive_controls=False,
         )
         artifacts = capture_forward_stage_artifacts(partitioned)
+        if caches:
+            partitioned = logical_roots(partitioned, replica, caches)
     return ForwardCapture(
         replica,
         exported,

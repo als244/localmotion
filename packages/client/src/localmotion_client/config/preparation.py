@@ -71,8 +71,11 @@ class BuildOptions(Record):
         for the backward pass. The engine default, None, uses cost-input
         retention.
     mapped_parameters : mapping of str to str, optional
-        Logical parameter names or glob patterns selecting ``host`` pinned
-        spill storage for direct kernel access.
+        Parameter names or globs selecting pinned host spill (``host``) or a
+        file-backed frozen embedding with a pinned row cache (``ssd``).
+    ssd_cache_rows : mapping of str to int, optional
+        Maximum resident rows per SSD table. By default the cache uses up to
+        64 MiB per table. Larger requests run in batches.
     sparse_gradient_rows : mapping of str to int, optional
         Distinct rows per update to reserve for compatible mapped parameters.
         Requires a row-gradient producer and optimizer with compact-row support.
@@ -92,6 +95,7 @@ class BuildOptions(Record):
         chunking: Policy | Mapping[str, Any] | _Omitted | None = _OMITTED,
         graph_pair_policy: Policy | Mapping[str, Any] | _Omitted | None = _OMITTED,
         mapped_parameters: Mapping[str, str] | None = None,
+        ssd_cache_rows: Mapping[str, int] | None = None,
         sparse_gradient_rows: Mapping[str, int] | None = None,
     ) -> None:
         values = {}
@@ -104,22 +108,27 @@ class BuildOptions(Record):
                 values[name] = (
                     None if value is None else record(Policy, value, name).to_dict()
                 )
-        if sparse_gradient_rows is not None:
-            if not isinstance(sparse_gradient_rows, Mapping) or any(
-                not isinstance(name, str) or not name or type(n) is not int or n < 1
-                for name, n in sparse_gradient_rows.items()
+        for name, limits in (
+            ("ssd_cache_rows", ssd_cache_rows),
+            ("sparse_gradient_rows", sparse_gradient_rows),
+        ):
+            if limits is None:
+                continue
+            if not isinstance(limits, Mapping) or any(
+                not isinstance(key, str) or not key or type(n) is not int or n < 1
+                for key, n in limits.items()
             ):
                 raise ValueError(
-                    "sparse_gradient_rows must map selectors to positive row capacities"
+                    f"{name} must map selectors to positive row capacities"
                 )
-            values["sparse_gradient_rows"] = dict(sparse_gradient_rows)
+            values[name] = dict(limits)
         if mapped_parameters is not None:
             if not isinstance(mapped_parameters, Mapping) or any(
-                not isinstance(name, str) or not name or backing != "host"
+                not isinstance(name, str) or not name or backing not in ("host", "ssd")
                 for name, backing in mapped_parameters.items()
             ):
                 raise ValueError(
-                    "mapped_parameters must map parameter names or globs to host"
+                    "mapped_parameters must map parameter names or globs to host or ssd"
                 )
             values["mapped_parameters"] = dict(mapped_parameters)
         object.__setattr__(self, "values", mapping(values, "build options"))

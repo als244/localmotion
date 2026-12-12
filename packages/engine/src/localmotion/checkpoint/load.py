@@ -17,6 +17,7 @@ from localmotion.artifacts.tensors import TensorChunk
 from localmotion.parallelism import GroupRef
 
 from .archive import ContentHash, read_manifest
+from .file_ranges import FileTensorInitializer
 from .frozen import validate_restore
 from .identity import ARCHIVE_KEYS, describe_difference, inventory, state_identity
 from .inspection import MANIFEST_LIMIT, open_checkpoint
@@ -275,8 +276,21 @@ def _initialize(
         else:
             reader.fill(chunk, tensor)
 
+    # A partial checkpoint may restore a frozen file-backed parameter from
+    # the original base. Never substitute base bytes for archived state.
+    ranges = getattr(fill_tensor, "checkpoint_ranges", None)
+    initializer = (
+        FileTensorInitializer(
+            fill,
+            lambda chunk, count: (
+                ranges(chunk, count) if chunk.name in external else None
+            ),
+        )
+        if external and callable(ranges)
+        else fill
+    )
     executor.initialize(
-        fill,
+        cast(Callable[[TensorChunk, torch.Tensor], None], initializer),
         chunk_bytes=chunk_bytes,
         restore=restore,
         replicated_copies={

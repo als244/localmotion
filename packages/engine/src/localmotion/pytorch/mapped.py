@@ -31,6 +31,13 @@ def device_view(
     )
 
 
-def representative_storage(size: int, device: torch.device) -> torch.UntypedStorage:
+def representative_storage(
+    size: int, device: torch.device, *, cache_rows: int = 0
+) -> torch.UntypedStorage:
+    if cache_rows:
+        size = (size + 7) // 8 * 8 + 8 * cache_rows
     host = torch.empty(size, dtype=torch.uint8, device="cpu", pin_memory=True)
+    if cache_rows:
+        # Measure the same bounded gather without opening a checkpoint.
+        torch.arange(cache_rows, out=host[-8 * cache_rows :].view(torch.long))
     return device_view(host, device, representative=True).untyped_storage()

@@ -62,7 +62,11 @@ def prepare_inputs(
         elif mapped:
             from .mapped import representative_storage
 
-            storage = representative_storage(capacity, device)
+            storage = representative_storage(
+                capacity,
+                device,
+                cache_rows=geometry["shape"][0] if mapped == "ssd" else 0,
+            )
         else:
             storage = torch.zeros(
                 capacity, dtype=torch.uint8, device=target

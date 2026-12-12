@@ -124,6 +124,15 @@ candidates = BuildCandidates(
 )
 ```
 
+For LoRA or training other layers, set `mapped_parameters={table: "ssd"}` to
+leave the frozen table in its checkpoint files. This works with the 38.15 GiB
+BF16 table and the 19.07 GiB FP8 table with its scalar scale. Each worker
+reserves about 64 MiB of pinned spill by default. The GPU kernel reads rows
+and slot indices directly from this cache. A lookup larger than the cache
+runs in windows. Use `ssd_cache_rows={table: 65_536}` to set a row limit.
+Cold reads add time that the synthetic Measure pass cannot predict.
+Keep the files unchanged while the worker runs. Use `"host"` to train the table.
+
 The table's ordinary parameter name is `blocks.1.ple.ple_embedding.ngram_embedding.weight` for the published model. `trainable=("*",)` trains the whole text model including this table. `trainable=(table,)` trains only the selected table.
 
 A single-rank worker can train the mapped table. A replicated table can be frozen across ranks. Training uses a dense mapped gradient by default. For a single-rank step with FP32 gradient accumulation and MLOps AdamW, set `BuildOptions(mapped_parameters={table: "host"}, sparse_gradient_rows={table: 65536})`. Size the capacity for distinct rows across the optimizer update, including accumulation. The compact gradient reserves two hash slots per requested row and a status row. Each slot holds an int32 row ID and an FP32 gradient vector. Repeated IDs share the same slot. AdamW streams the mapped weights and moments, reading zero gradients for missing rows so that momentum and weight decay follow ordinary AdamW. Its moments and an optional master weight still require table-sized backing.

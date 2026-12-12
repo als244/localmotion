@@ -37,6 +37,7 @@ def build_step(
     runtime_gradient_scale: bool = False,
     parallelism: Parallelism | None = None,
     mapped_parameters: Mapping[str, str] | None = None,
+    ssd_cache_rows: Mapping[str, int] | None = None,
     sparse_gradient_rows: Mapping[str, int] | None = None,
     resources: Mapping[str, Resource] | None = None,
     operator_preparation: Sequence[OperatorPreparation] = (),
@@ -109,8 +110,11 @@ def build_step(
     parallelism : Parallelism, optional
         Ownership across ranks. By default one rank.
     mapped_parameters : mapping of str to str, optional
-        Parameter names or globs selecting pinned host spill (``"host"``) for
-        direct CUDA kernel access. Overrides the model's declarations.
+        Parameter names or globs selecting pinned host spill (``"host"``) or
+        a frozen file-backed embedding (``"ssd"``). Overrides model defaults.
+    ssd_cache_rows : mapping of str to int, optional
+        Maximum resident rows per SSD table. Defaults to a 64 MiB cache.
+        Requests larger than the cache are processed in batches.
     sparse_gradient_rows : mapping of str to int, optional
         Per-update row capacity for mapped parameters with compact gradient
         producer and optimizer contracts. Accumulation uses FP32.
@@ -165,6 +169,7 @@ def build_step(
         runtime_gradient_scale=runtime_gradient_scale,
         parallelism=parallelism,
         mapped_parameters=mapped_parameters,
+        ssd_cache_rows=ssd_cache_rows,
         sparse_gradient_rows=sparse_gradient_rows,
         resources=resources,
         operator_preparation=operator_preparation,

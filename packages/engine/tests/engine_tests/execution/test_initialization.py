@@ -15,6 +15,7 @@ def storage(bindings, geometry, values):
         plan=SimpleNamespace(program=SimpleNamespace(bindings=bindings)),
         geometry=geometry,
         regions={},
+        file_caches={},
         persistent_objects={
             item["object_id"] for item in bindings.get("registrations", ())
         }

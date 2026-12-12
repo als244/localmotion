@@ -57,6 +57,9 @@ def describe_candidate(inventory: TemplateInventory, template: CaptureTemplate) 
                 f"Sparse gradient row capacities: {json.dumps(value, sort_keys=True)}"
             )
             continue
+        if name == "ssd_cache_rows":
+            event(f"SSD cache row capacities: {json.dumps(value, sort_keys=True)}")
+            continue
         if name == "mapped_parameters":
             event(f"Mapped parameters: {json.dumps(value, sort_keys=True)}")
             continue

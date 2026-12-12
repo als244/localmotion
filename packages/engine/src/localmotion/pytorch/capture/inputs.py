@@ -22,6 +22,7 @@ def flat_runtime_arguments(
     *,
     kwargs: Mapping[str, Any] | None = None,
     constant_values: Mapping[str, torch.Tensor] | None = None,
+    nonresident_parameters: frozenset[str] = frozenset(),
 ) -> list[object]:
     """Combine original registered state with one guarded user invocation."""
 
@@ -36,7 +37,13 @@ def flat_runtime_arguments(
         if spec.kind is InputKind.PARAMETER:
             if spec.target is None:
                 raise PlanningError("Export parameter input has no target")
-            flat[index] = model.get_parameter(spec.target)
+            # A file-backed input represents a cache. The logical weight
+            # cannot serve as a sample of that cache.
+            flat[index] = (
+                None
+                if spec.target in nonresident_parameters
+                else model.get_parameter(spec.target)
+            )
         elif spec.kind is InputKind.BUFFER:
             if spec.target is None:
                 raise PlanningError("Export buffer input has no target")

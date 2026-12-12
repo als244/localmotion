@@ -200,7 +200,11 @@ def _file_targets(
     chunk_bytes: int,
 ) -> Iterator[tuple[str, TensorChunk, int]]:
     for tensor in owned_tensors(state, skip_shared=skip_shared):
-        if tensor.alias not in state.initial or not tensor.length:
+        if (
+            tensor.alias in state.file_caches
+            or tensor.alias not in state.initial
+            or not tensor.length
+        ):
             continue
         if chunk_bytes < tensor.dtype.itemsize:
             raise ValueError("chunk_bytes must hold at least one tensor element")
@@ -249,6 +253,20 @@ def visit_tensors(
         if names is not None and tensor.chunk(0, prefix).name not in names:
             continue
         if initialize and tensor.alias not in state.initial:
+            continue
+        if tensor.alias in state.file_caches:
+            cache = state.file_caches[tensor.alias]
+            spans = (
+                ranges(tensor.chunk(0, prefix), tensor.length)
+                if initialize and callable(ranges)
+                else None
+            )
+            if spans is not None:
+                cache.bind(spans)
+            else:
+                chunks = cache.initialize if initialize else cache.export
+                for start, data in chunks(tensor.dtype, chunk_bytes):
+                    callback(tensor.chunk(start, prefix), data)
             continue
         if initialize and tensor.length < tensor.capacity:
             for _, padding in state.spill.chunks(

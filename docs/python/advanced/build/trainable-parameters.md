@@ -129,6 +129,58 @@ case = BuildCase(2048, build=BuildOptions(
 ))
 ```
 
+## File-backed frozen embeddings
+
+Use `"ssd"` for a frozen embedding when the table would take too much pinned
+host memory. Other parameters and adapters can still train. For example, to
+fine-tune Qwen4 with a cache of up to 65,536 rows per worker, use this case
+with your usual packed-text limits.
+
+```python
+from localmotion_client import BuildCase, LoRA, Model
+from localmotion_client.preparation import BuildOptions
+
+table = "*.ngram_embedding.weight"
+model = Model.from_pretrained("/models/Qwen4-35B-A3B", lora=LoRA(rank=32))
+case = BuildCase(2048, build=BuildOptions(
+    mapped_parameters={table: "ssd"},
+    ssd_cache_rows={table: 65_536},
+))
+```
+
+Build accepts a contiguous, frozen 2D parameter used only for row lookups.
+Supported consumers include `torch.nn.Embedding`, `index_select` on dimension
+zero and the dense and scaled FP8 embedding operators used by Qwen4. A tied
+output projection would need the full table, so Build rejects it. To update
+the table itself, select [host placement](#pinned-host-parameters).
+
+The default cache targets 64 MiB per table per worker. Set `ssd_cache_rows`
+to choose a different capacity. For a 128-feature BF16 row, the example
+reserves 16 MiB of rows plus 512 KiB of slot indices and up to 63 bytes for
+alignment in pinned spill. The full logical shape and parameter name stay
+in the checkpoint and parameter summary. Use the same placement and capacity
+for all plans sharing a table.
+
+Each lookup sends row IDs to the CPU. The worker reads missing rows from
+the local files into the pinned cache, reuses duplicate rows and processes
+oversized requests in windows. A GPU kernel reads the mapped indices and
+rows directly. Only the lookup result needs device storage. File pages
+remain reclaimable by the OS. This path uses neither unified memory
+nor host-to-device copies of table weights.
+
+Keep the checkpoint files available and unchanged for the worker's lifetime.
+For a matching safetensors layout, the worker opens read-only ranges without
+reading the table at startup. Generated weights, conversions and archive
+restores without direct ranges stream through bounded host chunks into a
+private temporary file. In those cases allow one table's worth of additional
+disk space per worker and put `TMPDIR` on a filesystem with enough space.
+A full export streams all logical rows, including rows never accessed.
+
+Measure uses a populated synthetic cache. The plan includes the gather
+and the pinned cache allocation. Actual step times also include row-ID
+synchronization and file reads, which depend on access locality, SSD speed
+and the OS page cache. Compare runtime timings on representative inputs.
+
 ## What changes in the plan
 
 - **Backward and optimizer work.** A frozen parameter has no parameter gradient

@@ -47,6 +47,11 @@ _BUILTIN = {
     "torch.ops.localmotion.materialize_gradient.default": (
         "localmotion/gradient-storage-allocation@1"
     ),
+    # File I/O and cache hits affect only host work. The GPU gathers one
+    # output and uses a fixed sequence of windows determined by input shape.
+    "torch.ops.localmotion.file_embedding.default": (
+        "localmotion/file-embedding-allocation@1"
+    ),
     "torch.ops.localmotion.pad_storage.default": (
         "localmotion/gradient-storage-allocation@1"
     ),

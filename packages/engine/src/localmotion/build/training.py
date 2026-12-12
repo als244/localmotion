@@ -28,7 +28,7 @@ from localmotion.resources.description import validate_resources
 from .common import build_setup, compile_artifacts
 from .finalize import finalize_tasks
 from .gradient_ops import capture_gradient_operations
-from .mapped import map_parameters, model_placements
+from .mapped import file_caches, map_parameters, model_placements
 from .mutations import pad_mutations
 from .optimizer import capture_update
 from .optimizer_alignment import optimizer_input_offsets
@@ -57,6 +57,7 @@ def build_forward_backward(
     grad_dtype: torch.dtype | None = None,
     parallelism: Parallelism | None = None,
     mapped_parameters: Mapping[str, str] | None = None,
+    ssd_cache_rows: Mapping[str, int] | None = None,
     sparse_gradient_rows: Mapping[str, int] | None = None,
     resources: Mapping[str, Resource] | None = None,
     operator_preparation: Sequence[OperatorPreparation] = (),
@@ -115,8 +116,11 @@ def build_forward_backward(
     parallelism : Parallelism, optional
         Ownership across ranks. By default one rank.
     mapped_parameters : mapping of str to str, optional
-        Parameter names or globs selecting pinned host spill (``"host"``) for
-        direct CUDA kernel access. Overrides the model's declarations.
+        Parameter names or globs selecting pinned host spill (``"host"``) or
+        a frozen file-backed embedding (``"ssd"``). Overrides model defaults.
+    ssd_cache_rows : mapping of str to int, optional
+        Maximum resident rows per SSD table. Defaults to a 64 MiB cache.
+        Requests larger than the cache are processed in batches.
     sparse_gradient_rows : mapping of str to int, optional
         Per-update row capacity for mapped parameters with compact gradient
         producer and optimizer contracts. Accumulation uses FP32.
@@ -168,6 +172,7 @@ def build_forward_backward(
         grad_dtype=grad_dtype,
         parallelism=parallelism,
         mapped_parameters=mapped_parameters,
+        ssd_cache_rows=ssd_cache_rows,
         sparse_gradient_rows=sparse_gradient_rows,
         resources=resources,
         operator_preparation=operator_preparation,
@@ -197,6 +202,7 @@ def _build_training(
     runtime_gradient_scale: bool = False,
     chunking: ChunkPolicy | ChunkRegions | None = None,
     mapped_parameters: Mapping[str, str] | None = None,
+    ssd_cache_rows: Mapping[str, int] | None = None,
     sparse_gradient_rows: Mapping[str, int] | None = None,
     resources: Mapping[str, Resource] | None = None,
     operator_preparation: Sequence[OperatorPreparation] = (),
@@ -213,6 +219,7 @@ def _build_training(
     ):
         raise TypeError("graph_pair_policy must be a GraphPairPolicy or None")
     placements = model_placements(model, mapped_parameters)
+    caches = file_caches(model, placements, ssd_cache_rows)
     spec, parameters = model_parallelism(model, parallelism, mapped_names=placements)
     for parameter in parameters:
         if (
@@ -255,6 +262,7 @@ def _build_training(
         graph_pair_policy=graph_pair_policy,
         gradient_dtype=grad_dtype,
         device_index=device.index,
+        caches=caches,
         mapped_parameters=frozenset(f"model.{name}" for name in placements),
         sparse_rows={f"model.{name}": n for name, n in capacities.items()},
         gradient_shards={
@@ -337,7 +345,7 @@ def _build_training(
     program = attach_resources(
         attach_parallelism(program, spec, parameters), resources or {}
     )
-    program = map_parameters(program, placements)
+    program = map_parameters(program, placements, caches)
     if not finalize:
         return replace(
             program,

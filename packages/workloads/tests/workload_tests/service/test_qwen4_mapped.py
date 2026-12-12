@@ -1,6 +1,9 @@
-"""Public Qwen4 training with a frozen, dense-gradient or row-sparse host table."""
+"""Public Qwen4 training with host and file-backed embeddings."""
 
 import math
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 import torch
@@ -26,6 +29,67 @@ from localmotion_client.preparation import BuildOptions, MeasurementConfig
 from localmotion_client.text import text_batch
 
 
+@pytest.mark.cuda
+def test_scaled_fp8_file_lookup_preserves_provider_and_values(tmp_path):
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    import mlops
+
+    from localmotion import (
+        CommunicationInfo,
+        MemoryBudgets,
+        apply_measurements,
+        build_forward,
+        measure_computation,
+        plan_program,
+    )
+
+    class Lookup(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.weight = torch.nn.Parameter(
+                torch.empty(23, 128, device="meta", dtype=torch.float8_e4m3fn),
+                requires_grad=False,
+            )
+            self.register_buffer(
+                "scale", torch.empty(1, device="meta", dtype=torch.bfloat16)
+            )
+
+        def forward(self, ids):
+            return mlops.scaled_fp8_embedding(ids, self.weight, self.scale)
+
+    program = build_forward(
+        Lookup(),
+        example_args=(torch.zeros(2, 4, dtype=torch.long),),
+        mapped_parameters={"weight": "ssd"},
+        ssd_cache_rows={"weight": 3},
+    )
+    operators = {
+        op["operator"]
+        for deps in program.bindings["operator_dependencies"].values()
+        for op in deps
+    }
+    assert {"localmotion::file_embedding", "mlops::scaled_fp8_embedding"} <= operators
+    measured = measure_computation(program, warmup_seconds=0.001, measure_seconds=0.002)
+    plan = plan_program(
+        apply_measurements(program, measured),
+        memory_budgets=MemoryBudgets(2 << 30, 64 << 20),
+        communication_info=CommunicationInfo(1e10, 1e10),
+    )
+    plan.save(tmp_path / "plan.lm")
+    worker = Path(__file__).parent / "helpers/_file_embedding.py"
+    subprocess.run(
+        [
+            sys.executable,
+            *(["-S"] if sys.flags.no_site else []),
+            str(worker),
+            str(tmp_path),
+        ],
+        check=True,
+        timeout=120,
+    )
+
+
 def exported_table_checksum(training, destination):
     weights = training.export_weights(weights="compute").result(120)
     root = weights.download(destination).result(60)
@@ -43,11 +107,16 @@ def exported_table_checksum(training, destination):
 
 @pytest.mark.cuda
 @pytest.mark.parametrize(
-    "train_table,capacity",
-    [(False, None), (True, None), (True, 40)],
-    ids=["frozen", "dense", "row-sparse"],
+    "backing,train_table,capacity",
+    [
+        ("host", False, None),
+        ("ssd", False, None),
+        ("host", True, None),
+        ("host", True, 40),
+    ],
+    ids=["frozen", "ssd", "dense", "row-sparse"],
 )
-def test_engram_public_training(tmp_path, train_table, capacity):
+def test_engram_public_training(tmp_path, backing, train_table, capacity):
     if not torch.cuda.is_available():
         pytest.skip("requires CUDA")
     table = "*.ngram_embedding.weight"
@@ -77,7 +146,8 @@ def test_engram_public_training(tmp_path, train_table, capacity):
                 BuildCase(
                     8,
                     build=BuildOptions(
-                        mapped_parameters={table: "host"},
+                        mapped_parameters={table: backing},
+                        ssd_cache_rows={table: 5} if backing == "ssd" else None,
                         sparse_gradient_rows=None
                         if capacity is None
                         else {table: capacity},
@@ -118,7 +188,7 @@ def test_engram_public_training(tmp_path, train_table, capacity):
             }
             grads = saved.program.bindings["mapped_gradients"]
             assert mapped and all(
-                g.mapped_backing == "host"
+                g.mapped_backing == backing
                 for g in saved.program.alias_groups
                 if g.alias_group_id in mapped
             )
@@ -127,6 +197,12 @@ def test_engram_public_training(tmp_path, train_table, capacity):
                 for action in saved.schedule.actions
                 if action.kind.value in {"fetch", "evict"}
             )
+            if backing == "ssd":
+                (bank,) = (
+                    g for g in saved.program.alias_groups if g.alias_group_id in mapped
+                )
+                assert bank.mapped_cache_bytes == 5 * (8 * 2 + 8)
+                assert bank.spill_size_bytes < bank.size_bytes
             assert len(grads) == int(train_table)
             if train_table:
                 grad = next(

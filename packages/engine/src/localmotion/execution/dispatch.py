@@ -116,9 +116,18 @@ def _run(
             observations.observe(bound, arguments)
         if task is not None:
             task.before_task_exit_ns = time.perf_counter_ns()
-        leaves, _ = tree_flatten(
-            () if bound.function is None else bound.function(*arguments)
-        )
+        if state.caches_by_pointer and bound.function is not None:
+            from localmotion.pytorch.file_embedding import active_caches
+
+            token = active_caches.set(state.caches_by_pointer)
+            try:
+                result = bound.function(*arguments)
+            finally:
+                active_caches.reset(token)
+        else:
+            result = () if bound.function is None else bound.function(*arguments)
+        leaves, _ = tree_flatten(result)
+        del result
         if task is not None:
             assert trace is not None
             task.after_task_enter_ns = time.perf_counter_ns()

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import inspect
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 import torch
@@ -33,6 +33,22 @@ def _check_registration(definition: CustomOpDef, origin: str) -> None:
             )
 
 
+def _operators(module: torch.fx.GraphModule) -> Iterator[torch._ops.OpOverload]:
+    for node in module.graph.nodes:
+        # A higher-order operator can also carry an op in its arguments.
+        for value in tree_leaves((node.target, node.args, node.kwargs)):
+            if isinstance(value, torch._ops.OpOverload):
+                yield value
+        # A scaled file lookup still needs the original gather registration
+        # in a fresh worker, even if no other operation uses that provider.
+        if (
+            isinstance(node.target, torch._ops.OpOverload)
+            and node.target._schema.name == "localmotion::file_embedding"
+            and node.args[2] is not None
+        ):
+            yield torch.ops.mlops.scaled_fp8_embedding.default
+
+
 def operator_dependencies(graph: torch.fx.GraphModule) -> tuple[dict[str, str], ...]:
     """Describe non-ATen ops without serializing live Python/module objects.
 
@@ -45,15 +61,7 @@ def operator_dependencies(graph: torch.fx.GraphModule) -> tuple[dict[str, str], 
     for module in graph.modules():
         if not isinstance(module, torch.fx.GraphModule):
             continue
-        # Functionalized/effectful calls can carry an op as an argument to a
-        # higher-order operator rather than as the direct node target.
-        operations = (
-            value
-            for node in module.graph.nodes
-            for value in tree_leaves((node.target, node.args, node.kwargs))
-            if isinstance(value, torch._ops.OpOverload)
-        )
-        for op in operations:
+        for op in _operators(module):
             name = op._schema.name
             if op.namespace in {"aten", "prims", "inductor", "profiler"}:
                 continue

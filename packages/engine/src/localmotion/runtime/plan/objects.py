@@ -55,7 +55,7 @@ class PlanObjects:
         }
         self._size_by_alias: dict[str, int] = {
             item.alias_group_id: item.spill_size_bytes
-            if item.mapped_backing == "host"
+            if item.mapped_backing is not None
             else item.size_bytes
             for item in program.alias_groups
         }

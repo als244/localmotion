@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 from torch import nn
@@ -27,8 +27,8 @@ def parameter_placements(
     for patterns in (defaults, overrides):
         if patterns:
             validate_selectors(names, patterns)
-            if any(value != "host" for value in patterns.values()):
-                raise ValueError("mapped parameter placement must be host")
+            if any(value not in ("host", "ssd") for value in patterns.values()):
+                raise ValueError("mapped parameter backing must be host or ssd")
     selected = {}
     for names in groups.values():
         placement = select(names, overrides or {}, select(names, defaults or {}, None))
@@ -50,7 +50,63 @@ def model_placements(
     )
 
 
-def map_parameters(program: Program, selected: Mapping[str, str]) -> Program:
+@dataclass(frozen=True)
+class FileCache:
+    rows: int
+    row_bytes: int
+
+    @property
+    def nbytes(self) -> int:
+        # Contiguous rows, then one naturally aligned int64 slot per lookup.
+        return (self.rows * self.row_bytes + 7) // 8 * 8 + self.rows * 8
+
+
+def file_caches(
+    model: nn.Module,
+    placements: Mapping[str, str],
+    selectors: Mapping[str, int] | None,
+) -> dict[str, FileCache]:
+    if not selectors and "ssd" not in placements.values():
+        return {}
+    selectors = selectors or {}
+    parameters = dict(model.named_parameters(remove_duplicate=False))
+    validate_selectors(tuple(parameters), selectors)
+    if any(type(n) is not int or n < 1 for n in selectors.values()):
+        raise ValueError("ssd_cache_rows must give a positive row capacity")
+    groups: dict[int, list[str]] = defaultdict(list)
+    for name, value in parameters.items():
+        groups[id(value)].append(name)
+    result = {}
+    for names in groups.values():
+        name = names[0]
+        capacity = select(names, selectors, None)
+        if placements.get(name) != "ssd":
+            if capacity is not None:
+                raise ValueError(f"{name}: ssd_cache_rows requires SSD placement")
+            continue
+        table = parameters[name]
+        if table.requires_grad:
+            raise ValueError(
+                f"{name}: SSD placement requires a frozen table. Use host for training"
+            )
+        if (
+            table.ndim != 2
+            or not table.numel()
+            or not table.is_contiguous()
+            or table.storage_offset()
+            or table.untyped_storage().nbytes() != table.nbytes
+        ):
+            raise ValueError(f"{name}: SSD placement requires a contiguous 2D table")
+        row_bytes = table.size(1) * table.element_size()
+        rows = capacity or max(1, (64 << 20) // (row_bytes + 8))
+        spec = FileCache(min(table.size(0), rows), row_bytes)
+        result.update(dict.fromkeys(names, spec))
+    return result
+
+
+def map_parameters(
+    program: Program, selected: Mapping[str, str], caches: Mapping[str, FileCache]
+) -> Program:
     if not selected:
         return program
     aliases = {o.object_id: o.alias_group_id for o in program.objects}
@@ -59,6 +115,18 @@ def map_parameters(program: Program, selected: Mapping[str, str]) -> Program:
         for row in program.bindings["registrations"]
         if row["name"] in selected
     }
+    layouts = {
+        aliases[row["object_id"]]: caches[row["name"]]
+        for row in program.bindings["registrations"]
+        if row["name"] in caches
+    }
+    if layouts:
+        for row in program.bindings["registrations"]:
+            layout = layouts.get(aliases[row["object_id"]])
+            if layout is not None and layout != caches.get(row["name"]):
+                raise ValueError(
+                    "all views of an SSD table must use the same row cache"
+                )
     for row in program.bindings.get("gradients", ()):
         name = row["parameter_name"]
         if name in selected:
@@ -97,6 +165,11 @@ def map_parameters(program: Program, selected: Mapping[str, str]) -> Program:
             replace(
                 a,
                 mapped_backing=mapped[a.alias_group_id],
+                mapped_cache_bytes=(
+                    layouts[a.alias_group_id].nbytes
+                    if a.alias_group_id in layouts
+                    else None
+                ),
                 shared_residency=SharedResidencyPolicy.SHARED_WRITABLE_CAUSAL
                 if a.alias_group_id in writes
                 else SharedResidencyPolicy.SHARED_READ_ONLY,
