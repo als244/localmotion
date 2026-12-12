@@ -54,10 +54,14 @@ for the service, staging buffers and the operating system's file cache.
 
 The BF16 checkpoint stores 38.15 GiB of Engram weights. The planner budgets two
 pinned buffers for rows and their indices. Together they take 528 MiB at 64K,
-1,056 MiB at 128K and 2,112 MiB at 256K per worker. Measure times the GPU gather with a populated cache.
-Execute also reads missing rows from the checkpoint. Early updates can
-take longer while the OS file cache warms up. The 50-update averages
-include those reads. The main benchmark table uses the trace for update 51.
+1,056 MiB at 128K and 2,112 MiB at 256K per worker. Measure times the GPU
+gather with a populated cache. Execute also reads missing rows from the
+checkpoint. Early updates can take longer while the OS file cache warms up.
+
+The published benchmark reports below used the earlier single 64 MiB cache.
+Their 50-update averages include file reads. The main benchmark table uses
+the trace for update 51. Rebuild, measure and plan to reserve both buffers
+and use the current chunk and attention kernels.
 
 The reports count recomputation of entire stages. Even when that count is
 zero, a compiled LoRA backward task can repeat the Engram lookup internally.
