@@ -79,7 +79,7 @@ def build(settings, context):
     # Query tiles, candidate blocks and grouped KV gradients use shape-bounded
     # scratch. Packed positions only select which rows enter each tile.
     attention = "mlops/selected-block-gqa@1"
-    ranking = "mlops/compressed-block-topk@3"
+    ranking = "mlops/compressed-block-topk@4"
     embedding = "mlops/scaled-embedding-gather@1"
     return replace(
         result,
@@ -107,7 +107,7 @@ def build(settings, context):
             "torch.ops.mlops.selected_block_gqa_fwd.default": attention,
             "torch.ops.mlops.selected_block_gqa_bwd.default": attention,
             "torch.ops.mlops.selected_block_gqa_grouped_bwd.default": (
-                "mlops/selected-block-gqa-grouped@1"
+                "mlops/selected-block-gqa-grouped@2"
             ),
             (
                 "torch.ops.mlops.embedding_builtin_deterministic_bwd_accumulate.default"

@@ -76,6 +76,14 @@ storage and that every use of the tensor and its views leads to a read-only
 matrix product. It leaves mutations, opaque uses and task outputs alone.
 Custom policies opt in because their input indices can change.
 
+A chunk can read a contiguous, 16-byte-aligned input slice directly.
+The executor keeps private copies for mutated inputs, incompatible layouts
+and graphs that depend on absolute storage offsets. When a nested region
+runs only once, it can return its result directly if shape, strides, storage
+size and aliases match the public output. Multi-chunk regions still assemble
+their sliced outputs. Rebuild and measure to use these allocation changes.
+Saved executables keep their original allocation behavior.
+
 In the Qwen block, projection regions run once per 8K chunk. The attention
 region runs once for the entire sequence.
 

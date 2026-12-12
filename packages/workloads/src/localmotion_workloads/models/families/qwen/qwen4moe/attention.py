@@ -65,6 +65,7 @@ class SparseAttention(Attention):
                 positions,
                 c.indexer_compress_ratio,
                 c.indexer_budget,
+                physical_blocks=True,
             )
         return mlops.selected_block_attention(
             query, key, value, starts, c.indexer_compress_ratio
