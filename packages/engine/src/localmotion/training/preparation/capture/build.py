@@ -88,6 +88,8 @@ def build_template(
             )
         with torch.device("meta"):
             model = setup.model.create(build=template.model_build)
+        if template.prefetch_rows:
+            model.ssd_prefetch_rows = dict(template.prefetch_rows)
         program = build_operation(
             model,
             template.binding,

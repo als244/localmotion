@@ -10,6 +10,7 @@ import weakref
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from functools import cache
+from threading import Event
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -77,7 +78,14 @@ def _pool() -> ThreadPoolExecutor:
 class FileRowCache:
     """A single executor lease shared by all calls using this frozen table."""
 
-    def __init__(self, host: torch.Tensor, shape: tuple[int, int], dtype: torch.dtype):
+    def __init__(
+        self,
+        host: torch.Tensor,
+        shape: tuple[int, int],
+        dtype: torch.dtype,
+        *,
+        double_buffer: bool = False,
+    ):
         if (
             host.device.type != "cpu"
             or host.dtype != torch.uint8
@@ -85,6 +93,16 @@ class FileRowCache:
             or not host.is_contiguous()
         ):
             raise ValueError("the SSD cache requires contiguous host bytes")
+        self.peer: FileRowCache | None = None
+        self.offset_bytes = 0
+        self._second = False
+        self._ready: Event | None = None
+        if double_buffer:
+            if host.numel() % 2:
+                raise ValueError("unequal SSD row buffers")
+            host, spare = host.chunk(2)
+            self.peer = FileRowCache(spare, shape, dtype)
+            self.peer.offset_bytes = host.numel()
         self.rows, width = shape
         self.row_bytes = width * dtype.itemsize
         self.nbytes = self.rows * self.row_bytes
@@ -101,6 +119,30 @@ class FileRowCache:
         self._last: tuple[Indices, Indices] | None = None
         self._reset([])
         self._pending: torch.cuda.Event | None = None
+
+    def inactive(self) -> FileRowCache:
+        assert self.peer is not None
+        return self if self._second else self.peer
+
+    def activate(self, ready: Event) -> None:
+        """Rotate only between synchronized calls. Wait at first use."""
+        assert self.peer is not None
+        self._second = not self._second
+        self._ready = ready
+
+    def current(self) -> FileRowCache:
+        if self._ready is not None:
+            self._ready.wait()
+            self._ready = None
+        if self._second:
+            assert self.peer is not None
+            return self.peer
+        return self
+
+    def _bind(self, parts: list[_Extent]) -> None:
+        self._reset(parts)
+        if self.peer is not None:
+            self.peer._reset(parts)
 
     def bind(self, spans: Iterable[FileRange]) -> None:
         """Open checkpoint ranges in tensor order without faulting their data in."""
@@ -119,7 +161,7 @@ class FileRowCache:
             start += size
         if start != self.nbytes:
             raise ValueError("SSD checkpoint ranges do not cover the logical table")
-        self._reset(parts)
+        self._bind(parts)
 
     def initialize(
         self,
@@ -133,7 +175,7 @@ class FileRowCache:
                 stream.write(memoryview(tensor.view(torch.uint8).numpy()))
             stream.flush()
             source = _Source(os.dup(stream.fileno()))
-            self._reset([_Extent(0, self.nbytes, source, 0)])
+            self._bind([_Extent(0, self.nbytes, source, 0)])
 
     def _reset(self, parts: list[_Extent]) -> None:
         self._last = None

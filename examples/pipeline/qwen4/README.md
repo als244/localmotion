@@ -2,7 +2,7 @@
 
 Train Qwen4 on FineWeb-Edu using one sequence per optimizer update. Choose a
 variant with `QWEN_VARIANT`. All variants keep the frozen Engram table in the
-checkpoint files and use about 64 MiB of pinned spill per worker to cache rows.
+checkpoint files and queue one batch ahead to overlap row reads with training.
 Stage the checkpoint on the worker's local SSD and keep it available during training.
 LocalMotion opens the files in place, so a path on shared storage sends row
 reads to that filesystem.
@@ -52,9 +52,9 @@ The same measurements can be used for each budget on that GPU.
 The host spill budget caps the pinned pool. Allow additional host memory
 for the service, staging buffers and the operating system's file cache.
 
-The BF16 checkpoint stores 38.15 GiB of Engram weights. The pinned row
-cache saves about 38.09 GiB of spill compared with keeping the full table
-in host memory. Measure times the GPU gather with a populated cache.
+The BF16 checkpoint stores 38.15 GiB of Engram weights. The planner budgets two
+pinned buffers for rows and their indices. Together they take 528 MiB at 64K,
+1,056 MiB at 128K and 2,112 MiB at 256K per worker. Measure times the GPU gather with a populated cache.
 Execute also reads missing rows from the checkpoint. Early updates can
 take longer while the OS file cache warms up. The 50-update averages
 include those reads. The main benchmark table uses the trace for update 51.
@@ -64,9 +64,11 @@ zero, a compiled LoRA backward task can repeat the Engram lookup internally.
 The last-two-block variants run the frozen prefix only once.
 
 At 256K, the BF16 model requests 16 rows per token, or 4,194,304 rows per
-lookup. The worker processes 17 windows. In each window it deduplicates row
-IDs, waits for missing rows to load, then lets the GPU read the pinned cache
-directly. The rows are 256 bytes each. Physical SSD traffic depends on which
+lookup. The worker predicts row IDs from the next batch's tokens and document
+boundaries, deduplicates them and fills the inactive buffer. The GPU can
+read the active buffer directly throughout forward and recomputation.
+Only the first lookup needs to wait if the next buffer is still filling.
+The rows are 256 bytes each. Physical SSD traffic depends on which
 file pages are already in memory.
 
 ## FP8 checkpoint

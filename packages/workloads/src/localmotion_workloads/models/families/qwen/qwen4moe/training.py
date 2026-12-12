@@ -1,9 +1,11 @@
 """Qwen4 packed text training."""
 
 from dataclasses import replace
+from functools import partial
 
 from localmotion_workloads.components import moe_provider
 from localmotion_workloads.components.decoder import register as register_decoder
+from localmotion_workloads.inputs.text import preparation as text
 
 from ..qwen35moe import training as hybrid_moe
 from . import config
@@ -12,6 +14,49 @@ from . import config
 class Settings(hybrid_moe.Settings):
     family = "qwen4moe"
     catalog = config
+
+
+def _row_ids(c, layer, arrays):
+    import mlops
+    import torch
+
+    from localmotion_workloads.models.decoder.packing import packed_metadata
+
+    from .ngram import constants
+
+    tokens = torch.tensor(arrays[text.TOKENS])
+    lengths = torch.tensor(arrays[text.LENGTHS])
+    positions = packed_metadata(tokens, lengths, capacity=c.max_seq_len).positions
+    buffers = constants(c, layer)
+    return (
+        mlops.qwen4.ngram_indices(
+            tokens,
+            positions,
+            torch.tensor(buffers["layer_multipliers"]),
+            torch.tensor(buffers["ngram_heads_vocab_sizes"]),
+            torch.tensor(buffers["ngram_heads_offsets"]),
+            c.eos_token_id,
+        )
+        .numpy()
+        .reshape(-1)
+    )
+
+
+def adapter(settings, layout):
+    from localmotion.training.components import RowLookup
+
+    c = config.Config(**settings.architecture)
+    (tokens,) = layout.local_shape(text.TOKENS)
+    return replace(
+        text.adapter(settings, layout),
+        row_lookups={
+            f"blocks.{layer - 1}.ple.ple_embedding.ngram_embedding.weight": RowLookup(
+                tokens * (c.ngram_size - 1) * c.heads_per_ngram,
+                partial(_row_ids, c, layer - 1),
+            )
+            for layer in c.ple_layer_ids
+        },
+    )
 
 
 def gradient_rules(settings):
@@ -76,6 +121,7 @@ def register(registry):
         registry,
         Settings,
         build=build,
+        input_adapter=adapter,
         configure=Settings.configure,
         gradient_destinations=gradient_rules,
         sources=(

@@ -111,10 +111,11 @@ def exported_table_checksum(training, destination):
     [
         ("host", False, None, "host"),
         (None, False, None, "ssd"),
+        ("ssd", False, None, "ssd"),
         (None, True, None, "host"),
         (None, True, 40, "host"),
     ],
-    ids=["frozen-host-override", "frozen-ssd", "dense", "row-sparse"],
+    ids=["frozen-host-override", "frozen-ssd", "ssd-windowed", "dense", "row-sparse"],
 )
 def test_engram_public_training(tmp_path, override, train_table, capacity, backing):
     if not torch.cuda.is_available():
@@ -147,7 +148,7 @@ def test_engram_public_training(tmp_path, override, train_table, capacity, backi
                     8,
                     build=BuildOptions(
                         mapped_parameters={table: override} if override else None,
-                        ssd_cache_rows={table: 5} if backing == "ssd" else None,
+                        ssd_cache_rows={table: 5} if override == "ssd" else None,
                         sparse_gradient_rows=None
                         if capacity is None
                         else {table: capacity},
@@ -201,7 +202,12 @@ def test_engram_public_training(tmp_path, override, train_table, capacity, backi
                 (bank,) = (
                     g for g in saved.program.alias_groups if g.alias_group_id in mapped
                 )
-                assert bank.mapped_cache_bytes == 5 * (8 * 2 + 8)
+                if override == "ssd":
+                    assert bank.mapped_cache_bytes == 5 * (8 * 2 + 8)
+                    assert not saved.program.bindings.get("mapped_prefetch")
+                else:
+                    assert bank.mapped_cache_bytes == 2 * 8 * 4 * (8 * 2 + 8)
+                    assert set(saved.program.bindings["mapped_prefetch"]) == mapped
                 assert bank.spill_size_bytes < bank.size_bytes
             assert len(grads) == int(train_table)
             if train_table:
@@ -235,12 +241,16 @@ def test_engram_public_training(tmp_path, override, train_table, capacity, backi
                 before = exported_table_checksum(training, tmp_path / "before")
                 batch = text_batch([[8, 7, 9, 3, 7, 9, 2, 7, 9]])
                 losses = []
-                for i in range(2):
-                    step = training.step(
+                pending = [
+                    training.step(
                         batch,
                         optim={"lr": 0.001, "weight_decay": 0.0},
                         runtime_trace=i == 1,
-                    ).result(180)
+                    )
+                    for i in range(2)
+                ]
+                for request in pending:
+                    step = request.result(180)
                     losses.append(step.loss)
                 assert (
                     all(math.isfinite(loss) for loss in losses)

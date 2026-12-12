@@ -42,6 +42,7 @@ def register(
     create=configuration.create,
     configure=None,
     build=configuration.build,
+    input_adapter=inputs.adapter,
     initialization=configuration.initialization,
     capture_context=training_options.capture_context,
     capabilities=None,
@@ -120,7 +121,7 @@ def register(
             if capabilities is not None
             else ("target_logprobs",)
             + (("router_statistics",) if settings.moe else ()),
-            input_adapter=inputs.adapter,
+            input_adapter=input_adapter,
             preparation=preset,
             configure=configure or partial(training_options.configure, label=family),
             layout_implementation=expert_parallel.layout_implementation

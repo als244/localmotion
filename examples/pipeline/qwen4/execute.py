@@ -53,16 +53,25 @@ def main():
             execution=Execution(max_staging_bytes=STAGING_BYTES, profiler=profiler),
         ).result()
         try:
+
+            def submit(update):
+                batch = data[update - 1]
+                return table.track(
+                    "step",
+                    training.step(
+                        batch, optim={"lr": 1e-5}, runtime_trace=update == trace_step
+                    ),
+                    batch=text_batch_statistics(batch),
+                )
+
             ordinary_seconds = 0.0
             with (OUTPUT / "updates.jsonl").open("x") as records:
+                pending = submit(1)
                 for update in range(1, steps + 1):
-                    batch = data[update - 1]
-                    pending = training.step(
-                        batch, optim={"lr": 1e-5}, runtime_trace=update == trace_step
-                    )
-                    result = table.track(
-                        "step", pending, batch=text_batch_statistics(batch)
-                    ).result()
+                    # Keep a single packed batch available for SSD lookahead.
+                    following = submit(update + 1) if update < steps else None
+                    result = pending.result()
+                    pending = following
                     if (
                         not math.isfinite(result.loss)
                         or result.completed_updates != update

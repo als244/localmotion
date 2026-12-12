@@ -91,6 +91,22 @@ type MetadataWriter = Callable[[AdapterContext, Mapping[Path, NDArray[Any]]], No
 
 
 @dataclass(frozen=True)
+class RowLookup:
+    """Predict one frozen table's row IDs from an immutable packed CPU frame.
+
+    The installed function must use only the supplied arrays and fixed constants.
+    Its output is a hint. The worker verifies the actual IDs at every lookup.
+    """
+
+    rows: int
+    indices: Callable[[Mapping[Path, NDArray[Any]]], NDArray[Any]]
+
+    def __post_init__(self) -> None:
+        if type(self.rows) is not int or self.rows <= 0 or not callable(self.indices):
+            raise ValueError("row lookup requires a positive bound and a CPU function")
+
+
+@dataclass(frozen=True)
 class InputAdapter:
     """Small functions and descriptions, without an adapter base class.
 
@@ -104,6 +120,7 @@ class InputAdapter:
     metadata: Sequence[TensorField] = ()
     fill: MetadataWriter | None = None
     padding_safe: bool = False
+    row_lookups: Mapping[str, RowLookup] = dataclass_field(default_factory=dict)
 
     def __post_init__(self) -> None:
         views = None if self.views is None else tuple(self.views)
@@ -122,6 +139,13 @@ class InputAdapter:
             raise TypeError("metadata fill must be callable")
         if type(self.padding_safe) is not bool:
             raise TypeError("padding_safe must be boolean")
+        lookups = dict(self.row_lookups)
+        if any(
+            not isinstance(name, str) or not name or not isinstance(spec, RowLookup)
+            for name, spec in lookups.items()
+        ):
+            raise ValueError("row lookups must map parameter names to RowLookup")
+        object.__setattr__(self, "row_lookups", MappingProxyType(lookups))
         object.__setattr__(self, "views", views)
         object.__setattr__(self, "metadata", fields)
 

@@ -1,7 +1,12 @@
 """Public extension hooks shared by external models and supplied workloads."""
 
 from localmotion.artifacts.component_layouts import ComponentLayout
-from localmotion.training.inputs.adapters import InputAdapter, InputLayout, InputView
+from localmotion.training.inputs.adapters import (
+    InputAdapter,
+    InputLayout,
+    InputView,
+    RowLookup,
+)
 
 from .build import ModelBuild, ModelBuildContext
 from .contracts import (
@@ -48,6 +53,7 @@ __all__ = [
     "ResolvedModel",
     "ResolvedObjective",
     "ResolvedOptimizer",
+    "RowLookup",
     "TensorInitializer",
     "UniformIntegers",
     "load_registry",

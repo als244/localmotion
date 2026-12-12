@@ -206,4 +206,9 @@ def worker_io_staging(
     output_peak = max(
         (frame.frame.write_bytes for frame in outputs.values()), default=0
     )
-    return max(input_peak, output_peak)
+    # One verified lookahead frame may overlap the current call's I/O.
+    ahead = any(
+        plan.program.bindings.get("mapped_prefetch")
+        for plan in prepared.plans[rank].values()
+    )
+    return max(input_peak, output_peak) + (input_peak if ahead else 0)

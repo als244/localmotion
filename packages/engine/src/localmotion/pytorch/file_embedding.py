@@ -24,13 +24,18 @@ def file_embedding(
 ) -> torch.Tensor:
     """Read only the rows for this invocation, in cache-sized windows."""
     caches = active_caches.get()
-    cache = None if caches is None else caches[table.data_ptr()]
+    cache = None if caches is None else caches[table.data_ptr()].current()
+    offset = 0 if cache is None else cache.offset_bytes
+    if offset:
+        table = table.as_strided(
+            table.shape, table.stride(), offset // table.element_size()
+        )
     rows, width = table.shape
     aligned = (table.nbytes + 7) // 8
-    if table.untyped_storage().nbytes() < (aligned + rows) * 8:
+    if table.untyped_storage().nbytes() < offset + (aligned + rows) * 8:
         raise ValueError("file embedding requires a mapped row cache and index scratch")
     slots = torch.empty(0, dtype=torch.long, device=table.device).set_(
-        table.untyped_storage(), aligned, (rows,), (1,)
+        table.untyped_storage(), offset // 8 + aligned, (rows,), (1,)
     )
     count = tokens.numel()
     shape = (*tokens.shape, width)

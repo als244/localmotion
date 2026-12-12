@@ -100,6 +100,7 @@ def serve(
         ),
         lambda reference: resolve_file(files, reference),
         FileOutputs(prepared.outputs, root=outputs),
+        row_root=files,
         traces=TraceFiles(
             prepared.traces,
             bundle=prepared.startup.bundle,

@@ -24,6 +24,7 @@ from localmotion.runtime.plan.tracing import TraceCapacities
 from .dispatch import dispatch
 from .distributed.checks import check_external_budget, check_invocation, coordinated
 from .distributed.sequence import independent_plans
+from .file_cache import FileRowCache
 from .inputs import stage_inputs
 from .paths import ExecutionPath
 from .results import ExecutionResult, collect_outputs
@@ -177,6 +178,21 @@ class Executor:
     def logical_rank(self) -> int:
         """This worker's logical rank in the Plans, whatever its launcher rank."""
         return 0 if self._distributed is None else self._distributed.groups.logical_rank
+
+    def _prefetch_tables(self) -> dict[str, FileRowCache]:
+        """Return each admitted double-buffer lease once, across all Plans."""
+        tables: dict[str, FileRowCache] = {}
+        seen: set[FileRowCache] = set()
+        for path in (*self._paths, *self._named_paths.values()):
+            storage = path.storage
+            if not storage.file_caches:
+                continue
+            for row in path.plan.program.bindings["registrations"]:
+                cache = storage.file_caches.get(storage.aliases[row["object_id"]])
+                if cache is not None and cache.peer is not None and cache not in seen:
+                    tables[row["name"]] = cache
+                    seen.add(cache)
+        return tables
 
     def initialize(
         self,

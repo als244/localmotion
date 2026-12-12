@@ -54,11 +54,13 @@ def model_placements(
 class FileCache:
     rows: int
     row_bytes: int
+    double_buffer: bool = False
 
     @property
     def nbytes(self) -> int:
         # Contiguous rows, then one naturally aligned int64 slot per lookup.
-        return (self.rows * self.row_bytes + 7) // 8 * 8 + self.rows * 8
+        bank = (self.rows * self.row_bytes + 7) // 8 * 8 + self.rows * 8
+        return bank * (2 if self.double_buffer else 1)
 
 
 def file_caches(
@@ -98,8 +100,15 @@ def file_caches(
         ):
             raise ValueError(f"{name}: SSD placement requires a contiguous 2D table")
         row_bytes = table.size(1) * table.element_size()
-        rows = capacity or max(1, (64 << 20) // (row_bytes + 8))
-        spec = FileCache(min(table.size(0), rows), row_bytes)
+        hints = getattr(model, "ssd_prefetch_rows", {})
+        ahead = max((hints.get(alias, 0) for alias in names), default=0)
+        # An explicit smaller cache keeps the windowed, synchronous contract.
+        rows = capacity or ahead or max(1, (64 << 20) // (row_bytes + 8))
+        spec = FileCache(
+            min(table.size(0), rows),
+            row_bytes,
+            double_buffer=bool(ahead and capacity is None and ahead <= table.size(0)),
+        )
         result.update(dict.fromkeys(names, spec))
     return result
 
@@ -151,6 +160,10 @@ def map_parameters(
     writes = {aliases[m.object_id] for t in program.tasks for m in t.mutations}
     writes.update(aliases[o] for t in program.tasks for o in t.outputs)
     bindings["mapped_initial"] = sorted(mapped)
+    if any(layout.double_buffer for layout in layouts.values()):
+        bindings["mapped_prefetch"] = sorted(
+            key for key, layout in layouts.items() if layout.double_buffer
+        )
     bindings["mapped_gradients"] = sorted(
         {
             aliases[row["gradient_object_id"]]

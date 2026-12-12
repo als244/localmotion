@@ -40,6 +40,7 @@ class CaptureTemplate:
     # Canonical JSON keeps nested provenance immutable without retaining another
     # mutable tree beside the descriptions used by the build worker.
     identity: str
+    prefetch_rows: Mapping[str, int]
 
     @property
     def kind(self) -> ProgramKind:
@@ -129,6 +130,14 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
         for binding in row.bindings.values()
     }
     model_family = tuple(unique_layouts[key] for key in sorted(unique_layouts))
+    # Shared parameters have one spill lease, even across different saved
+    # shapes. Include its capacity in each template's cache identity.
+    capacities: dict[str, int] = {}
+    for candidates in layouts.families.values():
+        for candidate in candidates:
+            for entry in candidate.bindings.values():
+                for name, hint in entry.inputs.adapter.row_lookups.items():
+                    capacities[name] = max(hint.rows, capacities.get(name, 0))
 
     def remember(binding: OperationBinding, row: LayoutCandidate) -> str:
         build = (
@@ -169,6 +178,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
         model_build = constructions[construction_key]
         provenance = {
             "version": 1,
+            **({"prefetch_rows": capacities} if capacities else {}),
             "binding": binding.signature(sources=setup.config.component_sources),
             "build": build.to_dict(),
             "model_build": model_build.to_dict(),
@@ -213,7 +223,15 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
         key = sha256(identity.encode()).hexdigest()
         templates.setdefault(
             key,
-            CaptureTemplate(key, binding, build, pattern, model_build, identity),
+            CaptureTemplate(
+                key,
+                binding,
+                build,
+                pattern,
+                model_build,
+                identity,
+                MappingProxyType(capacities),
+            ),
         )
         return key
 

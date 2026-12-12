@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from localmotion.orchestration.capture.runtime import UpdateCapture
 
     from .randomness import WorkerRandomness
+    from .row_prefetch import RowPrefetch
 
 
 class WorkerExecution:
@@ -46,6 +47,7 @@ class WorkerExecution:
         traces: TraceFiles | None = None,
         diagnostics: BufferBudget | None = None,
         capture: "UpdateCapture | None" = None,
+        ahead: "RowPrefetch | None" = None,
     ) -> None:
         self._executor, self._bindings = executor, bindings
         self._budget, self._collect = budget, collect
@@ -54,6 +56,7 @@ class WorkerExecution:
         self._randomness = randomness
         self._traces, self._diagnostics = traces, diagnostics
         self._capture = capture
+        self._ahead = ahead
         self._first_step = True
 
     def prepare(self, call: BoundWorkerCall) -> BoundWorkerCall:
@@ -122,6 +125,13 @@ class WorkerExecution:
     def _execute(
         self, call: BoundWorkerCall
     ) -> ArtifactRef | WorkerArtifacts | RankSaved | None:
+        if self._ahead is not None:
+            if call.command.request.operation == "close":
+                self._ahead.close()
+            elif call.command.request.operation == "restore":
+                self._ahead.invalidate()
+            elif call.frames:
+                self._ahead.begin(call.frames[0][0].reference.sha256)
         if call.command.request.operation == "restore":
             if self._restore is None:
                 raise ValueError("worker has no checkpoint loader")

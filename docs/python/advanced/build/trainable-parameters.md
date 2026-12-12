@@ -156,8 +156,17 @@ zero and the dense and scaled FP8 embedding operators used by Qwen4. A tied
 output projection would need the full table, so Build rejects it. To update
 the table itself, select [host placement](#pinned-host-parameters).
 
-The default cache targets 64 MiB per table per worker. Set `ssd_cache_rows`
-to choose a different capacity. For a 128-feature BF16 row, the example
+A workload can supply a CPU row-ID function and an upper bound through
+`InputAdapter.row_lookups`. Build then reserves two pinned buffers, each
+large enough for the largest declared lookup across the plans sharing that
+table. The worker can use a queued batch to fill the inactive buffer while
+the GPU processes the current batch. The first lookup for that batch waits
+for any unfinished reads. The worker checks the input digest before switching
+buffers and checks the actual IDs before using the rows. A missing or stale
+hint falls back to loading the requested rows during the lookup.
+
+Tables without a predictor use a single cache targeting 64 MiB. An explicit
+`ssd_cache_rows` selects a single cache and disables lookahead. For a 128-feature BF16 row, the example
 reserves 16 MiB of rows plus 512 KiB of slot indices and up to 63 bytes for
 alignment in pinned spill. The full logical shape and parameter name stay
 in the checkpoint and parameter summary. Use the same placement and capacity

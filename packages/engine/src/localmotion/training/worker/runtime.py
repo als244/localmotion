@@ -38,6 +38,7 @@ from .loop import WorkerLoop
 from .output_files import OutputSink
 from .output_frame import WorkerOutputFrame, prepare_output_frames, worker_io_staging
 from .protocol import WorkerCall, WorkerScope, WorkerStartup
+from .row_prefetch import RowPrefetch
 from .startup import await_start, report_ready
 from .trace_files import TraceBudget, TraceFiles, family_trace_budgets
 from .weights_reader import initialize_weights
@@ -180,6 +181,7 @@ class PreparedWorker:
         outputs: OutputSink,
         *,
         checkpoint_stream: BinaryIO | None = None,
+        row_root: Path | None = None,
         traces: TraceFiles | None = None,
         capture_progress: Callable[[ProfilerWindow], None] | None = None,
     ) -> Iterator["RunningWorker"]:
@@ -278,11 +280,32 @@ class PreparedWorker:
                             capture_settings, publish=capture_progress
                         )
 
+                    ahead = None
+                    if row_root is not None and (tables := executor._prefetch_tables()):
+                        ahead = RowPrefetch(
+                            row_root,
+                            self.startup.scope.rank,
+                            tables,
+                            [
+                                binding.inputs
+                                for rows in self.bindings.prepared.families.values()
+                                for row in rows
+                                for (
+                                    _,
+                                    rank,
+                                ), binding in row.source.layout.bindings.items()
+                                if rank == self.startup.scope.rank
+                                and binding.inputs.adapter.row_lookups
+                            ],
+                            budget,
+                        )
+                        owner.callback(ahead.close)
                     execution = WorkerExecution(
                         executor,
                         self.bindings,
                         budget,
                         outputs.collect,
+                        ahead=ahead,
                         restore=reader,
                         randomness=randomness,
                         traces=traces,
@@ -319,6 +342,8 @@ class PreparedWorker:
                         yield RunningWorker(executor, loop, budget)
                     finally:
                         loop.invalidate()
+                        if ahead is not None:
+                            ahead.close()
                         if capture is not None and capture.state in (
                             "pending",
                             "running",
@@ -341,6 +366,7 @@ class PreparedWorker:
         resolve: Callable[[ArtifactRef], Path],
         outputs: OutputSink,
         *,
+        row_root: Path | None = None,
         traces: TraceFiles | None = None,
         capture_progress: Callable[[ProfilerWindow], None] | None = None,
     ) -> None:
@@ -382,6 +408,7 @@ class PreparedWorker:
                 resolve,
                 outputs,
                 checkpoint_stream=writer,
+                row_root=row_root,
                 traces=traces,
                 capture_progress=capture_progress,
             ) as running:
