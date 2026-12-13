@@ -6,6 +6,7 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import ModuleType
 from unittest.mock import Mock
 
 import pytest
@@ -173,24 +174,56 @@ def test_chunk_and_retention_choices_resolve_with_checkpoint_router_weight(
 
 
 @pytest.mark.parametrize(
-    "variant,length,device,spill,moe_chunk,output",
+    "variant,length,device,spill,output",
     [
-        ("lora-64k", 65_536, 24, 112, 8192, "runs/qwen4"),
-        ("lora-200k", 204_800, 75, 200, 32_768, "runs/qwen4-lora-200k"),
-        ("lora-256k", 262_144, 75, 256, 32_768, "runs/qwen4-lora-256k"),
+        ("lora-64k", 65_536, 24, 112, "runs/qwen4"),
+        ("lora-200k", 204_800, 75, 200, "runs/qwen4-lora-200k"),
+        ("lora-256k", 262_144, 75, 256, "runs/qwen4-lora-256k"),
     ],
 )
-def test_qwen4_lora_variant(
-    monkeypatch, variant, length, device, spill, moe_chunk, output
-):
+def test_qwen4_lora_variant(monkeypatch, variant, length, device, spill, output):
     monkeypatch.setenv("QWEN_VARIANT", variant)
     monkeypatch.delenv("LOCALMOTION_OUTPUT", raising=False)
     recipe = runpy.run_module("examples.pipeline.qwen4.settings")
     assert recipe["workload"]().model.lora == LoRA(rank=32, alpha=32)
     assert recipe["SEQUENCE_LENGTH"] == length
     assert (recipe["DEVICE_GIB"], recipe["SPILL_GIB"]) == (device, spill)
-    assert recipe["DEFAULT_MOE_CHUNK"] == moe_chunk
     assert recipe["OUTPUT"] == Path(output)
+
+
+@pytest.mark.parametrize(
+    "variant", ["lora-64k", "last-two-64k", "last-two-128k", "lora-200k", "lora-256k"]
+)
+def test_qwen4_build_compares_projection_and_expert_chunks_independently(
+    monkeypatch, variant
+):
+    monkeypatch.setenv("QWEN_VARIANT", variant)
+    settings = ModuleType("examples.pipeline.qwen4.settings")
+    settings.__dict__.update(runpy.run_module(settings.__name__))
+    monkeypatch.setitem(sys.modules, settings.__name__, settings)
+    build = runpy.run_module("examples.pipeline.qwen4.build")
+    length = build["SEQUENCE_LENGTH"]
+
+    def chunks(case):
+        policy = case.build.to_dict()["chunking"]
+        if policy is None:
+            return length, length
+        config = policy["config"]
+        return config["chunk_size"], config["expert_chunk_size"]
+
+    candidates = build["candidates"]()
+    expected = (
+        [(8192, 32_768)]
+        if variant in ("lora-200k", "lora-256k")
+        else [(p, e) for p in (length, 8192) for e in (length, 8192, 32_768)]
+    )
+    assert [chunks(case) for case in candidates.cases] == expected
+    assert candidates.microbatch_limits == {
+        "max_sequence_length": length,
+        "max_sequences": 1,
+    }
+    custom = build["candidates"](projection_chunks=[0], moe_chunks=[8192])
+    assert [chunks(case) for case in custom.cases] == [(length, 8192)]
 
 
 @pytest.mark.parametrize(
@@ -204,7 +237,6 @@ def test_qwen4_last_two_variant_freezes_routers_and_sparse_indexers(
     recipe = runpy.run_module("examples.pipeline.qwen4.settings")
     assert recipe["SEQUENCE_LENGTH"] == length
     assert (recipe["DEVICE_GIB"], recipe["SPILL_GIB"]) == (24, 112)
-    assert recipe["DEFAULT_MOE_CHUNK"] == 8192
     assert recipe["OUTPUT"] == Path(f"runs/qwen4-{variant}")
     workload = recipe["workload"]()
     model = replace(

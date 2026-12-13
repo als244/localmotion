@@ -20,16 +20,22 @@ CHECKPOINT = (
 DATA = Path(os.environ.get("QWEN_DATA", "data/fineweb-qwen4")).expanduser()
 VARIANT = os.environ.get("QWEN_VARIANT", "lora-64k")
 VARIANTS = {
-    # Sequence length, device GiB, spill GiB, MoE chunk size.
-    "lora-64k": (65_536, 24, 112, 8192),
-    "lora-200k": (204_800, 75, 200, 32_768),
-    "lora-256k": (262_144, 75, 256, 32_768),
-    "last-two-64k": (65_536, 24, 112, 8192),
-    "last-two-128k": (131_072, 24, 112, 8192),
+    # Sequence length, device GiB, spill GiB.
+    "lora-64k": (65_536, 24, 112),
+    "lora-200k": (204_800, 75, 200),
+    "lora-256k": (262_144, 75, 256),
+    "last-two-64k": (65_536, 24, 112),
+    "last-two-128k": (131_072, 24, 112),
 }
 if VARIANT not in VARIANTS:
     raise ValueError(f"QWEN_VARIANT must be one of {', '.join(VARIANTS)}")
-SEQUENCE_LENGTH, DEVICE_GIB, SPILL_GIB, DEFAULT_MOE_CHUNK = VARIANTS[VARIANT]
+SEQUENCE_LENGTH, DEVICE_GIB, SPILL_GIB = VARIANTS[VARIANT]
+if SEQUENCE_LENGTH <= 131_072:
+    DEFAULT_PROJECTION_CHUNKS = (0, 8192)
+    DEFAULT_MOE_CHUNKS = (0, 8192, 32_768)
+else:
+    DEFAULT_PROJECTION_CHUNKS = (8192,)
+    DEFAULT_MOE_CHUNKS = (32_768,)
 LAST_TWO = VARIANT.startswith("last-two-")
 OUTPUT = Path(
     os.environ.get(
