@@ -48,6 +48,8 @@ def test_launch_record_is_bounded_frozen_and_exclusive_to_the_private_codec():
 def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
     tmp_path, monkeypatch, issue
 ):
+    files = tmp_path / "files"
+    files.mkdir()
     worker = prepared_worker()
     expected = worker.startup
     launch = WorkerLaunch(
@@ -68,9 +70,9 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
         return "registry"
 
     def verify(root, reference):
-        assert root == tmp_path and reference == expected.bundle
+        assert root == files and reference == expected.bundle
         events.append("integrity")
-        return tmp_path / "bundle"
+        return root / "bundle"
 
     saved_bundle = bootstrap.TrainingBundle(worker.bindings.setup.config, {}, {}, {})
 
@@ -83,8 +85,11 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
         events.append("bundle")
         return "family"
 
-    def serve(reader, writer, runtime, resolve, outputs, *, traces, capture_progress):
+    def serve(
+        reader, writer, runtime, resolve, outputs, *, row_root, traces, capture_progress
+    ):
         assert reader is writer is incoming
+        assert row_root == files
         assert capture_progress is None
         assert runtime.cache_root == outputs.root == tmp_path
         assert runtime.disk_bytes == 17
@@ -132,12 +137,12 @@ def test_bootstrap_validates_grants_and_preflight_before_opening_executor(
     monkeypatch.setattr(bootstrap.PreparedWorker, "resolve", prepared)
     if issue:
         with pytest.raises((ValueError, ProtocolError)):
-            bootstrap.serve(incoming, files=tmp_path, outputs=tmp_path, cache=tmp_path)
+            bootstrap.serve(incoming, files=files, outputs=tmp_path, cache=tmp_path)
         assert "serve" not in events
         if issue == "initial":
             assert not events
     else:
-        bootstrap.serve(incoming, files=tmp_path, outputs=tmp_path, cache=tmp_path)
+        bootstrap.serve(incoming, files=files, outputs=tmp_path, cache=tmp_path)
         assert events == ["components", "integrity", "bundle", "preflight", "serve"]
 
 
