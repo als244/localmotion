@@ -60,6 +60,7 @@ class ChunkedExecutable:
             for view in metadata["storage"]["output_views"]
             if view["leaf_index"] in metadata.get("destination_leaves", ())
         }
+        self.destination_roots = {v["root_id"] for v in self.destination_views.values()}
         self.covering_leaf = self._covering_leaves() if reuse else {}
 
     def _covering_leaves(self) -> dict[int, int]:
@@ -205,7 +206,11 @@ class ChunkedExecutable:
             if self.adopt_single and count == rows:
                 # A nested chunk can cover its entire parent. Adopt exact
                 # child storage and copy only incompatible boundary layouts.
-                return tuple(boundary_values(metadata, arguments, values))
+                return tuple(
+                    boundary_values(
+                        metadata, arguments, values, destinations=destinations
+                    )
+                )
             if result is None:
                 # A first gradient contribution already owns a full-sized
                 # buffer. Adopt it if its exact public storage contract agrees;
@@ -234,7 +239,7 @@ class ChunkedExecutable:
         storage = self.metadata["storage"]
         for view in storage["output_views"]:
             leaf = view["leaf_index"]
-            if leaf in self.destination_views:
+            if view["root_id"] in self.destination_roots:
                 continue
             destination, value, axis = result[leaf], values[leaf], self.outputs[leaf]
             if start and leaf in self.accumulation_leaves:

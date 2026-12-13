@@ -44,8 +44,8 @@ class RegionTask:
     lifetime_report: dict[str, Any] | None = None
 
 
-def _isolated_call(graph):
-    inputs = {}
+def _isolated_call(graph: torch.fx.Graph) -> tuple[str, tuple[int | None, ...]] | None:
+    inputs: dict[Node, int] = {}
     call = None
     for node in graph.nodes:
         if node.op == "placeholder":
@@ -84,6 +84,7 @@ def region_artifact(
     fuse_narrow_gradient_accumulation: bool = True,
     gradient_destination_rules: Sequence[GradientDestinationRule] = (),
     gradient_leaves: tuple[int, ...] | None = None,
+    parent_leaves: frozenset[int] = frozenset(),
 ) -> GraphArtifact:
     """Split after differentiation; child edges never become checkpoint saves."""
     from localmotion.pytorch.capture.artifacts import TensorGeometry
@@ -175,6 +176,37 @@ def region_artifact(
         return int(
             output_slots[source.producer_stage_index][source.producer_output_index]
         )
+
+    output_node = next(n for n in split.root.graph.nodes if n.op == "output")
+    leaves, _ = tree_flatten(output_node.args[0])
+    # Single-call regions already return fresh storage. Only specialize a
+    # destination if a surrounding loop could pass a disjoint slice here.
+    forwarded: dict[int, set[int]] = {}
+    if parent_leaves:
+        consumed = {
+            (source.producer_stage_index, source.producer_output_index)
+            for stage in split.stages
+            for source in stage.input_sources
+            if source is not None
+        }
+        for i in parent_leaves:
+            leaf = leaves[i]
+            if isinstance(leaf, Node):
+                source = stage_value_source(
+                    leaf,
+                    placeholder_index=split.placeholder_index,
+                    stage_index_by_node=split.stage_index_by_node,
+                )
+                stage_index, output_index = (
+                    source.producer_stage_index,
+                    source.producer_output_index,
+                )
+                if (
+                    stage_index is not None
+                    and output_index is not None
+                    and (stage_index, output_index) not in consumed
+                ):
+                    forwarded.setdefault(stage_index, set()).add(output_index)
 
     for index, record in enumerate(split.stages):
         if any(not isinstance(value, torch.Tensor) for value in record.inputs):
@@ -342,15 +374,20 @@ def region_artifact(
                 config,
                 fuse_narrow_gradient_accumulation=fuse_narrow_gradient_accumulation,
                 gradient_destination_rules=gradient_destination_rules,
+                parent_leaves=frozenset(forwarded.get(index, ()))
+                if rows <= config.chunk_size
+                else frozenset(),
                 stage_id=f"{stage_id}/region_{index}",
                 checkpoint_stage_id=checkpoint_stage_id or stage_id,
                 variant=variant,
             )
             if config.domain is not None:
                 assert child.chunking is not None
-                for slot, axis in zip(input_slots, child.chunking.inputs, strict=True):
-                    if isinstance(axis, ChunkAxis):
-                        domains[slot][config.domain] = axis
+                for slot, layout in zip(
+                    input_slots, child.chunking.inputs, strict=True
+                ):
+                    if isinstance(layout, ChunkAxis):
+                        domains[slot][config.domain] = layout
         inherit_nested_rules(child, contracts)
         children.append(child)
         slots = list(range(next_slot, next_slot + child.output_count))
@@ -404,8 +441,6 @@ def region_artifact(
         )
         if child.chunking is not None:
             instructions[-1]["row_chunks"] = child.chunking.identity
-    output_node = next(n for n in split.root.graph.nodes if n.op == "output")
-    leaves, _ = tree_flatten(output_node.args[0])
     outputs = []
     for leaf in leaves:
         if isinstance(leaf, Node):

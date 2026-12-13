@@ -57,6 +57,7 @@ def chunk_artifact(
     stage_id: str = "chunk",
     checkpoint_stage_id: str | None = None,
     variant: str | None = None,
+    parent_leaves: frozenset[int] = frozenset(),
 ) -> GraphArtifact:
     """Build reusable chunk graphs without differentiating an outer loop."""
     cache = current_transform_cache.get()
@@ -70,6 +71,8 @@ def chunk_artifact(
             fuse_narrow_gradient_accumulation,
             gradient_destination_rules,
         )
+        if key is not None:
+            key = (*key, parent_leaves)
         result = cache.get(key, artifact, config)
     else:
         result = None
@@ -79,6 +82,7 @@ def chunk_artifact(
             inputs,
             rows,
             config,
+            parent_leaves=parent_leaves,
             fuse_narrow_gradient_accumulation=fuse_narrow_gradient_accumulation,
             gradient_destination_rules=gradient_destination_rules,
         )
@@ -103,6 +107,7 @@ def _chunk_artifact(
     rows: int,
     config: AxisChunks,
     *,
+    parent_leaves: frozenset[int],
     fuse_narrow_gradient_accumulation: bool,
     gradient_destination_rules: Sequence[GradientDestinationRule],
 ) -> GraphArtifact:
@@ -381,21 +386,26 @@ def _chunk_artifact(
     destinations: tuple[int, ...] = ()
     # Region compositions have their own argument and slot numbering.
     # Specialize only loops that call their compiled producers directly.
-    if rows > config.chunk_size and config.regions is None:
+    if (rows > config.chunk_size or parent_leaves) and config.regions is None:
+        operators = {r.target: r.destination for r in config.rules if r.destination}
         destinations = destination_leaves(
             composed_storage,
             outputs,
             full_values,
             config.chunk_size,
             (*children, *accumulating_children),
+            operators,
         )
+        if rows <= config.chunk_size:
+            destinations = tuple(i for i in destinations if i in parent_leaves)
         if destinations:
             with mode, torch.no_grad():
                 children = [
-                    (n, with_destinations(c, destinations)) for n, c in children
+                    (n, with_destinations(c, destinations, operators))
+                    for n, c in children
                 ]
                 accumulating_children = [
-                    (n, with_destinations(c, destinations))
+                    (n, with_destinations(c, destinations, operators))
                     for n, c in accumulating_children
                 ]
     identity = {
@@ -480,6 +490,11 @@ def _compose_chunk(
             input_domains=(*inherited, *({} for _ in range(extra))),
             input_reductions=(*reductions, *(frozenset() for _ in range(extra))),
             domain_rules={config.domain: config.rules},
+            parent_leaves=frozenset(
+                i
+                for i, axis in enumerate(outputs)
+                if task.rows > task.size and isinstance(axis, ChunkAxis)
+            ),
             fuse_narrow_gradient_accumulation=fuse_narrow_gradient_accumulation,
             gradient_destination_rules=gradient_destination_rules,
             # Sliced activation cotangents are assembled in their own

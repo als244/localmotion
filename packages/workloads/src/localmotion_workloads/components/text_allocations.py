@@ -37,6 +37,10 @@ CONTRACTS = {
         "mlops/lora-split-projection-add@1"
     ),
     "torch.ops.mlops.lora_projection_add.default": "mlops/lora-projection-add@1",
+    "torch.ops.mlops.lora_split_projection_add_into.default": (
+        "mlops/lora-split-projection-add@1"
+    ),
+    "torch.ops.mlops.lora_projection_add_into.default": "mlops/lora-projection-add@1",
     # Every supported token objective uses only geometry-sized rowwise tensors.
     # Each projection is consumed once, its requested unit VJPs accumulated,
     # and its logits released before the next chunk. Backward scales saved VJPs.

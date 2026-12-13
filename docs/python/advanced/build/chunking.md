@@ -91,7 +91,9 @@ directly, return an input view and accumulate a gradient. Nested loops
 can fill the parent slice directly if the inner result has the same layout
 and no other region needs it. No policy option is required.
 
-Other outputs, including matrix products and results that share storage,
+For operators with a writable overload, Build can also preserve returned
+views of the same dense result. This covers split LoRA projections, where a
+narrower feature view shares storage with the full projection. Other outputs
 keep their usual assembly path. If one dense copy also writes a returned
 view, the executor skips the redundant copy after checking both layouts.
 Run Build, Measure and Plan again to use the new allocation order. Saved
@@ -209,7 +211,11 @@ A shorter final slice gets its own compiled shape. Operations such as a
 softmax across rows mix information along that axis and must run whole or
 use a different valid axis. Build checks the axis through supported operations.
 For an opaque operator, its adapter can supply an `OperatorRule` describing
-sliced outputs and additive reductions.
+sliced outputs and additive reductions. The optional `destination` field
+names an overload that takes the first result as a writable tensor before
+the original arguments and returns the second result, if present. For
+example, grouped RMSNorm writes the normalized features into the slice and
+returns its inverse RMS. LocalMotion uses this contract after differentiation.
 
 For a custom workload, register a factory returning the policy with kind
 `"chunking"` and pass its name in `BuildCandidates.chunking`. The

@@ -94,6 +94,7 @@ def _make_chunk_rules(
                 version=description.version,
                 output_axes=output_axes,
                 reductions=description.reductions,
+                destination=getattr(description, "destination", None),
             )
         )
     return tuple(rules)

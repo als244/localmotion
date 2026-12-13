@@ -18,6 +18,7 @@ from localmotion.task.inputs import TaskInputRole
 from localmotion.task.storage import OutputView, StorageRootKind, TaskStorageContract
 
 from .geometry import ChunkAxis, ChunkTask, Layout
+from .output_operators import writable_call, write_result
 
 
 def _independent(storage: TaskStorageContract) -> set[int]:
@@ -36,7 +37,7 @@ def _independent(storage: TaskStorageContract) -> set[int]:
 
 def _fusible(node: Node) -> bool:
     # A copy into an input can become the final store of an Inductor
-    # pointwise kernel. Opaque operators and GEMMs still own their outputs.
+    # pointwise kernel. Other producers need an explicit writable overload.
     target = node.target
     if (
         not isinstance(target, torch._ops.OpOverload)
@@ -52,16 +53,43 @@ def _fusible(node: Node) -> bool:
     )
 
 
+def _owners(storage: TaskStorageContract, outputs: tuple[Layout, ...]) -> set[int]:
+    """A dense result can also own views reconstructed from its final storage."""
+    excluded = {
+        v.root_id
+        for v in storage.output_views
+        if not isinstance(outputs[v.leaf_index], ChunkAxis)
+    }
+    replacements = {m.replacement_output_leaf for m in storage.mutations}
+    excluded.update(
+        v.root_id for v in storage.output_views if v.leaf_index in replacements
+    )
+    return {
+        v.leaf_index
+        for v in storage.output_views
+        if v.root_id not in excluded
+        and storage.roots[v.root_id].kind is StorageRootKind.FRESH
+        and v.offset_bytes == 0
+        and v.span_bytes == storage.roots[v.root_id].minimum_span_bytes
+        and _dense(v)
+        and all(
+            u.dtype == v.dtype for u in storage.output_views if u.root_id == v.root_id
+        )
+    }
+
+
 def destination_leaves(
     storage: TaskStorageContract,
     outputs: tuple[Layout, ...],
     full: Sequence[object],
     size: int,
     children: Sequence[tuple[int, GraphArtifact]],
+    operators: dict[str, str],
 ) -> tuple[int, ...]:
     """Require the same safe result in the first, accumulating and tail calls."""
     devices = {}
-    for leaf in _independent(storage):
+    independent = _independent(storage)
+    for leaf in _owners(storage, outputs):
         axis, value = outputs[leaf], full[leaf]
         if not isinstance(axis, ChunkAxis) or not isinstance(value, torch.Tensor):
             continue
@@ -78,8 +106,17 @@ def destination_leaves(
         if not eligible:
             break
         contract = child.storage_contract
-        eligible.intersection_update(_independent(contract))
+        eligible.intersection_update(_owners(contract, outputs))
         nodes = {n.name: n for n in child.graph_module.graph.nodes}
+        # Replacing a producer can expose its destination offset to readers.
+        relative = not any(
+            "as_strided" in str(n.target) or "storage_offset" in str(n.target)
+            for n in nodes.values()
+        )
+        results, _ = tree_flatten(
+            next(n for n in nodes.values() if n.op == "output").args[0]
+        )
+        ordinary = independent & _independent(contract)
         device = next(
             (
                 t.device
@@ -93,23 +130,34 @@ def destination_leaves(
             if leaf not in eligible:
                 continue
             producer = nodes.get(contract.roots[view.root_id].producer_node)
-            if producer is None or not _fusible(producer) or devices[leaf] != device:
+            if devices[leaf] != device:
                 eligible.remove(leaf)
-    return tuple(sorted(eligible))
+            elif relative and writable_call(results[leaf], operators) is not None:
+                continue
+            elif leaf not in ordinary or producer is None or not _fusible(producer):
+                eligible.remove(leaf)
+    # Multiple equivalent views may cover a whole root. Pass it only once.
+    selected: dict[int, int] = {}
+    for view in storage.output_views:
+        if view.leaf_index in eligible:
+            selected.setdefault(view.root_id, view.leaf_index)
+    return tuple(sorted(selected.values()))
 
 
-def with_destinations(child: GraphArtifact, leaves: tuple[int, ...]) -> GraphArtifact:
+def with_destinations(
+    child: GraphArtifact, leaves: tuple[int, ...], operators: dict[str, str]
+) -> GraphArtifact:
     """Keep the result tree and append private destination inputs after any priors."""
     module = copy_graph_module(child.graph_module)
     graph = module.graph
     output = next(n for n in graph.nodes if n.op == "output")
-    values, spec = tree_flatten(output.args[0])
     body = next(n for n in graph.nodes if n.op != "placeholder")
     names = {n.target for n in graph.nodes if n.op == "placeholder"}
     buffers = []
+    destinations = {}
+    values, spec = tree_flatten(output.args[0])
     for leaf in leaves:
-        value = values[leaf]
-        example = value.meta["val"]
+        example = values[leaf].meta["val"]
         buffer = example.new_empty(example.shape)
         buffers.append(buffer)
         name = f"localmotion_chunk_output_{leaf}"
@@ -118,11 +166,21 @@ def with_destinations(child: GraphArtifact, leaves: tuple[int, ...]) -> GraphArt
         with graph.inserting_before(body):
             dest = graph.placeholder(name)
             _record_value(dest, buffer)
-        with graph.inserting_before(output):
-            write = graph.call_function(torch.ops.aten.copy_.default, (dest, value))
-            _record_value(write, buffer)
-        values[leaf] = write
-    output.args = (tree_unflatten(values, spec),)
+            destinations[leaf] = dest
+    for leaf, dest in destinations.items():
+        call = writable_call(values[leaf], operators)
+        if call is not None:
+            write_result(*call, dest)
+        else:
+            with graph.inserting_before(output):
+                write = graph.call_function(
+                    torch.ops.aten.copy_.default, (dest, values[leaf])
+                )
+                _record_value(write, dest.meta["val"])
+            values[leaf] = write
+            output.args = (tree_unflatten(values, spec),)
+        # A rewritten auxiliary result may itself be a public output.
+        values, _ = tree_flatten(output.args[0])
     graph.lint()
     module.recompile()
     return GraphArtifact.capture(
@@ -193,13 +251,17 @@ def nested_destinations(
         matched = set()
         for ins, producer in zip(instructions, regions.children, strict=True):
             inner = producer.chunking
-            if inner is None or inner.rows <= inner.size:
+            if inner is None:
                 continue
             if ins["boundary"]["storage"] != inner.storage_contract.to_dict():
                 continue
             owned = _independent(inner.storage_contract)
             for v in inner.storage_contract.output_views:
                 j = v.leaf_index
+                if inner.rows <= inner.size and j not in inner.identity.get(
+                    "destination_leaves", ()
+                ):
+                    continue
                 leaf = slots.get(ins["outputs"][j])
                 if leaf not in candidates or leaf not in eligible or j not in owned:
                     continue

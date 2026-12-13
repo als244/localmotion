@@ -389,3 +389,55 @@ def test_routed_rows_restore_order_and_accumulate_statistics_and_gradients(
                 value.float() - reference.float()
             ).norm() / reference.float().norm().clamp_min(1e-8)
             assert relative < 0.02, float(relative)
+
+
+@pytest.mark.cuda
+def test_operator_destinations_restore_shared_views_and_sibling_statistics():
+    import importlib
+
+    from localmotion.build.common import compile_artifacts
+    from localmotion.pytorch.executable import restore_executable
+
+    for name in (
+        "lora.linear",
+        "providers.builtin.qwen4_streams",
+        "providers.builtin.grouped_rms_norm",
+        "providers.fla.hybrid",
+    ):
+        importlib.import_module(f"mlops.{name}")
+
+    def region(x, gate, branch, inner, weight, gain):
+        z = torch.ops.mlops.qwen4_stream_inject(x, branch, gate)
+        norm, rstd = torch.ops.mlops.grouped_rms_norm_fwd(z, gain, 1e-6, True, None)
+        projected = torch.ops.mlops.lora_split_projection_add(
+            branch, inner, weight, 0.75, [128, 128]
+        )
+        l2, inv = torch.ops.mlops.l2_norm_fla_fwd(norm[:, :2, :], 1e-6)
+        return z, norm, rstd, projected[:, 64:192], projected, l2, inv
+
+    inputs = tuple(
+        torch.randn(s, device="cuda", dtype=torch.bfloat16)
+        for s in ((41, 4, 256), (41, 4), (41, 256), (41, 16), (256, 8), (4, 256))
+    )
+    base = GraphArtifact.capture(
+        kind="forward", graph_module=make_fx(region)(*inputs), example_inputs=inputs
+    )
+    task = chunk_artifact(
+        base,
+        (ChunkAxis(0),) * 4 + (None, None),
+        41,
+        AxisChunks(16, {i: 0 for i in range(4)}, rules=operator_chunk_rules()),
+    )
+    assert task.chunking.identity["destination_leaves"] == [0, 1, 4, 5]
+    code = compile_artifacts([task], inputs[0].device)[task.compatibility_digest]
+    op = restore_executable(
+        code.payload,
+        dependencies=code.dependencies,
+        numerical_contracts=code.numerical_contracts,
+    )
+    for fn in (executable(task), op):
+        result = fn(*inputs)
+        torch.testing.assert_close(
+            result, region(*inputs), atol=0, rtol=0, check_stride=True
+        )
+        assert result[3].data_ptr() == result[4][:, 64:].data_ptr()

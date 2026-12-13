@@ -115,6 +115,10 @@ class OperatorRule:
     reductions : tuple of int, default ()
         Positions of outputs, each with a None axis, whose values the chunks
         contribute additively: the chunks' values sum to the full result.
+    destination : str, optional
+        An equivalent overload with a writable contiguous first result
+        prepended to the arguments. It returns only the optional second
+        result. Used only for disjoint slices after differentiation.
 
     Raises
     ------
@@ -129,10 +133,17 @@ class OperatorRule:
     version: str
     output_axes: tuple[int | ChunkAxis | AxisFrom | ChunkLocal | None, ...]
     reductions: tuple[int, ...] = ()
+    destination: str | None = None
 
     def __post_init__(self) -> None:
         if not self.target or not self.version or not self.output_axes:
             raise ValueError("operator rules require a target, version and outputs")
+        if self.destination is not None and (
+            len(self.destination.split(".")) != 3 or len(self.output_axes) > 2
+        ):
+            raise ValueError(
+                "destination needs an exact overload and one or two outputs"
+            )
         if any(
             isinstance(axis, bool)
             or not isinstance(axis, (int, ChunkAxis, AxisFrom, ChunkLocal, type(None)))

@@ -25,5 +25,10 @@ CONTRACTS = {
         )
         for direction in ("fwd", "bwd")
     },
+    # Caller-owned results keep the same geometry-dependent scratch and
+    # inverse-norm statistic. RoPE reads a fixed number of channels per head.
+    "torch.ops.mlops.partial_rope_builtin_triton_fwd_into.default": CONTRACT_ID,
+    "torch.ops.mlops.partial_rope_builtin_triton_bwd_into.default": CONTRACT_ID,
+    "torch.ops.mlops.l2_norm_fla_fwd_into.default": CONTRACT_ID,
     "torch.ops.mlops.causal_conv_silu_fla_input_bwd.default": CONTRACT_ID,
 }

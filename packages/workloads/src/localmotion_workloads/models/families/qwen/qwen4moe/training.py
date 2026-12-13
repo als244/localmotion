@@ -81,6 +81,7 @@ def build(settings, context):
     attention = "mlops/selected-block-gqa@1"
     ranking = "mlops/compressed-block-topk@4"
     embedding = "mlops/scaled-embedding-gather@1"
+    grouped_norm = "mlops/grouped-rmsnorm@1"
     return replace(
         result,
         allocation_invariants={
@@ -92,8 +93,10 @@ def build(settings, context):
                     "qwen4_normalized_dot",
                     "qwen4_normalized_dot_bwd",
                     "qwen4_stream_mix",
+                    "qwen4_stream_mix_into",
                     "qwen4_stream_mix_bwd",
                     "qwen4_stream_inject",
+                    "qwen4_stream_inject_into",
                     "qwen4_stream_inject_bwd",
                     "qwen4_compress_keys",
                     "qwen4_ngram_indices",
@@ -102,8 +105,9 @@ def build(settings, context):
                 )
             },
             "torch.ops.mlops.select_compressed_blocks.default": ranking,
-            "torch.ops.mlops.grouped_rms_norm_fwd.default": "mlops/grouped-rmsnorm@1",
-            "torch.ops.mlops.grouped_rms_norm_bwd.default": "mlops/grouped-rmsnorm@1",
+            "torch.ops.mlops.grouped_rms_norm_fwd.default": grouped_norm,
+            "torch.ops.mlops.grouped_rms_norm_fwd_into.default": grouped_norm,
+            "torch.ops.mlops.grouped_rms_norm_bwd.default": grouped_norm,
             "torch.ops.mlops.selected_block_gqa_fwd.default": attention,
             "torch.ops.mlops.selected_block_gqa_bwd.default": attention,
             "torch.ops.mlops.selected_block_gqa_grouped_bwd.default": (

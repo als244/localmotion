@@ -86,3 +86,19 @@ def test_restore_nested_destinations_with_accumulation_and_tail():
     )
     for v in (x, -x):
         torch.testing.assert_close(op(v, weight), mixed(v, weight), check_stride=True)
+
+
+def test_one_call_tail_forwards_to_its_producer():
+    # Two 11-row outer slices followed by a 2-row slice. The last region
+    # normally adopts a single result, but here it can write directly.
+    x, weight = torch.randn(24, 8), torch.randn(8, 8)
+    task = capture(x, weight)
+    op = executable(task)
+    assert 2 in op.metadata["destination_leaves"]
+    calls = []
+    tail = op.accumulating_children[2]
+    child = tail.children[max(tail.children)]
+    child.children[2].register_forward_pre_hook(lambda _, args: calls.append(args[-1]))
+    result = op(x, weight)
+    torch.testing.assert_close(result, mixed(x, weight), check_stride=True)
+    assert calls[0].data_ptr() == result[2][22:].data_ptr()

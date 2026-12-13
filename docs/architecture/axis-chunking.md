@@ -162,16 +162,22 @@ root are refused.
 For loops that call compiled graphs directly, Build checks each sliced
 result against the parent and every invoked child, including accumulators
 and short final slices. A result can use a destination if it covers its own
-fresh root, has no returned aliases or replacement mutation, and each
-slice occupies one dense interval starting on a 16-byte boundary. Build
-selects producers whose final store the compiler can fuse, such as a
-pointwise add, cast or clone. Opaque operators and matrix products retain
-their existing outputs.
+fresh root, has no replacement mutation and each slice occupies one dense
+interval starting on a 16-byte boundary. For a pointwise add, cast or clone,
+Build requires an independent result so the compiler can fuse the store.
+
+A certified overload can instead accept the output tensor directly. Build
+checks its mutation schema, follows dense views back to the first result
+and preserves any auxiliary result and internal readers. One dense owner
+can cover several sliced outputs of the same dtype. At the boundary the
+executor reconstructs their strides and offsets relative to that owner.
+An operator with no such contract keeps its ordinary output. Graphs that
+observe absolute storage offsets also keep their original operator calls.
 
 The parent allocates these roots before the first invocation. Each child
 receives disjoint views after its ordinary inputs and any prior gradients.
-A copy into each private argument in the FX graph lets the compiler fuse
-the write into the producer. The parent skips assembly for those results
+For eligible pointwise results, a copy into the private argument in the
+FX graph lets the compiler fuse the write into the producer. The parent skips assembly for those results
 and keeps its public storage contract. An outer loop can also pass a
 slice through a composition of regions to an inner loop. Build checks the
 output slot has no later region readers and the inner boundary has the

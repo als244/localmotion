@@ -87,13 +87,26 @@ def boundary_values(
         owned_storages.update(x.untyped_storage()._cdata for x in destinations.values())
     for index, root in enumerate(specs):
         members = [view for view in views if view["root_id"] == index]
-        if (
-            destinations
-            and len(members) == 1
-            and (leaf := members[0]["leaf_index"]) in destinations
-        ):
-            result[leaf] = destinations[leaf]
-            continue
+        if destinations:
+            owner = next(
+                (v["leaf_index"] for v in members if v["leaf_index"] in destinations),
+                None,
+            )
+            if owner is not None:
+                base = destinations[owner]
+                for member in members:
+                    leaf = member["leaf_index"]
+                    result[leaf] = (
+                        base
+                        if leaf == owner
+                        else base.as_strided(
+                            member["shape"],
+                            member["stride"],
+                            base.storage_offset()
+                            + member["offset_bytes"] // base.element_size(),
+                        )
+                    )
+                continue
         if (
             values is not None
             and root["kind"] == "fresh"
