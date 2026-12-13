@@ -7,6 +7,43 @@ from typing import Any
 import torch
 
 
+def covered_by_copy(
+    target: torch.Tensor,
+    source: torch.Tensor,
+    whole_target: torch.Tensor,
+    whole_source: torch.Tensor,
+) -> bool:
+    """Prove that a dense copy also writes a returned view of those bytes.
+
+    Captured output aliases alone are insufficient. A compiled child may
+    materialize a view separately or change its layout.
+    """
+    if not (
+        whole_source.is_contiguous()
+        and whole_target.is_contiguous()
+        and whole_source.shape == whole_target.shape
+        and source.shape == target.shape
+        and source.dtype == target.dtype == whole_source.dtype == whole_target.dtype
+        and source.untyped_storage()._cdata == whole_source.untyped_storage()._cdata
+        and target.untyped_storage()._cdata == whole_target.untyped_storage()._cdata
+        and not any(
+            t.is_neg() or t.is_conj()
+            for t in (source, target, whole_source, whole_target)
+        )
+    ):
+        return False
+    offset = source.storage_offset() - whole_source.storage_offset()
+    if offset < 0 or offset != target.storage_offset() - whole_target.storage_offset():
+        return False
+    last = offset
+    for n, src, dst in zip(source.shape, source.stride(), target.stride(), strict=True):
+        if n > 1:
+            if src != dst:
+                return False
+            last += (n - 1) * src
+    return last < whole_source.numel()
+
+
 def unique_writes(
     destination: torch.Tensor, source: torch.Tensor
 ) -> tuple[torch.Tensor, torch.Tensor]:

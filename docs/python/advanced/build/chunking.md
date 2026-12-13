@@ -79,9 +79,13 @@ Custom policies opt in because their input indices can change.
 A chunk can read a contiguous, 16-byte-aligned input slice directly.
 The executor keeps private copies for mutated inputs, incompatible layouts
 and graphs that depend on absolute storage offsets. When a nested region
-runs only once, it can return its result directly if shape, strides, storage
-size and aliases match the public output. Multi-chunk regions still assemble
-their sliced outputs. Rebuild and measure to use these allocation changes.
+runs only once, it can return a fresh result directly if shape, strides,
+storage size and aliases match the public output. An in-place update to an
+unsliced accumulator without a replacement output allows the same reuse.
+Multi-chunk regions still assemble their sliced outputs. If one dense copy
+also writes a returned view, the executor skips the redundant copy after
+checking both the child and parent layouts. Rebuild and measure to use
+these allocation changes.
 Saved executables keep their original allocation behavior.
 
 In the Qwen block, projection regions run once per 8K chunk. The attention

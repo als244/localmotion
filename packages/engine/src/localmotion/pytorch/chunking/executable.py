@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import math
 import pickle
 from typing import Any
 
 import torch
 from torch.utils._pytree import tree_flatten
 
-from .boundary import boundary_values, unique_writes
+from .boundary import boundary_values, covered_by_copy, unique_writes
 from .geometry import REDUCED, ChunkAxis
 
 MAGIC = b"LOCALMOTION-ROW-COMPOSITION-5\n"
@@ -40,6 +41,40 @@ class ChunkedExecutable:
         self.mutated_leaves = {
             item["replacement_output_leaf"] for item in metadata["storage"]["mutations"]
         }
+        # Older plans were measured with private assembly allocations even
+        # when only an unrelated, unsliced accumulator was updated in place.
+        reuse = metadata.get("schema", 0) >= 7
+        self.adopt_single = self.borrow_slices and (
+            not self.mutated_inputs
+            or (
+                reuse
+                and self.mutated_leaves == {None}
+                and all(
+                    not isinstance(self.inputs[i], ChunkAxis)
+                    for i in self.mutated_inputs
+                )
+            )
+        )
+        self.covering_leaf = self._covering_leaves() if reuse else {}
+
+    def _covering_leaves(self) -> dict[int, int]:
+        """Find fresh roots with multiple sliced outputs to check at run time."""
+        storage = self.metadata["storage"]
+        groups: dict[int, list[Any]] = {}
+        for view in storage["output_views"]:
+            if storage["roots"][view["root_id"]]["kind"] == "fresh":
+                groups.setdefault(view["root_id"], []).append(view)
+        candidates = {}
+        for members in groups.values():
+            if len(members) < 2 or not all(
+                isinstance(self.outputs[v["leaf_index"]], ChunkAxis) for v in members
+            ):
+                continue
+            largest = max(members, key=lambda v: math.prod(v["shape"]))
+            for view in members:
+                if view is not largest:
+                    candidates[view["leaf_index"]] = largest["leaf_index"]
+        return candidates
 
     def serialize(self) -> bytes:
         return MAGIC + pickle.dumps(
@@ -122,7 +157,7 @@ class ChunkedExecutable:
                 )
             else:
                 values, _ = tree_flatten(self.children[count](*chunk_inputs))
-            if self.borrow_slices and count == rows and not self.mutated_inputs:
+            if self.adopt_single and count == rows:
                 # A nested chunk can cover its entire parent. Adopt exact
                 # child storage and copy only incompatible boundary layouts.
                 return tuple(boundary_values(metadata, arguments, values))
@@ -164,7 +199,18 @@ class ChunkedExecutable:
                 target = axis.view(destination, self.metadata["rows"]).narrow(
                     axis.dim + 1, start, count
                 )
-                target, source = unique_writes(target, axis.view(value, count))
+                source = axis.view(value, count)
+                other = self.covering_leaf.get(leaf)
+                if other is not None:
+                    layout = self.outputs[other]
+                    whole = layout.view(result[other], self.metadata["rows"]).narrow(
+                        layout.dim + 1, start, count
+                    )
+                    if covered_by_copy(
+                        target, source, whole, layout.view(values[other], count)
+                    ):
+                        continue
+                target, source = unique_writes(target, source)
                 target.copy_(source)
             elif start and axis == REDUCED:
                 target, source = unique_writes(destination, value)

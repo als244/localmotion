@@ -80,3 +80,140 @@ def test_single_iteration_adopts_only_fresh_child_storage():
     torch.testing.assert_close(copy, x)
     copy, _, outputs = run(x, 16, legacy=True)
     assert copy.data_ptr() != outputs[0].data_ptr()
+
+
+@pytest.mark.parametrize("schema", [6, 7])
+@pytest.mark.parametrize("mutation", ["inplace", "replacement", "sliced"])
+def test_single_iteration_with_accumulator(schema, mutation):
+    x = torch.randn(8, 4)
+    grad = torch.zeros_like(x)
+    fresh = []
+    axis = dict(dim=0)
+    view = dict(
+        leaf_index=0,
+        root_id=0,
+        shape=x.shape,
+        stride=x.stride(),
+        offset_bytes=0,
+        dtype=str(x.dtype),
+    )
+    views = [view]
+    roots = [dict(kind="fresh", minimum_span_bytes=x.nbytes)]
+    replacement = mutation != "inplace"
+    if replacement:
+        views.append(dict(view, leaf_index=1, root_id=1))
+        roots.append(dict(kind="input", source_input=1))
+    storage = dict(
+        output_views=views,
+        roots=roots,
+        mutations=[
+            dict(input_position=1, replacement_output_leaf=1 if replacement else None)
+        ],
+    )
+    meta = dict(
+        schema=schema,
+        rows=8,
+        chunk_size=8,
+        storage=storage,
+        borrow_slices=True,
+        inputs=[axis, axis if mutation == "sliced" else None],
+        outputs=[axis]
+        + ([axis if mutation == "sliced" else None] if replacement else []),
+        output_count=len(views),
+        input_offsets=[0, 0],
+        accumulation_leaves=[],
+    )
+
+    def child(part, total):
+        total.add_(part)
+        fresh.append(part + 1)
+        return (fresh[0], total) if replacement else (fresh[0],)
+
+    output = ChunkedExecutable(meta, {8: child}, {})(x, grad)
+    assert (output[0] is fresh[0]) == (schema == 7 and mutation == "inplace")
+    torch.testing.assert_close(output[0], x + 1)
+    torch.testing.assert_close(grad, x)
+    if replacement:
+        assert output[1].data_ptr() == grad.data_ptr()
+
+
+@pytest.mark.parametrize(
+    "layout", ["prefix", "offset", "reshape", "materialized", "old"]
+)
+def test_shared_chunk_root_elides_only_proven_duplicate_writes(layout, monkeypatch):
+    x = torch.randn(9, 12)
+    axis = dict(dim=0)
+
+    def view(t):
+        if layout == "reshape":
+            return t.view(t.shape[0], 3, 4)
+        return t[:, 4:] if layout == "offset" else t[:, :8]
+
+    def child(t):
+        y = t + 1
+        small = view(y)
+        return (small.clone() if layout == "materialized" else small, y)
+
+    views = [
+        dict(
+            leaf_index=i,
+            root_id=0,
+            shape=t.shape,
+            stride=t.stride(),
+            offset_bytes=t.storage_offset() * t.element_size(),
+            dtype=str(t.dtype),
+        )
+        for i, t in enumerate((view(x), x))
+    ]
+    meta = dict(
+        schema=6 if layout == "old" else 7,
+        rows=9,
+        chunk_size=4,
+        borrow_slices=True,
+        storage=dict(
+            output_views=views,
+            roots=[dict(kind="fresh", minimum_span_bytes=x.nbytes)],
+            mutations=[],
+        ),
+        inputs=[axis],
+        outputs=[axis, axis],
+        input_offsets=[0],
+        output_count=2,
+        accumulation_leaves=[],
+    )
+    sizes = []
+    copy = torch.Tensor.copy_
+
+    def track(target, source):
+        sizes.append(target.numel())
+        return copy(target, source)
+
+    monkeypatch.setattr(torch.Tensor, "copy_", track)
+    small, whole = ChunkedExecutable(meta, {4: child, 1: child}, {})(x)
+    assert len(sizes) == (6 if layout in ("materialized", "old") else 3)
+    assert small.is_set_to(view(whole))
+    torch.testing.assert_close(whole, x + 1)
+    torch.testing.assert_close(small, view(x + 1))
+
+
+def test_covered_copy_requires_same_byte_mapping_inside_the_chunk():
+    from localmotion.pytorch.chunking.boundary import covered_by_copy
+
+    x = torch.arange(60).reshape(6, 10)
+    y = torch.empty_like(x)
+    # Offset from the two chunk starts agrees even when their storage
+    # offsets within the respective allocations differ.
+    src = x[1:4]
+    dst = y[2:5]
+    assert covered_by_copy(dst[:, 2:5], src[:, 2:5], dst, src)
+    assert not covered_by_copy(dst[:, 2:5], src[:, 1:4], dst, src)
+    assert not covered_by_copy(dst[:, 2:5], src[:, 2:5].t(), dst, src)
+    assert not covered_by_copy(dst, src, dst[:, :8], src[:, :8])
+    assert not covered_by_copy(y[4:], x[3:5], dst, src)
+    assert not covered_by_copy(dst, src.clone(), dst, src)
+    assert not covered_by_copy(dst.clone(), src, dst, src)
+    assert not covered_by_copy(dst, src, dst.t(), src.t())
+    # A complex conjugate view shares storage but exposes different values.
+    c = src.cfloat()
+    d = torch.empty_like(c)
+    assert not covered_by_copy(d, c.conj(), d, c)

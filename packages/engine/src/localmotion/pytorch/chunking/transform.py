@@ -378,7 +378,7 @@ def _chunk_artifact(
                 )
             )
     identity = {
-        "schema": 6,
+        "schema": 7,
         # Archived compositions omit this flag and must replay their measured
         # allocations. A graph using absolute storage offsets needs private
         # zero-based chunks even for read-only contiguous inputs.
