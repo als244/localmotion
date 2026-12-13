@@ -75,6 +75,7 @@ def test_prefetch_is_bounded_and_never_replaces_a_live_worker_input(tmp_path):
     }
     worker = SimpleNamespace(
         worker_root=tmp_path,
+        rank=0,
         prefetch_group="r",
         prefetch_bytes=len(contents),
         prefetch_lock=Lock(),

@@ -59,6 +59,7 @@ def test_encoded_gather_uses_the_same_byte_range_as_its_optimizer_view():
     storage = SimpleNamespace(
         device="cpu",
         aliases={"owned": "weight"},
+        file_caches={},
         owner=lambda _: buffer,
         owned_byte_offsets=owned_view_offsets(source, 0, in_bytes=True),
     )
