@@ -61,14 +61,14 @@ def test_creator_accumulator_and_tail_write_disjoint_parent_slices(monkeypatch):
     torch.testing.assert_close(result, mixed(x))
 
 
-def test_shared_outputs_and_matrix_product_keep_their_own_storage():
+def test_shared_pointwise_result_and_independent_matrix_destination():
     def f(x, weight):
         shared = x.sin()
         return shared, shared.view_as(shared), x @ weight, x.cos()
 
     args = torch.randn(11, 8), torch.randn(8, 8)
     op = executable(chunked(f, *args))
-    assert op.metadata["destination_leaves"] == [3]
+    assert op.metadata["destination_leaves"] == [2, 3]
     result = op(*args)
     assert result[0].data_ptr() == result[1].data_ptr()
     assert len({y.data_ptr() for y in result}) == 3

@@ -171,7 +171,11 @@ checks its mutation schema, follows dense views back to the first result
 and preserves any auxiliary result and internal readers. One dense owner
 can cover several sliced outputs of the same dtype. At the boundary the
 executor reconstructs their strides and offsets relative to that owner.
-An operator with no such contract keeps its ordinary output. Graphs that
+Dense same-dtype `mm` and `bmm` have a built-in destination
+overload. It calls the corresponding Torch output variant so the product
+overwrites its slice without initialization. This is independent of adding
+gradient contributions to an accumulator. Explicit output dtype conversions
+and operators without a writable contract keep their ordinary outputs. Graphs that
 observe absolute storage offsets also keep their original operator calls.
 
 The parent allocates these roots before the first invocation. Each child

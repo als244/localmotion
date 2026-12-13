@@ -25,6 +25,9 @@ _BUILTIN = {
     **dict.fromkeys(
         (
             "extern_kernels.mm",
+            # The same dense product writes a caller-owned result. Its BLAS
+            # workspace still depends only on the captured layout and dtype.
+            "torch.ops.localmotion.matmul_into.default",
             # aten.mm.dtype_out uses the same dense addmm implementation with
             # beta=0, alpha=1 and a captured output dtype. Its output/copies and
             # BLAS workspace depend on geometry/layout, never tensor values.

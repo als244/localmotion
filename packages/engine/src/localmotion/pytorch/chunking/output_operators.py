@@ -10,6 +10,7 @@ from torch.fx import Node
 
 from localmotion.errors import CaptureError
 from localmotion.pytorch.capture.gradients.nodes import _record_value
+from localmotion.pytorch.operations import MATMUL_INTO
 
 
 def writable_call(value: Node, operators: Mapping[str, str]) -> tuple[Node, str] | None:
@@ -39,6 +40,21 @@ def writable_call(value: Node, operators: Mapping[str, str]) -> tuple[Node, str]
     else:
         source = node
     name = operators.get(str(source.target))
+    if source.target in (torch.ops.aten.mm.default, torch.ops.aten.bmm.default):
+        # Preserve dtype-changing products, non-strided inputs and other
+        # overloads. A plain product needs neither a prior nor a zero fill.
+        if source.kwargs or len(source.args) != 2:
+            return None
+        result = source.meta["val"]
+        if not all(
+            isinstance(arg, Node)
+            and isinstance(t := arg.meta.get("val"), torch.Tensor)
+            and t.layout == torch.strided
+            and t.dtype == result.dtype
+            for arg in source.args
+        ):
+            return None
+        name = str(MATMUL_INTO)
     if (
         not name
         or not isinstance(source.target, torch._ops.OpOverload)

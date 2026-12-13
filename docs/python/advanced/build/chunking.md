@@ -91,6 +91,10 @@ directly, return an input view and accumulate a gradient. Nested loops
 can fill the parent slice directly if the inner result has the same layout
 and no other region needs it. No policy option is required.
 
+Dense matrix products can write directly into the result, including a
+batched product or a projection reshaped back to the token layout. This
+requires a matching output dtype and the same slice checks as above.
+
 For operators with a writable overload, Build can also preserve returned
 views of the same dense result. This covers split LoRA projections, where a
 narrower feature view shares storage with the full projection. Other outputs
