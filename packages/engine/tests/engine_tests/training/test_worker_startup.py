@@ -447,6 +447,7 @@ def test_worker_serve_orders_readiness_and_closes_channels(
     tmp_path, monkeypatch, failure
 ):
     prepared = prepared_worker()
+    files = tmp_path / "files"
     events = []
 
     class Stream(io.BytesIO):
@@ -470,9 +471,11 @@ def test_worker_serve_orders_readiness_and_closes_channels(
         outputs,
         *,
         checkpoint_stream=None,
+        row_root=None,
         traces=None,
         capture_progress=None,
     ):
+        assert row_root == files
         assert capture_progress is None
         events.append("open")
         try:
@@ -500,6 +503,7 @@ def test_worker_serve_orders_readiness_and_closes_channels(
             InitializationRuntime(tmp_path, lambda _: tmp_path),
             lambda _: tmp_path,
             FileOutputs(prepared.outputs, root=tmp_path),
+            row_root=files,
         )
 
     if failure:
