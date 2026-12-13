@@ -172,9 +172,12 @@ The parent allocates these roots before the first invocation. Each child
 receives disjoint views after its ordinary inputs and any prior gradients.
 A copy into each private argument in the FX graph lets the compiler fuse
 the write into the producer. The parent skips assembly for those results
-and keeps its public storage contract. An outer loop over a composition
-of regions still assembles the region outputs. Loops inside those regions
-can use destinations independently.
+and keeps its public storage contract. An outer loop can also pass a
+slice through a composition of regions to an inner loop. Build checks the
+output slot has no later region readers and the inner boundary has the
+same storage contract. The inner loop writes into that slice, either via
+its own compiled destinations or through ordinary assembly. This eliminates
+the intermediate region allocation and the second assembly copy.
 
 Full boundaries, saved values and shared gradients are planner objects.
 PressureFit chooses their placement and transfers. Internal chunks are neither

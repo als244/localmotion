@@ -43,13 +43,35 @@ class RegionExecutable:
         )
 
     @torch.no_grad()
-    def __call__(self, *arguments: torch.Tensor) -> tuple[Any, ...]:
+    def __call__(
+        self,
+        *arguments: torch.Tensor,
+        _destinations: dict[int, torch.Tensor] | None = None,
+    ) -> tuple[Any, ...]:
         slots: list[Any] = [None] * self.metadata["slots"]
         slots[: len(arguments)] = arguments
+        by_slot = {
+            self.metadata["outputs"][leaf]["slot"]: value
+            for leaf, value in (_destinations or {}).items()
+        }
         for index, instruction in enumerate(self.metadata["regions"]):
             inputs = tuple(slots[position] for position in instruction["inputs"])
-            values, _ = tree_flatten(self.children[index](*inputs))
-            outputs = boundary_values(instruction["boundary"], inputs, values)
+            targets = (
+                {
+                    i: by_slot[slot]
+                    for i, slot in enumerate(instruction["outputs"])
+                    if slot in by_slot
+                }
+                if by_slot
+                else {}
+            )
+            child = self.children[index]
+            values, _ = tree_flatten(
+                child(*inputs, _destinations=targets) if targets else child(*inputs)
+            )
+            outputs = boundary_values(
+                instruction["boundary"], inputs, values, destinations=targets
+            )
             for position, value in zip(instruction["outputs"], outputs, strict=True):
                 slots[position] = value
             # Clearing the slots alone is insufficient: these local containers
@@ -63,4 +85,8 @@ class RegionExecutable:
             slots[item["slot"]] if "slot" in item else item["literal"]
             for item in self.metadata["outputs"]
         ]
-        return tuple(boundary_values(self.metadata["boundary"], arguments, values))
+        return tuple(
+            boundary_values(
+                self.metadata["boundary"], arguments, values, destinations=_destinations
+            )
+        )

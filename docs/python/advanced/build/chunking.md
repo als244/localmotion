@@ -87,8 +87,9 @@ For multiple chunks, Build checks each output separately. It can pass a
 slice of the final tensor to a compiled pointwise operation so the kernel
 writes its result directly there. The slice must be contiguous and aligned,
 and the output must own its storage. A single call can write two results
-directly, return an input view and accumulate a gradient. No policy option
-is required.
+directly, return an input view and accumulate a gradient. Nested loops
+can fill the parent slice directly if the inner result has the same layout
+and no other region needs it. No policy option is required.
 
 Other outputs, including matrix products and results that share storage,
 keep their usual assembly path. If one dense copy also writes a returned

@@ -27,7 +27,7 @@ from localmotion.task.storage import StorageRootKind
 from .accumulation import sliced_gradient_updates
 from .broadcasts import align_broadcasts
 from .contract import materialized_storage
-from .destinations import destination_leaves, with_destinations
+from .destinations import destination_leaves, nested_destinations, with_destinations
 from .geometry import ChunkAxis, ChunkTask, Layout, LocalLayout
 from .policy import AxisChunks
 from .rules import infer
@@ -496,8 +496,14 @@ def _compose_chunk(
     accumulating_children = [
         (size, compose(child)) for size, child in accumulating_children
     ]
+    destinations = nested_destinations(task, (*children, *accumulating_children))
     identity = {
         **task.identity,
+        **(
+            {"schema": 9, "destination_leaves": list(destinations)}
+            if destinations
+            else {}
+        ),
         "children": [(size, child.compatibility_digest) for size, child in children],
         "accumulating_children": [
             (size, child.compatibility_digest) for size, child in accumulating_children

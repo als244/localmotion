@@ -15,9 +15,9 @@ from localmotion.pytorch.capture.gradients.nodes import _record_value
 from localmotion.pytorch.capture.storage import ExplicitMutation
 from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
 from localmotion.task.inputs import TaskInputRole
-from localmotion.task.storage import StorageRootKind, TaskStorageContract
+from localmotion.task.storage import OutputView, StorageRootKind, TaskStorageContract
 
-from .geometry import ChunkAxis, Layout
+from .geometry import ChunkAxis, ChunkTask, Layout
 
 
 def _independent(storage: TaskStorageContract) -> set[int]:
@@ -141,3 +141,77 @@ def with_destinations(child: GraphArtifact, leaves: tuple[int, ...]) -> GraphArt
             if m.replacement_output_leaf is not None
         ),
     )
+
+
+def _dense(view: OutputView) -> bool:
+    stride = 1
+    for n, s in reversed(tuple(zip(view.shape, view.stride, strict=True))):
+        if not n or (n > 1 and s != stride):
+            return False
+        stride *= n
+    return True
+
+
+def nested_destinations(
+    task: ChunkTask, children: Sequence[tuple[int, GraphArtifact]]
+) -> tuple[int, ...]:
+    """Forward disjoint outer slices to the inner loop that owns each result.
+
+    A produced slot must flow straight to one output. Another consumer could
+    observe the parent storage offset, so keep its independent allocation.
+    Require the same contract in creator, accumulator and tail specializations.
+    """
+    if task.rows <= task.size:
+        return ()
+    independent = _independent(task.storage_contract)
+    candidates = {}
+    for view in task.storage_contract.output_views:
+        i = view.leaf_index
+        axis = task.outputs[i]
+        if (
+            i in independent
+            and isinstance(axis, ChunkAxis)
+            and math.prod(view.shape[: axis.dim]) * axis.before == 1
+            and _dense(view)
+            and view.span_bytes // task.rows * task.size % 16 == 0
+        ):
+            candidates[i] = (view, axis)
+    for size, child in children:
+        regions = child.regions
+        if regions is None or not candidates:
+            return ()
+        instructions = regions.identity["regions"]
+        consumed = {slot for ins in instructions for slot in ins["inputs"]}
+        outputs = regions.identity["outputs"]
+        slots = {
+            binding["slot"]: i
+            for i, binding in enumerate(outputs)
+            if "slot" in binding and binding["slot"] not in consumed
+        }
+        outer = {v.leaf_index: v for v in regions.storage_contract.output_views}
+        eligible = _independent(regions.storage_contract)
+        matched = set()
+        for ins, producer in zip(instructions, regions.children, strict=True):
+            inner = producer.chunking
+            if inner is None or inner.rows <= inner.size:
+                continue
+            if ins["boundary"]["storage"] != inner.storage_contract.to_dict():
+                continue
+            owned = _independent(inner.storage_contract)
+            for v in inner.storage_contract.output_views:
+                j = v.leaf_index
+                leaf = slots.get(ins["outputs"][j])
+                if leaf not in candidates or leaf not in eligible or j not in owned:
+                    continue
+                parent, axis = candidates[leaf]
+                boundary = outer[leaf]
+                if (
+                    isinstance(inner.outputs[j], ChunkAxis)
+                    and v.shape == boundary.shape == axis.shape(parent.shape, size)
+                    and v.dtype == boundary.dtype == parent.dtype
+                    and v.stride == boundary.stride
+                    and _dense(v)
+                ):
+                    matched.add(leaf)
+        candidates = {i: v for i, v in candidates.items() if i in matched}
+    return tuple(sorted(candidates))

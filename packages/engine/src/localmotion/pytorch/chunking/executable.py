@@ -135,24 +135,32 @@ class ChunkedExecutable:
         return part.clone(memory_format=torch.preserve_format)
 
     @torch.no_grad()
-    def __call__(self, *arguments: torch.Tensor) -> tuple[Any, ...]:
+    def __call__(
+        self,
+        *arguments: torch.Tensor,
+        _destinations: dict[int, torch.Tensor] | None = None,
+    ) -> tuple[Any, ...]:
         metadata = self.metadata
         rows, size = metadata["rows"], metadata["chunk_size"]
         # Reserve only directed results before the first child. Other
         # outputs still use the normal first-call adoption and alias checks.
-        destinations = {}
+        destinations = dict(_destinations or {})
         if self.destination_views:
             device = next(
                 (x.device for x in arguments if x.device.type != "cpu"),
                 torch.device("cpu"),
             )
             for leaf in metadata["destination_leaves"]:
+                if leaf in destinations:
+                    continue
                 view = self.destination_views[leaf]
                 destinations[leaf] = torch.empty_strided(
                     view["shape"],
                     view["stride"],
                     dtype=getattr(torch, view["dtype"].removeprefix("torch.")),
-                    device=device,
+                    device="cpu"
+                    if view["root_id"] in metadata.get("host_output_roots", ())
+                    else device,
                 )
         result = None
         for start in range(0, rows, size):
@@ -169,23 +177,31 @@ class ChunkedExecutable:
                     zip(self.inputs, arguments, strict=True)
                 )
             )
+            # Forwarded results may instead be assembled by this loop. Pass
+            # only the arguments declared by the compiled child, in ABI order.
+            leaves = metadata.get("destination_leaves", ())
             slices = tuple(
-                value.view(rows, -1)
+                destinations[i]
+                .view(rows, -1)
                 .narrow(0, start, count)
-                .view(self.outputs[i].shape(tuple(value.shape), count))
-                for i, value in destinations.items()
+                .view(self.outputs[i].shape(tuple(destinations[i].shape), count))
+                for i in leaves
             )
             if start and self.accumulation_leaves:
                 assert result is not None
+                child = self.accumulating_children[count]
+                chunk_inputs += tuple(result[i] for i in self.accumulation_leaves)
+            else:
+                child = self.children[count]
+            if slices and "child_regions" in metadata:
                 values, _ = tree_flatten(
-                    self.accumulating_children[count](
+                    child(
                         *chunk_inputs,
-                        *(result[i] for i in self.accumulation_leaves),
-                        *slices,
+                        _destinations=dict(zip(leaves, slices, strict=True)),
                     )
                 )
             else:
-                values, _ = tree_flatten(self.children[count](*chunk_inputs, *slices))
+                values, _ = tree_flatten(child(*chunk_inputs, *slices))
             if self.adopt_single and count == rows:
                 # A nested chunk can cover its entire parent. Adopt exact
                 # child storage and copy only incompatible boundary layouts.
