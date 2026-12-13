@@ -82,11 +82,19 @@ and graphs that depend on absolute storage offsets. When a nested region
 runs only once, it can return a fresh result directly if shape, strides,
 storage size and aliases match the public output. An in-place update to an
 unsliced accumulator without a replacement output allows the same reuse.
-Multi-chunk regions still assemble their sliced outputs. If one dense copy
-also writes a returned view, the executor skips the redundant copy after
-checking both the child and parent layouts. Rebuild and measure to use
-these allocation changes.
-Saved executables keep their original allocation behavior.
+
+For multiple chunks, Build checks each output separately. It can pass a
+slice of the final tensor to a compiled pointwise operation so the kernel
+writes its result directly there. The slice must be contiguous and aligned,
+and the output must own its storage. A single call can write two results
+directly, return an input view and accumulate a gradient. No policy option
+is required.
+
+Other outputs, including matrix products and results that share storage,
+keep their usual assembly path. If one dense copy also writes a returned
+view, the executor skips the redundant copy after checking both layouts.
+Run Build, Measure and Plan again to use the new allocation order. Saved
+executables keep their original behavior.
 
 In the Qwen block, projection regions run once per 8K chunk. The attention
 region runs once for the entire sequence.

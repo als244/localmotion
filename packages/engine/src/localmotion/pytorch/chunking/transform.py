@@ -27,6 +27,7 @@ from localmotion.task.storage import StorageRootKind
 from .accumulation import sliced_gradient_updates
 from .broadcasts import align_broadcasts
 from .contract import materialized_storage
+from .destinations import destination_leaves, with_destinations
 from .geometry import ChunkAxis, ChunkTask, Layout, LocalLayout
 from .policy import AxisChunks
 from .rules import infer
@@ -377,8 +378,29 @@ def _chunk_artifact(
                     ),
                 )
             )
+    destinations: tuple[int, ...] = ()
+    # Region compositions have their own argument and slot numbering.
+    # Specialize only loops that call their compiled producers directly.
+    if rows > config.chunk_size and config.regions is None:
+        destinations = destination_leaves(
+            composed_storage,
+            outputs,
+            full_values,
+            config.chunk_size,
+            (*children, *accumulating_children),
+        )
+        if destinations:
+            with mode, torch.no_grad():
+                children = [
+                    (n, with_destinations(c, destinations)) for n, c in children
+                ]
+                accumulating_children = [
+                    (n, with_destinations(c, destinations))
+                    for n, c in accumulating_children
+                ]
     identity = {
-        "schema": 7,
+        "schema": 8 if destinations else 7,
+        **({"destination_leaves": list(destinations)} if destinations else {}),
         # Archived compositions omit this flag and must replay their measured
         # allocations. A graph using absolute storage offsets needs private
         # zero-based chunks even for read-only contiguous inputs.

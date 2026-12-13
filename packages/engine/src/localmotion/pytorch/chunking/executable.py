@@ -55,6 +55,11 @@ class ChunkedExecutable:
                 )
             )
         )
+        self.destination_views = {
+            view["leaf_index"]: view
+            for view in metadata["storage"]["output_views"]
+            if view["leaf_index"] in metadata.get("destination_leaves", ())
+        }
         self.covering_leaf = self._covering_leaves() if reuse else {}
 
     def _covering_leaves(self) -> dict[int, int]:
@@ -133,6 +138,22 @@ class ChunkedExecutable:
     def __call__(self, *arguments: torch.Tensor) -> tuple[Any, ...]:
         metadata = self.metadata
         rows, size = metadata["rows"], metadata["chunk_size"]
+        # Reserve only directed results before the first child. Other
+        # outputs still use the normal first-call adoption and alias checks.
+        destinations = {}
+        if self.destination_views:
+            device = next(
+                (x.device for x in arguments if x.device.type != "cpu"),
+                torch.device("cpu"),
+            )
+            for leaf in metadata["destination_leaves"]:
+                view = self.destination_views[leaf]
+                destinations[leaf] = torch.empty_strided(
+                    view["shape"],
+                    view["stride"],
+                    dtype=getattr(torch, view["dtype"].removeprefix("torch.")),
+                    device=device,
+                )
         result = None
         for start in range(0, rows, size):
             count = min(size, rows - start)
@@ -148,15 +169,23 @@ class ChunkedExecutable:
                     zip(self.inputs, arguments, strict=True)
                 )
             )
+            slices = tuple(
+                value.view(rows, -1)
+                .narrow(0, start, count)
+                .view(self.outputs[i].shape(tuple(value.shape), count))
+                for i, value in destinations.items()
+            )
             if start and self.accumulation_leaves:
                 assert result is not None
                 values, _ = tree_flatten(
                     self.accumulating_children[count](
-                        *chunk_inputs, *(result[i] for i in self.accumulation_leaves)
+                        *chunk_inputs,
+                        *(result[i] for i in self.accumulation_leaves),
+                        *slices,
                     )
                 )
             else:
-                values, _ = tree_flatten(self.children[count](*chunk_inputs))
+                values, _ = tree_flatten(self.children[count](*chunk_inputs, *slices))
             if self.adopt_single and count == rows:
                 # A nested chunk can cover its entire parent. Adopt exact
                 # child storage and copy only incompatible boundary layouts.
@@ -169,6 +198,7 @@ class ChunkedExecutable:
                     metadata,
                     arguments,
                     values,
+                    destinations=destinations,
                     value_leaves={
                         i
                         for i, axis in enumerate(self.outputs)
@@ -188,6 +218,8 @@ class ChunkedExecutable:
         storage = self.metadata["storage"]
         for view in storage["output_views"]:
             leaf = view["leaf_index"]
+            if leaf in self.destination_views:
+                continue
             destination, value, axis = result[leaf], values[leaf], self.outputs[leaf]
             if start and leaf in self.accumulation_leaves:
                 continue

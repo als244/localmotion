@@ -159,6 +159,23 @@ gradient outputs keep independent storage. Host results stay on the host; full
 and tail children must agree on locations, and mixed host/device views of one
 root are refused.
 
+For loops that call compiled graphs directly, Build checks each sliced
+result against the parent and every invoked child, including accumulators
+and short final slices. A result can use a destination if it covers its own
+fresh root, has no returned aliases or replacement mutation, and each
+slice occupies one dense interval starting on a 16-byte boundary. Build
+selects producers whose final store the compiler can fuse, such as a
+pointwise add, cast or clone. Opaque operators and matrix products retain
+their existing outputs.
+
+The parent allocates these roots before the first invocation. Each child
+receives disjoint views after its ordinary inputs and any prior gradients.
+A copy into each private argument in the FX graph lets the compiler fuse
+the write into the producer. The parent skips assembly for those results
+and keeps its public storage contract. An outer loop over a composition
+of regions still assembles the region outputs. Loops inside those regions
+can use destinations independently.
+
 Full boundaries, saved values and shared gradients are planner objects.
 PressureFit chooses their placement and transfers. Internal chunks are neither
 microbatches nor separately scheduled or spillable tasks.
@@ -185,9 +202,11 @@ code does not permit reusing a different parent's measurement. Changed inner siz
 require measuring the resulting parent before planning and admission.
 
 A saved Plan needs neither model nor policy callbacks nor compiler caches.
-`row_chunks` metadata records the
-resolved axis description; `execution_regions` records child bindings and local
-releases. These records do not choose residency. Planning remains framework
+`row_chunks` metadata records the resolved axis description and, when used,
+the ordered `destination_leaves` for the extra child arguments. Older
+executables omit this field and retain their measured allocation order.
+`execution_regions` records child bindings and local releases. These
+records do not choose residency. Planning remains framework
 independent, and the parent is its unit of timing and memory admission.
 
 ## Limits

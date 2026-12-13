@@ -63,6 +63,7 @@ def boundary_values(
     values: list[Any] | None = None,
     *,
     value_leaves: set[int] | None = None,
+    destinations: dict[int, torch.Tensor] | None = None,
 ) -> list[Any]:
     """Restore captured aliases/offsets after independently compiled children.
 
@@ -82,8 +83,17 @@ def boundary_values(
     for index, value in metadata.get("output_literals", ()):
         result[index] = value
     owned_storages = {x.untyped_storage()._cdata for x in arguments}
+    if destinations:
+        owned_storages.update(x.untyped_storage()._cdata for x in destinations.values())
     for index, root in enumerate(specs):
         members = [view for view in views if view["root_id"] == index]
+        if (
+            destinations
+            and len(members) == 1
+            and (leaf := members[0]["leaf_index"]) in destinations
+        ):
+            result[leaf] = destinations[leaf]
+            continue
         if (
             values is not None
             and root["kind"] == "fresh"
