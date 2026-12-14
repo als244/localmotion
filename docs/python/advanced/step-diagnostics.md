@@ -82,8 +82,9 @@ the frontend's lead is `compute_reached_at_seconds` minus
 
 ### Clocks
 
-Every measured time is in seconds, on one of the two clocks
-[timelines](../../architecture/timelines.md) defines. Fields on the device
+Task and transfer timestamps use seconds on one of the two clocks
+[timelines](../../architecture/timelines.md) defines. Within a task,
+`backward_work` uses nanoseconds from its compute start. Fields on the device
 timeline are named `compute_*` for the compute stream and `lane_*` for a
 transfer lane; fields on the host clock sit under `host` in the records and
 carry `before_task`, `after_task`, `queued`, `reserved`, `dispatched`, or
@@ -218,6 +219,7 @@ simulated, compute, delta, host -- so a task reads like a transfer.
 | Identity | `execution_task_id`, `task_id`, `execution_ordinal`, `semantic_name`, `phase`, `microbatch` | Which task, and where it sits in the plan. |
 | Simulated | `simulated_ready_at_seconds`, `simulated_started_at_seconds`, `simulated_finished_at_seconds`, `expected_measurement_seconds` | When the simulator had the inputs ready, when it started and ended the task, and the isolated measurement it ran for, which is what the plan was built from. |
 | Compute stream | `compute_reached_at_seconds`, `compute_started_at_seconds`, `compute_finished_at_seconds` | When the compute stream reached the task's readiness marker, when its kernels started after the waits, and when they finished. |
+| Backward work | `backward_work` | Timing intervals for forward work repeated during backward, including separate categories for mixed and unclassified work. |
 | Compute-stream waits | `input_readiness_wait_seconds`, `allocation_reuse_wait_seconds` | Between reaching and starting: inputs still being fetched, then ranges the task's allocations reuse still owned by a transfer. These two split the interval, so together they are `compute_started_at_seconds` minus `compute_reached_at_seconds`. Both are the *stream* waiting; the host's own wait for the same ranges falls inside the opening boundary. |
 | Delta | `start_delta_seconds`, `end_delta_seconds` | Device minus simulated from the common invocation boundary. |
 | Host boundaries | `before_task_entered_at_seconds`, `before_task_exited_at_seconds`, `after_task_entered_at_seconds`, `after_task_exited_at_seconds` | Four instants partitioning the frontend's cycle for this task with no gap: entering the opening boundary, leaving it for the compiled call, the call returning, and leaving the closing boundary. The opening boundary, the call, and the closing boundary are the three differences between them. |
@@ -259,6 +261,21 @@ rows = sorted(
 for task in rows[:10]:
     print(task.execution_task_id, task.semantic_name, task.phase)
 ```
+
+### Forward replay during backward
+
+`task.backward_work` records the task's compute duration in `duration_ns`.
+Each entry in `intervals` is a `(start_ns, end_ns, kind)` triple. Both offsets
+start at `compute_started_at_seconds`. To place an interval on the step
+timeline, divide each offset by one billion and add the task's start time.
+
+Only `recompute` intervals count toward [Recompute](occupancy.md#how-to-read-recompute).
+`mixed` kernels combine replay and gradient work. `unknown` marks work the
+trace could not classify. Gaps between intervals are ordinary backward work.
+
+An empty interval list means the trace identified no replay, mixed or
+unclassified work. If timing evidence is unavailable or the task is outside
+backward, `backward_work` is `None` and the exported `compute` object omits it.
 
 ## Transfers
 

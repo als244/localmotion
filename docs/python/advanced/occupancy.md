@@ -191,12 +191,12 @@ purple. Select a backward task to see the durations. Calculations internal to
 a backward operator, such as reconstructing scores inside an attention
 kernel, fall outside this graph-level measurement.
 
-- **Runtime** uses CUDA events recorded on that rank's compute stream for
+- **Runtime** uses timing events recorded on that rank's compute stream for
   this traced update. The percentage is the union of confirmed replay
   intervals divided by the full step duration, including idle time. Stream
   intervals can include launch gaps. Ordinary updates record no replay events.
-- **Plan** estimates the same share from CUDA events in a separate observation
-  during Measure. It scales the observed intervals to each simulated task's
+- **Plan** estimates the same share from a separate observation of the
+  compute stream during Measure. It scales the intervals to each simulated task's
   duration. The samples used to price the task run without replay events.
 - **Recompute** includes only confirmed replay. Mixed and unclassified
   intervals can contain additional replay. Hover over the card or expand
