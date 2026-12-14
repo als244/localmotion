@@ -8,7 +8,7 @@ from localmotion_client import LoRA, Model
 model = Model.from_pretrained("thinkingmachines/Inkling-2-Mini", lora=LoRA(rank=32, alpha=32))
 ```
 
-An absolute checkpoint path on the training server also works. The fine-tuning demo uses eight 8,192-token sequences per update and offers microbatch capacities of 8,192, 16,384 and 32,768 tokens. [Prepare the corpus and run the demo](../../../../../../../docs/examples/client-training.md#fine-tune-inkling-2-mini-on-text)
+An absolute checkpoint path on the training server also works. The fine-tuning examples use 65,536 tokens per update. The 8K example packs eight sequences and offers microbatch capacities of 8,192, 16,384 and 32,768 tokens. The 64K example uses one sequence and compares `cost-input` with `cost-attention`. [Prepare the corpus and run the examples](../../../../../../../docs/examples/client-training.md#fine-tune-inkling-2-mini-on-text)
 
 ## Shared layers and residual attention
 

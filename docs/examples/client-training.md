@@ -28,7 +28,7 @@ The Qwen SFT demos read these files with `ConversationBatches`. For conversation
 
 ## Fine-tune Inkling-2-Mini on text
 
-Prepare FineWeb-Edu with the Inkling tokenizer (eight 8,192-token windows per 65,536-token update):
+Prepare FineWeb-Edu once with the Inkling tokenizer for both context lengths.
 
 ```bash
 python -m tools.datasets.prepare_text \
@@ -37,7 +37,22 @@ python -m tools.datasets.prepare_text \
     --val-tokens 0 --max-train-tokens 1200000 --out data/fineweb-inkling
 ```
 
-The Inkling demo reads the prepared tokens in eight windows per update and trains rank-32 LoRA adapters. It compares 8K, 16K and 32K microbatch candidates within 30 GiB of device memory and 64 GiB of spill. [Python training script](../../examples/client/inkling2_mini_lora.py)
+Both examples train rank-32 LoRA adapters on the same 65,536 tokens per update
+with 30 GiB of GPU memory and 64 GiB of host spill. They differ in where attention resets.
+
+| Example | Sequences per update | Build choices |
+| --- | --- | --- |
+| [8K context](../../examples/client/inkling2_mini_lora.py) | 8 × 8,192 | 8K, 16K or 32K tokens per microbatch |
+| [64K context](../../examples/client/inkling2_mini_64k.py) | 1 × 65,536 | One full microbatch with `cost-input` or `cost-attention` |
+
+The 64K example lets the planner compare replaying attention during backward
+with retaining the local and global attention results in recomputed stages.
+Run either example against a [training service](../python/client.md#start-the-service).
+
+```bash
+python -m examples.client.inkling2_mini_lora --url http://127.0.0.1:8000
+python -m examples.client.inkling2_mini_64k --url http://127.0.0.1:8000
+```
 
 ## Prepare FineWeb-Edu for Qwen3.5
 

@@ -1,4 +1,4 @@
-"""Fine-tune Inkling-2-Mini on 65,536 real text tokens per optimizer update."""
+"""Fine-tune Inkling-2-Mini on eight 8K text sequences per optimizer update."""
 
 import json
 from itertools import repeat
@@ -20,13 +20,17 @@ from localmotion_client.text import text_batch_statistics, text_build_candidates
 from ._options import arguments
 
 
-def main():
+def train(name, *, sequence_length, sequences_per_step, build_candidates):
     options = arguments(
-        "inkling2_mini_lora",
+        name,
         "fineweb-inkling",
         checkpoint="thinkingmachines/Inkling-2-Mini",
     )
-    data = TokenBatches(options.data, sequence_length=8192, sequences_per_step=8)
+    data = TokenBatches(
+        options.data,
+        sequence_length=sequence_length,
+        sequences_per_step=sequences_per_step,
+    )
     batches = repeat(data[0]) if options.repeat_first_batch else iter(data)
     service = (
         ServiceClient(options.url)
@@ -49,15 +53,13 @@ def main():
             ),
             global_batch=BatchConfig(
                 limits={
-                    "token_capacity": 65536,
-                    "max_sequence_length": 8192,
-                    "max_sequences": 8,
+                    "token_capacity": sequence_length * sequences_per_step,
+                    "max_sequence_length": sequence_length,
+                    "max_sequences": sequences_per_step,
                 }
             ),
             memory=Memory(device_gib=30, spill_gib=64),
-            build_candidates=text_build_candidates(
-                microbatch_tokens=[8192, 16384, 32768]
-            ),
+            build_candidates=build_candidates,
             operations={"step": ["metrics"]},
             progress=True,
         )
@@ -102,6 +104,15 @@ def main():
             )
         finally:
             training.close().result()
+
+
+def main():
+    train(
+        "inkling2_mini_lora",
+        sequence_length=8192,
+        sequences_per_step=8,
+        build_candidates=text_build_candidates(microbatch_tokens=[8192, 16384, 32768]),
+    )
 
 
 if __name__ == "__main__":
