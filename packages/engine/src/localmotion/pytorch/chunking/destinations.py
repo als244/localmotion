@@ -12,6 +12,7 @@ from torch.utils._pytree import tree_flatten, tree_unflatten
 
 from localmotion.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
 from localmotion.pytorch.capture.gradients.nodes import _record_value
+from localmotion.pytorch.capture.source import set_replay
 from localmotion.pytorch.capture.storage import ExplicitMutation
 from localmotion.pytorch.capture.torch_deprecations import copy_graph_module
 from localmotion.task.inputs import TaskInputRole
@@ -177,6 +178,8 @@ def with_destinations(
                     torch.ops.aten.copy_.default, (dest, values[leaf])
                 )
                 _record_value(write, dest.meta["val"])
+                if child.kind == "backward":
+                    set_replay(write, False)
             values[leaf] = write
             output.args = (tree_unflatten(values, spec),)
         # A rewritten auxiliary result may itself be a public output.

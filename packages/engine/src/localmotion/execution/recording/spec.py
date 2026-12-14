@@ -17,6 +17,7 @@ class TracedTask:
     expected_measurement_seconds: float
     execution_ordinal: int
     semantic_name: str
+    work_markers: int = 0
 
 
 @dataclass(frozen=True, slots=True)

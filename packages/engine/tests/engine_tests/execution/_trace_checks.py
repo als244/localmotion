@@ -34,6 +34,18 @@ def check_trace(plan, trace):
         assert row.execution_task_id == key == f"execution_{row.execution_ordinal:06d}"
         assert row.task_id == expected.task_id and row.semantic_name
         assert row.expected_measurement_seconds > 0
+        measurement = plan.measured_program.task_measurements.get(
+            expected.measurement_id
+        )
+        if measurement is not None and "backward_work" in measurement.metadata:
+            assert row.phase == "backward"
+            assert row.backward_work is not None
+            assert row.backward_work.duration_ns > 0
+            assert (
+                row.as_dict()["compute"]["backward_work"] == row.backward_work.as_dict()
+            )
+        if row.phase != "backward":
+            assert row.backward_work is None
         assert row.simulated_finished_at_seconds >= row.simulated_started_at_seconds
         assert (
             row.compute_finished_at_seconds

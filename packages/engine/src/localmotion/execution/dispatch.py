@@ -73,7 +73,11 @@ def _dispatch(
             if bound.entry.task_id == trace.first:
                 timing.record_compute_start(stream)
             timing.record_task_start(task, stream)
-        _run(bound, state, controls, observations, trace, task, stream)
+        if task is not None and task.work is not None:
+            with task.work.capture():
+                _run(bound, state, controls, observations, trace, task, stream)
+        else:
+            _run(bound, state, controls, observations, trace, task, stream)
     except BaseException as error:
         error.add_note(f"while executing task {bound.entry.task_id}")
         abort_task(bridge, bound.handle)

@@ -87,3 +87,42 @@ def bind_source_metadata(graph: GraphModule, source: GraphModule) -> GraphModule
         if stack is not None:
             node.meta["nn_module_stack"] = dict(stack)
     return bound
+
+
+# SourceOperation alone cannot identify replay: an operator's derivative has
+# the same source as its forward. Identify copies of each *joint* call across
+# the cut, before chunking, decomposition or scheduling changes node names.
+_JOINT = "localmotion_joint_call"
+_REPLAY = "localmotion_replay"
+
+
+def index_joint_calls(joint: GraphModule) -> None:
+    for index, node in enumerate(joint.graph.nodes):
+        if node.op == "call_function":
+            node.meta[_JOINT] = index
+
+
+def mark_backward_work(forward: GraphModule, backward: GraphModule) -> None:
+    materialized = {
+        node.meta[_JOINT]
+        for node in forward.graph.nodes
+        if node.op == "call_function" and _JOINT in node.meta
+    }
+    for node in backward.graph.nodes:
+        if node.op != "call_function":
+            continue
+        if node.meta.get(_JOINT) in materialized:
+            set_replay(node, True)
+        elif node.meta.get("partitioner_tag") == "is_backward":
+            set_replay(node, False)
+
+
+def set_replay(node: Node, replay: bool) -> None:
+    node.meta["custom"] = {**node.meta.get("custom", {}), _REPLAY: replay}
+
+
+def replay_of(node: Node) -> bool | None:
+    value = node.meta.get("custom", {}).get(_REPLAY)
+    if value is not None and not isinstance(value, bool):
+        raise CaptureError("FX replay provenance must be a boolean")
+    return value

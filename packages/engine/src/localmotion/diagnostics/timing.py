@@ -19,6 +19,7 @@ from localmotion.simulator import SimulationResult
 from localmotion.task.entrypoints import TaskEntrypoint
 
 from .collectives import CollectiveTrace
+from .recompute import RecordWork
 
 
 @dataclass(slots=True)
@@ -41,6 +42,7 @@ class ArmedTaskTiming:
     before_task_exit_ns: int = 0
     after_task_enter_ns: int = 0
     after_task_exit_ns: int = 0
+    work: RecordWork[Marker] | None = None
 
 
 @dataclass(slots=True)

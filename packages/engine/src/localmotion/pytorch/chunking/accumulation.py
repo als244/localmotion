@@ -19,6 +19,7 @@ from localmotion.pytorch.capture.gradients.destinations import (
     normalize_gradient_destination_rules,
 )
 from localmotion.pytorch.capture.gradients.nodes import _CONVERTING, _MOVING_ONLY
+from localmotion.pytorch.capture.source import set_replay
 from localmotion.task.inputs import TaskInputRole
 
 
@@ -212,6 +213,7 @@ def route_gradient_destinations(
                     torch.ops.aten.add_.Tensor, (prior, produced)
                 )
             update.meta = dict(prior.meta)
+            set_replay(update, False)
             destination_updates.append(update)
             return []
         return removed

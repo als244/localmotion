@@ -36,6 +36,13 @@ class InvocationTrace:
             for measurement in plan._costed_program.measurements
         }
         names = plan.program.bindings.get("task_names", {})
+        # Size the event pool before starting the clock. Only the capacity
+        # comes from Measure, never the phases or timestamps.
+        work_markers = {
+            key: 2 * len(item.metadata["backward_work"]["intervals"])
+            for key, item in plan.measured_program.task_measurements.items()
+            if "backward_work" in item.metadata
+        }
         self.description = TracedInvocation(
             tasks=tuple(
                 TracedTask(
@@ -43,6 +50,7 @@ class InvocationTrace:
                     measurements[bound.task.measurement_id].runtime_ns / 1e9,
                     ordinal,
                     names.get(bound.entry.task_id, bound.entry.task_id),
+                    work_markers.get(bound.task.measurement_id, 0),
                 )
                 for ordinal, bound in enumerate(path.tasks)
             ),

@@ -148,6 +148,14 @@ def test_dp_checkpoint_regions_chunks_and_retention(
     )
     _verify(tmp_path, kind, variant, "regions")
     _check_collective_traces(tmp_path)
+    for rank in range(2):
+        trace = json.loads((tmp_path / f"rank-{rank}-trace-0.json").read_text())
+        backward = [
+            task["compute"]
+            for task in trace["tasks"].values()
+            if task["phase"] == "backward"
+        ]
+        assert any(row.get("backward_work", {}).get("duration_ns") for row in backward)
 
 
 @pytest.mark.cuda

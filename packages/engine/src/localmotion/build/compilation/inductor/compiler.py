@@ -26,6 +26,7 @@ from .alignment import alignment_examples
 from .contract import _graph_lowering_contract, _project_callable_contract
 from .manifest import _make_manifest
 from .outputs import _select_graph_outputs
+from .recompute import annotate_launches
 
 _GRAPH_LOWERING_CAPTURE_LOCK = threading.Lock()
 
@@ -37,6 +38,7 @@ def compile_graph(
     input_offsets: tuple[tuple[int, int], ...],
     *,
     numerical_contracts: tuple[str, ...] = (),
+    trace_backward: bool = False,
     **options: Any,
 ) -> tuple[Any, ExecutableTaskManifest | None, dict[str, Any] | None]:
     started = time.perf_counter_ns()
@@ -49,7 +51,7 @@ def compile_graph(
 
     aligned_inputs = alignment_examples(inputs, input_offsets)
     backend: Any = compile_fx_inner
-    with _GRAPH_LOWERING_CAPTURE_LOCK:
+    with _GRAPH_LOWERING_CAPTURE_LOCK, annotate_launches(trace_backward):
         compiled, lowerings = run_and_get_graph_lowering(
             lambda: backend(graph, aligned_inputs, **options)
         )

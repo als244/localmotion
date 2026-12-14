@@ -37,7 +37,7 @@ from .provenance import (
     _tensor_input_provenance,
     physical_input_provenance,
 )
-from .source import bind_source_metadata, traceable_source_graph
+from .source import bind_source_metadata, set_replay, traceable_source_graph
 from .torch_deprecations import copy_graph_module
 
 
@@ -439,6 +439,7 @@ def _specialize_terminal_unit_tangents(
                 kwargs={"dtype": tangent.dtype},
             )
         unit.meta = dict(placeholder.meta)
+        set_replay(unit, False)
         placeholder.replace_all_uses_with(unit)
         graph_module.graph.erase_node(placeholder)
     graph_module.graph.lint()

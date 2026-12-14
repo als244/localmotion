@@ -13,6 +13,7 @@ from torch.utils._pytree import tree_flatten, tree_unflatten
 
 from localmotion.errors import CaptureError
 from localmotion.pytorch.capture.artifacts import GraphArtifact, TaskInputProvenance
+from localmotion.pytorch.capture.source import set_replay
 from localmotion.pytorch.capture.storage import ExplicitMutation
 from localmotion.pytorch.operations import ACCUMULATE_MATMUL, ADDING_INTO
 from localmotion.pytorch.operators.materialize import PAD_STORAGE
@@ -261,5 +262,6 @@ def _add_in_multiply(
         for (target, arguments), value in zip(undoing, views[1:], strict=True):
             view = graph.call_function(target, args=(view, *arguments))
             _record_value(view, value)
-        graph.call_function(ACCUMULATE_MATMUL, args=(view, left, right))
+        update = graph.call_function(ACCUMULATE_MATMUL, args=(view, left, right))
+        set_replay(update, False)
     return chain

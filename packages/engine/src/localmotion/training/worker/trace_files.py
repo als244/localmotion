@@ -58,11 +58,18 @@ def plan_trace_budget(plan: Plan) -> TraceBudget:
     tasks = tuple(plan._costed_program.selected_tasks(plan.selections))
     keys = {task.task_id: task.measurement_id for task in plan.program.tasks}
     contracts = {}
+    work_intervals = 0
     envelopes = []
     for task in tasks:
         contract = None
         if task.requires_entrypoint:
             key = keys[task.task_id]
+            if task.phase == "backward":
+                observation = plan.measured_program.task_measurements[key].metadata.get(
+                    "backward_work"
+                )
+                if observation is not None:
+                    work_intervals += len(observation["intervals"])
             if key not in contracts:
                 measurement = (
                     collective_measurement(plan.program, key, plan.communication_info)
@@ -96,13 +103,17 @@ def plan_trace_budget(plan: Plan) -> TraceBudget:
         + len(plan.program.alias_groups)
         + len(plan.schedule.actions)
     )
-    report_bytes = report_items * (4 << 10) + (4 << 20)
+    # Repeated chunk calls can produce many intervals in one task. Reserve
+    # room for both schedule views, the raw step record and two marker
+    # leases plus their Python objects per observed interval.
+    report_bytes = report_items * (4 << 10) + (4 << 20) + work_intervals * 256
     summary = plan.program.bindings.get("parameter_summary")
     if summary is not None:
         report_bytes += len(json.dumps(dict(summary)).replace("<", "\\u003c"))
     file_bytes = (
         raw
         + (len(tasks) + len(plan.schedule.actions)) * (2 << 10)
+        + work_intervals * 128
         + report_bytes
         + (1 << 20)
     )
@@ -114,6 +125,7 @@ def plan_trace_budget(plan: Plan) -> TraceBudget:
         3 * raw
         + capacities.events * (16 + (8 if world > 1 else 0))
         + records
+        + work_intervals * (2 << 10)
         + report_bytes
         + (64 << 20)
     )

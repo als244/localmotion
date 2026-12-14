@@ -10,6 +10,7 @@ from torch.fx import Node
 
 from localmotion.errors import CaptureError
 from localmotion.pytorch.capture.gradients.nodes import _record_value
+from localmotion.pytorch.capture.source import replay_of, set_replay
 from localmotion.pytorch.operations import MATMUL_INTO
 
 
@@ -100,6 +101,8 @@ def write_result(call: Node, name: str, dest: Node) -> None:
             )
             _record_value(arg, value.view(first.shape))
         result = graph.call_function(target, (arg, *call.args), dict(call.kwargs))
+        if (replay := replay_of(call)) is not None:
+            set_replay(result, replay)
         if pair:
             _record_value(result, example[1])
         else:

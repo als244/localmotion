@@ -25,6 +25,7 @@ from localmotion.runtime.trace import RuntimeTraceEvent
 from localmotion.schema import artifact_schema
 
 from .collectives import CollectiveTrace
+from .recompute import BackwardWork
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +72,8 @@ class TaskRecord:
     before_task_exited_at_seconds: float | None
     after_task_entered_at_seconds: float | None
     after_task_exited_at_seconds: float | None
+    #: Compute-stream offsets for confirmed, mixed and unclassified replay.
+    backward_work: BackwardWork | None = None
 
     def as_dict(self) -> dict[str, object]:
         """Serialize under the field names themselves, grouped by clock."""
@@ -89,6 +92,11 @@ class TaskRecord:
                 "expected_measurement_seconds": self.expected_measurement_seconds,
             },
             "compute": {
+                **(
+                    {"backward_work": self.backward_work.as_dict()}
+                    if self.backward_work is not None
+                    else {}
+                ),
                 "compute_reached_at_seconds": self.compute_reached_at_seconds,
                 "compute_started_at_seconds": self.compute_started_at_seconds,
                 "compute_finished_at_seconds": self.compute_finished_at_seconds,

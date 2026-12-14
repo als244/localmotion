@@ -26,6 +26,7 @@ from localmotion.pytorch.representations import (
     is_wrapper,
 )
 
+from ..source import replay_of
 from .geometry import TensorGeometry
 
 
@@ -123,6 +124,8 @@ def _canonical_graph(graph_module: GraphModule) -> list[dict[str, object]]:
         if node.op != "placeholder":
             item["args"] = _canonical_argument(node.args, identities)
             item["kwargs"] = _canonical_argument(node.kwargs, identities)
+        if (replay := replay_of(node)) is not None:
+            item["replay"] = replay
         if pointwise_precision_barrier(node):
             item["low_precision_pointwise_barrier"] = True
         if saved := saved_outputs(node):

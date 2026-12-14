@@ -57,7 +57,12 @@ from torch.utils.flop_counter import FlopCounterMode, flop_registry
 from localmotion.errors import CaptureError
 
 from .effects import join_recomputed_effects
-from .source import source_nodes, source_operation
+from .source import (
+    index_joint_calls,
+    mark_backward_work,
+    source_nodes,
+    source_operation,
+)
 
 #: At or below this arithmetic intensity, the cost-based save policy leaves
 #: replay of an otherwise unmarked operator to the partitioner.
@@ -545,6 +550,7 @@ def partition_function(
         marked, unknown = (
             _mark_retained(joint_module, policy, scopes=scopes) if budget else ((), ())
         )
+        index_joint_calls(joint_module)
         with functorch_config.patch(activation_memory_budget=budget, **_LIFTED_BANS):
             forward, backward = _partition_with_retained_outputs(
                 joint_module, joint_inputs, kwargs
@@ -555,6 +561,7 @@ def partition_function(
         _validate_rules(
             joint_module, forward, backward, policy, kwargs["num_fwd_outputs"], scopes
         )
+        mark_backward_work(forward, backward)
         regenerated = _regenerated_operators(backward)
         _strip_marks(marked, joint_module, forward, backward)
         record.summary = RetentionSummary(

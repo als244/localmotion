@@ -18,6 +18,7 @@ from typing import Any
 import torch
 
 from localmotion.diagnostics.collection import collect_step_diagnostics
+from localmotion.diagnostics.recompute import RecordWork
 from localmotion.diagnostics.step import (
     StepDiagnostics,
 )
@@ -77,6 +78,8 @@ class ExecutionTiming:
         self._trace_origin_event: Marker | None = None
         self._trace_task_events: dict[str, tuple[Marker, Marker, Marker, Marker]] = {}
         self._trace_markers: list[Marker] = []
+        self._work_markers: list[Marker] = []
+        self._work_cursor = 0
 
     @property
     def span_pending(self) -> bool:
@@ -87,7 +90,7 @@ class ExecutionTiming:
 
         return self._timelines.begin(step_number, _handle(stream))
 
-    def prepare(self) -> None:
+    def prepare(self, work_markers: int = 0) -> None:
         """Lazily allocate reusable trace buffers and timing markers.
 
         The runtime's markers hold real backend events from the moment they are
@@ -110,6 +113,7 @@ class ExecutionTiming:
                 task_id: (marker(), marker(), marker(), marker())
                 for task_id in self._task_ids
             }
+            self._work_markers = [marker() for _ in range(work_markers)]
             prepare_runtime_trace(
                 self._bridge,
                 event_capacity=self._trace_capacities.events,
@@ -140,6 +144,7 @@ class ExecutionTiming:
         for marker in self._trace_markers:
             marker.release()
         self._trace_markers.clear()
+        self._work_markers.clear()
         self._trace_origin_event = None
         self._trace_start_event = None
         self._trace_end_event = None
@@ -161,7 +166,8 @@ class ExecutionTiming:
             or self._trace_start_event is None
             or self._trace_end_event is None
         ):
-            self.prepare()
+            self.prepare(sum(item.work_markers for item in traced.tasks))
+        self._work_cursor = 0
         origin_event = self._trace_origin_event
         start_event = self._trace_start_event
         end_event = self._trace_end_event
@@ -321,14 +327,24 @@ class ExecutionTiming:
                 raise AssertionError("task timing omitted its compute stream")
             task.inputs_ready_event.record(_handle(stream))
 
-    @staticmethod
+    def _record_work(self, stream: int) -> Marker:
+        if self._work_cursor == len(self._work_markers):
+            self._work_markers.append(self._marker())
+        event = self._work_markers[self._work_cursor]
+        self._work_cursor += 1
+        event.record(stream)
+        return event
+
     def record_task_start(
-        task: _ArmedTaskTiming | None, stream: torch.cuda.Stream | None
+        self, task: _ArmedTaskTiming | None, stream: torch.cuda.Stream | None
     ) -> None:
         if task is not None:
             if stream is None:
                 raise AssertionError("task timing omitted its compute stream")
-            task.start_event.record(_handle(stream))
+            handle = _handle(stream)
+            if task.entrypoint.options.phase == "backward":
+                task.work = RecordWork(lambda: self._record_work(handle))
+            task.start_event.record(handle)
 
     @staticmethod
     def record_task_end(

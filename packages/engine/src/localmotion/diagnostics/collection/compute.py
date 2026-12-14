@@ -73,6 +73,14 @@ def compute_record(
         compute_reached_at_seconds=item.reached,
         compute_started_at_seconds=item.started,
         compute_finished_at_seconds=item.finished,
+        backward_work=(
+            task.work.resolve(
+                lambda event: nanoseconds_between(task.start_event, event),
+                nanoseconds_between(task.start_event, task.end_event),
+            )
+            if task.work is not None
+            else None
+        ),
         input_readiness_wait_seconds=item.input_wait,
         allocation_reuse_wait_seconds=item.reuse_wait,
         start_delta_seconds=item.started - simulated_start,

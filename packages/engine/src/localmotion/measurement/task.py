@@ -20,6 +20,7 @@ from localmotion.task.storage import TaskStorageContract
 
 from .event_timing import EventTimer
 from .observation.observe import observe_task
+from .recompute import WorkSample
 from .timing import collect_timing_samples, condition_task
 
 
@@ -30,17 +31,33 @@ def measure_task(
     *,
     device: torch.device,
     options: MeasurementOptions,
+    backward: bool = False,
     continue_while: Callable[[bool, bool], bool] | None = None,
     check: Callable[[str | None], None] | None = None,
 ) -> TaskMeasurement:
     started = perf_counter_ns()
     cold = observe_task(function, arguments, device=device)
     cold_done = perf_counter_ns()
-    observations = [observe_task(function, arguments, device=device) for _ in range(3)]
+    observations = [observe_task(function, arguments, device=device)]
+    sample = WorkSample() if backward else None
+
+    # Reuse the two remaining observations. No extra invocations (including
+    # distributed collectives), and no attribution events in the timed loop.
+    def observed_call(*args: Any) -> Any:
+        assert sample is not None
+        return sample.observe(function, *args)
+
+    for _ in range(2):
+        observations.append(
+            observe_task(
+                observed_call if sample else function, arguments, device=device
+            )
+        )
     observed = perf_counter_ns()
     # All ranks must validate before any rank starts more communicating samples.
     # Otherwise one worker can enter provider cleanup while its peers keep timing.
     try:
+        work = sample.resolve() if sample else None
         storage = TaskStorageContract.from_dict(plain(manifest["storage_contract"]))
         contracts = [
             TaskAllocationContract.capture(item.trace, storage) for item in observations
@@ -119,6 +136,7 @@ def measure_task(
         duration_seconds=duration,
         workspace_bytes=baseline.workspace_bytes,
         metadata={
+            **({"backward_work": work.as_dict()} if work is not None else {}),
             "duration_kind": "measured",
             "memory_kind": "measured",
             "source": "native-allocator-observer+cuda-events",

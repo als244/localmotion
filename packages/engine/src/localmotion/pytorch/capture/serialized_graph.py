@@ -25,7 +25,13 @@ from .pointwise import (
     restore_saved_outputs,
     saved_outputs,
 )
-from .source import SourceOperation, set_source_operation, source_operation
+from .source import (
+    SourceOperation,
+    replay_of,
+    set_replay,
+    set_source_operation,
+    source_operation,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +64,7 @@ class FxNodeRecord:
     partitioner_tag: str | None = None
     low_precision_pointwise_barrier: bool = False
     saved_outputs: tuple[SavedOutput, ...] = ()
+    replay: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +110,7 @@ class SerializedFxGraph:
                     phase,
                     pointwise_precision_barrier(node),
                     saved_outputs(node),
+                    replay_of(node),
                 )
             )
         return cls(tuple(records))
@@ -141,6 +149,8 @@ class SerializedFxGraph:
             )
             if record.source_operation is not None:
                 set_source_operation(node, record.source_operation)
+            if (replay := getattr(record, "replay", None)) is not None:
+                set_replay(node, replay)
             if record.partitioner_tag is not None:
                 node.meta["partitioner_tag"] = record.partitioner_tag
             if record.low_precision_pointwise_barrier:

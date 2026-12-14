@@ -29,7 +29,7 @@ from .inductor.compiler import compile_graph
 from .inductor.manifest import toolchain
 from .pointwise import native_pointwise_rounding
 
-_BUILD_VERSION = 15
+_BUILD_VERSION = 18
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,7 @@ class _TaskCompiler:
     contract: TaskStorageContract
     input_offsets: tuple[tuple[int, int], ...] = ()
     numerical_contracts: tuple[str, ...] = ()
+    backward_digest: str | None = None
     # Part of AOT's compiler identity, so changed build facts invalidate its cache.
     version: int = _BUILD_VERSION
 
@@ -65,6 +66,7 @@ class _TaskCompiler:
                 self.contract,
                 self.input_offsets,
                 numerical_contracts=self.numerical_contracts,
+                trace_backward=self.backward_digest is not None,
                 **options,
             )
         if manifest is not None:
@@ -72,6 +74,7 @@ class _TaskCompiler:
             # A foreign cache entry without them must be rebuilt, not guessed.
             compiled._localmotion_build = {
                 "version": self.version,
+                "backward_digest": self.backward_digest,
                 "manifest": manifest.to_dict(),
                 "memory": memory,
                 "input_offsets": self.input_offsets,
@@ -85,6 +88,7 @@ def _package(
     contract: TaskStorageContract,
     input_offsets: tuple[tuple[int, int], ...],
     numerical_contracts: tuple[str, ...],
+    backward_digest: str | None,
 ) -> BuiltTask | None:
     validate_numerical_settings(numerical_contracts)
     if not isinstance(compiled, AOTCompiledArtifact):
@@ -95,6 +99,8 @@ def _package(
     entry = serialize()
     metadata = getattr(entry.compiled_fw.result, "_localmotion_build", None)
     if not isinstance(metadata, dict) or metadata.get("version") != _BUILD_VERSION:
+        return None
+    if metadata.get("backward_digest") != backward_digest:
         return None
     if metadata.get("input_offsets", ()) != input_offsets:
         return None  # A cached aligned task cannot serve rank-dependent views.
@@ -163,6 +169,10 @@ def compile_task(
             numerical_contracts,
         )
 
+    backward_digest = (
+        artifact.compatibility_digest if artifact.kind == "backward" else None
+    )
+
     def invoke() -> BuiltTask | None:
         compiled = standalone_compile(
             graph,
@@ -170,14 +180,21 @@ def compile_task(
             dynamic_shapes="from_example_inputs",
             options={
                 "inner_compile": _TaskCompiler(
-                    artifact.storage_contract, input_offsets, numerical_contracts
+                    artifact.storage_contract,
+                    input_offsets,
+                    numerical_contracts,
+                    backward_digest,
                 )
             },
             aot=True,
             fake_mode=mode,
         )
         return _package(
-            compiled, artifact.storage_contract, input_offsets, numerical_contracts
+            compiled,
+            artifact.storage_contract,
+            input_offsets,
+            numerical_contracts,
+            backward_digest,
         )
 
     with (

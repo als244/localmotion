@@ -56,6 +56,9 @@ class MeasurementSession:
         )
         self.program, self.device, self.inputs = program, device, inputs
         self.labels = measurement_labels(program)
+        self._backwards = {
+            task.measurement_id for task in program.tasks if task.phase == "backward"
+        }
         self.groups = groups
         self.preparations = preparations
         self.options = options
@@ -193,6 +196,7 @@ class MeasurementSession:
                     self.program.bindings["manifests"][key],
                     device=self.device,
                     options=self.options,
+                    backward=key in self._backwards,
                     continue_while=None
                     if self.groups is None
                     else self.groups.continue_sampling,
