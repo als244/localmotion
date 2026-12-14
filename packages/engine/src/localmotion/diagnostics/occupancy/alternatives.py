@@ -18,6 +18,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from statistics import median
 from typing import Any
 
+from localmotion.diagnostics.recompute import task_intervals
 from localmotion.schema import TASK_COST_ID, TASK_COSTS
 
 from .facts import _mutated
@@ -129,7 +130,24 @@ def alternatives_data(
         measurement = measurements.get(task[TASK_COST_ID], {})
         workspace = measurement.get("workspace_bytes")
         reach = _extent({*inputs, *outputs, *mutated}, objects)
+        isolated_work = {}
+        if "backward_work" in measurement and measurement.get("runtime_ns") is not None:
+            intervals = task_intervals(
+                measurement["backward_work"], measurement["runtime_ns"], simulated=True
+            )
+            if intervals is not None:
+                isolated_work = {
+                    "isolated_work_ns": {
+                        label: sum(
+                            end - start
+                            for start, end, kind in intervals
+                            if label == kind
+                        )
+                        for label in ("recompute", "mixed", "unknown")
+                    }
+                }
         return {
+            **isolated_work,
             "phase": str(task.get("phase")),
             "measurement": task[TASK_COST_ID],
             "label": labels.get(task[TASK_COST_ID], ""),

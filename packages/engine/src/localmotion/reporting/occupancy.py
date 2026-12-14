@@ -15,6 +15,7 @@ from localmotion.diagnostics.transfer_phases.predicted import (
     predicted_phases,
 )
 from localmotion.planning.serialization.simulation_result import simulation_result_value
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
 
 from .bandwidth import bandwidth_details
 from .stages import stage_modules, task_positions
@@ -65,7 +66,13 @@ def occupancy_views(
         rates[f"{direction}_latency_ns"] = (
             getattr(communication, f"{direction}_latency_seconds") * 1e9
         )
-    program = plan._costed_program.to_dict()
+    program: dict[str, Any] = plan._costed_program.to_dict()
+    # Per-executable observations travel in the portable measurement metadata.
+    # Attach them only to this report, leaving the planner's cost model alone.
+    for cost in program[TASK_COSTS]:
+        record = plan.measured_program.task_measurements.get(cost[TASK_COST_ID])
+        if record is not None and "backward_work" in record.metadata:
+            cost["backward_work"] = record.metadata["backward_work"]
     selection = {
         "schedule": plan.schedule.to_dict(),
         "selections": [choice.to_dict() for choice in plan.selections],

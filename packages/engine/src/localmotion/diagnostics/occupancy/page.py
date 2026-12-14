@@ -172,10 +172,16 @@ def page_data(
                 span.end_ns / 1e9,
                 span.phase,
                 name,
-                None if span.overhead_ns is None else span.overhead_ns / 1e9,
+                None
+                if span.work is None
+                else sum(e - s for s, e, k in span.work if k == "recompute") / 1e9,
                 places.get(span.task_id) or coordinates(name),
                 collectives.get(span.task_id),
                 span.task_id,
+                [
+                    [(span.start_ns + s) / 1e9, (span.start_ns + e) / 1e9, k]
+                    for s, e, k in (span.work or ())
+                ],
             ]
         )
     data["compute"] = compute

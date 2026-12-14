@@ -1114,6 +1114,8 @@ def test_the_page_palette_names_what_the_page_colours() -> None:
         *(role.value for role in ObjectRole),
         *_lowered_phases(),
         "recompute",
+        "mixed",
+        "unknown",
         *LABELS.values(),
     }
 
@@ -1165,7 +1167,7 @@ def test_the_summary_reads_the_step_off_the_same_spans() -> None:
     )
     overlapping = dataclasses.replace(result, tasks=(*result.tasks, background))
     assert summarize(overlapping)["idle_percent"] == 50.0
-    assert summary["recompute_percent"] == 0.0
+    assert summary["recompute_percent"] is None  # no backward markers in this artifact
     # 2 s of fetch busy time (0-1 duplicated in this fixture, 5-6) and 1 s evict
     assert summary["fetch_utilization_percent"] == 20.0
     assert summary["evict_utilization_percent"] == 10.0
@@ -1183,12 +1185,83 @@ def test_the_summary_reads_the_step_off_the_same_spans() -> None:
     assert round(summary["execution_peak_gib"] * 1024) == 336
     recomputed = attribute(_selection("recompute"), _program())
     assert "t3r" in recomputed.facts.recompute_tasks
-    # regenerating costs t3r's 2.5 s less t3's 2 s: 0.5 s of a 10 s step
-    assert recomputed.facts.recompute_overhead_ns == 500_000_000
-    assert summarize(recomputed)["recompute_percent"] == 5.0
-    assert recomputed.facts.overhead_by_task == {"t3r": 500_000_000}
-    spans = {span.task_id: span for span in recomputed.tasks}
-    assert spans["t3r"].overhead_ns == 500_000_000 and spans["t1"].overhead_ns == 0
+    # The policy delta is still available without inventing trace intervals.
+    assert recomputed.facts.retention_overhead_ns == 500_000_000
+    assert summarize(recomputed)["retention_overhead_seconds"] == 0.5
+    assert summarize(recomputed)["recompute_percent"] is None
+
+
+@pytest.mark.parametrize("option", ["save", "recompute"])
+def test_backward_intervals_follow_the_executable_even_under_save(option):
+    from localmotion.diagnostics.occupancy import page_data
+
+    program, selection = _program(), _selection(option)
+    for task in program["tasks"]:
+        if task["phase"] == "backward":
+            task[TASK_COST_ID] = "p_save"
+    for task in selection["simulation_result"]["task_intervals"]:
+        if task["task_id"] == "t3r":
+            task["end_ns"] = 8 * S
+    program[TASK_COSTS][1]["backward_work"] = {
+        "duration_ns": 20,
+        "intervals": [
+            (4, 7, "recompute"),
+            (9, 11, "mixed"),
+            (15, 16, "unknown"),
+            (17, 18, "recompute"),
+        ],
+    }
+    page = page_data(attribute(selection, program))
+    summary = page["summary"]
+    assert summary["retention_overhead_seconds"] == 0
+    assert summary["recompute_percent"] == 4
+    assert summary["recompute_is_lower_bound"]
+    assert summary["mixed_percent"] == 2
+    assert summary["unclassified_percent"] == 1
+    assert page["compute"][2][8] == [
+        [6.4, 6.7, "recompute"],
+        [6.9, 7.1, "mixed"],
+        [7.5, 7.6, "unknown"],
+        [7.7, 7.8, "recompute"],
+    ]
+
+
+def test_trace_uses_its_own_device_intervals_or_reports_unavailable():
+    program, selection = _program(), _selection()
+    program[TASK_COSTS][1]["backward_work"] = {"duration_ns": 20, "intervals": []}
+    assert summarize(attribute(selection, program))["recompute_percent"] == 0
+    diagnostics = _diagnostics()
+    assert (
+        summarize(attribute(selection, program, diagnostics=diagnostics))[
+            "recompute_percent"
+        ]
+        is None
+    )
+    compute = next(
+        t["compute"] for t in diagnostics["tasks"].values() if t["task_id"] == "t3"
+    )
+    # Simulate different rounding of the task duration on the step clock.
+    # The 200 ms from the task's own two markers still counts as 200 ms.
+    compute["backward_work"] = {
+        "duration_ns": 500_000_100,
+        "intervals": [[50_000_000, 250_000_000, "recompute"]],
+    }
+    actual = attribute(selection, program, diagnostics=diagnostics)
+    report = summarize(actual)
+    assert not report["recompute_is_lower_bound"]
+    assert report["recompute_percent"] == 20 / report["seconds"]
+
+
+@pytest.mark.parametrize("kind", ["mixed", "unknown"])
+def test_unresolved_replay_cannot_be_displayed_as_zero(kind):
+    program = _program()
+    program[TASK_COSTS][1]["backward_work"] = {
+        "duration_ns": 10,
+        "intervals": [(1, 5, kind)],
+    }
+    report = summarize(attribute(_selection(), program))
+    assert report["recompute_percent"] is None
+    assert not report["recompute_is_lower_bound"]
 
 
 def test_the_traced_page_shows_the_execution_pool_on_the_device_clock() -> None:
@@ -1246,8 +1319,7 @@ def test_missing_pair_baseline_is_unknown_instead_of_full_pair_overhead(missing)
             p for p in program[TASK_COSTS] if p[TASK_COST_ID] != removed
         ]
     result = attribute(_selection("recompute"), program)
-    assert result.facts.recompute_overhead_ns is None
-    assert result.facts.overhead_by_task["t3r"] is None
+    assert result.facts.retention_overhead_ns is None
     assert summarize(result)["recompute_percent"] is None
     page = page_data(result)
     assert next(row for row in page["compute"] if row[3] == "t3r")[4] is None

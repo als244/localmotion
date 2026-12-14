@@ -224,7 +224,7 @@ plus `recomputation_overhead_seconds` plus `task_contention_seconds` plus `idle_
 |---|---|
 | `simulated_step_seconds` | The simulated makespan of one step. |
 | `unconstrained_step_seconds` | The compute floor: every task-alternative group at its cheapest option, and no waiting. |
-| `recomputation_overhead_seconds` | What the chosen options cost above that floor. |
+| `recomputation_overhead_seconds` | What the chosen options cost above that floor. The [Recompute card](occupancy.md#how-to-read-recompute) separately reports forward work repeated during backward, including work common to all options. |
 | `task_contention_seconds` | Time added inside task intervals above isolated measurements, from compute/transfer interference or waiting for shared resources. |
 | `idle_seconds` | Time outside task intervals before the last task finishes, including initial and inter-task readiness waits. |
 | `terminal_writeback_seconds` | The tail after the last task, writing back what the step produced. |

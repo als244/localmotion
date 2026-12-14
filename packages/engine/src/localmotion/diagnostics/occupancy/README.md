@@ -46,7 +46,7 @@ that it is not a measured all-save baseline.
 | --- | --- |
 | `view` | `simulated`, `traced`, `unconstrained` or `all_save`. |
 | `execution`, `spill` | One `Occupancy` per pool. `execution` is `None` when the selection has no admitted layout, and a floor's `spill` is empty. `pools` lists them in page order, execution first. |
-| `tasks` | A `TaskSpan` per executing task: `task_id`, `name` (the traced step's name for it, else its id), `phase`, `start_ns`, `end_ns` and `overhead_ns`. |
+| `tasks` | A `TaskSpan` per executing task: `task_id`, `name` (the traced step's name for it, else its id), `phase`, `start_ns`, `end_ns` and `work`. |
 | `transfers` | A `TransferSpan` per fetch or evict the walk saw: `direction`, `start_ns`, `end_ns`, `bytes`, `execution_bytes`, `alias_group_id`, `object_id` and `category` (the slot's occupant when the transfer starts) and `trigger_task_id`. |
 | `facts` | The `ProgramFacts` the attribution rests on: the executing tasks in order, each object's role, producer, consumers and category, and each alias group's generations. |
 | `clock` | The view's `Clock`: task starts and ends, each transfer's issue, start and end, the makespan and, on a traced view, `untimed_transfers`. |
@@ -73,7 +73,10 @@ layout needs with every lease at its fixed offset). `at`, `peaks_by` and
 | `tokens_per_second_per_gpu` | Global token rate divided by the participating GPU count, displayed as **Tokens/s/GPU**. |
 | `execution_peak_gib`, `spill_peak_gib` | Each pool's peak by the walk. |
 | `idle_percent` | The share of the step outside scheduled or measured compute task intervals. Each measured interval includes kernel-launch gaps between its two device events. |
-| `recompute_percent` | The plan's regeneration overhead, what its recompute alternatives cost beyond their `save` options by the program's measurements, as a share of the span; `None` when a measurement is missing. |
+| `recompute_percent` | Union of confirmed replay intervals as a percentage of this view's step. Missing or ambiguous evidence without confirmed replay gives `None`. |
+| `recompute_is_lower_bound` | True when the percentage excludes mixed or unclassified time that may contain replay. |
+| `mixed_percent`, `unclassified_percent` | Shares of the step spent in fused replay and gradient kernels, and in backward work without reliable provenance, respectively. |
+| `retention_overhead_seconds` | Extra isolated cost of the selected `recompute` options versus their `save` alternatives. Missing comparisons give `None`. |
 | `fetch_utilization_percent`, `evict_utilization_percent` | The share of the span the lane is busy, over the union of its intervals. |
 | `fetch_gib`, `evict_gib` | Full execution-object bytes the lane served. |
 | `fetch_host_gib`, `evict_host_gib` | Host-copy payload the lane moved. |
@@ -169,10 +172,13 @@ from the same source, beside the measurement key a row carries as `measurement`.
   their trigger task's end. The execution pool's leases sit at the device
   times of the events that open and close them, and `interpolated_leases`
   counts the instants placed between task boundaries instead.
-- `overhead_ns` is a recompute alternative's measured time beyond its `save`
-  option's, carried by its backward task (its last task when it has none):
-  zero for other tasks, `None` when either measurement is missing, and never a
-  measured kernel boundary.
+- `work` holds disjoint `(start_ns, end_ns, kind)` intervals relative to the
+  backward task start. The possible kinds are `recompute`, `mixed` and
+  `unknown`. Gaps represent ordinary gradient work. An empty tuple means no
+  replay. A missing observation gives `None`. Runtime uses markers from this
+  invocation. Simulated views scale an isolated observation to the task bar.
+  The [report guide](../../../../../../docs/python/advanced/occupancy.md#how-to-read-recompute)
+  describes the timing boundary and excluded work.
 - A slot with no executing occupant counts as `unattributed`, and a task's
   workspace lease as `task workspace`.
 

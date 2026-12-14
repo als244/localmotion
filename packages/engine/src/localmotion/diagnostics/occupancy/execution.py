@@ -8,6 +8,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from localmotion.diagnostics.recompute import task_intervals
+from localmotion.schema import TASK_COST_ID, TASK_COSTS
+
 from .clock import Clock
 from .facts import ProgramFacts
 from .intervals import WORKSPACE, Interval, Occupancy, TaskSpan
@@ -297,7 +300,24 @@ def execution_occupancy(
     )
 
 
-def task_spans(facts: ProgramFacts, clock: Clock) -> tuple[TaskSpan, ...]:
+def task_spans(
+    facts: ProgramFacts,
+    clock: Clock,
+    program: Mapping[str, Any],
+    diagnostics: Mapping[str, Any] | None = None,
+) -> tuple[TaskSpan, ...]:
+    if diagnostics is None:
+        costs = {row[TASK_COST_ID]: row for row in program.get(TASK_COSTS, ())}
+        records = {
+            t["task_id"]: costs.get(t.get(TASK_COST_ID), {}).get("backward_work")
+            for t in program["tasks"]
+        }
+    else:
+        # Never substitute an isolated measurement for a missing runtime trace.
+        records = {
+            t["task_id"]: t["compute"].get("backward_work")
+            for t in diagnostics["tasks"].values()
+        }
     return tuple(
         TaskSpan(
             task_id,
@@ -305,7 +325,13 @@ def task_spans(facts: ProgramFacts, clock: Clock) -> tuple[TaskSpan, ...]:
             facts.task_phase.get(task_id, ""),
             clock.task_start_ns[task_id],
             clock.task_end_ns.get(task_id, clock.task_start_ns[task_id]),
-            facts.overhead_by_task.get(task_id, 0),
+            task_intervals(
+                records.get(task_id),
+                clock.task_end_ns[task_id] - clock.task_start_ns[task_id],
+                simulated=diagnostics is None,
+            )
+            if facts.task_phase.get(task_id) == "backward"
+            else (),
         )
         for task_id in facts.task_order
         if task_id in clock.task_start_ns

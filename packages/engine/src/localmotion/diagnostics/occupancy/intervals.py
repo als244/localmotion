@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 
+from localmotion.diagnostics.recompute import WorkIntervals
+
 GIB = float(1 << 30)
 
 
@@ -79,11 +81,8 @@ class TaskSpan:
     phase: str
     start_ns: int
     end_ns: int
-    #: The regeneration this task carries: for the backward task of an
-    #: alternative chosen as ``recompute``, the group's measured time beyond
-    #: its ``save`` option's. None when either measurement is unavailable;
-    #: zero for every other task. This is not a measured kernel boundary.
-    overhead_ns: int | None = 0
+    #: Backward work relative to task start. None means uninstrumented.
+    work: WorkIntervals | None = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -62,9 +62,12 @@ All five benchmark runs use both pinned buffers. The main benchmark table
 shows the throughput from each runtime trace for update 51. The 50 ordinary
 updates are timed separately and include file reads.
 
-The reports count recomputation of entire stages. Even when that count is
-zero, a compiled LoRA backward task can repeat the Engram lookup internally.
-The last-two-block variants run the frozen prefix only once.
+A LoRA backward task can repeat the Engram lookup even when the stage
+uses `save`. New reports count confirmed replay inside backward tasks.
+The [Recompute guide](../../../docs/python/advanced/occupancy.md#how-to-read-recompute)
+explains how to read the timeline. Reports generated before this change
+showed the estimated cost of retention choices. The last-two-block
+variants run the frozen prefix only once.
 
 At 256K, the BF16 model requests 16 rows per token, or 4,194,304 rows per
 lookup. The worker predicts row IDs from the next batch's tokens and document

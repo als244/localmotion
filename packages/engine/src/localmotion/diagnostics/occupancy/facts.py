@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from localmotion.ir import AliasGroupSpec
@@ -108,17 +108,11 @@ class ProgramFacts:
     #: What each executing task reads and makes, as object ids.
     task_inputs: dict[str, tuple[str, ...]]
     task_outputs: dict[str, tuple[str, ...]]
-    #: The executing tasks that regenerate a value rather than read a saved
-    #: one: the tasks of every alternative the selection chose as ``recompute``.
+    #: Tasks selected under the option called recompute. These labels alone
+    #: say nothing about which forward values a backward actually regenerates.
     recompute_tasks: frozenset[str] = frozenset()
-    #: What regenerating costs, by the program's own measurements: for every
-    #: alternative chosen as ``recompute``, its tasks' measured time less the
-    #: ``save`` option's. None if any selected recompute group lacks either
-    #: measurement; an unavailable baseline must never be priced as zero.
-    recompute_overhead_ns: int | None = 0
-    #: The same, per task: each group's overhead on its backward task (the
-    #: one that re-runs the forward), or its last task when it has none.
-    overhead_by_task: dict[str, int | None] = field(default_factory=dict)
+    #: Incremental cost over the paired save options, for policy diagnostics.
+    retention_overhead_ns: int | None = 0
 
     @classmethod
     def build(
@@ -147,7 +141,6 @@ class ProgramFacts:
         recompute: set[str] = set()
         overhead = 0
         overhead_known = True
-        overhead_by_task: dict[str, int | None] = {}
         for group in program.get("task_alternative_groups", ()):
             if chosen.get(group["group_id"]) != "recompute":
                 continue
@@ -168,16 +161,6 @@ class ProgramFacts:
                 overhead_known = False
             else:
                 overhead += extra
-            carriers = [
-                task_id
-                for task_id in regenerating
-                if str(tasks.get(task_id, {}).get("phase")) == "backward"
-            ] or regenerating[-1:]
-            if carriers and (extra is None or extra > 0):
-                previous = overhead_by_task.get(carriers[-1], 0)
-                overhead_by_task[carriers[-1]] = (
-                    None if previous is None or extra is None else previous + extra
-                )
         task_order = {task_id: index for index, task_id in enumerate(active_ids)}
         task_phase = {
             task_id: str(tasks[task_id].get("phase")) for task_id in active_ids
@@ -302,8 +285,7 @@ class ProgramFacts:
             task_inputs=task_inputs,
             task_outputs=task_outputs,
             recompute_tasks=frozenset(recompute),
-            recompute_overhead_ns=max(overhead, 0) if overhead_known else None,
-            overhead_by_task=overhead_by_task,
+            retention_overhead_ns=max(overhead, 0) if overhead_known else None,
         )
 
     def occupant(

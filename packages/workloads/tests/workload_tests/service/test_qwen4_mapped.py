@@ -1,5 +1,6 @@
 """Public Qwen4 training with host and file-backed embeddings."""
 
+import json
 import math
 import subprocess
 import sys
@@ -257,7 +258,28 @@ def test_engram_public_training(tmp_path, override, train_table, capacity, backi
                     and losses[1] < losses[0]
                 )
                 assert not step.artifact_issues
-                step.traces[0].download_report(tmp_path / "runtime.html").result()
+                report = tmp_path / "runtime.html"
+                step.traces[0].download_report(report).result()
+                if override is None and backing == "ssd":
+                    payload = (
+                        report.read_text()
+                        .split('<script id="data" type="application/json">', 1)[1]
+                        .split("</script>", 1)[0]
+                    )
+                    views = json.loads(payload)["views"]
+                    assert [v["data"]["view"] for v in views] == ["traced", "simulated"]
+                    for view in views:
+                        data = view["data"]
+                        replay = sum(
+                            end - start
+                            for task in data["compute"]
+                            for start, end, kind in task[8]
+                            if kind == "recompute"
+                        )
+                        assert replay > 0
+                        assert data["summary"]["recompute_percent"] == pytest.approx(
+                            100 * replay / data["summary"]["seconds"]
+                        )
                 after = exported_table_checksum(training, tmp_path / "after")
                 assert (before != after) == train_table
             finally:

@@ -18,10 +18,9 @@ def summarize(
     """The step in a few numbers, from the same spans the pages draw.
 
     Seconds are the step's span on this view's clock; idle is the share of
-    it with nothing computing; recompute is the plan's regeneration overhead
-    -- what its recompute alternatives cost beyond their save alternatives,
-    by the program's measurements, the number the planner reports -- as a share
-    of the span (unknown without save measurements). A lane's utilisation is the
+    it with nothing computing. Recompute measures the union of confirmed
+    forward replay intervals on the compute stream. Mixed and unclassified
+    work are separate. A lane's utilisation is the
     share of the span it is busy. Its effective rate counts full execution
     object bytes over complete transfer time, including collective phases.
     Host-copy bytes are reported separately; neither is fabric bandwidth.
@@ -43,7 +42,29 @@ def summarize(
         for span in tasks
         if span.phase not in COMMUNICATION_PHASES
     )
-    recompute_ns = result.facts.recompute_overhead_ns
+    backward = [task for task in tasks if task.phase == "backward"]
+
+    def work_ns(kind: str) -> int:
+        return _busy_ns(
+            (task.start_ns + start, task.start_ns + end)
+            for task in backward
+            for start, end, label in (
+                task.work
+                if task.work is not None
+                else ((0, task.end_ns - task.start_ns, "unknown"),)
+            )
+            if kind == label
+        )
+
+    recompute_ns, mixed_ns, unknown_ns = (
+        work_ns(kind) for kind in ("recompute", "mixed", "unknown")
+    )
+    uncertain = mixed_ns > 0 or unknown_ns > 0
+    # If no pure replay is visible and part of the backward is ambiguous,
+    # the report cannot distinguish zero from an entirely fused replay.
+    known = recompute_ns > 0 or (
+        not uncertain and all(t.work is not None for t in backward)
+    )
     lane_ns = {
         direction: _busy_ns(
             (span.start_ns, span.end_ns)
@@ -78,8 +99,14 @@ def summarize(
         "spill_peak_gib": result.spill.peak()[0] / GIB,
         "execution_peak_gib": None if pool is None else pool.peak()[0] / GIB,
         "idle_percent": 100.0 * max(span_ns - compute_ns, 0) / span_ns,
-        "recompute_percent": (
-            None if recompute_ns is None else 100.0 * recompute_ns / span_ns
+        "recompute_percent": (100.0 * recompute_ns / span_ns if known else None),
+        "recompute_is_lower_bound": known and uncertain,
+        "mixed_percent": 100.0 * mixed_ns / span_ns,
+        "unclassified_percent": 100.0 * unknown_ns / span_ns,
+        "retention_overhead_seconds": (
+            None
+            if result.facts.retention_overhead_ns is None
+            else result.facts.retention_overhead_ns / 1e9
         ),
         "fetch_utilization_percent": 100.0 * lane_ns["fetch"] / span_ns,
         "evict_utilization_percent": 100.0 * lane_ns["evict"] / span_ns,

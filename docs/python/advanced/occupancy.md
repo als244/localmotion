@@ -157,8 +157,8 @@ are read against one time axis.
 
 - **Step summary.** The measured or predicted step time, token throughput, peak GPU
   and spill memory, idle time, lane utilization, transfer volumes and effective versus
-  planned rates are all visible. **Recompute** is estimated extra compute time
-  from selected recompute measurements, as a percentage of the step.
+  planned rates are all visible. **Recompute** shows the share of the step
+  spent repeating forward operations during backward.
 - **Execution timeline.** Fetch, compute and evict share one time axis. Triangles above the Compute bar
   mark stage changes. Ticks below it mark microbatch changes
   in execution order. Bar gaps show time outside compute tasks. Hover for the stage and microbatch.
@@ -176,13 +176,47 @@ are read against one time axis.
   to see its contribution and the total. The collective timeline and transfer
   accounting follow the two memory plots.
 
+### How to read Recompute
+
+A stage can keep its expensive outputs and still repeat some forward
+operations. For example, a backward task can reuse a saved attention output
+and regenerate its input normalization. The **Recompute** card counts the
+normalization even if the stage selected `save`.
+
+Build identifies calls that the forward and backward graphs share. After
+fusion, it groups consecutive launches that perform the same kind of work.
+The compute lane shows confirmed forward replay in yellow, kernels that
+combine replay and gradients in orange, and unclassified work in muted
+purple. Select a backward task to see the durations. Calculations internal to
+a backward operator, such as reconstructing scores inside an attention
+kernel, fall outside this graph-level measurement.
+
+- **Runtime** uses CUDA events recorded on that rank's compute stream for
+  this traced update. The percentage is the union of confirmed replay
+  intervals divided by the full step duration, including idle time. Stream
+  intervals can include launch gaps. Ordinary updates record no replay events.
+- **Plan** estimates the same share from CUDA events in a separate observation
+  during Measure. It scales the observed intervals to each simulated task's
+  duration. The samples used to price the task run without replay events.
+- **Recompute** includes only confirmed replay. Mixed and unclassified
+  intervals can contain additional replay. Hover over the card or expand
+  **Timing and memory details** to see both excluded shares. A dash means
+  the available timings cannot establish a value. A fully classified
+  backward with no replay shows **0%**.
+
+Neither report requires a profiler. Older executables and traces lack these
+boundaries. Run Build and Measure again for a new estimate and trace an
+update for a new runtime measurement. **Retention policy overhead** compares
+the isolated costs of the selected `recompute` options with their `save`
+alternatives. That comparison can be zero while replay consumes time.
+
 ### Stage choices
 
 In **Tasks**, the **Model stages** table follows the partitions created by
 Build. A decoder block can span several stages. Gray **Forward only** cells
 show the frozen prefix of a fine-tuning workload. Select one to open its
-forward measurement. Green and yellow cells show where each microbatch saves
-or recomputes activations. Small red arrows follow consecutive compute visits. At the end of
+forward measurement. Green and yellow cells identify the retention option
+selected for each microbatch. Small red arrows follow consecutive compute visits. At the end of
 a row or pass, a return arrow runs between cells to the next visit. Choose
 **Forward** or **Backward**. For four microbatches, a 1 × 4 forward traversal
 moves right across each stage and wraps to the next row. A 4 × 1 traversal
@@ -213,8 +247,10 @@ outlined: each task by what it does, where `(accumulating)` marks a backward
 that adds into gradients already there, with its measured time, the device
 bytes its inputs, outputs and
 mutated objects reach, its workspace, and their total, then the pair's time
-and what the alternative holds between its forward and its backward. On a
-runtime trace a measured column gives the traced step's median over the
+and what the alternative holds between its forward and its backward.
+**Isolated replay** estimates the replay in each backward alternative,
+including those the plan did not select. Hover for mixed and unclassified
+durations. On a runtime trace a measured column gives the traced step's median over the
 occurrences that ran, with the range on hover; an alternative that was not
 chosen never ran. Tasks outside every alternative follow in one table, each
 named by its operation, with the parts of the model it touches.

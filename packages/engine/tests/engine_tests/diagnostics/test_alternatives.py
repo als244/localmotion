@@ -260,3 +260,19 @@ def test_task_names_give_back_their_microbatch_and_stage():
     assert coordinates(task_id("backward", 3, 47, "recompute")) == (3, 47)
     for name in ("invocation_start", "example_0001.stage_x.save.forward", "a.b.c.d"):
         assert coordinates(name) is None
+
+
+def test_tasks_compare_isolated_replay_even_for_unselected_forms():
+    model = program()
+    model[TASK_COSTS][1]["backward_work"] = {
+        "duration_ns": 40,
+        "intervals": [(0, 12, "recompute"), (22, 24, "mixed"), (28, 36, "unknown")],
+    }
+    data = alternatives_data(model, chosen("recompute", "recompute"))
+    save, recompute = data["forms"][0]["options"]
+    assert save["tasks"][1]["isolated_work_ns"] == {
+        "recompute": 6,
+        "mixed": 1,
+        "unknown": 4,
+    }
+    assert "isolated_work_ns" not in recompute["tasks"][1]

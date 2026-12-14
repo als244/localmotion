@@ -76,14 +76,17 @@
   .note { color: var(--muted); margin: 4px 0 10px; }
   .stage h3 { font-size: 15px; margin: 0 0 2px; }
   .stage .where { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; margin-bottom: 8px; }
-  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 10px; margin-bottom: 8px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 650px), 1fr)); gap: 10px; margin-bottom: 8px; }
   .option { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 4px; background: var(--bg); opacity: 0.72; }
   .option.chosen { border: 2px solid var(--c); opacity: 1; }
   .option h4 { font-size: 14px; margin: 0 0 4px; display: flex; gap: 8px; align-items: baseline; }
   .option h4::before { content: ""; width: 11px; height: 11px; border-radius: 2px; background: var(--c); align-self: center; }
   .tag { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); font-weight: 400; }
   .option.chosen .tag { color: var(--ink); font-weight: 600; }
-  .option td, .option th { white-space: nowrap; }
+  .option td, .option th { padding-inline: 5px; }
+  .option th { vertical-align: bottom; }
+  .option td:not(:first-child) { white-space: nowrap; }
+  .option td:first-child { max-width: 18em; overflow-wrap: anywhere; }
   .option tr.sum td { border-bottom: none; font-weight: 600; }
   .option .kept { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; padding: 2px 10px 6px; }
   .map table { width: auto; }
@@ -188,7 +191,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
     "weights": "#5c6bc0", "optimizer state": "#b39ddb", "model gradients": "#ec407a", "tangents": "#f8bbd0",
     "saved activations": "#26a69a", "recomputed activations": "#80cbc4", "inputs": "#9ccc65", "buffers": "#dce775",
     "control": "#90a4ae", "outputs": "#ffa726", "other": "#8a989f", "task workspace": "#fff59d", "unattributed": "#bdbdbd",
-    "forward": "#0a3165", "backward": "#69001e", "optimizer": "#616161", "recompute": "#ffd600",
+    "forward": "#0a3165", "backward": "#69001e", "optimizer": "#616161", "recompute": "#ffd600", "mixed": "#dc7219", "unknown": "#8f87a5",
     "gradient_local": "#005f00", "gradient_communication": "#0000d2", "weight_communication": "#780096",
     "parameter": "#5c6bc0", "optimizer_state": "#b39ddb", "gradient": "#ec407a", "activation": "#26a69a",
     "input": "#9ccc65", "buffer": "#dce775", "output": "#ffa726",
@@ -497,6 +500,15 @@ async function renderView(signal, comparisonState, focusedPicker) {
     }
   }
 
+  const workName = kind => ({mixed: "Mixed replay and gradients", unknown: "Unclassified"}[kind] || human(kind));
+  // An older embedded page can have a policy delta at index 4 without
+  // per-launch intervals. It provides no evidence about forward replay.
+  const observedBackward = task => Array.isArray(task[8]) && task[4] != null;
+  const replaySource = DATA.view === "traced"
+    ? "CUDA events on this update’s compute stream"
+    : "Estimated from CUDA events in isolated tasks";
+  const percent = p => p == null ? "—" : p > 0 && p < 0.05 ? "<0.1%" : p.toFixed(1) + "%";
+
   // --- the summary cards ---------------------------------------------------------------
   if (DATA.summary) {
     const S = DATA.summary;
@@ -509,13 +521,18 @@ async function renderView(signal, comparisonState, focusedPicker) {
       + (assumed == null ? "—" : assumed.toFixed(1)) + " GB/s";
     const root = element("section", null, document.getElementById("panels")); root.className = "panel";
     const row = element("div", null, root); row.className = "cards";
+    const replay = S.unclassified_percent == null ? null : S.recompute_percent;
+    const replayLabel = replay == null ? "—" : replay > 0 && replay < 0.05
+      ? Number(replay.toPrecision(2)) + "%" : percent(replay);
+    const replayNote = (replay == null ? "Could not isolate replay" : replaySource + ". Confirmed replay only")
+      + " · Mixed " + percent(S.mixed_percent) + " · Unclassified " + percent(S.unclassified_percent);
     const metrics = [
       ["Overall time", fmtS(S.seconds)],
       ["Tokens/s/GPU", perGpu == null ? "—" : Math.round(perGpu).toLocaleString()],
       ["Peak spill memory", fmtGiB(S.spill_peak_gib)],
       ["Peak execution memory", S.execution_peak_gib == null ? "—" : fmtGiB(S.execution_peak_gib)],
       ["Idle", S.idle_percent.toFixed(1) + "%"],
-      ["Recompute", S.recompute_percent == null ? "—" : S.recompute_percent.toFixed(1) + "%"],
+      ["Recompute", replayLabel],
       ["Fetch lane utilization", S.fetch_utilization_percent.toFixed(1) + "%"],
       ["Evict lane utilization", S.evict_utilization_percent.toFixed(1) + "%"],
       ["Full objects fetched", fmtGiB(S.fetch_gib)],
@@ -527,6 +544,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
     ];
     metrics.forEach(([key, value]) => {
       const card = element("div", null, row); card.className = "card";
+      if (key === "Recompute") card.title = replayNote;
       element("div", key, card).className = "k"; element("div", value, card).className = "v";
     });
     const details = element("details", null, root); element("summary", "Timing and memory details", details);
@@ -536,6 +554,12 @@ async function renderView(signal, comparisonState, focusedPicker) {
       fact("GPU execution allowance", preciseBytes(DATA.allocation.effective_execution_bytes));
       fact("Fixed and reserved GPU memory", preciseBytes(DATA.allocation.fixed_device_bytes));
     }
+    fact("Recompute timing", replay == null ? "Unavailable" : replaySource);
+    fact("Confirmed replay", replay == null ? "—" : fmtDuration(S.seconds * replay / 100));
+    fact("Mixed replay and gradients", percent(S.mixed_percent));
+    fact("Unclassified backward", percent(S.unclassified_percent));
+    if (S.retention_overhead_seconds != null)
+      fact("Retention policy overhead vs. save", fmtDuration(S.retention_overhead_seconds));
     const rates = DATA.bandwidth;
     const grids = element("div", null, details); grids.className = "rate-tables";
     function rateTable(title, columns, rows) {
@@ -570,7 +594,8 @@ async function renderView(signal, comparisonState, focusedPicker) {
     if (rates?.collectives?.length) element("p",
       "Collective rates use the largest measured payload for each operation and group size. Each rate is the per-rank payload divided by the measured time.",
       details).className = "meta";
-    element("p", "Idle is the share of step time outside compute tasks. Recompute estimates extra compute time from paired executable measurements. Effective transfer rates use full object sizes and include collective and waiting time.", details).className = "meta";
+    element("p", "Recompute counts only time spent on confirmed forward replay during backward. Mixed kernels also compute gradients, so their time and unclassified time appear separately. Stream times include gaps between launches. Retention policy overhead compares isolated alternatives and can be zero even with replay.", details).className = "meta";
+    element("p", "Idle is the share of step time outside compute tasks. Effective transfer rates use full object sizes and include collective and waiting time.", details).className = "meta";
   }
 
   // --- the lanes: fetch, compute, evict -------------------------------------------
@@ -668,8 +693,9 @@ async function renderView(signal, comparisonState, focusedPicker) {
       if (place) previous = place;
     }
     const panel = makePanel("Execution timeline", DATA.compute.length.toLocaleString() + " tasks", height + BOTTOM + 4);
-    const computeOrder = ["forward", "recompute", "backward", "optimizer"];
+    const computeOrder = ["forward", "recompute", "mixed", "unknown", "backward", "optimizer"];
     function taskColor(task) {
+      if (task[2] === "backward" && !observedBackward(task)) return "unknown";
       return computeOrder.includes(task[2]) ? task[2] : "control";
     }
     const group = (label, names, display = human) => {
@@ -681,8 +707,11 @@ async function renderView(signal, comparisonState, focusedPicker) {
       }
     };
     const taskTypes = new Set(DATA.compute.filter(t => t[1] > t[0]).map(t => t[2]));
-    if (DATA.compute.some(t => t[4] > 0)) taskTypes.add("recompute");
-    group("Compute", computeOrder.filter(k => taskTypes.has(k)));
+    for (const task of DATA.compute) {
+      if (task[2] === "backward" && !observedBackward(task)) taskTypes.add("unknown");
+      for (const [, , kind] of task[8] || []) taskTypes.add(kind);
+    }
+    group("Compute", computeOrder.filter(k => taskTypes.has(k)), workName);
     const operations = new Set(collectiveEvents.map(it => it[3]));
     for (const d of ["fetch", "evict"]) {
       for (const p of phases?.[d] || []) {
@@ -747,11 +776,14 @@ async function renderView(signal, comparisonState, focusedPicker) {
           }
         };
         for (const it of items) {
-          if (kind === "compute" && it[4] > 0) {
-            // Visualize the measurement-derived estimate; its position is not measured.
-            const split = Math.min(it[1], it[0] + it[4]);
-            paint(it[0], split, "recompute");
-            paint(split, it[1], it[2]);
+          if (kind === "compute" && it[8]?.length) {
+            let at = it[0];
+            for (const [start, end, phase] of it[8]) {
+              paint(at, start, it[2]);
+              paint(start, end, phase);
+              at = end;
+            }
+            paint(at, it[1], it[2]);
           } else {
             const fill = kind === "compute" ? taskColor(it)
               : kind === "copy" || kind === "object" ? transferCategory(it[7]) : it[3];
@@ -838,14 +870,18 @@ async function renderView(signal, comparisonState, focusedPicker) {
       }
       const item = row.items.find(it => it[0] <= time && time < it[1]) ||
         row.items.find(it => it[0] < it[1] && it[0] - tolerance <= time && time < it[1] + tolerance);
-      return item && {row, item};
+      return item && {row, item, time};
     }
-    function eventInfo({row, item}, showStorage = true) {
+    function eventInfo({row, item, time}, showStorage = true) {
       const duration = fmtDuration(item[1] - item[0]), p = item[6];
       if (row.kind === "compute") {
         const place = item[5] && "Stage " + item[5][1] + " · Microbatch " + item[5][0];
         const auxiliary = {gradient_local: "Gradient padding", gradient_communication: "Gradient reduction", weight_communication: "Weight publication"};
-        return [(auxiliary[item[2]] || human(item[2])) + " · " + duration, place].filter(Boolean);
+        const part = item[8]?.find(([start,end]) => start <= time && time < end);
+        const work = part && workName(part[2]) + " · " + fmtDuration(part[1] - part[0]);
+        const replay = item[2] === "backward" &&
+          (!observedBackward(item) ? "Replay timing unavailable" : "Confirmed replay in task · " + fmtDuration(item[4]));
+        return [work, (auxiliary[item[2]] || human(item[2])) + " · " + duration, place, replay].filter(Boolean);
       }
       const elapsed = item[1] - item[0];
       const identity = [];
@@ -877,7 +913,16 @@ async function renderView(signal, comparisonState, focusedPicker) {
         const div = element("div", null, detail); element("dt", k, div); element("dd", v, div);
       };
       add("Event", eventInfo(event, false).join(" · ")); add("Start", item[0].toFixed(9) + " s"); add("End", item[1].toFixed(9) + " s");
-      if (row.kind === "compute") add("Task", item[3]);
+      if (row.kind === "compute") {
+        add("Task", item[3]);
+        if (item[2] === "backward" && observedBackward(item)) {
+          add("Timing", replaySource);
+          for (const phase of ["mixed", "unknown"]) {
+            const duration = item[8].reduce((sum, [a,b,k]) => sum + (phase === k ? b-a : 0), 0);
+            if (duration > 0) add(workName(phase), fmtDuration(duration));
+          }
+        }
+      }
       if (p) { add("Timing", p.timing); add("Group", p.group); add("Sequence", p.group_sequence); }
       if (row.kind !== "compute" && item[4]) {
         add("Tensor", tensorName(item));
@@ -1168,13 +1213,23 @@ async function renderView(signal, comparisonState, focusedPicker) {
 
     if (ALTERNATIVES.forms.length) root.append(detail);
 
-    const columns = ["task", "isolated time"].concat(traced ? ["runtime median"] : [], ["input", "output", "mutated", "workspace", "total"]);
+    const columns = ["task", "isolated time"].concat(traced ? ["runtime median"] : [], ["isolated replay", "input", "output", "mutated", "workspace", "total"]);
     // A task is named by what it does; hovering gives the measurement key that
     // progress lines and errors print beside the same name.
     const key = (row) => row.measurement ? "measurement " + row.measurement.slice(0, 12) : "";
+    const isolatedReplay = work => {
+      if (!work || (!work.recompute && (work.mixed || work.unknown))) return "—";
+      return work.recompute && work.recompute < 1000 ? work.recompute + " ns" : ms(work.recompute);
+    };
+    const timingTitle = (cell, row, column) => {
+      if (traced && column === 2) cell.title = measuredTitle(row);
+      const work = row.isolated_work_ns;
+      if (column === (traced ? 3 : 2) && work)
+        cell.title = "Confirmed replay in the isolated backward · Mixed " + ms(work.mixed) + " · Unclassified " + ms(work.unknown);
+    };
     const cells = (row) => [row.label || row.phase, ms(row.runtime_ns)].concat(
       traced ? [row.measured ? ms(row.measured.median_ns) : "—"] : [],
-      [size(row.input_bytes), size(row.output_bytes), size(row.mutated_bytes), size(row.workspace_bytes), size(row.total_bytes)]);
+      [isolatedReplay(row.isolated_work_ns), size(row.input_bytes), size(row.output_bytes), size(row.mutated_bytes), size(row.workspace_bytes), size(row.total_bytes)]);
     const measuredTitle = (row) => row.measured
       ? row.measured.count + " occurrences · " + ms(row.measured.min_ns) + " to " + ms(row.measured.max_ns) : "";
     // Cards follow the step: by first stage, then first microbatch.
@@ -1199,12 +1254,12 @@ async function renderView(signal, comparisonState, focusedPicker) {
         const header = make("tr", null, table); columns.forEach((name) => make("th", human(name), header));
         option.tasks.forEach((row) => {
           const tr = make("tr", null, table);
-          cells(row).forEach((value, index) => { const td = make("td", value, tr); if (traced && index === 2) td.title = measuredTitle(row); });
+          cells(row).forEach((value, index) => { const td = make("td", value, tr); timingTitle(td, row, index); });
 
         });
         const sum = make("tr", null, table, "sum");
         const measured = option.tasks.every((row) => row.measured) ? option.tasks.reduce((total, row) => total + row.measured.median_ns, 0) : null;
-        ["Pair", ms(option.runtime_ns)].concat(traced ? [ms(measured)] : [], ["", "", "", "", ""]).forEach((value) => make("td", value, sum));
+        ["Pair", ms(option.runtime_ns)].concat(traced ? [ms(measured)] : [], ["", "", "", "", "", ""]).forEach((value) => make("td", value, sum));
         make("div", option.retained_groups
           ? "holds " + fmtBytes(option.retained_bytes) + " in " + option.retained_groups + (option.retained_groups === 1 ? " object" : " objects") + " between its forward and its backward"
           : "holds nothing between its forward and its backward", box, "kept");
@@ -1223,7 +1278,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
         const tr = make("tr", null, table);
         if (row.index != null) tr.id = "single-" + row.index;
         [row.label || row.phase, parts(row.covers, 4) || "—", row.phase, row.count.toLocaleString()].concat(cells(row).slice(1)).forEach((value, index) => {
-          const td = make("td", value, tr); if (traced && index === 5) td.title = measuredTitle(row);
+          const td = make("td", value, tr); timingTitle(td, row, index - 3);
         });
       });
     }
