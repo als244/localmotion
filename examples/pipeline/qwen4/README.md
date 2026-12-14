@@ -58,10 +58,9 @@ pinned buffers for rows and their indices. Together they take 528 MiB at 64K,
 gather with a populated cache. Execute also reads missing rows from the
 checkpoint. Early updates can take longer while the OS file cache warms up.
 
-The RTX 5090 reports use both pinned buffers. The H100 reports below used
-the earlier single 64 MiB cache. The main benchmark table uses the throughput
-shown in each runtime trace for update 51. The 50 ordinary updates are
-timed separately and include file reads.
+All five benchmark runs use both pinned buffers. The main benchmark table
+shows the throughput from each runtime trace for update 51. The 50 ordinary
+updates are timed separately and include file reads.
 
 The reports count recomputation of entire stages. Even when that count is
 zero, a compiled LoRA backward task can repeat the Engram lookup internally.
@@ -222,13 +221,18 @@ python -m examples.pipeline.qwen4.plan
 python -m examples.pipeline.qwen4.execute --profile
 ```
 
-The selected plan predicted 44.97 seconds per update with zero stage recomputation.
-It peaked at 74.45 GiB on device and 248.17 GiB in host spill.
+| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 75 GiB |
+| ---: | ---: | ---: | --- |
+| 8,192 tokens | 32,768 tokens | 47.44 GiB | Selected. Predicted 30.91 s per update. |
 
-Fifty ordinary updates processed 13,107,200 target tokens in 2,436.22 seconds,
-averaging 5,380 tokens/s or 48.72 seconds per update.
-Update 51 ran at **4,936 tokens/s** in the runtime trace (53.11 seconds).
-The stage that reads Engram rows took 10.19 seconds across forward and backward in this update.
+The selected plan predicted 30.91 seconds per update, including
+0.73 seconds between compute tasks (2.37%) and zero stage recomputation.
+It peaked at 74.99 GiB on device and 246.15 GiB in host spill.
+
+Fifty ordinary updates processed 13,107,200 target tokens in 1,448.19 seconds,
+averaging 9,051 tokens/s or 28.96 seconds per update.
+Update 51 ran at **8,830 tokens/s** in the runtime trace (29.69 seconds), including
+0.88 seconds outside compute tasks (2.97%) and zero stage recomputation.
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/runtime.html)
 
 ## 64K last two blocks
@@ -318,22 +322,24 @@ Update 51 ran at **10,648 tokens/s** in the runtime trace (12.31 seconds), inclu
 
 ### H100 benchmark
 
-This earlier run used one H100 with a 24 GiB device budget and a 112 GiB
-host spill budget. Its three candidates are shown below.
+This run used one H100 with a 24 GiB device budget and a 112 GiB host
+spill budget. Build compared the same six chunk combinations as on the RTX 5090.
 
 | Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
 | ---: | ---: | ---: | --- |
-| 8,192 tokens | 8,192 tokens | 15.11 GiB | Predicted 7.60 s per update. |
-| 8,192 tokens | 32,768 tokens | 15.11 GiB | Selected. Predicted 7.60 s per update. |
-| 1,024 tokens | 1,024 tokens | 15.11 GiB | Predicted 13.01 s per update. |
+| Full sequence | Full sequence | 18.11 GiB | Selected. Predicted 5.89 s per update. |
+| Full sequence | 8,192 tokens | 15.11 GiB | Predicted 6.05 s per update. |
+| Full sequence | 32,768 tokens | 15.11 GiB | Predicted 6.05 s per update. |
+| 8,192 tokens | Full sequence | 15.11 GiB | Predicted 6.13 s per update. |
+| 8,192 tokens | 8,192 tokens | 15.11 GiB | Predicted 6.13 s per update. |
+| 8,192 tokens | 32,768 tokens | 15.11 GiB | Predicted 6.13 s per update. |
 
-The selected plan predicted 7.60 seconds per update, including
-0.73 seconds between compute tasks (9.55%) and zero stage recomputation.
-The 8,192- and 32,768-token expert chunks had the same predicted step time. Execute used the 32,768-token expert chunk.
-It peaked at 23.79 GiB on device and 97.28 GiB in host spill.
+The selected plan predicted 5.89 seconds per update, including
+0.73 seconds between compute tasks (12.36%) and 0.11 seconds of stage recomputation (1.79%).
+It peaked at 23.89 GiB on device and 105.25 GiB in host spill.
 
-Fifty ordinary updates processed 6,553,600 target tokens in 414.42 seconds,
-averaging 15,814 tokens/s or 8.29 seconds per update.
-Update 51 ran at **16,947 tokens/s** in the runtime trace (7.73 seconds), including
-0.75 seconds outside compute tasks (9.72%) and zero stage recomputation.
+Fifty ordinary updates processed 6,553,600 target tokens in 293.33 seconds,
+averaging 22,342 tokens/s or 5.87 seconds per update.
+Update 51 ran at **23,067 tokens/s** in the runtime trace (5.68 seconds), including
+0.77 seconds outside compute tasks (13.58%) and 0.11 seconds of stage recomputation (1.85%).
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html)
