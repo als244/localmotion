@@ -733,15 +733,20 @@ class DaemonAssignments:
                                 del buf[:total]
                                 _write_all(child.stream, frame)
                     if eof:
-                        break
+                        if buf:
+                            raise EOFError("controller stream ended mid-frame")
+                        # The uplink may still be returning the final reply.
+                        # The lease owns the full disconnect on stop.
+                        child.close_input()
+                        return
             except Exception:
                 if not stop_event.is_set():
                     _LOG.exception(
                         "Controller-to-worker relay failed for rank %d", rank
                     )
-            finally:
-                with suppress(Exception):
-                    child.disconnect()
+            # A failed downlink or forced stop must wake both sides.
+            with suppress(Exception):
+                child.disconnect()
 
         @transport.worker_channel(assignment, "up")
         def run_uplink() -> None:

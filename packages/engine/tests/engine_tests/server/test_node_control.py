@@ -188,6 +188,29 @@ def test_lost_relay_response_delivers_each_update_and_reply_once(
             assert node.stream_down("a", scope, sequence=2) == (b"next update", True)
 
 
+@pytest.mark.parametrize("eof_already_delivered", [False, True])
+def test_empty_worker_eof_can_cross_controller_close(caplog, eof_already_delivered):
+    with endpoint(lease_seconds=10) as (registry, server, url):
+        node = NodeTransport(url, TOKEN)
+        try:
+            scope = node.exchange("join", join_request()).scope
+            registry.submit(
+                "worker", "a", "claim", {"devices": {"gpu": 1}, "host_bytes": 1}
+            )
+            server.node_exchange.open_assignment("worker", "a")
+            relay = server.node_exchange.open_relay("worker", "a")
+            node.stream_up("a", scope, b"closed", sequence=1)
+            assert relay.read_up(6, timeout=1) == b"closed"
+            if eof_already_delivered:
+                node.stream_up("a", scope, b"", sequence=2, eof=True)
+            relay.close()
+            node.stream_up("a", scope, b"", sequence=2, eof=True)
+            assert relay.read_up(1, timeout=1) == b""
+            assert "Retrying up stream" not in caplog.text
+        finally:
+            node.close()
+
+
 def test_lost_receipt_ack_is_deduplicated():
     class InterruptedTransport(NodeTransport):
         lost = False

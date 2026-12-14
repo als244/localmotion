@@ -285,6 +285,22 @@ def test_relay_sequences_reject_conflicting_replays_and_discard_fenced_data():
     assert relay.poll_down(sequence=2) == (b"", True)
     with pytest.raises(BrokenPipeError):
         relay.push_up(b"reply", sequence=1)
+    with pytest.raises(BrokenPipeError):
+        relay.push_up(b"more", sequence=2, eof=True)
+    with pytest.raises(BrokenPipeError):
+        relay.push_up(b"", sequence=1, eof=True)
+    with pytest.raises(BrokenPipeError):
+        relay.push_up(b"", sequence=3, eof=True)
+    relay.push_up(b"", sequence=2, eof=True)
+
+
+def test_fenced_relay_rejects_another_eof_after_a_final_payload():
+    relay = RelayChannel()
+    relay.push_up(b"last reply", sequence=1, eof=True)
+    relay.close()
+    for sequence in (1, 2):
+        with pytest.raises(BrokenPipeError):
+            relay.push_up(b"", sequence=sequence, eof=True)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA GPU")

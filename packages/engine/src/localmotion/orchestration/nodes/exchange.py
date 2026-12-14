@@ -192,6 +192,15 @@ class RelayChannel:
         with self._up_request:
             with self._cond:
                 if self._fenced:
+                    # The controller can close after consuming the final reply
+                    # but before the daemon sends (or retries) its empty EOF.
+                    # Acknowledge only that marker, without reopening the relay.
+                    last = self._up_fingerprint
+                    retry = sequence == self._up_sequence and last == fingerprint
+                    ended = last is not None and last[1]
+                    next_eof = not ended and sequence == self._up_sequence + 1
+                    if eof and not data and (retry or next_eof):
+                        return
                     raise BrokenPipeError("relay uplink is closed")
                 if sequence == self._up_sequence and sequence > 0:
                     if fingerprint != self._up_fingerprint:

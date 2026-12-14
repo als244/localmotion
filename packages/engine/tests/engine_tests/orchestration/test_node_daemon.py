@@ -1,6 +1,8 @@
 """Atomic resource claims, idempotent stop and guarded ownership locks."""
 
 import hashlib
+import io
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event, Lock
 from types import SimpleNamespace
@@ -9,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 
+from engine_tests.training.test_worker_loop import call
 from localmotion.orchestration.launch.admission import (
     AssignedDevice,
     NodeAdmission,
@@ -17,15 +20,17 @@ from localmotion.orchestration.launch.admission import (
 from localmotion.orchestration.nodes.daemon import DaemonAssignments, _stage_worker_file
 from localmotion.orchestration.nodes.ownership import NodeOwnership
 from localmotion.orchestration.nodes.protocol import Command, NodeScope
+from localmotion.training.worker.channel import write_message
+from localmotion.training.worker.protocol import WorkerReply, ticket
 
 SCOPE = NodeScope("controller", "membership")
 
 
-def claims():
+def claims(**options):
     node = NodeAdmission(
         NodeCapacity("node", [AssignedDevice("gpu", "gpu", 100)], 1000)
     )
-    return node, DaemonAssignments(node)
+    return node, DaemonAssignments(node, **options)
 
 
 def command(sequence=1, assignment="run", operation="claim", payload=None):
@@ -60,6 +65,52 @@ def test_partial_claim_failure_has_no_leak():
         owners.handle(command(payload={"devices": {"gpu": 101}, "host_bytes": 200}))
     assert not owners.active() and node.used.claims == 0
     owners.close()
+
+
+@pytest.mark.parametrize("truncated", [False, True])
+def test_command_eof_leaves_worker_reply_readable(
+    tmp_path, monkeypatch, caplog, truncated
+):
+    # Force the command side to finish first, regardless of thread scheduling.
+    frame = io.BytesIO()
+    write_message(frame, WorkerReply(ticket(call()), "completed", "completed"))
+    reply = frame.getvalue()
+    script = f"""
+import socket, sys
+with socket.socket(fileno=int(sys.argv[1])) as control:
+    assert control.recv(1) == b""
+    control.sendall({reply[:-1] if truncated else reply!r})
+"""
+    monkeypatch.setattr(
+        "localmotion.orchestration.nodes.daemon.worker_command",
+        lambda module, args: [sys.executable, "-c", script, str(args[1])],
+    )
+    transport = Mock()
+    transport.worker_channel.return_value = lambda function: function
+    transport.stream_down.return_value = b"", True
+    _, owners = claims(work_root=tmp_path, transport=transport)
+    owners.handle(command())
+    try:
+        owners.handle(
+            command(
+                sequence=2,
+                operation="worker",
+                payload={"device_id": "gpu", "rank": 0, "world_size": 1},
+            )
+        )
+        worker = owners._workers["run"]
+        worker.uplink.join(timeout=5)
+        assert not worker.uplink.is_alive()
+    finally:
+        owners.close()
+    assert worker.child.process.returncode == 0
+    sent = transport.stream_up.call_args_list
+    assert sent[-1].kwargs["eof"]
+    assert b"".join(item.args[2] for item in sent) == (b"" if truncated else reply)
+    if truncated:
+        assert "worker control stream ended mid-frame" in caplog.text
+    else:
+        assert "relay failed" not in caplog.text
 
 
 def test_prefetch_is_bounded_and_never_replaces_a_live_worker_input(tmp_path):

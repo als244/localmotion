@@ -107,6 +107,13 @@ has since consumed them. The next sequence releases the previous receipt. If
 delivery remains uncertain, the run stops. Its history retains the records for
 all confirmed updates.
 
+During orderly shutdown the daemon closes the command side of the worker's
+socket first. The reply side stays open for the final response. If the
+controller closes the relay before the daemon sends its empty end-of-stream
+marker, the controller can still acknowledge that marker or its exact retry
+for the live assignment. The closed relay rejects further payloads. A partial
+message at the end of either stream is an error.
+
 Each command and receipt carries the membership scope and a sequence, and a
 command names its assignment. A command's payload is immutable. Late or
 incorrectly scoped messages are rejected.

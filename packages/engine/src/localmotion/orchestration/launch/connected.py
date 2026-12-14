@@ -5,7 +5,7 @@ import socket
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
-from socket import SHUT_RDWR, socketpair
+from socket import SHUT_RDWR, SHUT_WR, socketpair
 from tempfile import TemporaryDirectory
 from threading import RLock
 from typing import BinaryIO, Self, cast
@@ -122,6 +122,12 @@ class ConnectedProcess:
                 raise RuntimeError("worker channel is closed or already ready")
             self._socket.settimeout(None)
             self._ready = True
+
+    def close_input(self) -> None:
+        """Send command EOF while keeping the worker's replies readable."""
+        with self._lock:
+            if not self.stream.closed:
+                self._socket.shutdown(SHUT_WR)
 
     def disconnect(self) -> None:
         """Close private I/O while retaining ownership of the running process."""
