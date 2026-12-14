@@ -46,9 +46,9 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
 
 | Model | Training | GPUs | Seq. length | Global batch | GPU / spill | tok/s/GPU | Reports |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| [Qwen3-30B-A3B](examples/pipeline/qwen30b/README.md#sixteen-gpus) | Pretraining | 16 | 4K | 2M | 20 / 96 | 14,219 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) |
-| [Qwen3-30B-A3B](examples/pipeline/qwen30b/README.md#eight-gpus) | Pretraining | 8 | 4K | 2M | 20 / 96 | 14,978 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) |
-| [GLM-5.3-Flash](examples/pipeline/glm53_flash/README.md) | LoRA | 8 | 32K | 256K | 50 / 96 | 2,797 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html) |
+| [Qwen3-30B-A3B](examples/pipeline/qwen30b/README.md#sixteen-gpus) | Pretraining | 16 | 4K | 2M | 20 / 96 | 14,579 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) |
+| [Qwen3-30B-A3B](examples/pipeline/qwen30b/README.md#eight-gpus) | Pretraining | 8 | 4K | 2M | 20 / 96 | 14,784 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) |
+| [GLM-5.3-Flash](examples/pipeline/glm53_flash/README.md) | LoRA | 8 | 32K | 256K | 50 / 96 | 2,787 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html) |
 
 ### Single H100
 
