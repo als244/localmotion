@@ -14,6 +14,7 @@ from localmotion.artifacts._values import plain
 from localmotion.artifacts.measurements import Measurements
 from localmotion.artifacts.program import Program
 from localmotion.artifacts.task_names import measurement_labels
+from localmotion.artifacts.tasks import stage_jobs
 from localmotion.communication.binding.groups import GroupBindings
 from localmotion.diagnostics.progress import event, phase
 from localmotion.errors import MeasurementError
@@ -56,8 +57,12 @@ class MeasurementSession:
         )
         self.program, self.device, self.inputs = program, device, inputs
         self.labels = measurement_labels(program)
+        # Measure also observes forms that only run after Plan expands the
+        # batch, such as accumulating backwards in a one-example Program.
         self._backwards = {
-            task.measurement_id for task in program.tasks if task.phase == "backward"
+            job["backward"][TASK_FORM_KEY]
+            for job in stage_jobs(program, None)
+            if "backward" in job
         }
         self.groups = groups
         self.preparations = preparations

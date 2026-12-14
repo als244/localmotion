@@ -16,6 +16,36 @@ from localmotion import (
     measure_computation,
 )
 from localmotion.build import build_forward_backward, build_step
+from localmotion.schema import TASK_FORM_KEY
+
+
+@pytest.mark.cuda
+@pytest.mark.fresh_process
+def test_one_example_measures_replay_for_later_gradient_accumulation() -> None:
+    if not torch.cuda.is_available():
+        pytest.skip("needs CUDA")
+    with torch.device("meta"):
+        model = torch.nn.Linear(8, 8)
+    program = build_forward_backward(
+        model,
+        objective=objective,
+        example_args=(torch.empty(4, 8),),
+        example_kwargs={"labels": torch.empty(4, 8)},
+        num_examples=1,
+    )
+    accumulating = {
+        form["backward"][TASK_FORM_KEY]
+        for inventory in program.bindings["training_templates"]
+        for stage in inventory
+        for form in stage
+        if form["accumulates"]
+    }
+    assert accumulating.difference(task.measurement_id for task in program.tasks)
+    measurements = measure_computation(
+        program, warmup_seconds=0.001, measure_seconds=0.002
+    )
+    for key in accumulating:
+        assert measurements.tasks[key].metadata["backward_work"]["duration_ns"] > 0
 
 
 @pytest.mark.cuda

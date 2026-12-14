@@ -75,6 +75,9 @@ def task_identities(
                 backward[TASK_FORM_KEY],
                 {
                     "forward": context,
+                    # Earlier observations could omit replay timing for a
+                    # backward form unused by the initial batch.
+                    "backward_work": 1,
                     "bindings": [
                         (slot["leaf_index"], sources[slot["object_id"]])
                         for slot in backward["inputs"]
