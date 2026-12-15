@@ -71,7 +71,9 @@ def register(
 ):
     family = settings.family
     preparation = inputs
+    messages = None
     if issubclass(settings, configuration.ImageSettings):
+        from localmotion_workloads.inputs.vision import messages
         from localmotion_workloads.inputs.vision import preparation as images
 
         preparation = images
@@ -149,6 +151,8 @@ def register(
             else ("target_logprobs",)
             + (("router_statistics",) if settings.moe else ()),
             input_adapter=input_adapter,
+            process_messages=messages.process if messages else None,
+            message_workspace_bytes=messages.WORKSPACE if messages else 0,
             preparation=preset,
             configure=configure or partial(training_options.configure, label=family),
             layout_implementation=expert_parallel.layout_implementation

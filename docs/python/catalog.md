@@ -26,7 +26,10 @@ These architectures are supplied by `localmotion-workloads`:
 [Packed images and text](data.md#packed-images-and-text) are opt-in for
 Qwen3.5 dense and MoE, Qwen4-35B-A3B and Inkling-2-Mini. Set
 `config={"input_preset": "image_text"}` on a compatible pretrained model.
-This adds a frozen vision encoder and projector to the decoder workload.
+For Qwen, `"image_video_text"` also accepts short video clips. See
+[ordered messages](data.md#ordered-messages-with-images-and-video) for the
+file formats, supervision rules and limits. Both presets add a frozen
+vision encoder and projector to the decoder workload.
 The default preset accepts text and omits the vision parameters.
 
 For Inkling LoRA, set `config={"architecture": {"expert_storage": "bf16"}}`

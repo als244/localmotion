@@ -148,7 +148,82 @@ default `grad_scale=1` on `optim_step`.
 This first version runs the frozen tower inside each image-enabled
 microbatch. Unused capacity forms a separate attention segment and still
 costs compute, even in an all-text batch. Choose limits close to the workload.
-The helper accepts prepared images. It does not fetch URLs or decode files.
+For encoded files, use the message interface below.
+
+## Ordered messages with images and video
+
+Both service-created and saved-plan training clients accept `message_batch`.
+It reads attachments on the caller's machine. A laptop needs the client
+package and the files. The service needs a local checkpoint with
+`tokenizer.json` and `chat_template.jinja`, including the `tokenizer-compat`
+subdirectory for Qwen4. Preparation pins their contents. Install the workloads
+training dependencies on the service and make FFmpeg and FFprobe available
+for video. No caller path, URL, tokenizer code or Python object is sent to
+the workers.
+
+| Preset | Workloads | Accepted user content |
+| --- | --- | --- |
+| `image_text` | Qwen3.5 dense and MoE, Qwen4, Inkling-2-Mini | Text and JPEG or PNG images |
+| `image_video_text` | Qwen3.5 dense and MoE, Qwen4 | Text, images and short MP4 clips |
+
+Set `config={"input_preset": "image_video_text"}` before Build for the
+following example. Use the same candidate and global batch helpers as above
+with sufficient capacity for the selected files. For instance, a Qwen
+256 × 256 still and a 320 × 192 clip sampled to four frames use
+`64 + 2 × 60 = 184` visual rows and three `max_images` slots. Allow
+additional decoder rows for the role markers, timestamps, text and answer.
+
+```python
+from localmotion_client.messages import Image, Video, message_batch
+
+batch = message_batch([[
+    {"role": "user", "content": [
+        "Look at this photograph.", Image.from_file("flower.jpg"),
+        "Now watch this clip.", Video.from_file("garden.mp4"),
+        "Which flower appears in both?",
+    ]},
+    {"role": "assistant", "content": "A dahlia."},
+]])
+result = training.step(batch, optim={"lr": 3e-4}).result()
+```
+
+Use `Image(encoded_bytes)` or `Video(encoded_bytes)` for in-memory data.
+Each conversation may start with a text system message, followed by
+alternating user and assistant turns. Put attachments in user turns.
+Parts keep their order. The service applies the pinned template after upload,
+before packing. It renders a generation prompt and the completed conversation
+with thinking disabled. The **final assistant completion**, including the
+model's generated response delimiters, supplies the targets. Earlier turns,
+media positions and the generation prompt provide context. Use the same
+format for scoring with `forward`. Supply an answer for all three operations.
+
+`validate_batch` checks message structure locally and reports
+`packing_checked=False`. The service decodes and validates the entire batch
+before admitting it. Each request normalizes over all supervised targets
+in that request. For other target masks or a mean spanning multiple
+`forward_backward` calls, use the prepared API described above. In the
+video preset, supply one `[2, H, W, 3]` frame pair and one video placeholder
+per timestamp, interleaved with `[H, W, 3]` stills.
+
+### Media limits
+
+- A request may carry up to 128 conversations, 16 MiB including inline
+  metadata and 32 attachments. Limit each conversation to 128 parts and
+  64 KiB of metadata, and all text to 256 KiB per request.
+- The workload budgets 8,388,608 pixels across the batch, charging the larger
+  of original and resized pixels for each attachment. It rejects animated
+  images and oversize requests. Reserve room for an additional 768 MiB of
+  processor workspace and the bounded upload in the service staging budget.
+- Video accepts constant-rate H.264, HEVC or MPEG-4 Part 2 tracks up to
+  16 seconds, 120 fps and 2,097,152 pixels per frame. Use upright frames.
+  Qwen samples uniformly at two frames per second, taking at least four
+  frames when available. It pairs consecutive samples, repeating the last
+  if necessary, and inserts a timestamp per pair. A clip needs at least
+  two frames. Audio tracks are ignored. Explicit `Audio` attachments require
+  a workload with an audio encoder.
+- Media processing uses the CPU once per submission. The usual packing,
+  placement and worker input paths then handle the prepared tensors.
+  For repeated examples, the prepared API avoids repeated decoding.
 
 ## From a global batch to each worker
 

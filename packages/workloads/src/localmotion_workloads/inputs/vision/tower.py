@@ -109,7 +109,10 @@ class QwenTower(AxialTower):
         # convolution window. Preserve the checkpoint's BF16 bias rounding.
         patch = self.patch_embed.proj
         pixels = ((tiles.float() * 2 - 255) / 255).to(patch.weight.dtype)
-        pairs = pixels.reshape(-1, 3, 1, 256).expand(-1, -1, 2, -1)
+        if tiles.ndim == 6:
+            pairs = pixels.reshape(-1, 3, 2, 256)
+        else:
+            pairs = pixels.reshape(-1, 3, 1, 256).expand(-1, -1, 2, -1)
         x = patch(pairs.reshape(-1, 3, 2, 16, 16).contiguous()).flatten(1)
         x = _positions(x, self.pos_embed.weight, position_indices, position_weights)
         phase = self.phases(vision_positions)

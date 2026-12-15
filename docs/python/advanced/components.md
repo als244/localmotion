@@ -491,6 +491,27 @@ Compatible primary and secondary terms share one transformer evaluation. The
 fused provider computes no masked statistics, so exclusion adds a bounded router
 projection/selection per layer; its work and storage must be captured and admitted.
 
+A model can register an optional CPU function
+`ModelComponent.process_messages(config, conversations, operation)` and
+a positive `message_workspace_bytes` bound. It receives the resolved
+training configuration, an ordered sequence of conversations containing
+`localmotion_client.messages.Message` objects, and the operation key.
+Each turn has a role and a tuple of strings and inline `Image`, `Video`
+or `Audio` attachments. Validate supported roles, modalities, decoded sizes
+and target policy inside the installed workload. Return one ordinary `Datum`
+per conversation in order. This hook runs once during admission, before
+placement. It must be deterministic, use bounded resources and avoid
+external effects. A failed conversion rejects the request before dispatch.
+
+For a new family, translate these parts into its native template, visual
+spans, token types and objective fields. Declare every resulting field and
+capacity in the input schema. The adapter can rebase span offsets after
+packing. Models with different patch layouts or modality-dependent routing
+can use separate schemas and model code while keeping the same
+[client messages](../data.md#ordered-messages-with-images-and-video).
+Prepared records bypass the processor. Include processor source and the
+identity of its assets in preparation so saved plans retain their semantics.
+
 The input pipeline validates owned binary snapshots with these same
 schemas before packing. It checks every supplied field, shared dimension, numeric
 range and global capacity, including later records in the call. Required paths

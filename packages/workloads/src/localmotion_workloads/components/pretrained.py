@@ -139,13 +139,26 @@ def _resolved(requested, revision, metadata, manifest):
         raise ValueError("pretrained architecture overrides must be a mapping")
     family, values = architecture(metadata, overrides)
     config = {**config, "architecture": values}
-    if config.get("input_preset") == "image_text":
-        from localmotion_workloads.inputs.vision.config import from_checkpoint
+    if config.get("input_preset") in ("image_text", "image_video_text"):
+        from localmotion_workloads.inputs.vision.config import (
+            from_checkpoint,
+            processor_files,
+        )
 
-        described_vision = asdict(from_checkpoint(family, metadata))
+        described_vision = asdict(
+            from_checkpoint(
+                family, metadata, video=config["input_preset"] == "image_video_text"
+            )
+        )
         if config.get("vision", described_vision) != described_vision:
             raise ValueError("pretrained vision geometry cannot be overridden")
         config["vision"] = described_vision
+        if local_files.accepts(weights.reference):
+            pin = processor_files(weights.reference)[0]
+            if config.get("processor_revision", pin) != pin:
+                raise ValueError("checkpoint message processor changed")
+            if pin:
+                config["processor_revision"] = pin
     definition = family_definition(family)
     describe = definition.pretrained_config
     text = metadata.get("text_config", metadata)

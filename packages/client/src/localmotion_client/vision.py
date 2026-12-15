@@ -49,8 +49,22 @@ def image_text_build_candidates(
     )
 
 
-def _tiles(image, shape):
+def _tiles(image, shape, *, video=False):
     rgb = np.asarray(image)
+    if len(shape) == 5 and shape[:3] == (4, 3, 2):
+        if video:
+            if rgb.ndim != 4 or rgb.shape[0] != 2:
+                raise ValueError("video placeholders need exactly two RGB frames")
+            frames = rgb
+        else:
+            frames = (rgb, rgb)
+        planes = []
+        for frame in frames:
+            plane, geometry = _tiles(frame, (4, 3, *shape[-2:]))
+            planes.append(plane)
+        return np.stack(planes, axis=3), geometry
+    if video:
+        raise ValueError("video frames require a temporal tile layout")
     if (
         rgb.ndim != 3
         or rgb.shape[2] != 3
@@ -91,6 +105,11 @@ def image_text_batch(
     start/end markers. Use an empty list for an image-free document. Resize
     before calling this helper. No image is resized, cropped or dropped here.
 
+    With ``image_video_text``, interleave consecutive pairs shaped
+    ``[2, height, width, 3]`` with still images. Supply a timestamp and one
+    video placeholder between vision markers per pair. Each pair consumes one
+    image slot. Still images repeat the frame across the temporal patch.
+
     Optional masks address original, unexpanded target tokens. Placeholder
     targets are always excluded. Expansion precedes next-token shifting and
     the remaining targets share a single batch mean.
@@ -115,6 +134,7 @@ def image_text_batch(
     if not vision:
         raise ValueError("image_text_batch requires resolved image_text settings")
     placeholder = vision["image_token"]
+    video = vision.get("video_token")
     shape = next(
         tuple(f.shape[1:])
         for f in config.inputs.fields
@@ -127,8 +147,11 @@ def image_text_batch(
         ids = np.asarray(sequence)
         if ids.ndim != 1 or ids.size < 2 or ids.dtype.kind not in "iu":
             raise ValueError("expected a one-dimensional sequence of token IDs")
-        where = np.flatnonzero(ids == placeholder)
-        if len(where) != len(items) or ids[-1] == placeholder:
+        visual = ids == placeholder
+        if video is not None:
+            visual |= ids == video
+        where = np.flatnonzero(visual)
+        if len(where) != len(items) or visual[-1]:
             raise ValueError(
                 f"document {index} needs one placeholder per image, then text"
             )
@@ -137,7 +160,9 @@ def image_text_batch(
         tiles = []
         offset = 0
         for start, item in zip(where, items, strict=True):
-            blocks, geometry = _tiles(item, shape)
+            blocks, geometry = _tiles(
+                item, shape, video=video is not None and ids[start] == video
+            )
             descriptors.append((int(start) + offset, *geometry))
             tiles.append(blocks)
             repeats[start] = len(blocks)
@@ -145,7 +170,7 @@ def image_text_batch(
         flat = np.concatenate(tiles) if tiles else np.empty((0, *shape), np.uint8)
         media.append((flat, np.asarray(descriptors, dtype=np.int32).reshape(-1, 5)))
         expanded.append(np.repeat(ids, repeats))
-        masks.append((ids != placeholder, repeats))
+        masks.append((~visual, repeats))
 
     def mask(allowed, repeats, supplied=None):
         if supplied is not None:

@@ -103,6 +103,7 @@ class Settings:
 class ImageSettings(Settings):
     input_preset: str = "text"
     vision: dict | None = None
+    processor_revision: str | None = None
 
     def __post_init__(self):
         from localmotion_workloads.inputs.vision.config import resolve

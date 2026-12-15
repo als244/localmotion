@@ -15,13 +15,20 @@ class Vision:
     grid: int
     projection: int
     output: int
+    video_token: int | None = None
 
     def __post_init__(self):
         if self.kind not in ("qwen", "inkling"):
             raise ValueError("unknown image tower")
         for key, value in asdict(self).items():
+            if key == "video_token" and value is None:
+                continue
             if key != "kind" and (type(value) is not int or value < 1):
                 raise ValueError(f"invalid vision {key}")
+        if self.video_token is not None and (
+            self.cls or self.video_token == self.image_token
+        ):
+            raise ValueError("video requires a Qwen tower and distinct placeholder")
         if self.width % (4 * self.heads) or self.width // self.heads > 256:
             raise ValueError("unsupported axial attention head width")
         if not self.cls and self.projection != 4 * self.width:
@@ -33,7 +40,27 @@ class Vision:
 
     @property
     def tile_shape(self):
+        if self.video_token is not None:
+            return (4, 3, 2, 16, 16)
         return (40, 40, 3) if self.cls else (4, 3, 16, 16)
+
+
+def processor_files(reference):
+    """Pin trusted local template and tokenizer bytes separately from the weights."""
+    from hashlib import sha256
+    from pathlib import Path
+
+    root = Path(reference)
+    if (root / "tokenizer-compat" / "tokenizer.json").is_file():
+        root /= "tokenizer-compat"
+    files = (root / "tokenizer.json", root / "chat_template.jinja")
+    if not all(p.is_file() for p in files):
+        return None, None, None
+    if files[0].stat().st_size > 32 << 20 or files[1].stat().st_size > 1 << 20:
+        raise ValueError("oversized message processor files")
+    tokenizer, template = (p.read_bytes() for p in files)
+    pin = sha256(sha256(tokenizer).digest() + sha256(template).digest()).hexdigest()
+    return pin, tokenizer, template
 
 
 def kind(family):
@@ -44,8 +71,10 @@ def kind(family):
     raise ValueError(f"{family} does not support prepared images")
 
 
-def from_checkpoint(family, metadata):
+def from_checkpoint(family, metadata, *, video=False):
     tower = kind(family)
+    if video and (tower != "qwen" or not metadata.get("video_token_id")):
+        raise ValueError("checkpoint has no supported video processor")
     c = metadata.get("vision_config")
     if not isinstance(c, dict):
         raise ValueError("image_text requires a checkpoint with vision_config")
@@ -98,6 +127,7 @@ def from_checkpoint(family, metadata):
         grid,
         4 * c["hidden_size"],
         c["out_hidden_size"],
+        metadata["video_token_id"] if video else None,
     )
 
 
@@ -106,7 +136,8 @@ def resolve(settings):
         if settings.vision is not None:
             raise ValueError("vision settings require input_preset='image_text'")
         return None
-    if settings.input_preset != "image_text":
+    video = settings.input_preset == "image_video_text"
+    if not video and settings.input_preset != "image_text":
         raise ValueError("unknown decoder input preset")
     family = kind(settings.family)
     arch = settings.architecture
@@ -114,7 +145,16 @@ def resolve(settings):
         spec = Vision(**settings.vision)
     elif settings.preset == "tiny" and arch["vocab_size"] <= 1024:
         spec = Vision(
-            family, arch["vocab_size"] - 1, 128, 2, 1, 256, 8, 512, arch["d_model"]
+            family,
+            arch["vocab_size"] - 1,
+            128,
+            2,
+            1,
+            256,
+            8,
+            512,
+            arch["d_model"],
+            arch["vocab_size"] - 2 if video else None,
         )
     else:
         raise ValueError(
@@ -122,6 +162,8 @@ def resolve(settings):
         )
     if (
         spec.kind != family
+        or video != (spec.video_token is not None)
+        or (spec.video_token is not None and spec.video_token >= arch["vocab_size"])
         or spec.output != arch["d_model"]
         or spec.image_token >= arch["vocab_size"]
     ):

@@ -12,8 +12,25 @@ Batch records and text helpers
 
 .. autofunction:: localmotion_client.text.text_datum
 
-Prepared images and text
-------------------------
+Ordered messages
+----------------
+
+.. autofunction:: localmotion_client.messages.message_batch
+
+.. autoclass:: localmotion_client.messages.Image
+   :members: from_file
+   :inherited-members:
+
+.. autoclass:: localmotion_client.messages.Video
+   :members: from_file
+   :inherited-members:
+
+.. autoclass:: localmotion_client.messages.Audio
+   :members: from_file
+   :inherited-members:
+
+Prepared images, video and text
+-------------------------------
 
 .. autofunction:: localmotion_client.vision.image_text_batch
 

@@ -168,7 +168,12 @@ def representative(context, batch, physical):
         RepresentativeSample(values, {"position": length, "visual": slots, "image": 1})
     ]
     if sample.count > 1:
-        other = {**sample.values, text.TOKENS: UniformIntegers(0, c.image_token - 1)}
+        other = {
+            **sample.values,
+            text.TOKENS: UniformIntegers(
+                0, min(c.image_token, c.video_token or c.image_token) - 1
+            ),
+        }
         samples.append(
             RepresentativeSample(
                 other,

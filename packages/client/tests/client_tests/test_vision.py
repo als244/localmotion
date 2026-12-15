@@ -98,3 +98,24 @@ def test_image_build_limits_do_not_multiply_decoder_rows():
     assert bc.cases[0].microbatch_size == 256
     assert bc.microbatch_limits["visual_capacity"] == 37
     assert bc.microbatch_limits["max_images"] == 5
+
+
+def test_temporal_patch_order_and_still_expansion():
+    cfg = config(4, 3, 2, 16, 16)
+    cfg.model = Model(
+        "fixture", config={"vision": {"image_token": 9, "video_token": 8}}
+    )
+    image = np.arange(32 * 64 * 3, dtype=np.uint8).reshape(32, 64, 3)
+    pair = np.stack((image, 255 - image))
+    (d,) = image_text_batch(cfg, [[3, 9, 2, 8, 1]], [[image, pair]])
+    tiles = d.inputs["tiles"]
+    assert tiles.shape == (4, 4, 3, 2, 16, 16)
+    np.testing.assert_array_equal(tiles[:2, :, :, 0], tiles[:2, :, :, 1])
+    np.testing.assert_array_equal(tiles[:2, :, :, 0], tiles[2:, :, :, 0])
+    np.testing.assert_array_equal(tiles[2:, :, :, 1], 255 - tiles[2:, :, :, 0])
+    np.testing.assert_array_equal(d.inputs["tokens"], [3, 9, 9, 2, 8, 8])
+    np.testing.assert_array_equal(d.loss_inputs["loss_mask"], [0, 0, 1, 0, 0, 1])
+    with pytest.raises(ValueError, match="two RGB"):
+        image_text_batch(cfg, [[3, 8, 1]], [[image]])
+    with pytest.raises(ValueError, match="RGB"):
+        image_text_batch(cfg, [[3, 9, 1]], [[pair]])

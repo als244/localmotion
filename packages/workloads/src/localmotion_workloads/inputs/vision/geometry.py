@@ -102,7 +102,9 @@ def fill(c, context, arrays):
                 or (not c.cls and (height != side * h or width != side * w))
             ):
                 raise ValueError("invalid image span, grid or valid pixel extent")
-            if not np.all(tokens[start:stop] == c.image_token):
+            if tokens[start] not in (c.image_token, c.video_token) or not np.all(
+                tokens[start:stop] == tokens[start]
+            ):
                 raise ValueError("image span must cover image placeholders")
             dst = span.start + start
             a["feature_row"][dst : dst + size] = np.arange(cursor, cursor + size)
@@ -119,9 +121,10 @@ def fill(c, context, arrays):
             image += 1
             cursor += size
             a["vision_offsets"][image] = 4 * cursor + (image if c.cls else 0)
-        if cursor != tiles.stop or np.any(
-            (tokens == c.image_token) != (a["feature_row"][span] >= 0)
-        ):
+        visual = tokens == c.image_token
+        if c.video_token is not None:
+            visual |= tokens == c.video_token
+        if cursor != tiles.stop or np.any(visual != (a["feature_row"][span] >= 0)):
             raise ValueError("unmatched image placeholders or tiles")
         if not c.cls:
             a["mrope"][:, span.start + prev : span.stop] = pos + np.arange(

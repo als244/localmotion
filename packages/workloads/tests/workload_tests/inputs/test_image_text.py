@@ -126,3 +126,20 @@ def test_selectors_cannot_enable_tower_updates(family):
     )
     with pytest.raises(ValueError, match="frozen submodule"):
         parameter_summary(workload)
+
+
+def test_interleaved_video_segments_have_separate_positions_and_full_coverage():
+    c = Vision(**Qwen(input_preset="image_video_text").vision)
+    i, v = c.image_token, c.video_token
+    a = _pack(c, [[1, 1, 2, 32, 64], [4, 1, 2, 32, 64]], [3, i, i, 5, v, v, 6], 4)
+    np.testing.assert_array_equal(a["vision_offsets"][:3], [0, 8, 16])
+    np.testing.assert_array_equal(
+        a["mrope"][:, 2:9],
+        [[0, 1, 1, 3, 4, 4, 6], [0, 1, 1, 3, 4, 4, 6], [0, 1, 2, 3, 4, 5, 6]],
+    )
+    with pytest.raises(ValueError, match="placeholders"):
+        _pack(c, [[0, 1, 2, 32, 64]], [i, v], 2)
+    with pytest.raises(ValueError, match="placeholders"):
+        _pack(c, np.empty((0, 5), np.int32), [v], 0)
+    with pytest.raises(ValueError, match="video"):
+        Ink(input_preset="image_video_text")
