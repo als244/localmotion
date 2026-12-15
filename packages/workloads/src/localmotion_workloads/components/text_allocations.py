@@ -1,4 +1,4 @@
-"""Exact opaque-call allocation contracts for the supplied packed Llama path.
+"""Exact opaque-call allocation contracts shared by the packed decoder workloads.
 
 These declarations cover fixed geometry/layout and captured scalar arguments,
 for every tensor value admitted by the schema. They do not supply byte counts:
@@ -31,6 +31,15 @@ contracts.
 """
 
 CONTRACTS = {
+    # LayerNorm writes an input-shaped output and two FP32 scalars per row.
+    # Backward uses a contiguous cotangent, input and affine gradients, and
+    # two width-sized FP32 partials per group of 64 rows.
+    **{
+        f"torch.ops.mlops.layer_norm_builtin_triton_{direction}.default": (
+            "mlops/layer-norm-fixed-allocation@1"
+        )
+        for direction in ("fwd", "bwd")
+    },
     # The low-rank GEMM adds its result directly to the base projection. Its
     # output and any layout conversion depend only on shape, dtype and strides.
     "torch.ops.mlops.lora_split_projection_add.default": (

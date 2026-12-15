@@ -142,10 +142,19 @@ def test_compiled_encoder_preserves_patch_rows(kind):
         if k not in ("tokens", "sequence_lengths", "feature_row", "mrope")
     }
     reference = model(**inputs)
+    if kind in ("qwen", "inkling"):
+        from localmotion_workloads.components.text_allocations import CONTRACTS
+
+        # Independent builds can select different reduction tiles if a norm
+        # decomposes into the surrounding residual arithmetic.
+        graph = torch.export.export(model, (), inputs, strict=False).graph
+        norm = torch.ops.mlops.layer_norm_builtin_triton_fwd.default
+        assert sum(node.target == norm for node in graph.nodes) == 2 * spec.layers + 1
+        assert f"torch.ops.{norm}" in CONTRACTS
     compiled = torch.compile(model, fullgraph=True)
     output = compiled(**inputs)
     torch.testing.assert_close(output, compiled(**inputs), atol=0, rtol=0)
-    # Fusing BF16 pointwise and normalization kernels can change rounding.
+    # Fusing the surrounding BF16 pointwise operations can change rounding.
     assert (output.float() - reference).norm() < 0.03 * reference.float().norm()
     inputs["tiles"][0] = 0
     changed = compiled(**inputs)

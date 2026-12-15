@@ -14,8 +14,14 @@ def _linear(width, output, bias=True):
     return nn.Linear(width, output, bias=bias, dtype=torch.bfloat16)
 
 
-def _norm(width, eps=1e-6):
-    return nn.LayerNorm(width, eps=eps, dtype=torch.bfloat16)
+class _LayerNorm(nn.LayerNorm):
+    """Keep checkpoint keys and use the same row reduction across compiled layouts."""
+
+    def __init__(self, width, eps=1e-6):
+        super().__init__(width, eps=eps, dtype=torch.bfloat16)
+
+    def forward(self, x):
+        return mlops.layer_norm(x, self.weight, self.bias, self.eps)
 
 
 def _positions(values, table, indices, weights):
@@ -70,9 +76,9 @@ class Attention(nn.Module):
 class QwenBlock(nn.Module):
     def __init__(self, c):
         super().__init__()
-        self.norm1 = _norm(c.width)
+        self.norm1 = _LayerNorm(c.width)
         self.attn = Attention(c)
-        self.norm2 = _norm(c.width)
+        self.norm2 = _LayerNorm(c.width)
         self.mlp = nn.Module()
         self.mlp.linear_fc1 = _linear(c.width, c.intermediate)
         self.mlp.linear_fc2 = _linear(c.intermediate, c.width)
@@ -93,7 +99,7 @@ class QwenTower(AxialTower):
         self.pos_embed = nn.Embedding(c.grid**2, c.width, dtype=torch.bfloat16)
         self.blocks = nn.ModuleList(QwenBlock(c) for _ in range(c.layers))
         self.merger = nn.Module()
-        self.merger.norm = _norm(c.width)
+        self.merger.norm = _LayerNorm(c.width)
         self.merger.linear_fc1 = _linear(4 * c.width, c.projection)
         self.merger.linear_fc2 = _linear(c.projection, c.output)
 
@@ -134,8 +140,8 @@ class Scale(nn.Module):
 class InklingBlock(nn.Module):
     def __init__(self, c):
         super().__init__()
-        self.ln_1 = _norm(c.width, 1e-5)
-        self.ln_2 = _norm(c.width, 1e-5)
+        self.ln_1 = _LayerNorm(c.width, 1e-5)
+        self.ln_2 = _LayerNorm(c.width, 1e-5)
         self.self_attn = Attention(c)
         self.mlp = nn.Module()
         self.mlp.c_fc = _linear(c.width, c.intermediate)
@@ -161,7 +167,7 @@ class InklingTower(AxialTower):
         e.cls_position_embedding = nn.Parameter(
             torch.zeros(c.width, dtype=torch.bfloat16)
         )
-        self.backbone.ln_pre = _norm(c.width, 1e-5)
+        self.backbone.ln_pre = _LayerNorm(c.width, 1e-5)
         self.backbone.layers = nn.ModuleList(InklingBlock(c) for _ in range(c.layers))
         self.proj_in = _linear(4 * c.width, c.projection, False)
         self.proj_out = _linear(c.projection, c.output, False)
