@@ -29,7 +29,7 @@ def inputs():
 def forward(provider, x, w, experts):
     logits = x @ w
     if provider == "mlops":
-        from mlops.lora.routing import routing
+        from mlops.providers.routed_rows import routing
 
         weights, ids = routing(logits, 2, "topk_then_softmax")
     else:
@@ -117,7 +117,7 @@ def test_explicit_replay_overrides_default_and_changes_capture_identity(provider
 
 
 def test_router_is_called_once_and_saved_choices_survive_archive(monkeypatch):
-    from mlops.lora.routing import _route
+    from mlops.providers.routed_rows import _route
 
     values, _, pair = capture("mlops", GraphPairPolicy(), "recompute")
     # A graph-pair archive restores the captured cuts; no policy callback runs.

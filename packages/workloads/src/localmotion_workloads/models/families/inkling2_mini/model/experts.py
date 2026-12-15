@@ -10,7 +10,7 @@ from mlops.groupwise_experts import grouped_linear as packed_linear
 from mlops.inkling_activation import routed_softcapped_swiglu
 from mlops.lora import shared_outer
 from mlops.lora.grouped import grouped_linear
-from mlops.lora.routing import dispatch_rows, layout, routing_logits, sum_rows
+from mlops.providers.routed_rows import dispatch_rows, layout, routing_logits, sum_rows
 from mlops.routing import sigmoid_topk
 from torch import nn
 

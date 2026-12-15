@@ -1,7 +1,7 @@
 """Expert dispatch and masked router statistics for routed decoders."""
 
 import torch
-from mlops.lora.routing import routing, routing_logits
+from mlops.providers.routed_rows import routing, routing_logits
 
 
 def masked_statistics(hidden, weight, mask, *, top_k, routing_mode):

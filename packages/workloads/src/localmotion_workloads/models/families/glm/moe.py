@@ -161,7 +161,7 @@ class MoE(nn.Module):
             if self.expert_factory is not None:
                 if self.experts is None:
                     raise ValueError("the expert provider requires routed LoRA targets")
-                from mlops.lora.routing import routing, routing_logits
+                from mlops.providers.routed_rows import routing, routing_logits
 
                 weights, ids = routing(
                     routing_logits(x, self.router),
