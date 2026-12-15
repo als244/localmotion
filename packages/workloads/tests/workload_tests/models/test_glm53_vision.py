@@ -62,6 +62,9 @@ def test_vision_matches_hf_output_gradients_and_export(grid):
     x = torch.randn(boundaries[-1], 24, requires_grad=True)
     y = x.detach().clone().requires_grad_()
     actual = model(x, positions, boundaries)
+    with torch.no_grad():
+        same = model(x, positions, torch.tensor(boundaries))
+        torch.testing.assert_close(same, actual, rtol=0, atol=0)
     expected = reference(y, torch.tensor(grid)).pooler_output
     torch.testing.assert_close(actual, expected, rtol=1e-5, atol=1e-6)
     cotangent = torch.randn_like(actual)

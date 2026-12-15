@@ -162,9 +162,11 @@ It reads attachments on the caller's machine. A laptop needs the client
 package and the files. The service needs a local checkpoint with
 `tokenizer.json` and `chat_template.jinja`, including the `tokenizer-compat`
 subdirectory for Qwen4. Preparation pins their contents. Install the workloads
-training dependencies on the service and make FFmpeg and FFprobe available
-for video. No caller path, URL, tokenizer code or Python object is sent to
-the workers.
+training dependencies on the service. GLM processing requires a Transformers
+version with the GLM5-Next PIL image processor. For video, both FFmpeg and
+FFprobe need a working decoder for the clip's codec. Verify it with a short
+sample on the service host. No caller path, URL, tokenizer code or Python
+object is sent to the workers.
 
 | Preset | Workloads | Accepted user content |
 | --- | --- | --- |

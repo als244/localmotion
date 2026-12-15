@@ -281,9 +281,13 @@ class VisionModel(nn.Module):
     def forward(self, pixels, positions, boundaries):
         if positions.shape != (pixels.shape[0], 2):
             raise ValueError("One 2D position is required per input patch")
-        packed = isinstance(boundaries, torch.Tensor)
-        if not packed and (boundaries[0] != 0 or boundaries[-1] != pixels.shape[0]):
+        if boundaries[0] != 0 or boundaries[-1] != pixels.shape[0]:
             raise ValueError("Vision boundaries must cover every patch")
+        # Standalone geometry may be a tuple or a CPU tensor. Only the
+        # packed entry point below supplies device offsets to FlashAttention.
+        return self._encode(pixels, positions, tuple(boundaries))
+
+    def _encode(self, pixels, positions, boundaries):
         hidden = self.patch_embed(pixels)
         c = self.config
         cos, sin = self.phases(positions)
@@ -340,7 +344,9 @@ class PackedVisionModel(VisionModel):
             dim=1,
         )
         pixels = pixels.expand(-1, -1, 2, -1, -1).contiguous()
-        return super().forward(pixels, vision_positions, vision_offsets)
+        if vision_positions.shape != (pixels.shape[0], 2):
+            raise ValueError("One 2D position is required per input patch")
+        return self._encode(pixels, vision_positions, vision_offsets)
 
 
 @dataclass(frozen=True)
