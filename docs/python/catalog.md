@@ -13,7 +13,7 @@ These architectures are supplied by `localmotion-workloads`:
 | --- | --- | --- |
 | `inkling2_mini` | Fixed-loop Inkling-2-Mini text decoder with block attention residuals and mixed NVFP4/MXFP8 experts. | `tiny`, `published` |
 | `glm53` | GLM-5.3 text decoder with sparse attention. | `tiny`, `published` |
-| `glm53_flash` | GLM-5.3-Flash text decoder with hybrid attention. | `tiny`, `published` |
+| `glm53_flash` | GLM-5.3-Flash hybrid decoder with an optional frozen vision encoder. | `tiny`, `published` |
 | `qwen35` | Dense hybrid-attention text decoder shared by Qwen3.5, Qwen3.6 and Qwen3.8. | `tiny`, `0.8b`, `2b`, `4b`, `9b`, `27b` |
 | `qwen4moe` | Qwen4 text decoder with indexed attention, hyper-connections and a per-layer n-gram table. | `tiny`, `35b-a3b` |
 | `qwen35moe` | Hybrid-attention mixture-of-experts text decoder shared by Qwen3.5-MoE, Qwen3.6-MoE and Qwen3.8-2.4T-A95B. [Load the BF16 or FP8 Qwen3.8 checkpoint](../../packages/workloads/src/localmotion_workloads/models/families/qwen/qwen35moe/README.md#checkpoint) | `tiny`, `35b-a3b`, `122b-a10b`, `397b-a17b`, `2.4t-a95b` |
@@ -24,9 +24,9 @@ These architectures are supplied by `localmotion-workloads`:
 | `regression` | Small feed-forward model used in the [split-update example](advanced/training-workflow.md). | — |
 
 [Packed images and text](data.md#packed-images-and-text) are opt-in for
-Qwen3.5 dense and MoE, Qwen4-35B-A3B and Inkling-2-Mini. Set
+Qwen3.5 dense and MoE, Qwen4-35B-A3B, GLM-5.3-Flash and Inkling-2-Mini. Set
 `config={"input_preset": "image_text"}` on a compatible pretrained model.
-For Qwen, `"image_video_text"` also accepts short video clips. See
+For Qwen and GLM-5.3-Flash, `"image_video_text"` also accepts short video clips. See
 [ordered messages](data.md#ordered-messages-with-images-and-video) for the
 file formats, supervision rules and limits. Both presets add a frozen
 vision encoder and projector to the decoder workload.

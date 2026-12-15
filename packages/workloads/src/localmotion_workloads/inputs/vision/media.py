@@ -46,8 +46,18 @@ def image(data, remaining):
     return np.frombuffer(result, np.uint8, offset=8).reshape(int(h), int(w), 3)
 
 
-def video(data, remaining):
-    """Sample at 2 fps with Qwen's four-frame minimum, pairing adjacent frames."""
+def _qwen_sample(n, rate):
+    count = min(n, max(4, int(n / rate * 2)))
+    indices = np.linspace(0, n - 1, count).round().astype(int).tolist()
+    times = [
+        float((a + b) / (2 * rate))
+        for a, b in zip(indices[::2], [*indices, indices[-1]][1::2], strict=True)
+    ]
+    return indices, times
+
+
+def video(data, remaining, *, sample=_qwen_sample):
+    """Decode only selected frames, pairing adjacent frames after sampling."""
     # MP4 can store its index at the end. Use a private seekable file and
     # force the demuxer, excluding playlist/protocol and external data refs.
     with tempfile.TemporaryDirectory() as directory:
@@ -104,12 +114,12 @@ def video(data, remaining):
                 "expected a constant-rate H.264, HEVC or MPEG-4 clip "
                 "up to 16 seconds and 2 megapixels"
             )
-        count = min(n, max(4, int(n / rate * 2)))
+        indices, times = sample(n, rate)
+        count = len(indices)
         if count > MAX_FRAMES or w * h * (count + count % 2) > min(
             MAX_PIXELS, remaining
         ):
             raise ValueError("decoded video exceeds pixel budget")
-        indices = np.linspace(0, n - 1, count).round().astype(int).tolist()
         keep = "+".join(f"eq(n\\,{idx})" for idx in indices)
         expected = w * h * 3 * count
         pixels = _run(
@@ -147,8 +157,4 @@ def video(data, remaining):
     frames = np.frombuffer(pixels, np.uint8).reshape(count, h, w, 3)
     if count % 2:
         frames = np.concatenate((frames, frames[-1:]))
-        indices.append(indices[-1])
-    return frames, [
-        float((a + b) / (2 * rate))
-        for a, b in zip(indices[::2], indices[1::2], strict=True)
-    ]
+    return frames, times

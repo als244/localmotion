@@ -78,9 +78,19 @@ model = Model(PRESETS["published"])
 
 ## Vision component
 
-The direct model implementation also contains a vision encoder with axial RoPE,
-patch merging and a projector. `GLMCheckpoint.build_model(include_vision=True)`
-includes it. `prepare_images` accepts preprocessed pixels, CPU geometry metadata
-and expanded image-placeholder tokens; it does not resize or tokenize images.
-The public `glm53_flash` model declares text inputs. An image/text model
-needs its own image input schema and preparation declarations.
+The default workload is text-only. For a multimodal checkpoint, pass
+`config={"input_preset": "image_text"}` or `config={"input_preset": "image_video_text"}`
+to `Model.from_pretrained`. Both add a frozen vision encoder and projector.
+The same decoder adapters train in either preset. Use
+[ordered messages](../../../../../../../../docs/python/data.md#ordered-messages-with-images-and-video)
+for raw media or prepare the arrays in advance.
+
+The encoder applies axial RoPE and bidirectional attention separately to each
+still or sampled frame pair. A projected row covers a 2 × 2 group of 14 × 14
+patches. A still repeats its frame across the temporal dimension. The decoder
+uses its usual packed positions. For video, the template groups frame pairs
+inside video delimiters and follows each image span with its timestamp.
+
+For direct use, `GLMCheckpoint.build_model(include_vision=True)` loads the
+standalone encoder. `prepare_images` accepts preprocessed pixels, CPU geometry
+metadata and expanded image-placeholder tokens.

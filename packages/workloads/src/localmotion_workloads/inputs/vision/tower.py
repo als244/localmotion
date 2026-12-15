@@ -206,7 +206,14 @@ class InklingTower(AxialTower):
 
 def attach(model, settings):
     c = Vision(**settings.vision)
-    tower = InklingTower(c) if c.cls else QwenTower(c)
+    if c.kind == "glm":
+        from localmotion_workloads.models.families.glm.glm53_flash.model.vision import (
+            PackedVisionModel,
+        )
+
+        tower = PackedVisionModel(c)
+    else:
+        tower = InklingTower(c) if c.cls else QwenTower(c)
     model.visual = tower.requires_grad_(False)
 
 

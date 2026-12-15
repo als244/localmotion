@@ -163,3 +163,45 @@ def test_rotary_initialization_matches_hf_at_checkpoint_head_width():
     expected = reference(torch.empty(len(positions), 1024), positions)
     for a, b in zip(actual, expected, strict=True):
         torch.testing.assert_close(a, b, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("video", [False, True])
+def test_packed_glm_matches_standalone_on_separate_frames(monkeypatch, video):
+    from localmotion_workloads.inputs.vision.config import Vision
+    from localmotion_workloads.models.families.glm.glm53_flash.model.vision import (
+        PackedVisionModel,
+    )
+
+    # Hold the SDPA implementation fixed so this isolates normalization,
+    # temporal tiling, axial rotation, frame boundaries and merging.
+    def sdpa(q, k, v, offsets, max_seqlen, *, causal):
+        assert not causal
+        assert offsets.tolist() == [0, 8, 12, 16, 16]
+        return torch.cat(
+            [
+                torch.nn.functional.scaled_dot_product_attention(
+                    *(x[a:b].transpose(0, 1)[None] for x in (q, k, v))
+                )
+                .squeeze(0)
+                .transpose(0, 1)
+                for a, b in [(0, 8), (8, 12), (12, 16)]
+            ]
+        )
+
+    monkeypatch.setattr("mlops.vision.flash_attention", sdpa)
+    torch.manual_seed(76)
+    c = Vision("glm", 7, 128, 2, 2, 64, 1, 128, 64, 7 if video else None)
+    packed = PackedVisionModel(c).eval()
+    model = VisionModel(packed.config, device="cpu").eval()
+    model.load_state_dict(packed.state_dict(), strict=True)
+    tiles = torch.randint(256, (4, *c.tile_shape), dtype=torch.uint8)
+    pairs = tiles if video else tiles.unsqueeze(3).expand(-1, -1, -1, 2, -1, -1)
+    mean = torch.tensor([0.48145466, 0.4578275, 0.40821073])
+    std = torch.tensor([0.26862954, 0.26130258, 0.27577711])
+    x = pairs.reshape(-1, 3, 2, 14, 14).float() / 255
+    pixels = (x - mean[None, :, None, None, None]) / std[None, :, None, None, None]
+    pos, bounds = prepare_geometry([[1, 2, 4], [2, 2, 2]])
+    with torch.no_grad():
+        out = packed(tiles, pos.int(), torch.tensor([*bounds, 16], dtype=torch.int32))
+        expected = model(pixels, pos, bounds)
+    torch.testing.assert_close(out, expected, rtol=0, atol=0)

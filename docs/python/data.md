@@ -136,7 +136,8 @@ print(result.loss)
 ```
 
 Use CPU `uint8` arrays in height, width, RGB order. Qwen3.5 and Qwen4
-require both dimensions to be multiples of 32. Inkling-2-Mini pads partial
+require both dimensions to be multiples of 32. GLM-5.3-Flash requires
+multiples of 28, including bottom and right padding. Inkling-2-Mini pads partial
 40 × 40 tiles and preserves the valid extent. Pass masks aligned with the
 original token IDs. The helper excludes image placeholders from the targets.
 The cross-entropy mean covers supervised targets across the update, including
@@ -167,8 +168,8 @@ the workers.
 
 | Preset | Workloads | Accepted user content |
 | --- | --- | --- |
-| `image_text` | Qwen3.5 dense and MoE, Qwen4, Inkling-2-Mini | Text and JPEG or PNG images |
-| `image_video_text` | Qwen3.5 dense and MoE, Qwen4 | Text, images and short MP4 clips |
+| `image_text` | Qwen3.5 dense and MoE, Qwen4, GLM-5.3-Flash, Inkling-2-Mini | Text and JPEG or PNG images |
+| `image_video_text` | Qwen3.5 dense and MoE, Qwen4, GLM-5.3-Flash | Text, images and short MP4 clips |
 
 Set `config={"input_preset": "image_video_text"}` before Build for the
 following example. Increase **both** the microbatch and global batch limits
@@ -196,8 +197,10 @@ Use `Image(encoded_bytes)` or `Video(encoded_bytes)` for in-memory data.
 Each conversation may start with a text system message, followed by
 alternating user and assistant turns. Put attachments in user turns.
 Parts keep their order. The service applies the pinned template after upload,
-before packing. It renders a generation prompt and the completed conversation
-with thinking disabled. The **final assistant completion**, including the
+before packing. It renders a generation prompt and the completed conversation.
+It requests disabled thinking where supported. GLM-5.3-Flash uses its native
+reasoning prompt and closes the empty thinking span before the answer.
+The **final assistant completion**, including the
 model's generated response delimiters, supplies the targets. Earlier turns,
 media positions and the generation prompt provide context. Use the same
 format for scoring with `forward`. Supply an answer for all three operations.
@@ -207,8 +210,17 @@ format for scoring with `forward`. Supply an answer for all three operations.
 before admitting it. Each request normalizes over all supervised targets
 in that request. For other target masks or a mean spanning multiple
 `forward_backward` calls, use the prepared API described above. In the
-video preset, supply one `[2, H, W, 3]` frame pair and one video placeholder
-per timestamp, interleaved with `[H, W, 3]` stills.
+video preset, supply one `[2, H, W, 3]` frame pair per timestamp, interleaved
+with `[H, W, 3]` stills. Each pair counts once toward `max_images`.
+
+- Qwen places a timestamp before each video placeholder.
+- GLM-5.3-Flash wraps the clip in video delimiters. Inside them, place each
+  pair between image delimiters with one `<|image|>` placeholder, then append
+  its timestamp, for example `0.0 seconds`. The decoder uses the same ID for
+  stills and frame pairs. The prepared helper distinguishes them by array rank.
+  A 336 × 196 frame pair contributes `12 × 7 = 84` decoder rows.
+
+Use `message_batch` to let the service handle these differences.
 
 ### Media limits
 
@@ -222,9 +234,11 @@ per timestamp, interleaved with `[H, W, 3]` stills.
 - Video accepts constant-rate H.264, HEVC or MPEG-4 Part 2 tracks up to
   16 seconds, 120 fps and 2,097,152 pixels per frame. Use upright frames.
   Qwen samples uniformly at two frames per second, taking at least four
-  frames when available. It pairs consecutive samples, repeating the last
-  if necessary, and inserts a timestamp per pair. A clip needs at least
-  two frames. Audio tracks are ignored. Explicit `Audio` attachments require
+  frames when available. GLM-5.3-Flash uses its two-frame-per-second
+  sampling schedule and timestamps the first frame in each pair. Supply at
+  least half a second of video for GLM. Both require at least two source
+  frames and repeat the last sample to complete an odd pair.
+  Audio tracks are ignored. Explicit `Audio` attachments require
   a workload with an audio encoder.
 - Media processing uses the CPU once per submission. The usual packing,
   placement and worker input paths then handle the prepared tensors.

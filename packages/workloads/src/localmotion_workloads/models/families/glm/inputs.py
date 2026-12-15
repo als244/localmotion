@@ -38,11 +38,11 @@ def packed_inputs(tokens, sequence_lengths=None):
     return tokens.reshape(-1), cumulative, chunks
 
 
-def token_features(self, tokens, sequence_lengths=None):
+def token_features(self, tokens, sequence_lengths=None, **inputs):
     flat, cumulative, chunks = packed_inputs(tokens, sequence_lengths)
     return {
-        "head_hidden": self.hidden(flat, cumulative, cumulative, chunks).reshape(
-            *tokens.shape, -1
-        ),
+        "head_hidden": self.hidden(
+            flat, cumulative, cumulative, chunks, **inputs
+        ).reshape(*tokens.shape, -1),
         "head": self.lm_head,
     }

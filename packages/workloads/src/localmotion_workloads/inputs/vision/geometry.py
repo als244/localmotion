@@ -17,6 +17,13 @@ def fields(c, tokens, slots, count):
     def field(name, shape, dtype="int32", padding=0):
         return TensorField(("inputs", name), dtype, shape, padding=padding)
 
+    base = [
+        field("feature_row", (tokens,), padding=-1),
+        field("vision_positions", (encoder, 2)),
+        field("vision_offsets", (count + 2,)),
+    ]
+    if c.kind == "glm":
+        return base
     extra = (
         [
             field("patch_indices", (patches,), "int64"),
@@ -27,9 +34,7 @@ def fields(c, tokens, slots, count):
         else [field("mrope", (3, tokens))]
     )
     return [
-        field("feature_row", (tokens,), padding=-1),
-        field("vision_positions", (encoder, 2)),
-        field("vision_offsets", (count + 2,)),
+        *base,
         field("position_indices", (patches, 4)),
         field("position_weights", (patches, 4), "float32"),
         *extra,
@@ -53,6 +58,9 @@ def _patches(c, a, start, h, w, height, width, image):
     patches = slice(start * 4, (start + slots) * 4)
     row = 2 * y.repeat(4) + np.tile([0, 0, 1, 1], slots)
     col = 2 * x.repeat(4) + np.tile([0, 1, 0, 1], slots)
+    if c.kind == "glm":
+        a["vision_positions"][patches] = np.stack((row, col), axis=1)
+        return y, x
     rows, rw = _taps(row, 2 * h, c)
     cols, cw = _taps(col, 2 * w, c)
     a["position_indices"][patches] = (
@@ -89,7 +97,7 @@ def fill(c, context, arrays):
             start, h, w, height, width = map(int, descriptor)
             size = h * w
             stop = start + size
-            side = 40 if c.cls else 32
+            side = c.side
             if (
                 min(h, w, height, width) < 1
                 or start < prev
@@ -109,7 +117,7 @@ def fill(c, context, arrays):
             dst = span.start + start
             a["feature_row"][dst : dst + size] = np.arange(cursor, cursor + size)
             y, x = _patches(c, a, cursor, h, w, height, width, image)
-            if not c.cls:
+            if c.kind == "qwen":
                 m = a["mrope"]
                 m[:, span.start + prev : dst] = pos + np.arange(start - prev)
                 pos += start - prev
@@ -126,7 +134,7 @@ def fill(c, context, arrays):
             visual |= tokens == c.video_token
         if cursor != tiles.stop or np.any(visual != (a["feature_row"][span] >= 0)):
             raise ValueError("unmatched image placeholders or tiles")
-        if not c.cls:
+        if c.kind == "qwen":
             a["mrope"][:, span.start + prev : span.stop] = pos + np.arange(
                 len(tokens) - prev
             )

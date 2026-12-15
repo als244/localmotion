@@ -93,7 +93,17 @@ class Model(nn.Module):
         if config.lora_rank:
             enable_lora(self, config)
 
-    def hidden(self, tokens, boundaries, cumulative, chunks, images=None):
+    def hidden(
+        self,
+        tokens,
+        boundaries,
+        cumulative,
+        chunks,
+        images=None,
+        *,
+        feature_row=None,
+        **vision,
+    ):
         if not isinstance(boundaries, torch.Tensor):
             boundaries = torch.tensor(boundaries, dtype=torch.int64, device="cpu")
         if tokens.ndim != 1:
@@ -110,6 +120,12 @@ class Model(nn.Module):
                 images.pixels, images.positions, images.boundaries
             )
         hidden = self.embed_tokens(tokens)
+        if feature_row is not None:
+            from localmotion_workloads.inputs.vision.tower import inject
+
+            if images is not None or self.visual is None:
+                raise ValueError("packed features require a single frozen vision tower")
+            hidden = inject(self, hidden, feature_row, **vision)
         if image_features is not None:
             if image_features.shape[0] != images.token_indices.numel():
                 raise ValueError(

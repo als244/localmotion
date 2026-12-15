@@ -1,7 +1,7 @@
 """GLM vision encoder: BF16 projections, FP32 normalization and axial RoPE.
 
-Image geometry is prepared on the CPU before capture. Attention uses PyTorch
-SDPA on each frame; it never reads device metadata back to Python.
+Image geometry is prepared on the CPU before capture. Packed training uses
+variable-length MLOps attention. The standalone model uses PyTorch SDPA for each frame.
 """
 
 from dataclasses import dataclass, fields
@@ -178,7 +178,13 @@ class VisionAttention(nn.Module):
 
     def forward(self, x, boundaries, cos, sin):
         q, k, v = self.qkv(x).reshape(len(x), 3, self.heads, -1).unbind(1)
-        q, k = rotate(self.q_norm(q), cos, sin), rotate(self.k_norm(k), cos, sin)
+        q, k = self.q_norm(q), self.k_norm(k)
+        if isinstance(boundaries, torch.Tensor):
+            from mlops import vision_attention
+
+            out = vision_attention(q, k, v, cos, sin, boundaries, len(x))
+            return self.proj(out.reshape_as(x))
+        q, k = rotate(q, cos, sin), rotate(k, cos, sin)
         outputs = []
         for start, stop in pairwise(boundaries):
             pieces = [t[start:stop].transpose(0, 1).unsqueeze(0) for t in (q, k, v)]
@@ -269,14 +275,18 @@ class VisionModel(nn.Module):
         )
         self.merger = PatchMerger(config, device)
 
+    def phases(self, positions):
+        return rotary_embeddings(positions, self.inverse_frequencies)
+
     def forward(self, pixels, positions, boundaries):
         if positions.shape != (pixels.shape[0], 2):
             raise ValueError("One 2D position is required per input patch")
-        if boundaries[0] != 0 or boundaries[-1] != pixels.shape[0]:
+        packed = isinstance(boundaries, torch.Tensor)
+        if not packed and (boundaries[0] != 0 or boundaries[-1] != pixels.shape[0]):
             raise ValueError("Vision boundaries must cover every patch")
         hidden = self.patch_embed(pixels)
         c = self.config
-        cos, sin = rotary_embeddings(positions, self.inverse_frequencies)
+        cos, sin = self.phases(positions)
         for block in self.blocks:
             hidden = block(hidden, boundaries, cos, sin)
         hidden = self.post_layernorm(hidden)
@@ -285,6 +295,52 @@ class VisionModel(nn.Module):
         )
         hidden = self.downsample(hidden.permute(0, 3, 1, 2)).flatten(1)
         return self.merger(hidden)
+
+
+class PackedVisionModel(VisionModel):
+    """Checkpoint-identical weights, static tile capacity and device offsets."""
+
+    def __init__(self, spec):
+        super().__init__(
+            VisionConfig(
+                hidden_size=spec.width,
+                num_heads=spec.heads,
+                depth=spec.layers,
+                intermediate_size=spec.intermediate,
+                out_hidden_size=spec.output,
+                projection_intermediate_size=spec.projection,
+            ),
+            device=None,
+        )
+
+        self.register_buffer(
+            "inv_freq",
+            torch.tensor(self.inverse_frequencies, dtype=torch.float32),
+            persistent=False,
+        )
+
+    def phases(self, positions):
+        angles = (positions.float().unsqueeze(-1) * self.inv_freq).flatten(1)
+        return angles.cos(), angles.sin()
+
+    def forward(self, tiles, vision_positions, vision_offsets):
+        pairs = tiles.reshape(-1, 3, 2 if tiles.ndim == 6 else 1, 14, 14)
+        # CLIP RGB normalization, including zero-padded canvas pixels.
+        channels = pairs.float().unbind(1)
+        pixels = torch.stack(
+            [
+                (x / 255 - mean) / std
+                for x, mean, std in zip(
+                    channels,
+                    (0.48145466, 0.4578275, 0.40821073),
+                    (0.26862954, 0.26130258, 0.27577711),
+                    strict=True,
+                )
+            ],
+            dim=1,
+        )
+        pixels = pixels.expand(-1, -1, 2, -1, -1).contiguous()
+        return super().forward(pixels, vision_positions, vision_offsets)
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,7 @@ from localmotion_workloads.inputs.vision.config import Vision
 
 
 def _inputs(spec):
-    side = 40 if spec.cls else 32
+    side = spec.side
     # A non-aligned first document exercises Qwen4 group-start offsets.
     tokens = [1, 5, 6, 2, 4, *([spec.image_token] * 4), 6, 7]
     records = []
@@ -45,7 +45,9 @@ def _inputs(spec):
     )
 
 
-@pytest.mark.parametrize("family", ["qwen35", "qwen35moe", "qwen4moe", "inkling2_mini"])
+@pytest.mark.parametrize(
+    "family", ["qwen35", "qwen35moe", "qwen4moe", "inkling2_mini", "glm53_flash"]
+)
 def test_packed_image_changes_only_its_document_and_updates_decoder(family):
     torch.manual_seed(448)
     spec = Model(
@@ -56,6 +58,11 @@ def test_packed_image_changes_only_its_document_and_updates_decoder(family):
     )
     model = component.create()
     inputs = _inputs(Vision(**component.config["vision"]))
+    if family == "glm53_flash":
+        if not torch.cuda.is_available():
+            pytest.skip("GLM KDA requires CUDA")
+        model = model.cuda()
+        inputs = {k: v.cuda() for k, v in inputs.items()}
     original = {n: p.detach().clone() for n, p in model.named_parameters()}
     result = model.token_features(**inputs)
     h = result["head_hidden"]
@@ -83,7 +90,23 @@ def test_packed_image_changes_only_its_document_and_updates_decoder(family):
         )
         pixels[:4] = 0
         changed = model.token_features(**{**inputs, "tiles": pixels})["head_hidden"]
-        assert torch.equal(changed[:, :5], h[:, :5])
+        assert torch.equal(changed[:, :3], h[:, :3])
+        if family == "glm53_flash":
+            # KDA balances exponentials around one gate per subchunk.
+            # The reference gate cancels mathematically, but its effects
+            # on TF32 rounding can survive at earlier rows in that chunk.
+            from mlops.dispatch import use_implementation
+
+            with use_implementation(
+                "kimi_delta_attention", "fla.kimi_delta_attention.chunk.ieee"
+            ):
+                before = model.token_features(**inputs)["head_hidden"]
+                after = model.token_features(**{**inputs, "tiles": pixels})[
+                    "head_hidden"
+                ]
+                assert torch.equal(before[:, :5], after[:, :5])
+        else:
+            assert torch.equal(changed[:, :5], h[:, :5])
         assert not torch.equal(changed[:, 5:], h[:, 5:])
     trainable = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(trainable, lr=0.001, weight_decay=0)
@@ -103,14 +126,16 @@ def test_packed_image_changes_only_its_document_and_updates_decoder(family):
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA compilation")
 @torch.no_grad()
-@pytest.mark.parametrize("kind", ["inkling", "qwen"])
+@pytest.mark.parametrize("kind", ["inkling", "qwen", "glm"])
 def test_compiled_encoder_preserves_patch_rows(kind):
     """Do not let a lowered scatter turn class and patch rows into aliases."""
-    from localmotion_workloads.inputs.vision.tower import InklingTower, QwenTower
+    from localmotion_workloads.inputs.vision.tower import attach
 
     torch.manual_seed(700)
     spec = Vision(kind, 123, 128, 2, 1, 256, 8, 512, 128)
-    model = (InklingTower(spec) if spec.cls else QwenTower(spec)).eval().cuda()
+    decoder = torch.nn.Module()
+    attach(decoder, SimpleNamespace(vision=vars(spec)))
+    model = decoder.visual.eval().cuda()
     inputs = {
         k: v.cuda()
         for k, v in _inputs(spec).items()

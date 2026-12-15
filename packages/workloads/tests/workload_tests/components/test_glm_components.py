@@ -164,3 +164,62 @@ assert not any(x in sys.modules for x in ('torch', 'triton', 'mlops'))
     subprocess.run(
         [sys.executable, "-c", script, str(mixed_checkpoint)], check=True, timeout=60
     )
+
+
+def test_packed_glm_uses_checkpoint_visual_weights_and_generated_frequencies(tmp_path):
+    from functools import partial
+
+    from localmotion_workloads.models.families.glm.glm53_flash.model import (
+        Model as Flash,
+    )
+    from localmotion_workloads.models.families.glm.glm53_flash.model import (
+        VisionConfig,
+    )
+
+    c = VisionConfig(
+        depth=1,
+        hidden_size=128,
+        num_heads=2,
+        intermediate_size=256,
+        out_hidden_size=128,
+        projection_intermediate_size=256,
+    )
+    _, original = _write(
+        tmp_path, fp8_experts=True, model_type=partial(Flash, vision_config=c)
+    )
+    mark_family(tmp_path, "glm53_flash")
+    path = tmp_path / "config.json"
+    metadata = json.loads(path.read_text())
+    metadata.update(
+        vision_config={k: v for k, v in vars(c).items() if k != "dtype"},
+        image_token_id=123,
+        video_token_id=124,
+    )
+    path.write_text(json.dumps(metadata))
+    registry = load_registry(["localmotion-workloads"])
+    requested = Model.from_pretrained(
+        str(tmp_path), lora=LoRA(4), config={"input_preset": "image_video_text"}
+    )
+    pinned, _, _ = registry.resolve_model_reference(requested)
+    resolved = registry.resolve_model(pinned.name, settings=pinned)
+    with torch.device("meta"):
+        model = resolved.create()
+    assert not any(p.requires_grad for p in model.visual.parameters())
+    assert model.visual.state_dict().keys() == original.visual.state_dict().keys()
+    expected = dict(original.visual.state_dict())
+    expected["inv_freq"] = torch.tensor(original.visual.inverse_frequencies)
+    initial = resolved.describe_initialization(
+        InitializationContext(
+            resolved.settings, resolved.settings.initialize, Parallelism(), 0
+        )
+    )
+    cache = tmp_path / "private"
+    cache.mkdir()
+    runtime = InitializationRuntime(
+        cache, lambda _: pytest.fail("artifact request"), initial.disk_bytes
+    )
+    with initial.open(runtime) as loader:
+        for name, value in expected.items():
+            actual = torch.empty_like(value)
+            fill(loader, "visual." + name, actual, 8191)
+            assert torch.equal(actual, value), name

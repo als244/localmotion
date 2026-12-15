@@ -154,7 +154,7 @@ def representative(context, batch, physical):
     h = isqrt(n)
     w = n // h
     slots = h * w
-    side = 40 if c.cls else 32
+    side = c.side
     values = dict(sample.values)
     values[geometry.IMAGES] = IntegerRuns(
         [(1, i) for i in (0, h, w, h * side, w * side)]

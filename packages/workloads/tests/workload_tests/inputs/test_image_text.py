@@ -115,7 +115,9 @@ def test_invalid_spans_and_extra_rows_fail_before_model_execution(record, slots)
         _pack(c, [record], [c.image_token] * 2, slots)
 
 
-@pytest.mark.parametrize("family", ["qwen35", "qwen35moe", "qwen4moe", "inkling2_mini"])
+@pytest.mark.parametrize(
+    "family", ["qwen35", "qwen35moe", "qwen4moe", "inkling2_mini", "glm53_flash"]
+)
 def test_selectors_cannot_enable_tower_updates(family):
     workload = TrainingSetup(
         model=Model(
@@ -143,3 +145,21 @@ def test_interleaved_video_segments_have_separate_positions_and_full_coverage():
         _pack(c, np.empty((0, 5), np.int32), [v], 0)
     with pytest.raises(ValueError, match="video"):
         Ink(input_preset="image_video_text")
+
+
+def test_glm_frame_pairs_share_image_tokens_without_changing_decoder_positions():
+    from localmotion_workloads.models.families.glm.glm53_flash.training import Settings
+
+    c = Vision(**Settings(input_preset="image_video_text").vision)
+    assert c.tile_shape == (4, 3, 2, 14, 14)
+    assert c.image_token == c.video_token
+    p = c.image_token
+    a = _pack(c, [[1, 1, 2, 28, 56], [4, 1, 1, 28, 28]], [3, p, p, 5, p, 6], 3)
+    assert set(a) == {"feature_row", "vision_positions", "vision_offsets"}
+    np.testing.assert_array_equal(a["vision_offsets"], [0, 8, 12, 32, 32])
+    np.testing.assert_array_equal(a["feature_row"][2:8], [-1, 0, 1, -1, 2, -1])
+    np.testing.assert_array_equal(
+        a["vision_positions"][8:12], [[0, 0], [0, 1], [1, 0], [1, 1]]
+    )
+    with pytest.raises(ValueError, match="span"):
+        _pack(c, [[0, 1, 1, 32, 32]], [p], 1)

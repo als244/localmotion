@@ -174,3 +174,69 @@ def test_video_samples_are_chronological_and_last_odd_sample_repeats(tmp_path):
         media.video(data, 1024)
     with pytest.raises(ValueError):
         media.video(b"bad", media.MAX_PIXELS)
+
+
+def test_glm_template_preserves_pairs_timestamps_and_supervised_answer(
+    tmp_path, monkeypatch
+):
+    pytest.importorskip("transformers.models.glm5_next.image_processing_pil_glm5_next")
+    from localmotion_workloads.inputs.vision import glm
+
+    cfg = _config(tmp_path)
+    template = tmp_path / "chat_template.jinja"
+    template.write_text(
+        template.read_text()
+        .replace(
+            "<|vision_start|><|image_pad|><|vision_end|>",
+            "<|begin_of_image|><|image|><|end_of_image|>",
+        )
+        .replace(
+            "<|vision_start|><|video_pad|><|vision_end|>",
+            "<|begin_of_video|><|video|><|end_of_video|>",
+        )
+    )
+    tk = pytest.importorskip("tokenizers").Tokenizer.from_file(
+        str(tmp_path / "tokenizer.json")
+    )
+    tk.add_special_tokens(
+        [
+            "<|image|>",
+            "<|begin_of_image|>",
+            "<|end_of_image|>",
+            "<|begin_of_video|>",
+            "<|end_of_video|>",
+            "0.0 seconds",
+            "1.0 seconds",
+        ]
+    )
+    tk.save(str(tmp_path / "tokenizer.json"))
+    cfg.model.config.update(
+        vision={"kind": "glm", "image_token": 10, "video_token": 10},
+        processor_revision=processor_files(tmp_path)[0],
+    )
+    cfg.inputs.fields[0].shape = ("visual", 4, 3, 2, 14, 14)
+    mono = np.full((111, 111, 3), 80, np.uint8)
+    frames = np.stack([np.full_like(mono, x) for x in (10, 20, 30, 40)])
+    monkeypatch.setattr(media, "image", lambda *_: mono)
+
+    def read(*_, sample):
+        indices, times = sample(60, 30)
+        assert indices == [0, 15, 30, 45]
+        return frames, times
+
+    monkeypatch.setattr(media, "video", read)
+    (d,) = messages.process(
+        cfg, _turns(["before", Video(b"a"), "between", Image(b"b"), "after"]), None
+    )
+    tokens = d.inputs["tokens"]
+    first, second, still = d.inputs["images"][:, 0]
+    assert tokens[first - 2 : first].tolist() == [13, 11]
+    assert tokens[first + 16 : second].tolist() == [12, 15, 11]
+    assert tokens[second + 16 : second + 19].tolist() == [12, 16, 14]
+    assert tokens[still - 1] == 11
+    tiles = d.inputs["tiles"]
+    assert tiles[::16, 0, 0, :, 0, 0].tolist() == [[10, 20], [30, 40], [80, 80]]
+    assert tiles[-1, -1, :, :, -1, -1].sum() == 0
+    assert d.loss_inputs["target_tokens"][d.loss_inputs["loss_mask"]].tolist() == [4]
+    with pytest.raises(ValueError, match="half a second"):
+        glm.sample(2, 30)

@@ -33,9 +33,9 @@ def _create_training_decoder(factory, settings):
 
 def _image_build(settings, context, *, base):
     result = base(settings, context)
-    if not settings.vision or settings.vision["kind"] != "qwen":
+    if not settings.vision or settings.vision["kind"] not in ("qwen", "glm"):
         return result
-    # The frozen patchifier has fixed N,C,2,16,16 input, kernel and stride.
+    # Frozen patch and merge convolutions have fixed input, kernel and stride.
     # cuDNN selects its workspace from the shape and dtype before replay.
     return replace(
         result,

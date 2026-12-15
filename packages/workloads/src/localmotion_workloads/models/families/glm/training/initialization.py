@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from localmotion.checkpoint.file_ranges import RANGE_METADATA_BYTES
 from localmotion.training.components import ModelInitialization
+from localmotion_workloads.components.decoder import _create_training_decoder
 from localmotion_workloads.initialization import hub_files, local_files, weight_files
 from localmotion_workloads.models.families import family_module
 
@@ -46,7 +47,7 @@ def describe(config, context):
         from .configuration import create
 
         with torch.device("meta"):
-            model = create(config)
+            model = _create_training_decoder(create, config)
         yield Initialize(model, seed=seed)
 
     if context.temporary is not None or weights.kind == "random":
@@ -86,9 +87,11 @@ def describe(config, context):
                 directory, expert_storage=config.architecture["expert_storage"]
             ) as source,
         ):
-            source.build_model()
+            source.build_model(
+                include_vision=getattr(config, "vision", None) is not None
+            )
             with torch.device("meta"):
-                model = create(config)
+                model = _create_training_decoder(create, config)
             yield Initialize(
                 model, source=source, initialization="checkpoint", seed=seed
             )

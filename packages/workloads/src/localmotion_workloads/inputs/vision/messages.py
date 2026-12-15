@@ -9,7 +9,7 @@ from functools import lru_cache
 from localmotion_client.messages import Audio, Image, Video
 from localmotion_client.vision import image_text_batch
 
-from . import media
+from . import glm, media
 from .config import processor_files
 
 # Covers tokenizer loading, inline bytes, bounded codec and resize scratch,
@@ -68,19 +68,24 @@ class _Budget:
         if isinstance(part, Image):
             frames = media.image(part.data, self.pixels)[None]
             times = None
+        elif vision["kind"] == "glm":
+            frames, times = media.video(part.data, self.pixels, sample=glm.sample)
         else:
             frames, times = media.video(part.data, self.pixels)
         before = frames.size // 3
         if vision["kind"] == "qwen":
             frames = _resize(frames, clip=times is not None)
+        elif vision["kind"] == "glm":
+            frames = glm.resize(frames, clip=times is not None)
         self.pixels -= max(before, frames.size // 3)
         if self.pixels < 0:
             raise ValueError("aggregate decoded pixel budget exceeded")
         if times is None:
             return [frames[0]], None
-        return list(frames.reshape(-1, 2, *frames.shape[1:])), "".join(
-            f"<{t:.1f} seconds>{_VIDEO}" for t in times
-        )
+        pairs = list(frames.reshape(-1, 2, *frames.shape[1:]))
+        if vision["kind"] == "glm":
+            return pairs, glm.video_prompt(times)
+        return pairs, "".join(f"<{t:.1f} seconds>{_VIDEO}" for t in times)
 
 
 def _document(turns, vision, budget, tokenizer, template):
@@ -135,7 +140,8 @@ def _document(turns, vision, budget, tokenizer, template):
             enable_thinking=False,
             reasoning_effort="none" if inkling else "off",
         )
-        fields = strings[0].split(_VIDEO)
+        marker = "<|video|>" if vision["kind"] == "glm" else _VIDEO
+        fields = strings[0].split(marker)
         return fields[0] + "".join(
             a + b for a, b in zip(replacements, fields[1:], strict=True)
         )

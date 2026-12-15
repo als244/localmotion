@@ -43,6 +43,9 @@ class Initialize:
                 if name.rsplit(".", 1)[-1].startswith("lora_")
             }
 
+        if "visual.inv_freq" in tensors:
+            self.roles["visual.inv_freq"] = "vision_frequency"
+
     def __call__(self, request, destination):
         request = replace(request, name=current_name("glm", request.name))
         validate_chunk(request, destination)
@@ -79,6 +82,10 @@ class Initialize:
 
     def values(self, name, shape, start, stop, generator):
         role = self.roles[name]
+        if role == "vision_frequency":
+            from localmotion_workloads.inputs.vision.tower import frequencies
+
+            return frequencies(shape[0])[start:stop]
         sample = torch.empty(stop - start, dtype=torch.float32)
         if role == "lora_a":
             bound = shape[-1] ** -0.5

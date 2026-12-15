@@ -108,7 +108,8 @@ def image_text_batch(
 
     With ``image_video_text``, interleave consecutive pairs shaped
     ``[2, height, width, 3]`` with still images. Supply a timestamp and one
-    video placeholder between vision markers per pair. Each pair consumes one
+    placeholder between vision markers per pair. GLM uses the image token
+    for both, with the timestamp after each pair. Each pair consumes one
     image slot. Still images repeat the frame across the temporal patch.
 
     Optional masks address original, unexpanded target tokens. Placeholder
@@ -161,9 +162,11 @@ def image_text_batch(
         tiles = []
         offset = 0
         for start, item in zip(where, items, strict=True):
-            blocks, geometry = _tiles(
-                item, shape, video=video is not None and ids[start] == video
-            )
+            # GLM shares a decoder placeholder for stills and frame pairs.
+            pair = video is not None and ids[start] == video
+            if video == placeholder:
+                pair = np.ndim(item) == 4
+            blocks, geometry = _tiles(item, shape, video=pair)
             descriptors.append((int(start) + offset, *geometry))
             tiles.append(blocks)
             repeats[start] = len(blocks)

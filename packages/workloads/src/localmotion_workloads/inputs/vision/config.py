@@ -18,7 +18,7 @@ class Vision:
     video_token: int | None = None
 
     def __post_init__(self):
-        if self.kind not in ("qwen", "inkling"):
+        if self.kind not in ("qwen", "inkling", "glm"):
             raise ValueError("unknown image tower")
         for key, value in asdict(self).items():
             if key == "video_token" and value is None:
@@ -26,12 +26,12 @@ class Vision:
             if key != "kind" and (type(value) is not int or value < 1):
                 raise ValueError(f"invalid vision {key}")
         if self.video_token is not None and (
-            self.cls or self.video_token == self.image_token
+            self.cls or (self.video_token == self.image_token) != (self.kind == "glm")
         ):
-            raise ValueError("video requires a Qwen tower and distinct placeholder")
+            raise ValueError("invalid video placeholder for this tower")
         if self.width % (4 * self.heads) or self.width // self.heads > 256:
             raise ValueError("unsupported axial attention head width")
-        if not self.cls and self.projection != 4 * self.width:
+        if self.kind == "qwen" and self.projection != 4 * self.width:
             raise ValueError("invalid Qwen image merger width")
 
     @property
@@ -39,10 +39,16 @@ class Vision:
         return self.kind == "inkling"
 
     @property
+    def side(self):
+        return {"inkling": 40, "qwen": 32, "glm": 28}[self.kind]
+
+    @property
     def tile_shape(self):
-        if self.video_token is not None:
-            return (4, 3, 2, 16, 16)
-        return (40, 40, 3) if self.cls else (4, 3, 16, 16)
+        if self.cls:
+            return (40, 40, 3)
+        patch = self.side // 2
+        temporal = (2,) if self.video_token is not None else ()
+        return (4, 3, *temporal, patch, patch)
 
 
 def processor_files(reference):
@@ -66,6 +72,8 @@ def processor_files(reference):
 def kind(family):
     if family in ("qwen35", "qwen35moe", "qwen4moe"):
         return "qwen"
+    if family == "glm53_flash":
+        return "glm"
     if family == "inkling2_mini":
         return "inkling"
     raise ValueError(f"{family} does not support prepared images")
@@ -73,7 +81,7 @@ def kind(family):
 
 def from_checkpoint(family, metadata, *, video=False):
     tower = kind(family)
-    if video and (tower != "qwen" or not metadata.get("video_token_id")):
+    if video and (tower == "inkling" or not metadata.get("video_token_id")):
         raise ValueError("checkpoint has no supported video processor")
     c = metadata.get("vision_config")
     if not isinstance(c, dict):
@@ -86,6 +94,31 @@ def from_checkpoint(family, metadata, *, video=False):
         or (c.get("rope_parameters") or {}).get("rope_theta", 10000) != 10000
     ):
         raise ValueError("unsupported vision geometry")
+    if tower == "glm":
+        if (
+            c["patch_size"] != 14
+            or c.get("hidden_act", "silu") != "silu"
+            or not c.get("attention_bias", True)
+            or c.get("attention_dropout", 0) != 0
+            or c.get("swiglu_limit", 10) != 10
+            or c.get("rms_norm_eps", 1e-5) != 1e-5
+            or (c.get("rope_parameters") or {}).get("rope_type", "axial") != "axial"
+        ):
+            raise ValueError("unsupported GLM vision geometry")
+        # The template's video marker expands to ordinary image placeholders
+        # inside a video span. The decoder uses the image token for both.
+        return Vision(
+            tower,
+            metadata["image_token_id"],
+            c["hidden_size"],
+            c["num_heads"],
+            c["depth"],
+            c["intermediate_size"],
+            1,
+            c["projection_intermediate_size"],
+            c["out_hidden_size"],
+            metadata["image_token_id"] if video else None,
+        )
     if tower == "inkling":
         if (
             c.get("patch_size", c.get("native_patch_size", 20)) != 20
@@ -141,6 +174,7 @@ def resolve(settings):
         raise ValueError("unknown decoder input preset")
     family = kind(settings.family)
     arch = settings.architecture
+    output = arch.get("d_model", arch.get("hidden_size"))
     if settings.vision is not None:
         spec = Vision(**settings.vision)
     elif settings.preset == "tiny" and arch["vocab_size"] <= 1024:
@@ -153,8 +187,8 @@ def resolve(settings):
             256,
             8,
             512,
-            arch["d_model"],
-            arch["vocab_size"] - 2 if video else None,
+            output,
+            arch["vocab_size"] - (1 if family == "glm" else 2) if video else None,
         )
     else:
         raise ValueError(
@@ -164,7 +198,7 @@ def resolve(settings):
         spec.kind != family
         or video != (spec.video_token is not None)
         or (spec.video_token is not None and spec.video_token >= arch["vocab_size"])
-        or spec.output != arch["d_model"]
+        or spec.output != output
         or spec.image_token >= arch["vocab_size"]
     ):
         raise ValueError("image tower differs from decoder geometry")
