@@ -723,6 +723,16 @@ dtype adds FP32 copies of BF16 parameters. Both rounding options can be set to
 options fail during description. For FP32 optimizer moments, specify
 `precision={"opt_state_dtype": "float32"}`.
 
+Matching `gradient_dtype` across layouts gives the same parameter-gradient
+storage precision. The points at which values round can still differ. For
+example, with BF16 gradients, data parallelism rounds each rank's expert
+gradient before the reduce-scatter. An expert owner can sum contributions
+in FP32 and round once when returning the gradient. Use
+`precision={"gradient_dtype": "float32"}` when comparing these paths to
+preserve more precision through the reduction. This doubles the bytes per
+gradient element relative to BF16. Floating-point sums can still differ
+with the order of operations.
+
 The supplied `regression` model accepts explicit
 `Weights.random(seed=...)` initialization and compatible checkpoints. Seed zero
 reproduces the regression benchmark's initialization, independently of
