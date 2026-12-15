@@ -60,6 +60,19 @@ def test_packed_image_changes_only_its_document_and_updates_decoder(family):
     result = model.token_features(**inputs)
     h = result["head_hidden"]
     with torch.no_grad():
+        # Repack the image-bearing document at row zero. Positions and
+        # compression groups must follow the document across the move.
+        single = {
+            **inputs,
+            "tokens": inputs["tokens"][:, 3:],
+            "sequence_lengths": inputs["sequence_lengths"][1:],
+            "feature_row": inputs["feature_row"][3:],
+        }
+        if "mrope" in inputs:
+            single["mrope"] = inputs["mrope"][:, 3:]
+        alone = model.token_features(**single)["head_hidden"]
+        torch.testing.assert_close(h[:, 3:], alone, atol=1e-5, rtol=1e-4)
+
         pixels = inputs["tiles"].clone()
         pixels[4:] = 0
         torch.testing.assert_close(
@@ -86,3 +99,30 @@ def test_packed_image_changes_only_its_document_and_updates_decoder(family):
     }
     assert changed and all("lora" in n for n in changed)
     assert all(p not in optimizer.state for p in model.visual.parameters())
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA compilation")
+@torch.no_grad()
+@pytest.mark.parametrize("kind", ["inkling", "qwen"])
+def test_compiled_encoder_preserves_patch_rows(kind):
+    """Do not let a lowered scatter turn class and patch rows into aliases."""
+    from localmotion_workloads.inputs.vision.tower import InklingTower, QwenTower
+
+    torch.manual_seed(700)
+    spec = Vision(kind, 123, 128, 2, 1, 256, 8, 512, 128)
+    model = (InklingTower(spec) if spec.cls else QwenTower(spec)).eval().cuda()
+    inputs = {
+        k: v.cuda()
+        for k, v in _inputs(spec).items()
+        if k not in ("tokens", "sequence_lengths", "feature_row", "mrope")
+    }
+    reference = model(**inputs)
+    compiled = torch.compile(model, fullgraph=True)
+    output = compiled(**inputs)
+    torch.testing.assert_close(output, compiled(**inputs), atol=0, rtol=0)
+    # Fusing BF16 pointwise and normalization kernels can change rounding.
+    assert (output.float() - reference).norm() < 0.03 * reference.float().norm()
+    inputs["tiles"][0] = 0
+    changed = compiled(**inputs)
+    assert not torch.equal(output[:4], changed[:4])
+    assert torch.equal(output[4:], changed[4:])

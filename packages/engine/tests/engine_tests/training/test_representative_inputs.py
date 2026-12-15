@@ -14,6 +14,7 @@ from localmotion.parallelism import InputFieldPlacement, InputPlacement
 from localmotion.training.components import (
     InputAdapter,
     InputLayout,
+    IntegerRuns,
     Registry,
     RepresentativePattern,
     RepresentativeSample,
@@ -297,3 +298,26 @@ def test_uniform_integers_fill_an_integer_field_within_its_bounds():
         pattern(0, UniformIntegers(0, 1)).describe(schema, physical)
     with pytest.raises(ValueError, match="upper bound"):
         UniformIntegers(3, 2)
+
+
+def test_representative_integer_runs_preserve_order_and_check_extents():
+    path = ("inputs", "codes")
+    field = TensorField(path, "int32", ("items", 2), "pack", 0, minimum=0, maximum=5)
+    schema = InputSchema([field], [])
+    buffer = BufferShape(1, {path: (4, 2)})
+
+    def describe(runs):
+        sample = RepresentativeSample({path: runs}, {"items": 3})
+        (fields,) = RepresentativePattern("spans", [sample]).describe(schema, buffer)
+        return fields[path]
+
+    runs = IntegerRuns([(1, 2), (3, 5), (2, 0)])
+    value = _drawn(path, 0, describe(runs), runs)
+    np.testing.assert_array_equal(value.source.array(), [[2, 5], [5, 5], [0, 0]])
+    assert runs.to_dict() == {"integer_runs": [[1, 2], [3, 5], [2, 0]]}
+    with pytest.raises(ValueError, match="field size"):
+        describe(IntegerRuns([(2**40, 3)]))
+    with pytest.raises(ValueError, match="outside field bounds"):
+        describe(IntegerRuns([(5, 0), (1, 6)]))
+    with pytest.raises(ValueError):
+        IntegerRuns([(0, 1)])
