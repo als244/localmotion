@@ -15,6 +15,7 @@ from .buffers import BufferBudget
 from .captures import ProfilerCapture
 from .checkpoints import CheckpointHandle
 from .datum import Datum
+from .messages import MessageBatch
 from .metrics import MetricQueries
 from .plans import PlansHandle
 from .protocol.checkpoint_settings import SaveSettings
@@ -238,7 +239,13 @@ class TrainingClient:
         )
         try:
             return self._service._work.submit(
-                lambda: self._validator.validate(snapshot, operation, outputs, mode),
+                lambda: self._validator.validate(
+                    snapshot,
+                    operation,
+                    outputs,
+                    mode,
+                    messages=isinstance(batch, MessageBatch),
+                ),
                 cleanup=snapshot.close,
             )
         except BaseException:
@@ -526,10 +533,17 @@ class TrainingClient:
                     snapshot = self._validator.snapshot(
                         batch, self._snapshots, operation, outputs, mode
                     )
-                    self._validator.validate(snapshot, operation, outputs, mode)
+                    self._validator.validate(
+                        snapshot,
+                        operation,
+                        outputs,
+                        mode,
+                        messages=isinstance(batch, MessageBatch),
+                    )
                     request = replace(
                         request,
                         datum_count=len(snapshot.datums),
+                        message_version=int(isinstance(batch, MessageBatch)),
                         payload=ArtifactRef(
                             request_id, snapshot.sha256, snapshot.size_bytes, MEDIA_TYPE
                         ),

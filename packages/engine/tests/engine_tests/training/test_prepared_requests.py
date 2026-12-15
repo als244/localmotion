@@ -594,3 +594,49 @@ assert PreparedRequests(family(), cache_root=Path('/unused')).setup.config.opera
         timeout=30,
     )
     assert run.returncode == 0, run.stdout + run.stderr
+
+
+@pytest.mark.parametrize("mode", ["ok", "absent", "count", "invalid"])
+def test_installed_processor_converts_messages_once_before_assignment(tmp_path, mode):
+    from localmotion_client.messages import Audio, message_batch
+
+    calls = []
+
+    def convert(config, conversations, key):
+        calls.append(key.operation)
+        assert [c[0].content[0].data for c in conversations] == [b"a", b"b", b"c"]
+        if mode == "count":
+            return []
+        if mode == "invalid":
+            return [Datum({})] * 3
+        return records()
+
+    inv = inventory()
+    setup = inv.layouts.setup
+    if mode != "absent":
+        hook = replace(
+            setup.model.component,
+            process_messages=convert,
+            message_workspace_bytes=1 << 20,
+        )
+        setup = replace(
+            setup,
+            context=replace(setup.context, model=replace(setup.model, component=hook)),
+        )
+        inv = replace(inv, layouts=replace(inv.layouts, setup=setup))
+    with store(tmp_path) as journal:
+        prepared, _, dispatcher, inputs = queue(journal, tmp_path, inv)
+        batch = message_batch(
+            [[{"role": "user", "content": [Audio(x)]}] for x in (b"a", b"b", b"c")]
+        )
+        command, wire = upload(batch, message_version=1)
+        prepared.register(inputs, command)
+        status = inputs.receive("a", io.BytesIO(wire))
+        if mode == "ok":
+            assert status.state == "accepted", status.failure
+            data, result = finish(dispatcher, inputs, command)
+            assert result.state == "completed" and data.closed
+        else:
+            assert status.state == "failed"
+        assert calls == ([] if mode == "absent" else ["step"])
+        assert inputs.staging.used == (0, 0)

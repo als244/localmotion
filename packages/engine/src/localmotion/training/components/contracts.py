@@ -22,7 +22,10 @@ if TYPE_CHECKING:
     from localmotion.parallelism import Parallelism
     from localmotion.pytorch.capture.gradients import GradientDestinationRule
     from localmotion.training.inputs.adapters import InputAdapter, InputLayout
+    from localmotion_client.datum import Datum
     from localmotion_client.inputs.validation import ValidatedBatch
+    from localmotion_client.messages import Message
+    from localmotion_client.protocol.training import ResolvedTraining
 
     from .build import ModelBuild, ModelBuildContext
     from .initialization import InitializationContext, ModelInitialization
@@ -88,6 +91,15 @@ class ModelComponent:
     logical_settings: Callable[[Model], Model] | None = None
     #: Subtrees which must stay frozen even with explicit trainable selectors.
     frozen_submodules: Sequence[str] = ()
+    #: Optional CPU-only conversion before ordinary validation and assignment.
+    process_messages: (
+        Callable[
+            [ResolvedTraining, Sequence[Sequence[Message]], OperationKey],
+            Sequence[Datum],
+        ]
+        | None
+    ) = None
+    message_workspace_bytes: int = 0
 
     def __post_init__(self) -> None:
         versioned_id(self.id)
@@ -102,6 +114,14 @@ class ModelComponent:
             raise ValueError("declare independent, grouped or whole_batch behavior")
         if self.input_adapter is not None and not callable(self.input_adapter):
             raise TypeError("input_adapter must be an installed binding function")
+        if self.process_messages is not None and not callable(self.process_messages):
+            raise TypeError("process_messages must be an installed CPU function")
+        if (
+            type(self.message_workspace_bytes) is not int
+            or self.message_workspace_bytes < 0
+            or (self.process_messages is not None) != bool(self.message_workspace_bytes)
+        ):
+            raise ValueError("message processors must declare positive workspace bytes")
         if self.batching == "grouped":
             if not callable(self.input_groups):
                 raise TypeError("grouped inputs require an installed input_groups hook")

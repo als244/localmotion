@@ -247,9 +247,24 @@ class BatchValidator:
         operation: str,
         outputs: str | None,
         mode: str | None,
+        *,
+        messages: bool = False,
     ) -> BatchValidation:
         with self.lock:
             key = self._key(operation, outputs, mode)
+            if messages:
+                from .messages import decode_messages
+
+                decode_messages(snapshot.datums)
+                return BatchValidation(
+                    key,
+                    MappingProxyType({}),
+                    False,
+                    None,
+                    MappingProxyType({}),
+                    "Message structure checked. The installed workload "
+                    "processes media and checks packing on submission.",
+                )
             validated = validate_snapshot(snapshot, self.config, key)
             self._load()
             capacities = MappingProxyType(dict(validated.capacities))

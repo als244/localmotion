@@ -8,6 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from localmotion.training.inputs.spool import InputSpool
+from localmotion.training.inputs.staging import InputEnvelope
 from localmotion.training.preparation.planning.records import (
     PlannedCandidate,
     PreparedPlans,
@@ -23,8 +24,10 @@ from localmotion_client.inputs.selection import (
 )
 from localmotion_client.inputs.validation import ValidatedBatch
 from localmotion_client.inputs.values import VALIDATION_SCRATCH_BYTES
+from localmotion_client.messages import MAX_BYTES, MAX_RECORDS, decode_messages
 from localmotion_client.protocol.operations import OperationKey
 from localmotion_client.protocol.payload import BatchSnapshot, snapshot_batch
+from localmotion_client.protocol.payload_sizes import PayloadSize
 from localmotion_client.protocol.requests import (
     STATE_OPERATIONS,
     ArtifactRef,
@@ -49,7 +52,7 @@ class PreparedCall:
     assignment: PackedAssignment | None = None
     spool: InputSpool | None = None
     _workspace: BufferLease | None = None
-    _empty_snapshot: BatchSnapshot | None = None
+    _owned_snapshot: BatchSnapshot | None = None
     closed: bool = False
     ranks: tuple[int, ...] = ()
     restore: ResolvedCheckpoint | None = None
@@ -111,9 +114,9 @@ class PreparedCall:
         if self._workspace is not None:
             self._workspace.close()
             self._workspace = None
-        if self._empty_snapshot is not None:
-            self._empty_snapshot.close()
-            self._empty_snapshot = None
+        if self._owned_snapshot is not None:
+            self._owned_snapshot.close()
+            self._owned_snapshot = None
         self.closed = True
 
 
@@ -224,6 +227,18 @@ class PreparedRequests:
                 else status
             )
         bound = self.prepared.inventory.layouts.staging.get(key)
+        if request.message_version and bound is not None:
+            envelope = InputEnvelope(
+                min(MAX_RECORDS, bound.envelope.max_datums),
+                PayloadSize(MAX_BYTES, 64 << 10, 128 << 10, MAX_BYTES),
+            )
+            return inputs.register(
+                request,
+                staging_bytes=bound.staging_bytes
+                + envelope.snapshot.staging
+                + self.setup.model.component.message_workspace_bytes,
+                envelope=envelope,
+            )
         return inputs.register(
             request,
             staging_bytes=1 if bound is None else bound.staging_bytes,
@@ -259,15 +274,32 @@ class PreparedRequests:
             assert self._optimizer is not None
             return PreparedCall(request, key, self._optimizer, controls, None, budget)
         bound = self.prepared.inventory.layouts.staging[key]
-        empty = None
+        owned = None
         workspace = None
         try:
             if snapshot is None:
                 if request.datum_count or request.payload is not None:
                     raise ValueError("request is missing its complete input payload")
-                snapshot = empty = snapshot_batch([], budget, timeout=0)
+                snapshot = owned = snapshot_batch([], budget, timeout=0)
             if snapshot.closed or len(snapshot.datums) != request.datum_count:
                 raise ValueError("owned payload differs from the request Datum count")
+            if request.message_version:
+                component = self.setup.model.component
+                if component.process_messages is None:
+                    raise ValueError("this model has no message processor")
+                with budget.reserve(component.message_workspace_bytes, timeout=0):
+                    records = component.process_messages(
+                        self.setup.config, decode_messages(snapshot.datums), key
+                    )
+                    if len(records) != request.datum_count:
+                        raise ValueError(
+                            "message processing changed the number of examples"
+                        )
+                    # The raw upload has a single consumer. Release its slot
+                    # before the normal snapshot and worker prefetch overlap.
+                    snapshot.close()
+                    snapshot = owned = snapshot_batch(records, budget, timeout=0)
+                    del records
             workspace = budget.reserve(
                 bound.workspace_bytes + VALIDATION_SCRATCH_BYTES, timeout=0
             )
@@ -306,13 +338,13 @@ class PreparedRequests:
                 assignment,
                 spool,
                 workspace,
-                empty,
+                owned,
             )
         except BaseException:
             if workspace is not None:
                 workspace.close()
-            if empty is not None:
-                empty.close()
+            if owned is not None:
+                owned.close()
             raise
 
     def resolve_checkpoint(self, call: PreparedCall) -> ArtifactRef | None:

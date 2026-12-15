@@ -161,6 +161,13 @@ class OperationRequest(Record):
     dependencies: Sequence[str] = ()
     save: SaveSettings | None = None
     restore: str | None = None
+    message_version: int = 0
+
+    def to_dict(self):
+        result = super().to_dict()
+        if not self.message_version:
+            result.pop("message_version")
+        return result
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -183,6 +190,10 @@ class OperationRequest(Record):
                 self, "payload", record(ArtifactRef, self.payload, "payload")
             )
         integer(self.datum_count, "datum_count")
+        if type(self.message_version) is not int or self.message_version not in (0, 1):
+            raise ValueError("unknown message version")
+        if self.message_version and not self.datum_count:
+            raise ValueError("message requests need a nonempty payload")
         if self.datum_count and self.payload is None:
             raise ValueError("nonempty global batches require a payload reference")
         object.__setattr__(self, "optim", scalars(self.optim, "optim"))
