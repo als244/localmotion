@@ -1,4 +1,4 @@
-"""Compare token chunk sizes for the selected Qwen4 fine-tuning workload."""
+"""Compare chunk sizes and activation retention for Qwen4 fine-tuning."""
 
 import argparse
 
@@ -15,9 +15,14 @@ from .settings import (
     workload,
 )
 
+RETENTION_POLICIES = ("attention-input", "cost-input", "cost-attention")
+
 
 def candidates(
-    *, projection_chunks=DEFAULT_PROJECTION_CHUNKS, moe_chunks=DEFAULT_MOE_CHUNKS
+    *,
+    projection_chunks=DEFAULT_PROJECTION_CHUNKS,
+    moe_chunks=DEFAULT_MOE_CHUNKS,
+    retention=RETENTION_POLICIES,
 ):
     boundaries = ["*blocks.1.attn_hyper_connection"]
     if LAST_TWO:
@@ -41,7 +46,7 @@ def candidates(
         projection_chunks=projection_chunks,
         moe_chunks=moe_chunks,
         partition=partition,
-        retention=["attention-input"],
+        retention=retention,
     )
 
 
@@ -61,6 +66,13 @@ if __name__ == "__main__":
             metavar="TOKENS",
             help="Chunk sizes to compare. Use 0 for the full sequence.",
         )
+    parser.add_argument(
+        "--retention",
+        nargs="+",
+        choices=RETENTION_POLICIES,
+        default=RETENTION_POLICIES,
+        help="Activation retention policies to compare for each pair of chunk sizes.",
+    )
     args = parser.parse_args()
     training = workload()
     print(parameter_summary(training), flush=True)
