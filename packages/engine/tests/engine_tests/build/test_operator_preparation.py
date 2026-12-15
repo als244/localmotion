@@ -74,6 +74,37 @@ def clear_events():
     _events.clear()
 
 
+@pytest.mark.parametrize("training", [False, True], ids=["forward", "training"])
+@pytest.mark.parametrize("finalize", [False, True], ids=["defer", "immediate"])
+def test_provider_lifetime_during_capture(monkeypatch, training, finalize):
+    from localmotion.build import forward
+    from localmotion.build import training as training_build
+
+    module = training_build if training else forward
+    builder = module.build_forward_backward if training else module.build_forward
+    capture = "capture_training_model" if training else "capture_forward_model"
+    arguments = {"objective": torch.sum} if training else {}
+    description = OperatorPreparation(__name__ + ":factory")
+    monkeypatch.setattr(module, "resolve_device", lambda _: torch.device("cpu", 0))
+
+    def stop_at_capture(*args, **kwargs):
+        _events.append("capture")
+        raise RuntimeError("stop at capture")
+
+    monkeypatch.setattr(module, capture, stop_at_capture)
+    with pytest.raises(RuntimeError, match="stop at capture"):
+        builder(
+            torch.nn.Linear(2, 2, device="meta"),
+            operator_preparation=(description,),
+            finalize=finalize,
+            **arguments,
+        )
+    if finalize:
+        assert _events == [("build", "cpu:0", {}), "capture", "close-build"]
+    else:
+        assert _events == ["capture"]
+
+
 def prepared_program():
     description = OperatorPreparation(__name__ + ":factory", {"variant": "a"})
     destination = torch.tensor(0)

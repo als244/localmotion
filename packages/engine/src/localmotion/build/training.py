@@ -1,7 +1,7 @@
 """Build an objective and persistent gradients without optimizer computation."""
 
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import replace
 from typing import Any
 
@@ -249,109 +249,113 @@ def _build_training(
             "row-sparse gradient reduction across ranks requires a sparse collective"
         )
 
-    captured = capture_training_model(
-        model,
-        objective,
-        example_args,
-        dict(example_kwargs or {}),
-        num_examples=num_examples,
-        example_calls=example_calls,
-        fuse_narrow_gradient_accumulation=fuse_narrow_gradient_accumulation,
-        gradient_destination_rules=gradient_destination_rules,
-        partition=partition,
-        graph_pair_policy=graph_pair_policy,
-        gradient_dtype=grad_dtype,
-        device_index=device.index,
-        caches=caches,
-        mapped_parameters=frozenset(f"model.{name}" for name in placements),
-        sparse_rows={f"model.{name}": n for name, n in capacities.items()},
-        gradient_shards={
-            name: len(parameter.gradients.groups[0])
-            for parameter in parameters
-            if parameter.trainable and len(parameter.gradients.groups[0]) > 1
-            for name in parameter.names
-        },
-    )
-    captured = pad_mutations(captured, parameters)
-    if chunking is not None:
-        from .chunking import chunk_training
-
-        captured = chunk_training(
-            captured,
-            chunking,
+    with (
+        closing(BuildPreparations(operator_preparation, device))
+        if finalize
+        else nullcontext()
+    ) as preparations:
+        captured = capture_training_model(
+            model,
+            objective,
+            example_args,
+            dict(example_kwargs or {}),
+            num_examples=num_examples,
+            example_calls=example_calls,
             fuse_narrow_gradient_accumulation=fuse_narrow_gradient_accumulation,
             gradient_destination_rules=gradient_destination_rules,
-        )
-    artifacts = []
-    for example in captured.examples:
-        for stage in example.stages:
-            if isinstance(stage, ForwardStage):
-                artifacts.append(stage.forward)
-            else:
-                for variant in stage.graph_pairs.variants:
-                    artifacts.extend((variant.pair.forward, variant.pair.backward))
-    gradient_operations = None
-    if spec.world_size > 1:
-        gradient_operations = capture_gradient_operations(
-            model,
-            captured,
-            parameters,
-            grad_dtype,
-            destination="gradients" if optimizer is None else "optimizer",
-        )
-        for operation in gradient_operations.values():
-            if operation.padding is not None:
-                artifacts.append(operation.padding)
-    update = (
-        None
-        if optimizer is None
-        else capture_update(
-            model,
-            optimizer,
-            captured,
+            partition=partition,
+            graph_pair_policy=graph_pair_policy,
             gradient_dtype=grad_dtype,
-            master_dtype=master_dtype,
-            parameter_ownership=parameters if spec.world_size > 1 else (),
-            runtime_gradient_scale=runtime_gradient_scale,
+            device_index=device.index,
+            caches=caches,
+            mapped_parameters=frozenset(f"model.{name}" for name in placements),
+            sparse_rows={f"model.{name}": n for name, n in capacities.items()},
+            gradient_shards={
+                name: len(parameter.gradients.groups[0])
+                for parameter in parameters
+                if parameter.trainable and len(parameter.gradients.groups[0]) > 1
+                for name in parameter.names
+            },
         )
-    )
-    update = compact_optimizer(update, optimizer, capacities)
-    if update is not None:
-        from localmotion.pytorch.capture.artifacts import GraphArtifact
+        captured = pad_mutations(captured, parameters)
+        if chunking is not None:
+            from .chunking import chunk_training
 
-        for task in update.captured.update_tasks:
-            assert isinstance(task.artifact, GraphArtifact)
-            artifacts.append(task.artifact)
-    compiled = compile_artifacts(
-        artifacts,
-        device,
-        input_offsets=optimizer_input_offsets(update, parameters),
-    )
-    program = lower_training(
-        captured,
-        compiled,
-        setup=build_setup(device),
-        gradient_dtype=grad_dtype,
-        update=update,
-        gradient_operations=gradient_operations,
-        sparse_rows=capacities,
-        parallelism=spec,
-        parameter_ownership=parameters if spec.world_size > 1 else (),
-    )
-    program = replace(
-        program,
-        bindings={**program.bindings, "compiled_device_index": device.index},
-    )
-    program = attach_resources(
-        attach_parallelism(program, spec, parameters), resources or {}
-    )
-    program = map_parameters(program, placements, caches)
-    if not finalize:
-        return replace(
-            program,
-            bindings={**program.bindings, "unfinalized": True},
+            captured = chunk_training(
+                captured,
+                chunking,
+                fuse_narrow_gradient_accumulation=fuse_narrow_gradient_accumulation,
+                gradient_destination_rules=gradient_destination_rules,
+            )
+        artifacts = []
+        for example in captured.examples:
+            for stage in example.stages:
+                if isinstance(stage, ForwardStage):
+                    artifacts.append(stage.forward)
+                else:
+                    for variant in stage.graph_pairs.variants:
+                        artifacts.extend((variant.pair.forward, variant.pair.backward))
+        gradient_operations = None
+        if spec.world_size > 1:
+            gradient_operations = capture_gradient_operations(
+                model,
+                captured,
+                parameters,
+                grad_dtype,
+                destination="gradients" if optimizer is None else "optimizer",
+            )
+            for operation in gradient_operations.values():
+                if operation.padding is not None:
+                    artifacts.append(operation.padding)
+        update = (
+            None
+            if optimizer is None
+            else capture_update(
+                model,
+                optimizer,
+                captured,
+                gradient_dtype=grad_dtype,
+                master_dtype=master_dtype,
+                parameter_ownership=parameters if spec.world_size > 1 else (),
+                runtime_gradient_scale=runtime_gradient_scale,
+            )
         )
-    with closing(BuildPreparations(operator_preparation, device)) as preparations:
+        update = compact_optimizer(update, optimizer, capacities)
+        if update is not None:
+            from localmotion.pytorch.capture.artifacts import GraphArtifact
+
+            for task in update.captured.update_tasks:
+                assert isinstance(task.artifact, GraphArtifact)
+                artifacts.append(task.artifact)
+        compiled = compile_artifacts(
+            artifacts,
+            device,
+            input_offsets=optimizer_input_offsets(update, parameters),
+        )
+        program = lower_training(
+            captured,
+            compiled,
+            setup=build_setup(device),
+            gradient_dtype=grad_dtype,
+            update=update,
+            gradient_operations=gradient_operations,
+            sparse_rows=capacities,
+            parallelism=spec,
+            parameter_ownership=parameters if spec.world_size > 1 else (),
+        )
+        program = replace(
+            program,
+            bindings={**program.bindings, "compiled_device_index": device.index},
+        )
+        program = attach_resources(
+            attach_parallelism(program, spec, parameters), resources or {}
+        )
+        program = map_parameters(program, placements, caches)
+        if not finalize:
+            return replace(
+                program,
+                bindings={**program.bindings, "unfinalized": True},
+            )
         return finalize_tasks(
             program, device, rank_map=rank_map, preparations=preparations
         )

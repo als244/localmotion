@@ -41,9 +41,15 @@ workloads pass those descriptions explicitly, including in shared search
 ## Contract
 
 The importable factory accepts keyword arguments `phase`, `device` and `options`.
-`options` contains finite JSON values. The builder opens the provider before
-graph capture and compilation; the loader opens it before task measurement or
-the executor's fixed-layout Plan admission and final physical-budget seal.
+`options` contains finite JSON values. With `finalize=True`, the direct builder
+opens the provider before graph capture and compilation so it can prepare
+process-wide helpers before the compiler first uses them. It closes the
+provider even if capture fails. With `finalize=False`, the builder leaves
+preparation to the caller. The training pipeline opens the provider in Measure
+when it finalizes deferred tasks.
+
+The loader opens the provider before task measurement or the executor's
+fixed-layout Plan admission and final physical-budget seal.
 
 For `phase="build"`, return an object with:
 

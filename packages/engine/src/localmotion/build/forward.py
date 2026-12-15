@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import replace
 from typing import Any
 
@@ -130,42 +130,46 @@ def build_forward(
     assert device.index is not None
     if type(finalize) is not bool:
         raise TypeError("finalize must be a bool")
-    captured = capture_forward_model(
-        model,
-        example_args,
-        dict(example_kwargs or {}),
-        forward_fn=forward_fn,
-        partition=partition,
-        device_index=device.index,
-        caches=caches,
-        preserve_buffers=preserve_buffers,
-    )
-    if chunking is not None:
-        from .chunking import chunk_forward
-
-        captured = chunk_forward(captured, chunking)
-    compiled = compile_artifacts(captured.artifacts, device)
-    program = lower_forward(
-        captured,
-        tuple(compiled[item.compatibility_digest] for item in captured.artifacts),
-        setup=build_setup(device),
-    )
-    program = replace(
-        program,
-        bindings={**program.bindings, "compiled_device_index": device.index},
-    )
-    if spec.world_size > 1:
-        _validate_distributed_mutations(program)
-    program = attach_resources(
-        attach_parallelism(program, spec, parameters), resources or {}
-    )
-    program = map_parameters(program, placements, caches)
-    if not finalize:
-        return replace(
-            program,
-            bindings={**program.bindings, "unfinalized": True},
+    with (
+        closing(BuildPreparations(operator_preparation, device))
+        if finalize
+        else nullcontext()
+    ) as preparations:
+        captured = capture_forward_model(
+            model,
+            example_args,
+            dict(example_kwargs or {}),
+            forward_fn=forward_fn,
+            partition=partition,
+            device_index=device.index,
+            caches=caches,
+            preserve_buffers=preserve_buffers,
         )
-    with closing(BuildPreparations(operator_preparation, device)) as preparations:
+        if chunking is not None:
+            from .chunking import chunk_forward
+
+            captured = chunk_forward(captured, chunking)
+        compiled = compile_artifacts(captured.artifacts, device)
+        program = lower_forward(
+            captured,
+            tuple(compiled[item.compatibility_digest] for item in captured.artifacts),
+            setup=build_setup(device),
+        )
+        program = replace(
+            program,
+            bindings={**program.bindings, "compiled_device_index": device.index},
+        )
+        if spec.world_size > 1:
+            _validate_distributed_mutations(program)
+        program = attach_resources(
+            attach_parallelism(program, spec, parameters), resources or {}
+        )
+        program = map_parameters(program, placements, caches)
+        if not finalize:
+            return replace(
+                program,
+                bindings={**program.bindings, "unfinalized": True},
+            )
         return finalize_tasks(
             program, device, rank_map=rank_map, preparations=preparations
         )
