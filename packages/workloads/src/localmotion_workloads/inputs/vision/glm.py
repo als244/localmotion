@@ -9,7 +9,8 @@ from . import media
 
 def sample(n, rate):
     """Two frames per second, timestamped by the first frame of each pair."""
-    duration = n / rate
+    fps = float(rate)
+    duration = n / fps
     count = int(duration * 2)
     if count == 0:
         raise ValueError("GLM requires at least half a second of video")
@@ -19,15 +20,18 @@ def sample(n, rate):
         selected = range(n)
     else:
         selected = []
+        # The native processor multiplies by a floating frame period during
+        # selection. Division can pick a different boundary frame at 49 fps.
+        period = 1.0 / fps
         for index in range(n):
-            if index / rate >= len(selected) / 2:
+            if index * period >= len(selected) / 2:
                 selected.append(index)
                 if len(selected) >= 2 * int(duration):
                     break
         if len(selected) < count:
             selected = np.linspace(0, selected[-1], count, dtype=int)
     indices = list(dict.fromkeys(map(int, selected)))
-    return indices, [float(i / rate) for i in indices[::2]]
+    return indices, [i / fps for i in indices[::2]]
 
 
 def resize(frames, *, clip):

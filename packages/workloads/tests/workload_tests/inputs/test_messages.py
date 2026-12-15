@@ -176,6 +176,16 @@ def test_video_samples_are_chronological_and_last_odd_sample_repeats(tmp_path):
         media.video(b"bad", media.MAX_PIXELS)
 
 
+def test_glm_video_sampling_matches_native_frame_period_at_boundaries():
+    from fractions import Fraction
+
+    from localmotion_workloads.inputs.vision import glm
+
+    indices, timestamps = glm.sample(98, Fraction(49))
+    assert indices == [0, 25, 50, 74]
+    assert timestamps == [0.0, 50 / 49]
+
+
 def test_glm_template_preserves_pairs_timestamps_and_supervised_answer(
     tmp_path, monkeypatch
 ):
