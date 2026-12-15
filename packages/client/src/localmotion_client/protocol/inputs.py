@@ -78,6 +78,9 @@ class TensorField(Record):
         Smallest allowed value, inclusive. None for no bound.
     maximum : float, optional
         Largest allowed value, inclusive. None for no bound.
+    exact_dtype : bool, default False
+        Require the source tensor to have the declared dtype before packing.
+        Useful for byte-encoded inputs where conversion can hide a mistake.
     validity : sequence of str, optional
         Path of a boolean field in the same tree with the same shape and
         batching. When the operation reads that mask, only the positions it
@@ -109,6 +112,13 @@ class TensorField(Record):
     minimum: float | None = None
     maximum: float | None = None
     validity: Sequence[str] | None = None
+    exact_dtype: bool = False
+
+    def to_dict(self):
+        result = super().to_dict()
+        if not self.exact_dtype:
+            result.pop("exact_dtype")
+        return result
 
     def __post_init__(self) -> None:
         # A path can repeat a component (e.g. encoder.encoder.value).
@@ -126,6 +136,8 @@ class TensorField(Record):
                 raise ValueError("pack_axis must index the field shape")
         elif self.pack_axis is not None:
             raise ValueError("only packed fields have a pack_axis")
+        if type(self.exact_dtype) is not bool:
+            raise TypeError("exact_dtype must be bool")
         if type(self.required) is not bool or type(self.finite) is not bool:
             raise TypeError("required and finite must be booleans")
         if self.required and self.default is not None:

@@ -166,6 +166,11 @@ class ResolvedModel:
             from localmotion.pytorch.trainable import select_trainable
 
             select_trainable(model, self.settings.trainable)
+        if self.component.frozen_submodules:
+            prefixes = tuple(name + "." for name in self.component.frozen_submodules)
+            for name, parameter in model.named_parameters(remove_duplicate=False):
+                if parameter.requires_grad and name.startswith(prefixes):
+                    raise ValueError(f"{name} belongs to a frozen submodule")
         return model
 
     def describe_build(self, context: ModelBuildContext) -> ModelBuild:

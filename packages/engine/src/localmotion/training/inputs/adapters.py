@@ -121,6 +121,8 @@ class InputAdapter:
     fill: MetadataWriter | None = None
     padding_safe: bool = False
     row_lookups: Mapping[str, RowLookup] = dataclass_field(default_factory=dict)
+    #: Additional temporary CPU storage used while filling derived metadata.
+    fill_scratch_bytes: int = 0
 
     def __post_init__(self) -> None:
         views = None if self.views is None else tuple(self.views)
@@ -137,6 +139,8 @@ class InputAdapter:
             raise ValueError("adapter metadata requires fixed tensor-leaf declarations")
         if self.fill is not None and not callable(self.fill):
             raise TypeError("metadata fill must be callable")
+        if type(self.fill_scratch_bytes) is not int or self.fill_scratch_bytes < 0:
+            raise ValueError("fill_scratch_bytes must be a nonnegative integer")
         if type(self.padding_safe) is not bool:
             raise TypeError("padding_safe must be boolean")
         lookups = dict(self.row_lookups)
@@ -281,7 +285,7 @@ class InputBinding:
         )
         self.staging_bytes = (
             self.retained_bytes
-            + scratch
+            + max(scratch, adapter.fill_scratch_bytes)
             + (VALIDATION_SCRATCH_BYTES if adapter.metadata else 0)
         )
 

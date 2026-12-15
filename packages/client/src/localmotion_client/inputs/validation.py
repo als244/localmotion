@@ -125,6 +125,10 @@ def validate_batch(
         dimensions: dict[str, int] = {}
         for path, tensor in provided.items():
             field = definitions[path]
+            if field.exact_dtype and tensor.dtype != field.dtype:
+                raise ValueError(
+                    f"Datum {index} {path}: expected {field.dtype}, got {tensor.dtype}"
+                )
             if len(tensor.shape) != len(field.shape):
                 raise ValueError(f"Datum {index} {path}: rank differs from schema")
             for actual, declared in zip(tensor.shape, field.shape, strict=True):

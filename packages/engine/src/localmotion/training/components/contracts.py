@@ -86,6 +86,8 @@ class ModelComponent:
     layout_implementation: Callable[[Parallelism], str | None] | None = None
     #: Select unpartitioned constructor settings for logical parameter inspection.
     logical_settings: Callable[[Model], Model] | None = None
+    #: Subtrees which must stay frozen even with explicit trainable selectors.
+    frozen_submodules: Sequence[str] = ()
 
     def __post_init__(self) -> None:
         versioned_id(self.id)
@@ -125,7 +127,7 @@ class ModelComponent:
             hook = getattr(self, name)
             if hook is not None and not callable(hook):
                 raise TypeError(f"{name} must be an installed CPU description function")
-        for name in ("capabilities", "mutable_buffers"):
+        for name in ("capabilities", "mutable_buffers", "frozen_submodules"):
             values = tuple(getattr(self, name))
             if any(not isinstance(v, str) or not v for v in values) or len(
                 set(values)

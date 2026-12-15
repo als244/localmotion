@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from math import prod
 from types import MappingProxyType
 from typing import Any
 
@@ -38,11 +39,31 @@ class UniformIntegers:
 
 
 @dataclass(frozen=True)
+class IntegerRuns:
+    """A flat integer field described by (length, value) pairs in storage order."""
+
+    runs: Sequence[tuple[int, int]]
+
+    def __post_init__(self):
+        if not self.runs:
+            raise ValueError("representative runs must be nonempty")
+        runs = []
+        for size, value in self.runs:
+            integer(size, "representative run length", minimum=1)
+            integer(value, "representative run value", minimum=-(1 << 63))
+            runs.append((size, value))
+        object.__setattr__(self, "runs", tuple(runs))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"integer_runs": [list(run) for run in self.runs]}
+
+
+@dataclass(frozen=True)
 class RepresentativeSample:
     """Repeat one aligned logical Datum, each tensor field filled with one
-    scalar or with ``UniformIntegers``."""
+    scalar or with compact integer draws or runs."""
 
-    values: Mapping[Path, Scalar | UniformIntegers]
+    values: Mapping[Path, Scalar | UniformIntegers | IntegerRuns]
     dimensions: Mapping[str, int] = field(default_factory=dict)
     count: int = 1
 
@@ -57,7 +78,9 @@ class RepresentativeSample:
                 or any(not isinstance(p, str) or not p for p in path)
             ):
                 raise ValueError("representative values require tensor field paths")
-            if type(value) is not bool and not isinstance(value, UniformIntegers):
+            if type(value) is not bool and not isinstance(
+                value, (UniformIntegers, IntegerRuns)
+            ):
                 number(value, "representative scalar")
         dimensions = dict(self.dimensions)
         for name, size in dimensions.items():
@@ -74,7 +97,7 @@ class RepresentativeSample:
                 {
                     "path": list(path),
                     "value": value.to_dict()
-                    if isinstance(value, UniformIntegers)
+                    if isinstance(value, (UniformIntegers, IntegerRuns))
                     else value,
                 }
                 for path, value in sorted(self.values.items())
@@ -138,7 +161,7 @@ class RepresentativePattern:
                 definition = definitions[path]
                 low: Scalar
                 high: Scalar
-                if isinstance(value, UniformIntegers):
+                if isinstance(value, (UniformIntegers, IntegerRuns)):
                     if not definition.dtype.startswith(("int", "uint")):
                         raise ValueError(
                             f"drawn representative values need an integer field: {path}"
@@ -147,7 +170,12 @@ class RepresentativePattern:
                         raise ValueError(
                             "representative shared fields must be identical"
                         )
-                    low, high = value.low, value.high
+                    if isinstance(value, IntegerRuns):
+                        numbers = [n for _, n in value.runs]
+                        low, high = min(numbers), max(numbers)
+                        replace(definition, required=False, default=high)
+                    else:
+                        low, high = value.low, value.high
                 else:
                     low = high = value
                 # Reuse portable scalar dtype/range validation without allocating
@@ -164,6 +192,12 @@ class RepresentativePattern:
                     sample.dimensions[n] if isinstance(n, str) else n
                     for n in definition.shape
                 )
+                if isinstance(value, IntegerRuns) and sum(
+                    n for n, _ in value.runs
+                ) != prod(shape):
+                    raise ValueError(
+                        f"representative runs differ from field size: {path}"
+                    )
                 for axis, actual in enumerate(shape):
                     limit = physical.fields[path][
                         axis + (definition.batching == "stack")

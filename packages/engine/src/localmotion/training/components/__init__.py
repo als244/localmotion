@@ -27,7 +27,12 @@ from .policies import PolicyComponent
 from .preparation import PreparationComponent, PreparationContext
 from .references import ModelReferenceComponent
 from .registry import Registry, ResolvedModel, ResolvedObjective, ResolvedOptimizer
-from .samples import RepresentativePattern, RepresentativeSample, UniformIntegers
+from .samples import (
+    IntegerRuns,
+    RepresentativePattern,
+    RepresentativeSample,
+    UniformIntegers,
+)
 
 __all__ = [
     "ComponentLayout",
@@ -36,6 +41,7 @@ __all__ = [
     "InputAdapter",
     "InputLayout",
     "InputView",
+    "IntegerRuns",
     "ModelBuild",
     "ModelBuildContext",
     "ModelComponent",

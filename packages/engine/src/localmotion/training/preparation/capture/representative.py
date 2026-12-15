@@ -10,6 +10,7 @@ from types import MappingProxyType
 import numpy as np
 
 from localmotion.training.components.samples import (
+    IntegerRuns,
     RepresentativePattern,
     UniformIntegers,
 )
@@ -29,13 +30,27 @@ from localmotion_client.protocol.tensors import TensorPayload, storage_dtype
 
 
 def _drawn(
-    path: Path, slot: int, described: ValidatedTensor, spec: UniformIntegers
+    path: Path,
+    slot: int,
+    described: ValidatedTensor,
+    spec: UniformIntegers | IntegerRuns,
 ) -> ValidatedTensor:
     """One Datum's values for a drawn field.
 
     The field and the Datum's place in the pattern fix the draw, so every rank
     and every preparation of a pattern sees the same values.
     """
+    if isinstance(spec, IntegerRuns):
+        values = np.empty(described.shape, dtype=storage_dtype(described.dtype))
+        cursor = 0
+        for length, value in spec.runs:
+            values.flat[cursor : cursor + length] = value
+            cursor += length
+        return ValidatedTensor(
+            described.dtype,
+            described.shape,
+            source=TensorPayload(described.dtype, described.shape, values.tobytes()),
+        )
     seed = sha256(f"{'/'.join(path)}:{slot}".encode()).digest()[:8]
     values = np.random.default_rng(int.from_bytes(seed, "little")).integers(
         spec.low, spec.high, size=described.shape, dtype=np.int64, endpoint=True
@@ -80,7 +95,7 @@ def _contents(binding: InputBinding, pattern: RepresentativePattern) -> BufferCo
         drawn = {
             path: spec
             for path, spec in sample.values.items()
-            if isinstance(spec, UniformIntegers)
+            if isinstance(spec, (UniformIntegers, IntegerRuns))
         }
         for _ in range(sample.count):
             slot = len(values)

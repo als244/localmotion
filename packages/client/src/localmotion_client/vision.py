@@ -1,0 +1,141 @@
+"""CPU helpers for packed RGB and text. The model supplies the tile layout."""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import replace
+from typing import Any
+
+import numpy as np
+
+from ._records import integer
+from .config.preparation import BuildCandidates
+from .datum import Datum
+from .protocol.training import ResolvedTraining
+from .text import text_batch, text_build_candidates
+
+
+def image_text_build_candidates(
+    *, visual_capacity: int, max_images: int, **text_options: Any
+) -> BuildCandidates:
+    """Bound projected image rows and image count per physical microbatch.
+
+    All other options go to `~localmotion_client.text.text_build_candidates`.
+    Image rows also consume the ordinary decoder token budget.
+    """
+    integer(visual_capacity, "visual_capacity", minimum=1)
+    integer(max_images, "max_images", minimum=1)
+    base = text_build_candidates(**text_options)
+    return replace(
+        base,
+        microbatch_limits={
+            **base.microbatch_limits,
+            "visual_capacity": visual_capacity,
+            "max_images": max_images,
+        },
+    )
+
+
+def _tiles(image, shape):
+    rgb = np.asarray(image)
+    if (
+        rgb.ndim != 3
+        or rgb.shape[2] != 3
+        or min(rgb.shape[:2]) < 1
+        or rgb.dtype != np.uint8
+    ):
+        raise ValueError("expected a nonempty uint8 RGB image [height, width, 3]")
+    height, width, _ = rgb.shape
+    if len(shape) == 4 and shape[:2] == (4, 3) and shape[2] == shape[3]:
+        patch = shape[2]
+        side = patch * 2
+        if height % side or width % side:
+            raise ValueError(f"preprocess image dimensions to multiples of {side}")
+        h, w = height // side, width // side
+        blocks = rgb.reshape(h, 2, patch, w, 2, patch, 3).transpose(0, 3, 1, 4, 6, 2, 5)
+    elif len(shape) == 3 and shape[0] == shape[1] and shape[2] == 3:
+        side = shape[0]
+        h, w = (height + side - 1) // side, (width + side - 1) // side
+        padded = np.pad(rgb, ((0, h * side - height), (0, w * side - width), (0, 0)))
+        blocks = padded.reshape(h, side, w, side, 3).transpose(0, 2, 1, 3, 4)
+    else:
+        raise ValueError("unsupported RGB tile layout")
+    return blocks.reshape(h * w, *shape), (h, w, height, width)
+
+
+def image_text_batch(
+    config: ResolvedTraining,
+    sequences: Iterable[Any],
+    images: Iterable[Sequence[Any]],
+    *,
+    loss_masks: Iterable[Any] | None = None,
+) -> list[Datum]:
+    """Prepare interleaved images and text for a single global update.
+
+    Pass ``training.get_config()`` and one CPU token sequence and list of
+    prepared HWC uint8 RGB arrays per document. Tokenize with the checkpoint's
+    template, keeping one image placeholder per array and preserving any
+    start/end markers. Use an empty list for an image-free document. Resize
+    before calling this helper. No image is resized, cropped or dropped here.
+
+    Optional masks address original, unexpanded target tokens. Placeholder
+    targets are always excluded. Expansion precedes next-token shifting and
+    the remaining targets share a single batch mean.
+    """
+    vision = config.model.config.get("vision")
+    if not vision:
+        raise ValueError("image_text_batch requires resolved image_text settings")
+    placeholder = vision["image_token"]
+    shape = next(
+        tuple(f.shape[1:])
+        for f in config.inputs.fields
+        if f.path == ("inputs", "tiles")
+    )
+    expanded = []
+    masks = []
+    media = []
+    for index, (sequence, items) in enumerate(zip(sequences, images, strict=True)):
+        ids = np.asarray(sequence)
+        if ids.ndim != 1 or ids.size < 2 or ids.dtype.kind not in "iu":
+            raise ValueError("expected a one-dimensional sequence of token IDs")
+        where = np.flatnonzero(ids == placeholder)
+        if len(where) != len(items) or ids[-1] == placeholder:
+            raise ValueError(
+                f"document {index} needs one placeholder per image, then text"
+            )
+        repeats = np.ones(len(ids), dtype=np.int64)
+        descriptors = []
+        tiles = []
+        offset = 0
+        for start, item in zip(where, items, strict=True):
+            blocks, geometry = _tiles(item, shape)
+            descriptors.append((int(start) + offset, *geometry))
+            tiles.append(blocks)
+            repeats[start] = len(blocks)
+            offset += len(blocks) - 1
+        flat = np.concatenate(tiles) if tiles else np.empty((0, *shape), np.uint8)
+        media.append((flat, np.asarray(descriptors, dtype=np.int32).reshape(-1, 5)))
+        expanded.append(np.repeat(ids, repeats))
+        masks.append((ids != placeholder, repeats))
+
+    def mask(allowed, repeats, supplied=None):
+        if supplied is not None:
+            array = np.asarray(supplied)
+            if array.shape != allowed.shape or not np.isin(array, [0, 1]).all():
+                raise ValueError("loss masks must align with unexpanded tokens")
+            allowed = allowed & array.astype(bool)
+        return np.repeat(allowed, repeats)
+
+    targets = (
+        [mask(*m) for m in masks]
+        if loss_masks is None
+        else [mask(*m, supplied) for m, supplied in zip(masks, loss_masks, strict=True)]
+    )
+    records = text_batch(expanded, loss_masks=targets)
+    return [
+        Datum(
+            {**datum.inputs, "tiles": tiles, "images": descriptors}, datum.loss_inputs
+        )
+        for datum, (tiles, descriptors) in zip(records, media, strict=True)
+    ]
+
+
+__all__ = ["image_text_batch", "image_text_build_candidates"]
