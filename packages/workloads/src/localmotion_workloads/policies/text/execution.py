@@ -172,11 +172,28 @@ class TextExecutionChunks:
             return linear_attention_head_chunks(
                 stage, self.linear_attention_head_chunk_size, self.variants
             )
+        # Joining, for example, the router and expert input gradients in
+        # place requires no workspace. A standalone join need not be sliced
+        # and may mutate an internal activation without returning an alias.
+        if stage.operators == ("aten.add_.Tensor",):
+            return None
         # The target-logprob head already bounds each projection block. Its
         # forward-only export retains cross entropy with complete-microbatch
         # reductions; keep that region whole, as for a terminal training stage.
+        # A fused finish can also consume a whole-batch permutation from
+        # opaque prepare. Slice only when its map is built inside this loop.
+        local_finish = set()
+        for layout, provider in (
+            ("sonicmoe_routing_metadata", "sonicmoe"),
+            ("lora_assignment_layout", "builtin_grouped_gemm"),
+        ):
+            if f"mlops.{layout}.default" in stage.operators:
+                local_finish.update(
+                    f"mlops.moe_{provider}_finish_{phase}.default"
+                    for phase in ("fwd", "bwd")
+                )
         if stage.terminal or any(
-            is_barrier(op)
+            (is_barrier(op) and op not in local_finish)
             or op == "aten.cross_entropy_loss.default"
             or "embedding" in op
             or "packed_sequence" in op

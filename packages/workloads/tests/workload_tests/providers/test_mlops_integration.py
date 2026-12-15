@@ -186,7 +186,7 @@ def test_unsupported_b_path_preserves_a_fusion_and_b_fallback(direction, transfo
 
 def test_chunk_rules_keep_sorted_rows_local_and_match_mutating_outputs():
     rules = {rule.target: rule for rule in sonicmoe_chunk_rules()}
-    assert len(rules) == 7
+    assert len(rules) == 11
     for direction in ("up", "down"):
         fresh = rules[f"mlops.lora_sonicmoe_{direction}_bwd.default"]
         accumulating = rules[f"mlops.lora_sonicmoe_{direction}_bwd_accumulate.default"]

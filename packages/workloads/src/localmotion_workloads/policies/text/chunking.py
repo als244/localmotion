@@ -115,6 +115,9 @@ def is_barrier(target):
     # earlier stages' summaries. Keep that aggregation outside a row region.
     return target in {
         "aten.stack.default",
+        # The auxiliary loss takes the dot product of the two complete
+        # expert vectors (assignment counts and summed probabilities).
+        "aten.dot.default",
         # Packed sequence offsets and their token lookup use complete boundary
         # arrays. Keep their construction outside token-local execution loops.
         "aten.cumsum.default",
@@ -142,9 +145,9 @@ def is_barrier(target):
             "sparse_latent_rope",
             "dsa_attention",
             "pooled_topk",
-            # These providers embed complete-sequence lengths and nonlinear
-            # auxiliary statistics. Output-axis rules alone cannot resize that
-            # contract. Their explicit LoRA dispatch path has separate rules.
+            # Opaque prepare calls embed complete sequence lengths. Isolate
+            # finish too unless it consumes a local routing map (see
+            # TextExecutionChunks), independent of the presence of adapters.
             "moe_builtin_grouped_gemm",
             "moe_sonicmoe",
         )

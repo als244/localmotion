@@ -34,6 +34,7 @@ CONTRACTS = {
         for name in (
             "lora_router_logits",
             "lora_router_logits_bwd",
+            "routing_counts",
             "lora_route",
             "lora_route_bwd",
             "lora_assignment_layout",

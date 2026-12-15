@@ -638,10 +638,18 @@ candidates = BuildCandidates(cases=[
 ])
 ```
 
-The expert chunk size defaults to the ordinary chunk size. Retention supports
-`cost-input`, `cost-attention` and `attention-input`; `chunked=True` preserves the
-existing provider-local scratch rules. These settings affect internal execution,
-not logical update boundaries, objective normalization or the scheduled token cap.
+The expert chunk size defaults to the ordinary chunk size in this policy.
+For BF16 softmax MoE, `expert_chunk_size` controls the routed projections
+in both forward and backward, with or without LoRA. This applies to
+SonicMoE and the built-in grouped GEMM provider. Each slice sorts only
+its own rows. Expert counts and probability sums accumulate over the whole
+microbatch before computing the balancing loss. Base operators that balance
+per sequence, quantized preparations and expert-parallel communication have
+separate execution rules.
+
+Retention supports `cost-input`, `cost-attention` and `attention-input`.
+Set `chunked=True` so backward rebuilds local row maps from saved routing
+decisions. The update boundaries, loss normalization and token cap stay fixed.
 Factories remain in build workers; setup inspection loads only descriptions and
 source identities. Saved Plans restore the selected execution without recreating
 these policies on each training call.

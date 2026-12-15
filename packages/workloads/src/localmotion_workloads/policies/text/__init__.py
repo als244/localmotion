@@ -20,6 +20,7 @@ def retention(name, *, chunked):
         ),
         local_targets=(
             "mlops.sonicmoe_routing_metadata.default",
+            "mlops.sonicmoe_up_fwd.default",
             "mlops.lora_sonicmoe_up_fwd.default",
             "mlops.lora_sonicmoe_down_fwd.default",
             "mlops.lora_assignment_layout.default",
@@ -50,6 +51,8 @@ def chunks(
         linear_attention_head_chunk_size=linear_attention_head_chunk_size,
         rules=(*operator_chunk_rules(batch_size), *sonicmoe_chunk_rules()),
         expert_targets=(
+            "mlops.sonicmoe_up_fwd.default",
+            "mlops.sonicmoe_up_bwd.default",
             *(
                 f"mlops.lora_sonicmoe_{direction}_{phase}.default"
                 for direction in ("up", "down")

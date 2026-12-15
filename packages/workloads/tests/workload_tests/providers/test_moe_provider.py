@@ -156,7 +156,7 @@ def test_sonicmoe_saves_or_replays_only_the_up_projection(budget):
             memory_budget=budget,
         )
     ops = torch.ops.mlops
-    up = ops.moe_sonicmoe_prepare_activated_fwd.default
+    up = ops.sonicmoe_up_fwd.default
     down = ops.moe_sonicmoe_finish_fwd.default
     forward = [n.target for n in pair.forward.graph_module.graph.nodes]
     backward = [n.target for n in pair.backward.graph_module.graph.nodes]
@@ -164,4 +164,4 @@ def test_sonicmoe_saves_or_replays_only_the_up_projection(budget):
     assert backward.count(up) == int(budget == 0.0)
     assert down not in backward
     assert backward.count(ops.moe_sonicmoe_finish_bwd.default) == 1
-    assert backward.count(ops.moe_sonicmoe_prepare_bwd.default) == 1
+    assert backward.count(ops.sonicmoe_up_bwd.default) == 1

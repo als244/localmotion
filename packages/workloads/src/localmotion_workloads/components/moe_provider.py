@@ -26,6 +26,8 @@ SONIC_CONTRACTS = {
     f"torch.ops.mlops.{name}.default": CONTRACT_ID
     for name in (
         "sonicmoe_routing_metadata",
+        "sonicmoe_up_fwd",
+        "sonicmoe_up_bwd",
         "moe_sonicmoe_fwd",
         "moe_sonicmoe_bwd",
         "moe_sonicmoe_prepare_fwd",

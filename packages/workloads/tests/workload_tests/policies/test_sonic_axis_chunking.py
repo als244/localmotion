@@ -148,7 +148,7 @@ class Calls(TorchDispatchMode):
         self.counts = Counter()
 
     def __torch_dispatch__(self, func, types, args=(), kwargs=None):
-        if "sonicmoe" in str(func) or str(func) == "mlops.lora_route.default":
+        if str(func).startswith("mlops."):
             self.counts[str(func)] += 1
         return func(*args, **(kwargs or {}))
 
