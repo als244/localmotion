@@ -43,7 +43,10 @@ def check_shard_loading(program):
             expected[alias] = torch.zeros_like(values[alias])
             if initializer and initializer["kind"] in {"constant", "value"}:
                 expected[alias].fill_(initializer["value"])
-            elif not name.startswith("gradient."):
+            elif name.startswith("gradient."):
+                # Loading persistent state must leave accumulation storage untouched.
+                expected[alias].fill_(-1)
+            else:
                 expected[alias][: region.length] = (
                     torch.arange(region.offset, region.offset + region.length) + 1
                 )

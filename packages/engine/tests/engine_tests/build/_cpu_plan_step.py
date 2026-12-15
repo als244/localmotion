@@ -23,6 +23,7 @@ from localmotion import (  # noqa: E402
     plan_program,
     write_report,
 )
+from localmotion.communication.transfers import transfer_collectives  # noqa: E402
 
 measured = MeasuredProgram.load(sys.argv[1])
 world = measured.program.parallelism.world_size
@@ -40,6 +41,12 @@ loaded = Plan.load(destination / "plan.lm")
 assert loaded.simulation_only_reasons
 assert loaded._accumulation_plan is None
 assert loaded.summary["logical_ranks"] == world
-assert any(task.phase == "weight_communication" for task in loaded.program.tasks)
+# Sharded compute weights gather inside the fetch for each replica.
+shards = loaded.program.bindings["weight_shards"]
+routes = transfer_collectives(loaded.program.bindings)
+assert len(shards) == 2  # weight and bias
+for alias in shards:
+    assert [request.operation for request in routes[alias]] == ["all_gather"] * 2
+    assert [request.ranks for request in routes[alias]] == [(0, 1), (2, 3)]
 write_report(loaded, destination / "report")
 print("CPU-only full-step planning and archive roundtrip passed")
