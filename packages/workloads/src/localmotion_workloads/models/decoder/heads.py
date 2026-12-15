@@ -16,10 +16,10 @@ from localmotion_workloads.models.decoder.packing import SequenceLengths
 TARGET_LOGIT_BYTES = 64 << 20
 
 
-def decoder_token_features(self, tokens, sequence_lengths=None):
+def decoder_token_features(self, tokens, sequence_lengths=None, **inputs):
     """Expose the model-defined head so objectives can reduce inside its chunks."""
     return {
-        "head_hidden": self.hidden(tokens, sequence_lengths),
+        "head_hidden": self.hidden(tokens, sequence_lengths, **inputs),
         "head": self.lm_head,
     }
 
@@ -123,10 +123,11 @@ def token_features(
     *,
     router_mask=None,
     router_statistics=False,
+    **inputs,
 ):
     """Model-defined head inputs and optional router statistics in one pass."""
     if not router_statistics:
-        hidden, _ = model.hidden(tokens, sequence_lengths)
+        hidden, _ = model.hidden(tokens, sequence_lengths, **inputs)
         return {"head_hidden": hidden, "head": model.lm_head}
     hidden, _, statistics = model.hidden(
         tokens,
@@ -134,6 +135,7 @@ def token_features(
         return_metrics=True,
         router_mask=router_mask,
         detach_metrics=False,
+        **inputs,
     )
     return {
         "head_hidden": hidden,

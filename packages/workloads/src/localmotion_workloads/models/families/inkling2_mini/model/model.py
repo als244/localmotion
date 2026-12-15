@@ -163,7 +163,7 @@ class Model(nn.Module):
         self.norm = Norm(c)
         self.lm_head = Head(c)
 
-    def hidden(self, tokens, sequence_lengths=None):
+    def hidden(self, tokens, sequence_lengths=None, **images):
         c = self.config
         positions = packed_metadata(
             tokens, sequence_lengths, capacity=c.max_seq_len
@@ -175,6 +175,10 @@ class Model(nn.Module):
             index = torch.arange(tokens.shape[1], device=tokens.device)
             distance = index[:, None] - index[None, :]
         embedding = self.embed(tokens)
+        if images:
+            from localmotion_workloads.inputs.vision.tower import inject
+
+            embedding = inject(self, embedding, **images)
         x, blocks = embedding.bfloat16(), ()
         for i in range(c.core_start):
             x, blocks = self.layers[i](x, blocks, positions, distance)

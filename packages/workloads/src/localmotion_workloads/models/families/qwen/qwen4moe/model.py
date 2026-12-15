@@ -70,6 +70,6 @@ class Model(QwenMoE):
     def output_mixer(config):
         return HyperConnection(config, inject=False)
 
-    def embed_tokens(self, tokens):
-        embedded = super().embed_tokens(tokens)
+    def embed_tokens(self, tokens, **images):
+        embedded = super().embed_tokens(tokens, **images)
         return torch.cat((embedded,) * self.config.hc_count, dim=-1)

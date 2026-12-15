@@ -79,6 +79,13 @@ class Initialize:
     def constant(self, name):
         """Constant leaves need no RNG blocks or temporary full-precision copy."""
         leaf = name.rsplit(".", 1)[-1]
+        if name.startswith("visual."):
+            if leaf == "bias":
+                return 0
+            if leaf == "gamma":
+                return 0.1
+            if leaf == "weight" and any(k in name for k in (".norm", ".ln_")):
+                return 1
         if leaf in self.distribution.zero_leaves or name.endswith(
             self.distribution.zero_suffixes
         ):
@@ -99,6 +106,10 @@ class Initialize:
         return None
 
     def values(self, name, shape, start, stop, generator):
+        if name == "visual.inv_freq":
+            from localmotion_workloads.inputs.vision.tower import frequencies
+
+            return frequencies(shape[0])[start:stop]
         if self.distribution.buffer_values is not None:
             values = self.distribution.buffer_values(self.config, name)
             if values is not None:
@@ -117,7 +128,8 @@ class Initialize:
         if leaf == "A_log":
             return values.uniform_(0.01, 16, generator=generator).log_()
         if (
-            name == "embed.weight"
+            name.startswith("visual.")
+            or name == "embed.weight"
             or leaf in self.distribution.normal_leaves
             or (leaf == "weight" and len(shape) >= 2)
         ):
@@ -153,7 +165,11 @@ class FromCheckpoint(Initialize):
 
     def __call__(self, request, destination):
         name = current_name(self.family, request.name.removeprefix("master."))
-        if name.startswith("rotary.") or name.rsplit(".", 1)[-1] in LORA_LEAVES:
+        if (
+            name == "visual.inv_freq"
+            or name.startswith("rotary.")
+            or name.rsplit(".", 1)[-1] in LORA_LEAVES
+        ):
             super().__call__(replace(request, name=name), destination)
         else:
             validate_chunk(request, destination)
@@ -162,7 +178,11 @@ class FromCheckpoint(Initialize):
     def checkpoint_ranges(self, request, elements):
         validate_range(request, elements)
         name = current_name(self.family, request.name.removeprefix("master."))
-        if name.startswith("rotary.") or name.rsplit(".", 1)[-1] in LORA_LEAVES:
+        if (
+            name == "visual.inv_freq"
+            or name.startswith("rotary.")
+            or name.rsplit(".", 1)[-1] in LORA_LEAVES
+        ):
             return None
         return self.checkpoint.checkpoint_ranges(replace(request, name=name), elements)
 

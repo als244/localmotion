@@ -99,6 +99,18 @@ class Settings:
             raise ValueError(f"{self.family} does not use expert resource settings")
 
 
+@dataclass(frozen=True)
+class ImageSettings(Settings):
+    input_preset: str = "text"
+    vision: dict | None = None
+
+    def __post_init__(self):
+        from localmotion_workloads.inputs.vision.config import resolve
+
+        super().__post_init__()
+        object.__setattr__(self, "vision", resolve(self))
+
+
 def create(config):
     import torch
 

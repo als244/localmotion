@@ -139,6 +139,13 @@ def _resolved(requested, revision, metadata, manifest):
         raise ValueError("pretrained architecture overrides must be a mapping")
     family, values = architecture(metadata, overrides)
     config = {**config, "architecture": values}
+    if config.get("input_preset") == "image_text":
+        from localmotion_workloads.inputs.vision.config import from_checkpoint
+
+        described_vision = asdict(from_checkpoint(family, metadata))
+        if config.get("vision", described_vision) != described_vision:
+            raise ValueError("pretrained vision geometry cannot be overridden")
+        config["vision"] = described_vision
     definition = family_definition(family)
     describe = definition.pretrained_config
     text = metadata.get("text_config", metadata)
@@ -178,6 +185,7 @@ def register(registry):
     source = component_source(
         (
             "components/pretrained.py",
+            "inputs/vision/config.py",
             "initialization/hub.py",
             "initialization/hub_files.py",
             "initialization/weight_files.py",

@@ -85,6 +85,8 @@ class Qwen35Checkpoint(Checkpoint):
     ignored_prefixes = ("model.visual.", "mtp.")
 
     def sources(self, name: str, config) -> Source:
+        if name.startswith("visual."):
+            return tensor("model." + name)
         if name == "embed.weight":
             return tensor(PREFIX + "embed_tokens.weight")
         if name == "final_norm.weight":

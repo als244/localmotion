@@ -47,6 +47,8 @@ class Qwen35MoECheckpoint(Checkpoint):
         self._expert_sources = {}
 
     def sources(self, name: str, config) -> Source:
+        if name.startswith("visual."):
+            return tensor("model." + name)
         if name == "embed.weight":
             return tensor(self.prefix + "embed_tokens.weight")
         if name == "final_norm.weight":

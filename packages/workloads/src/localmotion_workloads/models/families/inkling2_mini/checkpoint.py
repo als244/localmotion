@@ -13,6 +13,8 @@ ROOT = "model.llm."
 
 
 def source_key(name):
+    if name.startswith("visual."):
+        return "model." + name
     if name == "embed.embed_norm.weight":
         return ROOT + "embed_norm.weight"
     if name == "lm_head.weight":

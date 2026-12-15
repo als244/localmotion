@@ -50,7 +50,7 @@ class Attention(nn.Module):
         )
         query = mlops.partial_rope(
             query,
-            packing.positions,
+            getattr(rotary, "rows", packing.positions),
             c.rope_base,
             c.rotary_width,
             rotary.cosine,
@@ -58,7 +58,7 @@ class Attention(nn.Module):
         )
         key = mlops.partial_rope(
             key,
-            packing.positions,
+            getattr(rotary, "rows", packing.positions),
             c.rope_base,
             c.rotary_width,
             rotary.cosine,

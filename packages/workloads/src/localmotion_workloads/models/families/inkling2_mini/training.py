@@ -11,7 +11,7 @@ from localmotion_workloads.components.moe_allocations import CONTRACTS
 from . import config, partition
 
 
-class Settings(configuration.Settings):
+class Settings(configuration.ImageSettings):
     family = "inkling2_mini"
     catalog = config
 

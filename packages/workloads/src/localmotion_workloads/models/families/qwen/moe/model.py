@@ -68,8 +68,13 @@ class QwenMoE(nn.Module):
     def output_mixer(config):
         return rms_norm(config.d_model, config)
 
-    def embed_tokens(self, tokens):
-        return mlops.embedding(tokens, self.embed.weight)
+    def embed_tokens(self, tokens, **images):
+        hidden = mlops.embedding(tokens, self.embed.weight)
+        if images:
+            from localmotion_workloads.inputs.vision.tower import inject
+
+            hidden = inject(self, hidden, **images)
+        return hidden
 
     def __init__(
         self,
@@ -143,6 +148,8 @@ class QwenMoE(nn.Module):
         return_metrics=False,
         router_mask=None,
         detach_metrics=True,
+        mrope=None,
+        **images,
     ):
         c = self.config
         packing = packed_metadata(tokens, sequence_lengths, capacity=c.max_seq_len)
@@ -152,13 +159,18 @@ class QwenMoE(nn.Module):
                 sequence_lengths if packing.lengths is None else packing.lengths,
                 tokens,
             )
-        hidden = self.embed_tokens(tokens)
+        hidden = self.embed_tokens(tokens, **images)
+        rotary = self.rotary
+        if mrope is not None:
+            from localmotion_workloads.inputs.vision.tower import packed_rotary
+
+            rotary = packed_rotary(rotary, mrope)
         counts, probabilities = [], []
         for block in self.blocks:
             hidden, count, probability = block(
                 hidden,
                 packing,
-                self.rotary,
+                rotary,
                 cumulative,
                 chunks,
                 tokens=tokens,

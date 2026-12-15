@@ -16,6 +16,10 @@ from . import configuration
 
 def _create_training_decoder(factory, settings):
     model = factory(settings)
+    if getattr(settings, "vision", None) is not None:
+        from localmotion_workloads.inputs.vision.tower import attach
+
+        attach(model, settings)
     if not callable(getattr(model, "token_features", None)) or not callable(
         getattr(getattr(model, "lm_head", None), "objective", None)
     ):
@@ -25,6 +29,21 @@ def _create_training_decoder(factory, settings):
             "Use mlops.modules.LanguageModelHead or implement its bounded objective."
         )
     return model
+
+
+def _image_build(settings, context, *, base):
+    result = base(settings, context)
+    if not settings.vision or settings.vision["kind"] != "qwen":
+        return result
+    # The frozen patchifier has fixed N,C,2,16,16 input, kernel and stride.
+    # cuDNN selects its workspace from the shape and dtype before replay.
+    return replace(
+        result,
+        allocation_invariants={
+            **result.allocation_invariants,
+            "extern_kernels.convolution": "localmotion/fixed-vision-patches@1",
+        },
+    )
 
 
 def _logical_settings(model):
@@ -51,6 +70,14 @@ def register(
     providers=(),
 ):
     family = settings.family
+    preparation = inputs
+    if issubclass(settings, configuration.ImageSettings):
+        from localmotion_workloads.inputs.vision import preparation as images
+
+        preparation = images
+        build = partial(_image_build, base=build)
+        input_adapter = partial(images.adapter, base=input_adapter)
+        sources = (*sources, "inputs/vision")
     preset = f"localmotion/{family}_packed@1"
     source = component_source(
         (
@@ -104,9 +131,9 @@ def register(
     registry.add_preparation(
         PreparationComponent(
             preset,
-            partial(inputs.defaults, preset=preset),
-            inputs.buffers,
-            inputs.representative,
+            partial(preparation.defaults, preset=preset),
+            preparation.buffers,
+            preparation.representative,
         ),
         source=source,
     )
@@ -115,7 +142,7 @@ def register(
             f"localmotion/{family}@1",
             settings,
             partial(_create_training_decoder, create),
-            inputs.schema,
+            preparation.schema,
             logical_settings=_logical_settings if settings.moe else None,
             capabilities=capabilities
             if capabilities is not None
@@ -134,6 +161,9 @@ def register(
             initialization=initialization,
             temporary_initialization=initialization,
             parameter_dtypes=family_definition(family).parameter_dtypes,
+            frozen_submodules=("visual",)
+            if issubclass(settings, configuration.ImageSettings)
+            else (),
         ),
         source=source,
     )

@@ -27,13 +27,17 @@ class Indexer(nn.Module):
         q, k = projected[:, :, :-1], projected[:, :, -1]
         q = mlops.partial_rope(
             self.q_layernorm(q),
-            positions.flatten(),
+            getattr(rotary, "rows", positions.flatten()),
             c.rope_base,
             c.rotary_width,
             rotary.cosine,
             rotary.sine,
         )
         pooled, ends, start_positions = mlops.qwen4.compress_keys(k, positions, r)
+        if hasattr(rotary, "rows"):
+            # Compression still follows document-local causal order. The
+            # rotary table is now packed by physical row, one entry per token.
+            start_positions = (ends - r + 1).clamp_min(0)
         pooled = mlops.partial_rope(
             self.k_layernorm(pooled).unsqueeze(2),
             start_positions.flatten(),

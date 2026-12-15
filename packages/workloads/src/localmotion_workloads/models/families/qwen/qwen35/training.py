@@ -2,7 +2,7 @@
 
 from localmotion_workloads.components.decoder import register as register_decoder
 from localmotion_workloads.components.decoder.configuration import (
-    Settings as DecoderSettings,
+    ImageSettings as DecoderSettings,
 )
 
 from . import config

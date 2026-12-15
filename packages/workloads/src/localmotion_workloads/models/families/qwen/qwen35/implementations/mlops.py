@@ -60,7 +60,7 @@ class GatedAttention(nn.Module):
         )
         query = mlops.partial_rope(
             query,
-            packing.positions,
+            getattr(rotary, "rows", packing.positions),
             config.rope_base,
             config.rotary_width,
             rotary.cosine,
@@ -68,7 +68,7 @@ class GatedAttention(nn.Module):
         )
         key = mlops.partial_rope(
             key,
-            packing.positions,
+            getattr(rotary, "rows", packing.positions),
             config.rope_base,
             config.rotary_width,
             rotary.cosine,
@@ -162,7 +162,12 @@ class Model(nn.Module):
             self.lm_head.weight = self.embed.weight
 
     def hidden(
-        self, tokens: torch.Tensor, sequence_lengths: SequenceLengths = None
+        self,
+        tokens: torch.Tensor,
+        sequence_lengths: SequenceLengths = None,
+        *,
+        mrope=None,
+        **images,
     ) -> torch.Tensor:
         packing = packed_metadata(
             tokens, sequence_lengths, capacity=self.config.max_seq_len
@@ -172,11 +177,17 @@ class Model(nn.Module):
             sequence_lengths if packing.lengths is None else packing.lengths, tokens
         )
         hidden = mlops.embedding(tokens, self.embed.weight)
+        rotary = self.rotary
+        if mrope is not None:
+            from localmotion_workloads.inputs.vision.tower import inject, packed_rotary
+
+            hidden = inject(self, hidden, **images)
+            rotary = packed_rotary(rotary, mrope)
         for block in self.blocks:
             hidden = block(
                 hidden,
                 packing,
-                self.rotary,
+                rotary,
                 cumulative,
                 chunk_indices,
             )
