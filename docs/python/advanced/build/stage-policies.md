@@ -65,6 +65,21 @@ on the GPU or move to spill memory. To compare recompute fractions and tail
 saves for already measured forms, reuse `measurements.lm` with `plan_training`.
 [Advanced Plan](../planning.md#memory-and-scheduling)
 
+## Fused token heads
+
+Both forms keep the gradients computed by the built-in MLOps chunked
+token heads. This applies to the default and all three named policies,
+including `input` recomputation. The head computes the requested gradients
+while each chunk of logits is available. Backward consumes those gradients
+without repeating the vocabulary projection. Other operations in the last
+stage still follow the selected policy.
+
+For example, a frozen head with 262,144 tokens and hidden width 2,048
+returns a 1 GiB BF16 gradient for the hidden states. A trainable head also
+returns the requested weight or adapter gradients. The training planner
+pairs each microbatch’s final forward and backward, so the saved gradients
+are consumed immediately. The full matrix of logits is never retained.
+
 ## Implement `cost-attention` for Qwen
 
 To express the same choice for this Qwen workload with the public policy
