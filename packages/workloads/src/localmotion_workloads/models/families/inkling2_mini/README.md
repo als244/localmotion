@@ -1,6 +1,6 @@
 # Inkling-2-Mini
 
-The `inkling2_mini` family trains the published language decoder on packed text. It predicts the next token over 200,058 classes. Text input skips the vision encoder and image-token injection. The separate speculative-decoding checkpoint is outside this workload.
+The `inkling2_mini` family trains the published language decoder on packed text. It predicts the next token over 200,058 classes. The default text preset skips the vision encoder. [Image training](../../../../../../../docs/python/data.md#packed-images-and-text) adds a frozen vision encoder and projector with one class token per image and edge padding for partial tiles. The separate speculative-decoding checkpoint is outside this workload.
 
 ```python
 from localmotion_client import LoRA, Model

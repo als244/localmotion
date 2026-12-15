@@ -4,8 +4,10 @@ Three Gated DeltaNet blocks followed by gated GQA, repeating through the
 network, with MoE after every mixer. The default shape follows the text decoder
 of [Qwen3.5-35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B/blob/main/config.json).
 It has a shared SwiGLU expert with a learned sigmoid gate, zero-centered RMSNorm,
-and normalized top-k routed probabilities. The checkpoint's vision encoder and
-multi-token prediction module are outside this text model.
+and normalized top-k routed probabilities. The default preset uses text.
+[Image training](../../../../../../../../docs/python/data.md#packed-images-and-text)
+adds the frozen vision encoder and projector. Multi-token prediction remains
+outside this model.
 
 The recurrent decay parameters `A_log` and `dt_bias` keep FP32 storage and
 gradients by default when the surrounding projections use BF16, as in the dense

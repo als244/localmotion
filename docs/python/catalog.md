@@ -23,6 +23,12 @@ These architectures are supplied by `localmotion-workloads`:
 | `llama3` | Llama decoder with grouped-query attention. | `tiny`, `1b`, `3b`, `8b`, `70b`, `405b` |
 | `regression` | Small feed-forward model used in the [split-update example](advanced/training-workflow.md). | — |
 
+[Packed images and text](data.md#packed-images-and-text) are opt-in for
+Qwen3.5 dense and MoE, Qwen4-35B-A3B and Inkling-2-Mini. Set
+`config={"input_preset": "image_text"}` on a compatible pretrained model.
+This adds a frozen vision encoder and projector to the decoder workload.
+The default preset accepts text and omits the vision parameters.
+
 For Inkling LoRA, set `config={"architecture": {"expert_storage": "bf16"}}`
 to load the routed weights as BF16. To keep the stored checkpoint compressed
 and use BF16 grouped GEMMs, choose `expert_storage="packed"` and

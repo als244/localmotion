@@ -13,8 +13,9 @@ variant. Family registration declares these defaults for shared training setup.
 [config.py](config.py) holds `Config` and `PRESETS`, the named shapes the
 [catalog](../../../catalog) serves; the
 [catalog table](../../../../MODELS.md#preset-dimensions-and-parameter-counts) lists
-their widths and parameter counts. Each published size is the text decoder
-alone: the checkpoints' vision encoder and multi-token prediction layer are
+their widths and parameter counts. The published sizes count the text decoder.
+[Image training](../../../../../../../../docs/python/data.md#packed-images-and-text)
+adds the frozen vision encoder and projector. Multi-token prediction remains
 outside this model.
 
 | Catalog name | Shape |
@@ -65,8 +66,7 @@ registration (`delta_rule/`), and decoder assembly (`model.py`).
 
 `checkpoint.py` reads a local Hugging Face Qwen 3.5 checkpoint, the
 vision-language model whose text decoder's keys begin
-`model.language_model.` (the vision tower and the multi-token-prediction head
-are ignored):
+`model.language_model.`. The default text preset skips the vision tower.
 `Qwen35Checkpoint(directory)` turns the `text_config` into this family's
 `Config` through `config.from_huggingface` and `load_into(model)` writes
 every parameter once, through a plain tensor or this rank's rows of an FSDP2

@@ -20,6 +20,21 @@ def image_text_build_candidates(
 
     All other options go to `~localmotion_client.text.text_build_candidates`.
     Image rows also consume the ordinary decoder token budget.
+
+    Parameters
+    ----------
+    visual_capacity : int
+        Maximum number of projected image rows per microbatch per input partition.
+    max_images : int
+        Maximum number of images in that microbatch.
+    **text_options
+        Packed text settings including ``microbatch_tokens``, sequence limits,
+        chunk sizes and optional rank layouts.
+
+    Returns
+    -------
+    BuildCandidates
+        Candidate builds sharing the supplied image limits.
     """
     integer(visual_capacity, "visual_capacity", minimum=1)
     integer(max_images, "max_images", minimum=1)
@@ -79,6 +94,22 @@ def image_text_batch(
     Optional masks address original, unexpanded target tokens. Placeholder
     targets are always excluded. Expansion precedes next-token shifting and
     the remaining targets share a single batch mean.
+
+    Parameters
+    ----------
+    config : ResolvedTraining
+        Resolved image-enabled workload from ``training.get_config()``.
+    sequences : iterable
+        One sequence of token IDs per document with one placeholder per image.
+    images : iterable
+        Ordered lists of prepared CPU RGB images, one list per document.
+    loss_masks : iterable, optional
+        One boolean target mask per unexpanded token sequence.
+
+    Returns
+    -------
+    list of Datum
+        Packed text targets, image tiles and their placement metadata.
     """
     vision = config.model.config.get("vision")
     if not vision:

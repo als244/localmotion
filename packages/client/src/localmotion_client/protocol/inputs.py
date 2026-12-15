@@ -78,14 +78,14 @@ class TensorField(Record):
         Smallest allowed value, inclusive. None for no bound.
     maximum : float, optional
         Largest allowed value, inclusive. None for no bound.
-    exact_dtype : bool, default False
-        Require the source tensor to have the declared dtype before packing.
-        Useful for byte-encoded inputs where conversion can hide a mistake.
     validity : sequence of str, optional
         Path of a boolean field in the same tree with the same shape and
         batching. When the operation reads that mask, only the positions it
         marks true have their values checked, and the others are replaced by
         ``padding``; otherwise every position is checked.
+    exact_dtype : bool, default False
+        Require the source tensor to have the declared dtype before packing.
+        Useful for byte-encoded inputs where conversion can hide a mistake.
 
     Raises
     ------

@@ -12,6 +12,13 @@ Batch records and text helpers
 
 .. autofunction:: localmotion_client.text.text_datum
 
+Prepared images and text
+------------------------
+
+.. autofunction:: localmotion_client.vision.image_text_batch
+
+.. autofunction:: localmotion_client.vision.image_text_build_candidates
+
 Candidate sizing and live display
 ---------------------------------
 
