@@ -1167,7 +1167,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       return order.map((name) => numbers[name].length ? span(numbers[name], name.replace(/s$/, ""), name, limit) : name).join(", ");
     };
     // A module referenced by several different numbered blocks is shared.
-    // Keep those dependencies in the tooltip when a stage has its own location.
+    // Older reports may only have coverage, without explicit stage owners.
     const firstBlock = new Map(), sharedModules = new Set();
     for (const row of ALTERNATIVES.map?.rows || []) {
       const components = row.covers || [];
@@ -1180,13 +1180,14 @@ async function renderView(signal, comparisonState, focusedPicker) {
         else if (firstBlock.get(name) !== block) sharedModules.add(name);
       }
     }
-    const stageLocation = (components, modules = []) => {
+    const stageLocation = (components, modules = [], full = false) => {
       const paths = [...new Set(modules)];
+      if (full && paths.length) return paths.join("\n");
       if (paths.length) return (paths.length <= 4 ? paths : [...paths.slice(0, 3), "…", paths.at(-1)]).join(", ");
       const all = components || [];
       const local = all.some(([, index]) => index != null)
         ? all.filter(([name, index]) => index != null || !sharedModules.has(name)) : all;
-      return parts(local, 4);
+      return parts(local, full ? 0 : 4);
     };
     // Where each kind occurs on the map: its stages and its microbatches.
     const where = ALTERNATIVES.forms.map(() => ({rows: [], columns: [], modules: new Set()}));
@@ -1239,7 +1240,7 @@ async function renderView(signal, comparisonState, focusedPicker) {
       const panel = make("div", null, detail, "panel stage"); panel.id = "form-" + form.index;
       const covered = stageLocation(form.covers, where[form.index].modules);
       make("h3", "Kind " + form.kind + (covered ? " · " + covered : ""), panel).title =
-        [...where[form.index].modules, parts(form.covers)].filter(Boolean).join("\n");
+        stageLocation(form.covers, where[form.index].modules, true);
       const place = [span(where[form.index].rows, "stage", "stages", 6), span(where[form.index].columns, "microbatch", "microbatches", 6)].filter(Boolean).join(" × ");
       make("div", form.instances + (form.instances === 1 ? " occurrence" : " occurrences") + (place ? " · " + place : "")
         + " · chosen: " + form.options.map((option) => option.option + " " + option.chosen).join(" · ")

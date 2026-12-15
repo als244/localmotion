@@ -42,8 +42,10 @@ inside a transfer has a stripe in the object's color. Wide copy bars show the
 tensor name directly. Hover for its name, original category, storage alias and
 timing, or select the bar to keep those details open. Registered weights, tied
 names, gradients and optimizer state use their Build names.
-Intermediate tensors show the producing task and its FX output name when
-available.
+Intermediate tensors show the producing task and its location in the model.
+The location uses the same module owners as **Tasks**. A stage that reads a
+shared buffer such as a rotary embedding table shows the block that owns its
+parameters. Stages with only buffers show the buffer owners.
 
 Open **Timing and memory details** to see fetch and eviction bandwidth, both
 when a direction runs alone and when the two run together. Measured collectives

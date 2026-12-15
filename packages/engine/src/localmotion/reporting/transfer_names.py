@@ -3,26 +3,30 @@
 from collections.abc import Mapping
 
 from localmotion.artifacts.program import Program
-from localmotion.artifacts.task_names import Part, describe
+from localmotion.artifacts.task_names import Part, describe, part
 from localmotion.diagnostics.occupancy.plan import PlanOccupancy
 
 
-def transfer_names(
-    program: Program, result: PlanOccupancy, covers: Mapping[str, tuple[Part, ...]]
-) -> dict[tuple[str, str | None], str]:
-    bindings = program.bindings
-    tasks = {task.task_id: task for task in program.tasks}
-    metadata = bindings.get("task_metadata", {})
-    outputs: dict[tuple[str, str], int] = {}
-    for entry in bindings.get("entrypoints", ()):
-        task_id = entry["task_id"]
-        options = entry.get("options", {})
-        for slot in (
-            *entry.get("output_slots", ()),
-            *options.get("contribution_slots", ()),
-        ):
-            outputs.setdefault((task_id, slot["object_id"]), slot["leaf_index"])
+def _location(owners: tuple[str, ...], fallback: tuple[Part, ...]) -> str:
+    """Keep a single module precise and summarize a whole block in a few words."""
+    if not owners:
+        return describe(fallback)
+    if len(owners) == 1:
+        return owners[0]
+    components = []
+    for owner in owners:
+        path, index = part(owner)
+        components.append((path if index is not None else owner, index))
+    return describe(components)
 
+
+def transfer_names(
+    program: Program,
+    result: PlanOccupancy,
+    covers: Mapping[str, tuple[Part, ...]],
+    owners: Mapping[str, tuple[str, ...]],
+) -> dict[tuple[str, str | None], str]:
+    task_names = program.bindings.get("task_names", {})
     names = {}
     for alias, object_id in {(s.alias_group_id, s.object_id) for s in result.transfers}:
         obj = result.facts.objects.get(object_id) if object_id is not None else None
@@ -35,18 +39,10 @@ def transfer_names(
             continue
         if obj is None or obj.producer is None:
             continue
-        task = tasks[obj.producer]
-        position = outputs.get((task.task_id, obj.object_id))
-        fx_names = metadata.get(task.measurement_id, {}).get("output_names", ())
-        value = (
-            None
-            if position is None or position >= len(fx_names)
-            else fx_names[position]
-        )
-        if value is None and position is not None:
-            value = f"output {position}"
-        producer = bindings.get("task_names", {}).get(task.task_id, task.task_id)
-        names[alias, object_id] = " · ".join(
-            filter(None, (value, describe(covers.get(task.task_id, ())), producer))
-        )
+        # FX node names identify graph temporaries, not model tensors. Use the
+        # same stage owners as Tasks, even when a backward reads fewer inputs.
+        task = obj.producer
+        location = _location(owners.get(task, ()), covers.get(task, ()))
+        producer = task_names.get(task, task)
+        names[alias, object_id] = " · ".join(filter(None, (location, producer)))
     return names

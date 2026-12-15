@@ -92,6 +92,7 @@ def occupancy_views(
     allocation = plan.summary
     covers = task_parts(plan.program)
     places = task_positions(plan.program)
+    modules = stage_modules(plan.program, places)
     common = page_data(
         result,
         plan=plan.program.name or "Plan",
@@ -99,7 +100,16 @@ def occupancy_views(
         gpu_count=allocation["logical_ranks"],
         task_names=plan.program.bindings.get("task_names", {}),
         task_positions=places,
-        transfer_names=transfer_names(plan.program, result, covers),
+        transfer_names=transfer_names(
+            plan.program,
+            result,
+            covers,
+            {
+                task: modules[stage]
+                for task, (_, stage) in places.items()
+                if stage in modules
+            },
+        ),
         task_collectives={
             task.task_id: collective_shape(
                 record["operation"], record["tensor_bytes"], len(record["groups"][0])
@@ -116,7 +126,7 @@ def occupancy_views(
         ],
         positions=_positions(plan, places),
         task_positions=places,
-        modules=stage_modules(plan.program, places),
+        modules=modules,
         labels={key: name.task for key, name in task_form_names(plan.program).items()},
         covers=covers,
         measured_ns=_measured(diagnostics),

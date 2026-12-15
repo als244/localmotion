@@ -223,7 +223,7 @@ if (ALTERNATIVES.map) {
       const stageLabel = span(stages, "stage", "stages");
       make("td", stageLabel, tr);
       const modules = [...new Set(members.flatMap(row => row.modules || []))];
-      make("td", stageLocation(covers, modules) || "—", tr).title = [...modules, parts(covers)].filter(Boolean).join("\n");
+      make("td", stageLocation(covers, modules) || "—", tr).title = stageLocation(covers, modules, true);
       const cells = members[0].cells.map((cell, j) => {
         const td = make("td", null, tr, "choice-cell");
         if (!cell) { make("span", "·", td, "none"); return null; }

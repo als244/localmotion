@@ -698,8 +698,18 @@ def test_the_spill_walk_follows_the_simulator_and_names_what_it_holds() -> None:
     ]
 
 
-@pytest.mark.parametrize("fx_names", [[], [None, "silu"]])
-def test_transfer_names_follow_tied_weights_and_the_active_output(fx_names):
+@pytest.mark.parametrize(
+    "fx_name, owners, expected",
+    [
+        ("view_44", ("blocks.4.mixer", "blocks.4.moe"), "block 4"),
+        ("getitem_15", ("blocks.4.mixer",), "blocks.4.mixer"),
+        ("getitem_15", ("rotary",), "rotary"),
+        (None, (), "block 4, rotary"),
+    ],
+)
+def test_transfer_names_use_stage_owners_and_preserve_tied_weights(
+    fx_name, owners, expected
+):
     raw = _program()
     result = attribute(_selection(), raw)
     ir = LocalMotionProgram.from_dict(raw)
@@ -717,16 +727,18 @@ def test_transfer_names_follow_tied_weights_and_the_active_output(fx_names):
         sources={"A_w": ["embed.weight", "head.weight"], "A_a": ["example[0].input"]},
         bindings={
             "task_names": {"t1": task_name},
-            "task_metadata": {"p_one": {"output_names": fx_names}} if fx_names else {},
+            "task_metadata": (
+                {"p_one": {"output_names": [None, fx_name]}} if fx_name else {}
+            ),
             "entrypoints": [
                 {"task_id": "t1", "output_slots": [{"object_id": "a", "leaf_index": 1}]}
             ],
         },
     )
-    names = transfer_names(program, result, {"t1": (("blocks", 4),)})
+    covers = {"t1": (("blocks", 4), ("rotary", None))}
+    names = transfer_names(program, result, covers, {"t1": owners})
     assert names["A_w", "w"] == "embed.weight, head.weight"
-    output = "silu" if fx_names else "output 1"
-    assert names["A_a", "a"] == f"{output} · block 4 · {task_name}"
+    assert names["A_a", "a"] == f"{expected} · {task_name}"
 
 
 def test_an_evicts_spill_copy_is_held_from_its_issue() -> None:
