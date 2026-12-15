@@ -28,7 +28,7 @@ from .accumulation import sliced_gradient_updates
 from .broadcasts import align_broadcasts
 from .contract import materialized_storage
 from .destinations import destination_leaves, nested_destinations, with_destinations
-from .geometry import ChunkAxis, ChunkTask, Layout, LocalLayout
+from .geometry import REDUCED, ChunkAxis, ChunkTask, Layout, LocalLayout
 from .policy import AxisChunks
 from .rules import infer
 from .sources import CHUNK_SOURCE_INDEX
@@ -247,16 +247,33 @@ def _chunk_artifact(
         )
     children = []
     accumulating_children = []
+    assembly = list(outputs)
     for root in storage.roots:
         views = [view for view in storage.output_views if view.root_id == root.root_id]
-        if len(views) > 1 and any(outputs[v.leaf_index] == "sum" for v in views):
+        if len(views) < 2 or not any(outputs[v.leaf_index] == REDUCED for v in views):
+            continue
+        # A saved value and its detached metric can be the very same view.
+        # Keep both logical reductions for outer regions, but emit one add
+        # per fresh storage root. The other leaves share its assembled bytes.
+        first = views[0]
+        if (
+            root.kind is not StorageRootKind.FRESH
+            or artifact.kind == "backward"
+            or not all(
+                outputs[v.leaf_index] == REDUCED
+                and replace(v, leaf_index=first.leaf_index) == first
+                for v in views
+            )
+        ):
             raise CaptureError("aliased chunk reductions require one canonical output")
+        for view in views[1:]:
+            assembly[view.leaf_index] = None
     accumulation_leaves = tuple(
         view.leaf_index
         for view in storage.output_views
         if artifact.kind == "backward"
         and rows > config.chunk_size
-        and outputs[view.leaf_index] == "sum"
+        and outputs[view.leaf_index] == REDUCED
         and storage.roots[view.root_id].kind is StorageRootKind.FRESH
         and not any(
             size > 1 and stride == 0
@@ -423,7 +440,7 @@ def _chunk_artifact(
         "chunk_size": config.chunk_size,
         "domain": config.domain,
         "inputs": [describe(x) for x in inputs],
-        "outputs": [describe(x) for x in outputs],
+        "outputs": [describe(x) for x in assembly],
         "rules": [asdict(rule) for rule in config.rules],
         "children": [(size, child.compatibility_digest) for size, child in children],
         "accumulation_leaves": list(accumulation_leaves),

@@ -312,6 +312,22 @@ def test_common_child_geometry_reuses_identity_across_sequence_lengths():
     assert parents[0] != parents[1]
 
 
+@pytest.mark.parametrize("size", [1, 7, 17])
+def test_saved_reduction_and_detached_metric_accumulate_once(size):
+    x = torch.arange(17 * 5).reshape(17, 5)
+
+    def function(x):
+        value = x.sum(0)
+        return value.detach(), value
+
+    full = artifact(function, (x,))
+    chunked = chunk_artifact(full, (ChunkAxis(0),), 17, AxisChunks(size, {0: 0}))
+    assert chunked.chunking.outputs == ("sum", "sum")
+    metric, saved = executable(chunked)(x)
+    torch.testing.assert_close((metric, saved), function(x))
+    assert metric.data_ptr() == saved.data_ptr()
+
+
 def test_aliased_reductions_are_refused_before_double_accumulation():
     x = torch.randn(17, 5)
 
