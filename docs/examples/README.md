@@ -13,6 +13,7 @@ visible and saves predicted and measured HTML reports.
 
 | Task | Example |
 | --- | --- |
+| Train Qwen4 LoRA on images, video and text | [Size and run an 8K update](qwen4-multimodal.md) |
 | Prepare data and fine-tune | [Text training](client-training.md) |
 | Fine-tune the looped Inkling-2-Mini model with LoRA | [65,536-token text updates](client-training.md#fine-tune-inkling-2-mini-on-text) |
 | Run full-parameter tuning, LoRA or distributed pretraining | [Standalone demos](../../examples/client/README.md) |

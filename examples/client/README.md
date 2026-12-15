@@ -3,7 +3,7 @@
 Short, self-contained client scripts showing explicit model, optimizer, batch, and memory settings. Run from the repository root with the service running and `LOCALMOTION_TOKEN` set.
 
 1. [Start the service](../../docs/python/client.md#start-the-service) on your GPU host.
-2. Prepare the [tokenized dataset](../../docs/examples/client-training.md) for the demo you want to run.
+2. Prepare a [Qwen4 media batch](../../docs/examples/qwen4-multimodal.md) or a [tokenized text dataset](../../docs/examples/client-training.md).
 3. Run locally (`--url http://127.0.0.1:8000`) or from a separate client over SSH (`--host training-host`):
 
 ```bash
@@ -17,6 +17,7 @@ python -m examples.client.qwen35_35b_lora --host training-host
 | [inkling2_mini_lora.py](inkling2_mini_lora.py) | LoRA (rank 32), 64K tokens/step (8× 8K), 8K/16K/32K microbatch candidates | `data/fineweb-inkling` | 30 / 64 GiB |
 | [inkling2_mini_64k.py](inkling2_mini_64k.py) | LoRA (rank 32), one 64K sequence per step, `cost-input` and `cost-attention` retention | `data/fineweb-inkling` | 30 / 64 GiB |
 | [inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) | 2-node heterogeneous replicated DP2 LoRA (rank 32), 128K tokens/step (16× 8K), 3:1 `input_share` | `data/fineweb-inkling` | 28 / 96 & 20 / 80 GiB |
+| [qwen4_multimodal.py](qwen4_multimodal.py) | LoRA (rank 32), one 8K microbatch, up to 8K per conversation after image and video encoding | [Local media and batch JSON](../../docs/examples/qwen4-multimodal.md) | 24 / 112 GiB |
 | [qwen35_9b_full.py](qwen35_9b_full.py) | Full-parameter SFT; 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
 | [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA SFT; same conversations and batch limits | `data/ultrachat-qwen35` | 24 / 128 GiB |
 | [qwen3_30b_dp8.py](qwen3_30b_dp8.py) | 8-GPU DP pretraining; 2M tokens/step, 4K sequences | `data/fineweb-qwen3` | 20 / 96 GiB |

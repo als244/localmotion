@@ -15,6 +15,8 @@ Batch records and text helpers
 Ordered messages
 ----------------
 
+See :doc:`/examples/qwen4-multimodal` for a runnable 8K update and how to count image and video rows.
+
 .. autofunction:: localmotion_client.messages.message_batch
 
 .. autoclass:: localmotion_client.messages.Image

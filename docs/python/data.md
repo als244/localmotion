@@ -152,6 +152,10 @@ For encoded files, use the message interface below.
 
 ## Ordered messages with images and video
 
+[Train Qwen4 on images, video and text](../examples/qwen4-multimodal.md)
+walks through a complete 8K update. **Microbatch size and sequence length
+both count decoder rows after visual encoding** and next-token shifting.
+
 Both service-created and saved-plan training clients accept `message_batch`.
 It reads attachments on the caller's machine. A laptop needs the client
 package and the files. The service needs a local checkpoint with
@@ -167,11 +171,12 @@ the workers.
 | `image_video_text` | Qwen3.5 dense and MoE, Qwen4 | Text, images and short MP4 clips |
 
 Set `config={"input_preset": "image_video_text"}` before Build for the
-following example. Use the same candidate and global batch helpers as above
-with sufficient capacity for the selected files. For instance, a Qwen
-256 × 256 still and a 320 × 192 clip sampled to four frames use
-`64 + 2 × 60 = 184` visual rows and three `max_images` slots. Allow
-additional decoder rows for the role markers, timestamps, text and answer.
+following example. Increase **both** the microbatch and global batch limits
+from the small image example above. A 256 × 256 Qwen still and a 320 × 192
+clip sampled to four frames use `64 + 2 × 60 = 184` visual rows and three
+`max_images` slots. For these files, try `visual_capacity=192` and
+`microbatch_tokens=[512]`. Set `max_sequence_length` and `token_capacity`
+to 512 to allow for the role markers, timestamps, text and answer.
 
 ```python
 from localmotion_client.messages import Image, Video, message_batch

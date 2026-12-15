@@ -56,6 +56,7 @@ use the :doc:`training client <python/client>`.
    python/catalog
    python/data
    examples/client-training
+   examples/qwen4-multimodal
    python/advanced/deployment
    python/advanced/writing-extensions
 

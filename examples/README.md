@@ -15,7 +15,7 @@ Each workload has a Build, Measure, Plan and Execute script. The scripts pass
 
 The [client recipes](client/README.md) let the service coordinate the pipeline.
 They cover full-parameter tuning, LoRA, heterogeneous workers and replaying a saved
-plan. The [data loaders](data/text.py) handle token streams, documents and conversations.
+plan. For images and video, see [Qwen4 multimodal training](../docs/examples/qwen4-multimodal.md) and the [client script](client/qwen4_multimodal.py). The [data loaders](data/text.py) handle token streams, documents and conversations.
 
 ## Advanced examples
 

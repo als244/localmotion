@@ -31,6 +31,7 @@ For Qwen, `"image_video_text"` also accepts short video clips. See
 file formats, supervision rules and limits. Both presets add a frozen
 vision encoder and projector to the decoder workload.
 The default preset accepts text and omits the vision parameters.
+[Run a Qwen4 multimodal update](../examples/qwen4-multimodal.md).
 
 For Inkling LoRA, set `config={"architecture": {"expert_storage": "bf16"}}`
 to load the routed weights as BF16. To keep the stored checkpoint compressed

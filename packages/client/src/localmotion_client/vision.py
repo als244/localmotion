@@ -16,17 +16,18 @@ from .text import text_batch, text_build_candidates
 def image_text_build_candidates(
     *, visual_capacity: int, max_images: int, **text_options: Any
 ) -> BuildCandidates:
-    """Bound projected image rows and image count per physical microbatch.
+    """Bound projected visual rows and media segments per physical microbatch.
 
     All other options go to `~localmotion_client.text.text_build_candidates`.
-    Image rows also consume the ordinary decoder token budget.
+    Microbatch size and sequence length count decoder rows after visual
+    encoding and next-token shifting. Projected rows use that same budget.
 
     Parameters
     ----------
     visual_capacity : int
-        Maximum number of projected image rows per microbatch per input partition.
+        Maximum projected visual rows per microbatch per input partition.
     max_images : int
-        Maximum number of images in that microbatch.
+        Maximum number of stills and sampled video frame pairs combined.
     **text_options
         Packed text settings including ``microbatch_tokens``, sequence limits,
         chunk sizes and optional rank layouts.
