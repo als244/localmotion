@@ -18,7 +18,11 @@ def fields(c, tokens, slots, count):
         return TensorField(("inputs", name), dtype, shape, padding=padding)
 
     extra = (
-        [field("patch_indices", (patches,), "int64"), field("valid_pixels", (slots, 2))]
+        [
+            field("patch_indices", (patches,), "int64"),
+            field("patch_source", (encoder,), padding=-1),
+            field("valid_pixels", (slots, 2)),
+        ]
         if c.cls
         else [field("mrope", (3, tokens))]
     )
@@ -129,3 +133,5 @@ def fill(c, context, arrays):
     if c.cls:
         indices = a["patch_indices"]
         indices[4 * cursor :] = np.arange(4 * cursor, len(indices)) + image
+        # Inverse map leaves class rows and extra class slots at -1.
+        a["patch_source"][indices] = np.arange(len(indices), dtype=np.int32)

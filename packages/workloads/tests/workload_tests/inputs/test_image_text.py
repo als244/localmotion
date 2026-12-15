@@ -86,7 +86,8 @@ def test_class_rows_and_partial_edge_pixels_are_local_to_the_image():
     np.testing.assert_array_equal(
         a["patch_indices"][:12], [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13]
     )
-    assert len(set(a["patch_indices"])) == 32
+    np.testing.assert_array_equal(a["patch_source"][a["patch_indices"]], np.arange(32))
+    np.testing.assert_array_equal(np.flatnonzero(a["patch_source"] < 0), [0, 9, 34])
 
 
 @pytest.mark.parametrize("settings", [Ink, Qwen])

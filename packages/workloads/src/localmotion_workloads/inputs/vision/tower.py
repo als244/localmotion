@@ -171,6 +171,7 @@ class InklingTower(AxialTower):
         position_indices,
         position_weights,
         patch_indices,
+        patch_source,
         valid_pixels,
     ):
         e = self.backbone.embeddings
@@ -189,7 +190,9 @@ class InklingTower(AxialTower):
             position_weights,
         )
         cls = e.class_embedding + e.cls_position_embedding
-        x = cls.expand(len(vision_positions), -1).index_copy(0, patch_indices, x)
+        # Gather into independent rows. Compiled index_copy on an expanded
+        # class embedding can alias the zero-stride destinations.
+        x = torch.where((patch_source < 0)[:, None], cls, x[patch_source.clamp_min(0)])
         x = self.backbone.ln_pre(x)
         phase = self.phases(vision_positions)
         for block in self.backbone.layers:
