@@ -15,6 +15,7 @@ def check_shard_loading(program):
     for rank in range(program.parallelism.world_size):
         state = SimpleNamespace(
             plan=SimpleNamespace(program=program),
+            file_caches={},
             geometry=tensor_geometry(program),
             regions=tensor_regions(program, rank),
             persistent_objects={

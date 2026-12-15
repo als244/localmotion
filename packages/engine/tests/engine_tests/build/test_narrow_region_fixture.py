@@ -26,14 +26,17 @@ def test_narrow_reference_preserves_storage_and_accumulation(tmp_path, name):
     assert {v.dtype for v in reference["initial"].values()} == {torch.float16}
     for step, expected in enumerate(reference["expected"]):
         assert all(g.dtype == torch.float16 for g in expected["gradients"].values())
+        # The step-0 checkpoint has no gradients. Step 1 starts a fresh sum.
+        assert expected["accumulate"] == (
+            step == 2 and case["kind"] == "forward_backward"
+        )
         for name, fresh in expected["new_gradients"].items():
             left, right = expected["rank_gradients"]
             assert torch.equal(fresh, left[name] + right[name])
             value = expected["gradients"][name]
             if expected["accumulate"]:
-                assert step == 1 and case["kind"] == "forward_backward"
                 assert torch.equal(
-                    value, fresh + reference["expected"][0]["gradients"][name]
+                    value, fresh + reference["expected"][step - 1]["gradients"][name]
                 )
             else:
                 assert torch.equal(value, fresh)

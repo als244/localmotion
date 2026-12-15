@@ -42,7 +42,7 @@ def test_portable_build_refuses_python_optimizer_fallback(monkeypatch):
     if not torch.cuda.is_available():
         pytest.skip("capture requires a representative GPU")
 
-    def reject_graph(_optimizer, _written):
+    def reject_graph(_optimizer, _written, _gradient_scale):
         raise RuntimeError("optimizer graph intentionally unavailable")
 
     monkeypatch.setattr(trace, "_export_optimizer_graph", reject_graph)

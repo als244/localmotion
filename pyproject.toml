@@ -1,5 +1,7 @@
 [tool.pytest.ini_options]
 testpaths = ["packages/client/tests", "packages/engine/tests", "packages/workloads/tests", "tests"]
+# Pytest's default exclusions skip the source tests in engine_tests/build.
+norecursedirs = ["*.egg", ".*", "_darcs", "CVS", "dist", "node_modules", "venv", "{arch}"]
 addopts = "-q -m 'not fresh_process and not slow'"
 pythonpath = ["packages/client/src", "packages/client/tests", "packages/engine/src", "packages/workloads/src", "packages/engine/tests", "packages/workloads/tests", "."]
 markers = [

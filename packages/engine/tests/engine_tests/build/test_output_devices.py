@@ -98,9 +98,8 @@ def test_unselected_form_cannot_conflict_with_selected_output_device():
     original = fixture()
     bindings = plain(original.bindings)
     alternate = bindings["training_templates"][0][0][1]["forward"]
-    alternate.update(
-        measurement_key="alternate", outputs=[{"leaf_index": 0, "object_id": "fresh"}]
-    )
+    alternate[TASK_FORM_KEY] = "alternate"
+    alternate["outputs"] = [{"leaf_index": 0, "object_id": "fresh"}]
     bindings["compiler_memory"]["alternate"] = {"off_device_output_leaves": []}
     with pytest.raises(CompilationError, match="conflicting output devices"):
         resolve_output_devices(
