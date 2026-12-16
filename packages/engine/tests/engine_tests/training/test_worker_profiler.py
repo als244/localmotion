@@ -203,6 +203,54 @@ def test_bounded_progress_file_failures_do_not_change_completed_updates(
     assert tuple(tmp_path.iterdir()) == (path,)
 
 
+@pytest.mark.parametrize("finish", ["complete", "interrupt", "failed"])
+def test_nvlink_sampler_only_lives_inside_selected_updates(events, monkeypatch, finish):
+    def start():
+        events.append("sample")
+        return lambda: events.append("join")
+
+    monkeypatch.setattr(module.nvlink, "start", start)
+    capture = UpdateCapture(ProfilerSettings(nvml_nvlink=True, num_steps=2))
+    assert not capture.begin(1, can_start=True, request_id="1")
+    assert not events
+    for number in (2, 3):
+        assert capture.begin(number, can_start=True, request_id=str(number))
+        if number == 2:
+            capture.complete(2, request_id="2")
+    assert events == ["barrier", "start", "sample", "barrier"]
+    events.clear()
+    if finish == "complete":
+        capture.complete(3, request_id="3")
+    elif finish == "interrupt":
+        capture.interrupt("history changed")
+    else:
+        capture.failed("execution failed")
+    assert events == (
+        ["join"] if finish == "failed" else ["barrier", "join", "stop", "barrier"]
+    )
+    capture.interrupt("already done")
+    assert events.count("join") == 1
+
+
+def test_nvlink_sampling_requires_opt_in(events, monkeypatch):
+    monkeypatch.setattr(
+        module.nvlink, "start", lambda: pytest.fail("unexpected sampler")
+    )
+    capture = UpdateCapture(ProfilerSettings(num_steps=1))
+    assert capture.begin(2, can_start=True, request_id="2")
+    capture.complete(2, request_id="2")
+    assert capture.state == "complete"
+
+
+def test_missing_nvlink_library_preserves_the_capture(events, monkeypatch, caplog):
+    monkeypatch.setattr(module.nvlink, "resolve_library", lambda name: None)
+    capture = UpdateCapture(ProfilerSettings(nvml_nvlink=True, num_steps=1))
+    assert capture.begin(2, can_start=True, request_id="2")
+    capture.complete(2, request_id="2")
+    assert capture.state == "complete"
+    assert "NVML NVLink samples unavailable" in caplog.text
+
+
 def _capture_subset_worker(rank, rendezvous):
     from datetime import timedelta
     from unittest.mock import patch

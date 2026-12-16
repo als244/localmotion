@@ -9,6 +9,7 @@ import torch.distributed as dist
 
 from localmotion_client.protocol.captures import ProfilerWindow
 
+from . import nvlink
 from .settings import ProfilerSettings
 
 
@@ -51,6 +52,7 @@ class UpdateCapture:
         self.completed_updates = 0
         self.error: str | None = None
         self._active = False
+        self._stop_nvlink: Callable[[], None] | None = None
         self._publish = publish
         self.publication_error: str | None = None
         self._changed()
@@ -109,12 +111,26 @@ class UpdateCapture:
             if number != self.settings.start_step:
                 self.interrupt("The first selected update was not captured.")
                 return False
-            capture_boundary(torch.cuda.profiler.start, self.settings.ranks)
+            capture_boundary(self._start, self.settings.ranks)
             self._active = True
             self.state = "running"
             self.history_id, self.first_request = history_id, request_id
             self._changed()
         return True
+
+    def _start(self) -> None:
+        torch.cuda.profiler.start()  # type: ignore[no-untyped-call]
+        if self.settings.nvml_nvlink:
+            self._stop_nvlink = nvlink.start()
+
+    def _end_sampling(self) -> None:
+        if self._stop_nvlink is not None:
+            self._stop_nvlink()
+            self._stop_nvlink = None
+
+    def _stop(self) -> None:
+        self._end_sampling()
+        torch.cuda.profiler.stop()  # type: ignore[no-untyped-call]
 
     def annotation(self, label: str) -> AbstractContextManager[object]:
         return torch.cuda.nvtx.range(label) if self._active else nullcontext()
@@ -128,7 +144,7 @@ class UpdateCapture:
         self.completed_updates += 1
         self.last_request = request_id
         if self.completed_updates == self.settings.num_steps:
-            capture_boundary(torch.cuda.profiler.stop, self.settings.ranks)
+            capture_boundary(self._stop, self.settings.ranks)
             self._active = False
             self.state = "complete"
         self._changed()
@@ -138,7 +154,7 @@ class UpdateCapture:
         if self.state in ("complete", "incomplete", "missing"):
             return
         if self._active:
-            capture_boundary(torch.cuda.profiler.stop, self.settings.ranks)
+            capture_boundary(self._stop, self.settings.ranks)
             self._active = False
         self.state = "incomplete" if self.first_request is not None else "missing"
         self.error = message[:1024]
@@ -146,6 +162,7 @@ class UpdateCapture:
 
     def failed(self, message: str) -> None:
         """An uncertain worker cannot enter another distributed capture barrier."""
+        self._end_sampling()
         if self.state != "complete":
             self.state = "incomplete"
             self.error = message[:1024]

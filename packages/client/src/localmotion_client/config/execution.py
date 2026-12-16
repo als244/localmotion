@@ -38,7 +38,9 @@ class Execution(Record):
         On CUDA, Nsight Systems collects device metrics on each selected GPU
         by default. Its options include ``gpu_metrics``, ``gpu_metrics_frequency``
         (10 to 200000 Hz, default 1000), and ``cuda_flush_interval_ms``
-        (default 60000). None disables the profiler.
+        (default 60000). Set ``nvml_nvlink=True`` to sample device-wide NVLink
+        payload rates via NVML at about 1 ms intervals on supported GPUs.
+        This separate sampler is off by default. None disables the profiler.
     reject_overbudget : bool, default False
         Whether a worker fails when its process holds more device memory
         than the budget, or more outside its execution pool than the

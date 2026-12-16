@@ -628,9 +628,21 @@ ends after the final selected `optim_step`. It includes all executor calls and
 any evaluation between those boundaries. An interrupted window ends capture for
 that run. Each selected rank records device metrics on its assigned GPU by default.
 Counters require support and permission on that GPU. `gpu_metrics_frequency`
-selects the sampling rate, and `gpu_metrics=False` disables the counters.
+selects the sampling rate, and `gpu_metrics=False` disables the native counters.
 NVTX ranges identify updates, individual tasks, input staging, and time workers
 spend waiting for the next command or for all ranks to be released.
+
+If native NVLink counters are missing, opt in with
+`Execution(profiler={"nvml_nvlink": True, "ranks": [0]})`. A CPU thread
+samples the selected GPU during the capture window and adds
+`NVML NVLink TX (GB/s)` and `NVML NVLink RX (GB/s)` to the Nsight timeline.
+These rates cover payload traffic across all links on the device, including
+traffic from other processes. Each sample represents the preceding interval,
+typically about 1 ms. This sampler runs independently of `gpu_metrics` and
+its frequency. It defaults to off and adds CPU overhead when enabled.
+An unavailable NVML counter or missing sampler library produces a worker
+warning and leaves the rest of the capture active.
+
 The activity-buffer flush interval defaults to 60 seconds. Short captures can
 keep activity records until collection ends, reducing pauses in kernel
 submission. Longer intervals can use more profiler memory. Pass

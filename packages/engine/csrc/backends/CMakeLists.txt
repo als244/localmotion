@@ -115,5 +115,21 @@ if("cuda" IN_LIST localmotion_requested_backends)
       LIBRARY DESTINATION localmotion/lib
       RUNTIME DESTINATION localmotion/lib
     )
+
+    # Isolate optional profiling from the allocator's binary identity. Only
+    # workers requesting NVML sampling load this library.
+    find_path(
+      LOCALMOTION_NVTX_COUNTERS_INCLUDE nvtx3/nvToolsExtCounters.h
+      PATHS ${CUDAToolkit_INCLUDE_DIRS} NO_DEFAULT_PATH
+    )
+    if(LOCALMOTION_NVTX_COUNTERS_INCLUDE)
+      add_library(localmotion_nvlink SHARED cuda/src/profiler_nvlink.cpp)
+      target_link_libraries(
+        localmotion_nvlink
+        PRIVATE CUDA::nvtx3 ${LOCALMOTION_NVML_LIBRARY}
+                Threads::Threads localmotion_build_options
+      )
+      install(TARGETS localmotion_nvlink LIBRARY DESTINATION localmotion/lib)
+    endif()
   endif()
 endif()

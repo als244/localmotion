@@ -31,12 +31,16 @@ def test_service_capture_settings_preserve_defaults_and_reject_remote_paths():
     assert ProfilerSettings.from_settings(
         {"num_steps": 3, "gpu_metrics": False}
     ) == ProfilerSettings(num_steps=3, gpu_metrics=False)
+    assert ProfilerSettings.from_settings({"nvml_nvlink": True}) == ProfilerSettings(
+        nvml_nvlink=True
+    )
     for settings in (
         {"executable": "arbitrary-command"},
         {"output_dir": "/unowned/path"},
         {"start_step": 0},
         {"num_steps": [1]},
         {"gpu_metrics": 1},
+        {"nvml_nvlink": 1},
         {"gpu_metrics_frequency": 200001},
     ):
         with pytest.raises((TypeError, ValueError)):

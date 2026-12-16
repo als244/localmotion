@@ -32,6 +32,7 @@ class ProfilerSettings:
     # collector's flush-on-fill mode can stall the worker inside a launch.
     cuda_flush_interval_ms: int = 60_000
     ranks: tuple[int, ...] | None = None
+    nvml_nvlink: bool = False
 
     def __post_init__(self) -> None:
         for name in ("start_step", "num_steps"):
@@ -47,6 +48,8 @@ class ProfilerSettings:
             object.__setattr__(self, "ranks", tuple(sorted(self.ranks)))
         if type(self.gpu_metrics) is not bool:
             raise TypeError("gpu_metrics must be a bool")
+        if type(self.nvml_nvlink) is not bool:
+            raise TypeError("nvml_nvlink must be a bool")
         if (
             type(self.cuda_flush_interval_ms) is not int
             or self.cuda_flush_interval_ms < 0
@@ -75,6 +78,7 @@ class ProfilerSettings:
             "ranks",
             "gpu_metrics",
             "gpu_metrics_frequency",
+            "nvml_nvlink",
             "cuda_flush_interval_ms",
         }:
             raise ValueError("unknown profiler setting or deployment-only option")
@@ -83,6 +87,7 @@ class ProfilerSettings:
             ranks=cast(tuple[int, ...] | None, settings.get("ranks")),
             num_steps=cast(int, settings.get("num_steps", 2)),
             gpu_metrics=cast(bool, settings.get("gpu_metrics", True)),
+            nvml_nvlink=cast(bool, settings.get("nvml_nvlink", False)),
             gpu_metrics_frequency=cast(
                 int, settings.get("gpu_metrics_frequency", 1000)
             ),
