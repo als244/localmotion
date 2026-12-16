@@ -162,6 +162,8 @@ typedef struct LocalMotionMemoryLease {
     void *pointer;
     void *retired_pointer;
     _Atomic uint32_t references;
+    /* Additional persistent objects sharing this spill range. Pool lock. */
+    uint32_t extra_spill_owners;
     int logical_freed;
     uint8_t retirement_preparing;
     int plan_owned;

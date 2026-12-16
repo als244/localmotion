@@ -289,6 +289,10 @@ int localmotion_memory_pool_release_lease_locked(
         *lease->pool_previous_link != lease) {
         return -1;
     }
+    if (lease->extra_spill_owners != 0U) {
+        --lease->extra_spill_owners;
+        return 0;
+    }
     LocalMotionMemoryPool *pool = lease->pool;
     if (lease->causal_successor != NULL) {
         LocalMotionMemoryLease *successor = lease->causal_successor;

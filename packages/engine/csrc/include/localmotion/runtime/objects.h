@@ -74,6 +74,19 @@ LOCALMOTION_API LocalMotionStatus localmotion_register_object(
 );
 
 /*
+ * During setup, give an unused, retained local object the exact persistent
+ * spill range of a compound-transfer object. Both have their own execution
+ * generations. The plan must serialize mutations after all reads through
+ * the other object, and finish with both objects solely in spill.
+ */
+LOCALMOTION_API LocalMotionStatus localmotion_bind_spill_view(
+    LocalMotionRuntime *runtime,
+    uint64_t view_id,
+    uint64_t source_id,
+    uint32_t pool_id
+);
+
+/*
  * Removes a SPILL_ONLY or RELEASED object with no live allocation or queued
  * action, reclaiming retained spill storage. Intended for deterministic plan
  * teardown after final writeback.

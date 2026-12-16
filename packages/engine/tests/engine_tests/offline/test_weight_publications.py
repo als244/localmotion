@@ -188,3 +188,74 @@ def test_full_weight_exposed_to_the_caller_keeps_publication():
         original, program=replace(program, objects=(*program.objects, result_view))
     )
     assert elide_weight_gathers(public) is public
+
+
+def delayed_update(*, order="stage_delayed", edge=True, late=False, groups=((1, 0),)):
+    original = elide_weight_gathers(measured_update(((1, 0),)))
+    program = original.program
+    update, end = program.tasks
+    read = replace(
+        end, task_id="read", dependencies=(), phase="backward", inputs=("tied",)
+    )
+    update = replace(update, dependencies=("read",) if edge else ())
+    if late:
+        end = replace(end, inputs=("weight",))
+    return replace(
+        original,
+        program=replace(
+            program,
+            alias_groups=(replace(program.alias_groups[0], retain_spill_copy=True),),
+            tasks=(read, update, end),
+            objects=tuple(
+                replace(o, role=ObjectRole.PARAMETER) for o in program.objects
+            ),
+            bindings={
+                **program.bindings,
+                "kind": "step",
+                "optimizer_ordering": order,
+                "owned_parameter_views": {
+                    "owned": {
+                        "groups": groups,
+                        "elements": 4,
+                        "dtype": "torch.bfloat16",
+                    }
+                },
+            },
+        ),
+    )
+
+
+def test_local_update_keeps_old_weight_edges_and_drops_rank_offset():
+    from localmotion.parallelism.views import owned_view_offsets
+    from localmotion.planning.training.optimizer_shards import local_optimizer_shards
+
+    original = delayed_update()
+    updated = local_optimizer_shards(original)
+    plan = updated.program
+    assert plan.tasks == original.program.tasks
+    assert owned_view_offsets(original.program, 0, in_bytes=True) == {"owned": 8}
+    assert owned_view_offsets(original.program, 1, in_bytes=True) == {"owned": 0}
+    assert all(not owned_view_offsets(plan, rank) for rank in (0, 1))
+    objects = {o.object_id: o.alias_group_id for o in plan.objects}
+    assert objects["weight"] == objects["tied"] == "weights"
+    local = objects["owned"]
+    assert local != "weights"
+    assert plan.bindings["optimizer_spill_sources"] == {local: "weights"}
+    assert plan.alias_groups[-1].size_bytes == 8
+    assert (
+        plan.initial_residency[-1]
+        == plan.final_residency[-1]
+        == ResidencySpec(local, MemoryLocation.SPILL)
+    )
+    assert local_optimizer_shards(updated) is updated
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"order": "tail"}, {"edge": False}, {"late": True}, {"groups": ((0, 1),)}],
+)
+def test_local_update_requires_terminal_ordered_write_to_matching_shard(options):
+    from localmotion.planning.training.optimizer_shards import local_optimizer_shards
+
+    measured = delayed_update(**options)
+    assert local_optimizer_shards(measured) is measured

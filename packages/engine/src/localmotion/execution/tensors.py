@@ -94,6 +94,13 @@ def verify_initialization(state: Storage) -> None:
             for s in slots
             if sources[s["leaf_index"]]["kind"] == "USER_INPUT"
         )
+    # The loader writes the canonical shard once. Its local update view
+    # becomes initialized only when that same host range has a loader.
+    covered |= {
+        view
+        for view, source in bindings.get("optimizer_spill_sources", {}).items()
+        if source in covered and source in state.initial
+    }
     # Mapped gradient destinations are zeroed at the first fresh invocation.
     missing = state.initial - covered - set(bindings.get("mapped_gradients", ()))
     if missing:

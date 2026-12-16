@@ -155,6 +155,65 @@ done:
     return status;
 }
 
+LocalMotionStatus localmotion_bind_spill_view(
+    LocalMotionRuntime *runtime,
+    uint64_t view_id,
+    uint64_t source_id,
+    uint32_t pool_id
+) {
+    if (runtime == NULL || view_id == source_id) {
+        return LOCALMOTION_STATUS_INVALID_ARGUMENT;
+    }
+    pthread_mutex_lock(&runtime->mutex);
+    LocalMotionStatus status = localmotion_current_status_locked(runtime);
+    if (status != LOCALMOTION_STATUS_OK) {
+        pthread_mutex_unlock(&runtime->mutex);
+        return status;
+    }
+    LocalMotionMemoryPool *pool = localmotion_runtime_pool(runtime, pool_id);
+    LocalMotionObject *source = localmotion_object_table_acquire(
+        &runtime->objects, source_id
+    );
+    LocalMotionObject *view = localmotion_object_table_acquire(
+        &runtime->objects, view_id
+    );
+    status = LOCALMOTION_STATUS_INVALID_STATE;
+    if (pool == NULL || pool->kind == LOCALMOTION_POOL_DEVICE ||
+        source == NULL || view == NULL || !source->has_transfer ||
+        view->has_transfer || !source->retain_spill_copy ||
+        !view->retain_spill_copy || view->size_bytes == 0U ||
+        view->size_bytes != localmotion_object_spill_bytes(source)) {
+        goto done;
+    }
+    pthread_mutex_lock(&source->lock);
+    pthread_mutex_lock(&view->lock);
+    LocalMotionObjectLocation *stored = localmotion_object_location(source, pool_id);
+    LocalMotionObjectLocation *local = localmotion_object_location(view, pool_id);
+    if (source->residency == LOCALMOTION_OBJECT_SPILL_ONLY &&
+        view->residency == LOCALMOTION_OBJECT_RELEASED && view->generation == 0U &&
+        source->action_head == NULL && view->action_head == NULL &&
+        stored != NULL && stored->current && stored->owns_lease &&
+        stored->lease != NULL && stored->lease->pool == pool &&
+        local != NULL && local->lease == NULL) {
+        localmotion_memory_pool_lock_foreground(pool);
+        if (stored->lease->extra_spill_owners != UINT32_MAX) {
+            ++stored->lease->extra_spill_owners;
+            *local = *stored;
+            view->authoritative_version = stored->version;
+            view->residency = LOCALMOTION_OBJECT_SPILL_ONLY;
+            status = LOCALMOTION_STATUS_OK;
+        }
+        localmotion_memory_pool_unlock_foreground(pool);
+    }
+    pthread_mutex_unlock(&view->lock);
+    pthread_mutex_unlock(&source->lock);
+done:
+    pthread_mutex_unlock(&runtime->mutex);
+    localmotion_object_release(view);
+    localmotion_object_release(source);
+    return status;
+}
+
 LocalMotionStatus localmotion_unregister_object(
     LocalMotionRuntime *runtime,
     uint64_t object_id

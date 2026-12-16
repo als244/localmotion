@@ -41,6 +41,7 @@ def communication_transfers(
     records = planning_records()
     weights = source.bindings.get("weight_shards", {})
     gradients = source.bindings.get("gradient_shards", {})
+    views = source.bindings.get("optimizer_spill_sources", {})
     requests = transfer_collectives(source.bindings)
     aliases = []
     for alias in costed.alias_groups:
@@ -49,7 +50,20 @@ def communication_transfers(
             continue
         key = alias.alias_group_id
         record = weights.get(key, gradients.get(key))
-        if record is None:
+        if key in views:
+            # The canonical weight already pays for this persistent host range.
+            # Both directions still move all bytes of the local device tensor.
+            if weights[views[key]]["shard_bytes"] != alias.size_bytes:
+                raise ValueError("optimizer view disagrees with stored weight shard")
+            alias = replace(
+                alias,
+                transfer=records.transfer(
+                    0,
+                    host_phases(info, "fetch", alias.size_bytes, records),
+                    host_phases(info, "evict", alias.size_bytes, records),
+                ),
+            )
+        elif record is None:
             if info.fetch_latency_seconds or info.evict_latency_seconds:
                 alias = replace(
                     alias,
