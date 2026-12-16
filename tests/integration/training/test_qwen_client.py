@@ -194,9 +194,7 @@ def test_qwen4_lora_variant(monkeypatch, variant, length, device, spill, output)
 @pytest.mark.parametrize(
     "variant", ["lora-64k", "last-two-64k", "last-two-128k", "lora-200k", "lora-256k"]
 )
-def test_qwen4_build_compares_all_retention_and_chunk_combinations(
-    monkeypatch, variant
-):
+def test_qwen4_build_defaults_and_explicit_search(monkeypatch, variant):
     monkeypatch.setenv("QWEN_VARIANT", variant)
     settings = ModuleType("examples.pipeline.qwen4.settings")
     settings.__dict__.update(runpy.run_module(settings.__name__))
@@ -211,20 +209,25 @@ def test_qwen4_build_compares_all_retention_and_chunk_combinations(
         config = policy["config"]
         return config["chunk_size"], config["expert_chunk_size"]
 
-    candidates = build["candidates"]()
-    expected = (
-        [(8192, 32_768)]
-        if variant in ("lora-200k", "lora-256k")
-        else [(p, e) for p in (length, 8192) for e in (length, 8192, 32_768)]
-    )
-
     def choice(case):
         policy = case.build.to_dict()["graph_pair_policy"]
         return chunks(case), policy["config"]["name"]
 
     policies = ("attention-input", "cost-input", "cost-attention")
+    assert [choice(case) for case in build["candidates"]().cases] == [
+        ((projection, 32_768), policy)
+        for projection in (length, 8192)
+        for policy in ("cost-input", "cost-attention")
+    ]
+
+    candidates = build["candidates"](
+        projection_chunks=[0, 8192], moe_chunks=[0, 8192, 32_768], retention=policies
+    )
     assert [choice(case) for case in candidates.cases] == [
-        (pair, policy) for pair in expected for policy in policies
+        ((projection, expert), policy)
+        for projection in (length, 8192)
+        for expert in (length, 8192, 32_768)
+        for policy in policies
     ]
     assert candidates.microbatch_limits == {
         "max_sequence_length": length,

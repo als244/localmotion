@@ -6,23 +6,21 @@ from localmotion import build_training, parameter_summary
 from localmotion_client.preparation import Policy
 from localmotion_client.text import text_build_candidates
 
-from .settings import (
-    DEFAULT_MOE_CHUNKS,
-    DEFAULT_PROJECTION_CHUNKS,
-    LAST_TWO,
-    OUTPUT,
-    SEQUENCE_LENGTH,
-    workload,
-)
+from .settings import LAST_TWO, OUTPUT, SEQUENCE_LENGTH, workload
 
 RETENTION_POLICIES = ("attention-input", "cost-input", "cost-attention")
+
+# Four candidates for every variant. Zero keeps the full sequence.
+DEFAULT_PROJECTION_CHUNKS = (0, 8192)
+DEFAULT_MOE_CHUNKS = (32_768,)
+DEFAULT_RETENTION = ("cost-input", "cost-attention")
 
 
 def candidates(
     *,
     projection_chunks=DEFAULT_PROJECTION_CHUNKS,
     moe_chunks=DEFAULT_MOE_CHUNKS,
-    retention=RETENTION_POLICIES,
+    retention=DEFAULT_RETENTION,
 ):
     boundaries = ["*blocks.1.attn_hyper_connection"]
     if LAST_TWO:
@@ -70,7 +68,7 @@ if __name__ == "__main__":
         "--retention",
         nargs="+",
         choices=RETENTION_POLICIES,
-        default=RETENTION_POLICIES,
+        default=DEFAULT_RETENTION,
         help="Activation retention policies to compare for each pair of chunk sizes.",
     )
     args = parser.parse_args()

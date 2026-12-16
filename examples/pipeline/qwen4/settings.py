@@ -30,12 +30,6 @@ VARIANTS = {
 if VARIANT not in VARIANTS:
     raise ValueError(f"QWEN_VARIANT must be one of {', '.join(VARIANTS)}")
 SEQUENCE_LENGTH, DEVICE_GIB, SPILL_GIB = VARIANTS[VARIANT]
-if SEQUENCE_LENGTH <= 131_072:
-    DEFAULT_PROJECTION_CHUNKS = (0, 8192)
-    DEFAULT_MOE_CHUNKS = (0, 8192, 32_768)
-else:
-    DEFAULT_PROJECTION_CHUNKS = (8192,)
-    DEFAULT_MOE_CHUNKS = (32_768,)
 LAST_TWO = VARIANT.startswith("last-two-")
 OUTPUT = Path(
     os.environ.get(
