@@ -1,0 +1,111 @@
+"""Invariants for offline device-budget reports and the benchmark links."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from tools.planning.memory_reports.report import (
+    configuration,
+    grid,
+    observation,
+    report,
+    write_report,
+)
+
+
+def test_replay_is_confirmed_work_only():
+    summary = dict(
+        seconds=10,
+        idle_percent=12.25,
+        recompute_percent=21.5,
+        mixed_percent=5,
+        unclassified_percent=3,
+    )
+    point = observation(summary, 4 << 30, 8 << 30, ["recompute", "save"])
+    assert point["effective"] == 66.25
+    assert (point["saved"], point["groups"]) == (1, 2)
+    summary["recompute_percent"] = None
+    assert observation(summary, 0, 0, [])["effective"] is None
+
+
+def test_budget_winners_and_ties(tmp_path):
+    settings = {
+        "global_batch": {
+            "limits": {"token_capacity": 8192, "max_sequence_length": 1024}
+        },
+        "memory": {"device_gib": 12, "spill_gib": 32},
+        "parallelism": {"ranks_per_replica": 1, "num_replicas": 1},
+        "build": {
+            "microbatch_size": 8192,
+            "build": {"chunking": None, "graph_pair_policy": None},
+        },
+        "data_ordering": {"depth": 1, "breadth": 1},
+    }
+    original = configuration(
+        settings["parallelism"], settings["build"], settings["data_ordering"]
+    )
+    other = {**original, "microbatch": 4096, "breadth": 2}
+    results = {
+        6: [(other, None), (original, None)],
+        8: [(other, {"seconds": 7}), (original, None)],
+        12: [(other, {"seconds": 6}), (original, {"seconds": 6})],
+        16: [(other, {"seconds": 5}), (original, {"seconds": 6})],
+        24: [(other, {"seconds": 5.5}), (original, {"seconds": 5.5})],
+    }
+    args = dict(
+        title="Example </script>",
+        gpu="RTX 5090",
+        settings=settings,
+        ranks=1,
+        results=results,
+    )
+    data = report(**args, baseline_seconds=6)
+    assert data["points"][0] == {"budget": 6}
+    assert data["variants"] == [other, original]
+    assert [p["variant"] for p in data["points"][1:]] == [0, 1, 0, 0]
+    # Preserve a slower independent search at a higher budget.
+    assert data["points"][-1]["seconds"] == 5.5
+    output = tmp_path / "memory.html"
+    write_report(data, output)
+    assert "Example </script>" not in output.read_text()
+    with pytest.raises(ValueError, match="saved Plan"):
+        report(**args, baseline_seconds=5)
+
+
+def test_benchmark_rows_link_matching_offline_reports(tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    rows = (root / "README.md").read_text().splitlines()
+    urls = set()
+    for row in rows:
+        if not row.startswith("|") or "[Runtime](" not in row:
+            continue
+        base = re.search(r"\[Plan\]\(([^)]+)/plans.html\)", row)[1]
+        assert f"[Memory]({base}/memory.html)" in row
+        urls.add(base)
+        path = root / "docs/_extra/reports" / base.split("/")[-1] / "memory.html"
+        payload = re.search(
+            r'<script type="application/json" id="data">(.*?)</script>',
+            path.read_text(),
+        )[1]
+        data = json.loads(payload)
+        device, spill = (int(n) for n in row.split("|")[-4].split("/"))
+        assert (data["reference"], data["spill"]) == (device, spill)
+        budgets = [point["budget"] for point in data["points"]]
+        assert budgets == sorted(set(budgets))
+        assert set(grid(data["gpu"], device)) <= set(budgets)
+        assert budgets[-1] == (80 if data["gpu"] == "H100" else 32)
+        assert data["points"][budgets.index(device)]["seconds"] > 0
+        for p in data["points"]:
+            if "seconds" not in p:
+                assert set(p) == {"budget"}
+                continue
+            assert p["execution"] <= p["budget"] and p["spill"] <= spill
+            assert p["effective"] == pytest.approx(100 - p["idle"] - p["recompute"])
+            assert 0 <= p["variant"] < len(data["variants"])
+        # A stale copy must not silently lose report changes.
+        regenerated = tmp_path / "memory.html"
+        write_report(data, regenerated)
+        assert regenerated.read_bytes() == path.read_bytes()
+    assert urls

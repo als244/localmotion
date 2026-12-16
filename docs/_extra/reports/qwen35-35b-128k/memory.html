@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device memory · LocalMotion</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg:#f5f7f8; --ink:#18292e; --muted:#52646a; --line:#d6dfe2; --panel:white;
+  --wash:#edf4f3; --teal:#096d64; --useful:#275baa; --idle:#a34a13; --replay:#7052ad; --ref:#406581;
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --bg:#131c20; --ink:#e8f0f1; --muted:#aabbbf; --line:#39494e; --panel:#1d292d;
+    --wash:#263c3d; --teal:#78dfcb; --useful:#9dbffc; --idle:#ffb07b; --replay:#c4aff5; --ref:#a5c2ea;
+  }
+}
+* {box-sizing:border-box}
+body {margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums}
+main {max-width:1170px; padding:clamp(12px,2.6vw,32px); margin:auto}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(22px,3.2vw,32px); line-height:1.2; letter-spacing:-.035em; margin:12px 0 6px}
+h2 {font-size:17px; letter-spacing:-.02em}
+p,.sub {color:var(--muted)}
+a {color:var(--teal)}
+header,nav,.row,.quick,.legend {display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px}
+header,.row {justify-content:space-between}
+header {color:var(--teal); font-weight:650}
+nav {font-size:13px}
+header b {border-left:1px solid var(--line); padding-left:14px; color:var(--ink)}
+.panel {background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-top:18px; padding:clamp(12px,1.8vw,22px)}
+button {color:var(--ink); cursor:pointer; background:var(--panel); font:inherit; font-weight:550; border:1px solid var(--line); border-radius:6px; padding:5px 10px}
+button:focus-visible, [tabindex]:focus-visible {outline:2px solid var(--ref); outline-offset:3px}
+button:hover,button[aria-pressed=true] {background:var(--wash); border-color:var(--teal); color:var(--teal)}
+.quick {gap:6px; font-size:13px}
+.quick strong {margin-left:5px}
+.legend {font-size:12px; color:var(--muted)}
+.legend i {display:inline-block; vertical-align:middle; margin-right:6px; width:19px; border-top:2px dashed var(--ref)}
+.legend i.cross {border:0; text-align:center; width:11px; font-size:17px; font-style:normal}
+#selected {font-size:20px; font-weight:700; min-width:9ch}
+#zoom {cursor:pointer}
+#zoom input {vertical-align:middle; accent-color:var(--teal)}
+#selected span {font-size:13px; color:var(--muted); font-weight:500; margin-left:9px}
+#budgetRow {border-top:1px solid var(--line); padding-top:14px; margin-top:16px}
+#plot {cursor:crosshair; touch-action:pan-y; margin:4px 0; user-select:none}
+svg {display:block; overflow:visible; font-family:inherit}
+svg text {font-size:11px; fill:var(--muted)}
+svg .metric {font-size:13px; font-weight:600}
+svg .value {font-size:23px; font-weight:660; letter-spacing:-.03em}
+svg .tiny {font-size:12px}
+#choice {padding:12px 14px; min-height:46px; border-radius:6px; background:var(--wash); overflow-wrap:anywhere}
+#choice b {color:var(--teal)}
+.note {font-size:13px; margin-top:10px}
+.scroll {overflow:auto; margin:12px 0 0}
+table {border-collapse:collapse; width:100%; white-space:nowrap; text-align:right; font-size:13px}
+td,th {padding:8px 12px; border-bottom:1px solid var(--line)}
+th {color:var(--muted); font-size:12px; font-weight:600; background:var(--bg)}
+td:first-child,th:first-child {text-align:left}
+tbody tr:last-child td {border-bottom:0}
+tbody tr.current,tbody tr:hover {background:var(--wash)}
+tbody tr {cursor:pointer}
+td button {color:var(--teal); background:transparent; border:none; padding:1px 0; font-weight:650}
+td span {font-size:11px; margin-left:8px; color:var(--ref)}
+td.miss {text-align:left; color:var(--muted)}
+.tag {display:inline-block; text-align:center; font-size:12px; min-width:2em; padding:1px 6px; margin-right:6px; color:var(--panel); background:var(--teal); border-radius:4px}
+#variants {margin-top:14px; display:grid; gap:8px}
+#variants button {display:flex; text-align:left; align-items:baseline; gap:6px; font-size:13px; font-weight:450}
+#variants small {margin-left:auto; white-space:nowrap; font-size:12px}
+details {margin:16px 0 4px; color:var(--muted); font-size:13px}
+summary {cursor:pointer; color:var(--ink); font-weight:600}
+details p {margin-top:8px; max-width:105ch}
+@media(max-width:620px) {
+  main {padding:12px}
+  .panel {padding:12px; margin-top:12px}
+  .quick {gap:5px}
+  .quick button {font-size:11px; padding:5px}
+  .quick strong {display:block; margin:2px 0 0; font-size:12px}
+  svg .value {font-size:18px}
+  svg .metric {font-size:10px}
+  svg .tiny {font-size:10px}
+  #selected {font-size:18px}
+  .legend {gap:8px}
+  #variants small {min-width:62px; text-align:right; white-space:normal}
+  td,th {padding:7px 9px}
+  header b {padding-left:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>LocalMotion &nbsp; <b>Device memory</b></div>
+  <nav aria-label="Reports"><a href="plans.html">Plan</a><a href="runtime.html">Runtime</a><span aria-current="page">Memory</span></nav>
+</header>
+<h1 id="title"></h1>
+<p id="workload"></p>
+<section class="panel" aria-labelledby="heading">
+  <div class="row">
+    <h2 id="heading">Predicted performance</h2>
+    <div class="quick" id="quick"></div>
+  </div>
+  <div class="row" id="budgetRow">
+    <div id="selected"></div>
+    <div class="legend"><label id="zoom"><input type="checkbox" id="full"> Full range</label><span><i></i>README budget</span><span><i class="cross">×</i>No plan found</span></div>
+  </div>
+  <div id="plot" tabindex="0" role="slider" aria-label="Device budget per GPU" aria-valuemin="0"></div>
+  <div id="choice"></div>
+  <p class="note" id="faster" hidden></p>
+  <p class="note">Hover to preview a budget. Click, tap or use the arrow keys to select it. Lines connect sampled estimates.</p>
+</section>
+<section class="panel" aria-labelledby="choices">
+  <h2 id="choices">Selected configurations</h2>
+  <p class="note" id="explain"></p>
+  <div id="variants"></div>
+  <details>
+    <summary>How to read these estimates</summary>
+    <p>The CPU planner reuses the original task timings and transfer rates. Only the device budget per GPU changes.
+    The global batch, sequence length, precision, GPU count and spill budget stay fixed. The upper end uses nominal
+    hardware capacity. Actual free device memory can be lower.</p>
+    <p>The fastest admitted plan at each sampled budget sets the step time. Throughput divides global tokens by
+    that duration and the GPU count. Idle is the share of step time without compute. Recompute counts confirmed
+    forward replay during backward.</p>
+    <p>Effective compute is 100% minus idle and confirmed recompute. It includes mixed and unclassified work
+    because the planner cannot separate replay from useful work in those intervals. It measures the share of
+    step time, independent of hardware utilization.</p>
+    <p>Microbatch sizes are per GPU. A traversal of 2 × 4 means two passes through four microbatches each.
+    The retention policy supplies alternatives for each stage. The planner chooses which activations to save
+    at each budget, even when the configuration stays the same.</p>
+    <p>The search is bounded. It may miss a feasible plan or find a slower one at a larger budget. The smallest
+    fit is the lowest sampled point with a plan. A tie favors the previous configuration when possible and
+    the linked Plan at the README budget.</p>
+  </details>
+</section>
+<section class="panel" aria-labelledby="samples">
+  <div class="row"><h2 id="samples">All budgets</h2><button id="csv">Download CSV</button></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="All planner estimates">
+    <table>
+      <thead><tr><th>GPU GiB</th><th>tok/s/GPU</th><th>Step (s)</th><th>Effective compute</th><th>Idle</th><th>Recompute</th><th>Mixed</th><th>Unclassified</th><th>Config</th><th>Save choices</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="note">Save choices count stage and microbatch pairs using the save option out of all selectable pairs.
+  Recompute time comes from the work within the selected tasks.</p>
+</section>
+<noscript>Enable JavaScript to explore the memory estimates.</noscript>
+</main>
+<script type="application/json" id="data">{"title": "Qwen3.5-35B-A3B · LoRA", "gpu": "RTX 5090", "ranks": 1, "sequence": 131072, "tokens": 131072, "spill": 128, "reference": 31, "candidates": 1, "variants": [{"layout": "", "microbatch": 131072, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 8192, "moe": 8192}], "points": [{"budget": 4}, {"budget": 6}, {"budget": 8}, {"budget": 10}, {"budget": 12}, {"budget": 14}, {"budget": 16}, {"budget": 18}, {"budget": 20}, {"budget": 22}, {"budget": 24}, {"budget": 24.5}, {"budget": 25.0}, {"budget": 25.5}, {"budget": 26, "variant": 0, "ties": 1, "seconds": 49.707873997, "effective": 85.72133926220953, "idle": 3.8183256381364243, "recompute": 10.460335099654051, "mixed": 0.7997294835502156, "unknown": 0.6198342178516728, "execution": 25.88463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 26.5, "variant": 0, "ties": 1, "seconds": 49.319924061, "effective": 86.39562229718496, "idle": 3.061761731693515, "recompute": 10.542615971121538, "mixed": 0.8060201461549854, "unknown": 0.6247098264363242, "execution": 26.38463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 27.0, "variant": 0, "ties": 1, "seconds": 48.931976961, "effective": 87.0805921922211, "idle": 2.2932068775687333, "recompute": 10.626200930210153, "mixed": 0.8124105108543644, "unknown": 0.6296627096133239, "execution": 26.88463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 28, "variant": 0, "ties": 1, "seconds": 48.131034257, "effective": 88.52968976623004, "idle": 0.6672799825681918, "recompute": 10.803030251201776, "mixed": 0.8259297356407522, "unknown": 0.6401408504019216, "execution": 27.90319348499179, "spill": 95.64001182094216, "saved": 1, "groups": 41}, {"budget": 30, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 29.79088879749179, "spill": 93.61657432094216, "saved": 1, "groups": 41}, {"budget": 31, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 30.80651379749179, "spill": 92.60094932094216, "saved": 1, "groups": 41}, {"budget": 32, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 31.31432629749179, "spill": 92.09313682094216, "saved": 1, "groups": 41}]}</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("data").textContent);
+const {points, variants, tokens, ranks, reference} = data;
+const num = (value, places=0) => value.toLocaleString("en-US", {minimumFractionDigits:places, maximumFractionDigits:places});
+const pct = value => value == null ? "—" : num(value,2) + "%";
+const size = n => n % 1048576 === 0 ? n/1048576 + "M" : n % 1024 === 0 ? n/1024 + "K" : num(n);
+const fit = p => p.seconds != null;
+const ref = points.findIndex(p => p.budget === reference);
+const first = points.findIndex(fit);
+const fastest = points.reduce((best,p,i) => fit(p) && p.seconds < points[best].seconds ? i : best, first);
+const label = i => String.fromCharCode(65+i);
+const rate = p => tokens / ranks / p.seconds;
+const plot = $("plot");
+const tag = i => '<strong class="tag">' + label(i) + '</strong>';
+const descriptions = variants.map(v => {
+  const chunk = n => n === v.microbatch ? "full" : size(n);
+  return [v.layout, size(v.microbatch) + " microbatch",
+    v.depth*v.breadth > 1 ? v.depth+" × "+v.breadth+" traversal" : "",
+    v.projection ? chunk(v.projection)+" projection" : "",
+    v.moe ? chunk(v.moe)+" MoE" : "", v.retention+" retention"].filter(Boolean).join(" · ");
+});
+const startIndex = first>1 && (points[first].budget-points[0].budget)/(points.at(-1).budget-points[0].budget)>0.22 ? first-1 : 0;
+$("zoom").hidden = !startIndex;
+let pinned = ref, selected = ref;
+$("title").textContent = data.title;
+document.title = data.title + " · Device memory · LocalMotion";
+$("workload").textContent = [ranks+" × "+data.gpu, size(data.sequence)+" sequence", size(tokens)+" global batch",
+  data.spill+" GiB spill per GPU", "Offline planner estimates"].join("   ·   ");
+$("explain").textContent = "Plan considered "+data.candidates+" full-update "+(data.candidates===1?"candidate":"candidates")+
+  " at each budget. Select a configuration to see its first winning budget.";
+plot.setAttribute("aria-valuemax",points.length-1);
+function control(parent, index, markup) {
+  const button = document.createElement("button");
+  button.dataset.index = index;
+  button.innerHTML = markup;
+  button.onclick = () => choose(index);
+  parent.append(button);
+}
+for (const [i,name] of [[first,"Smallest fit"],[ref,"README"],[fastest,"Fastest"]]) {
+  control($("quick"), i, name+" <strong>"+points[i].budget+" GiB</strong>");
+}
+descriptions.forEach((description,i) => {
+  const ranges = [];
+  points.forEach((p,j) => {
+    if (p.variant !== i) return;
+    if (points[j-1]?.variant === i) ranges.at(-1)[1] = p.budget;
+    else ranges.push([p.budget,p.budget]);
+  });
+  const range = ranges.map(([a,b]) => a===b ? a : a+"–"+b).join(", ")+" GiB";
+  const start = points.findIndex(p => p.variant === i);
+  control($("variants"), start, tag(i)+"<span></span><small>"+range+"</small>");
+  $("variants").lastChild.querySelector("span").textContent = description;
+});
+const rows = points.map((p,i) => {
+  const tr = $("rows").insertRow();
+  const budget = tr.insertCell();
+  control(budget,i,p.budget);
+  if (i===ref) budget.insertAdjacentHTML("beforeend","<span>README</span>");
+  if (fit(p)) {
+    const fields = [num(rate(p)), num(p.seconds,3), pct(p.effective), pct(p.idle), pct(p.recompute), pct(p.mixed), pct(p.unknown),
+      label(p.variant)+(p.ties>1?" (tie)":""), p.groups ? p.saved+" / "+p.groups : "—"];
+    for (const field of fields) tr.insertCell().textContent = field;
+  } else {
+    const cell = tr.insertCell();
+    cell.colSpan = 9;
+    cell.className = "miss";
+    cell.textContent = "No plan found";
+  }
+  tr.onclick = e => { if (!e.target.closest("button")) choose(i); };
+  return tr;
+});
+const bands = [
+  {name:"tok/s/GPU", read:rate, format:v=>num(v), color:"var(--teal)"},
+  {name:"Effective compute", read:p=>p.effective, format:pct, color:"var(--useful)"},
+  {name:"Idle", read:p=>p.idle, format:pct, color:"var(--idle)"},
+  {name:"Recompute", read:p=>p.recompute, format:pct, color:"var(--replay)"}
+];
+const ticks = value => value >= 1000 ? num(value / 1000, value % 1000 ? 1 : 0)+"K" : num(value, value>0 && value<0.1 ? 2 : value % 1 ? 1 : 0);
+const nice = v => {
+  if (!v) return 1;
+  const unit = 10**Math.floor(Math.log10(v));
+  return Math.ceil(v / unit * 2) / 2 * unit;
+};
+let xs = [];
+function draw() {
+  const p = points[selected], width = plot.clientWidth;
+  const narrow = width < 600;
+  const left = narrow ? 135 : 200, right = width-15;
+  const dy = narrow ? 88 : 93, height = bands.length*dy+42;
+  const low = points[$("full").checked ? 0 : startIndex].budget, high = points.at(-1).budget;
+  const x = budget => left+(budget-low)/(high-low)*(right-left);
+  xs = points.map(p=>x(p.budget));
+  const text = (x,y,s,style="") => '<text x="'+x+'" y="'+y+'" '+style+'>'+s+'</text>';
+  const line = (x1,y1,x2,y2,stroke="var(--line)",extra="") =>
+    '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+stroke+'" '+extra+'/>';
+  let svg = '<svg aria-hidden="true" width="100%" height="'+height+'">';
+  const tickStep = [1,2,4,5,8,10,16,20,40,80].find(k=>(right-left)*k/(high-low)>(narrow?30:52)) || 80;
+  const marks = [low,high];
+  for (let b = Math.ceil(low/tickStep)*tickStep; b < high; b+=tickStep) {
+    if (Math.min(x(b)-left,right-x(b))>26) marks.push(b);
+  }
+  const bottom = dy*bands.length-12;
+  for (const b of marks) {
+    svg += line(x(b),12,x(b),bottom,"var(--line)",'opacity="0.62"');
+    svg += text(x(b),bottom+30,b,'text-anchor="middle"');
+  }
+  svg += text((left+right)/2,bottom+50,"Device budget per GPU (GiB)",'text-anchor="middle" class="tiny"');
+  for (const [i,q] of points.entries()) {
+    if (!fit(q) && q.budget>=low) svg += text(xs[i],bottom+14,"×",'text-anchor="middle" style="font-size:14px"');
+  }
+  svg += line(xs[ref],10,xs[ref],bottom,"var(--ref)",'stroke-dasharray="4 4" stroke-width="1.5"');
+  if (selected!==ref) svg += line(xs[selected],10,xs[selected],bottom,"var(--ink)",'opacity=".55"');
+  bands.forEach((band,k) => {
+    const values = points.map(q => fit(q) ? band.read(q) : null);
+    const valid = values.filter(v => v!=null);
+    const hi = valid.length ? (k ? Math.min(100,nice(Math.max(...valid))) : nice(Math.max(...valid))) : 1;
+    const floor = k>1 || !valid.length ? 0 : Math.max(0, Math.floor(Math.min(...valid)/(hi/10))-1)*hi/10;
+    const top = dy*k+12, base = dy*(k+1)-12;
+    const y = v => base-(v-floor)/(hi-floor)*(base-top);
+    const suffix = k?"%":"";
+    const anchor = 'text-anchor="end"';
+    for (const v of [floor,hi]) {
+      svg += line(left,y(v),right,y(v));
+      svg += text(left-7,y(v)+4,ticks(v)+suffix,anchor);
+    }
+    const value = values[selected];
+    const ink = ' style="fill:'+band.color+'"';
+    svg += text(0,top+11,band.name,'class="metric"'+ink);
+    svg += text(0,top+40,value==null?"—":band.format(value),'class="value"'+ink);
+    if (value!=null) {
+      const secondary = k ? num(value*p.seconds/100,3)+" s" : num(p.seconds,3)+" s / step";
+      svg += text(0,top+60,secondary,'class="tiny"');
+    }
+    let path = "", dots = "";
+    values.forEach((v,i) => {
+      if (v==null) return;
+      path += (values[i-1]==null ? "M" : "L")+xs[i]+" "+y(v)+" ";
+      dots += '<circle cx="'+xs[i]+'" cy="'+y(v)+'" r="'+(narrow?2.5:3.2)+'" fill="'+band.color+'"/>';
+    });
+    svg += '<path d="'+path+'" fill="none" stroke="'+band.color+'" stroke-width="2.2" stroke-linejoin="round"/>'+dots;
+    if (value!=null) {
+      svg += '<circle cx="'+xs[selected]+'" cy="'+y(value)+'" r="5" fill="var(--panel)" stroke="'+band.color+'" stroke-width="3"/>';
+    }
+  });
+  plot.innerHTML = svg+"</svg>";
+}
+function display(i) {
+  selected = i;
+  const p = points[i];
+  const delta = fit(p) ? 100*(points[ref].seconds/p.seconds-1) : null;
+  const subtitle = !fit(p) ? "No plan found" : i === ref ? "README budget" :
+    (delta>0?"+":"")+num(delta,1)+"% tok/s vs. README budget";
+  const aggregate = fit(p) && ranks>1 ? " · "+num(tokens/p.seconds)+" tok/s total" : "";
+  $("selected").innerHTML = p.budget+' GiB <span>'+subtitle+aggregate+'</span>';
+  const earlier = points.slice(0,i).filter(q=>fit(q) && q.seconds<p.seconds).sort((a,b)=>a.seconds-b.seconds)[0];
+  $("faster").hidden = !earlier;
+  if (earlier) {
+    $("faster").textContent = "Plan found a faster step at "+earlier.budget+" GiB ("+num(earlier.seconds,3)+" s). Each budget is searched independently.";
+  }
+  const choice = $("choice");
+  if (fit(p)) {
+    choice.innerHTML = tag(p.variant);
+    const tie = p.ties>1 ? " · "+p.ties+" tied for fastest" : "";
+    choice.append(descriptions[p.variant]+tie);
+  } else {
+    choice.textContent = "The planner found no schedule within this device budget and the fixed spill budget.";
+  }
+  for (const button of $("quick").children) button.setAttribute("aria-pressed", +button.dataset.index===i);
+  for (const [j,button] of Array.from($("variants").children).entries()) button.setAttribute("aria-pressed", j===p.variant);
+  rows.forEach((row,j)=>row.classList.toggle("current",j===i));
+  plot.setAttribute("aria-valuenow",i);
+  plot.setAttribute("aria-valuetext",p.budget+" GiB, "+(fit(p)?
+    num(rate(p))+" tokens per second per GPU, "+num(p.seconds,3)+" seconds, effective compute "+pct(p.effective)+", idle "+pct(p.idle)+", recompute "+pct(p.recompute):
+    "no plan found"));
+  draw();
+}
+function choose(i) {
+  pinned = Math.max(0,Math.min(points.length-1,i));
+  if (pinned < startIndex) $("full").checked = true;
+  display(pinned);
+}
+$("full").onchange = () => choose(!$("full").checked && pinned < startIndex ? ref : pinned);
+function nearest(e) {
+  const x = e.clientX-plot.getBoundingClientRect().left;
+  const start = $("full").checked ? 0 : startIndex;
+  return xs.reduce((j,v,i) => i>=start && Math.abs(v-x)<Math.abs(xs[j]-x) ? i : j,start);
+}
+plot.onpointermove = e => {
+  if (e.pointerType==="touch") return;
+  const i = nearest(e);
+  if (i!==selected) display(i);
+};
+plot.onpointerleave = () => { if (selected!==pinned) display(pinned); };
+plot.onclick = e => choose(nearest(e));
+plot.onkeydown = e => {
+  const keys = {ArrowLeft:pinned-1, ArrowDown:pinned-1, ArrowRight:pinned+1,
+    ArrowUp:pinned+1, Home:0, End:points.length-1, Escape:ref};
+  if (Object.hasOwn(keys,e.key)) { e.preventDefault(); choose(keys[e.key]); }
+};
+$("csv").onclick = () => {
+  const header = ["device_gib","spill_budget_gib","gpus","global_tokens","sequence_length","step_seconds","tokens_per_second","tokens_per_second_per_gpu",
+    "effective_compute_percent","idle_percent","recompute_percent","mixed_percent","unclassified_percent","execution_gib","spill_gib","save_choices","total_choices",
+    "layout","microbatch","depth","breadth","retention","projection_chunk","moe_chunk","status"];
+  const lines = points.map(p => {
+    const v = variants[p.variant] || {};
+    return [p.budget,data.spill,ranks,tokens,data.sequence,p.seconds,fit(p)?tokens/p.seconds:null,fit(p)?rate(p):null,p.effective,p.idle,p.recompute,p.mixed,p.unknown,
+      p.execution,p.spill,p.saved,p.groups,v.layout,v.microbatch,v.depth,v.breadth,v.retention,v.projection,v.moe,fit(p)?"planned":"no plan"];
+  });
+  const csv = [header,...lines].map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  link.download = data.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+data.sequence+"-"+ranks+"-"+data.gpu.toLowerCase().replaceAll(" ","")+"-memory.csv";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+choose(ref);
+new ResizeObserver(draw).observe(plot);
+</script>
+</body>
+</html>

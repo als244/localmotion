@@ -5,6 +5,8 @@ These tools measure the planner across a reproducible corpus of workloads.
 - [Corpus collection](corpus/README.md) builds and measurements programs on a GPU.
 - [Evaluation](evaluation/README.md) reuses that corpus to compare planner settings,
   memory budgets and transfer assumptions on CPU.
+- [Device memory reports](#device-memory-reports) reproduce the Memory links in
+  the benchmark table from saved preparations.
 - `cases/` contains the model specifications shared with performance qualification.
 
 Each run records source identities, configuration and measurements. Existing
@@ -13,3 +15,39 @@ corpora and result archives remain unchanged when the tools move.
 For a single training preparation, the smaller public
 [offline sweep API](../../docs/python/advanced/offline-sweeps.md) exports measurements
 and produces comparison tables and HTML reports on a laptop.
+
+## Device memory reports
+
+Generate a standalone `memory.html` beside a benchmark's `plans.html` and
+`runtime.html`. The input directory must contain the original `measurements.lm`
+and `plans.lm` for that row. From the repository root, with the CPU planner
+installed, run this example for the 32K Qwen3.5 workload.
+
+```bash
+python -m tools.planning.memory_reports runs/qwen35-35b-32k \
+  docs/_extra/reports/qwen35-35b-32k/memory.html \
+  --title "Qwen3.5-35B-A3B · LoRA" --gpu "RTX 5090" \
+  --extra-gib 8.5 9 9.5 10.5 11
+```
+
+The tool plans on CPU. It takes the global batch, sequence length and spill
+budget from the saved Plan and uses each measured build's original costs and
+transfer rates. It compares complete training steps with symmetric ranks,
+including the archived layout alternatives. For exports containing one
+microbatch per capture, it derives the full step's accumulation count and
+tries every depth and breadth that multiply to that count. Smaller client
+batches are excluded. The original budget must reproduce the selected
+configuration and predicted step time.
+
+Use `--gpu H100` for the 80 GiB grid or `--gpu "RTX 5090"` for 32 GiB. The
+tool includes the original device budget and refines the first transition
+to a feasible plan to within 0.5 GiB. Use `--extra-gib` to sample additional
+budgets, for example around a change of configuration. The table and CSV list
+all sampled budgets. A missing plan means the search found no schedule for
+that point. Timings can increase between adjacent points because the planner
+searches each budget independently.
+
+The chart uses the Plan timeline for idle and confirmed replay. Effective
+compute subtracts both shares from 100%. It includes mixed and unclassified
+work. To inspect how much of the step those intervals occupy, see the
+corresponding columns in the table.
