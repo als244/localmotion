@@ -23,6 +23,70 @@ from localmotion_client.text import text_build_candidates
 from workload_tests.initialization.test_local_pretrained import checkpoint
 
 
+def test_qwen35_397b_full_finetune(monkeypatch, tmp_path):
+    from examples.pipeline.qwen35_397b import settings
+    from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
+
+    monkeypatch.setenv("QWEN_CHECKPOINT", str(tmp_path))
+    setup = settings.workload()
+    assert setup.model == Model.from_pretrained(str(tmp_path.resolve()))
+    assert setup.objective == Objective("cross_entropy")
+    assert setup.optimizer.precision == {
+        "gradient_dtype": "bfloat16",
+        "master_dtype": "bfloat16",
+        "opt_state_dtype": "bfloat16",
+        "parameter_rounding": "stochastic",
+        "opt_state_rounding": "stochastic",
+    }
+    assert settings.TOKENS == 2_097_152
+    assert (settings.DEVICE_GIB, settings.SPILL_GIB) == (75, 112)
+    (dp, flat), (ep, grouped) = settings.candidates().by_layout()
+    assert flat == grouped
+    assert flat.microbatch_limits == {"max_sequence_length": 8192, "max_sequences": 8}
+    assert [c.microbatch_size for c in flat.cases] == [8192, 16384, 32768, 65536]
+    assert all(
+        c.build.to_dict()["graph_pair_policy"]["config"]["name"] == "cost-input"
+        for c in flat.cases
+    )
+    world = (tuple(range(32)),)
+    copies = tuple(tuple(range(i, 32, 8)) for i in range(8))
+    for layout, experts, owners in [(dp, 512, world), (ep, 64, copies)]:
+        up, down, norm = resolve_parameters(
+            layout,
+            (
+                ParameterGeometry(
+                    ("blocks.0.moe.experts.gate_up_weight",),
+                    (experts, 2048, 4096),
+                    True,
+                ),
+                ParameterGeometry(
+                    ("blocks.0.moe.experts.down_weight",), (experts, 4096, 1024), True
+                ),
+                ParameterGeometry(("blocks.0.attn_norm.weight",), (4096,), True),
+            ),
+        )
+        for param in (up, down):
+            assert param.global_shape[0] == 512
+            assert param.compute_weights == param.gradients == param.optimizer
+            assert param.compute_weights.groups == owners
+        assert norm.compute_weights == norm.gradients == norm.optimizer
+        assert norm.optimizer.groups == world
+
+
+def test_qwen35_397b_places_each_ep_group_on_one_node():
+    from examples.pipeline.qwen35_397b.measure import measure
+
+    service = Mock()
+    nodes = ["first", "second", "third", "fourth"]
+    measure(service, nodes)
+    workers = service.measure_training.call_args.kwargs["worker_resources"]
+    assert [(w.node, list(w.devices)) for w in workers] == [
+        (node, [index]) for node in nodes for index in range(8)
+    ]
+    with pytest.raises(ValueError, match="distinct"):
+        measure(service, ["first"] * 4)
+
+
 @pytest.mark.parametrize(
     "args,budget",
     [([], 20), (["--device-gib", "24"], 24), (["--device-gib", "10"], 10)],
