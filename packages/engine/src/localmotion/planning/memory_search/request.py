@@ -154,12 +154,12 @@ class GenericPlanningOptions(OptionRecord):
         only the candidate's own placed plans instead of the best plan any
         worker has placed, which costs more placement measurements.
     minimum_object_bytes_evict_eligible : int, default 1048576
-        Objects smaller than this many bytes (1 MiB by default) are never
-        evicted mid-step: they stay resident from their first access to
-        their last, each lease with a fixed home in the result's
-        `ResidentSlice`; their fetches, release and write-back are scheduled
-        as for any object. At least zero and below 2**64; zero makes every object
-        eligible.
+        Objects smaller than this many bytes (1 MiB by default) stay resident
+        from first to last access. Their leases normally have fixed homes in
+        the result's `ResidentSlice`. An object that starts and ends in spill
+        memory and is read and updated in place by just one task uses ordinary
+        placement, allowing other tasks to reuse its space after write-back.
+        At least zero and below 2**64. Zero makes every object eligible.
 
     Raises
     ------

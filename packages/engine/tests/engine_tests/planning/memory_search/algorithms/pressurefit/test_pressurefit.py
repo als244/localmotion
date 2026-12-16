@@ -27,10 +27,15 @@ from localmotion.ir import (
     TaskSpec,
 )
 from localmotion.planning.memory_search import (
+    AdmissionFacts,
     GenericPlanningOptions,
     ResidentSlice,
     SearchOptions,
+    TaskAdmissionSpec,
     pressurefit,
+)
+from localmotion.planning.memory_search.admission.layout import (
+    build_fixed_layout_admission,
 )
 from localmotion.planning.memory_search.algorithms.pressurefit import PressureFit
 from localmotion.planning.memory_search.algorithms.pressurefit.options import (
@@ -316,6 +321,79 @@ def test_a_mutated_resident_object_reserves_a_home_per_generation() -> None:
         generic=replace(FEW_CANDIDATES.generic, minimum_object_bytes_evict_eligible=9),
     )
     assert result.resident_slice == ResidentSlice(bytes=16, aliases=("small",))
+
+
+def test_single_task_spill_updates_share_device_capacity() -> None:
+    # The updates together would reserve 128 bytes in the resident slice.
+    # Their lifetimes fit in 32 bytes, including prefetch and write-back.
+    names = tuple(f"state{i}" for i in range(8))
+    program = LocalMotionProgram(
+        devices=(DEVICE,),
+        alias_groups=tuple(
+            AliasGroupSpec(name, "cuda_0", 8, retain_spill_copy=True) for name in names
+        ),
+        objects=tuple(ObjectSpec(name, name, 0, 8) for name in names),
+        measurements=(TaskCost("measure", 1_000, 0, "abi"),),
+        tasks=(
+            TaskSpec("start", COMPUTE, "measure"),
+            *(
+                TaskSpec(
+                    f"update_{name}",
+                    COMPUTE,
+                    "measure",
+                    inputs=(name,),
+                    mutations=(MutationSpec(name),),
+                )
+                for name in names
+            ),
+        ),
+    )
+    spill = tuple(ResidencySpec(name, MemoryLocation.SPILL) for name in names)
+    facts = AdmissionFacts(
+        "cuda_0", 32, 32, 8, tuple(TaskAdmissionSpec(t.task_id) for t in program.tasks)
+    )
+    result = pressurefit(
+        program,
+        initial_residency=spill,
+        final_residency=spill,
+        config=config(32),
+        generic=GenericPlanningOptions(),
+        admission=facts,
+    )
+    assert result.resident_slice.bytes == 0
+    assert result.simulation.device_peak("cuda_0").total_bytes <= 32
+    layout = build_fixed_layout_admission(result, facts).layout
+    assert layout.required_bytes <= 32
+    assert layout.reuse_dependencies
+    for name in names:
+        assert [
+            action.kind
+            for action in result.schedule.actions
+            if action.alias_group_id == name
+        ] == [MemoryActionKind.FETCH, MemoryActionKind.EVICT]
+
+
+def test_adjacent_reader_keeps_a_small_spill_update_resident() -> None:
+    # The consumer starts on the same boundary where the mutation ends.
+    program = mutation_program()
+    update, _, consume = program.tasks
+    program = replace(
+        program,
+        alias_groups=program.alias_groups[:1],
+        objects=program.objects[:1],
+        tasks=(TaskSpec("start", COMPUTE, "task_measurement"), update, consume),
+    )
+    spill = (ResidencySpec("weight_storage", MemoryLocation.SPILL),)
+    result = pressurefit(
+        program,
+        initial_residency=spill,
+        final_residency=spill,
+        config=config(),
+        generic=GenericPlanningOptions(),
+    )
+    assert result.resident_slice == ResidentSlice(
+        bytes=122, aliases=("weight_storage",)
+    )
 
 
 def test_objects_under_the_eligibility_threshold_are_never_cut() -> None:

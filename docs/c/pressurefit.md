@@ -38,9 +38,11 @@ for the calling thread), whether the placement gate consults the shared record
 or only the candidate's own placed plans (`deterministic`), the shared best-placed record to measure against,
 and which objects are too small to be worth cutting
 (`minimum_object_bytes_evict_eligible`, 1 MiB by default through the Python
-request, zero for none): those stay resident from first to last access, take
-static homes in a resident slice whose size is reserved at preparation out of
-the capacity handed to the reducer, and are fetched at a trigger chosen once.
+request, zero for none). Those objects stay resident from first to last access.
+They normally take static homes in a resident slice reserved before reduction
+and have fixed fetch triggers. An object that starts and ends in spill memory
+and is read and updated in place by only one task uses ordinary placement
+and fetch scheduling.
 
 `trace_directory` is an optional `const char *` naming an existing directory.
 NULL disables cut tracing. A non-NULL value records every candidate evaluated

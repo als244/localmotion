@@ -173,10 +173,13 @@ lists, boundary capacities, and estimated transfer durations. It checks that
 required inputs, outputs, and workspace can coexist. A failing resolution is
 reported separately; other resolutions can still be searched.
 
-Objects smaller than `minimum_object_bytes_evict_eligible` are assigned to a
-[resident slice](fixed-placement.md#the-resident-slice). Its capacity is
-reserved before reduction. These objects have fixed fetch triggers, are not
-cut, and are excluded from the reducer's variable pressure sum.
+PressureFit normally assigns objects smaller than
+`minimum_object_bytes_evict_eligible` to the
+[resident slice](fixed-placement.md#the-resident-slice). It reserves that
+capacity before reduction and fixes the fetch triggers. An object that starts
+and ends in spill memory and is read and updated in place by just one task
+uses ordinary placement. The reducer counts its live bytes and the placer
+can reuse its space after write-back.
 
 Initial residency remains the caller's actual state. An input initially in
 spill memory requires an ordinary fetch. A zero-duration control task in

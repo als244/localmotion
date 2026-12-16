@@ -95,11 +95,33 @@ LocalMotionStatus localmotion_problem_validate_required_floor(
     return LOCALMOTION_STATUS_OK;
 }
 
+/* A value read and updated by just one task already needs a fetch and a
+ * write-back. It has no gap between uses to cut. Reuse its device space
+ * outside that interval instead of reserving a home for the whole step.
+ *
+ * An in-place update anchors both sides of its task. A reader in the very
+ * next task would share the second anchor and replace its no-task marker. */
+static int single_task_spill_update(
+    const PreparedProblem *prepared,
+    uint32_t alias
+) {
+    const LocalMotionPressureFitResidencySparseLists *lists = &prepared->sparse;
+    const uint32_t first = lists->anchor_offsets[alias];
+    const uint32_t end = lists->anchor_offsets[alias + 1U];
+    return prepared->initial_location[alias] == LOCALMOTION_MEMORY_SPILL &&
+        prepared->final_location[alias] == LOCALMOTION_MEMORY_SPILL &&
+        !prepared->produced[alias] &&
+        end - first == 2U &&
+        (lists->anchor_flags[first] & LOCALMOTION_ANCHOR_INPUT) != 0U &&
+        lists->anchor_positions[first + 1U] == lists->anchor_positions[first] + 1U &&
+        lists->anchor_tasks[first + 1U] == UINT32_MAX;
+}
+
 /*
  * The resident slice: a static home for every lease of an alias the reducer
  * may not cut.
  *
- * Below the threshold an object is not worth a round trip -- its copies are
+ * Below the threshold an object is not worth an extra round trip -- its copies are
  * latency-bound and its bytes hardly relieve a boundary -- so it stays
  * resident from first to last access. Such leases are small and long-lived,
  * the worst shape for a layout whose other leases come and go, and too small
@@ -153,6 +175,9 @@ LocalMotionStatus localmotion_problem_reserve_resident_slice(
         if (program->alias_device[alias] >= program->device_count) {
             status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
             goto done;
+        }
+        if (single_task_spill_update(prepared, alias)) {
+            continue;
         }
         prepared->evict_eligible[alias] = 0U;
         ++prepared->evict_ineligible_aliases;
