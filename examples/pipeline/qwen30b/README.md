@@ -60,6 +60,7 @@ Use `--layout compare-8` on Build to compare [DP8 and EP8](layouts.py) with
 
 | Plan option | Selected layout | Tokens per microbatch | Microbatches per rank | Reports |
 | --- | --- | ---: | ---: | --- |
+| `--device-gib 10` | EP8 | 16K | 16 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html) |
 | `--device-gib 20` (default) | DP8 | 32K | 8 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/memory.html) |
 | `--device-gib 24` | DP8 | 64K | 4 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/memory.html) |
 
