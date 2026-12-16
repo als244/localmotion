@@ -44,8 +44,9 @@ export LOCALMOTION_OUTPUT="$PWD/runs/qwen35-397b"
 python -m examples.pipeline.qwen35_397b.build
 ```
 
-Build prints the parameter summary and writes `builds.lm` using one GPU of the
-target architecture. To inspect the workload separately on CPU, run
+Build prints the parameter summary, compiles all ranks on device 0, and writes
+`builds.lm`. Allocate only that device for Build and match its architecture to
+the training GPUs. To inspect the workload separately on CPU, run
 
 ```python
 from examples.pipeline.qwen35_397b.settings import workload
