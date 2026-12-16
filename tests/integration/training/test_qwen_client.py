@@ -23,6 +23,20 @@ from localmotion_client.text import text_build_candidates
 from workload_tests.initialization.test_local_pretrained import checkpoint
 
 
+@pytest.mark.parametrize(
+    "args,budget",
+    [([], 20), (["--device-gib", "24"], 24), (["--device-gib", "10"], 10)],
+)
+def test_qwen_pipeline_budget(monkeypatch, args, budget):
+    plan = Mock()
+    monkeypatch.setattr("localmotion.plan_training", plan)
+    monkeypatch.setattr(sys, "argv", ["plan", *args])
+    runpy.run_module("examples.pipeline.qwen30b.plan", run_name="__main__")
+    request = plan.call_args.kwargs
+    assert list(request["plan_candidates"].memory) == [Memory(budget, 96)]
+    assert request["global_batch"] == BatchConfig(limits={"token_capacity": 2097152})
+
+
 @pytest.mark.parametrize("build_only", [False, True])
 def test_qwen_dp8_demo_requests_eight_ranks_in_both_modes(
     monkeypatch, tmp_path, build_only

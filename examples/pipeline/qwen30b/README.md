@@ -54,9 +54,25 @@ Frozen (0 tensors)
 
 ## Eight GPUs
 
-The eight-GPU benchmark compared DP8 and EP8 with 8K, 16K, 32K and 64K
-microbatches. Use `--layout compare-8` on Build. The saved plan selected DP8.
-[Layout settings](layouts.py) · [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html)
+Use `--layout compare-8` on Build to compare [DP8 and EP8](layouts.py) with
+8K, 16K, 32K and 64K tokens per microbatch. Plan can reuse the same
+`measurements.lm` at each device budget. Spill stays at 96 GiB per rank.
+
+| Plan option | Selected layout | Tokens per microbatch | Microbatches per rank | Reports |
+| --- | --- | ---: | ---: | --- |
+| `--device-gib 20` (default) | DP8 | 32K | 8 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/memory.html) |
+| `--device-gib 24` | DP8 | 64K | 4 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/memory.html) |
+
+For example, after Measure with the default output directory, keep the 24 GiB
+plans and runtime in a separate directory.
+
+```bash
+export LOCALMOTION_OUTPUT=runs/qwen30b-24gib
+mkdir -p "$LOCALMOTION_OUTPUT"
+cp runs/qwen30b/measurements.lm "$LOCALMOTION_OUTPUT/"
+python -m examples.pipeline.qwen30b.plan --device-gib 24
+python -m examples.pipeline.qwen30b.execute --steps 51 --lr 0.00001
+```
 
 ## Sixteen GPUs
 
@@ -66,9 +82,9 @@ The published runtime used flat DP16. To select a particular schedule, pass
 its name from `plans.html` to Execute with `--plan`.
 [Layout settings](layouts.py) · [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) · [Multi-node deployment](../../../docs/python/advanced/deployment.md)
 
-Both benchmarks used a fixed learning rate of 0.00001, 50 ordinary updates,
+All benchmarks used a fixed learning rate of 0.00001, 50 ordinary updates,
 a runtime trace on update 51 and a backend capture on updates 52–53.
 Run Execute with `--steps 51 --lr 0.00001` to reproduce the training through the
 traced update. The example reads the corpus in fixed windows. Prepare at least
 106,954,753 token IDs for 51 complete updates. Use a separate
-`LOCALMOTION_OUTPUT` directory for each layout comparison.
+`LOCALMOTION_OUTPUT` directory for each layout and budget comparison.

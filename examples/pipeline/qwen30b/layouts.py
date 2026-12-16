@@ -1,4 +1,4 @@
-"""Build candidates for the two Qwen benchmark rows."""
+"""Build candidates for the eight- and sixteen-GPU Qwen benchmarks."""
 
 from localmotion_client import BuildCandidates
 from localmotion_client.parallelism import data_parallel, expert_parallel

@@ -9,13 +9,15 @@ Start a service for Measure and Execute and set `LOCALMOTION_TOKEN`. [Service se
 ## Prepare FineWeb-Edu
 
 Execution reads FineWeb-Edu tokenized with the Qwen3-30B-A3B tokenizer.
+For the 51-update benchmark, prepare at least 106,954,753 training tokens
+to supply 51 full batches and the final next-token target.
 
 ```bash
 python -m tools.datasets.prepare_text \
     --tokenizer Qwen/Qwen3-30B-A3B \
     --dataset HuggingFaceFW/fineweb-edu \
     --files 'sample/10BT/{:03d}_00000.parquet' \
-    --max-train-tokens 100000000 \
+    --max-train-tokens 112000000 \
     --out data/fineweb-qwen3
 ```
 
@@ -89,11 +91,16 @@ with ServiceClient("http://127.0.0.1:8000") as service:
 
 ## Plan
 
-Eight CPU workers compare schedules using saved measurements. Each rank must
-fit within 20 GiB of GPU memory and 96 GiB of spill. Open `plans.html` to see
+Eight CPU workers compare schedules using saved measurements. By default, each
+rank has a budget of 20 GiB of GPU memory and 96 GiB of spill. Open `plans.html` to see
 which microbatch size won and inspect its predicted timeline. To plan for 1,048,576 tokens per update, change `token_capacity` and rerun only this phase. You can replan on
 a compatible LocalMotion revision with the Qwen workload package installed.
 Run `python -m examples.pipeline.qwen30b.plan`. [Planning script](../../examples/pipeline/qwen30b/plan.py)
+
+To try a different GPU budget, reuse `measurements.lm` and run
+`python -m examples.pipeline.qwen30b.plan --device-gib 24`. If you built with
+`--layout compare-8`, Plan considers both DP8 and EP8 at the new budget.
+Use a separate output directory for each budget to keep the reports together.
 
 ```python
 from localmotion import plan_training
