@@ -8,6 +8,7 @@ from .inkling2_mini_lora import train
 def main():
     train(
         "inkling2_mini_64k",
+        device_gib=30,
         sequence_length=65536,
         sequences_per_step=1,
         build_candidates=text_build_candidates(

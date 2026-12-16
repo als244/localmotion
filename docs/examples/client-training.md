@@ -39,19 +39,22 @@ python -m tools.datasets.prepare_text \
     --val-tokens 0 --max-train-tokens 1200000 --out data/fineweb-inkling
 ```
 
-Both examples train rank-32 LoRA adapters on the same 65,536 tokens per update
-with 30 GiB of GPU memory and 64 GiB of host spill. They differ in where attention resets.
+All three examples train rank-32 LoRA adapters on the same 65,536 tokens per
+update with 64 GiB of host spill. The two 8K examples differ only in their
+device budget. Both let the planner choose 8K, 16K or 32K tokens per microbatch.
 
-| Example | Sequences per update | Build choices |
+| Context | Sequences per update | Examples by device budget |
 | --- | --- | --- |
-| [8K context](../../examples/client/inkling2_mini_lora.py) | 8 × 8,192 | 8K, 16K or 32K tokens per microbatch |
-| [64K context](../../examples/client/inkling2_mini_64k.py) | 1 × 65,536 | One full microbatch with `cost-input` or `cost-attention` |
+| 8K | 8 × 8,192 | [8 GiB](../../examples/client/inkling2_mini_8gib.py) · [30 GiB](../../examples/client/inkling2_mini_lora.py) |
+| 64K | 1 × 65,536 | [30 GiB](../../examples/client/inkling2_mini_64k.py) |
 
-The 64K example lets the planner compare replaying attention during backward
-with retaining the local and global attention results in recomputed stages.
-Run either example against a [training service](../python/client.md#start-the-service).
+The 64K example keeps the sequence in one microbatch. The planner compares
+replaying attention during backward (`cost-input`) with retaining the local
+and global attention results in recomputed stages (`cost-attention`).
+Run any example against a [training service](../python/client.md#start-the-service).
 
 ```bash
+python -m examples.client.inkling2_mini_8gib --url http://127.0.0.1:8000
 python -m examples.client.inkling2_mini_lora --url http://127.0.0.1:8000
 python -m examples.client.inkling2_mini_64k --url http://127.0.0.1:8000
 ```

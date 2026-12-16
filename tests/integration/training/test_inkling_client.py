@@ -7,20 +7,21 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from examples.client import inkling2_mini_64k, inkling2_mini_lora
+from examples.client import inkling2_mini_8gib, inkling2_mini_64k, inkling2_mini_lora
 from localmotion_client import BatchConfig, Memory
 from localmotion_client.text import text_build_candidates
 
 
 @pytest.mark.parametrize(
-    "demo,length,count,microbatches,retention",
+    "demo,device_gib,length,count,microbatches,retention",
     [
-        (inkling2_mini_lora, 8192, 8, [8192, 16384, 32768], ["cost-input"]),
-        (inkling2_mini_64k, 65536, 1, [65536], ["cost-input", "cost-attention"]),
+        (inkling2_mini_8gib, 8, 8192, 8, [8192, 16384, 32768], ["cost-input"]),
+        (inkling2_mini_lora, 30, 8192, 8, [8192, 16384, 32768], ["cost-input"]),
+        (inkling2_mini_64k, 30, 65536, 1, [65536], ["cost-input", "cost-attention"]),
     ],
 )
 def test_inkling_contexts(
-    monkeypatch, tmp_path, demo, length, count, microbatches, retention
+    monkeypatch, tmp_path, demo, device_gib, length, count, microbatches, retention
 ):
     tokens = np.arange(65537, dtype=np.uint32)
     tokens.tofile(tmp_path / "train.bin")
@@ -43,7 +44,7 @@ def test_inkling_contexts(
         demo.main()
 
     request = create.call_args.kwargs
-    assert request["memory"] == Memory(30, 64)
+    assert request["memory"] == Memory(device_gib, 64)
     assert request["global_batch"] == BatchConfig(
         limits={
             "token_capacity": 65536,

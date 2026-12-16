@@ -20,7 +20,7 @@ from localmotion_client.text import text_batch_statistics, text_build_candidates
 from ._options import arguments
 
 
-def train(name, *, sequence_length, sequences_per_step, build_candidates):
+def train(name, *, device_gib, sequence_length, sequences_per_step, build_candidates):
     options = arguments(
         name,
         "fineweb-inkling",
@@ -58,7 +58,7 @@ def train(name, *, sequence_length, sequences_per_step, build_candidates):
                     "max_sequences": sequences_per_step,
                 }
             ),
-            memory=Memory(device_gib=30, spill_gib=64),
+            memory=Memory(device_gib=device_gib, spill_gib=64),
             build_candidates=build_candidates,
             operations={"step": ["metrics"]},
             progress=True,
@@ -106,13 +106,18 @@ def train(name, *, sequence_length, sequences_per_step, build_candidates):
             training.close().result()
 
 
-def main():
+def train_8k(name, *, device_gib):
     train(
-        "inkling2_mini_lora",
+        name,
+        device_gib=device_gib,
         sequence_length=8192,
         sequences_per_step=8,
         build_candidates=text_build_candidates(microbatch_tokens=[8192, 16384, 32768]),
     )
+
+
+def main():
+    train_8k("inkling2_mini_lora", device_gib=30)
 
 
 if __name__ == "__main__":
