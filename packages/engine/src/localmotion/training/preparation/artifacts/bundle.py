@@ -123,7 +123,7 @@ class TrainingBundle(Artifact):
         """Fail closed on missing/changed capabilities; never repair or replan."""
         from localmotion.training.preparation.artifacts.validation import recheck_bundle
 
-        setup = resolve_plan_setup(registry, self.config)
+        setup = resolve_plan_setup(registry, self.config, check_weights=False)
         return recheck_bundle(self, capture_inventory(prepare_layouts(setup)))
 
     def to_dict(self) -> dict[str, Any]:

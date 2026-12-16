@@ -414,6 +414,11 @@ class ServiceClient:
                 Execute this saved entry. By default, select the fastest complete
                 update that fits the allocation using the measured communication rates.
                 Choose a named entry to replay a saved alternative or custom rates.
+            checkpoint_path : str or pathlib.Path, optional
+                Absolute directory of the saved Plans' local pretrained weights
+                on the server and workers. Supply with ``plans`` when the directory
+                moved. The saved revision and manifest still apply. Omit any
+                new workload settings and ``checkpoint``.
             checkpoint : `ArtifactRef` or `ArtifactHandle`, optional
                 Checkpoint to start from.
             resources : `Resources`, optional

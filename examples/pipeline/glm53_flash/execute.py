@@ -47,6 +47,7 @@ def main():
     ) as service:
         training = service.create_training_client(
             plans=OUTPUT / "plans.lm",
+            checkpoint_path=os.environ.get("GLM_CHECKPOINT"),
             execution=Execution(
                 profiler={"start_step": TRACE_STEP + 1, "num_steps": PROFILER_STEPS}
             ),

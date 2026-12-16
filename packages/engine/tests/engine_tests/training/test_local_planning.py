@@ -224,6 +224,48 @@ def test_executable_replan_preserves_measured_sources_across_revisions(
     assert set(bundle.recheck(registry).plans) == {0, 1}
 
 
+def test_pretrained_planning_and_schedule_checks_never_open_weights(
+    measured, monkeypatch, tmp_path
+):
+    root, _, inputs, _ = measured
+    registry = installed()
+    source = inputs.config.component_sources["model"]
+    opened = []
+
+    def pin(model):
+        opened.append(model.initialize.reference)
+        return model
+
+    resolver = ModelReferenceComponent("external/reference@1", lambda _: True, pin)
+    registry.add_model_reference(resolver, source=source)
+    weights = Weights.pretrained("/worker-only/model", revision="a" * 40)
+    config = replace(
+        inputs.config,
+        model=replace(inputs.config.model, initialize=weights),
+        reference_component=resolver.id,
+        component_sources={**inputs.config.component_sources, "reference": source},
+    )
+    monkeypatch.setattr(job, "load_registry", lambda _: registry)
+    job.PreparationJob((), config).save(root / job.JOB_NAME)
+    archive = export_measurements(
+        root, tmp_path / "pinned.lm", max_disk_bytes=16 << 20, max_files=100
+    )
+    opened.clear()
+    monkeypatch.setattr(executable, "load_registry", lambda _: registry)
+    destination = plan_training(
+        archive,
+        tmp_path / "plans.lm",
+        global_batch=BatchConfig(limits={"max_examples": 8}),
+        workers=1,
+    )
+    bundle = TrainingBundle.load(destination)
+    assert bundle.config.model.initialize == weights
+    assert bundle.recheck(registry).plans
+    assert opened == []
+    setup.resolve_plan_setup(registry, bundle.config)
+    assert opened == [weights.reference]
+
+
 @pytest.mark.parametrize("measured", [2], indirect=True)
 def test_legacy_measurement_replans_multiple_batches_on_the_original_rank_programs(
     measured, monkeypatch, tmp_path

@@ -128,7 +128,8 @@ def admit_saved_bundle(
 def _validate_stream(stream: BinaryIO, checksum: str, registry: Registry) -> None:
     stream.seek(0)
     bundle = TrainingBundle.load(stream)
-    admit_saved_bundle(bundle, checksum, resolve_plan_setup(registry, bundle.config))
+    setup = resolve_plan_setup(registry, bundle.config, check_weights=False)
+    admit_saved_bundle(bundle, checksum, setup)
 
 
 def validate_archive(path: Path, registry: Registry) -> None:
@@ -157,6 +158,7 @@ def validate_plans(
 ) -> None:
     """Validate saved executable schedules on CPU before starting GPU workers.
 
+    This uses recorded model metadata without accessing pretrained weights.
     CPU planning does this automatically. For a plan copied from another machine,
     call this once on the execution installation. A fresh service using the same
     user cache can then skip schedule replay. Validation raises on incompatible

@@ -1,10 +1,12 @@
 """Public planning publishes reports and releases resources before initialization."""
 
+from contextlib import nullcontext
 from dataclasses import replace
 from threading import Event
 
 import pytest
 
+from engine_tests.fixtures import external_component
 from engine_tests.server.test_http import TOKEN
 from engine_tests.server.test_http_creation import endpoint
 from engine_tests.server.test_jobs import until
@@ -13,11 +15,13 @@ from engine_tests.server.test_plan_reports import data
 from engine_tests.server.test_preparation_service import no_initializer
 from engine_tests.server.test_service_client import address
 from engine_tests.server.test_storage import storage
+from engine_tests.training.test_setup_resolution import installed
 from localmotion.server.records.requests import RunIdentity
 from localmotion.server.startup import creation as module
 from localmotion.server.startup import execution as execution_module
 from localmotion.server.startup import initialization
-from localmotion_client import ServiceClient
+from localmotion.training.components import ModelInitialization, ModelReferenceComponent
+from localmotion_client import ServiceClient, Weights
 from localmotion_client._async import ConnectionClosed
 from localmotion_client.creation import CreationError
 from localmotion_client.protocol.requests import ArtifactRef
@@ -94,6 +98,75 @@ def test_plans_and_reports_wait_for_cleanup_without_training_state(
                 rejoined.get_preparation(future.run_id).result(5)
         assert ctx.phases == ["build", "measure", "communicate", "plan"]
         assert len(ctx.owners) == 1 and not ctx.jobs.failures()
+
+
+def test_saved_plan_can_relocate_only_the_pinned_weight_directory(
+    tmp_path, monkeypatch
+):
+    weights = Weights.pretrained("/original/model", revision="a" * 40)
+    seen = []
+
+    def pin(model):
+        seen.append(model.initialize)
+        if model.initialize.reference != "/worker/model":
+            raise ValueError("checkpoint unavailable")
+        return model
+
+    resolver = ModelReferenceComponent("external/reference@1", lambda _: True, pin)
+
+    def pretrained(c):
+        return replace(
+            c,
+            model=replace(c.model, initialize=weights),
+            reference_component=resolver.id,
+            component_sources={
+                **c.component_sources,
+                "reference": external_component.SOURCE,
+            },
+        )
+
+    with (
+        configured(tmp_path, monkeypatch, change=pretrained, saved=True) as ctx,
+        endpoint(ctx) as (server, _),
+        ServiceClient(address(server), token=TOKEN) as service,
+    ):
+        # Keep the CPU worker fixture and its topology, using real bundle rebinding.
+        ctx.bundle.with_initialization = module.TrainingBundle(
+            ctx.config, {}, {}, {}
+        ).with_initialization
+
+        def describe(config, context):
+            assert context.weights == replace(weights, reference="/worker/model")
+            return ModelInitialization(
+                peak_bytes=1024, chunk_bytes=32, open=nullcontext
+            )
+
+        monkeypatch.setattr(external_component, "initialization", describe)
+        registry = installed()
+        registry.add_model_reference(resolver, source=external_component.SOURCE)
+        monkeypatch.setattr(module, "load_registry", lambda _: registry)
+        with pytest.raises(ValueError, match="absolute server path"):
+            service.create_training_client(plans=ctx.saved, checkpoint_path="relative")
+        with pytest.raises(ValueError, match="cannot be combined"):
+            service.create_training_client(
+                plans=ctx.saved, checkpoint_path="/other", checkpoint=ctx.saved
+            )
+        with pytest.raises(CreationError, match="checkpoint unavailable"):
+            service.create_training_client(
+                plans=ctx.saved, checkpoint_path="/missing"
+            ).result(10)
+        until(lambda: ctx.jobs.used == (0, 0))
+        training = service.create_training_client(
+            plans=ctx.saved, checkpoint_path="/worker/model"
+        ).result(10)
+        try:
+            selected = replace(weights, reference="/worker/model")
+            assert seen == [replace(weights, reference="/missing"), selected]
+            assert training.get_config().model.initialize == selected
+            assert ctx.config.model.initialize == weights
+            assert not ctx.phases
+        finally:
+            training.close().result(5)
 
 
 def test_training_from_planned_artifact_skips_all_preparation(tmp_path, monkeypatch):

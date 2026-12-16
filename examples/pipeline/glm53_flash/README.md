@@ -12,7 +12,7 @@ eight ranks. The shared outer factors stay replicated. Both layouts use
 the same model settings. Measure profiles both layouts, then Plan selects
 the fastest feasible schedule at 50 GiB device and 96 GiB spill per GPU.
 
-From the repository root, set `GLM_CHECKPOINT` to the pretrained checkpoint
+From the repository root, set `GLM_CHECKPOINT` to the absolute pretrained checkpoint
 directory accessible on the service and workers. Its default is
 `models/GLM-5.3-Flash`. Prepare the corpus on a machine with the tokenizer
 and access to the dataset.
@@ -78,6 +78,10 @@ python -m examples.pipeline.glm53_flash.measure
 python -m examples.pipeline.glm53_flash.plan
 python -m examples.pipeline.glm53_flash.execute
 ```
+
+Plan can run on a CPU host with only `measurements.lm` and the software
+installation. At Execute, leave `GLM_CHECKPOINT` unset to use the path saved
+at Build, or set it to the [same checkpoint at a different location](../../../docs/python/advanced/saved-plans.md#plan-on-a-machine-without-the-checkpoint).
 
 Execute trains for 53 updates at a learning rate of 0.00001. Rank 0's runtime
 report covers update 51. The backend profiler captures updates 52 and 53 on all

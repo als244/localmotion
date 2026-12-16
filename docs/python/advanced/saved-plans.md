@@ -29,6 +29,36 @@ Planning returns a future with a `run_id`. After reconnecting to the same sessio
 the job. For measurement exports used by laptop sweeps, use the separate
 [CPU planning workflow](planning.md).
 
+## Plan on a machine without the checkpoint
+
+Copy `measurements.lm` to the CPU planning host. With the matching workload
+components installed, `localmotion.plan_training()` and
+`localmotion.validate_plans()` use the recorded model settings and metadata.
+Neither needs access to the checkpoint or the Hub. Copy the resulting
+`plans.lm` to the client that will start training.
+
+For a model built from a local pretrained directory, Execute uses the recorded
+path by default. If the same weights are mounted elsewhere, give the absolute
+path visible to the training service and all workers. The client passes it
+through without opening it.
+
+```python
+training = service.create_training_client(
+    plans="plans.lm",
+    checkpoint_path="/models/GLM-5.3-Flash",
+).result()
+```
+
+Only the location changes. Startup still checks the pinned revision and file
+manifest. When copying a checkpoint, preserve shard modification times for
+the default metadata checks. To identify shards by content across copies with
+different timestamps, set `verify_checksums=True` on `Model.from_pretrained`
+at Build. This reads every shard to compute its SHA-256 digest.
+
+Use `checkpoint=` separately to resume a saved training state. For a different
+compatible initializer, supply the full setup with `plans=` so the service can
+check that the captured computation still matches.
+
 ## Save a prepared run
 
 After `create_training_client(...).result()`, even before the first step:
@@ -107,13 +137,8 @@ service.close()
 Capture settings apply to this run. Changing or disabling the Nsight window
 preserves the saved plan's bytes and checksum.
 
-`batch` is the caller's next batch, built as in the basic example. The saved
-Plans retain the original initializer: random initialization recreates
-its seed; a pretrained initializer loads its pinned checkpoint. The target must
-have that source available, including the same absolute path for a local source.
-To choose a different compatible initializer, supply the ordinary explicit setup
-arguments alongside `plans=plans`; the target resolves those settings and checks
-compatibility with the captured computation. For heterogeneous multi-node
+`batch` is the caller's next batch, built as in the basic example. Saved Plans
+retain the initialization seed or pinned pretrained source. For heterogeneous multi-node
 Plans, pass `worker_resources=[Resources(node="fast-node"), Resources(node="slow-node")]`
 to bind each logical worker to its target node.
 

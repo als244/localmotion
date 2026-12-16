@@ -698,19 +698,25 @@ def _describe(
 
 
 def resolve_plan_setup(
-    registry: Registry, config: ResolvedTraining, *, check_sources: bool = False
+    registry: Registry,
+    config: ResolvedTraining,
+    *,
+    check_sources: bool = False,
+    check_weights: bool = True,
 ) -> ResolvedSetup:
     """Bind recorded contracts to installed hooks, keeping capture provenance.
 
     Fresh preparation also verifies that its inputs refer to the exact sources
     that described them. Saved builds, measurements and Plans contain the compiled work.
+    Offline scheduling and schedule validation use pinned metadata alone.
+    Execution rechecks the selected weight source before starting the workers.
     """
     sources = config.component_sources if check_sources else {}
     if config.reference_component is not None:
         component, _ = registry.model_reference(
             config.reference_component, source=sources.get("reference")
         )
-        if component.pin(config.model) != config.model:
+        if check_weights and component.pin(config.model) != config.model:
             raise ValueError("saved pretrained metadata/revision changed")
     assert config.model.name is not None
     model = registry.resolve_model(

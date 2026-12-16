@@ -67,6 +67,10 @@ with ServiceClient("http://127.0.0.1:8000") as service:
 
 ## 3. Plan
 
+The CPU planning host needs the measurement archive and compatible workload
+packages. For pretrained workloads, the checkpoint stays on the training
+machines. You can [set its directory at Execute](advanced/saved-plans.md#plan-on-a-machine-without-the-checkpoint).
+
 On CPU, choose a global batch size and GPU and spill budgets. Changing the update size reuses the same `measurements.lm`. For a full update, compare 32 × 8K, 16 × 16K, 8 × 32K and 4 × 64K tokens per rank. `plans.lm` holds the admitted plans. `plans.html` shows their estimated runtimes and memory use. [Planning script](../../examples/pipeline/qwen30b/plan.py)
 
 ```python

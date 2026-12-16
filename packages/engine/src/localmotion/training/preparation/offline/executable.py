@@ -42,6 +42,8 @@ def plan_training(
 
     Uses the original measured Programs and communication costs. The installed
     component packages must reproduce the recorded settings and capture layouts.
+    Pretrained metadata is already pinned. The planning host needs no checkpoint
+    files or Hub access. The training service verifies the weights at startup.
     Compatible source revisions can plan from the same measurements. A subsequent
     training service checks the installed contracts and the available allocation.
     Services can reuse schedule validation from planning on the same deployment.
@@ -151,7 +153,7 @@ def plan_case(
             )
 
         config = map_phase_settings(config, options)
-    setup = resolve_plan_setup(registry, config)
+    setup = resolve_plan_setup(registry, config, check_weights=False)
     original = capture_inventory(prepare_layouts(setup))
     measurements = inputs.sources
     communication = inputs.communication
@@ -198,7 +200,7 @@ def for_global_batch(
                 "plan_training requires global_batch for this microbatch measurement"
             )
         return inputs
-    captured = resolve_plan_setup(registry, config)
+    captured = resolve_plan_setup(registry, config, check_weights=False)
     return replace(inputs, config=captured.with_global_batch(global_batch))
 
 

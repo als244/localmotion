@@ -138,7 +138,9 @@ def configured(
 
     def admit(bundle, checksum, setup):
         admissions.append(checksum)
-        return family
+        # A saved schedule can be bound to a new weight source at startup.
+        layouts = replace(family.inventory.layouts, setup=setup)
+        return replace(family, inventory=replace(family.inventory, layouts=layouts))
 
     bundle = SimpleNamespace(config=config, topology={"node0": tuple(range(ranks))})
     monkeypatch.setattr(module, "admit_saved_bundle", admit)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -146,6 +146,20 @@ def _plans_config(service: ServiceClient, plans: ArtifactRef) -> ResolvedTrainin
     return service._request("GET", f"/v1/artifacts/{plans.id}/config", ResolvedTraining)
 
 
+def _relocate_checkpoint(config: ResolvedTraining, path: str) -> ResolvedTraining:
+    """Keep the original revision and manifest for verification on the server."""
+    weights = config.model.initialize
+    if (
+        weights is None
+        or weights.kind != "pretrained"
+        or not weights.reference
+        or not PurePosixPath(weights.reference).is_absolute()
+    ):
+        raise ValueError("checkpoint_path requires Plans with local pretrained weights")
+    model = replace(config.model, initialize=replace(weights, reference=path))
+    return replace(config, model=model)
+
+
 def _with_capture_sources(
     requested: ResolvedTraining, captured: ResolvedTraining
 ) -> ResolvedTraining:
@@ -201,6 +215,7 @@ def create_training_client(
     config: TrainingSetup | ResolvedTraining | None = None,
     plans: ArtifactRef | ArtifactHandle | str | Path | None = None,
     plan_name: str | None = None,
+    checkpoint_path: str | Path | None = None,
     checkpoint: ArtifactRef | ArtifactHandle | None = None,
     wait_for_resources: bool = False,
     name: str | None = None,
@@ -232,6 +247,14 @@ def create_training_client(
         if value is not None and not isinstance(value, ArtifactRef):
             raise TypeError("saved Plans/checkpoint require server artifact references")
     portable, extracted_workers = service._split_workers(setup, worker_resources)
+    if checkpoint_path is not None:
+        if source is None or config is not None or set(portable) - {"execution"}:
+            raise ValueError("checkpoint_path requires saved plans without a new setup")
+        if checkpoint_ref is not None:
+            raise ValueError("checkpoint_path cannot be combined with checkpoint")
+        # The client may have no access to the server's filesystem.
+        if not PurePosixPath(checkpoint_path).is_absolute():
+            raise ValueError("checkpoint_path must be an absolute server path")
     execution_override: Execution | None = None
     if config is None and source is not None and set(portable) <= {"execution"}:
         if "execution" in portable:
@@ -274,6 +297,8 @@ def create_training_client(
             )
             if execution_override is not None:
                 resolved = replace(resolved, execution=execution_override)
+            if checkpoint_path is not None:
+                resolved = _relocate_checkpoint(resolved, str(checkpoint_path))
         elif isinstance(settings, TrainingSetup) or settings.has_automatic_memory():
             # Describing sizes automatic memory budgets on the selected workers.
             preview = service._describe(
