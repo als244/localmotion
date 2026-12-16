@@ -75,5 +75,11 @@ if __name__ == "__main__":
     training = workload()
     print(parameter_summary(training), flush=True)
     build_training(
-        OUTPUT / "builds.lm", training, build_candidates=candidates(**vars(args))
+        OUTPUT / "builds.lm",
+        training,
+        build_candidates=candidates(
+            projection_chunks=args.projection_chunks,
+            moe_chunks=args.moe_chunks,
+            retention=args.retention,
+        ),
     )
