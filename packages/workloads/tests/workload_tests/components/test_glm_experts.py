@@ -74,7 +74,6 @@ def test_ep_geometry_resources_and_component_ownership_without_live_runtime(
     setup, inventory = prepared(
         Model(
             family,
-            implementation="mlops_ep",
             config={
                 "preset": "tiny",
                 "architecture": {"hidden_size": 128, "expert_storage": storage},

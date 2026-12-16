@@ -21,6 +21,15 @@ def runtime_name(tokens):
 
 def layout_implementation(parallelism):
     """Choose the expert provider when a decoder computes on local expert matrices."""
+    # Layout resolution precedes construction of the model. Use the declared
+    # expert selectors even when the first few layers are dense or the model
+    # uses a different module prefix. Ownership validates the complete banks.
+    if any(
+        isinstance(placement, Sharded) and ".experts." in pattern
+        for pattern, placement in parallelism.parameter_placements.items()
+    ):
+        return "mlops_ep"
+    # Broad selectors such as "*.gate_up_weight" can also cover the banks.
     for projection in ("gate_up_weight", "down_weight"):
         placement = select(
             (f"blocks.0.moe.experts.{projection}",),
