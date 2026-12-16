@@ -15,6 +15,22 @@ from tools.planning.memory_reports.report import (
 )
 
 
+@pytest.mark.parametrize("width,label", [(32, "EP32"), (8, "4 x EP8")])
+def test_expert_groups_use_local_width(width, label):
+    from localmotion_client.parallelism import expert_parallel
+
+    layout = expert_parallel(32, experts=["bank"], ranks_per_expert_group=width)
+    result = configuration(
+        layout.to_dict(),
+        {
+            "microbatch_size": 8192,
+            "build": {"chunking": None, "graph_pair_policy": None},
+        },
+        {"depth": 1, "breadth": 8},
+    )
+    assert result["layout"] == label
+
+
 def test_replay_is_confirmed_work_only():
     summary = dict(
         seconds=10,

@@ -29,7 +29,16 @@ def configuration(parallelism: dict, build: dict, order: dict) -> dict:
         if replicas > 1:
             layout = f"{replicas} replicas of DP{ranks}"
         elif parallelism["parameter_placements"]:
-            layout = f"EP{ranks}"
+            placements = parallelism["parameter_placements"].values()
+            groups = {p["group"] for p in placements if p["kind"] == "Sharded"}
+            if len(groups) != 1:
+                raise ValueError("expected one expert group collection")
+            (group,) = groups
+            members = parallelism["groups"][group]
+            width = len(members[0])
+            layout = (
+                f"EP{width}" if len(members) == 1 else f"{len(members)} x EP{width}"
+            )
         else:
             layout = f"DP{ranks}"
     options = build["build"]
