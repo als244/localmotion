@@ -135,29 +135,57 @@ All variants use the chunked language-model output head. For this
 checkpoint's 248,320-token vocabulary, the fused cross-entropy operator
 processes 512 token positions at a time. Each BF16 logits block occupies
 242.5 MiB at every sequence length. This chunk size is independent of the
-projection, MoE and DeltaNet head-group settings.
+projection, MoE and DeltaNet head-group settings. The head computes the
+hidden-state gradient in forward and saves it for backward. At 256K, that
+BF16 gradient occupies 1 GiB. The last stage can still replay the projection
+that feeds stream mixing.
 
 ## Projection and MoE chunk sizes
 
-For 64K LoRA and both last-two-block variants, Build compares all six
-combinations of projection chunks (full sequence or 8,192 tokens) and MoE
-chunks (full sequence, 8,192 or 32,768 tokens). A zero leaves that part of
-the computation unchunked. To reproduce the full comparison explicitly, run
+Every variant builds four candidates by default. Build compares full
+projections and 8,192-token projection chunks, each with 32,768-token
+routed-expert chunks and two [retention policies](../../../docs/python/advanced/build/stage-policies.md),
+`cost-input` and `cost-attention`. Plan chooses a form per stage and selects
+the fastest predicted schedule that fits both budgets.
+
+| Policy | Save form | Recompute form |
+| --- | --- | --- |
+| `cost-input` | Choose what to keep by cost | Recompute from inputs |
+| `cost-attention` | Choose what to keep by cost | Keep attention outputs |
+
+Both policies keep the sparse block selections, log-sum-exp values and
+fused head gradients needed for backward. The optional `attention-input`
+policy keeps attention outputs in the save form and recomputes from inputs
+in the recompute form.
+
+The projection and expert settings are independent. For BF16 softmax
+routing, both base and LoRA experts process the requested number of token
+rows per chunk in forward and backward. Counts and router probability
+sums add across chunks before the balancing loss is computed.
+
+To change the search, pass the desired values to Build before Measure.
+A zero leaves that part of the computation unchunked. For example, this
+command adds unchunked experts and 8,192-token expert chunks.
 
 ```bash
-python -m examples.pipeline.qwen4.build --projection-chunks 0 8192 --moe-chunks 0 8192 32768
+python -m examples.pipeline.qwen4.build --moe-chunks 0 8192 32768
 ```
 
 To build a single candidate, pass one value for each option. For example,
-`--projection-chunks 8192 --moe-chunks 0` chunks the projections and
-keeps the routed experts at full length. Sparse attention and DeltaNet see
-the full sequence in each build. DeltaNet head grouping is off.
+`--projection-chunks 8192 --moe-chunks 0 --retention cost-input` chunks
+the projections and keeps the routed experts at full length. Sparse
+attention and DeltaNet see the full sequence in each build. DeltaNet
+head grouping is off.
 [Chunking options](../../../docs/python/advanced/build/chunking.md)
+
+The tables show predicted seconds per update. **Bold** marks the selected
+plan. A dash means the saved plans have no schedule for that combination.
+Workspace is the largest measured task workspace, shown as a range when
+policies differ.
 
 ## 64K LoRA
 
-All candidates retain attention inputs and add a stage boundary before
-block 1's attention hyper-connection.
+All candidates add a stage boundary before block 1's attention hyper-connection.
 
 Execute uses a constant learning rate of 0.00001 and AdamW with BF16
 gradients, master parameters and moments, with stochastic rounding for
@@ -167,31 +195,26 @@ adapters. [Profiler captures](../../../docs/python/advanced/service-client.md#ru
 
 ### RTX 5090 benchmark
 
-| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
-| ---: | ---: | ---: | --- |
-| Full sequence | Full sequence | 15.33 GiB | The planner found no schedule within the device and spill budgets. |
-| Full sequence | 8,192 tokens | 11.87 GiB | Predicted 14.54 s per update. |
-| Full sequence | 32,768 tokens | 12.59 GiB | Selected. Predicted 14.34 s per update. |
-| 8,192 tokens | Full sequence | 15.65 GiB | Predicted 17.03 s per update. |
-| 8,192 tokens | 8,192 tokens | 11.87 GiB | Predicted 14.78 s per update. |
-| 8,192 tokens | 32,768 tokens | 12.64 GiB | Predicted 14.57 s per update. |
+| Projection | MoE | Task workspace | `cost-input` | `cost-attention` |
+| ---: | ---: | ---: | ---: | ---: |
+| Full | 32K | 12.59 GiB | **13.789 s** | — |
+| 8K | 32K | 12.64 GiB | 13.991 s | — |
 
-The selected plan predicted 14.34 seconds per update, including
-0.25 seconds between compute tasks (1.72%) and 3.96 seconds of confirmed forward replay (27.59%).
-The plan used up to 23.68 GiB on device and 111.68 GiB in host spill.
+The selected `cost-input` plan predicted 13.79 seconds per update, including
+0.07 seconds between compute tasks (0.54%) and 3.59 seconds of confirmed forward replay (26.04%).
+The plan used up to 23.68 GiB on device and 108.68 GiB in host spill.
 
-Fifty ordinary updates processed 3,276,800 target tokens in 726.18 seconds,
-averaging 4,512 tokens/s or 14.52 seconds per update.
-Update 51 ran at **4,441 tokens/s** in the runtime trace (14.76 seconds), including
-0.30 seconds outside compute tasks (2.06%) and 4.03 seconds of confirmed forward replay (27.34%).
+Fifty ordinary updates processed 3,276,800 target tokens in 699.57 seconds,
+averaging 4,684 tokens/s or 13.99 seconds per update.
+Update 51 ran at **4,704 tokens/s** in the runtime trace (13.93 seconds), including
+0.13 seconds outside compute tasks (0.91%) and 3.67 seconds of confirmed forward replay (26.35%).
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/runtime.html)
 
 ## 200K LoRA
 
 Train rank-32 adapters (alpha 32) on one H100 with the BF16 checkpoint.
-Each AdamW update processes one 204,800-token sequence. The variant uses
-8,192-token projection chunks, 32,768-token routed-expert chunks, and the
-same stage boundaries and attention-input retention as 64K LoRA.
+Each AdamW update processes one 204,800-token sequence. This variant uses
+the same stage boundaries and Build options as 64K LoRA.
 Plan defaults to 75 GiB on device and 200 GiB of host spill.
 
 ```bash
@@ -208,9 +231,8 @@ The 50 ordinary updates, one traced update and two profiler updates require
 ## 256K LoRA
 
 Train the same rank-32 adapters on one H100 with a single 262,144-token
-sequence per update. Build uses 8,192-token projection chunks and
-32,768-token routed-expert chunks. Plan defaults to 75 GiB on device
-and 256 GiB of host spill.
+sequence per update. Plan defaults to 75 GiB on device and 256 GiB of host
+spill.
 
 The full run with `--profile` needs 13,893,633 token IDs. If your corpus
 was prepared with the earlier 11-million-token limit, set `QWEN_DATA` to
@@ -224,18 +246,19 @@ python -m examples.pipeline.qwen4.plan
 python -m examples.pipeline.qwen4.execute --profile
 ```
 
-| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 75 GiB |
-| ---: | ---: | ---: | --- |
-| 8,192 tokens | 32,768 tokens | 47.44 GiB | Selected. Predicted 30.94 s per update. |
+| Projection | MoE | Task workspace | `cost-input` | `cost-attention` |
+| ---: | ---: | ---: | ---: | ---: |
+| Full | 32K | 47.44 GiB | 30.847 s | **29.095 s** |
+| 8K | 32K | 47.44 GiB | 33.519 s | 30.977 s |
 
-The selected plan predicted 30.94 seconds per update, including
-0.73 seconds between compute tasks (2.37%) and 5.98 seconds of confirmed forward replay (19.32%).
-The plan used up to 74.99 GiB on device and 246.15 GiB in host spill.
+The selected `cost-attention` plan predicted 29.10 seconds per update, including
+0.74 seconds between compute tasks (2.56%) and 5.13 seconds of confirmed forward replay (17.64%).
+The plan used up to 74.08 GiB on device and 246.15 GiB in host spill.
 
-Fifty ordinary updates processed 13,107,200 target tokens in 1,456.55 seconds,
-averaging 8,999 tokens/s or 29.13 seconds per update.
-Update 51 ran at **9,095 tokens/s** in the runtime trace (28.82 seconds), including
-0.85 seconds outside compute tasks (2.96%) and 6.14 seconds of confirmed forward replay (21.29%).
+Fifty ordinary updates processed 13,107,200 target tokens in 1,358.17 seconds,
+averaging 9,651 tokens/s or 27.16 seconds per update.
+Update 51 ran at **9,472 tokens/s** in the runtime trace (27.68 seconds), including
+0.86 seconds outside compute tasks (3.12%) and 5.23 seconds of confirmed forward replay (18.91%).
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/runtime.html)
 
 ## 64K last two blocks
@@ -276,23 +299,19 @@ with head grouping off.
 
 ### RTX 5090 benchmark
 
-| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
-| ---: | ---: | ---: | --- |
-| Full sequence | Full sequence | 9.05 GiB | Selected. Predicted 5.93 s per update. |
-| Full sequence | 8,192 tokens | 8.63 GiB | Predicted 5.94 s per update. |
-| Full sequence | 32,768 tokens | 8.63 GiB | Predicted 5.94 s per update. |
-| 8,192 tokens | Full sequence | 8.63 GiB | Predicted 6.08 s per update. |
-| 8,192 tokens | 8,192 tokens | 8.63 GiB | Predicted 6.08 s per update. |
-| 8,192 tokens | 32,768 tokens | 8.63 GiB | Predicted 6.08 s per update. |
+| Projection | MoE | Task workspace | `cost-input` | `cost-attention` |
+| ---: | ---: | ---: | ---: | ---: |
+| Full | 32K | 7.91 GiB | **5.307 s** | 5.375 s |
+| 8K | 32K | 9.45 GiB | 5.570 s | 5.558 s |
 
-The selected plan predicted 5.93 seconds per update, including
-0.50 seconds between compute tasks (8.50%) and 0.81 seconds of confirmed forward replay (13.63%).
-The plan used up to 23.60 GiB on device and 88.47 GiB in host spill.
+The selected `cost-input` plan predicted 5.31 seconds per update, including
+0.47 seconds between compute tasks (8.88%) and 0.15 seconds of confirmed forward replay (2.87%).
+The plan used up to 23.99 GiB on device and 88.47 GiB in host spill.
 
-Fifty ordinary updates processed 3,276,800 target tokens in 303.61 seconds,
-averaging 10,793 tokens/s or 6.07 seconds per update.
-Update 51 ran at **10,881 tokens/s** in the runtime trace (6.02 seconds), including
-0.51 seconds outside compute tasks (8.47%) and 0.82 seconds of confirmed forward replay (13.68%).
+Fifty ordinary updates processed 3,276,800 target tokens in 271.92 seconds,
+averaging 12,051 tokens/s or 5.44 seconds per update.
+Update 51 ran at **12,164 tokens/s** in the runtime trace (5.39 seconds), including
+0.48 seconds outside compute tasks (8.85%) and 0.15 seconds of confirmed forward replay (2.86%).
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/runtime.html)
 
 ## 128K last two blocks
@@ -304,45 +323,37 @@ corpus also covers the two optional profiler updates.
 
 ### RTX 5090 benchmark
 
-| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
-| ---: | ---: | ---: | --- |
-| Full sequence | Full sequence | 18.10 GiB | Selected. Predicted 12.14 s per update. |
-| Full sequence | 8,192 tokens | 15.10 GiB | Predicted 12.43 s per update. |
-| Full sequence | 32,768 tokens | 15.10 GiB | Predicted 12.43 s per update. |
-| 8,192 tokens | Full sequence | 15.10 GiB | Predicted 12.20 s per update. |
-| 8,192 tokens | 8,192 tokens | 15.10 GiB | Predicted 12.20 s per update. |
-| 8,192 tokens | 32,768 tokens | 15.10 GiB | Predicted 12.20 s per update. |
+| Projection | MoE | Task workspace | `cost-input` | `cost-attention` |
+| ---: | ---: | ---: | ---: | ---: |
+| Full | 32K | 15.10 GiB | **10.693 s** | 10.751 s |
+| 8K | 32K | 15.10 GiB | 11.014 s | 11.113 s |
 
-The selected plan predicted 12.14 seconds per update, including
-1.41 seconds between compute tasks (11.65%) and 1.53 seconds of confirmed forward replay (12.60%).
-The plan used up to 23.80 GiB on device and 104.25 GiB in host spill.
+The selected `cost-input` plan predicted 10.69 seconds per update, including
+0.99 seconds between compute tasks (9.30%) and 0.22 seconds of confirmed forward replay (2.04%).
+The plan used up to 23.97 GiB on device and 104.79 GiB in host spill.
 
-Fifty ordinary updates processed 6,553,600 target tokens in 622.55 seconds,
-averaging 10,527 tokens/s or 12.45 seconds per update.
-Update 51 ran at **10,631 tokens/s** in the runtime trace (12.33 seconds), including
-1.45 seconds outside compute tasks (11.78%) and 1.56 seconds of confirmed forward replay (12.62%).
+Fifty ordinary updates processed 6,553,600 target tokens in 544.18 seconds,
+averaging 12,043 tokens/s or 10.88 seconds per update.
+Update 51 ran at **12,197 tokens/s** in the runtime trace (10.75 seconds), including
+0.98 seconds outside compute tasks (9.10%) and 0.22 seconds of confirmed forward replay (2.02%).
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/runtime.html)
 
 ### H100 benchmark
 
 This run used one H100 with a 24 GiB device budget and a 112 GiB host
-spill budget. Build compared the same six chunk combinations as on the RTX 5090.
+spill budget. Build compared the same four candidates as on the RTX 5090.
 
-| Projection chunk | MoE chunk | Largest measured task workspace | Plan at 24 GiB |
-| ---: | ---: | ---: | --- |
-| Full sequence | Full sequence | 18.11 GiB | The planner found no schedule within the device and spill budgets. |
-| Full sequence | 8,192 tokens | 15.11 GiB | Selected. Predicted 6.12 s per update. |
-| Full sequence | 32,768 tokens | 15.11 GiB | Predicted 6.12 s per update. |
-| 8,192 tokens | Full sequence | 15.11 GiB | Predicted 6.13 s per update. |
-| 8,192 tokens | 8,192 tokens | 15.11 GiB | Predicted 6.13 s per update. |
-| 8,192 tokens | 32,768 tokens | 15.11 GiB | Predicted 6.13 s per update. |
+| Projection | MoE | Task workspace | `cost-input` | `cost-attention` |
+| ---: | ---: | ---: | ---: | ---: |
+| Full | 32K | 15.11 GiB | **5.640 s** | 6.876 s |
+| 8K | 32K | 15.11 GiB | 5.881 s | 6.296 s |
 
-The selected plan predicted 6.12 seconds per update, including
-0.94 seconds between compute tasks (15.37%) and 0.58 seconds of confirmed forward replay (9.43%).
-The plan used up to 23.49 GiB on device and 106.25 GiB in host spill.
+The selected `cost-input` plan predicted 5.64 seconds per update, including
+0.85 seconds between compute tasks (15.05%) and 0.14 seconds of confirmed forward replay (2.51%).
+The plan used up to 23.91 GiB on device and 110.79 GiB in host spill.
 
-Fifty ordinary updates processed 6,553,600 target tokens in 304.30 seconds,
-averaging 21,537 tokens/s or 6.09 seconds per update.
-Update 51 ran at **22,241 tokens/s** in the runtime trace (5.89 seconds), including
-0.97 seconds outside compute tasks (16.46%) and 0.59 seconds of confirmed forward replay (9.95%).
+Fifty ordinary updates processed 6,553,600 target tokens in 280.30 seconds,
+averaging 23,381 tokens/s or 5.61 seconds per update.
+Update 51 ran at **24,045 tokens/s** in the runtime trace (5.45 seconds), including
+0.93 seconds outside compute tasks (17.08%) and 0.12 seconds of confirmed forward replay (2.21%).
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html)
