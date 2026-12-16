@@ -140,8 +140,8 @@ static int plan_span_reload(
     if (has_previous_departure != 0) {
         earliest = previous_departure.trigger + 1U;
     }
-    /* An alias the reducer may not cut is fetched at the trigger its resident
-     * slice was sized for, so no rule moves it. */
+    /* Small aliases keep their prepared fetch trigger regardless of which
+     * part of the device layout holds them. */
     if (problem->fixed_fetch_trigger != NULL &&
         problem->fixed_fetch_trigger[alias] != UINT32_MAX &&
         problem->fixed_fetch_trigger[alias] <= latest) {

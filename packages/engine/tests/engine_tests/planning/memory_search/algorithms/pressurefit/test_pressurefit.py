@@ -352,7 +352,8 @@ def test_single_task_spill_updates_share_device_capacity() -> None:
     facts = AdmissionFacts(
         "cuda_0", 32, 32, 8, tuple(TaskAdmissionSpec(t.task_id) for t in program.tasks)
     )
-    result = pressurefit(
+    demand = PressureFit(PressureFitOptions(fetch_rules=("demand",)))
+    result = demand(
         program,
         initial_residency=spill,
         final_residency=spill,
@@ -365,6 +366,17 @@ def test_single_task_spill_updates_share_device_capacity() -> None:
     layout = build_fixed_layout_admission(result, facts).layout
     assert layout.required_bytes <= 32
     assert layout.reuse_dependencies
+    # Even under demand scheduling the small-object trigger fetches state1
+    # while update_state0 runs, leaving time to hide the copy.
+    assert (
+        next(
+            action.trigger_task_id
+            for action in result.schedule.actions
+            if action.alias_group_id == "state1"
+            and action.kind == MemoryActionKind.FETCH
+        )
+        == "start"
+    )
     for name in names:
         assert [
             action.kind

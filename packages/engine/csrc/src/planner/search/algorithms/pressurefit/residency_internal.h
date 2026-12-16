@@ -71,15 +71,11 @@ typedef struct LocalMotionPressureFitResidencyProblem {
        write_offsets[alias + 1] index write_boundaries. */
     const uint32_t *write_offsets;
     const uint32_t *write_boundaries;
-    /* Per alias, whether the reducer may cut its residency; NULL means every
-       alias may be cut. An alias that may not be cut stays resident from its
-       first to its last access and is charged in the required floor; the
-       emitter still produces its opening fetch, its release, and its
-       terminal writeback. */
+    /* Zero marks aliases charged to the resident slice instead of the
+       boundary pressure. NULL means every alias uses ordinary placement. */
     const uint8_t *alias_evict_eligible;
-    /* Per alias the reducer may not cut and that starts the step in spill:
-       the task after which it is fetched, chosen once at preparation so the
-       resident slice is sized for it. UINT32_MAX elsewhere. */
+    /* Opening fetch trigger chosen for small aliases, including single-task
+       spill updates that use ordinary placement. UINT32_MAX elsewhere. */
     const uint32_t *fixed_fetch_trigger;
 } LocalMotionPressureFitResidencyProblem;
 

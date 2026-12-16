@@ -121,8 +121,8 @@ static int single_task_spill_update(
  * The resident slice: a static home for every lease of an alias the reducer
  * may not cut.
  *
- * Below the threshold an object is not worth an extra round trip -- its copies are
- * latency-bound and its bytes hardly relieve a boundary -- so it stays
+ * Below the threshold an object is not worth an extra round trip. Its copies
+ * are latency-bound and its bytes hardly relieve a boundary, so it stays
  * resident from first to last access. Such leases are small and long-lived,
  * the worst shape for a layout whose other leases come and go, and too small
  * for packing them, among the rest or on their own, to be worth what it
@@ -176,16 +176,6 @@ LocalMotionStatus localmotion_problem_reserve_resident_slice(
             status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
             goto done;
         }
-        if (single_task_spill_update(prepared, alias)) {
-            continue;
-        }
-        prepared->evict_eligible[alias] = 0U;
-        ++prepared->evict_ineligible_aliases;
-        if (localmotion_problem_add_u64(prepared->evict_ineligible_bytes, size,
-                    &prepared->evict_ineligible_bytes) != 0) {
-            status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
-            goto done;
-        }
         if (prepared->initial_location[alias] != LOCALMOTION_MEMORY_DEVICE &&
             (lists->anchor_flags[anchor] & LOCALMOTION_ANCHOR_PRODUCED) == 0U &&
             first > 0U) {
@@ -200,6 +190,18 @@ LocalMotionStatus localmotion_problem_reserve_resident_slice(
             prepared->fixed_fetch_trigger[alias] = localmotion_latest_safe_trigger(
                 prepared->task_finish_ns, 0U, first - 1U, target
             );
+        }
+        /* Keep the same short fetch window even for reusable storage.
+         * Moving many tiny fetches can exhaust the layout repair budget. */
+        if (single_task_spill_update(prepared, alias)) {
+            continue;
+        }
+        prepared->evict_eligible[alias] = 0U;
+        ++prepared->evict_ineligible_aliases;
+        if (localmotion_problem_add_u64(prepared->evict_ineligible_bytes, size,
+                    &prepared->evict_ineligible_bytes) != 0) {
+            status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
+            goto done;
         }
         uint64_t *slice =
             &prepared->resident_slice_bytes[program->alias_device[alias]];
