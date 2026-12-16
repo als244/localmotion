@@ -1,9 +1,16 @@
 # GLM-5.3-Flash LoRA fine-tuning
 
-Fine-tune rank-32 LoRA adapters on LongCite with eight data-parallel ranks. Each
-update uses eight 32K-token conversations, one per rank, for 256K tokens total.
+Fine-tune rank-32 LoRA adapters on LongCite with eight GPUs. Each update
+uses eight 32K-token conversations, one per rank, for 256K tokens total.
 Only the assistant answer and its EOS contribute to cross-entropy. The frozen
 base uses the checkpoint's native block-FP8 expert weights.
+
+[Build](build.py) prepares two layouts for the same update. With DP8, each rank
+runs the routed experts for its own tokens. EP8 splits the expert banks and their
+per-expert LoRA factors (`lora_gate_up_b` and `lora_down_a`) across the
+eight ranks. The shared outer factors stay replicated. Both layouts use
+the same model settings. Measure profiles both layouts, then Plan selects
+the fastest feasible schedule at 50 GiB device and 96 GiB spill per GPU.
 
 From the repository root, set `GLM_CHECKPOINT` to the pretrained checkpoint
 directory accessible on the service and workers. Its default is
@@ -56,7 +63,7 @@ Frozen (1,399 tensors)
 
 | Phase | Input | Result |
 | --- | --- | --- |
-| [Build](build.py) | Pretrained model, LoRA, one 32K sequence per rank | `builds.lm` |
+| [Build](build.py) | Pretrained model, LoRA, DP8 and EP8, one 32K sequence per rank | `builds.lm` |
 | [Measure](measure.py) | Compiled candidates and eight training GPUs | `measurements.lm` |
 | [Plan](plan.py) | Measurements, 256K global batch, 50 GiB device and 96 GiB spill per rank | `plans.lm`, `plans.html` |
 | [Execute](execute.py) | Saved plans, checkpoint and conversations | Training losses, `runtime.html`, `nsys/` and `lora-weights/` |
