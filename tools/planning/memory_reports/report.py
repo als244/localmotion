@@ -86,7 +86,7 @@ def report(
     baseline_seconds: float,
     results: dict[float, list[tuple[dict, dict | None]]],
 ) -> dict[str, Any]:
-    """Select by predicted update time at each budget, including exact ties."""
+    """Keep every measured configuration alongside the fastest plan per budget."""
     limits = settings["global_batch"]["limits"]
     reference = settings["memory"]["device_gib"]
     original = configuration(
@@ -97,8 +97,18 @@ def report(
     counts = {len(rows) for rows in results.values()}
     if len(counts) != 1 or not all(counts):
         raise ValueError("incomplete candidate grid")
+    series = {}
     previous = original
     for budget, rows in sorted(results.items()):
+        # Candidate iteration order can change across independent Plan searches.
+        for config, sample in rows:
+            key = json.dumps(config, sort_keys=True)
+            curve = series.setdefault(key, {"config": config, "samples": []})
+            if len(curve["samples"]) != len(points):
+                raise ValueError(
+                    "expected the same distinct candidates at every budget"
+                )
+            curve["samples"].append(sample)
         valid = [(case, row) for case, row in rows if row is not None]
         if not valid:
             points.append({"budget": budget})
@@ -140,6 +150,7 @@ def report(
         "spill": settings["memory"]["spill_gib"],
         "reference": reference,
         "candidates": counts.pop(),
+        "series": list(series.values()),
         "variants": variants,
         "points": points,
     }

@@ -17,6 +17,7 @@
   }
 }
 * {box-sizing:border-box}
+[hidden] {display:none!important}
 body {margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums}
 main {max-width:1170px; padding:clamp(12px,2.6vw,32px); margin:auto}
 h1,h2,p {margin:0}
@@ -43,6 +44,19 @@ button:hover,button[aria-pressed=true] {background:var(--wash); border-color:var
 #zoom input {vertical-align:middle; accent-color:var(--teal)}
 #selected span {font-size:13px; color:var(--muted); font-weight:500; margin-left:9px}
 #budgetRow {border-top:1px solid var(--line); padding-top:14px; margin-top:16px}
+#modes {margin-top:14px}
+#metric {padding:5px; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px}
+#compare {margin-top:16px; border-top:1px solid var(--line); padding-top:14px}
+#key {font-size:13px; font-weight:600; min-height:1.5em; margin-top:12px}
+#curves label {display:flex; gap:8px; align-items:center; white-space:normal; cursor:pointer}
+#curves input {accent-color:var(--teal); flex:none}
+#curves svg {width:24px; flex:none}
+#curves td:first-child {min-width:235px}
+#curves td:last-child {min-width:104px}
+#curves tr.off {color:var(--muted)}
+#curves tr.off svg {opacity:.35}
+#curves td {padding:6px 10px}
+#curves small {font-size:12px; color:var(--muted)}
 #plot {cursor:crosshair; touch-action:pan-y; margin:4px 0; user-select:none}
 svg {display:block; overflow:visible; font-family:inherit}
 svg text {font-size:11px; fill:var(--muted)}
@@ -101,17 +115,44 @@ details p {margin-top:8px; max-width:105ch}
     <h2 id="heading">Predicted performance</h2>
     <div class="quick" id="quick"></div>
   </div>
+  <div class="row" id="modes" hidden>
+    <div class="quick" role="group" aria-label="Lines to display">
+      <button id="winner" aria-pressed="true">Winner</button>
+      <button id="builds" aria-pressed="false">Compare builds</button>
+      <button id="schedules" aria-pressed="false">Compare schedules</button>
+    </div>
+    <label id="metricLabel" hidden>Metric <select id="metric"></select></label>
+  </div>
   <div class="row" id="budgetRow">
     <div id="selected"></div>
     <div class="legend"><label id="zoom"><input type="checkbox" id="full"> Full range</label><span><i></i>README budget</span><span><i class="cross">×</i>No plan found</span></div>
   </div>
+  <div id="key" hidden></div>
   <div id="plot" tabindex="0" role="slider" aria-label="Device budget per GPU" aria-valuemin="0"></div>
   <div id="choice"></div>
   <p class="note" id="faster" hidden></p>
   <p class="note">Hover to preview a budget. Click, tap or use the arrow keys to select it. Lines connect sampled estimates.</p>
+  <div id="compare" hidden>
+    <div class="row">
+      <h2 id="currentBudget"></h2>
+      <div class="quick">
+        <button id="showAll">Show all</button>
+        <button id="showBest">Winners only</button>
+        <button id="clear">Clear</button>
+        <button id="exportAll">Download all schedules</button>
+      </div>
+    </div>
+    <p class="note" id="curveHelp"></p>
+    <div class="scroll">
+      <table aria-labelledby="currentBudget">
+        <thead><tr><th>Configuration</th><th>tok/s/GPU</th><th>Step (s)</th><th>Effective</th><th>Idle</th><th>Recompute</th><th>Depth × breadth</th></tr></thead>
+        <tbody id="curves"></tbody>
+      </table>
+    </div>
+  </div>
 </section>
 <section class="panel" aria-labelledby="choices">
-  <h2 id="choices">Selected configurations</h2>
+  <h2 id="choices">Winning configurations</h2>
   <p class="note" id="explain"></p>
   <div id="variants"></div>
   <details>
@@ -183,13 +224,14 @@ const label = i => String.fromCharCode(65+i);
 const rate = p => tokens / ranks / p.seconds;
 const plot = $("plot");
 const tag = i => '<strong class="tag">' + label(i) + '</strong>';
-const descriptions = variants.map(v => {
+function describe(v, order=true) {
   const chunk = n => n === v.microbatch ? "full" : size(n);
   return [v.layout, size(v.microbatch) + " microbatch",
-    v.depth*v.breadth > 1 ? v.depth+" × "+v.breadth+" traversal" : "",
+    order && v.depth*v.breadth > 1 ? v.depth+" × "+v.breadth+" traversal" : "",
     v.projection ? chunk(v.projection)+" projection" : "",
     v.moe ? chunk(v.moe)+" MoE" : "", v.retention+" retention"].filter(Boolean).join(" · ");
-});
+}
+const descriptions = variants.map(v => describe(v));
 const startIndex = first>1 && (points[first].budget-points[0].budget)/(points.at(-1).budget-points[0].budget)>0.22 ? first-1 : 0;
 $("zoom").hidden = !startIndex;
 let pinned = ref, selected = ref;
@@ -246,6 +288,96 @@ const bands = [
   {name:"Idle", read:p=>p.idle, format:pct, color:"var(--idle)"},
   {name:"Recompute", read:p=>p.recompute, format:pct, color:"var(--replay)"}
 ];
+const metrics = [...bands,
+  {name:"Seconds per step", read:p=>p.seconds, format:v=>num(v,3)+" s"},
+  {name:"GPU peak (GiB)", read:p=>p.execution, format:v=>num(v,2)+" GiB"},
+  {name:"Host peak (GiB)", read:p=>p.spill, format:v=>num(v,2)+" GiB"}
+];
+metrics.forEach((m,i) => $("metric").add(new Option(m.name, i)));
+// A build can have several traversal orders. Choose its fastest feasible
+// order independently at each budget, even when the plotted metric is idle.
+function groupLines(schedules) {
+  const groups = new Map();
+  for (const {config, samples} of data.series ?? []) {
+    const name = describe(config, schedules);
+    if (!groups.has(name)) groups.set(name, {name, samples:points.map(()=>null)});
+    const line = groups.get(name);
+    samples.forEach((p,i) => {
+      if (!p) return;
+      const current = line.samples[i];
+      const preferred = descriptions[points[i].variant] === describe(config);
+      if (!current || p.seconds < current.seconds || (p.seconds === current.seconds && preferred)) {
+        line.samples[i] = {...p, config};
+      }
+    });
+  }
+  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,"en",{numeric:true}));
+}
+const builds = groupLines(false), schedules = groupLines(true);
+const modes = {winner:[], builds, schedules};
+$("modes").hidden = schedules.length < 2;
+$("schedules").hidden = schedules.length === builds.length;
+$("builds").hidden = builds.length < 2;
+let curves = [], highlighted = null;
+const palette = ["#007b78","#bc5318","#396bdb","#9b4db6","#aa3b60","#5d7c1f","#0879ac","#8b6828"];
+const dashes = ["","8 4","3 3","10 3 2 3","3 3 3 6"];
+function color(j) {
+  return "light-dark("+palette[j%palette.length]+",color-mix(in srgb,"+palette[j%palette.length]+" 55%,white))";
+}
+function setMode(mode) {
+  curves = modes[mode];
+  highlighted = null;
+  for (const name in modes) $(name).setAttribute("aria-pressed",mode===name);
+  $("compare").hidden = $("metricLabel").hidden = $("key").hidden = !curves.length;
+  $("curveHelp").textContent = (mode==="builds" ?
+    "Each line uses that build’s fastest traversal at each budget." :
+    "Each line fixes both the build and traversal order.")+
+    " Gaps indicate that Plan found no schedule. Select rows to show or hide lines. "+
+    "Winners only keeps lines that tied for fastest at least once.";
+  $("curves").replaceChildren();
+  curves.forEach((c,j) => {
+    const tr = $("curves").insertRow();
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.disabled = !c.samples.some(Boolean);
+    box.checked = !box.disabled;
+    c.box = box;
+    c.tr = tr;
+    c.color = color(j);
+    c.dash = dashes[Math.floor(j/palette.length)%dashes.length];
+    label.innerHTML = '<svg height="10" aria-hidden="true"><path d="M0 5 H24" stroke="'+c.color+
+      '" stroke-width="3" stroke-dasharray="'+c.dash+'"/></svg>';
+    label.prepend(box);
+    label.append(c.name);
+    tr.insertCell().append(label);
+    for (let i=0; i<6; i++) tr.insertCell();
+    tr.onclick = e => { if (!e.target.closest("label,input")) box.click(); };
+    const highlight = () => { highlighted=box.checked ? c : null; draw(); };
+    tr.onpointerenter = box.onfocus = box.onchange = highlight;
+    tr.onpointerleave = box.onblur = () => { highlighted=null; draw(); };
+  });
+  display(selected);
+}
+for (const mode in modes) $(mode).onclick = () => setMode(mode);
+$("metric").onchange = () => draw();
+function setVisible(condition) {
+  for (const c of curves) c.box.checked = !c.box.disabled && condition(c);
+  highlighted = null;
+  draw();
+}
+$("showAll").onclick = () => setVisible(()=>true);
+$("clear").onclick = () => setVisible(()=>false);
+$("showBest").onclick = () => setVisible(c=>c.samples.some((p,i)=>p && p.seconds===points[i].seconds));
+function updateTable() {
+  $("currentBudget").textContent = "Configurations at "+points[selected].budget+" GiB";
+  for (const c of curves) {
+    const p = c.samples[selected];
+    const values = p ? [num(rate(p)),num(p.seconds,3),pct(p.effective),pct(p.idle),pct(p.recompute),
+      p.config.depth+" × "+p.config.breadth] : ["No plan","—","—","—","—","—"];
+    values.forEach((v,j)=>c.tr.cells[j+1].textContent=v);
+  }
+}
 const ticks = value => value >= 1000 ? num(value / 1000, value % 1000 ? 1 : 0)+"K" : num(value, value>0 && value<0.1 ? 2 : value % 1 ? 1 : 0);
 const nice = v => {
   if (!v) return 1;
@@ -253,11 +385,55 @@ const nice = v => {
   return Math.ceil(v / unit * 2) / 2 * unit;
 };
 let xs = [];
+function comparison(top, bottom, left, right, line, text) {
+  const m = metrics[$("metric").selectedIndex];
+  const active = curves.filter(c=>c.box.checked);
+  const samples = active.flatMap(c=>c.samples.filter(Boolean).map(m.read)).filter(v=>v!=null);
+  for (const c of curves) {
+    c.tr.classList.toggle("off", !c.box.checked);
+    c.tr.classList.toggle("current", c===highlighted);
+  }
+  $("key").textContent = m.name+" · "+active.length+" of "+curves.length+" lines";
+  if (!samples.length) {
+    return text(left,top+32,active.length ? "No estimates for this metric" : "Select a configuration below");
+  }
+  const range = Math.max(...samples)-Math.min(...samples);
+  const step = nice(Math.max(range,Math.max(...samples)*.01,.0001)/4);
+  const floor = Math.max(0,Math.floor(Math.min(...samples)/step)*step);
+  const high = Math.max(floor+step,Math.ceil(Math.max(...samples)/step)*step);
+  const y = v => bottom-(v-floor)*(bottom-top)/(high-floor);
+  let svg = "";
+  for (let v=floor; v<=high+step/2; v+=step) {
+    svg += line(left,y(v),right,y(v));
+    const value = num(v,Math.max(0,-Math.floor(Math.log10(step))+1)).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");
+    svg += text(left-8,y(v)+4,value+([1,2,3].includes(metrics.indexOf(m))?"%":""),'text-anchor="end"');
+  }
+  if (highlighted) {
+    const p = highlighted.samples[selected];
+    const v = p ? m.read(p) : null;
+    $("key").textContent = highlighted.name+" · "+(v==null ? "—" : m.format(v));
+    active.push(active.splice(active.indexOf(highlighted),1)[0]);
+  }
+  for (const c of active) {
+    let path="", dots="", connected=false;
+    c.samples.forEach((p,i) => {
+      const value = p ? m.read(p) : null;
+      if (value==null) { connected=false; return; }
+      path += (connected?"L":"M")+xs[i]+" "+y(value)+" ";
+      connected=true;
+      dots += '<circle cx="'+xs[i]+'" cy="'+y(value)+'" r="'+(i===selected?4.5:2.4)+'"/>';
+    });
+    svg += '<g data-curve="'+curves.indexOf(c)+'" fill="'+c.color+'" opacity="'+(highlighted && c!==highlighted ? 0.15 : 1)+'">'+
+      '<path d="'+path+'" fill="none" stroke="'+c.color+'" stroke-width="'+(highlighted===c?3.2:2)+
+      '" stroke-linejoin="round" stroke-dasharray="'+c.dash+'"/>'+dots+'</g>';
+  }
+  return svg;
+}
 function draw() {
   const p = points[selected], width = plot.clientWidth;
   const narrow = width < 600;
-  const left = narrow ? 135 : 200, right = width-15;
-  const dy = narrow ? 88 : 93, height = bands.length*dy+42;
+  const left = curves.length ? 62 : narrow ? 135 : 200, right = width-15;
+  const dy = narrow ? 88 : 93, height = curves.length ? 325 : bands.length*dy+42;
   const low = points[$("full").checked ? 0 : startIndex].budget, high = points.at(-1).budget;
   const x = budget => left+(budget-low)/(high-low)*(right-left);
   xs = points.map(p=>x(p.budget));
@@ -270,7 +446,7 @@ function draw() {
   for (let b = Math.ceil(low/tickStep)*tickStep; b < high; b+=tickStep) {
     if (Math.min(x(b)-left,right-x(b))>26) marks.push(b);
   }
-  const bottom = dy*bands.length-12;
+  const bottom = height-54;
   for (const b of marks) {
     svg += line(x(b),12,x(b),bottom,"var(--line)",'opacity="0.62"');
     svg += text(x(b),bottom+30,b,'text-anchor="middle"');
@@ -283,6 +459,10 @@ function draw() {
     svg += line(xs[i],10,xs[i],bottom,"var(--ref)",'stroke-dasharray="4 4" stroke-width="1.5"');
   }
   if (!published.includes(selected)) svg += line(xs[selected],10,xs[selected],bottom,"var(--ink)",'opacity=".55"');
+  if (curves.length) {
+    plot.innerHTML = svg+comparison(12,bottom,left,right,line,text)+"</svg>";
+    return;
+  }
   bands.forEach((band,k) => {
     const values = points.map(q => fit(q) ? band.read(q) : null);
     const valid = values.filter(v => v!=null);
@@ -324,7 +504,8 @@ function display(i) {
   const subtitle = !fit(p) ? "No plan found" : i === ref ? "Reference budget" :
     (delta>0?"+":"")+num(delta,1)+"% tok/s vs. "+reference+" GiB";
   const aggregate = fit(p) && ranks>1 ? " · "+num(tokens/p.seconds)+" tok/s total" : "";
-  $("selected").innerHTML = p.budget+' GiB <span>'+subtitle+aggregate+'</span>';
+  const detail = curves.length && fit(p) ? "Winner · "+num(rate(p))+" tok/s/GPU · "+num(p.seconds,3)+" s / step" : subtitle+aggregate;
+  $("selected").innerHTML = p.budget+' GiB <span>'+detail+'</span>';
   const earlier = points.slice(0,i).filter(q=>fit(q) && q.seconds<p.seconds).sort((a,b)=>a.seconds-b.seconds)[0];
   $("faster").hidden = !earlier;
   if (earlier) {
@@ -332,7 +513,7 @@ function display(i) {
   }
   const choice = $("choice");
   if (fit(p)) {
-    choice.innerHTML = tag(p.variant);
+    choice.innerHTML = (curves.length ? "Winner · " : "") + tag(p.variant);
     const tie = p.ties>1 ? " · "+p.ties+" tied for fastest" : "";
     choice.append(descriptions[p.variant]+tie);
   } else {
@@ -341,6 +522,7 @@ function display(i) {
   for (const button of $("quick").children) button.setAttribute("aria-pressed", +button.dataset.index===i);
   for (const [j,button] of Array.from($("variants").children).entries()) button.setAttribute("aria-pressed", j===p.variant);
   rows.forEach((row,j)=>row.classList.toggle("current",j===i));
+  if (curves.length) updateTable();
   plot.setAttribute("aria-valuenow",i);
   plot.setAttribute("aria-valuetext",p.budget+" GiB, "+(fit(p)?
     num(rate(p))+" tokens per second per GPU, "+num(p.seconds,3)+" seconds, effective compute "+pct(p.effective)+", idle "+pct(p.idle)+", recompute "+pct(p.recompute):
@@ -361,31 +543,42 @@ function nearest(e) {
 plot.onpointermove = e => {
   if (e.pointerType==="touch") return;
   const i = nearest(e);
-  if (i!==selected) display(i);
+  const match = e.target.closest("[data-curve]");
+  const next = match ? curves[+match.dataset.curve] : null;
+  if (i!==selected || highlighted!==next) {
+    highlighted=next;
+    display(i);
+  }
 };
-plot.onpointerleave = () => { if (selected!==pinned) display(pinned); };
+plot.onpointerleave = () => {
+  highlighted=null;
+  display(pinned);
+};
 plot.onclick = e => choose(nearest(e));
 plot.onkeydown = e => {
   const keys = {ArrowLeft:pinned-1, ArrowDown:pinned-1, ArrowRight:pinned+1,
     ArrowUp:pinned+1, Home:0, End:points.length-1, Escape:ref};
   if (Object.hasOwn(keys,e.key)) { e.preventDefault(); choose(keys[e.key]); }
 };
-$("csv").onclick = () => {
+function download(all) {
   const header = ["device_gib","spill_budget_gib","gpus","global_tokens","sequence_length","step_seconds","tokens_per_second","tokens_per_second_per_gpu",
     "effective_compute_percent","idle_percent","recompute_percent","mixed_percent","unclassified_percent","execution_gib","spill_gib","save_choices","total_choices",
     "layout","microbatch","depth","breadth","retention","projection_chunk","moe_chunk","status"];
-  const lines = points.map(p => {
-    const v = variants[p.variant] || {};
+  const samples = all ? data.series.flatMap(s=>s.samples.map((v,i)=>({budget:points[i].budget,...v,config:s.config}))) : points;
+  const lines = samples.map(p => {
+    const v = p.config || variants[p.variant] || {};
     return [p.budget,data.spill,ranks,tokens,data.sequence,p.seconds,fit(p)?tokens/p.seconds:null,fit(p)?rate(p):null,p.effective,p.idle,p.recompute,p.mixed,p.unknown,
       p.execution,p.spill,p.saved,p.groups,v.layout,v.microbatch,v.depth,v.breadth,v.retention,v.projection,v.moe,fit(p)?"planned":"no plan"];
   });
   const csv = [header,...lines].map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  link.download = data.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+data.sequence+"-"+ranks+"-"+data.gpu.toLowerCase().replaceAll(" ","")+"-memory.csv";
+  link.download = data.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+data.sequence+"-"+ranks+"-"+data.gpu.toLowerCase().replaceAll(" ","")+(all?"-schedules":"-memory")+".csv";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
+$("csv").onclick = () => download(false);
+$("exportAll").onclick = () => download(true);
 choose(ref);
 new ResizeObserver(draw).observe(plot);
 </script>

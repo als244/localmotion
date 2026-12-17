@@ -17,6 +17,7 @@
   }
 }
 * {box-sizing:border-box}
+[hidden] {display:none!important}
 body {margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 Inter,system-ui,sans-serif; font-variant-numeric:tabular-nums}
 main {max-width:1170px; padding:clamp(12px,2.6vw,32px); margin:auto}
 h1,h2,p {margin:0}
@@ -43,6 +44,19 @@ button:hover,button[aria-pressed=true] {background:var(--wash); border-color:var
 #zoom input {vertical-align:middle; accent-color:var(--teal)}
 #selected span {font-size:13px; color:var(--muted); font-weight:500; margin-left:9px}
 #budgetRow {border-top:1px solid var(--line); padding-top:14px; margin-top:16px}
+#modes {margin-top:14px}
+#metric {padding:5px; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px}
+#compare {margin-top:16px; border-top:1px solid var(--line); padding-top:14px}
+#key {font-size:13px; font-weight:600; min-height:1.5em; margin-top:12px}
+#curves label {display:flex; gap:8px; align-items:center; white-space:normal; cursor:pointer}
+#curves input {accent-color:var(--teal); flex:none}
+#curves svg {width:24px; flex:none}
+#curves td:first-child {min-width:235px}
+#curves td:last-child {min-width:104px}
+#curves tr.off {color:var(--muted)}
+#curves tr.off svg {opacity:.35}
+#curves td {padding:6px 10px}
+#curves small {font-size:12px; color:var(--muted)}
 #plot {cursor:crosshair; touch-action:pan-y; margin:4px 0; user-select:none}
 svg {display:block; overflow:visible; font-family:inherit}
 svg text {font-size:11px; fill:var(--muted)}
@@ -101,17 +115,44 @@ details p {margin-top:8px; max-width:105ch}
     <h2 id="heading">Predicted performance</h2>
     <div class="quick" id="quick"></div>
   </div>
+  <div class="row" id="modes" hidden>
+    <div class="quick" role="group" aria-label="Lines to display">
+      <button id="winner" aria-pressed="true">Winner</button>
+      <button id="builds" aria-pressed="false">Compare builds</button>
+      <button id="schedules" aria-pressed="false">Compare schedules</button>
+    </div>
+    <label id="metricLabel" hidden>Metric <select id="metric"></select></label>
+  </div>
   <div class="row" id="budgetRow">
     <div id="selected"></div>
     <div class="legend"><label id="zoom"><input type="checkbox" id="full"> Full range</label><span><i></i>README budget</span><span><i class="cross">×</i>No plan found</span></div>
   </div>
+  <div id="key" hidden></div>
   <div id="plot" tabindex="0" role="slider" aria-label="Device budget per GPU" aria-valuemin="0"></div>
   <div id="choice"></div>
   <p class="note" id="faster" hidden></p>
   <p class="note">Hover to preview a budget. Click, tap or use the arrow keys to select it. Lines connect sampled estimates.</p>
+  <div id="compare" hidden>
+    <div class="row">
+      <h2 id="currentBudget"></h2>
+      <div class="quick">
+        <button id="showAll">Show all</button>
+        <button id="showBest">Winners only</button>
+        <button id="clear">Clear</button>
+        <button id="exportAll">Download all schedules</button>
+      </div>
+    </div>
+    <p class="note" id="curveHelp"></p>
+    <div class="scroll">
+      <table aria-labelledby="currentBudget">
+        <thead><tr><th>Configuration</th><th>tok/s/GPU</th><th>Step (s)</th><th>Effective</th><th>Idle</th><th>Recompute</th><th>Depth × breadth</th></tr></thead>
+        <tbody id="curves"></tbody>
+      </table>
+    </div>
+  </div>
 </section>
 <section class="panel" aria-labelledby="choices">
-  <h2 id="choices">Selected configurations</h2>
+  <h2 id="choices">Winning configurations</h2>
   <p class="note" id="explain"></p>
   <div id="variants"></div>
   <details>
@@ -146,7 +187,7 @@ details p {margin-top:8px; max-width:105ch}
 </section>
 <noscript>Enable JavaScript to explore the memory estimates.</noscript>
 </main>
-<script type="application/json" id="data">{"title": "Qwen4-35B-A3B · LoRA", "gpu": "H100", "ranks": 1, "sequence": 262144, "tokens": 262144, "spill": 256, "reference": 75, "candidates": 16, "variants": [{"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 262144, "moe": 8192}, {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "attention-input", "projection": 262144, "moe": 32768}, {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 262144, "moe": 32768}], "points": [{"budget": 8}, {"budget": 12}, {"budget": 16}, {"budget": 20}, {"budget": 24}, {"budget": 32}, {"budget": 40}, {"budget": 48}, {"budget": 56}, {"budget": 64}, {"budget": 66}, {"budget": 67}, {"budget": 67.5, "variant": 0, "ties": 1, "seconds": 34.344721341, "effective": 72.41166363260376, "idle": 10.491260442106377, "recompute": 17.09707592528986, "mixed": 0.8725511965131422, "unknown": 0.6238534558852865, "execution": 67.4120257012546, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"budget": 68, "variant": 1, "ties": 1, "seconds": 32.004217524, "effective": 72.56706296469804, "idle": 11.386915434714629, "recompute": 16.046021600587345, "mixed": 0.7561974974658031, "unknown": 0.6705540007002735, "execution": 67.9965441338718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"budget": 68.5, "variant": 2, "ties": 1, "seconds": 31.910186703, "effective": 72.75810152755156, "idle": 11.155027127012545, "recompute": 16.08687134543589, "mixed": 0.7584258100791595, "unknown": 0.6725299447396342, "execution": 68.3285753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"budget": 69, "variant": 2, "ties": 1, "seconds": 31.842570084, "effective": 72.91260089167871, "idle": 10.966367836478812, "recompute": 16.121031271842487, "mixed": 0.7600363015974198, "unknown": 0.6739580392973157, "execution": 68.5785753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"budget": 70, "variant": 2, "ties": 1, "seconds": 31.455179212, "effective": 73.81056671946327, "idle": 9.869861084166441, "recompute": 16.31957219637029, "mixed": 0.7693966401172891, "unknown": 0.6822582683557848, "execution": 69.5785753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"budget": 72, "variant": 2, "ties": 1, "seconds": 30.924520257, "effective": 75.07714217084612, "idle": 8.323244841340337, "recompute": 16.599612987813536, "mixed": 0.7825993418449816, "unknown": 0.6939656920026832, "execution": 71.9984972588718, "spill": 246.16802820470184, "saved": 1, "groups": 44}, {"budget": 74, "variant": 2, "ties": 1, "seconds": 30.318337602, "effective": 76.57822913571763, "idle": 6.49026641180417, "recompute": 16.931504452478194, "mixed": 0.798246576632998, "unknown": 0.7078407919893444, "execution": 73.5785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"budget": 75, "variant": 2, "ties": 1, "seconds": 29.095309474, "effective": 79.79721287978488, "idle": 2.559562924276459, "recompute": 17.643224195938657, "mixed": 0.8318010578862145, "unknown": 0.737595044973743, "execution": 74.0785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"budget": 76, "variant": 2, "ties": 1, "seconds": 29.095309474, "effective": 79.79721287978488, "idle": 2.559562924276459, "recompute": 17.643224195938657, "mixed": 0.8318010578862145, "unknown": 0.737595044973743, "execution": 74.0785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"budget": 78, "variant": 2, "ties": 1, "seconds": 28.405186801, "effective": 81.73593858633818, "idle": 0.19218349586096778, "recompute": 18.071877917800848, "mixed": 0.8520102110065332, "unknown": 0.7555154011254199, "execution": 77.5434191338718, "spill": 242.13482507970184, "saved": 1, "groups": 44}, {"budget": 80, "variant": 2, "ties": 1, "seconds": 28.405186801, "effective": 81.73593858633818, "idle": 0.19218349586096778, "recompute": 18.071877917800848, "mixed": 0.8520102110065332, "unknown": 0.7555154011254199, "execution": 77.5434191338718, "spill": 242.13482507970184, "saved": 1, "groups": 44}]}</script>
+<script type="application/json" id="data">{"title": "Qwen4-35B-A3B · LoRA", "gpu": "H100", "ranks": 1, "sequence": 262144, "tokens": 262144, "spill": 256, "reference": 75, "candidates": 16, "series": [{"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "attention-input", "projection": 262144, "moe": 32768}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 32.004217524, "effective": 72.56706296469804, "idle": 11.386915434714629, "recompute": 16.046021600587345, "mixed": 0.7561974974658031, "unknown": 0.6705540007002735, "execution": 67.9965441338718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 31.919514322, "effective": 72.75963051227531, "idle": 11.151767370553666, "recompute": 16.088602117171025, "mixed": 0.7582041805479324, "unknown": 0.6723334159633082, "execution": 68.3129503838718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 31.851897703, "effective": 72.9140878780751, "idle": 10.96315640769845, "recompute": 16.122755714226464, "mixed": 0.7598137299593474, "unknown": 0.6737606751128903, "execution": 68.5629503838718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 31.464506831, "effective": 73.81180581263183, "idle": 9.86693517452894, "recompute": 16.32125901283922, "mixed": 0.7691685533159469, "unknown": 0.6820560136304524, "execution": 69.5629503838718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 30.980664556, "effective": 74.96456585048344, "idle": 8.459276954058893, "recompute": 16.576157195457675, "mixed": 0.7811810865533197, "unknown": 0.6927080618689876, "execution": 70.5121691338718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 30.327665221, "effective": 76.578663450553, "idle": 6.488270256417442, "recompute": 16.93306629302956, "mixed": 0.7980010668029262, "unknown": 0.7076230874884465, "execution": 73.5629503838718, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 29.104637093, "effective": 79.79663380714602, "idle": 2.558742621048218, "recompute": 17.644623571805756, "mixed": 0.8315344775702681, "unknown": 0.7373586563345781, "execution": 74.0629503838718, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 29.104637093, "effective": 79.79663380714602, "idle": 2.558742621048218, "recompute": 17.644623571805756, "mixed": 0.8315344775702681, "unknown": 0.7373586563345781, "execution": 74.0629503838718, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 28.41451442, "effective": 81.73470902481112, "idle": 0.19212040787709508, "recompute": 18.073170567311774, "mixed": 0.8517305220238214, "unknown": 0.7552673884475974, "execution": 77.5277941338718, "spill": 242.13482507970184, "saved": 44, "groups": 44}, {"seconds": 28.41451442, "effective": 81.73470902481112, "idle": 0.19212040787709508, "recompute": 18.073170567311774, "mixed": 0.8517305220238214, "unknown": 0.7552673884475974, "execution": 77.5277941338718, "spill": 242.13482507970184, "saved": 44, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "attention-input", "projection": 8192, "moe": 32768}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 32.653010234, "effective": 73.72465034765347, "idle": 11.166073703071746, "recompute": 15.109275949274796, "mixed": 1.126097420620433, "unknown": 1.084586129922076, "execution": 68.9945910088718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 32.486537923, "effective": 74.10244107900596, "idle": 10.710857790532684, "recompute": 15.186701130461362, "mixed": 1.1318679351783754, "unknown": 1.0901439261992485, "execution": 69.6039660088718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 31.615304776, "effective": 76.14450593965074, "idle": 8.250288110396674, "recompute": 15.605205949952598, "mixed": 1.1630591848006926, "unknown": 1.1201853738536296, "execution": 71.5531847588718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 31.126002773, "effective": 77.34150060502535, "idle": 6.807978986104038, "recompute": 15.85052040887062, "mixed": 1.181342521497693, "unknown": 1.1377947325353468, "execution": 73.9926378838718, "spill": 246.16802820470184, "saved": 44, "groups": 44}, {"seconds": 30.962207595, "effective": 77.7506498822375, "idle": 6.314977845170668, "recompute": 15.934372272591824, "mixed": 1.1875920180167632, "unknown": 1.1438138540779976, "execution": 74.6039660088718, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 29.739179467, "effective": 80.94815678997766, "idle": 2.4621675349601198, "recompute": 16.589675675062228, "mixed": 1.2364319143640885, "unknown": 1.190853366996832, "execution": 75.1039660088718, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 29.049056794, "effective": 82.87125394023903, "idle": 0.1449470435428968, "recompute": 16.983799016218068, "mixed": 1.2658060074292958, "unknown": 1.2191446438741125, "execution": 77.6234972588718, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 29.049056794, "effective": 82.87125394023903, "idle": 0.1449470435428968, "recompute": 16.983799016218068, "mixed": 1.2658060074292958, "unknown": 1.2191446438741125, "execution": 78.5688097588718, "spill": 242.13482507970184, "saved": 44, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-input", "projection": 262144, "moe": 32768}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 34.092385775, "effective": 68.13350594558088, "idle": 9.679445923141763, "recompute": 22.187048131277344, "mixed": 0.7062987424499187, "unknown": 0.6294823788993101, "execution": 67.9984972588718, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 34.003733116, "effective": 68.31113986737597, "idle": 9.44396715220943, "recompute": 22.244892980414605, "mixed": 0.708140165606398, "unknown": 0.6311235306661674, "execution": 68.3207628838718, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.936116497, "effective": 68.44724761318348, "idle": 9.263537173671319, "recompute": 22.289215213145194, "mixed": 0.7095511120763819, "unknown": 0.6323810239718249, "execution": 68.5707628838718, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.548725625, "effective": 69.23761560615165, "idle": 8.215793129698053, "recompute": 22.54659126415029, "mixed": 0.7177443778089857, "unknown": 0.6396831981006134, "execution": 69.5707628838718, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.06488335, "effective": 70.25077766983866, "idle": 6.872704179674658, "recompute": 22.876518150486685, "mixed": 0.7282472145784842, "unknown": 0.6490437565690066, "execution": 70.5199816338718, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 32.760172612, "effective": 70.90419810697668, "idle": 6.006503400654304, "recompute": 23.089298492369007, "mixed": 0.7350208280398299, "unknown": 0.6550806784253338, "execution": 73.5707628838718, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 30.847021811, "effective": 75.30171901624814, "idle": 0.17697034525560992, "recompute": 24.521310638496246, "mixed": 0.7806072608089939, "unknown": 0.6957091751511388, "execution": 74.5902941338718, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 30.847021811, "effective": 75.30171901624814, "idle": 0.17697034525560992, "recompute": 24.521310638496246, "mixed": 0.7806072608089939, "unknown": 0.6957091751511388, "execution": 74.5902941338718, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 30.847021811, "effective": 75.30171901624814, "idle": 0.17697034525560992, "recompute": 24.521310638496246, "mixed": 0.7806072608089939, "unknown": 0.6957091751511388, "execution": 77.5356066338718, "spill": 224.13482507970184, "saved": 1, "groups": 44}, {"seconds": 30.847021811, "effective": 75.30171901624814, "idle": 0.17697034525560992, "recompute": 24.521310638496246, "mixed": 0.7806072608089939, "unknown": 0.6957091751511388, "execution": 77.5356066338718, "spill": 224.13482507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-input", "projection": 262144, "moe": 8192}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 36.397044014, "effective": 68.29618606785357, "idle": 8.942774489455823, "recompute": 22.761039442690606, "mixed": 0.8131684729291654, "unknown": 0.5886761873233038, "execution": 67.4042132012546, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 36.285823214, "effective": 68.5055228219522, "idle": 8.663672168768892, "recompute": 22.830805009278905, "mixed": 0.8156609407880472, "unknown": 0.5904805569281745, "execution": 67.9042132012546, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 36.043793964, "effective": 68.96552823442391, "idle": 8.050360957834044, "recompute": 22.98411080774205, "mixed": 0.8211379947838168, "unknown": 0.5944455547992545, "execution": 68.4042132012546, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 35.898432342, "effective": 69.24478669759958, "idle": 7.678034151299765, "recompute": 23.07717915110066, "mixed": 0.8244629854037541, "unknown": 0.596852611720657, "execution": 68.9042132012546, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 35.414590067, "effective": 70.19082490005431, "idle": 6.416710219434432, "recompute": 23.39246488051125, "mixed": 0.835726988340294, "unknown": 0.6050069493805953, "execution": 69.8534319512546, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 35.281161976, "effective": 70.45627612806376, "idle": 6.06279217916652, "recompute": 23.48093169276971, "mixed": 0.8388875831281662, "unknown": 0.6072949954022229, "execution": 71.9022600762546, "spill": 228.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.196728528, "effective": 74.88024876316813, "idle": 0.1644441588693164, "recompute": 24.95530707796256, "mixed": 0.8915616090012085, "unknown": 0.6454272469025988, "execution": 73.9237444512546, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 33.196728528, "effective": 74.88024876316813, "idle": 0.1644441588693164, "recompute": 24.95530707796256, "mixed": 0.8915616090012085, "unknown": 0.6454272469025988, "execution": 73.9237444512546, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 33.196728528, "effective": 74.88024876316813, "idle": 0.1644441588693164, "recompute": 24.95530707796256, "mixed": 0.8915616090012085, "unknown": 0.6454272469025988, "execution": 73.9237444512546, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 33.196728528, "effective": 74.88024876316813, "idle": 0.1644441588693164, "recompute": 24.95530707796256, "mixed": 0.8915616090012085, "unknown": 0.6454272469025988, "execution": 76.8690569512546, "spill": 224.13482507970184, "saved": 1, "groups": 44}, {"seconds": 33.196728528, "effective": 74.88024876316813, "idle": 0.1644441588693164, "recompute": 24.95530707796256, "mixed": 0.8915616090012085, "unknown": 0.6454272469025988, "execution": 76.8690569512546, "spill": 224.13482507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-input", "projection": 8192, "moe": 262144}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 35.475912553, "effective": 67.47705804110652, "idle": 11.837177292412974, "recompute": 20.685764666480516, "mixed": 1.0125014218122628, "unknown": 1.0045052920558766, "execution": 77.6855089776218, "spill": 236.18170007970184, "saved": 1, "groups": 44}, {"seconds": 34.294968456, "effective": 69.80062435313877, "idle": 8.801298569125589, "recompute": 21.39807707773563, "mixed": 1.0473668155165134, "unknown": 1.0390953397644962, "execution": 79.6747667901218, "spill": 236.18170007970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 262144, "moe": 32768}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 32.00497296, "effective": 72.54262038595391, "idle": 11.418151312195329, "recompute": 16.039228301850752, "mixed": 0.7561796484017401, "unknown": 0.6705381731402031, "execution": 67.9984972588718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 31.910186703, "effective": 72.75810152755156, "idle": 11.155027127012545, "recompute": 16.08687134543589, "mixed": 0.7584258100791595, "unknown": 0.6725299447396342, "execution": 68.3285753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 31.842570084, "effective": 72.91260089167871, "idle": 10.966367836478812, "recompute": 16.121031271842487, "mixed": 0.7600363015974198, "unknown": 0.6739580392973157, "execution": 68.5785753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 31.455179212, "effective": 73.81056671946327, "idle": 9.869861084166441, "recompute": 16.31957219637029, "mixed": 0.7693966401172891, "unknown": 0.6822582683557848, "execution": 69.5785753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 30.924520257, "effective": 75.07714217084612, "idle": 8.323244841340337, "recompute": 16.599612987813536, "mixed": 0.7825993418449816, "unknown": 0.6939656920026832, "execution": 71.9984972588718, "spill": 246.16802820470184, "saved": 1, "groups": 44}, {"seconds": 30.318337602, "effective": 76.57822913571763, "idle": 6.49026641180417, "recompute": 16.931504452478194, "mixed": 0.798246576632998, "unknown": 0.7078407919893444, "execution": 73.5785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 29.095309474, "effective": 79.79721287978488, "idle": 2.559562924276459, "recompute": 17.643224195938657, "mixed": 0.8318010578862145, "unknown": 0.737595044973743, "execution": 74.0785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 29.095309474, "effective": 79.79721287978488, "idle": 2.559562924276459, "recompute": 17.643224195938657, "mixed": 0.8318010578862145, "unknown": 0.737595044973743, "execution": 74.0785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 28.405186801, "effective": 81.73593858633818, "idle": 0.19218349586096778, "recompute": 18.071877917800848, "mixed": 0.8520102110065332, "unknown": 0.7555154011254199, "execution": 77.5434191338718, "spill": 242.13482507970184, "saved": 1, "groups": 44}, {"seconds": 28.405186801, "effective": 81.73593858633818, "idle": 0.19218349586096778, "recompute": 18.071877917800848, "mixed": 0.8520102110065332, "unknown": 0.7555154011254199, "execution": 77.5434191338718, "spill": 242.13482507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "attention-input", "projection": null, "moe": null}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 31.585743064, "effective": 72.78426008347523, "idle": 11.407675449328792, "recompute": 15.80806446719597, "mixed": 0.8965399181086684, "unknown": 0.6734541833288181, "execution": 77.9153673760593, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 30.777472336, "effective": 74.69570317543442, "idle": 9.081084692360553, "recompute": 16.223212132205035, "mixed": 0.9200846382331713, "unknown": 0.6911402784405707, "execution": 79.9153673760593, "spill": 250.16802820470184, "saved": 44, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-input", "projection": 8192, "moe": 32768}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 34.863708705, "effective": 69.19825531510389, "idle": 9.464076876958291, "recompute": 21.33766780793782, "mixed": 1.0609650543200866, "unknown": 1.015812812677641, "execution": 68.9965441338718, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 34.695478792, "effective": 69.53378077481007, "idle": 9.025090271191205, "recompute": 21.441128953998728, "mixed": 1.0661094150552226, "unknown": 1.020738241207552, "execution": 69.6137316338718, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.824245645, "effective": 71.32480769919621, "idle": 6.681790209663078, "recompute": 21.99340209114071, "mixed": 1.0935698903152877, "unknown": 1.0470300615628112, "execution": 71.5629503838718, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.690719708, "effective": 71.6074882670773, "idle": 6.311943512726576, "recompute": 22.080568220196124, "mixed": 1.097904019878114, "unknown": 1.0511797405025622, "execution": 73.6117785088718, "spill": 228.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.519437061, "effective": 71.97339895087208, "idle": 5.833202229624998, "recompute": 22.193398819502924, "mixed": 1.1035142545110657, "unknown": 1.0565512164046902, "execution": 74.6137316338718, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 31.60628626, "effective": 76.32999955623384, "idle": 0.133219539472715, "recompute": 23.536780904293437, "mixed": 1.1703107507069703, "unknown": 1.1205050067783573, "execution": 75.6332628838718, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 31.60628626, "effective": 76.32999955623384, "idle": 0.133219539472715, "recompute": 23.536780904293437, "mixed": 1.1703107507069703, "unknown": 1.1205050067783573, "execution": 75.6332628838718, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 31.60628626, "effective": 76.32999955623384, "idle": 0.133219539472715, "recompute": 23.536780904293437, "mixed": 1.1703107507069703, "unknown": 1.1205050067783573, "execution": 78.5785753838718, "spill": 224.13482507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 8192, "moe": 262144}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 32.906714962, "effective": 72.56431725735747, "idle": 12.73168412233807, "recompute": 14.703998620304455, "mixed": 1.0793906939971627, "unknown": 1.0829322204039942, "execution": 77.7680273167789, "spill": 250.18170007970184, "saved": 1, "groups": 44}, {"seconds": 31.326118573, "effective": 76.22563576893602, "idle": 8.328457957280044, "recompute": 15.44590627378393, "mixed": 1.1338526289884512, "unknown": 1.137572847301755, "execution": 79.6806261651218, "spill": 250.16607507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "attention-input", "projection": 262144, "moe": 8192}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 34.35404896, "effective": 72.41317832714644, "idle": 10.48841191381943, "recompute": 17.098409759034123, "mixed": 0.8723142862983216, "unknown": 0.6236840706883594, "execution": 67.3964007012546, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 34.24282816, "effective": 72.64837652942273, "idle": 10.197678029640878, "recompute": 17.153945440936383, "mixed": 0.8751475654982815, "unknown": 0.6257097982645135, "execution": 67.8964007012546, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 34.00079891, "effective": 73.16551238060306, "idle": 9.558434560913087, "recompute": 17.276053058483853, "mixed": 0.8813771634991268, "unknown": 0.6301638134067009, "execution": 68.3964007012546, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 33.855437288, "effective": 73.47965564402135, "idle": 9.1701148787123, "recompute": 17.350229477266353, "mixed": 0.8851614423134903, "unknown": 0.6328694832009875, "execution": 68.8964007012546, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 33.371595013, "effective": 74.5450096895553, "idle": 7.853206345034102, "recompute": 17.601783965410608, "mixed": 0.8979950670121121, "unknown": 0.6420452211425139, "execution": 69.8456194512546, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 32.889878325, "effective": 75.63682203436672, "idle": 6.50359210168954, "recompute": 17.859585863943753, "mixed": 0.9111474175695358, "unknown": 0.6514488405301816, "execution": 71.8944475762546, "spill": 246.16802820470184, "saved": 44, "groups": 44}, {"seconds": 31.49556755, "effective": 78.98526894778881, "idle": 2.3645001882177543, "recompute": 18.650230863993432, "mixed": 0.9514839715914247, "unknown": 0.6802885220590349, "execution": 73.3964007012546, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 31.49556755, "effective": 78.98526894778881, "idle": 2.3645001882177543, "recompute": 18.650230863993432, "mixed": 0.9514839715914247, "unknown": 0.6802885220590349, "execution": 73.3964007012546, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 30.805444877, "effective": 80.75474590718731, "idle": 0.17720919538077542, "recompute": 19.068044897431914, "mixed": 0.9727997053655405, "unknown": 0.6955287672536474, "execution": 75.9159319512546, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 30.805444877, "effective": 80.75474590718731, "idle": 0.17720919538077542, "recompute": 19.068044897431914, "mixed": 0.9727997053655405, "unknown": 0.6955287672536474, "execution": 76.8612444512546, "spill": 242.13482507970184, "saved": 44, "groups": 44}, {"seconds": 30.805444877, "effective": 80.75474590718731, "idle": 0.17720919538077542, "recompute": 19.068044897431914, "mixed": 0.9727997053655405, "unknown": 0.6955287672536474, "execution": 76.8612444512546, "spill": 242.13482507970184, "saved": 44, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-input", "projection": 8192, "moe": 8192}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 36.785288793, "effective": 69.03146428153693, "idle": 8.814716935475113, "recompute": 22.153818782987962, "mixed": 1.3495691193118207, "unknown": 0.9606477279233576, "execution": 68.4339983575046, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 36.674067993, "effective": 69.24081478729565, "idle": 8.538180933725902, "recompute": 22.22100427897846, "mixed": 1.353661933807715, "unknown": 0.963561067366318, "execution": 68.9339983575046, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 36.286677121, "effective": 69.98001886291263, "idle": 7.561748902635212, "recompute": 22.45823223445216, "mixed": 1.3681134162397477, "unknown": 0.9738478941503628, "execution": 69.9339983575046, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 35.802834846, "effective": 70.92573424206667, "idle": 6.312531238716985, "recompute": 22.761734519216343, "mixed": 1.3866022066000288, "unknown": 0.9870085497977832, "execution": 70.8832171075046, "spill": 232.16802820470184, "saved": 1, "groups": 44}, {"seconds": 35.498026262, "effective": 71.53474761266713, "idle": 5.508071168714715, "recompute": 22.957181218618143, "mixed": 1.3985084532190828, "unknown": 0.9954836316583713, "execution": 73.9339983575046, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 33.584875461, "effective": 75.60969973965746, "idle": 0.12537116312637442, "recompute": 24.264929097216164, "mixed": 1.4781740029868142, "unknown": 1.0521910120237143, "execution": 74.9535296075046, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 33.584875461, "effective": 75.60969973965746, "idle": 0.12537116312637442, "recompute": 24.264929097216164, "mixed": 1.4781740029868142, "unknown": 1.0521910120237143, "execution": 74.9535296075046, "spill": 228.15045007970184, "saved": 1, "groups": 44}, {"seconds": 33.584875461, "effective": 75.60969973965746, "idle": 0.12537116312637442, "recompute": 24.264929097216164, "mixed": 1.4781740029868142, "unknown": 1.0521910120237143, "execution": 77.8988421075046, "spill": 224.13482507970184, "saved": 1, "groups": 44}, {"seconds": 33.584875461, "effective": 75.60969973965746, "idle": 0.12537116312637442, "recompute": 24.264929097216164, "mixed": 1.4781740029868142, "unknown": 1.0521910120237143, "execution": 77.8988421075046, "spill": 224.13482507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 8192, "moe": 8192}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 34.62400006, "effective": 73.18115726112322, "idle": 10.370863192518144, "recompute": 16.44797954635863, "mixed": 1.4336960696042698, "unknown": 1.020612986332117, "execution": 68.4398577325046, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 34.51277926, "effective": 73.41699068369958, "idle": 10.082024550346224, "recompute": 16.500984765954197, "mixed": 1.4383162951333988, "unknown": 1.0239020113038557, "execution": 68.9398577325046, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 34.125388388, "effective": 74.25041920668674, "idle": 9.061277107947445, "recompute": 16.68830368536581, "mixed": 1.4546440390831048, "unknown": 1.0355253308245513, "execution": 69.9398577325046, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.641546113, "effective": 75.3183098329973, "idle": 7.753370556271972, "recompute": 16.92831961073073, "mixed": 1.4755651429711685, "unknown": 1.0504185503633723, "execution": 70.8890764825046, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 32.988448932, "effective": 76.80944316669881, "idle": 5.927094523390367, "recompute": 17.263462309910825, "mixed": 1.5047780179760772, "unknown": 1.071214477917485, "execution": 73.9398577325046, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 31.765420804, "effective": 79.76675042444057, "idle": 2.3051116700704797, "recompute": 17.92813790548896, "mixed": 1.5627147868209301, "unknown": 1.112458239355361, "execution": 74.4398577325046, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 31.765420804, "effective": 79.76675042444057, "idle": 2.3051116700704797, "recompute": 17.92813790548896, "mixed": 1.5627147868209301, "unknown": 1.112458239355361, "execution": 74.4398577325046, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 31.075298131, "effective": 81.53821671214524, "idle": 0.13549588107731225, "recompute": 18.326287406777446, "mixed": 1.597419680118209, "unknown": 1.1371637997174329, "execution": 77.9047014825046, "spill": 242.13482507970184, "saved": 1, "groups": 44}, {"seconds": 31.075298131, "effective": 81.53821671214524, "idle": 0.13549588107731225, "recompute": 18.326287406777446, "mixed": 1.597419680118209, "unknown": 1.1371637997174329, "execution": 77.9047014825046, "spill": 242.13482507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 8192, "moe": 32768}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 32.671094074, "effective": 73.73471288545255, "idle": 11.170652518503719, "recompute": 15.09463459604374, "mixed": 1.1254741122753622, "unknown": 1.0839857985712096, "execution": 68.9945910088718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 32.501106559, "effective": 74.12036069685502, "idle": 10.70605664358974, "recompute": 15.173582659555256, "mixed": 1.1313605748545739, "unknown": 1.089655268681709, "execution": 69.6195910088718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 31.629873412, "effective": 76.1619785770643, "idle": 8.24648804952353, "recompute": 15.591533373412162, "mixed": 1.1625234828176618, "unknown": 1.1196694194344756, "execution": 71.5688097588718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 31.148058878, "effective": 77.34009206273467, "idle": 6.827196536802437, "recompute": 15.832711400462893, "mixed": 1.1805060066189592, "unknown": 1.136989054075975, "execution": 73.6176378838718, "spill": 246.16802820470184, "saved": 1, "groups": 44}, {"seconds": 30.976776231, "effective": 77.76773552017335, "idle": 6.312007858465522, "recompute": 15.920256621361135, "mixed": 1.1870334835941372, "unknown": 1.1432759088906885, "execution": 74.6195910088718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 29.753748103, "effective": 80.96437910479946, "idle": 2.4609619583563362, "recompute": 16.574658936844195, "mixed": 1.2358265073936188, "unknown": 1.1902702771228069, "execution": 75.1195910088718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 29.06362543, "effective": 82.88689747265298, "idle": 0.14487438637485908, "recompute": 16.96822814097216, "mixed": 1.2651715006636735, "unknown": 1.2185335269096882, "execution": 77.6391222588718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 29.06362543, "effective": 82.88689747265298, "idle": 0.14487438637485908, "recompute": 16.96822814097216, "mixed": 1.2651715006636735, "unknown": 1.2185335269096882, "execution": 78.5844347588718, "spill": 242.13482507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "attention-input", "projection": 8192, "moe": 262144}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 32.892146326, "effective": 72.54592940971462, "idle": 12.73732325788754, "recompute": 14.716747332397842, "mixed": 1.0798687792509123, "unknown": 1.083411874275632, "execution": 77.7543554417789, "spill": 250.18170007970184, "saved": 44, "groups": 44}, {"seconds": 31.311549937, "effective": 76.20802324704799, "idle": 8.332333021678485, "recompute": 15.459643731273525, "mixed": 1.134380187868884, "unknown": 1.1381021371251323, "execution": 79.6669542901218, "spill": 250.16607507970184, "saved": 44, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 262144, "moe": 8192}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 34.344721341, "effective": 72.41166363260376, "idle": 10.491260442106377, "recompute": 17.09707592528986, "mixed": 0.8725511965131422, "unknown": 0.6238534558852865, "execution": 67.4120257012546, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 34.233500541, "effective": 72.64692099837924, "idle": 10.200456596069726, "recompute": 17.152622405551032, "mixed": 0.8753860173927925, "unknown": 0.6258802857259341, "execution": 67.9120257012546, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.991471291, "effective": 73.16418839329492, "idle": 9.561057496385851, "recompute": 17.27475411031922, "mixed": 0.8816190227086337, "unknown": 0.6303367370177069, "execution": 68.4120257012546, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.846109669, "effective": 73.4784125449381, "idle": 9.172642062445124, "recompute": 17.348945392616788, "mixed": 0.8854053831612904, "unknown": 0.6330438951341093, "execution": 68.9120257012546, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 33.362267394, "effective": 74.5440464201562, "idle": 7.85540199066723, "recompute": 17.600551589176558, "mixed": 0.898246133756169, "unknown": 0.6422247279228195, "execution": 69.8612444512546, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"seconds": 32.880550706, "effective": 75.63615438004763, "idle": 6.505437053430111, "recompute": 17.85840856652226, "mixed": 0.9114058936528567, "unknown": 0.6516336448127129, "execution": 71.9100725762546, "spill": 246.16802820470184, "saved": 1, "groups": 44}, {"seconds": 31.486239931, "effective": 78.985563685915, "idle": 2.3652006579127534, "recompute": 18.64923565617226, "mixed": 0.9517658432912867, "unknown": 0.6804900536537171, "execution": 73.4120257012546, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 31.486239931, "effective": 78.985563685915, "idle": 2.3652006579127534, "recompute": 18.64923565617226, "mixed": 0.9517658432912867, "unknown": 0.6804900536537171, "execution": 73.4120257012546, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 30.796117258, "effective": 80.75558319463, "idle": 0.17726286902553914, "recompute": 19.06715393634445, "mixed": 0.9730943498149996, "unknown": 0.6957394310620143, "execution": 75.9315569512546, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"seconds": 30.796117258, "effective": 80.75558319463, "idle": 0.17726286902553914, "recompute": 19.06715393634445, "mixed": 0.9730943498149996, "unknown": 0.6957394310620143, "execution": 76.8768694512546, "spill": 242.13482507970184, "saved": 1, "groups": 44}, {"seconds": 30.796117258, "effective": 80.75558319463, "idle": 0.17726286902553914, "recompute": 19.06715393634445, "mixed": 0.9730943498149996, "unknown": 0.6957394310620143, "execution": 76.8768694512546, "spill": 242.13482507970184, "saved": 1, "groups": 44}]}, {"config": {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "attention-input", "projection": 8192, "moe": 8192}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 34.609431424, "effective": 73.16394145510479, "idle": 10.375228746202243, "recompute": 16.460829798692966, "mixed": 1.4342995755075252, "unknown": 1.021042607348209, "execution": 68.4242327325046, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 34.498210624, "effective": 73.3998189673758, "idle": 10.086282201486974, "recompute": 16.513898831137244, "mixed": 1.438923697841471, "unknown": 1.024334406359499, "execution": 68.9242327325046, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 34.110819752, "effective": 74.23340842905228, "idle": 9.065147154133395, "recompute": 16.70144441681432, "mixed": 1.455265313496005, "unknown": 1.035967600805843, "execution": 69.9242327325046, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 33.626977477, "effective": 75.30151695114242, "idle": 7.7567296459637145, "recompute": 16.941753402893863, "mixed": 1.4762044205118554, "unknown": 1.050873636328751, "execution": 70.8734514825046, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"seconds": 32.973880296, "effective": 76.79297649440342, "idle": 5.92971325318115, "recompute": 17.277310252415433, "mixed": 1.505442864303167, "unknown": 1.0716877656733275, "execution": 73.9242327325046, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 31.750852168, "effective": 79.7510064013977, "idle": 2.306169352953538, "recompute": 17.94282424564876, "mixed": 1.5634318265646368, "unknown": 1.1129686823213834, "execution": 74.4242327325046, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 31.750852168, "effective": 79.7510064013977, "idle": 2.306169352953538, "recompute": 17.94282424564876, "mixed": 1.5634318265646368, "unknown": 1.1129686823213834, "execution": 74.4242327325046, "spill": 246.15045007970184, "saved": 44, "groups": 44}, {"seconds": 31.060729495, "effective": 81.52295376409671, "idle": 0.13555943367903825, "recompute": 18.34148680222425, "mixed": 1.5981689292903067, "unknown": 1.1376971717836983, "execution": 77.8890764825046, "spill": 242.13482507970184, "saved": 44, "groups": 44}, {"seconds": 31.060729495, "effective": 81.52295376409671, "idle": 0.13555943367903825, "recompute": 18.34148680222425, "mixed": 1.5981689292903067, "unknown": 1.1376971717836983, "execution": 77.8890764825046, "spill": 242.13482507970184, "saved": 44, "groups": 44}]}], "variants": [{"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 262144, "moe": 8192}, {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "attention-input", "projection": 262144, "moe": 32768}, {"layout": "", "microbatch": 262144, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 262144, "moe": 32768}], "points": [{"budget": 8.0}, {"budget": 12.0}, {"budget": 16.0}, {"budget": 20.0}, {"budget": 24.0}, {"budget": 32.0}, {"budget": 40.0}, {"budget": 48.0}, {"budget": 56.0}, {"budget": 64.0}, {"budget": 66}, {"budget": 67}, {"budget": 67.5, "variant": 0, "ties": 1, "seconds": 34.344721341, "effective": 72.41166363260376, "idle": 10.491260442106377, "recompute": 17.09707592528986, "mixed": 0.8725511965131422, "unknown": 0.6238534558852865, "execution": 67.4120257012546, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"budget": 68, "variant": 1, "ties": 1, "seconds": 32.004217524, "effective": 72.56706296469804, "idle": 11.386915434714629, "recompute": 16.046021600587345, "mixed": 0.7561974974658031, "unknown": 0.6705540007002735, "execution": 67.9965441338718, "spill": 250.16802820470184, "saved": 44, "groups": 44}, {"budget": 68.5, "variant": 2, "ties": 1, "seconds": 31.910186703, "effective": 72.75810152755156, "idle": 11.155027127012545, "recompute": 16.08687134543589, "mixed": 0.7584258100791595, "unknown": 0.6725299447396342, "execution": 68.3285753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"budget": 69, "variant": 2, "ties": 1, "seconds": 31.842570084, "effective": 72.91260089167871, "idle": 10.966367836478812, "recompute": 16.121031271842487, "mixed": 0.7600363015974198, "unknown": 0.6739580392973157, "execution": 68.5785753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"budget": 70, "variant": 2, "ties": 1, "seconds": 31.455179212, "effective": 73.81056671946327, "idle": 9.869861084166441, "recompute": 16.31957219637029, "mixed": 0.7693966401172891, "unknown": 0.6822582683557848, "execution": 69.5785753838718, "spill": 250.16802820470184, "saved": 1, "groups": 44}, {"budget": 72.0, "variant": 2, "ties": 1, "seconds": 30.924520257, "effective": 75.07714217084612, "idle": 8.323244841340337, "recompute": 16.599612987813536, "mixed": 0.7825993418449816, "unknown": 0.6939656920026832, "execution": 71.9984972588718, "spill": 246.16802820470184, "saved": 1, "groups": 44}, {"budget": 74, "variant": 2, "ties": 1, "seconds": 30.318337602, "effective": 76.57822913571763, "idle": 6.49026641180417, "recompute": 16.931504452478194, "mixed": 0.798246576632998, "unknown": 0.7078407919893444, "execution": 73.5785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"budget": 75.0, "variant": 2, "ties": 1, "seconds": 29.095309474, "effective": 79.79721287978488, "idle": 2.559562924276459, "recompute": 17.643224195938657, "mixed": 0.8318010578862145, "unknown": 0.737595044973743, "execution": 74.0785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"budget": 76, "variant": 2, "ties": 1, "seconds": 29.095309474, "effective": 79.79721287978488, "idle": 2.559562924276459, "recompute": 17.643224195938657, "mixed": 0.8318010578862145, "unknown": 0.737595044973743, "execution": 74.0785753838718, "spill": 246.15045007970184, "saved": 1, "groups": 44}, {"budget": 78, "variant": 2, "ties": 1, "seconds": 28.405186801, "effective": 81.73593858633818, "idle": 0.19218349586096778, "recompute": 18.071877917800848, "mixed": 0.8520102110065332, "unknown": 0.7555154011254199, "execution": 77.5434191338718, "spill": 242.13482507970184, "saved": 1, "groups": 44}, {"budget": 80.0, "variant": 2, "ties": 1, "seconds": 28.405186801, "effective": 81.73593858633818, "idle": 0.19218349586096778, "recompute": 18.071877917800848, "mixed": 0.8520102110065332, "unknown": 0.7555154011254199, "execution": 77.5434191338718, "spill": 242.13482507970184, "saved": 1, "groups": 44}]}</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -183,13 +224,14 @@ const label = i => String.fromCharCode(65+i);
 const rate = p => tokens / ranks / p.seconds;
 const plot = $("plot");
 const tag = i => '<strong class="tag">' + label(i) + '</strong>';
-const descriptions = variants.map(v => {
+function describe(v, order=true) {
   const chunk = n => n === v.microbatch ? "full" : size(n);
   return [v.layout, size(v.microbatch) + " microbatch",
-    v.depth*v.breadth > 1 ? v.depth+" × "+v.breadth+" traversal" : "",
+    order && v.depth*v.breadth > 1 ? v.depth+" × "+v.breadth+" traversal" : "",
     v.projection ? chunk(v.projection)+" projection" : "",
     v.moe ? chunk(v.moe)+" MoE" : "", v.retention+" retention"].filter(Boolean).join(" · ");
-});
+}
+const descriptions = variants.map(v => describe(v));
 const startIndex = first>1 && (points[first].budget-points[0].budget)/(points.at(-1).budget-points[0].budget)>0.22 ? first-1 : 0;
 $("zoom").hidden = !startIndex;
 let pinned = ref, selected = ref;
@@ -246,6 +288,96 @@ const bands = [
   {name:"Idle", read:p=>p.idle, format:pct, color:"var(--idle)"},
   {name:"Recompute", read:p=>p.recompute, format:pct, color:"var(--replay)"}
 ];
+const metrics = [...bands,
+  {name:"Seconds per step", read:p=>p.seconds, format:v=>num(v,3)+" s"},
+  {name:"GPU peak (GiB)", read:p=>p.execution, format:v=>num(v,2)+" GiB"},
+  {name:"Host peak (GiB)", read:p=>p.spill, format:v=>num(v,2)+" GiB"}
+];
+metrics.forEach((m,i) => $("metric").add(new Option(m.name, i)));
+// A build can have several traversal orders. Choose its fastest feasible
+// order independently at each budget, even when the plotted metric is idle.
+function groupLines(schedules) {
+  const groups = new Map();
+  for (const {config, samples} of data.series ?? []) {
+    const name = describe(config, schedules);
+    if (!groups.has(name)) groups.set(name, {name, samples:points.map(()=>null)});
+    const line = groups.get(name);
+    samples.forEach((p,i) => {
+      if (!p) return;
+      const current = line.samples[i];
+      const preferred = descriptions[points[i].variant] === describe(config);
+      if (!current || p.seconds < current.seconds || (p.seconds === current.seconds && preferred)) {
+        line.samples[i] = {...p, config};
+      }
+    });
+  }
+  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,"en",{numeric:true}));
+}
+const builds = groupLines(false), schedules = groupLines(true);
+const modes = {winner:[], builds, schedules};
+$("modes").hidden = schedules.length < 2;
+$("schedules").hidden = schedules.length === builds.length;
+$("builds").hidden = builds.length < 2;
+let curves = [], highlighted = null;
+const palette = ["#007b78","#bc5318","#396bdb","#9b4db6","#aa3b60","#5d7c1f","#0879ac","#8b6828"];
+const dashes = ["","8 4","3 3","10 3 2 3","3 3 3 6"];
+function color(j) {
+  return "light-dark("+palette[j%palette.length]+",color-mix(in srgb,"+palette[j%palette.length]+" 55%,white))";
+}
+function setMode(mode) {
+  curves = modes[mode];
+  highlighted = null;
+  for (const name in modes) $(name).setAttribute("aria-pressed",mode===name);
+  $("compare").hidden = $("metricLabel").hidden = $("key").hidden = !curves.length;
+  $("curveHelp").textContent = (mode==="builds" ?
+    "Each line uses that build’s fastest traversal at each budget." :
+    "Each line fixes both the build and traversal order.")+
+    " Gaps indicate that Plan found no schedule. Select rows to show or hide lines. "+
+    "Winners only keeps lines that tied for fastest at least once.";
+  $("curves").replaceChildren();
+  curves.forEach((c,j) => {
+    const tr = $("curves").insertRow();
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.disabled = !c.samples.some(Boolean);
+    box.checked = !box.disabled;
+    c.box = box;
+    c.tr = tr;
+    c.color = color(j);
+    c.dash = dashes[Math.floor(j/palette.length)%dashes.length];
+    label.innerHTML = '<svg height="10" aria-hidden="true"><path d="M0 5 H24" stroke="'+c.color+
+      '" stroke-width="3" stroke-dasharray="'+c.dash+'"/></svg>';
+    label.prepend(box);
+    label.append(c.name);
+    tr.insertCell().append(label);
+    for (let i=0; i<6; i++) tr.insertCell();
+    tr.onclick = e => { if (!e.target.closest("label,input")) box.click(); };
+    const highlight = () => { highlighted=box.checked ? c : null; draw(); };
+    tr.onpointerenter = box.onfocus = box.onchange = highlight;
+    tr.onpointerleave = box.onblur = () => { highlighted=null; draw(); };
+  });
+  display(selected);
+}
+for (const mode in modes) $(mode).onclick = () => setMode(mode);
+$("metric").onchange = () => draw();
+function setVisible(condition) {
+  for (const c of curves) c.box.checked = !c.box.disabled && condition(c);
+  highlighted = null;
+  draw();
+}
+$("showAll").onclick = () => setVisible(()=>true);
+$("clear").onclick = () => setVisible(()=>false);
+$("showBest").onclick = () => setVisible(c=>c.samples.some((p,i)=>p && p.seconds===points[i].seconds));
+function updateTable() {
+  $("currentBudget").textContent = "Configurations at "+points[selected].budget+" GiB";
+  for (const c of curves) {
+    const p = c.samples[selected];
+    const values = p ? [num(rate(p)),num(p.seconds,3),pct(p.effective),pct(p.idle),pct(p.recompute),
+      p.config.depth+" × "+p.config.breadth] : ["No plan","—","—","—","—","—"];
+    values.forEach((v,j)=>c.tr.cells[j+1].textContent=v);
+  }
+}
 const ticks = value => value >= 1000 ? num(value / 1000, value % 1000 ? 1 : 0)+"K" : num(value, value>0 && value<0.1 ? 2 : value % 1 ? 1 : 0);
 const nice = v => {
   if (!v) return 1;
@@ -253,11 +385,55 @@ const nice = v => {
   return Math.ceil(v / unit * 2) / 2 * unit;
 };
 let xs = [];
+function comparison(top, bottom, left, right, line, text) {
+  const m = metrics[$("metric").selectedIndex];
+  const active = curves.filter(c=>c.box.checked);
+  const samples = active.flatMap(c=>c.samples.filter(Boolean).map(m.read)).filter(v=>v!=null);
+  for (const c of curves) {
+    c.tr.classList.toggle("off", !c.box.checked);
+    c.tr.classList.toggle("current", c===highlighted);
+  }
+  $("key").textContent = m.name+" · "+active.length+" of "+curves.length+" lines";
+  if (!samples.length) {
+    return text(left,top+32,active.length ? "No estimates for this metric" : "Select a configuration below");
+  }
+  const range = Math.max(...samples)-Math.min(...samples);
+  const step = nice(Math.max(range,Math.max(...samples)*.01,.0001)/4);
+  const floor = Math.max(0,Math.floor(Math.min(...samples)/step)*step);
+  const high = Math.max(floor+step,Math.ceil(Math.max(...samples)/step)*step);
+  const y = v => bottom-(v-floor)*(bottom-top)/(high-floor);
+  let svg = "";
+  for (let v=floor; v<=high+step/2; v+=step) {
+    svg += line(left,y(v),right,y(v));
+    const value = num(v,Math.max(0,-Math.floor(Math.log10(step))+1)).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");
+    svg += text(left-8,y(v)+4,value+([1,2,3].includes(metrics.indexOf(m))?"%":""),'text-anchor="end"');
+  }
+  if (highlighted) {
+    const p = highlighted.samples[selected];
+    const v = p ? m.read(p) : null;
+    $("key").textContent = highlighted.name+" · "+(v==null ? "—" : m.format(v));
+    active.push(active.splice(active.indexOf(highlighted),1)[0]);
+  }
+  for (const c of active) {
+    let path="", dots="", connected=false;
+    c.samples.forEach((p,i) => {
+      const value = p ? m.read(p) : null;
+      if (value==null) { connected=false; return; }
+      path += (connected?"L":"M")+xs[i]+" "+y(value)+" ";
+      connected=true;
+      dots += '<circle cx="'+xs[i]+'" cy="'+y(value)+'" r="'+(i===selected?4.5:2.4)+'"/>';
+    });
+    svg += '<g data-curve="'+curves.indexOf(c)+'" fill="'+c.color+'" opacity="'+(highlighted && c!==highlighted ? 0.15 : 1)+'">'+
+      '<path d="'+path+'" fill="none" stroke="'+c.color+'" stroke-width="'+(highlighted===c?3.2:2)+
+      '" stroke-linejoin="round" stroke-dasharray="'+c.dash+'"/>'+dots+'</g>';
+  }
+  return svg;
+}
 function draw() {
   const p = points[selected], width = plot.clientWidth;
   const narrow = width < 600;
-  const left = narrow ? 135 : 200, right = width-15;
-  const dy = narrow ? 88 : 93, height = bands.length*dy+42;
+  const left = curves.length ? 62 : narrow ? 135 : 200, right = width-15;
+  const dy = narrow ? 88 : 93, height = curves.length ? 325 : bands.length*dy+42;
   const low = points[$("full").checked ? 0 : startIndex].budget, high = points.at(-1).budget;
   const x = budget => left+(budget-low)/(high-low)*(right-left);
   xs = points.map(p=>x(p.budget));
@@ -270,7 +446,7 @@ function draw() {
   for (let b = Math.ceil(low/tickStep)*tickStep; b < high; b+=tickStep) {
     if (Math.min(x(b)-left,right-x(b))>26) marks.push(b);
   }
-  const bottom = dy*bands.length-12;
+  const bottom = height-54;
   for (const b of marks) {
     svg += line(x(b),12,x(b),bottom,"var(--line)",'opacity="0.62"');
     svg += text(x(b),bottom+30,b,'text-anchor="middle"');
@@ -283,6 +459,10 @@ function draw() {
     svg += line(xs[i],10,xs[i],bottom,"var(--ref)",'stroke-dasharray="4 4" stroke-width="1.5"');
   }
   if (!published.includes(selected)) svg += line(xs[selected],10,xs[selected],bottom,"var(--ink)",'opacity=".55"');
+  if (curves.length) {
+    plot.innerHTML = svg+comparison(12,bottom,left,right,line,text)+"</svg>";
+    return;
+  }
   bands.forEach((band,k) => {
     const values = points.map(q => fit(q) ? band.read(q) : null);
     const valid = values.filter(v => v!=null);
@@ -324,7 +504,8 @@ function display(i) {
   const subtitle = !fit(p) ? "No plan found" : i === ref ? "Reference budget" :
     (delta>0?"+":"")+num(delta,1)+"% tok/s vs. "+reference+" GiB";
   const aggregate = fit(p) && ranks>1 ? " · "+num(tokens/p.seconds)+" tok/s total" : "";
-  $("selected").innerHTML = p.budget+' GiB <span>'+subtitle+aggregate+'</span>';
+  const detail = curves.length && fit(p) ? "Winner · "+num(rate(p))+" tok/s/GPU · "+num(p.seconds,3)+" s / step" : subtitle+aggregate;
+  $("selected").innerHTML = p.budget+' GiB <span>'+detail+'</span>';
   const earlier = points.slice(0,i).filter(q=>fit(q) && q.seconds<p.seconds).sort((a,b)=>a.seconds-b.seconds)[0];
   $("faster").hidden = !earlier;
   if (earlier) {
@@ -332,7 +513,7 @@ function display(i) {
   }
   const choice = $("choice");
   if (fit(p)) {
-    choice.innerHTML = tag(p.variant);
+    choice.innerHTML = (curves.length ? "Winner · " : "") + tag(p.variant);
     const tie = p.ties>1 ? " · "+p.ties+" tied for fastest" : "";
     choice.append(descriptions[p.variant]+tie);
   } else {
@@ -341,6 +522,7 @@ function display(i) {
   for (const button of $("quick").children) button.setAttribute("aria-pressed", +button.dataset.index===i);
   for (const [j,button] of Array.from($("variants").children).entries()) button.setAttribute("aria-pressed", j===p.variant);
   rows.forEach((row,j)=>row.classList.toggle("current",j===i));
+  if (curves.length) updateTable();
   plot.setAttribute("aria-valuenow",i);
   plot.setAttribute("aria-valuetext",p.budget+" GiB, "+(fit(p)?
     num(rate(p))+" tokens per second per GPU, "+num(p.seconds,3)+" seconds, effective compute "+pct(p.effective)+", idle "+pct(p.idle)+", recompute "+pct(p.recompute):
@@ -361,31 +543,42 @@ function nearest(e) {
 plot.onpointermove = e => {
   if (e.pointerType==="touch") return;
   const i = nearest(e);
-  if (i!==selected) display(i);
+  const match = e.target.closest("[data-curve]");
+  const next = match ? curves[+match.dataset.curve] : null;
+  if (i!==selected || highlighted!==next) {
+    highlighted=next;
+    display(i);
+  }
 };
-plot.onpointerleave = () => { if (selected!==pinned) display(pinned); };
+plot.onpointerleave = () => {
+  highlighted=null;
+  display(pinned);
+};
 plot.onclick = e => choose(nearest(e));
 plot.onkeydown = e => {
   const keys = {ArrowLeft:pinned-1, ArrowDown:pinned-1, ArrowRight:pinned+1,
     ArrowUp:pinned+1, Home:0, End:points.length-1, Escape:ref};
   if (Object.hasOwn(keys,e.key)) { e.preventDefault(); choose(keys[e.key]); }
 };
-$("csv").onclick = () => {
+function download(all) {
   const header = ["device_gib","spill_budget_gib","gpus","global_tokens","sequence_length","step_seconds","tokens_per_second","tokens_per_second_per_gpu",
     "effective_compute_percent","idle_percent","recompute_percent","mixed_percent","unclassified_percent","execution_gib","spill_gib","save_choices","total_choices",
     "layout","microbatch","depth","breadth","retention","projection_chunk","moe_chunk","status"];
-  const lines = points.map(p => {
-    const v = variants[p.variant] || {};
+  const samples = all ? data.series.flatMap(s=>s.samples.map((v,i)=>({budget:points[i].budget,...v,config:s.config}))) : points;
+  const lines = samples.map(p => {
+    const v = p.config || variants[p.variant] || {};
     return [p.budget,data.spill,ranks,tokens,data.sequence,p.seconds,fit(p)?tokens/p.seconds:null,fit(p)?rate(p):null,p.effective,p.idle,p.recompute,p.mixed,p.unknown,
       p.execution,p.spill,p.saved,p.groups,v.layout,v.microbatch,v.depth,v.breadth,v.retention,v.projection,v.moe,fit(p)?"planned":"no plan"];
   });
   const csv = [header,...lines].map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  link.download = data.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+data.sequence+"-"+ranks+"-"+data.gpu.toLowerCase().replaceAll(" ","")+"-memory.csv";
+  link.download = data.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+data.sequence+"-"+ranks+"-"+data.gpu.toLowerCase().replaceAll(" ","")+(all?"-schedules":"-memory")+".csv";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
+$("csv").onclick = () => download(false);
+$("exportAll").onclick = () => download(true);
 choose(ref);
 new ResizeObserver(draw).observe(plot);
 </script>

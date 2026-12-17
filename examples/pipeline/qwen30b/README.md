@@ -59,13 +59,13 @@ Use `--layout compare-8` on Build to compare [DP8 and EP8](layouts.py) with
 8K, 16K, 32K and 64K tokens per microbatch. Plan can reuse the same
 `measurements.lm` at each device budget. Spill stays at 96 GiB per rank.
 The [shared memory sweep](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html)
-reuses one set of measurements for every GPU budget. The linked 24 GiB
-Plan used a separate Measure job, so its prediction can differ slightly.
+reuses one set of measurements for every GPU budget. The 20 and 24 GiB
+Plans came from separate Measure jobs, so their predictions can differ.
 
 | Plan option | Selected layout | Tokens per microbatch | Microbatches per rank | Reports |
 | --- | --- | ---: | ---: | --- |
 | `--device-gib 10` | EP8 | 16K | 16 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/runtime.html) |
-| `--device-gib 20` | DP8 | 32K | 8 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/memory.html) |
+| `--device-gib 20` | DP8 | 32K | 8 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) |
 | `--device-gib 24` (default) | DP8 | 64K | 4 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html) |
 
 For example, after Measure with the default output directory, keep the 20 GiB

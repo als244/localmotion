@@ -68,7 +68,7 @@ def test_budget_winners_and_ties(tmp_path):
         6: [(other, None), (original, None)],
         8: [(other, {"seconds": 7}), (original, None)],
         12: [(other, {"seconds": 6}), (original, {"seconds": 6})],
-        16: [(other, {"seconds": 5}), (original, {"seconds": 6})],
+        16: [(original, {"seconds": 6}), (other, {"seconds": 5})],
         24: [(other, {"seconds": 5.5}), (original, {"seconds": 5.5})],
     }
     args = dict(
@@ -82,6 +82,12 @@ def test_budget_winners_and_ties(tmp_path):
     assert data["points"][0] == {"budget": 6}
     assert data["variants"] == [other, original]
     assert [p["variant"] for p in data["points"][1:]] == [0, 1, 0, 0]
+    # Schedule identity survives reordering, including gaps and non-winning times.
+    series = {
+        s["config"]["microbatch"]: [p and p["seconds"] for p in s["samples"]]
+        for s in data["series"]
+    }
+    assert series == {4096: [None, 7, 6, 5, 5.5], 8192: [None, None, 6, 6, 5.5]}
     # Preserve a slower independent search at a higher budget.
     assert data["points"][-1]["seconds"] == 5.5
     output = tmp_path / "memory.html"
@@ -96,6 +102,9 @@ def test_budget_winners_and_ties(tmp_path):
         write_report(data, output, related_runs=[(16, "../other-run")])
     with pytest.raises(ValueError, match="saved Plan"):
         report(**args, baseline_seconds=5)
+    results[16][1] = results[16][0]
+    with pytest.raises(ValueError, match="distinct candidates"):
+        report(**args, baseline_seconds=6)
 
 
 def _benchmark_rows(readme):
@@ -110,7 +119,7 @@ def _benchmark_rows(readme):
                 group = int(model.get("rowspan", "1"))
                 assert group == int(hardware.get("rowspan", "1")) > 0
             if not sweep:
-                sizes, host, measurement, memory, links = cells
+                sizes, host, memory, measurement, links = cells
                 sweep = int(sizes.get("rowspan", "1"))
                 assert 0 < sweep == int(memory.get("rowspan", "1")) <= group
             else:
@@ -169,13 +178,26 @@ def test_benchmark_rows_link_matching_offline_reports(tmp_path):
         assert set(grid(data["gpu"], device)) <= set(budgets)
         assert budgets[-1] == (80 if data["gpu"] == "H100" else 32)
         assert data["points"][budgets.index(device)]["seconds"] > 0
-        for p in data["points"]:
+        series = data["series"]
+        assert len(series) == data["candidates"]
+        assert len({json.dumps(s["config"], sort_keys=True) for s in series}) == len(
+            series
+        )
+        assert all(len(s["samples"]) == len(budgets) for s in series)
+        for i, p in enumerate(data["points"]):
+            fits = [s["samples"][i] for s in series if s["samples"][i] is not None]
             if "seconds" not in p:
-                assert set(p) == {"budget"}
+                assert set(p) == {"budget"} and not fits
                 continue
-            assert p["execution"] <= p["budget"] and p["spill"] <= spill
-            assert p["effective"] == pytest.approx(100 - p["idle"] - p["recompute"])
-            assert 0 <= p["variant"] < len(data["variants"])
+            assert p["seconds"] == min(row["seconds"] for row in fits)
+            for row in fits:
+                assert row["execution"] <= p["budget"] and row["spill"] <= spill
+                assert row["effective"] == pytest.approx(
+                    100 - row["idle"] - row["recompute"]
+                )
+            config = data["variants"][p["variant"]]
+            winner = next(s for s in series if s["config"] == config)["samples"][i]
+            assert winner.items() <= p.items()
         # A stale copy must not silently lose report changes.
         regenerated = tmp_path / "memory.html"
         write_report(data, regenerated)

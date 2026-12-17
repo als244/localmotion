@@ -54,6 +54,16 @@ directory. Repeat the flag for additional runs. Every point in the sweep
 uses the same `measurements.lm`. A Plan created from a separate Measure job
 can give a different prediction at the same budget.
 
+The default **Winner** view shows the fastest plan at each budget.
+**Compare builds** draws one line per layout, microbatch size and build
+configuration. Each point uses that build's fastest traversal even when
+you plot a metric such as idle time. **Compare schedules** separates
+the depth and breadth choices when a build has multiple traversals.
+Select configurations to isolate their lines. A gap means the planner
+found no schedule for that configuration at that budget. **Download all
+schedules** includes those gaps and every candidate, including ones that
+never won. A workload with only one candidate needs no comparison view.
+
 The chart uses the Plan timeline for idle and confirmed replay. Effective
 compute subtracts both shares from 100%. It includes mixed and unclassified
 work. To inspect how much of the step those intervals occupy, see the
