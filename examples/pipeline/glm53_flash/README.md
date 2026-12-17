@@ -12,10 +12,15 @@ eight ranks. The shared outer factors stay replicated. Both layouts use
 the same model settings. Measure profiles both layouts, then Plan selects
 the fastest feasible schedule at 50 GiB device and 96 GiB spill per GPU.
 
-At these budgets Plan selected DP8. Even with recomputation, EP8 retained
-the routed inputs and gate/up activations for backward in 42 MoE layers.
-Those tensors alone totaled 173.86 GiB per rank, exceeding the combined
-device and spill budgets.
+Both layouts fit. Plan selected DP8 at 10.85 seconds per update, compared
+with 12.33 seconds for EP8. With 96 GiB of host memory per rank, the lowest
+device budgets that produced a plan in the sweep were 34 GiB for DP8 and
+39.75 GiB for EP8. The [memory report](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/memory.html)
+shows the fastest feasible layout at each budget.
+
+When a stage uses recomputation, EP8 keeps the selected expert IDs and
+routing weights. It repeats the expert dispatch during backward to regenerate
+the routed inputs and gate/up activations.
 
 From the repository root, set `GLM_CHECKPOINT` to the absolute pretrained checkpoint
 directory accessible on the service and workers. Its default is

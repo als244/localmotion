@@ -68,7 +68,7 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td align="right">4K / 2M</td><td align="right">24 / 96 → <strong>15,639</strong></td>
       <td><a href="examples/pipeline/qwen30b/README.md#eight-gpus">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/memory.html">Memory</a></td></tr>
     <tr><td><strong>GLM-5.3-Flash</strong><br />LoRA</td><td align="center">8 × H100</td>
-      <td align="right">32K / 256K</td><td align="right">50 / 96 → <strong>2,916</strong></td>
+      <td align="right">32K / 256K</td><td align="right">50 / 96 → <strong>2,892</strong></td>
       <td><a href="examples/pipeline/glm53_flash/README.md">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/memory.html">Memory</a></td></tr>
   </tbody>
 </table>
