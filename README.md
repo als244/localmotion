@@ -37,7 +37,7 @@ LocalMotion supports full-parameter, partial-parameter, and LoRA training. The m
 [Distributed H100](#distributed-h100) · [Single H100](#single-h100) · [Single RTX 5090](#single-rtx-5090)
 
 **Seq / Global Batch** gives sequence length and global batch size in tokens.
-**GPU / Host** gives the memory budgets per GPU in GiB.
+**GPU / Host** shows the memory budget per rank in GiB.
 The arrow points to **measured tok/s/GPU**, calculated from the global batch, traced update time and GPU count.
 
 **Code** opens the runnable example. **Plan** shows the predicted schedule and **Runtime** shows the traced update.
