@@ -154,6 +154,18 @@ can satisfy it; otherwise it returns a structured no-progress status.
   evictions before fetches. Task admission refuses a write-back of an object
   whose eviction is collective, because the conversion may reduce into its
   source allocation.
+- `localmotion_bind_spill_view()` lets a newly registered, nonresident object
+  share the persistent spill allocation of a spill-only object. Both objects
+  must retain their spill copies and have no queued actions. The source has a
+  transfer descriptor. The view has no conversion and its size must equal the
+  source's `spill_size_bytes`. Either object can be unregistered first. The
+  allocation stays live until the last owner releases it.
+
+  The two objects have independent device allocations and versions. The plan
+  must order the update after all reads of the old weight and finish with
+  both objects in spill. For example, a sharded optimizer can fetch and update
+  just its rank's bytes after backward releases the full device weight. The
+  next step gathers the full weight from the updated shards.
 - `localmotion_rekey_object()` changes the public identity without changing
   the retained object record.
 - `localmotion_write_object()` and `localmotion_read_object()` move bytes

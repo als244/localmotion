@@ -2,12 +2,14 @@
 
 ## Pipeline
 
-Each workload has a Build, Measure, Plan and Execute script. The scripts pass
-`builds.lm`, `measurements.lm` and `plans.lm` between phases.
+Run Build, Measure and Plan separately, then use Execute in examples that
+include training. The scripts pass `builds.lm`, `measurements.lm` and
+`plans.lm` between phases.
 
 | Workload | What it shows |
 | --- | --- |
 | [Qwen3-30B-A3B pretraining](pipeline/qwen30b/README.md) | Fixed-length FineWeb-Edu batches, microbatch search and eight- or sixteen-rank layout comparisons |
+| [Qwen3.5-397B-A17B full fine-tuning](pipeline/qwen35_397b/README.md) | Plan a 2M-token update with DP32 or four EP8 groups and compare device budgets on CPU |
 | [GLM-5.3-Flash LoRA fine-tuning](pipeline/glm53_flash/README.md) | Loading a pretrained model, assistant-only supervision on 32K conversations and exporting trained adapters |
 | [Qwen4-35B-A3B fine-tuning](pipeline/qwen4/README.md) | One FineWeb-Edu sequence per update with rank-32 LoRA at 64K, 200K or 256K, or training the last two decoder blocks at 64K or 128K |
 

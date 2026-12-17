@@ -739,6 +739,14 @@ def test_transfer_names_use_stage_owners_and_preserve_tied_weights(
     names = transfer_names(program, result, covers, {"t1": owners})
     assert names["A_w", "w"] == "embed.weight, head.weight"
     assert names["A_a", "a"] == f"{expected} · {task_name}"
+    local = dataclasses.replace(
+        program,
+        sources={"full": ["embed.weight", "head.weight"]},
+        bindings={**program.bindings, "optimizer_spill_sources": {"A_w": "full"}},
+    )
+    assert transfer_names(local, result, covers, {})["A_w", "w"] == (
+        "embed.weight, head.weight · optimizer shard"
+    )
 
 
 def test_an_evicts_spill_copy_is_held_from_its_issue() -> None:

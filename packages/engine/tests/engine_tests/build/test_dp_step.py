@@ -85,7 +85,7 @@ def test_step_build_measure_plan_and_local_owned_updates(
         "optimizer",
         "weight_communication",
     }
-    for ordering in ("tail", "stage_interleaved"):
+    for ordering in ("tail", "stage_interleaved", "stage_delayed"):
         plan = plan_program(
             measured,
             memory_budgets=MemoryBudgets(
@@ -96,7 +96,10 @@ def test_step_build_measure_plan_and_local_owned_updates(
         )
         assert plan.simulation_only_reasons
         assert plan._accumulation_plan is None
-        _check_completion(plan)
+        if ordering == "stage_delayed":
+            _check_replica_update(plan)
+        else:
+            _check_completion(plan)
 
     def alignment_copy(*args, **kwargs):
         raise AssertionError("saved optimizer inserted an unmeasured alignment copy")
@@ -120,6 +123,36 @@ def test_step_build_measure_plan_and_local_owned_updates(
         )
         assert result.returncode == 0, result.stdout + result.stderr
         assert "roundtrip passed" in result.stdout
+
+
+def _check_replica_update(plan):
+    bindings = plan.program.bindings
+    assert len(bindings["optimizer_spill_sources"]) == 2
+    tasks = plan._costed_program.selected_tasks(plan.selections)
+    times = {i.task_id: i for i in plan.timeline.task_intervals}
+    forms = bindings["collective_tasks"]
+    scatters = {}
+    completed = set()
+    for task in tasks:
+        if task.phase == "gradient_communication":
+            form = forms[task.measurement_id]
+            if form["operation"] == "reduce_scatter":
+                assert form["groups"] == ((0, 1), (2, 3))
+                scatters[task.outputs[0]] = task.task_id
+            else:
+                assert form["operation"] == "all_reduce"
+                assert form["groups"] == ((0, 2), (1, 3))
+                value = task.inputs[0]
+                earlier = scatters[value]
+                assert earlier in task.dependencies
+                assert times[earlier].end_ns <= times[task.task_id].start_ns
+                (update,) = [
+                    t for t in tasks if t.phase == "optimizer" and value in t.inputs
+                ]
+                assert task.task_id in update.dependencies
+                assert times[task.task_id].end_ns <= times[update.task_id].start_ns
+                completed.add(value)
+    assert len(completed) == len(scatters) == 2
 
 
 def _check_completion(plan):

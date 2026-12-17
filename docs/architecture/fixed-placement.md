@@ -65,28 +65,30 @@ first aligned gap wide enough; if none, take the address just past them all.
 
 ## The resident slice
 
-Objects under `minimum_object_bytes_evict_eligible` are never cut, so their
-leases run from their first access to their last: long-lived and small, the
-worst shape for a placer whose other leases come and go. Placing them among
-the rest would leave holes the size of nothing useful across the whole layout,
-and they are too small for packing them on their own to be worth the
-machinery. So every lease of such an object gets a static home instead: a
-range of its own in the resident slice, which follows the main assignment at
-the end of the fixed range. The leases left out of the assignment above are
-walked in lease order, each taking the next offset that satisfies its own
-alignment, and the fixed range ends past the last of them. Nothing in the
-slice is ever reused, so nothing in it needs a completion dependency, and the
-certificate's `fixed_slice_bytes` is the main assignment's extent plus
-`resident_slice_bytes`.
+Objects under `minimum_object_bytes_evict_eligible` stay on the device from
+their first access to their last. Small, long-lived leases can leave holes
+throughout the layout. PressureFit usually gives each such lease its own
+static home in the resident slice at the end of the fixed range.
 
-The slice's size is known before the search, because it depends on the program
-rather than on any schedule: one home per such object, plus one for every task
-that mutates it in place, since that task holds both generations, each rounded
-up to the alignment. A search takes that sum out of the capacity it plans
-against, so these objects are never charged per boundary again, and every plan
-it measures lays the slice out from the leases the plan actually has, exactly
-as the final layout does. How the shipped search settles them is
-[prepare](pressurefit.md#prepare-the-residency-problem).
+An object that starts and ends in spill memory and is read and updated in
+place by a single task uses the main assignment. It already requires one
+fetch and one write-back. The placer can reuse the range outside that
+lifetime without any extra transfers. For example, several small optimizer
+shards updated by different tasks can share space when their lifetimes
+allow it. A second task reading a shard, even immediately after the update,
+keeps it subject to the usual small-object rule.
+
+The placer assigns the remaining leases in order, each at the next aligned
+offset in the resident slice. These ranges never overlap, so they need no
+reuse dependencies. The certificate's `fixed_slice_bytes` is the extent of
+the main assignment plus `resident_slice_bytes`.
+
+The search reserves one aligned home per resident object plus one for
+every task that mutates it in place, since that task holds both generations.
+During [preparation](pressurefit.md#prepare-the-residency-problem) it
+subtracts that sum from capacity once. It excludes those objects from
+per-boundary charges. Each candidate and the final layout use the leases
+actually present in the schedule to lay out the slice.
 
 ## The occupancy index
 

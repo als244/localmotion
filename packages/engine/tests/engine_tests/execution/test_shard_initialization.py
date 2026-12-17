@@ -10,7 +10,11 @@ from engine_tests.execution._spill import MemorySpill
 from localmotion import Parallelism, Program
 from localmotion.artifacts.tensors import tensor_geometry
 from localmotion.execution.tensor_regions import tensor_regions
-from localmotion.execution.tensors import tensor_entries, visit_tensors
+from localmotion.execution.tensors import (
+    tensor_entries,
+    verify_initialization,
+    visit_tensors,
+)
 from localmotion.ir import AliasGroupSpec, DeviceSpec, ObjectSpec
 
 
@@ -141,6 +145,25 @@ def host_storage(program, rank):
     state.spill = MemorySpill(values)
     state.spill_sizes = state.spill.sizes
     return state, values
+
+
+def test_local_update_view_takes_initial_value_only_from_a_loaded_weight():
+    original = fixture()
+    for source in ("weight", "unknown"):
+        program = replace(
+            original,
+            bindings={
+                **original.bindings,
+                "optimizer_spill_sources": {"update": source},
+            },
+        )
+        state, _ = host_storage(program, rank=1)
+        state.initial.add("update")
+        if source == "weight":
+            verify_initialization(state)
+            state.initial.remove(source)
+        with pytest.raises(ValueError, match=r"loader binding.*update"):
+            verify_initialization(state)
 
 
 def columns_program(optimizer_groups):

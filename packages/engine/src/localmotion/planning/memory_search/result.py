@@ -31,10 +31,11 @@ if TYPE_CHECKING:
 class ResidentSlice:
     """The part of the fixed layout reserved for objects that stay resident.
 
-    Objects under `GenericPlanningOptions.minimum_object_bytes_evict_eligible`
-    are never evicted, so each of their leases gets a fixed home in a slice
-    at the end of the layout. The planner sizes the slice before the search
-    and takes it out of the capacity the search plans against.
+    The planner reserves fixed homes at the end of the layout for small
+    objects protected by `GenericPlanningOptions.minimum_object_bytes_evict_eligible`.
+    Single-task in-place updates of spill-backed objects use ordinary placement
+    outside this slice. The planner subtracts the slice from available capacity
+    before the search.
 
     Parameters
     ----------

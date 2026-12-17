@@ -178,6 +178,12 @@ target_link_libraries(localmotion_collective_order_canary PRIVATE
 add_test(NAME localmotion_collective_order_canary COMMAND localmotion_collective_order_canary)
 set_tests_properties(localmotion_collective_order_canary PROPERTIES TIMEOUT 10)
 
+add_executable(localmotion_spill_view_canary runtime/spill_view_canary.c)
+target_link_libraries(localmotion_spill_view_canary PRIVATE
+  localmotion localmotion_backend_mock localmotion_build_options Threads::Threads)
+add_test(NAME localmotion_spill_view_canary COMMAND localmotion_spill_view_canary)
+set_tests_properties(localmotion_spill_view_canary PROPERTIES TIMEOUT 10)
+
 add_executable(
   localmotion_admission_replay_canary
   runtime/admission_replay_canary.c

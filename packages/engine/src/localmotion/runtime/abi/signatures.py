@@ -284,6 +284,11 @@ _RUNTIME_SIGNATURES: tuple[tuple[str, Sequence[object], object], ...] = (
         ctypes.c_uint32,
     ),
     (
+        "localmotion_bind_spill_view",
+        [ctypes.c_size_t, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint32],
+        ctypes.c_uint32,
+    ),
+    (
         "localmotion_memory_pool_base",
         [ctypes.c_size_t, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
         ctypes.c_uint32,

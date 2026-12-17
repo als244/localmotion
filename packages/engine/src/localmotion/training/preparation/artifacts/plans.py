@@ -12,6 +12,7 @@ from localmotion.planning.memory_search.admission.layout.dependencies import (
     simulator_reuse_dependencies,
 )
 from localmotion.planning.training.bind import bind_training
+from localmotion.planning.training.optimizer_shards import local_optimizer_shards
 from localmotion.planning.training.publications import elide_weight_gathers
 from localmotion.simulator import SimulationAdmission, simulate
 from localmotion.step.ordering import StepDataOrdering
@@ -68,6 +69,8 @@ def validate_plan(
         # reproducible from the original measured Program before admission.
         if path.measured_program.digest != expected.digest:
             expected = elide_weight_gathers(expected)
+        if path.program.bindings.get("optimizer_spill_sources"):
+            expected = local_optimizer_shards(expected)
         if path.measured_program.digest != expected.digest:
             raise ValueError(
                 "saved Plan differs from its source operation/count/ordering"

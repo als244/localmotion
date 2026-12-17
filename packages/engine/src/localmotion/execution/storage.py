@@ -98,12 +98,15 @@ class Storage(TensorLayout):
             a.alias_group_id: a.retain_spill_copy for a in plan.program.alias_groups
         }
         self.spill.aligned_aliases = set(self.mapped)
-        for alias in self.initial - bridge.objects.registered_aliases():
+        views = plan.program.bindings.get("optimizer_spill_sources", {})
+        for alias in self.initial - bridge.objects.registered_aliases() - views.keys():
             bridge.objects.reserve_spill(
                 alias,
                 retain_spill_copy=retain[alias],
                 transfer_address=(transfer_descriptors or {}).get(alias, 0),
             )
+        for alias, source_alias in views.items():
+            bridge.objects.bind_spill_view(alias, source_alias)
         for alias, descriptor in (transfer_descriptors or {}).items():
             # Gradients can be first produced by backward. Register their
             # transfer behavior without inventing an initial spill value.

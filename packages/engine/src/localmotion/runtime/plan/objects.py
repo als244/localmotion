@@ -195,6 +195,23 @@ class PlanObjects:
                 transfer_address=transfer_address,
             )
 
+    def bind_spill_view(self, alias_id: str, source: str) -> None:
+        """Bind an independent device generation to a retained host shard."""
+        if (
+            source not in self._registered
+            or alias_id in self._registered
+            or self._spill_size(alias_id) != 0
+            or self._size(alias_id) != self._spill_size(source)
+        ):
+            raise PlanningError("invalid optimizer spill view")
+        self._register(
+            alias_id,
+            initially_resident=False,
+            retain_spill_copy=True,
+            transfer_address=0,
+            spill_source=source,
+        )
+
     def _register(
         self,
         alias_id: str,
@@ -202,9 +219,14 @@ class PlanObjects:
         initially_resident: bool,
         retain_spill_copy: bool,
         transfer_address: int,
+        spill_source: str | None = None,
     ) -> None:
         size = self._size(alias_id)
-        if self._spill_size(alias_id) != size and transfer_address == 0:
+        if (
+            self._spill_size(alias_id) != size
+            and not transfer_address
+            and not spill_source
+        ):
             raise PlanningError("sharded host storage requires a transfer descriptor")
         if size:
             require_status(
@@ -221,6 +243,17 @@ class PlanObjects:
                 f"register plan object {alias_id}",
             )
         self._registered.add(alias_id)
+        if spill_source is not None:
+            require_status(
+                self.library,
+                self.runtime_library.localmotion_bind_spill_view(
+                    self.runtime._runtime_handle,
+                    self.runtime_object_id(alias_id),
+                    self.runtime_object_id(spill_source),
+                    self.spill_pool_id,
+                ),
+                f"bind persistent spill of {alias_id} to {spill_source}",
+            )
         self._bind_plan_object(alias_id)
 
     def unregister(self, alias_ids: Iterable[str]) -> None:

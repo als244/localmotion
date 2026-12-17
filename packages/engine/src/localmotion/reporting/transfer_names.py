@@ -27,15 +27,19 @@ def transfer_names(
     owners: Mapping[str, tuple[str, ...]],
 ) -> dict[tuple[str, str | None], str]:
     task_names = program.bindings.get("task_names", {})
+    shard_sources = program.bindings.get("optimizer_spill_sources", {})
     names = {}
     for alias, object_id in {(s.alias_group_id, s.object_id) for s in result.transfers}:
         obj = result.facts.objects.get(object_id) if object_id is not None else None
-        sources = program.sources.get(alias, ())
+        sources = program.sources.get(shard_sources.get(alias, alias), ())
         # A transient value can reuse storage that originally held a named input.
         if sources and not (
             obj and obj.category in {"saved activations", "recomputed activations"}
         ):
-            names[alias, object_id] = ", ".join(dict.fromkeys(sources))
+            label = ", ".join(dict.fromkeys(sources))
+            names[alias, object_id] = (
+                f"{label} · optimizer shard" if alias in shard_sources else label
+            )
             continue
         if obj is None or obj.producer is None:
             continue

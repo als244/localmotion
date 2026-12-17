@@ -19,6 +19,7 @@ from localmotion_client.config.plan_candidates import OptimizerOrdering
 from .admission.program import caller_output_aliases, program_admission
 from .costs import simulation_inputs
 from .training.bind import bind_training
+from .training.optimizer_shards import local_optimizer_shards
 from .training.publications import elide_weight_gathers
 
 if TYPE_CHECKING:
@@ -140,8 +141,9 @@ def _plan_program(
             accumulate=accumulate,
             optimizer_ordering=optimizer_ordering,
         )
+        resolved = elide_weight_gathers(replace(program, program=traversal))
         return _plan_bound(
-            elide_weight_gathers(replace(program, program=traversal)),
+            local_optimizer_shards(resolved),
             memory_budgets=memory_budgets,
             communication_info=communication_info,
             pool_memory=pool_memory,

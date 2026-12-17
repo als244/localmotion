@@ -78,6 +78,14 @@ all-gather if no later task or caller needs the full weight. The next full-weigh
 fetch gathers the updated shards. Replicated weight storage with a sharded
 optimizer still requires each rank to receive the other ranks' updates.
 
+With `stage_delayed`, Plan can also give the optimizer a device buffer the size
+of its local weight shard. The full weight can then leave device memory after
+its last backward use, before the optimizer runs. Both device buffers fetch
+from the same persistent host shard. Plan charges the extra local fetch and
+counts the host storage once. This requires matching shard sizes and rank
+order, a terminal update, and explicit dependencies on all old-weight readers.
+Gradient reductions still finish before the update.
+
 ## Groups, replicas and custom layouts
 
 For automatic replica placement and explicit per-rank GPU selection on a
