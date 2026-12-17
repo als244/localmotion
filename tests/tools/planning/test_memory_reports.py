@@ -104,23 +104,23 @@ def _benchmark_rows(readme):
         group = sweep = 0
         for row in ET.fromstring(table).findall("tbody/tr"):
             cells = row.findall("td")
-            if not group:
-                model, hardware, sizes, host, *cells = cells
+            first = not group
+            if first:
+                model, hardware, *cells = cells
                 group = int(model.get("rowspan", "1"))
                 assert group == int(hardware.get("rowspan", "1")) > 0
-                assert group == int(host.get("rowspan", "1"))
-            elif not sweep:
-                sizes, *cells = cells
             if not sweep:
-                measurement, memory, links = cells
+                sizes, host, measurement, memory, links = cells
                 sweep = int(sizes.get("rowspan", "1"))
                 assert 0 < sweep == int(memory.get("rowspan", "1")) <= group
             else:
-                measurement, links = cells
+                host, measurement, links = cells
+            if first or host.text != "—":
+                host_gib = int(host.text)
             budget = int(measurement.text.split("→")[0])
             yield (
                 hardware.text,
-                int(host.text),
+                host_gib,
                 sizes.text,
                 budget,
                 {a.text: a.attrib["href"] for a in [*links, *memory]},
