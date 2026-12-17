@@ -2,6 +2,7 @@
 
 import json
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -74,23 +75,43 @@ def test_budget_winners_and_ties(tmp_path):
         report(**args, baseline_seconds=5)
 
 
+def _benchmark_rows(readme):
+    section = readme.split("## Benchmarked workloads\n", 1)[1].split("\n## ", 1)[0]
+    for table in re.findall(r"<table>.*?</table>", section, re.DOTALL):
+        remaining = 0
+        for row in ET.fromstring(table).findall("tbody/tr"):
+            cells = row.findall("td")
+            if not remaining:
+                model, hardware, *cells = cells
+                remaining = int(model.get("rowspan", "1"))
+                assert remaining == int(hardware.get("rowspan", "1")) > 0
+            _, measurement, links = cells
+            budget, _ = measurement.text.split("→")
+            yield hardware.text, budget, {a.text: a.attrib["href"] for a in links}
+            remaining -= 1
+        assert remaining == 0
+
+
 def test_benchmark_rows_link_matching_offline_reports(tmp_path):
     root = Path(__file__).resolve().parents[3]
-    rows = (root / "README.md").read_text().splitlines()
     urls = set()
-    for row in rows:
-        if not row.startswith("|") or "[Runtime](" not in row:
-            continue
-        base = re.search(r"\[Plan\]\(([^)]+)/plans.html\)", row)[1]
-        assert f"[Memory]({base}/memory.html)" in row
+    for hardware, budget, links in _benchmark_rows((root / "README.md").read_text()):
+        assert set(links) == {"Code", "Plan", "Runtime", "Memory"}
+        base, filename = links["Plan"].rsplit("/", 1)
+        assert filename == "plans.html" and base not in urls
+        assert links["Runtime"] == f"{base}/runtime.html"
+        assert links["Memory"] == f"{base}/memory.html"
         urls.add(base)
-        path = root / "docs/_extra/reports" / base.split("/")[-1] / "memory.html"
+        folder = root / "docs/_extra/reports" / base.split("/")[-1]
+        assert (folder / "plans.html").is_file() and (folder / "runtime.html").is_file()
+        path = folder / "memory.html"
         payload = re.search(
             r'<script type="application/json" id="data">(.*?)</script>',
             path.read_text(),
         )[1]
         data = json.loads(payload)
-        device, spill = (int(n) for n in row.split("|")[-4].split("/"))
+        assert hardware == f"{data['ranks']} \N{MULTIPLICATION SIGN} {data['gpu']}"
+        device, spill = (int(n) for n in budget.split("/"))
         assert (data["reference"], data["spill"]) == (device, spill)
         budgets = [point["budget"] for point in data["points"]]
         assert budgets == sorted(set(budgets))

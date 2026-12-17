@@ -36,48 +36,112 @@ LocalMotion supports full-parameter, partial-parameter, and LoRA training. The m
 
 [Distributed H100](#distributed-h100) · [Single H100](#single-h100) · [Single RTX 5090](#single-rtx-5090)
 
-Model names link to runnable examples. Sequence length and global batch are in tokens.
-**GPU / spill** lists the GPU and host spill budgets per rank in GiB. Allow extra host RAM for staging, tracing and the file cache.
+**Seq / Global Batch** gives sequence length and global batch size in tokens.
+**GPU / Spill** gives device and host spill budgets per GPU in GiB. The arrow points to **measured tok/s/GPU**, calculated from the global batch, traced update time and GPU count.
 
-Throughput uses the update in each **Runtime** report, dividing global tokens by elapsed seconds and GPU count.
+**Code** opens the runnable example. **Plan** shows the predicted schedule and **Runtime** shows the traced update.
+**Memory** estimates throughput, step time, idle, recompute and effective compute at different device budgets.
+The planner reconsiders the original candidates at each budget, keeping the workload, GPU count, spill budget and transfer rates fixed.
+Effective compute is 100% minus idle and confirmed recompute.
+
+Allow extra host RAM for staging, tracing and the file cache.
 All LoRA runs use rank 32, alpha 32 and the [default targets for each model family](docs/python/advanced/build/moe-lora.md).
 
-**Memory** shows offline Plan estimates of step time, tok/s/GPU, effective compute, idle and recompute as the device budget changes.
-Effective compute is 100% minus idle and confirmed recompute.
-The planner reconsiders the original candidates at each budget, keeping the workload, GPU count, spill budget and transfer rates fixed.
+<details open>
+<summary>
 
 ### Distributed H100
 
-| Model | Training | GPUs | Seq. length | Global batch | GPU / spill | tok/s/GPU | Reports |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| [Qwen3-30B-A3B](examples/pipeline/qwen30b/README.md#sixteen-gpus) | Pretraining (DP16) | 16 | 4K | 2M | 20 / 96 | 14,579 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/memory.html) |
-| [Qwen3-30B-A3B](examples/pipeline/qwen30b/README.md#eight-gpus) | Pretraining (EP8) | 8 | 4K | 2M | 10 / 96 | 9,729 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html) |
-| [Qwen3-30B-A3B](examples/pipeline/qwen30b/README.md#eight-gpus) | Pretraining (DP8) | 8 | 4K | 2M | 20 / 96 | 14,784 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/memory.html) |
-| [Qwen3-30B-A3B](examples/pipeline/qwen30b/README.md#eight-gpus) | Pretraining (DP8) | 8 | 4K | 2M | 24 / 96 | 15,639 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/memory.html) |
-| [GLM-5.3-Flash](examples/pipeline/glm53_flash/README.md) | LoRA | 8 | 32K | 256K | 50 / 96 | 2,916 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/memory.html) |
+</summary>
+
+<table>
+  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Spill → tok/s/GPU</th><th>Links</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Qwen3-30B-A3B</strong><br />Pretraining</td><td align="center">16 × H100</td>
+      <td align="right">4K / 2M</td><td align="right">20 / 96 → <strong>14,579</strong></td>
+      <td><a href="examples/pipeline/qwen30b/README.md#sixteen-gpus">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/memory.html">Memory</a></td></tr>
+    <tr><td rowspan="2"><strong>Qwen3-30B-A3B</strong><br />Pretraining</td><td rowspan="2" align="center">8 × H100</td>
+      <td align="right">4K / 2M</td><td align="right">10 / 96 → <strong>9,729</strong></td>
+      <td><a href="examples/pipeline/qwen30b/README.md#eight-gpus">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html">Memory</a></td></tr>
+    <tr>
+      <td align="right">4K / 2M</td><td align="right">24 / 96 → <strong>15,639</strong></td>
+      <td><a href="examples/pipeline/qwen30b/README.md#eight-gpus">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/memory.html">Memory</a></td></tr>
+    <tr><td><strong>GLM-5.3-Flash</strong><br />LoRA</td><td align="center">8 × H100</td>
+      <td align="right">32K / 256K</td><td align="right">50 / 96 → <strong>2,916</strong></td>
+      <td><a href="examples/pipeline/glm53_flash/README.md">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/memory.html">Memory</a></td></tr>
+  </tbody>
+</table>
+
+</details>
+
+<details open>
+<summary>
 
 ### Single H100
 
-| Model | Training | Seq. length | Global batch | GPU / spill | tok/s/GPU | Reports |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| [Qwen4-35B-A3B](examples/pipeline/qwen4/README.md#256k-lora) | LoRA | 256K | 256K | 75 / 256 | 9,472 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/memory.html) |
-| [Qwen4-35B-A3B](examples/pipeline/qwen4/README.md#h100-benchmark) | Last two blocks | 128K | 128K | 24 / 112 | 24,045 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/memory.html) |
+</summary>
+
+<table>
+  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Spill → tok/s/GPU</th><th>Links</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Qwen4-35B-A3B</strong><br />LoRA</td><td align="center">1 × H100</td>
+      <td align="right">256K / 256K</td><td align="right">75 / 256 → <strong>9,472</strong></td>
+      <td><a href="examples/pipeline/qwen4/README.md#256k-lora">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/memory.html">Memory</a></td></tr>
+    <tr><td><strong>Qwen4-35B-A3B</strong><br />Last two blocks</td><td align="center">1 × H100</td>
+      <td align="right">128K / 128K</td><td align="right">24 / 112 → <strong>24,045</strong></td>
+      <td><a href="examples/pipeline/qwen4/README.md#h100-benchmark">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/memory.html">Memory</a></td></tr>
+  </tbody>
+</table>
+
+</details>
+
+<details open>
+<summary>
 
 ### Single RTX 5090
 
-| Model | Training | Seq. length | Global batch | GPU / spill | tok/s/GPU | Reports |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| [Qwen3.5-9B](examples/client/qwen35_9b_full.py) | Full Finetune | 8K | 64K | 24 / 128 | 3,642 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/memory.html) |
-| [Inkling-2-Mini](examples/client/inkling2_mini_8gib.py) | LoRA | 8K | 64K | 8 / 64 | 3,888 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora-8gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora-8gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora-8gib/memory.html) |
-| [Inkling-2-Mini](examples/client/inkling2_mini_lora.py) | LoRA | 8K | 64K | 30 / 64 | 4,357 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/memory.html) |
-| [Inkling-2-Mini](examples/client/inkling2_mini_64k.py) | LoRA | 64K | 64K | 30 / 64 | 2,869 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-64k/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-64k/memory.html) |
-| [Qwen4-35B-A3B](examples/pipeline/qwen4/README.md#64k-lora) | LoRA | 64K | 64K | 24 / 112 | 4,704 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/memory.html) |
-| [Qwen4-35B-A3B](examples/pipeline/qwen4/README.md#64k-last-two-blocks) | Last two blocks | 64K | 64K | 24 / 112 | 12,164 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/memory.html) |
-| [Qwen4-35B-A3B](examples/pipeline/qwen4/README.md#128k-last-two-blocks) | Last two blocks | 128K | 128K | 24 / 112 | 12,197 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/memory.html) |
-| [Qwen3.6-27B](examples/client/qwen36_27b_64k.py) | LoRA | 64K | 64K | 30 / 128 | 957 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/memory.html) |
-| [Qwen3.5-35B-A3B](examples/client/qwen35_35b_lora.py) | LoRA | 8K | 64K | 24 / 128 | 6,889 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/memory.html) |
-| [Qwen3.5-35B-A3B](examples/client/qwen35_35b_32k.py) | LoRA | 32K | 32K | 12 / 128 | 4,427 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/memory.html) |
-| [Qwen3.5-35B-A3B](examples/client/qwen35_35b_128k.py) | LoRA | 128K | 128K | 31 / 128 | 2,698 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/memory.html) |
+</summary>
+
+<table>
+  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Spill → tok/s/GPU</th><th>Links</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Qwen3.5-9B</strong><br />Full Finetune</td><td align="center">1 × RTX 5090</td>
+      <td align="right">8K / 64K</td><td align="right">24 / 128 → <strong>3,642</strong></td>
+      <td><a href="examples/client/qwen35_9b_full.py">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/memory.html">Memory</a></td></tr>
+    <tr><td rowspan="3"><strong>Inkling-2-Mini</strong><br />LoRA</td><td rowspan="3" align="center">1 × RTX 5090</td>
+      <td align="right">8K / 64K</td><td align="right">8 / 64 → <strong>3,888</strong></td>
+      <td><a href="examples/client/inkling2_mini_8gib.py">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora-8gib/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora-8gib/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora-8gib/memory.html">Memory</a></td></tr>
+    <tr>
+      <td align="right">8K / 64K</td><td align="right">30 / 64 → <strong>4,357</strong></td>
+      <td><a href="examples/client/inkling2_mini_lora.py">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-lora/memory.html">Memory</a></td></tr>
+    <tr>
+      <td align="right">64K / 64K</td><td align="right">30 / 64 → <strong>2,869</strong></td>
+      <td><a href="examples/client/inkling2_mini_64k.py">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-64k/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-64k/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/inkling-2-mini-64k/memory.html">Memory</a></td></tr>
+    <tr><td><strong>Qwen4-35B-A3B</strong><br />LoRA</td><td align="center">1 × RTX 5090</td>
+      <td align="right">64K / 64K</td><td align="right">24 / 112 → <strong>4,704</strong></td>
+      <td><a href="examples/pipeline/qwen4/README.md#64k-lora">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-64k/memory.html">Memory</a></td></tr>
+    <tr><td rowspan="2"><strong>Qwen4-35B-A3B</strong><br />Last two blocks</td><td rowspan="2" align="center">1 × RTX 5090</td>
+      <td align="right">64K / 64K</td><td align="right">24 / 112 → <strong>12,164</strong></td>
+      <td><a href="examples/pipeline/qwen4/README.md#64k-last-two-blocks">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-64k/memory.html">Memory</a></td></tr>
+    <tr>
+      <td align="right">128K / 128K</td><td align="right">24 / 112 → <strong>12,197</strong></td>
+      <td><a href="examples/pipeline/qwen4/README.md#128k-last-two-blocks">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k/memory.html">Memory</a></td></tr>
+    <tr><td><strong>Qwen3.6-27B</strong><br />LoRA</td><td align="center">1 × RTX 5090</td>
+      <td align="right">64K / 64K</td><td align="right">30 / 128 → <strong>957</strong></td>
+      <td><a href="examples/client/qwen36_27b_64k.py">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/memory.html">Memory</a></td></tr>
+    <tr><td rowspan="3"><strong>Qwen3.5-35B-A3B</strong><br />LoRA</td><td rowspan="3" align="center">1 × RTX 5090</td>
+      <td align="right">8K / 64K</td><td align="right">24 / 128 → <strong>6,889</strong></td>
+      <td><a href="examples/client/qwen35_35b_lora.py">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/memory.html">Memory</a></td></tr>
+    <tr>
+      <td align="right">32K / 32K</td><td align="right">12 / 128 → <strong>4,427</strong></td>
+      <td><a href="examples/client/qwen35_35b_32k.py">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/memory.html">Memory</a></td></tr>
+    <tr>
+      <td align="right">128K / 128K</td><td align="right">31 / 128 → <strong>2,698</strong></td>
+      <td><a href="examples/client/qwen35_35b_128k.py">Code</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/plans.html">Plan</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/runtime.html">Runtime</a> · <a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/memory.html">Memory</a></td></tr>
+  </tbody>
+</table>
+
+</details>
 
 ## Install
 

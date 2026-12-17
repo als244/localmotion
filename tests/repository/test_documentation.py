@@ -21,6 +21,7 @@ DOCS = ROOT / "docs"
 ENGINE_REFERENCE = (DOCS / "reference" / "engine", DOCS / "reference" / "internals")
 
 _MARKDOWN_LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
+_HTML_LINK = re.compile(r"""<a\b[^>]*?\bhref=["']([^"']+)["']""", re.IGNORECASE)
 _MARKDOWN_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
 _PYTHON_FENCE = re.compile(r"```python\n(.*?)\n```", re.DOTALL)
 _JSON_FENCE = re.compile(r"```json\n(.*?)\n```", re.DOTALL)
@@ -151,7 +152,8 @@ def test_all_local_markdown_links_and_anchors_resolve() -> None:
     missing: list[str] = []
     anchor_cache: dict[Path, set[str]] = {}
     for document in _markdown_files():
-        for raw in _MARKDOWN_LINK.findall(document.read_text()):
+        text = document.read_text()
+        for raw in _MARKDOWN_LINK.findall(text) + _HTML_LINK.findall(text):
             target, fragment = _local_link(document, raw)
             if target is None:
                 continue
