@@ -65,6 +65,23 @@ on the GPU or move to spill memory. To compare recompute fractions and tail
 saves for already measured forms, reuse `measurements.lm` with `plan_training`.
 [Advanced Plan](../planning.md#memory-and-scheduling)
 
+## Ordered operations and routing
+
+A selective recompute policy can save the expert IDs and routing weights
+while replaying the expert computation. For example, the Quack expert
+parallel forward can reconstruct dispatched rows and gate/up activations
+from the saved routes. Its replay includes communication, which Measure
+times as part of backward.
+
+A provider can set `replayable_ordered_forward = True` on an ordered
+operator overload when replay is safe with the same inputs and weights.
+All participants must execute the same calls in the same order. Replay
+must preserve the forward result and leave no persistent side effects.
+For a selective cut, every ordered forward in the stage must opt in.
+Otherwise Build keeps the ordered results needed by backward. The cost
+and retain policies continue to save those results. Rebuild and remeasure
+when changing this contract.
+
 ## Fused token heads
 
 Both forms keep the gradients computed by the built-in MLOps chunked

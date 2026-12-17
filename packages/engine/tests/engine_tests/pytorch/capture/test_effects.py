@@ -11,6 +11,7 @@ from torch._higher_order_ops.effects import _EffectType, _register_effectful_op
 from torch.fx.experimental.proxy_tensor import make_fx
 
 from localmotion.build.compilation import compile_task
+from localmotion.errors import CaptureError
 from localmotion.pytorch import RetentionPolicy, RetentionRule
 from localmotion.pytorch.capture.aot import capture_graph_pair
 from localmotion.pytorch.capture.export import capture_forward, inference_artifact
@@ -105,14 +106,25 @@ class _Network(nn.Module):
 
 
 @pytest.mark.parametrize("ordered_backward", [False, True])
-@pytest.mark.parametrize("variant", ["save", "recompute", "selected_recompute"])
-def test_graph_pair_keeps_effect_order_and_correct_gradients(variant, ordered_backward):
+@pytest.mark.parametrize(
+    "variant", ["save", "recompute", "selected_recompute", "ordered_replay"]
+)
+def test_graph_pair_keeps_effect_order_and_correct_gradients(
+    variant, ordered_backward, monkeypatch
+):
     model = _Network(ordered_backward)
     x = torch.arange(12, dtype=torch.float32).reshape(4, 3).requires_grad_()
     expected = (x @ model.weight @ model.weight).square().sum()
     expected_grads = torch.autograd.grad(expected, (model.weight, x))
     captured = capture_training(model, lambda m, values: m(values).square().sum(), (x,))
-    if variant == "selected_recompute":
+    if variant in ("selected_recompute", "ordered_replay"):
+        if variant == "ordered_replay":
+            monkeypatch.setattr(
+                torch.ops.localmotion_effect_test.product.default,
+                "replayable_ordered_forward",
+                True,
+                raising=False,
+            )
 
         def forward(weight, value):
             first = _product(value, weight, 1, ordered_backward)
@@ -166,7 +178,11 @@ def test_graph_pair_keeps_effect_order_and_correct_gradients(variant, ordered_ba
     actual_grads = backward(*outputs[1:])
     for actual, reference in zip(actual_grads, expected_grads, strict=True):
         torch.testing.assert_close(actual, reference)
-    expected_events = [("forward", 1), ("forward", 2)] if variant == "recompute" else []
+    expected_events = (
+        [("forward", 1), ("forward", 2)]
+        if variant in ("recompute", "ordered_replay")
+        else []
+    )
     if ordered_backward:
         expected_events += [("backward", 2), ("backward", 1)]
     assert expected_events == _EVENTS
@@ -212,3 +228,65 @@ def test_export_token_removal_preserves_mutation_and_user_output_positions():
     outputs = capture.exported_program.graph_module(*capture.flat_inputs)
     torch.testing.assert_close(outputs[0], model.total + x.sum())
     torch.testing.assert_close(outputs[1], x @ model.weight @ model.weight)
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+def test_replay_keeps_topk_and_respects_unmarked_effects(monkeypatch, mixed):
+    def routed(x, weight):
+        scores, ids = torch.topk(x, 2)
+        if mixed:
+            _marker(scores)
+        y = _product(scores, weight, 1, True)
+        return (y.square() * ids).sum()
+
+    x = torch.tensor([[3.0, 4.0, 1.0], [-3.0, -2.0, 0.0]], requires_grad=True)
+    weight = torch.tensor([[2.0, 1.0], [3.0, -1.0]], requires_grad=True)
+    inputs = (x, weight)
+    expected = routed(*inputs)
+    reference = torch.autograd.grad(expected, inputs)
+    graph = make_fx(routed)(*inputs)
+    policy = RetentionPolicy(default="recompute")
+    old = policy.digest(graph)
+    monkeypatch.setattr(
+        torch.ops.localmotion_effect_test.product.default,
+        "replayable_ordered_forward",
+        True,
+        raising=False,
+    )
+    assert old != policy.digest(graph)
+    pair = capture_graph_pair(
+        graph,
+        inputs,
+        original_output=expected,
+        memory_budget=0,
+        retention=policy,
+        specialize_unit_tangents=True,
+    )
+    assert "aten.topk.default" not in pair.backward.operator_targets
+    _EVENTS.clear()
+    with torch.no_grad():
+        output, *saved = pair.forward.graph_module(*inputs)
+        torch.testing.assert_close(output, expected)
+        expected_events = ([("marker", 0)] if mixed else []) + [("forward", 1)]
+        assert expected_events == _EVENTS
+        _EVENTS.clear()
+        actual = pair.backward.graph_module(*saved)
+    expected_events = ([] if mixed else [("forward", 1)]) + [("backward", 1)]
+    assert expected_events == _EVENTS
+    torch.testing.assert_close(actual, reference)
+
+
+def test_ordered_replay_requires_a_static_boolean(monkeypatch):
+    model = _Network()
+    x = torch.ones(2, 3)
+    graph = make_fx(lambda x: model(x))(x)
+    monkeypatch.setattr(
+        torch.ops.localmotion_effect_test.product.default,
+        "replayable_ordered_forward",
+        1,
+        raising=False,
+    )
+    with pytest.raises(
+        CaptureError, match="replayable_ordered_forward must be a static bool"
+    ):
+        RetentionPolicy().capture_identity(graph)

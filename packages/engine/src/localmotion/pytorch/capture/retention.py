@@ -78,13 +78,25 @@ _BUILTIN_NAMESPACES = frozenset({"aten", "prims"})
 _BUILTIN_FORWARD_CHOICES = frozenset({"aten.topk.default"})
 
 
-def _uses_random_state(node: torch.fx.Node) -> bool:
-    target = (
+def _operator(node: torch.fx.Node) -> object:
+    return (
         node.args[1]
         if node.target is torch.ops.higher_order.with_effects
         else node.target
     )
-    return torch.Tag.nondeterministic_seeded in getattr(target, "tags", ())
+
+
+def _uses_random_state(node: torch.fx.Node) -> bool:
+    return torch.Tag.nondeterministic_seeded in getattr(_operator(node), "tags", ())
+
+
+def _replayable_ordered_forward(node: torch.fx.Node) -> bool:
+    # Export exposes the overload directly. AOT wraps it in with_effects.
+    target = _operator(node)
+    declared = getattr(target, "replayable_ordered_forward", False)
+    if type(declared) is not bool:
+        raise CaptureError(f"{target}.replayable_ordered_forward must be a static bool")
+    return declared and not _uses_random_state(node)
 
 
 def _is_forward_choice(node: torch.fx.Node) -> bool:
@@ -246,9 +258,10 @@ class RetentionPolicy:
     ``default``. Results of top-k, and of any operator overload whose static
     ``retain_for_backward`` attribute is True, are retained unless a rule says
     otherwise. Both variants retain random values needed by backward.
-    Selective cuts also retain ordered-effect results. A rule asking to
-    regenerate either fails capture. Retention decides the saved-state cut only,
-    never where a retained value resides.
+    Selective cuts retain ordered effects unless a recompute policy can
+    replay the entire forward chain. Each ordered overload must declare
+    ``replayable_ordered_forward=True`` for that to be safe. Retention decides
+    the saved-state cut only, never where a retained value resides.
 
     Under the ``"cost"`` default an operator is classed (`OperatorClass`) by
     its flops per byte moved. Flops come from PyTorch's flop counter, so a
@@ -417,6 +430,13 @@ class RetentionPolicy:
             if node.op == "call_function"
             and (indices := _retained_output_indices(node))
         }
+        replayable = {
+            str(_operator(node))
+            for node in graph_module.graph.nodes
+            if node.op == "call_function" and _replayable_ordered_forward(node)
+        }
+        if replayable:
+            result["replayable_ordered_forwards"] = sorted(replayable)
         if output_indices:
             result["retained_output_indices"] = output_indices
         if choices:
@@ -640,13 +660,21 @@ def _mark_retained(
     unknown: set[str] = set()
     actions = _rule_actions(joint_module, policy, scopes)
     choices = _provider_actions(joint_module)
+    # The token orders all effects. Replaying a suffix must never pull an
+    # unmarked operation back through that dependency. A selective cut may
+    # replay a fully opted-in forward chain while keeping its routing inputs.
+    ordered = torch.ops.higher_order.with_effects
+    replay_chain = policy.default == "recompute" and all(
+        _replayable_ordered_forward(node)
+        for node in joint_module.graph.nodes
+        if node.target is ordered and node.meta.get("partitioner_tag") != "is_backward"
+    )
     required = _operator_actions(
         joint_module,
         {
             str(node.target): "retain"
             for node in joint_module.graph.nodes
-            if node.target is torch.ops.higher_order.with_effects
-            or _uses_random_state(node)
+            if (node.target is ordered and not replay_chain) or _uses_random_state(node)
         },
     )
     for name in required:
