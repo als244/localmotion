@@ -12,6 +12,11 @@ eight ranks. The shared outer factors stay replicated. Both layouts use
 the same model settings. Measure profiles both layouts, then Plan selects
 the fastest feasible schedule at 50 GiB device and 96 GiB spill per GPU.
 
+At these budgets Plan selected DP8. Even with recomputation, EP8 retained
+the routed inputs and gate/up activations for backward in 42 MoE layers.
+Those tensors alone totaled 173.86 GiB per rank, exceeding the combined
+device and spill budgets.
+
 From the repository root, set `GLM_CHECKPOINT` to the absolute pretrained checkpoint
 directory accessible on the service and workers. Its default is
 `models/GLM-5.3-Flash`. Prepare the corpus on a machine with the tokenizer
