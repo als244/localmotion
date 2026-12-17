@@ -125,19 +125,19 @@ def _benchmark_rows(readme):
                 group = int(model.get("rowspan", "1"))
                 assert group == int(hardware.get("rowspan", "1")) > 0
             if not sweep:
-                sizes, host, memory, measurement, links = cells
+                sizes, host, memory, device, throughput, links = cells
                 sweep = int(sizes.get("rowspan", "1"))
                 assert 0 < sweep == int(memory.get("rowspan", "1")) <= group
             else:
-                host, measurement, links = cells
+                host, device, throughput, links = cells
             if first or host.text != "—":
                 host_gib = int(host.text)
-            budget = int(measurement.text.split("→")[0])
+            assert int(throughput.findtext("strong").replace(",", "")) > 0
             yield (
                 hardware.text,
                 host_gib,
                 sizes.text,
-                budget,
+                int(device.text),
                 {a.text: a.attrib["href"] for a in [*links, *memory]},
             )
             sweep -= 1
