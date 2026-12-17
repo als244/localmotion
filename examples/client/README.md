@@ -61,6 +61,15 @@ python -m examples.client.saved_plan \
 
 ## Explore hypothetical budgets offline
 
+To compare device budgets or global batches on CPU, run the
+[Memory example](../advanced/memory_report.py) with your exported measurements.
+For a fixed update already specified in the archive, omit `--tokens-per-update`.
+
+```bash
+python -m examples.advanced.memory_report measurements.lm \
+    --tokens-per-update 1048576 2097152 --device-gib 12 16 24 --spill-gib 96
+```
+
 With exported server measurements (see [offline planning](../../docs/python/advanced/offline-sweeps.md)) and the [CPU planner](../../docs/install.md#cpu-planner-and-service), compare budgets and transfer speeds on a laptop:
 
 ```bash

@@ -357,3 +357,17 @@ averaging 23,381 tokens/s or 5.61 seconds per update.
 Update 51 ran at **24,045 tokens/s** in the runtime trace (5.45 seconds), including
 0.93 seconds outside compute tasks (17.08%) and 0.12 seconds of confirmed forward replay (2.21%).
 [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html)
+
+## Predict performance across memory budgets
+
+After Measure, run the [Memory example](../../advanced/memory_report.py) on CPU.
+It calls `localmotion.write_memory_report` and writes `memory.html` beside the
+measurements. The command uses the default 64K LoRA variant. For another variant, change the directory, update size and budgets together.
+
+```bash
+python -m examples.advanced.memory_report "runs/qwen4/measurements.lm" \
+    --tokens-per-update 65536 --device-gib 20 22 24 28 32 --spill-gib 112
+```
+
+To compare global batches or save executable winners, see the
+[offline sweep guide](../../../docs/python/advanced/offline-sweeps.md).

@@ -50,7 +50,8 @@ exclude_patterns = [
     *(
         f"python/advanced/{page.name}"
         for page in (ROOT / "docs/python/advanced").glob("*.md")
-        if page.stem not in {"deployment", "planning", "writing-extensions"}
+        if page.stem
+        not in {"deployment", "offline-sweeps", "planning", "writing-extensions"}
     ),
     "examples/README.md",
     "examples/diagnostics.md",
@@ -114,6 +115,8 @@ RETURNED_ONLY = {
         "TrainingResult",
     ),
     "localmotion": (
+        "MemoryReport",
+        "MemoryBatch",
         "RuntimeFrontend",
         "ChunkPolicy",
         "PartitionPolicy",

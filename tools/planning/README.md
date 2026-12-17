@@ -18,9 +18,11 @@ and produces comparison tables and HTML reports on a laptop.
 
 ## Device memory reports
 
-Generate a standalone `memory.html` beside a benchmark's `plans.html` and
-`runtime.html`. The input directory must contain the original `measurements.lm`
-and `plans.lm` for that row. From the repository root, with the CPU planner
+Use [`localmotion.write_memory_report`](../../docs/python/advanced/offline-sweeps.md)
+with `measurements.lm` to write an interactive chart and optionally save
+executable winners. The benchmark CLI calls that same function with the
+hardware grid, links to the neighboring Plan and Runtime pages, and a saved
+`plans.lm` for verification. From the repository root, with the CPU planner
 installed, run this example for the 32K Qwen3.5 workload.
 
 ```bash
@@ -36,8 +38,16 @@ transfer rates. It compares complete training steps with symmetric ranks,
 including the archived layout alternatives. For exports containing one
 microbatch per capture, it derives the full step's accumulation count and
 tries every depth and breadth that multiply to that count. Smaller client
-batches are excluded. The original budget must reproduce the selected
-configuration and predicted step time.
+batches are excluded. By default the original budget must reproduce the
+selected configuration and predicted step time.
+
+To refresh predictions after the planner changes, keep the Plan and Runtime
+from the measured run together. Pass `--reference-gib` with that run's GPU
+budget to mark it without checking the old Plan. This mode reads only
+`measurements.lm`. Set `--tokens-per-update` for a microbatch export and
+`--spill-gib` if the host budget differs from Measure. For example, append
+`--reference-gib 24 --tokens-per-update 65536 --spill-gib 112` for the 64K
+Qwen4 LoRA run. The chart distinguishes updated estimates from the original run.
 
 Use `--gpu H100` for the 80 GiB grid or `--gpu "RTX 5090"` for 32 GiB. The
 tool includes the original device budget and refines the first transition

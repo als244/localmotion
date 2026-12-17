@@ -2,18 +2,20 @@
 
 import json
 import re
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
 
-from tools.planning.memory_reports.report import (
+from localmotion.reporting.memory import (
+    MemorySeries,
     configuration,
-    grid,
     observation,
-    report,
     write_report,
 )
+from tools.planning.memory_reports import __main__ as publisher
+from tools.planning.memory_reports.__main__ import grid
 
 
 @pytest.mark.parametrize("width,label", [(32, "EP32"), (8, "4 x EP8")])
@@ -71,14 +73,18 @@ def test_budget_winners_and_ties(tmp_path):
         16: [(original, {"seconds": 6}), (other, {"seconds": 5})],
         24: [(other, {"seconds": 5.5}), (original, {"seconds": 5.5})],
     }
-    args = dict(
-        title="Example </script>",
-        gpu="RTX 5090",
-        settings=settings,
-        ranks=1,
-        results=results,
-    )
-    data = report(**args, baseline_seconds=6)
+
+    def chart(seconds):
+        series = MemorySeries(settings)
+        for budget, rows in results.items():
+            index = series.append(budget, rows)
+            if index is not None:
+                assert series.variants[series.points[-1]["variant"]] == rows[index][0]
+        return series.report(
+            title="Example </script>", gpu="RTX 5090", ranks=1, baseline_seconds=seconds
+        )
+
+    data = chart(6)
     assert data["points"][0] == {"budget": 6}
     assert data["variants"] == [other, original]
     assert [p["variant"] for p in data["points"][1:]] == [0, 1, 0, 0]
@@ -101,10 +107,10 @@ def test_budget_winners_and_ties(tmp_path):
     with pytest.raises(ValueError, match="directory name"):
         write_report(data, output, related_runs=[(16, "../other-run")])
     with pytest.raises(ValueError, match="saved Plan"):
-        report(**args, baseline_seconds=5)
+        chart(5)
     results[16][1] = results[16][0]
     with pytest.raises(ValueError, match="distinct candidates"):
-        report(**args, baseline_seconds=6)
+        chart(6)
 
 
 def _benchmark_rows(readme):
@@ -175,7 +181,7 @@ def test_benchmark_rows_link_matching_offline_reports(tmp_path):
         runs.setdefault(sweep, {})[device] = folder.name
         budgets = [point["budget"] for point in data["points"]]
         assert budgets == sorted(set(budgets))
-        assert set(grid(data["gpu"], device)) <= set(budgets)
+        assert set(grid(data["gpu"])) <= set(budgets)
         assert budgets[-1] == (80 if data["gpu"] == "H100" else 32)
         assert data["points"][budgets.index(device)]["seconds"] > 0
         series = data["series"]
@@ -204,3 +210,49 @@ def test_benchmark_rows_link_matching_offline_reports(tmp_path):
         assert regenerated.read_bytes() == path.read_bytes()
     assert runs == links_by_sweep
     assert urls
+
+
+@pytest.mark.parametrize("historical", [False, True])
+def test_publisher_delegates_to_engine(monkeypatch, tmp_path, historical):
+    calls = []
+
+    def record(*args, **kwargs):
+        calls.append((args, kwargs))
+
+    monkeypatch.setattr(publisher, "write_memory_report", record)
+    argv = [
+        "memory_reports",
+        str(tmp_path),
+        str(tmp_path / "memory.html"),
+        "--title",
+        "Training",
+        "--gpu",
+        "H100",
+        "--also-run",
+        "24",
+        "other-run",
+    ]
+    if historical:
+        argv.extend(
+            [
+                "--reference-gib",
+                "10",
+                "--tokens-per-update",
+                "65536",
+                "--spill-gib",
+                "96",
+            ]
+        )
+    monkeypatch.setattr(sys, "argv", argv)
+    publisher.main()
+    ((args, kwargs),) = calls
+    assert args == (tmp_path / "measurements.lm", tmp_path / "memory.html")
+    assert kwargs["related_runs"] == [(24, "other-run")]
+    assert set(grid("H100")) <= set(kwargs["device_gib"])
+    if historical:
+        assert kwargs["reference_plan"] is None
+        assert kwargs["reference_gib"] == 10 and kwargs["spill_gib"] == 96
+        assert kwargs["global_batch"].limits["token_capacity"] == 65536
+    else:
+        assert kwargs["reference_plan"] == tmp_path / "plans.lm"
+        assert kwargs["global_batch"] is None

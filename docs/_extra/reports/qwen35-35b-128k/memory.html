@@ -45,7 +45,7 @@ button:hover,button[aria-pressed=true] {background:var(--wash); border-color:var
 #selected span {font-size:13px; color:var(--muted); font-weight:500; margin-left:9px}
 #budgetRow {border-top:1px solid var(--line); padding-top:14px; margin-top:16px}
 #modes {margin-top:14px}
-#metric {padding:5px; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px}
+#metric,#batch {padding:5px; font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px}
 #compare {margin-top:16px; border-top:1px solid var(--line); padding-top:14px}
 #key {font-size:13px; font-weight:600; min-height:1.5em; margin-top:12px}
 #curves label {display:flex; gap:8px; align-items:center; white-space:normal; cursor:pointer}
@@ -105,8 +105,10 @@ details p {margin-top:8px; max-width:105ch}
 <main>
 <header>
   <div>LocalMotion &nbsp; <b>Device memory</b></div>
+  <label id="batchLabel" hidden>Global batch <select id="batch"></select></label>
   <nav aria-label="Reports" id="reports"><span aria-current="page">Memory</span></nav>
 </header>
+<div id="chart">
 <h1 id="title"></h1>
 <p id="workload"></p>
 <p class="note" id="source" hidden></p>
@@ -125,7 +127,7 @@ details p {margin-top:8px; max-width:105ch}
   </div>
   <div class="row" id="budgetRow">
     <div id="selected"></div>
-    <div class="legend"><label id="zoom"><input type="checkbox" id="full"> Full range</label><span><i></i>README budget</span><span><i class="cross">×</i>No plan found</span></div>
+    <div class="legend"><label id="zoom"><input type="checkbox" id="full"> Full range</label><span id="marker"><i></i><span id="markerName">README budget</span></span><span><i class="cross">×</i>No plan found</span></div>
   </div>
   <div id="key" hidden></div>
   <div id="plot" tabindex="0" role="slider" aria-label="Device budget per GPU" aria-valuemin="0"></div>
@@ -158,8 +160,8 @@ details p {margin-top:8px; max-width:105ch}
   <details>
     <summary>How to read these estimates</summary>
     <p>The CPU planner reuses the original task timings and transfer rates. Only the device budget per GPU changes.
-    The global batch, sequence length, precision, GPU count and spill budget stay fixed. The upper end uses nominal
-    hardware capacity. Actual free device memory can be lower.</p>
+    The global batch, sequence length, precision, GPU count and spill budget stay fixed. A budget is a planner input. Actual free
+    device memory can be lower.</p>
     <p>The fastest admitted plan at each sampled budget sets the step time. Throughput divides global tokens by
     that duration and the GPU count. Idle is the share of step time without compute. Recompute counts confirmed
     forward replay during backward.</p>
@@ -185,22 +187,30 @@ details p {margin-top:8px; max-width:105ch}
   <p class="note">Save choices count stage and microbatch pairs using the save option out of all selectable pairs.
   Recompute time comes from the work within the selected tasks.</p>
 </section>
+</div>
 <noscript>Enable JavaScript to explore the memory estimates.</noscript>
 </main>
-<script type="application/json" id="data">{"title": "Qwen3.5-35B-A3B · LoRA", "gpu": "RTX 5090", "ranks": 1, "sequence": 131072, "tokens": 131072, "spill": 128, "reference": 31, "candidates": 1, "series": [{"config": {"layout": "", "microbatch": 131072, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 8192, "moe": 8192}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 49.707873997, "effective": 85.72133926220953, "idle": 3.8183256381364243, "recompute": 10.460335099654051, "mixed": 0.7997294835502156, "unknown": 0.6198342178516728, "execution": 25.88463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"seconds": 49.319924061, "effective": 86.39562229718496, "idle": 3.061761731693515, "recompute": 10.542615971121538, "mixed": 0.8060201461549854, "unknown": 0.6247098264363242, "execution": 26.38463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"seconds": 48.931976961, "effective": 87.0805921922211, "idle": 2.2932068775687333, "recompute": 10.626200930210153, "mixed": 0.8124105108543644, "unknown": 0.6296627096133239, "execution": 26.88463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"seconds": 48.131034257, "effective": 88.52968976623004, "idle": 0.6672799825681918, "recompute": 10.803030251201776, "mixed": 0.8259297356407522, "unknown": 0.6401408504019216, "execution": 27.90319348499179, "spill": 95.64001182094216, "saved": 1, "groups": 41}, {"seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 29.79088879749179, "spill": 93.61657432094216, "saved": 1, "groups": 41}, {"seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 30.80651379749179, "spill": 92.60094932094216, "saved": 1, "groups": 41}, {"seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 31.31432629749179, "spill": 92.09313682094216, "saved": 1, "groups": 41}]}], "variants": [{"layout": "", "microbatch": 131072, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 8192, "moe": 8192}], "points": [{"budget": 4.0}, {"budget": 6.0}, {"budget": 8.0}, {"budget": 10.0}, {"budget": 12.0}, {"budget": 14.0}, {"budget": 16.0}, {"budget": 18.0}, {"budget": 20.0}, {"budget": 22.0}, {"budget": 24.0}, {"budget": 24.5}, {"budget": 25.0}, {"budget": 25.5}, {"budget": 26.0, "variant": 0, "ties": 1, "seconds": 49.707873997, "effective": 85.72133926220953, "idle": 3.8183256381364243, "recompute": 10.460335099654051, "mixed": 0.7997294835502156, "unknown": 0.6198342178516728, "execution": 25.88463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 26.5, "variant": 0, "ties": 1, "seconds": 49.319924061, "effective": 86.39562229718496, "idle": 3.061761731693515, "recompute": 10.542615971121538, "mixed": 0.8060201461549854, "unknown": 0.6247098264363242, "execution": 26.38463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 27.0, "variant": 0, "ties": 1, "seconds": 48.931976961, "effective": 87.0805921922211, "idle": 2.2932068775687333, "recompute": 10.626200930210153, "mixed": 0.8124105108543644, "unknown": 0.6296627096133239, "execution": 26.88463879749179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 28.0, "variant": 0, "ties": 1, "seconds": 48.131034257, "effective": 88.52968976623004, "idle": 0.6672799825681918, "recompute": 10.803030251201776, "mixed": 0.8259297356407522, "unknown": 0.6401408504019216, "execution": 27.90319348499179, "spill": 95.64001182094216, "saved": 1, "groups": 41}, {"budget": 30.0, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 29.79088879749179, "spill": 93.61657432094216, "saved": 1, "groups": 41}, {"budget": 31.0, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 30.80651379749179, "spill": 92.60094932094216, "saved": 1, "groups": 41}, {"budget": 32.0, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 31.31432629749179, "spill": 92.09313682094216, "saved": 1, "groups": 41}]}</script>
+<script type="application/json" id="data">{"title": "Qwen3.5-35B-A3B · LoRA", "gpu": "RTX 5090", "ranks": 1, "sequence": 131072, "tokens": 131072, "spill": 128, "reference": 31, "candidates": 1, "series": [{"config": {"layout": "", "microbatch": 131072, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 8192, "moe": 8192}, "samples": [null, null, null, null, null, null, null, null, null, null, null, null, null, {"seconds": 49.794006503, "effective": 85.57306049761793, "idle": 3.984698445344941, "recompute": 10.442241057037121, "mixed": 0.7983461302236237, "unknown": 0.6187620431415518, "execution": 25.48815442249179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"seconds": 49.707873997, "effective": 85.72133926220953, "idle": 3.8183256381364243, "recompute": 10.460335099654051, "mixed": 0.7997294835502156, "unknown": 0.6198342178516728, "execution": 25.70690442249179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"seconds": 49.309492057, "effective": 86.41390030897921, "idle": 3.0412533052794086, "recompute": 10.544846385741385, "mixed": 0.8061906692132852, "unknown": 0.6248419911603228, "execution": 26.47155285999179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"seconds": 48.931976961, "effective": 87.0805921922211, "idle": 2.2932068775687333, "recompute": 10.626200930210153, "mixed": 0.8124105108543644, "unknown": 0.6296627096133239, "execution": 26.70690442249179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"seconds": 48.131034257, "effective": 88.52968976623004, "idle": 0.6672799825681918, "recompute": 10.803030251201776, "mixed": 0.8259297356407522, "unknown": 0.6401408504019216, "execution": 27.72606946155429, "spill": 95.64001182094216, "saved": 1, "groups": 41}, {"seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 29.61315442249179, "spill": 93.61657432094216, "saved": 1, "groups": 41}, {"seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 30.62877942249179, "spill": 92.60094932094216, "saved": 1, "groups": 41}, {"seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 31.13659192249179, "spill": 92.09313682094216, "saved": 1, "groups": 41}]}], "variants": [{"layout": "", "microbatch": 131072, "depth": 1, "breadth": 1, "retention": "cost-attention", "projection": 8192, "moe": 8192}], "points": [{"budget": 4.0}, {"budget": 6.0}, {"budget": 8.0}, {"budget": 10.0}, {"budget": 12.0}, {"budget": 14.0}, {"budget": 16.0}, {"budget": 18.0}, {"budget": 20.0}, {"budget": 22.0}, {"budget": 24.0}, {"budget": 24.5}, {"budget": 25.0}, {"budget": 25.5, "variant": 0, "ties": 1, "seconds": 49.794006503, "effective": 85.57306049761793, "idle": 3.984698445344941, "recompute": 10.442241057037121, "mixed": 0.7983461302236237, "unknown": 0.6187620431415518, "execution": 25.48815442249179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 26.0, "variant": 0, "ties": 1, "seconds": 49.707873997, "effective": 85.72133926220953, "idle": 3.8183256381364243, "recompute": 10.460335099654051, "mixed": 0.7997294835502156, "unknown": 0.6198342178516728, "execution": 25.70690442249179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 26.5, "variant": 0, "ties": 1, "seconds": 49.309492057, "effective": 86.41390030897921, "idle": 3.0412533052794086, "recompute": 10.544846385741385, "mixed": 0.8061906692132852, "unknown": 0.6248419911603228, "execution": 26.47155285999179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 27.0, "variant": 0, "ties": 1, "seconds": 48.931976961, "effective": 87.0805921922211, "idle": 2.2932068775687333, "recompute": 10.626200930210153, "mixed": 0.8124105108543644, "unknown": 0.6296627096133239, "execution": 26.70690442249179, "spill": 96.14880088344216, "saved": 1, "groups": 41}, {"budget": 28.0, "variant": 0, "ties": 1, "seconds": 48.131034257, "effective": 88.52968976623004, "idle": 0.6672799825681918, "recompute": 10.803030251201776, "mixed": 0.8259297356407522, "unknown": 0.6401408504019216, "execution": 27.72606946155429, "spill": 95.64001182094216, "saved": 1, "groups": 41}, {"budget": 30.0, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 29.61315442249179, "spill": 93.61657432094216, "saved": 1, "groups": 41}, {"budget": 31.0, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 30.62877942249179, "spill": 92.60094932094216, "saved": 1, "groups": 41}, {"budget": 32.0, "variant": 0, "ties": 1, "seconds": 47.880081698, "effective": 88.99369800110402, "idle": 0.14665012153254744, "recompute": 10.859651877363428, "mixed": 0.8302586585114478, "unknown": 0.6434960030840339, "execution": 31.13659192249179, "spill": 92.09313682094216, "saved": 1, "groups": 41}]}</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const data = JSON.parse($("data").textContent);
-const {points, variants, tokens, ranks, reference} = data;
+const payload = JSON.parse($("data").textContent);
+const batches = payload.batches ?? [payload];
 const num = (value, places=0) => value.toLocaleString("en-US", {minimumFractionDigits:places, maximumFractionDigits:places});
 const pct = value => value == null ? "—" : num(value,2) + "%";
 const size = n => n % 1048576 === 0 ? n/1048576 + "M" : n % 1024 === 0 ? n/1024 + "K" : num(n);
+function render(data, budget) {
+const {points, variants, tokens, ranks, reference} = data;
 const fit = p => p.seconds != null;
-const ref = points.findIndex(p => p.budget === reference);
-const runs = [[reference, ""], ...(data.related_runs ?? [])].sort((a,b) => a[0]-b[0]);
+const first = points.findIndex(fit);
+const ref = reference == null ? Math.max(0, first) : points.findIndex(p => p.budget === reference);
+const runs = reference == null ? [] : [[reference, ""], ...(data.related_runs ?? [])].sort((a,b) => a[0]-b[0]);
 const published = runs.map(([budget]) => points.findIndex(p => p.budget === budget));
-for (const [budget, folder] of runs) {
+const marker = data.standalone ? "Reference" : "README";
+$("marker").hidden = !runs.length;
+$("markerName").textContent = marker + " budget";
+$("reports").hidden = !!data.standalone;
+for (const [budget, folder] of data.standalone ? [] : runs) {
   const group = document.createElement("span");
   if (runs.length > 1) group.append(budget+" GiB · ");
   for (const [page, name] of [["plans", "Plan"], ["runtime", "Runtime"]]) {
@@ -213,14 +223,16 @@ for (const [budget, folder] of runs) {
   }
   $("reports").insertBefore(group, $("reports").lastElementChild);
 }
-if (runs.length > 1) {
+if (data.highlight_only && !data.standalone) {
+  $("source").textContent = "Budget markers link to the original Plan and Runtime. The current planner’s estimates may differ from those runs.";
+  $("source").hidden = false;
+} else if (runs.length > 1) {
   $("source").textContent = "All budgets use the same task timings and transfer rates from Measure. "+
     "Only the GPU memory budget changes.";
   $("source").hidden = false;
 }
-const first = points.findIndex(fit);
 const fastest = points.reduce((best,p,i) => fit(p) && p.seconds < points[best].seconds ? i : best, first);
-const label = i => String.fromCharCode(65+i);
+const label = i => (i<26 ? "" : label(Math.floor(i/26)-1)) + String.fromCharCode(65+i%26);
 const rate = p => tokens / ranks / p.seconds;
 const plot = $("plot");
 const tag = i => '<strong class="tag">' + label(i) + '</strong>';
@@ -249,7 +261,9 @@ function control(parent, index, markup) {
   button.onclick = () => choose(index);
   parent.append(button);
 }
-for (const [i,name] of [[first,"Smallest fit"],...published.map(i => [i,"README"]),[fastest,"Fastest"]]) {
+const shortcuts = first < 0 ? [] : [[first,"Smallest fit"],...published.map(i => [i,marker]),[fastest,"Fastest"]];
+if (first < 0) $("explain").textContent = "No sampled budget admitted a complete update.";
+for (const [i,name] of shortcuts) {
   control($("quick"), i, name+" <strong>"+points[i].budget+" GiB</strong>");
 }
 descriptions.forEach((description,i) => {
@@ -268,7 +282,7 @@ const rows = points.map((p,i) => {
   const tr = $("rows").insertRow();
   const budget = tr.insertCell();
   control(budget,i,p.budget);
-  if (published.includes(i)) budget.insertAdjacentHTML("beforeend","<span>README</span>");
+  if (published.includes(i)) budget.insertAdjacentHTML("beforeend","<span>"+marker+"</span>");
   if (fit(p)) {
     const fields = [num(rate(p)), num(p.seconds,3), pct(p.effective), pct(p.idle), pct(p.recompute), pct(p.mixed), pct(p.unknown),
       label(p.variant)+(p.ties>1?" (tie)":""), p.groups ? p.saved+" / "+p.groups : "—"];
@@ -435,14 +449,14 @@ function draw() {
   const left = curves.length ? 62 : narrow ? 135 : 200, right = width-15;
   const dy = narrow ? 88 : 93, height = curves.length ? 325 : bands.length*dy+42;
   const low = points[$("full").checked ? 0 : startIndex].budget, high = points.at(-1).budget;
-  const x = budget => left+(budget-low)/(high-low)*(right-left);
+  const x = budget => high===low ? (left+right)/2 : left+(budget-low)/(high-low)*(right-left);
   xs = points.map(p=>x(p.budget));
   const text = (x,y,s,style="") => '<text x="'+x+'" y="'+y+'" '+style+'>'+s+'</text>';
   const line = (x1,y1,x2,y2,stroke="var(--line)",extra="") =>
     '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+stroke+'" '+extra+'/>';
   let svg = '<svg aria-hidden="true" width="100%" height="'+height+'">';
-  const tickStep = [1,2,4,5,8,10,16,20,40,80].find(k=>(right-left)*k/(high-low)>(narrow?30:52)) || 80;
-  const marks = [low,high];
+  const tickStep = [1,2,4,5,8,10,16,20,40,80].find(k=>(right-left)*k/(high-low)>(narrow?30:52)) || nice((high-low)/8);
+  const marks = low===high ? [low] : [low,high];
   for (let b = Math.ceil(low/tickStep)*tickStep; b < high; b+=tickStep) {
     if (Math.min(x(b)-left,right-x(b))>26) marks.push(b);
   }
@@ -500,9 +514,10 @@ function draw() {
 function display(i) {
   selected = i;
   const p = points[i];
-  const delta = fit(p) ? 100*(points[ref].seconds/p.seconds-1) : null;
-  const subtitle = !fit(p) ? "No plan found" : i === ref ? "Reference budget" :
-    (delta>0?"+":"")+num(delta,1)+"% tok/s vs. "+reference+" GiB";
+  const base = fit(points[ref]) ? ref : first;
+  const delta = fit(p) ? 100*(points[base].seconds/p.seconds-1) : null;
+  const subtitle = !fit(p) ? "No plan found" : i === base ? (p.budget === reference ? "Reference budget" : "Smallest fit") :
+    (delta>0?"+":"")+num(delta,1)+"% tok/s vs. "+points[base].budget+" GiB";
   const aggregate = fit(p) && ranks>1 ? " · "+num(tokens/p.seconds)+" tok/s total" : "";
   const detail = curves.length && fit(p) ? "Winner · "+num(rate(p))+" tok/s/GPU · "+num(p.seconds,3)+" s / step" : subtitle+aggregate;
   $("selected").innerHTML = p.budget+' GiB <span>'+detail+'</span>';
@@ -516,6 +531,7 @@ function display(i) {
     choice.innerHTML = (curves.length ? "Winner · " : "") + tag(p.variant);
     const tie = p.ties>1 ? " · "+p.ties+" tied for fastest" : "";
     choice.append(descriptions[p.variant]+tie);
+    if (p.plan) choice.append(" · Saved plan ", Object.assign(document.createElement("code"), {textContent:p.plan}));
   } else {
     choice.textContent = "The planner found no schedule within this device budget and the fixed spill budget.";
   }
@@ -573,14 +589,36 @@ function download(all) {
   const csv = [header,...lines].map(row=>row.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  link.download = data.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+data.sequence+"-"+ranks+"-"+data.gpu.toLowerCase().replaceAll(" ","")+(all?"-schedules":"-memory")+".csv";
+  const batch = batches.length > 1 ? "-"+tokens+"tokens" : "";
+  link.download = data.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+data.sequence+batch+"-"+ranks+"-"+data.gpu.toLowerCase().replaceAll(" ","")+(all?"-schedules":"-memory")+".csv";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
 $("csv").onclick = () => download(false);
 $("exportAll").onclick = () => download(true);
-choose(ref);
-new ResizeObserver(draw).observe(plot);
+const previous = points.findIndex(p => p.budget === budget);
+choose(previous === -1 ? ref : previous);
+const observer = new ResizeObserver(draw);
+observer.observe(plot);
+return () => {
+  observer.disconnect();
+  return points[pinned].budget;
+};
+}
+if (batches.length === 1) {
+  render(batches[0]);
+} else {
+  const blank = $("chart").cloneNode(true);
+  const selector = $("batch");
+  batches.forEach((b,i) => selector.add(new Option(size(b.tokens)+" tokens", i)));
+  $("batchLabel").hidden = false;
+  let close = render(batches[0]);
+  selector.onchange = () => {
+    const budget = close();
+    $("chart").replaceWith(blank.cloneNode(true));
+    close = render(batches[selector.selectedIndex], budget);
+  };
+}
 </script>
 </body>
 </html>

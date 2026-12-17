@@ -83,6 +83,27 @@ def measured_layouts(
             yield row["name"], PlanningInputs.load(scratch)
 
 
+def case_settings(inputs: PlanningInputs, case: PlanCase) -> dict[str, Any]:
+    """Record the requested settings alongside the selected training schedule."""
+    return {
+        "memory": (case.memory or inputs.config.memory).to_dict(),
+        "parallelism": inputs.config.parallelism.to_dict(),
+        "optimizer_ordering": case.optimizer_ordering
+        or default_optimizer_ordering(
+            inputs.config.parallelism.world_size,
+            primary_operation(inputs.config.operations).operation,
+        ),
+        "communication": None
+        if case.communication is None
+        else case.communication.to_dict(),
+        "search": {
+            "recompute_fractions": case.recompute_fractions,
+            "tail_save_counts": case.tail_save_counts,
+            "data_orderings": case.data_orderings,
+        },
+    }
+
+
 def _ranked(item: _Result) -> tuple[float, str]:
     seconds = item.summary["estimated_step_seconds"] if item.summary else None
     return (float("inf") if seconds is None else seconds, digest(item.settings))
@@ -235,23 +256,7 @@ def plan_variants(
                 batch_error = str(exc)
             for case_id, case in enumerate(cases):
                 number = len(results)
-                settings = {
-                    "memory": (case.memory or inputs.config.memory).to_dict(),
-                    "parallelism": inputs.config.parallelism.to_dict(),
-                    "optimizer_ordering": case.optimizer_ordering
-                    or default_optimizer_ordering(
-                        inputs.config.parallelism.world_size,
-                        primary_operation(inputs.config.operations).operation,
-                    ),
-                    "communication": None
-                    if case.communication is None
-                    else case.communication.to_dict(),
-                    "search": {
-                        "recompute_fractions": case.recompute_fractions,
-                        "tail_save_counts": case.tail_save_counts,
-                        "data_orderings": case.data_orderings,
-                    },
-                }
+                settings = case_settings(inputs, case)
                 result = _Result(case_id, case, layout, settings, error=batch_error)
                 results.append(result)
                 if batch_error is not None:

@@ -25,8 +25,8 @@ artifacts that carry all ranks between allocations.
      - `Measurements`, `MeasuredProgram`, `CommunicationInfo`, `PoolMemoryMeasurement`
      - GPU for measurement, CPU to apply results
    * - :doc:`planning`
-     - `~localmotion.plan_program`, `sweep_programs`
-     - `Plan`, `SweepResult`
+     - `~localmotion.plan_program`, `sweep_programs`, `~localmotion.write_memory_report`
+     - `Plan`, `SweepResult`, `MemoryReport`, `MemoryBatch`
      - CPU
    * - :doc:`execution`
      - `Executor`, `~localmotion.save_checkpoint`, `~localmotion.load_checkpoint`

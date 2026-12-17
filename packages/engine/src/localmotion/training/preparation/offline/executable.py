@@ -8,7 +8,10 @@ from localmotion.planning.memory_search.algorithm import SearchOptions
 from localmotion.training.components import Registry, load_registry
 from localmotion.training.preparation.artifacts.cost_evidence import transfer_scenario
 from localmotion.training.preparation.capture.failures import prune_failed_templates
-from localmotion.training.preparation.capture.templates import capture_inventory
+from localmotion.training.preparation.capture.templates import (
+    TemplateInventory,
+    capture_inventory,
+)
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
 from localmotion.training.preparation.configuration.resolution import (
     planning_search_options,
@@ -16,7 +19,10 @@ from localmotion.training.preparation.configuration.resolution import (
 from localmotion.training.preparation.offline.inputs import PlanningInputs
 from localmotion.training.preparation.planning.alternatives import ScheduleAlternatives
 from localmotion.training.preparation.planning.family import plan_family
-from localmotion.training.preparation.planning.records import PreparedPlans
+from localmotion.training.preparation.planning.records import (
+    PlanRejection,
+    PreparedPlans,
+)
 from localmotion.training.preparation.setup import resolve_plan_setup
 from localmotion_client._records import mapping
 from localmotion_client.config import BatchConfig, Memory, PlanCandidates, PlanCase
@@ -153,22 +159,8 @@ def plan_case(
             )
 
         config = map_phase_settings(config, options)
-    setup = resolve_plan_setup(registry, config, check_weights=False)
-    original = capture_inventory(prepare_layouts(setup))
-    measurements = inputs.sources
+    inputs, inventory, rejected = case_inventory(inputs, config, registry)
     communication = inputs.communication
-    failures = inputs.failures
-    if setup.capture_setup is not None:
-        # A smaller update may exclude some measured shapes entirely.
-        required = original.templates.keys()
-        measurements = {
-            key: value for key, value in measurements.items() if key in required
-        }
-        communication = {
-            key: value for key, value in communication.items() if key in required
-        }
-        failures = {key: value for key, value in failures.items() if key in required}
-    inventory, rejected = prune_failed_templates(original, failures)
     if case.communication is not None:
         changes = case.communication.overrides()
         communication = {
@@ -177,7 +169,7 @@ def plan_case(
         }
     return plan_family(
         inventory,
-        measurements,
+        inputs.sources,
         communication,
         prior_rejections=rejected,
         search_workers=workers,
@@ -186,6 +178,27 @@ def plan_case(
         data_orderings=case.data_orderings,
         alternatives=alternatives,
     )
+
+
+def case_inventory(
+    inputs: PlanningInputs, config: ResolvedTraining, registry: Registry
+) -> tuple[PlanningInputs, TemplateInventory, tuple[PlanRejection, ...]]:
+    """Limit evidence and recorded failures to the requested batch's templates."""
+    setup = resolve_plan_setup(registry, config, check_weights=False)
+    original = capture_inventory(prepare_layouts(setup))
+    if setup.capture_setup is not None:
+        # A smaller update may exclude some measured shapes entirely.
+        required = original.templates.keys()
+        inputs = replace(
+            inputs,
+            sources={k: v for k, v in inputs.sources.items() if k in required},
+            communication={
+                k: v for k, v in inputs.communication.items() if k in required
+            },
+            failures={k: v for k, v in inputs.failures.items() if k in required},
+        )
+    inventory, rejected = prune_failed_templates(original, inputs.failures)
+    return inputs, inventory, rejected
 
 
 def for_global_batch(

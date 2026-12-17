@@ -66,17 +66,26 @@ python -m examples.pipeline.qwen35_397b.measure --nodes node-0 node-1 node-2 nod
 ```
 
 Plan on CPU with 75 GiB of device memory and 112 GiB of spill per rank.
-Keep the checkpoint available at its original path for metadata validation.
 Then sweep device budgets on CPU with the same measurements, spill, and batch.
 Each budget can select a different layout, microbatch size and traversal order.
 
 ```bash
 python -m examples.pipeline.qwen35_397b.plan
-python -m tools.planning.memory_reports "$LOCALMOTION_OUTPUT" \
-    "$LOCALMOTION_OUTPUT/memory.html" --gpu H100 \
-    --title 'Qwen3.5-397B-A17B full fine-tuning'
 ```
 
 `plans.lm` contains the selected plan. Open `plans.html` to compare the
-candidates and `memory.html` to explore predicted step time, throughput,
-idle time and recomputation.
+candidates.
+
+## Predict performance across memory budgets
+
+After Measure, run the [Memory example](../../advanced/memory_report.py) on CPU.
+It calls `localmotion.write_memory_report` and writes `memory.html` beside the
+measurements. The search compares all measured layouts at each budget.
+
+```bash
+python -m examples.advanced.memory_report "$LOCALMOTION_OUTPUT/measurements.lm" \
+    --tokens-per-update 2097152 --device-gib 48 56 64 72 75 80 --spill-gib 112
+```
+
+To compare global batches or save executable winners, see the
+[offline sweep guide](../../../docs/python/advanced/offline-sweeps.md).

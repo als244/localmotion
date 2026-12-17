@@ -45,6 +45,25 @@ executable bundle and its offline report.
 
 .. autofunction:: localmotion.plan_training
 
+.. _memory-report:
+
+Interactive device memory sweeps
+---------------------------------
+
+Use :func:`localmotion.write_memory_report` to compare device budgets and global batches on CPU
+from a single ``measurements.lm`` export. The :doc:`offline sweep guide
+</python/advanced/offline-sweeps>` shows how to inspect the curves and
+select a saved winner for training.
+
+.. autofunction:: localmotion.write_memory_report
+
+.. autoclass:: localmotion.MemoryReport
+
+.. autoclass:: localmotion.MemoryBatch
+
+Saved training Plans
+--------------------
+
 .. autofunction:: localmotion.validate_plans
 
 .. autofunction:: localmotion.load_plans

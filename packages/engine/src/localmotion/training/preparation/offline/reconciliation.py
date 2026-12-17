@@ -1,6 +1,6 @@
 """Admit submitted schedules using retained measurements and existing rechecks."""
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,7 @@ from localmotion.training.preparation.planning.identity import (
 )
 from localmotion.training.preparation.planning.records import (
     PlannedCandidate,
+    PreparedPlans,
     WorkerPlans,
 )
 from localmotion.training.preparation.planning.requests import (
@@ -106,12 +107,40 @@ def reconcile_local_plans(
         plans.setdefault(request.rank, {})[name] = plan
     if submitted.measurements.keys() != templates | plan_sources(plans):
         raise ValueError("local Plans must contain exactly their source measurements")
+    prepared = admit_schedules(inventory, submitted.candidates, plans)
+    # The bundle contains only selected captures; the measured export continues
+    # to retain every original candidate and its original numeric evidence.
+    needed_sources = {
+        use.template
+        for family in prepared.families.values()
+        for row in family
+        for worker in row.source.workers.values()
+        for use in (worker.main, worker.optimizer)
+        if use is not None
+    } | plan_sources(prepared.plans)
+    from localmotion.training.preparation.artifacts.manifest import manifest
+
+    bundle = TrainingBundle(
+        submitted.config,
+        {key: sources[key] for key in needed_sources},
+        prepared.plans,
+        manifest(prepared),
+    )
+    return bundle, {key: value for key, value in edits.items() if any(value.values())}
+
+
+def admit_schedules(
+    inventory: TemplateInventory,
+    candidates: Collection[str],
+    plans: Mapping[int, Mapping[str, Plan]],
+) -> PreparedPlans:
+    """Check collectives, coverage and joint memory for already searched Plans."""
     rows = []
     for family in inventory.families.values():
         for candidate in family:
             for ordering in _orderings(candidate):
                 key = candidate_identity(candidate, ordering)
-                if key not in submitted.candidates:
+                if key not in candidates:
                     continue
                 workers = {
                     rank: WorkerPlans(
@@ -135,23 +164,4 @@ def reconcile_local_plans(
                         ),
                     )
                 )
-    prepared = select_family(inventory, rows, plans, (), max_family_attempts=4096)
-    # The bundle contains only selected captures; the measured export continues
-    # to retain every original candidate and its original numeric evidence.
-    needed_sources = {
-        use.template
-        for family in prepared.families.values()
-        for row in family
-        for worker in row.source.workers.values()
-        for use in (worker.main, worker.optimizer)
-        if use is not None
-    } | plan_sources(prepared.plans)
-    from localmotion.training.preparation.artifacts.manifest import manifest
-
-    bundle = TrainingBundle(
-        submitted.config,
-        {key: sources[key] for key in needed_sources},
-        prepared.plans,
-        manifest(prepared),
-    )
-    return bundle, {key: value for key, value in edits.items() if any(value.values())}
+    return select_family(inventory, rows, plans, (), max_family_attempts=4096)

@@ -99,3 +99,17 @@ Run Execute with `--steps 51 --lr 0.00001` to trace the same update.
 The example reads the corpus once, so prepare at least 106,954,753 token
 IDs for 51 complete updates. Use a separate
 `LOCALMOTION_OUTPUT` directory for each layout and budget comparison.
+
+## Predict performance across memory budgets
+
+After Measure, run the [Memory example](../../advanced/memory_report.py) on CPU.
+It calls `localmotion.write_memory_report` and writes `memory.html` beside the
+measurements. Use the same command for the 16-GPU comparison with its own measurements directory.
+
+```bash
+python -m examples.advanced.memory_report "runs/qwen30b/measurements.lm" \
+    --tokens-per-update 2097152 --device-gib 8 10 16 20 24 32 --spill-gib 96
+```
+
+To compare global batches or save executable winners, see the
+[offline sweep guide](../../../docs/python/advanced/offline-sweeps.md).

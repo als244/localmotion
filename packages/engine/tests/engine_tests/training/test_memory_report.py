@@ -1,0 +1,279 @@
+"""The interactive report selects the exact schedule handed to bundle admission."""
+
+import json
+import re
+from dataclasses import dataclass, replace
+from types import SimpleNamespace
+
+import pytest
+
+from localmotion import MemoryReport, PlanningInputs, write_memory_report
+from localmotion.planning.memory_search import SearchOptions
+from localmotion.step.ordering import StepDataOrdering
+from localmotion.training.preparation.capture.templates import TemplateUse
+from localmotion.training.preparation.offline import memory_report as api
+from localmotion.training.preparation.planning.requests import PlanningRequest
+from localmotion_client import BatchConfig, Memory
+from localmotion_client.parallelism import data_parallel
+
+
+def _inputs():
+    batch = BatchConfig(limits={"token_capacity": 8192, "max_sequence_length": 2048})
+    config = SimpleNamespace(
+        operations=[
+            SimpleNamespace(operation="step", to_dict=lambda: {"operation": "step"})
+        ],
+        batches=(batch,),
+        parallelism=data_parallel(1),
+        worker_memory=lambda rank: Memory(12, 32),
+        preparation=SimpleNamespace(
+            planning=SimpleNamespace(search=SearchOptions().to_dict())
+        ),
+    )
+    requests, candidates, descriptions = {}, {}, {}
+    # Short calls must never win the comparison with full updates.
+    for name, size, count in (("a", 8192, 1), ("b", 4096, 2), ("short", 4096, 1)):
+        request = PlanningRequest(
+            0, TemplateUse(name, "step", count), StepDataOrdering(1, count)
+        )
+        requests[request.id] = request
+        candidates[name] = (request.id,)
+        descriptions[name] = {
+            "capacities": {"token_capacity": size * count},
+            "build": {
+                "microbatch_size": size,
+                "build": {"chunking": None, "graph_pair_policy": None},
+            },
+        }
+    return PlanningInputs(config, {}, {}, requests, candidates, descriptions)
+
+
+@pytest.fixture
+def measured(monkeypatch):
+    inputs = _inputs()
+    monkeypatch.setattr(api, "measured_layouts", lambda *_: iter([("default", inputs)]))
+    monkeypatch.setattr(
+        api, "representative_sources", lambda *_args, **_kwargs: {"a": "a", "b": "b"}
+    )
+    attempted = {}
+
+    def estimate(candidate, budget, spill):
+        assert spill == 32
+        assert (budget, candidate.key) not in attempted
+        plan = attempted[budget, candidate.key] = object()
+        if budget < 6:
+            return None
+        # b wins at 6 GiB. It should retain the tie at 8 GiB after refinement.
+        seconds = 2 if candidate.key == "a" and budget < 8 else 1
+        return {"seconds": seconds}, plan
+
+    monkeypatch.setattr(api._Candidate, "estimate", estimate)
+    return inputs, attempted
+
+
+def _data(result):
+    return json.loads(
+        re.search(r'id="data">(.*?)</script>', result.path.read_text())[1]
+    )
+
+
+def test_chart_only_uses_measurements_and_infers_host_and_batch(
+    measured, tmp_path, monkeypatch
+):
+    _, attempted = measured
+    monkeypatch.setattr(api, "load_registry", lambda *_: pytest.fail("loaded workload"))
+    monkeypatch.chdir(tmp_path)
+    result = write_memory_report(device_gib=[8, 4], refine_gib=1)
+    assert isinstance(result, MemoryReport)
+    assert result.path == tmp_path / "memory.html"
+    assert not result.plans and not (tmp_path / "plans.lm").exists()
+    assert result.seconds == {4: None, 5: None, 6: 1, 8: 1}
+    data = _data(result)
+    assert data["standalone"] and data["reference"] is None
+    assert (data["tokens"], data["sequence"], data["spill"]) == (8192, 2048, 32)
+    assert len(attempted) == 8 and len(data["series"]) == 2
+    assert [v["microbatch"] for v in data["variants"]] == [4096]
+    assert data["points"][-1]["ties"] == 2
+
+
+def test_export_reuses_the_chart_winner_and_requires_validation(
+    measured, tmp_path, monkeypatch
+):
+    _, attempted = measured
+    archive, output = tmp_path / "plans.lm", tmp_path / "memory.html"
+    monkeypatch.setattr(api, "load_registry", lambda *_: object())
+
+    def save(candidate, plan, memory, path, registry):
+        assert candidate.key == "b"
+        assert attempted[memory.device_gib, "b"] is plan
+        path.write_bytes(b"winner")
+        return {
+            "name": f"winner-{memory.device_gib:g}",
+            "settings": {"memory": memory.to_dict()},
+            "estimated_step_seconds": 1,
+            "worker_memory": [],
+            "alternative": False,
+        }
+
+    def reject(staged, registry):
+        assert staged.exists() and not archive.exists()
+        raise ValueError("incompatible executable")
+
+    monkeypatch.setattr(api._Candidate, "save", save)
+    monkeypatch.setattr(api, "validate_archive", reject)
+    with pytest.raises(ValueError, match="incompatible executable"):
+        write_memory_report(destination=output, device_gib=[4, 6, 8], plans=archive)
+    assert not output.exists() and not archive.exists()
+    attempted.clear()
+    monkeypatch.setattr(api, "validate_archive", lambda *_: None)
+    result = write_memory_report(
+        destination=output, device_gib=[4, 6, 8], plans=archive
+    )
+    assert archive.is_file() and set(result.plans) == {6, 8}
+    for row in _data(result)["points"][1:]:
+        plan = result.plans[row["budget"]]
+        assert row["plan"] == plan.name
+        assert row["seconds"] == plan.estimated_step_seconds
+
+
+def test_no_fits_and_invalid_inputs(measured, tmp_path):
+    inputs, _ = measured
+    output = tmp_path / "memory.html"
+    result = write_memory_report(destination=output, device_gib=2)
+    assert result.seconds == {2: None}
+    assert _data(result)["points"] == [{"budget": 2}]
+    with pytest.raises(ValueError, match="distinct paths"):
+        write_memory_report(output, output, device_gib=2)
+    for budgets in ([0], [], [8, 8], [float("nan")], [True]):
+        with pytest.raises(ValueError, match="device_gib"):
+            write_memory_report(destination=output, device_gib=budgets)
+    with pytest.raises(ValueError, match="distinct positive token_capacity"):
+        write_memory_report(
+            destination=output,
+            device_gib=8,
+            global_batch=[BatchConfig(limits={"token_capacity": 4096})] * 2,
+        )
+    inputs.config.batches = ()
+    with pytest.raises(ValueError, match="provide global_batch"):
+        write_memory_report(destination=output, device_gib=8)
+
+
+def test_multiple_batches_do_not_compete_for_one_winner(
+    measured, tmp_path, monkeypatch
+):
+    inputs, _ = measured
+    targets = [
+        inputs.config.batches[0],
+        BatchConfig(limits={"token_capacity": 4096, "max_sequence_length": 2048}),
+    ]
+    monkeypatch.setattr(api, "load_registry", lambda *_: object())
+
+    def bind(record, batch, get_registry, *, export):
+        assert export and record is inputs
+        config = SimpleNamespace(**{**vars(record.config), "batches": (batch,)})
+        return replace(record, config=config)
+
+    seen = []
+
+    def estimate(case, budget, spill):
+        seen.append((case.key, budget))
+        if budget == 6 and case.key != "short":
+            return None
+        return {"seconds": 2 if case.key == "short" else 3}, object()
+
+    def save(case, plan, memory, path, registry):
+        path.write_bytes(case.key.encode())
+        return {
+            "name": f"winner-{memory.device_gib:g}",
+            "settings": {
+                "memory": memory.to_dict(),
+                "global_batch": case.inputs.config.batches[0].to_dict(),
+            },
+            "estimated_step_seconds": 2 if case.key == "short" else 3,
+            "worker_memory": [],
+            "alternative": False,
+        }
+
+    monkeypatch.setattr(api, "_bind", bind)
+    monkeypatch.setattr(
+        api,
+        "representative_sources",
+        lambda *_args, **_kwargs: {k: k for k in ("short", "a", "b")},
+    )
+    monkeypatch.setattr(api._Candidate, "estimate", estimate)
+    monkeypatch.setattr(api._Candidate, "save", save)
+    monkeypatch.setattr(api, "validate_archive", lambda *_: None)
+    result = write_memory_report(
+        destination=tmp_path / "multi.html",
+        device_gib=[6, 8],
+        global_batch=targets,
+        plans=tmp_path / "plans.lm",
+    )
+    assert len(seen) == len(set(seen)) == 6
+    assert result.batches[8192].seconds == {6: None, 8: 3}
+    assert result.batches[4096].seconds == {6: 2, 8: 2}
+    assert [row["tokens"] for row in _data(result)["batches"]] == [8192, 4096]
+    for tokens, batch in result.batches.items():
+        for budget, plan in batch.plans.items():
+            assert plan.alternative and str(tokens) in plan.name
+            assert plan.settings["global_batch"]["limits"]["token_capacity"] == tokens
+            assert plan.estimated_step_seconds == batch.seconds[budget]
+    with pytest.raises(ValueError, match=r"select report\.batches"):
+        _ = result.plans
+
+
+def test_budget_marker_is_optional_and_does_not_claim_replay(measured, tmp_path):
+    output = tmp_path / "memory.html"
+    result = write_memory_report(destination=output, device_gib=[8], reference_gib=4)
+    assert result.seconds == {4: None, 8: 1}
+    chart = _data(result)
+    assert chart["highlight_only"] and chart["reference"] == 4
+    assert chart["standalone"]
+
+
+def test_archived_full_round_is_for_inspection_only():
+    @dataclass(frozen=True)
+    class Config:
+        batches: tuple = ()
+
+    inputs = _inputs()
+    original = inputs.config.batches[0]
+    description = {**inputs.descriptions["a"], "batch": original.to_dict()}
+    archived = replace(inputs, config=Config(), descriptions={"a": description})
+    target = BatchConfig(limits={"token_capacity": 8192})
+
+    def unavailable():
+        raise LookupError("workload unavailable")
+
+    chart = api._bind(archived, target, unavailable, export=False)
+    assert chart.config.batches == (original,) and not archived.config.batches
+    with pytest.raises(LookupError, match="workload unavailable"):
+        api._bind(archived, target, unavailable, export=True)
+    with pytest.raises(LookupError, match="workload unavailable"):
+        api._bind(
+            archived,
+            BatchConfig(limits={"token_capacity": 16384}),
+            unavailable,
+            export=False,
+        )
+
+
+def test_incompatible_capture_cannot_be_rebound(measured, tmp_path, monkeypatch):
+    inputs, _ = measured
+    monkeypatch.setattr(api, "load_registry", lambda _: object())
+    monkeypatch.setattr(api, "for_global_batch", lambda *_: inputs)
+    monkeypatch.setattr(
+        api,
+        "case_inventory",
+        lambda *_: (inputs, SimpleNamespace(templates={"changed": object()}), ()),
+    )
+    html, archive = tmp_path / "memory.html", tmp_path / "plans.lm"
+    for export in (None, archive):
+        with pytest.raises(ValueError, match="capture inventory differ"):
+            write_memory_report(
+                destination=html,
+                device_gib=8,
+                global_batch=BatchConfig(limits={"token_capacity": 16384}),
+                plans=export,
+            )
+    assert not html.exists() and not archive.exists()

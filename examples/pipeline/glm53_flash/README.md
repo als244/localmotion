@@ -103,3 +103,17 @@ Execute trains for 53 updates at a learning rate of 0.00001. Rank 0's runtime
 report covers update 51. The backend profiler captures updates 52 and 53 on all
 eight GPUs. The adapter export records the pretrained base required to use the
 trained weights. [Retrieving profiler captures](../../../docs/python/advanced/service-client.md#runtime-tracing-and-profiler-captures)
+
+## Predict performance across memory budgets
+
+After Measure, run the [Memory example](../../advanced/memory_report.py) on CPU.
+It calls `localmotion.write_memory_report` and writes `memory.html` beside the
+measurements. The same search compares all measured layouts at each budget.
+
+```bash
+python -m examples.advanced.memory_report "runs/glm53-flash/measurements.lm" \
+    --tokens-per-update 262144 --device-gib 32 40 50 60 70 80 --spill-gib 96
+```
+
+To compare global batches or save executable winners, see the
+[offline sweep guide](../../../docs/python/advanced/offline-sweeps.md).
