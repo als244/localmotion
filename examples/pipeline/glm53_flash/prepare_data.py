@@ -13,7 +13,7 @@ import numpy as np
 from huggingface_hub import hf_hub_url
 from transformers import AutoTokenizer
 
-from .settings import CHECKPOINT, DATA, RANKS, SEQUENCE_LENGTH, STEPS
+from .settings import DATA, RANKS, SEQUENCE_LENGTH, STEPS, TOKENIZER
 
 DATASET = "zai-org/LongCite-45k"
 REVISION = "b776b01faf6e132a3d9cc373de1b46cd6630d772"
@@ -96,7 +96,7 @@ def main():
     if DATA.exists():
         raise FileExistsError(DATA)
     DATA.parent.mkdir(parents=True, exist_ok=True)
-    tokenizer = AutoTokenizer.from_pretrained(str(CHECKPOINT), local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(str(TOKENIZER), local_files_only=True)
     if not tokenizer.is_fast or tokenizer.eos_token_id is None:
         raise ValueError("GLM training requires a fast tokenizer with an EOS token")
     records, seen = [], set()
@@ -138,10 +138,10 @@ def main():
             "revision": REVISION,
             "sequence_length": SEQUENCE_LENGTH,
             "tokenizer_sha256": hashlib.sha256(
-                (CHECKPOINT / "tokenizer.json").read_bytes()
+                (TOKENIZER / "tokenizer.json").read_bytes()
             ).hexdigest(),
             "chat_template_sha256": hashlib.sha256(
-                (CHECKPOINT / "chat_template.jinja").read_bytes()
+                (TOKENIZER / "chat_template.jinja").read_bytes()
             ).hexdigest(),
             "dtype": "uint32-le",
             "records": records,

@@ -88,6 +88,12 @@ Plan can run on a CPU host with only `measurements.lm` and the software
 installation. At Execute, leave `GLM_CHECKPOINT` unset to use the path saved
 at Build, or set it to the [same checkpoint at a different location](../../../docs/python/advanced/saved-plans.md#plan-on-a-machine-without-the-checkpoint).
 
+If the client cannot access the model directory, set `GLM_TOKENIZER` to a
+local copy of the model's tokenizer files. It defaults to `GLM_CHECKPOINT`.
+Data preparation uses the full tokenizer. During Execute the client only reads
+`tokenizer.json` and `chat_template.jinja` to check their hashes against the
+prepared corpus. The service and workers load the weights.
+
 Execute trains for 53 updates at a learning rate of 0.00001. Rank 0's runtime
 report covers update 51. The backend profiler captures updates 52 and 53 on all
 eight GPUs. The adapter export records the pretrained base required to use the

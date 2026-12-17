@@ -7,7 +7,7 @@ import numpy as np
 
 from localmotion_client.text import text_batch
 
-from .settings import CHECKPOINT, DATA, RANKS, SEQUENCE_LENGTH, STEPS
+from .settings import DATA, RANKS, SEQUENCE_LENGTH, STEPS, TOKENIZER
 
 
 def batches():
@@ -20,11 +20,8 @@ def batches():
         ("tokenizer_sha256", "tokenizer.json"),
         ("chat_template_sha256", "chat_template.jinja"),
     ):
-        if (
-            hashlib.sha256((CHECKPOINT / filename).read_bytes()).hexdigest()
-            != meta[key]
-        ):
-            raise ValueError(f"Prepared corpus differs from checkpoint {filename}")
+        if hashlib.sha256((TOKENIZER / filename).read_bytes()).hexdigest() != meta[key]:
+            raise ValueError(f"Prepared corpus differs from {filename}")
     tokens = np.memmap(DATA / "train.bin", dtype="<u4", mode="r").reshape(
         len(rows), width
     )

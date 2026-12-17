@@ -8,8 +8,9 @@ from localmotion_client import LoRA, Model, Objective, Optimizer, TrainingSetup
 CHECKPOINT = (
     Path(os.environ.get("GLM_CHECKPOINT", "models/GLM-5.3-Flash"))
     .expanduser()
-    .resolve()
+    .absolute()
 )
+TOKENIZER = Path(os.environ.get("GLM_TOKENIZER", CHECKPOINT)).expanduser()
 DATA = Path(
     os.environ.get("GLM_SFT_DATA", "data/longcite-glm53-flash-32k-424")
 ).expanduser()

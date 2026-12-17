@@ -1,5 +1,6 @@
 """Variable conversation boundaries and global assistant-token normalization."""
 
+import hashlib
 import json
 from unittest.mock import Mock
 
@@ -7,6 +8,7 @@ import numpy as np
 import pytest
 
 from examples.data.text import ConversationBatches
+from examples.pipeline.glm53_flash import corpus as glm
 from localmotion_client import BatchConfig
 from localmotion_client.inputs.packing import PackingError
 
@@ -175,3 +177,31 @@ def test_invalid_limits_fail_before_opening_corpus(tmp_path, setting):
     settings.update(setting)
     with pytest.raises(ValueError, match=r"positive integers|exceeds"):
         ConversationBatches(tmp_path, **settings)
+
+
+def test_glm_client_checks_prepared_data_with_only_local_tokenizer_files(
+    tmp_path, monkeypatch
+):
+    tokenizer = tmp_path / "tokenizer"
+    tokenizer.mkdir()
+    (tokenizer / "tokenizer.json").write_bytes(b"{}")
+    (tokenizer / "chat_template.jinja").write_bytes(b"template")
+    meta = {
+        "sequence_length": 4,
+        "tokenizer_sha256": hashlib.sha256(b"{}").hexdigest(),
+        "chat_template_sha256": hashlib.sha256(b"template").hexdigest(),
+        "records": [{"first_assistant_target": 3}],
+    }
+    (tmp_path / "meta.json").write_text(json.dumps(meta))
+    np.arange(5, dtype="<u4").tofile(tmp_path / "train.bin")
+    monkeypatch.setattr(glm, "TOKENIZER", tokenizer)
+    monkeypatch.setattr(glm, "DATA", tmp_path)
+    monkeypatch.setattr(glm, "SEQUENCE_LENGTH", 4)
+    monkeypatch.setattr(glm, "STEPS", 1)
+    monkeypatch.setattr(glm, "RANKS", 1)
+    (record,) = next(glm.batches())
+    assert record.loss_inputs["loss_mask"].tolist() == [False, False, True, True]
+    assert np.allclose(record.loss_inputs["weights"], 0.5)
+    (tokenizer / "chat_template.jinja").write_bytes(b"changed")
+    with pytest.raises(ValueError, match=r"chat_template\.jinja"):
+        next(glm.batches())
