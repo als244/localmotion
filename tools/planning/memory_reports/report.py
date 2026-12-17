@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -144,7 +145,21 @@ def report(
     }
 
 
-def write_report(data: dict, output: Path) -> None:
+def write_report(
+    data: dict, output: Path, *, related_runs: Iterable[tuple[float, str]] = ()
+) -> None:
+    """Link sibling runs while keeping the sweep's original timings."""
+    runs = list(related_runs)
+    if runs:
+        available = {p["budget"] for p in data["points"] if "seconds" in p}
+        available.discard(data["reference"])
+        for budget, directory in runs:
+            if budget not in available:
+                raise ValueError("each related budget needs a distinct feasible point")
+            available.remove(budget)
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", directory):
+                raise ValueError("expected a sibling report directory name")
+        data = {**data, "related_runs": sorted(runs)}
     template = Path(__file__).with_name("memory.html").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace(
         "<", r"\u003c"

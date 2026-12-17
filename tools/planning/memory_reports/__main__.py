@@ -199,13 +199,26 @@ def main() -> None:
     parser.add_argument("--title", required=True)
     parser.add_argument("--gpu", choices=("RTX 5090", "H100"), required=True)
     parser.add_argument("--extra-gib", type=float, nargs="*", default=[])
+    parser.add_argument(
+        "--also-run",
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("GIB", "DIRECTORY"),
+        help="Mark another budget and link its sibling report directory (repeatable)",
+    )
     args = parser.parse_args()
     if args.output.suffix != ".html":
         parser.error("output must be an HTML file")
-    if any(not 0 < b <= grid(args.gpu, 1)[-1] for b in args.extra_gib):
+    try:
+        runs = [(float(b), directory) for b, directory in args.also_run]
+    except ValueError:
+        parser.error("--also-run expects a numeric GPU budget in GiB")
+    extra = args.extra_gib + [b for b, _ in runs]
+    if any(not 0 < b <= grid(args.gpu, 1)[-1] for b in extra):
         parser.error("extra budgets must be positive and within device capacity")
-    data = generate(args.source, args.title, args.gpu, args.extra_gib)
-    write_report(data, args.output)
+    data = generate(args.source, args.title, args.gpu, extra)
+    write_report(data, args.output, related_runs=runs)
 
 
 if __name__ == "__main__":

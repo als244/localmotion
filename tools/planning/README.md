@@ -47,6 +47,13 @@ all sampled budgets. A missing plan means the search found no schedule for
 that point. Timings can increase between adjacent points because the planner
 searches each budget independently.
 
+When runs differ only in GPU budget, publish one sweep for the workload.
+Pass `--also-run 24 qwen3-30b-dp8-ep8-24gib` to the 10 GiB Qwen3 command,
+for example, to sample 24 GiB and link the Plan and Runtime in that sibling
+directory. Repeat the flag for additional runs. Every point in the sweep
+uses the same `measurements.lm`. A Plan created from a separate Measure job
+can give a different prediction at the same budget.
+
 The chart uses the Plan timeline for idle and confirmed replay. Effective
 compute subtracts both shares from 100%. It includes mixed and unclassified
 work. To inspect how much of the step those intervals occupy, see the

@@ -91,10 +91,11 @@ details p {margin-top:8px; max-width:105ch}
 <main>
 <header>
   <div>LocalMotion &nbsp; <b>Device memory</b></div>
-  <nav aria-label="Reports"><a href="plans.html">Plan</a><a href="runtime.html">Runtime</a><span aria-current="page">Memory</span></nav>
+  <nav aria-label="Reports" id="reports"><span aria-current="page">Memory</span></nav>
 </header>
 <h1 id="title"></h1>
 <p id="workload"></p>
+<p class="note" id="source" hidden></p>
 <section class="panel" aria-labelledby="heading">
   <div class="row">
     <h2 id="heading">Predicted performance</h2>
@@ -129,7 +130,7 @@ details p {margin-top:8px; max-width:105ch}
     at each budget, even when the configuration stays the same.</p>
     <p>The search is bounded. It may miss a feasible plan or find a slower one at a larger budget. The smallest
     fit is the lowest sampled point with a plan. A tie favors the previous configuration when possible and
-    the linked Plan at the README budget.</p>
+    the original Plan at the reference budget.</p>
   </details>
 </section>
 <section class="panel" aria-labelledby="samples">
@@ -145,7 +146,7 @@ details p {margin-top:8px; max-width:105ch}
 </section>
 <noscript>Enable JavaScript to explore the memory estimates.</noscript>
 </main>
-<script type="application/json" id="data">{"title": "Inkling-2-Mini · LoRA", "gpu": "RTX 5090", "ranks": 1, "sequence": 8192, "tokens": 65536, "spill": 64, "reference": 30, "candidates": 9, "variants": [{"layout": "", "microbatch": 8192, "depth": 4, "breadth": 2, "retention": "cost-input", "projection": null, "moe": null}, {"layout": "", "microbatch": 8192, "depth": 2, "breadth": 4, "retention": "cost-input", "projection": null, "moe": null}, {"layout": "", "microbatch": 8192, "depth": 1, "breadth": 8, "retention": "cost-input", "projection": null, "moe": null}, {"layout": "", "microbatch": 16384, "depth": 4, "breadth": 1, "retention": "cost-input", "projection": null, "moe": null}, {"layout": "", "microbatch": 8192, "depth": 8, "breadth": 1, "retention": "cost-input", "projection": null, "moe": null}], "points": [{"budget": 4}, {"budget": 6}, {"budget": 6.5}, {"budget": 7.0}, {"budget": 7.5, "variant": 0, "ties": 1, "seconds": 16.753470579, "effective": 76.10320882397748, "idle": 0.4745237628533516, "recompute": 23.422267413169163, "mixed": 1.5434125889361494, "unknown": 0.029167114819332384, "execution": 7.49410542845726, "spill": 26.649830281734467, "saved": 8, "groups": 392}, {"budget": 8, "variant": 1, "ties": 1, "seconds": 16.742538833, "effective": 76.15289907447934, "idle": 0.40954035516317083, "recompute": 23.437560570357494, "mixed": 1.5444203330162884, "unknown": 0.02918615897350387, "execution": 7.76168355345726, "spill": 29.813892781734467, "saved": 8, "groups": 392}, {"budget": 8.5, "variant": 1, "ties": 1, "seconds": 16.722821672, "effective": 76.24268768797523, "idle": 0.29211752034522326, "recompute": 23.465194791679533, "mixed": 1.5462412927176492, "unknown": 0.029220571120373542, "execution": 8.05666646361351, "spill": 29.813892781734467, "saved": 8, "groups": 392}, {"budget": 9.0, "variant": 2, "ties": 1, "seconds": 16.722669551, "effective": 76.24338124433946, "idle": 0.2912105082952374, "recompute": 23.4654082473653, "mixed": 1.546255358400821, "unknown": 0.029220836930953956, "execution": 8.631866544485092, "spill": 35.31584590673447, "saved": 8, "groups": 392}, {"budget": 10, "variant": 0, "ties": 1, "seconds": 16.423023414, "effective": 77.54160595146065, "idle": 4.166949000490538, "recompute": 18.29144504804881, "mixed": 1.4032776133263083, "unknown": 0.03722891848761509, "execution": 9.806903451681137, "spill": 48.56975215673447, "saved": 104, "groups": 392}, {"budget": 12, "variant": 3, "ties": 1, "seconds": 16.097077293, "effective": 77.16457132501637, "idle": 3.641808996313428, "recompute": 19.1936196786702, "mixed": 1.5683434477250353, "unknown": 0.01745875943095653, "execution": 11.911108061671257, "spill": 47.72795516252518, "saved": 52, "groups": 196}, {"budget": 14, "variant": 3, "ties": 1, "seconds": 15.864593675, "effective": 78.29535973917719, "idle": 2.2297526066327067, "recompute": 19.47488765419011, "mixed": 1.591326334426274, "unknown": 0.01771460434204912, "execution": 13.944860503077507, "spill": 45.28508406877518, "saved": 52, "groups": 196}, {"budget": 16, "variant": 3, "ties": 1, "seconds": 15.800171963, "effective": 78.61459177841482, "idle": 1.8311160136580344, "recompute": 19.554292207927155, "mixed": 1.5978146161395674, "unknown": 0.017786831729307298, "execution": 15.970617339015007, "spill": 43.30705672502518, "saved": 52, "groups": 196}, {"budget": 18, "variant": 4, "ties": 1, "seconds": 15.680740126, "effective": 81.17645657486614, "idle": 4.212022217655876, "recompute": 14.611521207477985, "mixed": 1.2861117292901942, "unknown": 0.043716533434756066, "execution": 17.92237862944603, "spill": 39.50139278173447, "saved": 200, "groups": 392}, {"budget": 20, "variant": 3, "ties": 1, "seconds": 15.046280218, "effective": 82.53308977420242, "idle": 1.9074108074676561, "recompute": 15.55949941832992, "mixed": 1.4789842524252794, "unknown": 0.01990608945602983, "execution": 19.946524664759636, "spill": 62.15617781877518, "saved": 100, "groups": 196}, {"budget": 22, "variant": 3, "ties": 1, "seconds": 15.035445898, "effective": 82.59256189835948, "idle": 1.8367267380925134, "recompute": 15.570711363548016, "mixed": 1.4800499866093164, "unknown": 0.01992043348976041, "execution": 21.905509039759636, "spill": 60.21086531877518, "saved": 100, "groups": 196}, {"budget": 24, "variant": 3, "ties": 1, "seconds": 15.035445898, "effective": 82.59256189835948, "idle": 1.8367267380925134, "recompute": 15.570711363548016, "mixed": 1.4800499866093164, "unknown": 0.01992043348976041, "execution": 23.938284918665886, "spill": 58.16447860002518, "saved": 100, "groups": 196}, {"budget": 26, "variant": 4, "ties": 1, "seconds": 14.792726138, "effective": 85.93463740496647, "idle": 5.710486654856775, "recompute": 8.354875940176754, "mixed": 1.1750836010778853, "unknown": 0.05369507233420534, "execution": 25.36783131957054, "spill": 42.64201778173447, "saved": 296, "groups": 392}, {"budget": 28, "variant": 4, "ties": 1, "seconds": 14.79255015, "effective": 85.9356597753363, "idle": 5.7093648859456465, "recompute": 8.35497533871805, "mixed": 1.175097581129377, "unknown": 0.05369571114822281, "execution": 27.38711842894554, "spill": 40.56975215673447, "saved": 296, "groups": 392}, {"budget": 30, "variant": 4, "ties": 1, "seconds": 14.79255015, "effective": 85.9356597753363, "idle": 5.7093648859456465, "recompute": 8.35497533871805, "mixed": 1.175097581129377, "unknown": 0.05369571114822281, "execution": 29.23477467894554, "spill": 38.47307246923447, "saved": 296, "groups": 392}, {"budget": 32, "variant": 4, "ties": 1, "seconds": 14.771262286, "effective": 86.0595074602956, "idle": 5.5734762815787695, "recompute": 8.367016258125632, "mixed": 1.1767910936410002, "unknown": 0.05377309566514321, "execution": 31.26230153441429, "spill": 36.46525996923447, "saved": 296, "groups": 392}]}</script>
+<script type="application/json" id="data">{"title": "Inkling-2-Mini · LoRA", "gpu": "RTX 5090", "ranks": 1, "sequence": 8192, "tokens": 65536, "spill": 64, "reference": 30, "candidates": 9, "variants": [{"layout": "", "microbatch": 8192, "depth": 4, "breadth": 2, "retention": "cost-input", "projection": null, "moe": null}, {"layout": "", "microbatch": 8192, "depth": 2, "breadth": 4, "retention": "cost-input", "projection": null, "moe": null}, {"layout": "", "microbatch": 8192, "depth": 1, "breadth": 8, "retention": "cost-input", "projection": null, "moe": null}, {"layout": "", "microbatch": 16384, "depth": 4, "breadth": 1, "retention": "cost-input", "projection": null, "moe": null}, {"layout": "", "microbatch": 8192, "depth": 8, "breadth": 1, "retention": "cost-input", "projection": null, "moe": null}], "points": [{"budget": 4}, {"budget": 6}, {"budget": 6.5}, {"budget": 7.0}, {"budget": 7.5, "variant": 0, "ties": 1, "seconds": 16.753470579, "effective": 76.10320882397748, "idle": 0.4745237628533516, "recompute": 23.422267413169163, "mixed": 1.5434125889361494, "unknown": 0.029167114819332384, "execution": 7.49410542845726, "spill": 26.649830281734467, "saved": 8, "groups": 392}, {"budget": 8, "variant": 1, "ties": 1, "seconds": 16.742538833, "effective": 76.15289907447934, "idle": 0.40954035516317083, "recompute": 23.437560570357494, "mixed": 1.5444203330162884, "unknown": 0.02918615897350387, "execution": 7.76168355345726, "spill": 29.813892781734467, "saved": 8, "groups": 392}, {"budget": 8.5, "variant": 1, "ties": 1, "seconds": 16.722821672, "effective": 76.24268768797523, "idle": 0.29211752034522326, "recompute": 23.465194791679533, "mixed": 1.5462412927176492, "unknown": 0.029220571120373542, "execution": 8.05666646361351, "spill": 29.813892781734467, "saved": 8, "groups": 392}, {"budget": 9.0, "variant": 2, "ties": 1, "seconds": 16.722669551, "effective": 76.24338124433946, "idle": 0.2912105082952374, "recompute": 23.4654082473653, "mixed": 1.546255358400821, "unknown": 0.029220836930953956, "execution": 8.631866544485092, "spill": 35.31584590673447, "saved": 8, "groups": 392}, {"budget": 10, "variant": 0, "ties": 1, "seconds": 16.423023414, "effective": 77.54160595146065, "idle": 4.166949000490538, "recompute": 18.29144504804881, "mixed": 1.4032776133263083, "unknown": 0.03722891848761509, "execution": 9.806903451681137, "spill": 48.56975215673447, "saved": 104, "groups": 392}, {"budget": 12, "variant": 3, "ties": 1, "seconds": 16.097077293, "effective": 77.16457132501637, "idle": 3.641808996313428, "recompute": 19.1936196786702, "mixed": 1.5683434477250353, "unknown": 0.01745875943095653, "execution": 11.911108061671257, "spill": 47.72795516252518, "saved": 52, "groups": 196}, {"budget": 14, "variant": 3, "ties": 1, "seconds": 15.864593675, "effective": 78.29535973917719, "idle": 2.2297526066327067, "recompute": 19.47488765419011, "mixed": 1.591326334426274, "unknown": 0.01771460434204912, "execution": 13.944860503077507, "spill": 45.28508406877518, "saved": 52, "groups": 196}, {"budget": 16, "variant": 3, "ties": 1, "seconds": 15.800171963, "effective": 78.61459177841482, "idle": 1.8311160136580344, "recompute": 19.554292207927155, "mixed": 1.5978146161395674, "unknown": 0.017786831729307298, "execution": 15.970617339015007, "spill": 43.30705672502518, "saved": 52, "groups": 196}, {"budget": 18, "variant": 4, "ties": 1, "seconds": 15.680740126, "effective": 81.17645657486614, "idle": 4.212022217655876, "recompute": 14.611521207477985, "mixed": 1.2861117292901942, "unknown": 0.043716533434756066, "execution": 17.92237862944603, "spill": 39.50139278173447, "saved": 200, "groups": 392}, {"budget": 20, "variant": 3, "ties": 1, "seconds": 15.046280218, "effective": 82.53308977420242, "idle": 1.9074108074676561, "recompute": 15.55949941832992, "mixed": 1.4789842524252794, "unknown": 0.01990608945602983, "execution": 19.946524664759636, "spill": 62.15617781877518, "saved": 100, "groups": 196}, {"budget": 22, "variant": 3, "ties": 1, "seconds": 15.035445898, "effective": 82.59256189835948, "idle": 1.8367267380925134, "recompute": 15.570711363548016, "mixed": 1.4800499866093164, "unknown": 0.01992043348976041, "execution": 21.905509039759636, "spill": 60.21086531877518, "saved": 100, "groups": 196}, {"budget": 24, "variant": 3, "ties": 1, "seconds": 15.035445898, "effective": 82.59256189835948, "idle": 1.8367267380925134, "recompute": 15.570711363548016, "mixed": 1.4800499866093164, "unknown": 0.01992043348976041, "execution": 23.938284918665886, "spill": 58.16447860002518, "saved": 100, "groups": 196}, {"budget": 26, "variant": 4, "ties": 1, "seconds": 14.792726138, "effective": 85.93463740496647, "idle": 5.710486654856775, "recompute": 8.354875940176754, "mixed": 1.1750836010778853, "unknown": 0.05369507233420534, "execution": 25.36783131957054, "spill": 42.64201778173447, "saved": 296, "groups": 392}, {"budget": 28, "variant": 4, "ties": 1, "seconds": 14.79255015, "effective": 85.9356597753363, "idle": 5.7093648859456465, "recompute": 8.35497533871805, "mixed": 1.175097581129377, "unknown": 0.05369571114822281, "execution": 27.38711842894554, "spill": 40.56975215673447, "saved": 296, "groups": 392}, {"budget": 30, "variant": 4, "ties": 1, "seconds": 14.79255015, "effective": 85.9356597753363, "idle": 5.7093648859456465, "recompute": 8.35497533871805, "mixed": 1.175097581129377, "unknown": 0.05369571114822281, "execution": 29.23477467894554, "spill": 38.47307246923447, "saved": 296, "groups": 392}, {"budget": 32, "variant": 4, "ties": 1, "seconds": 14.771262286, "effective": 86.0595074602956, "idle": 5.5734762815787695, "recompute": 8.367016258125632, "mixed": 1.1767910936410002, "unknown": 0.05377309566514321, "execution": 31.26230153441429, "spill": 36.46525996923447, "saved": 296, "groups": 392}], "related_runs": [[8, "inkling-2-mini-lora-8gib"]]}</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -156,6 +157,26 @@ const pct = value => value == null ? "—" : num(value,2) + "%";
 const size = n => n % 1048576 === 0 ? n/1048576 + "M" : n % 1024 === 0 ? n/1024 + "K" : num(n);
 const fit = p => p.seconds != null;
 const ref = points.findIndex(p => p.budget === reference);
+const runs = [[reference, ""], ...(data.related_runs ?? [])].sort((a,b) => a[0]-b[0]);
+const published = runs.map(([budget]) => points.findIndex(p => p.budget === budget));
+for (const [budget, folder] of runs) {
+  const group = document.createElement("span");
+  if (runs.length > 1) group.append(budget+" GiB · ");
+  for (const [page, name] of [["plans", "Plan"], ["runtime", "Runtime"]]) {
+    const link = document.createElement("a");
+    link.href = (folder ? "../"+folder+"/" : "") + page + ".html";
+    link.textContent = name;
+    link.setAttribute("aria-label", budget+" GiB "+name);
+    if (page === "runtime") group.append(" · ");
+    group.append(link);
+  }
+  $("reports").insertBefore(group, $("reports").lastElementChild);
+}
+if (runs.length > 1) {
+  $("source").textContent = "All budgets use the same task timings and transfer rates from Measure. "+
+    "Only the GPU memory budget changes.";
+  $("source").hidden = false;
+}
 const first = points.findIndex(fit);
 const fastest = points.reduce((best,p,i) => fit(p) && p.seconds < points[best].seconds ? i : best, first);
 const label = i => String.fromCharCode(65+i);
@@ -186,7 +207,7 @@ function control(parent, index, markup) {
   button.onclick = () => choose(index);
   parent.append(button);
 }
-for (const [i,name] of [[first,"Smallest fit"],[ref,"README"],[fastest,"Fastest"]]) {
+for (const [i,name] of [[first,"Smallest fit"],...published.map(i => [i,"README"]),[fastest,"Fastest"]]) {
   control($("quick"), i, name+" <strong>"+points[i].budget+" GiB</strong>");
 }
 descriptions.forEach((description,i) => {
@@ -205,7 +226,7 @@ const rows = points.map((p,i) => {
   const tr = $("rows").insertRow();
   const budget = tr.insertCell();
   control(budget,i,p.budget);
-  if (i===ref) budget.insertAdjacentHTML("beforeend","<span>README</span>");
+  if (published.includes(i)) budget.insertAdjacentHTML("beforeend","<span>README</span>");
   if (fit(p)) {
     const fields = [num(rate(p)), num(p.seconds,3), pct(p.effective), pct(p.idle), pct(p.recompute), pct(p.mixed), pct(p.unknown),
       label(p.variant)+(p.ties>1?" (tie)":""), p.groups ? p.saved+" / "+p.groups : "—"];
@@ -258,8 +279,10 @@ function draw() {
   for (const [i,q] of points.entries()) {
     if (!fit(q) && q.budget>=low) svg += text(xs[i],bottom+14,"×",'text-anchor="middle" style="font-size:14px"');
   }
-  svg += line(xs[ref],10,xs[ref],bottom,"var(--ref)",'stroke-dasharray="4 4" stroke-width="1.5"');
-  if (selected!==ref) svg += line(xs[selected],10,xs[selected],bottom,"var(--ink)",'opacity=".55"');
+  for (const i of published) {
+    svg += line(xs[i],10,xs[i],bottom,"var(--ref)",'stroke-dasharray="4 4" stroke-width="1.5"');
+  }
+  if (!published.includes(selected)) svg += line(xs[selected],10,xs[selected],bottom,"var(--ink)",'opacity=".55"');
   bands.forEach((band,k) => {
     const values = points.map(q => fit(q) ? band.read(q) : null);
     const valid = values.filter(v => v!=null);
@@ -298,8 +321,8 @@ function display(i) {
   selected = i;
   const p = points[i];
   const delta = fit(p) ? 100*(points[ref].seconds/p.seconds-1) : null;
-  const subtitle = !fit(p) ? "No plan found" : i === ref ? "README budget" :
-    (delta>0?"+":"")+num(delta,1)+"% tok/s vs. README budget";
+  const subtitle = !fit(p) ? "No plan found" : i === ref ? "Reference budget" :
+    (delta>0?"+":"")+num(delta,1)+"% tok/s vs. "+reference+" GiB";
   const aggregate = fit(p) && ranks>1 ? " · "+num(tokens/p.seconds)+" tok/s total" : "";
   $("selected").innerHTML = p.budget+' GiB <span>'+subtitle+aggregate+'</span>';
   const earlier = points.slice(0,i).filter(q=>fit(q) && q.seconds<p.seconds).sort((a,b)=>a.seconds-b.seconds)[0];

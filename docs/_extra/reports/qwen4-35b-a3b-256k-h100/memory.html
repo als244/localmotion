@@ -91,10 +91,11 @@ details p {margin-top:8px; max-width:105ch}
 <main>
 <header>
   <div>LocalMotion &nbsp; <b>Device memory</b></div>
-  <nav aria-label="Reports"><a href="plans.html">Plan</a><a href="runtime.html">Runtime</a><span aria-current="page">Memory</span></nav>
+  <nav aria-label="Reports" id="reports"><span aria-current="page">Memory</span></nav>
 </header>
 <h1 id="title"></h1>
 <p id="workload"></p>
+<p class="note" id="source" hidden></p>
 <section class="panel" aria-labelledby="heading">
   <div class="row">
     <h2 id="heading">Predicted performance</h2>
@@ -129,7 +130,7 @@ details p {margin-top:8px; max-width:105ch}
     at each budget, even when the configuration stays the same.</p>
     <p>The search is bounded. It may miss a feasible plan or find a slower one at a larger budget. The smallest
     fit is the lowest sampled point with a plan. A tie favors the previous configuration when possible and
-    the linked Plan at the README budget.</p>
+    the original Plan at the reference budget.</p>
   </details>
 </section>
 <section class="panel" aria-labelledby="samples">
@@ -156,6 +157,26 @@ const pct = value => value == null ? "—" : num(value,2) + "%";
 const size = n => n % 1048576 === 0 ? n/1048576 + "M" : n % 1024 === 0 ? n/1024 + "K" : num(n);
 const fit = p => p.seconds != null;
 const ref = points.findIndex(p => p.budget === reference);
+const runs = [[reference, ""], ...(data.related_runs ?? [])].sort((a,b) => a[0]-b[0]);
+const published = runs.map(([budget]) => points.findIndex(p => p.budget === budget));
+for (const [budget, folder] of runs) {
+  const group = document.createElement("span");
+  if (runs.length > 1) group.append(budget+" GiB · ");
+  for (const [page, name] of [["plans", "Plan"], ["runtime", "Runtime"]]) {
+    const link = document.createElement("a");
+    link.href = (folder ? "../"+folder+"/" : "") + page + ".html";
+    link.textContent = name;
+    link.setAttribute("aria-label", budget+" GiB "+name);
+    if (page === "runtime") group.append(" · ");
+    group.append(link);
+  }
+  $("reports").insertBefore(group, $("reports").lastElementChild);
+}
+if (runs.length > 1) {
+  $("source").textContent = "All budgets use the same task timings and transfer rates from Measure. "+
+    "Only the GPU memory budget changes.";
+  $("source").hidden = false;
+}
 const first = points.findIndex(fit);
 const fastest = points.reduce((best,p,i) => fit(p) && p.seconds < points[best].seconds ? i : best, first);
 const label = i => String.fromCharCode(65+i);
@@ -186,7 +207,7 @@ function control(parent, index, markup) {
   button.onclick = () => choose(index);
   parent.append(button);
 }
-for (const [i,name] of [[first,"Smallest fit"],[ref,"README"],[fastest,"Fastest"]]) {
+for (const [i,name] of [[first,"Smallest fit"],...published.map(i => [i,"README"]),[fastest,"Fastest"]]) {
   control($("quick"), i, name+" <strong>"+points[i].budget+" GiB</strong>");
 }
 descriptions.forEach((description,i) => {
@@ -205,7 +226,7 @@ const rows = points.map((p,i) => {
   const tr = $("rows").insertRow();
   const budget = tr.insertCell();
   control(budget,i,p.budget);
-  if (i===ref) budget.insertAdjacentHTML("beforeend","<span>README</span>");
+  if (published.includes(i)) budget.insertAdjacentHTML("beforeend","<span>README</span>");
   if (fit(p)) {
     const fields = [num(rate(p)), num(p.seconds,3), pct(p.effective), pct(p.idle), pct(p.recompute), pct(p.mixed), pct(p.unknown),
       label(p.variant)+(p.ties>1?" (tie)":""), p.groups ? p.saved+" / "+p.groups : "—"];
@@ -258,8 +279,10 @@ function draw() {
   for (const [i,q] of points.entries()) {
     if (!fit(q) && q.budget>=low) svg += text(xs[i],bottom+14,"×",'text-anchor="middle" style="font-size:14px"');
   }
-  svg += line(xs[ref],10,xs[ref],bottom,"var(--ref)",'stroke-dasharray="4 4" stroke-width="1.5"');
-  if (selected!==ref) svg += line(xs[selected],10,xs[selected],bottom,"var(--ink)",'opacity=".55"');
+  for (const i of published) {
+    svg += line(xs[i],10,xs[i],bottom,"var(--ref)",'stroke-dasharray="4 4" stroke-width="1.5"');
+  }
+  if (!published.includes(selected)) svg += line(xs[selected],10,xs[selected],bottom,"var(--ink)",'opacity=".55"');
   bands.forEach((band,k) => {
     const values = points.map(q => fit(q) ? band.read(q) : null);
     const valid = values.filter(v => v!=null);
@@ -298,8 +321,8 @@ function display(i) {
   selected = i;
   const p = points[i];
   const delta = fit(p) ? 100*(points[ref].seconds/p.seconds-1) : null;
-  const subtitle = !fit(p) ? "No plan found" : i === ref ? "README budget" :
-    (delta>0?"+":"")+num(delta,1)+"% tok/s vs. README budget";
+  const subtitle = !fit(p) ? "No plan found" : i === ref ? "Reference budget" :
+    (delta>0?"+":"")+num(delta,1)+"% tok/s vs. "+reference+" GiB";
   const aggregate = fit(p) && ranks>1 ? " · "+num(tokens/p.seconds)+" tok/s total" : "";
   $("selected").innerHTML = p.budget+' GiB <span>'+subtitle+aggregate+'</span>';
   const earlier = points.slice(0,i).filter(q=>fit(q) && q.seconds<p.seconds).sort((a,b)=>a.seconds-b.seconds)[0];

@@ -87,6 +87,13 @@ def test_budget_winners_and_ties(tmp_path):
     output = tmp_path / "memory.html"
     write_report(data, output)
     assert "Example </script>" not in output.read_text()
+    write_report(data, output, related_runs=[(16, "other-run")])
+    assert '"related_runs": [[16, "other-run"]]' in output.read_text()
+    for budget in (6, 12, 18):
+        with pytest.raises(ValueError, match="distinct feasible"):
+            write_report(data, output, related_runs=[(budget, "other-run")])
+    with pytest.raises(ValueError, match="directory name"):
+        write_report(data, output, related_runs=[(16, "../other-run")])
     with pytest.raises(ValueError, match="saved Plan"):
         report(**args, baseline_seconds=5)
 
@@ -94,41 +101,66 @@ def test_budget_winners_and_ties(tmp_path):
 def _benchmark_rows(readme):
     section = readme.split("## Benchmarked workloads\n", 1)[1].split("\n## ", 1)[0]
     for table in re.findall(r"<table>.*?</table>", section, re.DOTALL):
-        remaining = 0
+        group = sweep = 0
         for row in ET.fromstring(table).findall("tbody/tr"):
             cells = row.findall("td")
-            if not remaining:
-                model, hardware, *cells = cells
-                remaining = int(model.get("rowspan", "1"))
-                assert remaining == int(hardware.get("rowspan", "1")) > 0
-            _, measurement, links = cells
-            budget, _ = measurement.text.split("→")
-            yield hardware.text, budget, {a.text: a.attrib["href"] for a in links}
-            remaining -= 1
-        assert remaining == 0
+            if not group:
+                model, hardware, host, *cells = cells
+                group = int(model.get("rowspan", "1"))
+                assert group == int(hardware.get("rowspan", "1")) > 0
+                assert group == int(host.get("rowspan", "1"))
+            if not sweep:
+                sizes, *cells, memory = cells
+                sweep = int(sizes.get("rowspan", "1"))
+                assert 0 < sweep == int(memory.get("rowspan", "1")) <= group
+            measurement, links = cells
+            budget = int(measurement.text.split("→")[0])
+            yield (
+                hardware.text,
+                int(host.text),
+                sizes.text,
+                budget,
+                {a.text: a.attrib["href"] for a in [*links, *memory]},
+            )
+            sweep -= 1
+            group -= 1
+        assert group == sweep == 0
 
 
 def test_benchmark_rows_link_matching_offline_reports(tmp_path):
     root = Path(__file__).resolve().parents[3]
     urls = set()
-    for hardware, budget, links in _benchmark_rows((root / "README.md").read_text()):
+    runs = {}
+    links_by_sweep = {}
+    rows = _benchmark_rows((root / "README.md").read_text())
+    for hardware, spill, sizes, device, links in rows:
         assert set(links) == {"Code", "Plan", "Runtime", "Memory"}
         base, filename = links["Plan"].rsplit("/", 1)
         assert filename == "plans.html" and base not in urls
         assert links["Runtime"] == f"{base}/runtime.html"
-        assert links["Memory"] == f"{base}/memory.html"
         urls.add(base)
-        folder = root / "docs/_extra/reports" / base.split("/")[-1]
+        reports = root / "docs/_extra/reports"
+        folder = reports / base.split("/")[-1]
         assert (folder / "plans.html").is_file() and (folder / "runtime.html").is_file()
-        path = folder / "memory.html"
+        prefix = base.rsplit("/", 1)[0]
+        sweep = links["Memory"].split("/")[-2]
+        assert links["Memory"] == f"{prefix}/{sweep}/memory.html"
+        path = reports / sweep / "memory.html"
         payload = re.search(
             r'<script type="application/json" id="data">(.*?)</script>',
             path.read_text(),
         )[1]
         data = json.loads(payload)
         assert hardware == f"{data['ranks']} \N{MULTIPLICATION SIGN} {data['gpu']}"
-        device, spill = (int(n) for n in budget.split("/"))
-        assert (data["reference"], data["spill"]) == (device, spill)
+        assert data["spill"] == spill
+        assert sizes == " / ".join(
+            f"{n // 2**20}M" if n % 2**20 == 0 else f"{n // 1024}K"
+            for n in (data["sequence"], data["tokens"])
+        )
+        links_by_sweep[sweep] = {data["reference"]: sweep} | dict(
+            data.get("related_runs", [])
+        )
+        runs.setdefault(sweep, {})[device] = folder.name
         budgets = [point["budget"] for point in data["points"]]
         assert budgets == sorted(set(budgets))
         assert set(grid(data["gpu"], device)) <= set(budgets)
@@ -145,4 +177,5 @@ def test_benchmark_rows_link_matching_offline_reports(tmp_path):
         regenerated = tmp_path / "memory.html"
         write_report(data, regenerated)
         assert regenerated.read_bytes() == path.read_bytes()
+    assert runs == links_by_sweep
     assert urls
