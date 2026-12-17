@@ -19,7 +19,8 @@ python -m examples.client.qwen35_35b_lora --host training-host
 | [inkling2_mini_64k.py](inkling2_mini_64k.py) | LoRA (rank 32), one 64K sequence per step, `cost-input` and `cost-attention` retention | `data/fineweb-inkling` | 30 / 64 GiB |
 | [inkling2_mini_heterogeneous_dp2.py](inkling2_mini_heterogeneous_dp2.py) | 2-node heterogeneous replicated DP2 LoRA (rank 32), 128K tokens/step (16× 8K), 3:1 `input_share` | `data/fineweb-inkling` | 28 / 96 & 20 / 80 GiB |
 | [qwen4_multimodal.py](qwen4_multimodal.py) | LoRA (rank 32), one 8K microbatch, up to 8K per conversation after image and video encoding | [Local media and batch JSON](../../docs/examples/qwen4-multimodal.md) | 24 / 112 GiB |
-| [qwen35_9b_full.py](qwen35_9b_full.py) | Full-parameter SFT; 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
+| [qwen35_9b_full_14gib.py](qwen35_9b_full_14gib.py) | Full finetune, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 14 / 128 GiB |
+| [qwen35_9b_full.py](qwen35_9b_full.py) | Full finetune, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
 | [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA SFT; same conversations and batch limits | `data/ultrachat-qwen35` | 24 / 128 GiB |
 | [qwen3_30b_dp8.py](qwen3_30b_dp8.py) | 8-GPU DP pretraining; 2M tokens/step, 4K sequences | `data/fineweb-qwen3` | 24 / 96 GiB |
 | [qwen35_35b_32k.py](qwen35_35b_32k.py) | LoRA; one 32K sequence, 8K computation chunks | `data/fineweb-qwen35` | 12 / 128 GiB |
@@ -27,6 +28,8 @@ python -m examples.client.qwen35_35b_lora --host training-host
 | [qwen36_27b_64k.py](qwen36_27b_64k.py) | Text-only LoRA, one 64K sequence, 8K projection chunks, `cost-input` and `cost-attention` retention | `data/fineweb-qwen35` | 30 / 128 GiB |
 
 Common flags: `--steps` (default 4), `--data`, `--output`, `--port`, and `--repeat-first-batch` (for a quick learning sanity check). Long-context chunking is covered in the [long-context guide](../../docs/python/advanced/long-context.md).
+
+The two Qwen3.5-9B examples share the same training setup and differ only in GPU budget and output directory. Use `--steps 2` to trace the second update as in the benchmark.
 
 Each demo writes to its output directory:
 - `plans.html` — predicted timeline and memory breakdown (offline).

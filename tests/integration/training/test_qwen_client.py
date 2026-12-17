@@ -7,7 +7,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
@@ -21,6 +21,36 @@ from localmotion_client.parallelism import data_parallel
 from localmotion_client.preparation import PlanningOptions
 from localmotion_client.text import text_build_candidates
 from workload_tests.initialization.test_local_pretrained import checkpoint
+
+
+def test_qwen35_9b_examples_share_workload_across_budgets(monkeypatch, tmp_path):
+    from examples.client import qwen35_9b_full, qwen35_9b_full_14gib
+
+    class RequestReceived(Exception):
+        pass
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["demo", "--url", "http://127.0.0.1:8000"])
+    service = MagicMock()
+    monkeypatch.setattr(qwen35_9b_full, "ServiceClient", service)
+    create = service.return_value.create_training_client
+    create.side_effect = RequestReceived
+    for demo in (qwen35_9b_full, qwen35_9b_full_14gib):
+        with pytest.raises(RequestReceived):
+            demo.main()
+        assert (tmp_path / "runs/client" / demo.__name__.split(".")[-1]).is_dir()
+
+    regular, smaller = (call.kwargs for call in create.call_args_list)
+    assert regular["model"] == Model.from_pretrained("Qwen/Qwen3.5-9B")
+    assert regular["global_batch"] == BatchConfig(
+        limits={
+            "token_capacity": 65536,
+            "max_sequence_length": 8192,
+            "max_sequences": 64,
+        }
+    )
+    assert regular["memory"] == Memory(24, 128)
+    assert smaller == {**regular, "memory": Memory(14, 128)}
 
 
 def test_qwen35_397b_full_finetune(monkeypatch, tmp_path):
@@ -170,6 +200,7 @@ class Block(importlib.abc.MetaPathFinder):
             raise AssertionError(name)
 sys.meta_path.insert(0, Block())
 from examples.advanced.checkpoint_resume import resume_training
+from examples.client import qwen35_9b_full, qwen35_9b_full_14gib
 from examples.data.text import ConversationBatches, DocumentBatches, TokenBatches
 from examples.pipeline.qwen30b.build import candidates
 from examples.pipeline.qwen30b.settings import workload
