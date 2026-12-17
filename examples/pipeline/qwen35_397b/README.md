@@ -1,8 +1,9 @@
 # Qwen3.5-397B-A17B full fine-tuning
 
-Compare flat DP32 and four eight-GPU expert groups for the same update. This
-example stops at Plan. The estimates describe a complete training step, including
-the optimizer. No training data or optimizer updates are needed to produce them.
+Compare flat DP32 and four eight-GPU expert groups for the same 2M-token
+update. Plan on CPU at two device budgets, then run each schedule on four
+eight-GPU nodes. You can stop after Plan to compare predictions without
+preparing a dataset or training the model.
 
 ## Workload
 
@@ -65,16 +66,62 @@ including communication costs.
 python -m examples.pipeline.qwen35_397b.measure --nodes node-0 node-1 node-2 node-3
 ```
 
-Plan on CPU with 75 GiB of device memory and 112 GiB of spill per rank.
-Then sweep device budgets on CPU with the same measurements, spill, and batch.
-Each budget can select a different layout, microbatch size and traversal order.
+## Plan at 32 and 64 GiB
+
+Use the same `measurements.lm` for both budgets. Plan compares the layouts,
+microbatch sizes and traversal orders on CPU with 112 GiB of host memory per
+rank. Each output directory gets an executable `plans.lm` and a `plans.html`
+timeline. The example defaults to one planning worker to limit CPU memory
+use. Set `--workers` to evaluate more candidates in parallel.
 
 ```bash
-python -m examples.pipeline.qwen35_397b.plan
+for gib in 32 64; do
+    python -m examples.pipeline.qwen35_397b.plan --device-gib "$gib" \
+        --output "$LOCALMOTION_OUTPUT/${gib}gib"
+done
 ```
 
-`plans.lm` contains the selected plan. Open `plans.html` to compare the
-candidates.
+Both benchmark runs use four EP8 groups. At 32 GiB, each GPU processes four
+16K microbatches per update. At 64 GiB it processes one 64K microbatch.
+The sequence length stays at 8K in both runs.
+
+## Run both budgets
+
+Prepare FineWeb-Edu on the client. The 2B and 397B checkpoints share the
+same `tokenizer.json` and end-of-text ID. The example reads consecutive
+8,192-token windows from `train.bin` with one-token-shifted targets. Thirteen
+updates need at least 27,262,977 tokens.
+
+```bash
+export QWEN_DATA="$PWD/data/fineweb-qwen35"
+python -m tools.datasets.prepare_text --tokenizer Qwen/Qwen3.5-2B \
+    --dataset HuggingFaceFW/fineweb-edu \
+    --revision 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9 \
+    --files sample/10BT/000_00000.parquet --val-tokens 2253860 \
+    --max-train-tokens 100000000 --out "$QWEN_DATA"
+```
+
+Set `QWEN_CHECKPOINT` to the checkpoint directory visible to all workers.
+Use the same node order as Measure and a fresh execution directory per run.
+With `--profile`, enable Nsight Systems on the service and allow room for
+one capture per GPU.
+
+```bash
+for gib in 32 64; do
+    dir="$LOCALMOTION_OUTPUT/${gib}gib"
+    python -m examples.pipeline.qwen35_397b.execute \
+        --nodes node-0 node-1 node-2 node-3 --plans "$dir/plans.lm" \
+        --output "$dir/execution" --profile
+done
+```
+
+Each run starts from the original weights and the same first batch. AdamW
+uses a constant learning rate of `1e-5`. The client records each completed
+update in `results.json`. After ten ordinary updates, update 11 produces the
+rank-zero `runtime.html`, the other ranks' reports in `ranks/` and all raw
+traces in `raw/`. Measured throughput per GPU is 65,536 divided by the
+duration in seconds shown in Runtime. With `--profile`, updates 12 and 13
+produce the captures in `nsys/`. This benchmark saves no trained weights.
 
 ## Predict performance across memory budgets
 
@@ -84,7 +131,8 @@ measurements. The search compares all measured layouts at each budget.
 
 ```bash
 python -m examples.advanced.memory_report "$LOCALMOTION_OUTPUT/measurements.lm" \
-    --tokens-per-update 2097152 --device-gib 48 56 64 72 75 80 --spill-gib 112
+    --tokens-per-update 2097152 --spill-gib 112 \
+    --device-gib 8 12 16 20 21 21.5 22 24 32 36 38 38.5 39 40 48 56 64 72 75 80
 ```
 
 To compare global batches or save executable winners, see the

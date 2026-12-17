@@ -117,6 +117,72 @@ def test_qwen35_397b_places_each_ep_group_on_one_node():
         measure(service, ["first"] * 4)
 
 
+@pytest.mark.parametrize("budget", [32, 64])
+def test_qwen35_397b_plan_budgets(monkeypatch, tmp_path, budget):
+    from examples.pipeline.qwen35_397b import settings
+
+    plan = Mock()
+    monkeypatch.setattr("localmotion.plan_training", plan)
+    target = tmp_path / str(budget)
+    monkeypatch.setattr(
+        sys, "argv", ["plan", "--device-gib", str(budget), "--output", str(target)]
+    )
+    runpy.run_module("examples.pipeline.qwen35_397b.plan", run_name="__main__")
+    args, options = plan.call_args
+    assert args == (settings.OUTPUT / "measurements.lm", target / "plans.lm")
+    assert options["report"] == target / "plans.html"
+    assert list(options["plan_candidates"].memory) == [Memory(budget, 112)]
+    assert options["global_batch"] == BatchConfig(limits={"token_capacity": 2_097_152})
+
+
+@pytest.mark.parametrize("profile", [False, True])
+def test_qwen35_397b_trace_and_capture(monkeypatch, tmp_path, profile):
+    from examples.pipeline.qwen35_397b import execute
+
+    batches = Mock(return_value=list(range(13)))
+    monkeypatch.setattr(execute, "TokenBatches", batches)
+    nodes = [f"node-{i}" for i in range(4)]
+    service = Mock()
+    training = service.create_training_client.return_value.result.return_value
+    training.get_config.return_value.to_dict.return_value = {}
+    traces = [Mock() for _ in range(32)]
+    results = []
+    for step in range(1, 14):
+        result = Mock(
+            completed_updates=step, loss=2.0, execution_seconds=22.0, artifact_issues=[]
+        )
+        result.record.to_dict.return_value = {"step": step}
+        result.traces = traces if step == 11 else []
+        results.append(Mock(result=Mock(return_value=result)))
+    training.step.side_effect = results
+    capture = training.profiler_capture.return_value.result.return_value
+    capture.record.status = "ready"
+    capture.record.to_dict.return_value = {}
+    output = tmp_path / "execution"
+    execute.train(
+        service,
+        nodes=nodes,
+        plans=tmp_path / "plans.lm",
+        data=tmp_path,
+        output=output,
+        profile=profile,
+    )
+    batches.assert_called_once_with(tmp_path, 8192, 256)
+    options = service.create_training_client.call_args.kwargs
+    assert options["worker_resources"] == execute.worker_resources(nodes)
+    profiler = options["execution"].profiler
+    assert profiler == ({"start_step": 12, "num_steps": 2} if profile else None)
+    count = 13 if profile else 11
+    calls = training.step.call_args_list
+    assert [c.args[0] for c in calls] == list(range(count))
+    assert [c.args[0] for c in calls if c.kwargs["runtime_trace"]] == [10]
+    assert json.loads((output / "results.json").read_text())[-1] == {"step": count}
+    training.close.assert_called_once()
+    traces[0].download_report.assert_called_once_with(output / "runtime.html")
+    traces[31].download.assert_called_once_with(output / "raw/rank-31.zip")
+    assert training.profiler_capture.call_count == (32 if profile else 0)
+
+
 @pytest.mark.parametrize(
     "args,budget",
     [([], 24), (["--device-gib", "20"], 20), (["--device-gib", "10"], 10)],

@@ -52,13 +52,18 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
 
 </summary>
 
-<table>
-  <thead><tr>
+<table><thead><tr>
     <th rowspan="2" align="left">Model / Training</th><th rowspan="2">GPUs</th>
     <th rowspan="2">Seq /<br />Global Batch</th><th rowspan="2">Host<br />(GiB)</th><th rowspan="2">Predicted<br />Perf.</th>
     <th colspan="2" scope="colgroup">Measured</th><th rowspan="2">Run</th>
-  </tr><tr><th>GPU (GiB)</th><th>tok/s/GPU</th></tr></thead>
-  <tbody>
+  </tr><tr><th>GPU (GiB)</th><th>tok/s/GPU</th></tr></thead><tbody>
+    <tr><td rowspan="2"><strong>Qwen3.5-397B-A17B</strong><br />Full Finetune</td><td rowspan="2" align="center">32 × H100</td>
+      <td rowspan="2" align="right">8K / 2M</td><td align="right">112</td><td rowspan="2"><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-32gib/memory.html">Memory</a></td>
+      <td align="right">32</td><td align="right"><strong>1,782</strong></td>
+      <td><a href="examples/pipeline/qwen35_397b/README.md#run-both-budgets">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-32gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-32gib/runtime.html">Runtime</a></td></tr>
+    <tr>
+      <td align="right">—</td><td align="right">64</td><td align="right"><strong>2,064</strong></td>
+      <td><a href="examples/pipeline/qwen35_397b/README.md#run-both-budgets">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-64gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-64gib/runtime.html">Runtime</a></td></tr>
     <tr><td><strong>Qwen3-30B-A3B</strong><br />Pretraining</td><td align="center">16 × H100</td>
       <td align="right">4K / 2M</td><td align="right">96</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/memory.html">Memory</a></td>
       <td align="right">20</td><td align="right"><strong>14,886</strong></td>
@@ -74,8 +79,7 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td align="right">32K / 256K</td><td align="right">96</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/memory.html">Memory</a></td>
       <td align="right">50</td><td align="right"><strong>2,892</strong></td>
       <td><a href="examples/pipeline/glm53_flash/README.md">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html">Runtime</a></td></tr>
-  </tbody>
-</table>
+</tbody></table>
 
 </details>
 
@@ -86,13 +90,11 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
 
 </summary>
 
-<table>
-  <thead><tr>
+<table><thead><tr>
     <th rowspan="2" align="left">Model / Training</th><th rowspan="2">GPUs</th>
     <th rowspan="2">Seq /<br />Global Batch</th><th rowspan="2">Host<br />(GiB)</th><th rowspan="2">Predicted<br />Perf.</th>
     <th colspan="2" scope="colgroup">Measured</th><th rowspan="2">Run</th>
-  </tr><tr><th>GPU (GiB)</th><th>tok/s/GPU</th></tr></thead>
-  <tbody>
+  </tr><tr><th>GPU (GiB)</th><th>tok/s/GPU</th></tr></thead><tbody>
     <tr><td><strong>Qwen4-35B-A3B</strong><br />LoRA</td><td align="center">1 × H100</td>
       <td align="right">256K / 256K</td><td align="right">256</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-256k-h100/memory.html">Memory</a></td>
       <td align="right">75</td><td align="right"><strong>9,472</strong></td>
@@ -101,8 +103,7 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td align="right">128K / 128K</td><td align="right">112</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/memory.html">Memory</a></td>
       <td align="right">24</td><td align="right"><strong>24,045</strong></td>
       <td><a href="examples/pipeline/qwen4/README.md#h100-benchmark">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html">Runtime</a></td></tr>
-  </tbody>
-</table>
+</tbody></table>
 
 </details>
 
@@ -113,13 +114,11 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
 
 </summary>
 
-<table>
-  <thead><tr>
+<table><thead><tr>
     <th rowspan="2" align="left">Model / Training</th><th rowspan="2">GPUs</th>
     <th rowspan="2">Seq /<br />Global Batch</th><th rowspan="2">Host<br />(GiB)</th><th rowspan="2">Predicted<br />Perf.</th>
     <th colspan="2" scope="colgroup">Measured</th><th rowspan="2">Run</th>
-  </tr><tr><th>GPU (GiB)</th><th>tok/s/GPU</th></tr></thead>
-  <tbody>
+  </tr><tr><th>GPU (GiB)</th><th>tok/s/GPU</th></tr></thead><tbody>
     <tr><td rowspan="2"><strong>Qwen3.5-9B</strong><br />Full Finetune</td><td rowspan="2" align="center">1 × RTX 5090</td>
       <td rowspan="2" align="right">8K / 64K</td><td align="right">128</td><td rowspan="2"><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full/memory.html">Memory</a></td>
       <td align="right">14</td><td align="right"><strong>3,563</strong></td>
@@ -166,8 +165,7 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td align="right">128K / 128K</td><td align="right">—</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/memory.html">Memory</a></td>
       <td align="right">31</td><td align="right"><strong>2,698</strong></td>
       <td><a href="examples/client/qwen35_35b_128k.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/runtime.html">Runtime</a></td></tr>
-  </tbody>
-</table>
+</tbody></table>
 
 </details>
 

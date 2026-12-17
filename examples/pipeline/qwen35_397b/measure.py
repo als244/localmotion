@@ -8,19 +8,22 @@ from localmotion_client import Resources, ServiceClient
 from .settings import GPUS_PER_NODE, NODES, OUTPUT
 
 
-def measure(service, nodes):
+def worker_resources(nodes):
     if len(nodes) != NODES or len(set(nodes)) != NODES:
         raise ValueError(f"Choose {NODES} distinct service nodes")
     # Each contiguous group of ranks must share an intra-node fabric.
-    workers = [
+    return [
         Resources(node=node, devices=[index])
         for node in nodes
         for index in range(GPUS_PER_NODE)
     ]
+
+
+def measure(service, nodes):
     service.measure_training(
         OUTPUT / "builds.lm",
         OUTPUT / "measurements.lm",
-        worker_resources=workers,
+        worker_resources=worker_resources(nodes),
         progress=True,
     ).result()
 
