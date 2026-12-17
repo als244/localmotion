@@ -9,14 +9,14 @@ from itertools import repeat
 
 from examples.data.text import TokenBatches
 from examples.pipeline.qwen30b.build import candidates
-from examples.pipeline.qwen30b.settings import workload
+from examples.pipeline.qwen30b.settings import DEVICE_GIB, SPILL_GIB, workload
 from localmotion_client import SSH, BatchConfig, Memory, ServiceClient
 from localmotion_client.display import CommandTable
 from localmotion_client.text import text_batch_statistics
 
 from ._options import arguments
 
-workload = replace(workload, memory=Memory(20, 96))
+workload = replace(workload, memory=Memory(DEVICE_GIB, SPILL_GIB))
 options = arguments("qwen3_30b_dp8", "fineweb-qwen3", prebuild=True)
 if options.build_only is not None:
     from localmotion import build_training

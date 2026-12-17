@@ -3,7 +3,8 @@
 Train on FineWeb-Edu with 2M tokens per update in 512 sequences of 4096 tokens.
 The [walkthrough](../../../docs/examples/qwen-pretraining.md) covers data preparation,
 the workload, and each phase. The default builds four microbatch sizes for eight
-data-parallel ranks.
+data-parallel ranks. Plan defaults to 24 GiB of GPU memory and 96 GiB of host
+memory per rank.
 
 Run from the repository root. Measure and Execute connect to the training service
 at `LOCALMOTION_URL` (default `http://127.0.0.1:8000`) using `LOCALMOTION_TOKEN`.
@@ -61,24 +62,25 @@ Use `--layout compare-8` on Build to compare [DP8 and EP8](layouts.py) with
 | Plan option | Selected layout | Tokens per microbatch | Microbatches per rank | Reports |
 | --- | --- | ---: | ---: | --- |
 | `--device-gib 10` | EP8 | 16K | 16 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html) |
-| `--device-gib 20` (default) | DP8 | 32K | 8 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/memory.html) |
-| `--device-gib 24` | DP8 | 64K | 4 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/memory.html) |
+| `--device-gib 20` | DP8 | 32K | 8 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/memory.html) |
+| `--device-gib 24` (default) | DP8 | 64K | 4 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/memory.html) |
 
-For example, after Measure with the default output directory, keep the 24 GiB
+For example, after Measure with the default output directory, keep the 20 GiB
 plans and runtime in a separate directory.
 
 ```bash
-export LOCALMOTION_OUTPUT=runs/qwen30b-24gib
+export LOCALMOTION_OUTPUT=runs/qwen30b-20gib
 mkdir -p "$LOCALMOTION_OUTPUT"
 cp runs/qwen30b/measurements.lm "$LOCALMOTION_OUTPUT/"
-python -m examples.pipeline.qwen30b.plan --device-gib 24
+python -m examples.pipeline.qwen30b.plan --device-gib 20
 python -m examples.pipeline.qwen30b.execute --steps 51 --lr 0.00001
 ```
 
 ## Sixteen GPUs
 
 The sixteen-GPU benchmark compared sharding over 16 ranks with two eight-rank
-replicas, using 64K-token microbatches. Use `--layout compare-16` on Build.
+replicas, using 64K-token microbatches. Use `--layout compare-16` on Build
+and `--device-gib 20` on Plan to reproduce the published budget.
 The published runtime used flat DP16. To select a particular schedule, pass
 its name from `plans.html` to Execute with `--plan`.
 [Layout settings](layouts.py) · [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) · [Multi-node deployment](../../../docs/python/advanced/deployment.md)

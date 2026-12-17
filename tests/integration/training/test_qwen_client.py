@@ -89,7 +89,7 @@ def test_qwen35_397b_places_each_ep_group_on_one_node():
 
 @pytest.mark.parametrize(
     "args,budget",
-    [([], 20), (["--device-gib", "24"], 24), (["--device-gib", "10"], 10)],
+    [([], 24), (["--device-gib", "20"], 20), (["--device-gib", "10"], 10)],
 )
 def test_qwen_pipeline_budget(monkeypatch, args, budget):
     plan = Mock()
@@ -138,7 +138,7 @@ def test_qwen_dp8_demo_requests_eight_ranks_in_both_modes(
         assert options["global_batch"] == BatchConfig(
             limits={"token_capacity": 2097152}
         )
-    assert config == replace(workload, memory=Memory(20, 96))
+    assert config == replace(workload, memory=Memory(24, 96))
     setup = resolve_training(
         load_registry(["localmotion-workloads"]),
         config,

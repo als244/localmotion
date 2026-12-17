@@ -11,6 +11,8 @@ from localmotion_client import (
     Weights,
 )
 
+DEVICE_GIB = 24
+SPILL_GIB = 96
 OUTPUT = Path(os.environ.get("LOCALMOTION_OUTPUT", "runs/qwen30b"))
 DATA = Path(os.environ.get("QWEN_DATA", "data/fineweb-qwen3"))
 

@@ -73,7 +73,7 @@ def test_readme_dp_candidates_keep_full_updates_and_independent_moe_geometry():
                 "max_sequences": 8192,
             }
         ),
-        memory=Memory(20, 96),
+        memory=Memory(24, 96),
         build_candidates=text_build_candidates(
             parallelism=[data_parallel(8, min_shard_bytes=0)],
             microbatch_tokens=[8192, 16384, 32768],

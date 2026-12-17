@@ -1,7 +1,7 @@
 # Walkthrough: Qwen3-30B-A3B pretraining on eight GPUs
 
 Pretrain Qwen3-30B-A3B on FineWeb-Edu with eight-way data parallelism.
-Compare four microbatch sizes under a 20 GiB GPU memory budget per worker.
+Compare four microbatch sizes under a 24 GiB GPU memory budget per worker.
 Run the example modules from the repository root. They write to `runs/qwen30b/`
 by default. Snippets below use filenames relative to that output directory.
 Start a service for Measure and Execute and set `LOCALMOTION_TOKEN`. [Service setup](../python/client.md#start-the-service)
@@ -49,7 +49,7 @@ workload = TrainingSetup(
 | Microbatch limits at Build | Up to 128 sequences per input partition, each at most 4096 tokens |
 | Global batch limits at Plan | 2,097,152 tokens across eight input partitions, or 512 full 4096-token windows |
 | Precision | BF16 parameters; FP32 gradients, master weights, and Adam state |
-| Memory budgets | 20 GiB device / 96 GiB spill per worker (768 GiB total spill) |
+| Memory budgets | 24 GiB device / 96 GiB spill per worker (768 GiB total spill) |
 
 The objective combines token cross-entropy with an MoE load-balancing loss.
 [Objective settings](../python/catalog.md#objectives)
@@ -92,13 +92,13 @@ with ServiceClient("http://127.0.0.1:8000") as service:
 ## Plan
 
 Eight CPU workers compare schedules using saved measurements. By default, each
-rank has a budget of 20 GiB of GPU memory and 96 GiB of spill. Open `plans.html` to see
+rank has a budget of 24 GiB of GPU memory and 96 GiB of spill. Open `plans.html` to see
 which microbatch size won and inspect its predicted timeline. To plan for 1,048,576 tokens per update, change `token_capacity` and rerun only this phase. You can replan on
 a compatible LocalMotion revision with the Qwen workload package installed.
 Run `python -m examples.pipeline.qwen30b.plan`. [Planning script](../../examples/pipeline/qwen30b/plan.py)
 
 To try a different GPU budget, reuse `measurements.lm` and run
-`python -m examples.pipeline.qwen30b.plan --device-gib 24`. If you built with
+`python -m examples.pipeline.qwen30b.plan --device-gib 20`. If you built with
 `--layout compare-8`, Plan considers both DP8 and EP8 at the new budget.
 Use a separate output directory for each budget to keep the reports together.
 
@@ -110,7 +110,7 @@ plan_training(
     "measurements.lm",
     "plans.lm",
     global_batch=BatchConfig(limits={"token_capacity": 2097152}),
-    plan_candidates=PlanCandidates(memory=[Memory(device_gib=20, spill_gib=96)]),
+    plan_candidates=PlanCandidates(memory=[Memory(device_gib=24, spill_gib=96)]),
     report="plans.html",
     workers=8,
 )

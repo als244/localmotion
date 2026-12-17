@@ -28,7 +28,7 @@ plan_training(
     "plans.lm",
     global_batch=BatchConfig(limits={"token_capacity": 2097152, "max_sequences": 4096}),
     plan_candidates=PlanCandidates(
-        memory=[Memory(device_gib=20, spill_gib=96), Memory(device_gib=40, spill_gib=64)],
+        memory=[Memory(device_gib=24, spill_gib=96), Memory(device_gib=40, spill_gib=64)],
         optimizer_ordering=["stage_interleaved", "stage_delayed", "tail"],
         recompute_fractions=[0, 0.5, 1],
         tail_save_counts=[0, 2],
@@ -79,7 +79,7 @@ extend the name with their distinguishing settings.
 from localmotion import plan_training
 from localmotion_client import BatchConfig, Memory, PlanCandidates, PlanCase, TransferRates
 
-budget = Memory(device_gib=20, spill_gib=96)
+budget = Memory(device_gib=24, spill_gib=96)
 slower_link = TransferRates(
     "pcie",
     fetch_gib_per_second=24,
@@ -88,8 +88,8 @@ slower_link = TransferRates(
     evict_concurrent_gib_per_second=16,
 )
 candidates = PlanCandidates(cases=[
-    PlanCase(base_name="measured-20g", memory=budget),
-    PlanCase(base_name="pcie-20g", memory=budget, communication=slower_link),
+    PlanCase(base_name="measured-24g", memory=budget),
+    PlanCase(base_name="pcie-24g", memory=budget, communication=slower_link),
 ])
 plan_training(
     global_batch=BatchConfig(limits={"token_capacity": 2097152}),
@@ -123,7 +123,7 @@ plans = load_plans("plans.lm")
 for name, saved in plans.items():
     print(name, saved.estimated_step_seconds, saved.settings["build"])
 
-rank_plan = plans["pcie-20g"].for_rank(0)
+rank_plan = plans["pcie-24g"].for_rank(0)
 print(rank_plan.selections, rank_plan.timeline.makespan_ns)
 ```
 
@@ -137,7 +137,7 @@ has the name `default`.
 training = service.create_training_client(plans="plans.lm").result()
 
 # In a separate run, explicitly choose the hypothetical communication case.
-training = service.create_training_client(plans="plans.lm", plan_name="pcie-20g").result()
+training = service.create_training_client(plans="plans.lm", plan_name="pcie-24g").result()
 ```
 
 The client uploads the local file automatically. An already uploaded

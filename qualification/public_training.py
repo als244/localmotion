@@ -68,7 +68,7 @@ def settings(kind="qwen", parallelism="dp", checkpoint=None):
                 "max_sequences": 4096,
             }
         ),
-        "memory": Memory(device_gib=20, spill_gib=96),
+        "memory": Memory(device_gib=24, spill_gib=96),
     }
     if parallelism == "ep":
         result["model"] = Model(

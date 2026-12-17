@@ -81,7 +81,7 @@ plan_training(
     "measurements.lm",
     "plans.lm",
     global_batch=BatchConfig(limits={"token_capacity": 2097152}),
-    plan_candidates=PlanCandidates(memory=[Memory(device_gib=20, spill_gib=96)]),
+    plan_candidates=PlanCandidates(memory=[Memory(device_gib=24, spill_gib=96)]),
     report="plans.html",
     workers=8,
 )
