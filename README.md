@@ -37,11 +37,12 @@ LocalMotion supports full-parameter, partial-parameter, and LoRA training. The m
 [Distributed H100](#distributed-h100) · [Single H100](#single-h100) · [Single RTX 5090](#single-rtx-5090)
 
 **Seq / Global Batch** gives sequence length and global batch size in tokens.
-**GPU / Spill** gives device and host spill budgets per GPU in GiB. The arrow points to **measured tok/s/GPU**, calculated from the global batch, traced update time and GPU count.
+**GPU / Host** gives the memory budgets per GPU in GiB. Host is the RAM reserved for offloaded data.
+The arrow points to **measured tok/s/GPU**, calculated from the global batch, traced update time and GPU count.
 
 **Code** opens the runnable example. **Plan** shows the predicted schedule and **Runtime** shows the traced update.
 **Memory** estimates throughput, step time, idle, recompute and effective compute at different device budgets.
-The planner reconsiders the original candidates at each budget, keeping the workload, GPU count, spill budget and transfer rates fixed.
+The planner reconsiders the original candidates at each budget, keeping the workload, GPU count, host memory budget and transfer rates fixed.
 Effective compute is 100% minus idle and confirmed recompute.
 
 Allow extra host RAM for staging, tracing and the file cache.
@@ -55,7 +56,7 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
 </summary>
 
 <table>
-  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Spill (GiB) → tok/s/GPU</th><th>Links</th></tr></thead>
+  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Host (GiB) → tok/s/GPU</th><th>Links</th></tr></thead>
   <tbody>
     <tr><td><strong>Qwen3-30B-A3B</strong><br />Pretraining</td><td align="center">16 × H100</td>
       <td align="right">4K / 2M</td><td align="right">20 / 96 → <strong>14,579</strong></td>
@@ -82,7 +83,7 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
 </summary>
 
 <table>
-  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Spill (GiB) → tok/s/GPU</th><th>Links</th></tr></thead>
+  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Host (GiB) → tok/s/GPU</th><th>Links</th></tr></thead>
   <tbody>
     <tr><td><strong>Qwen4-35B-A3B</strong><br />LoRA</td><td align="center">1 × H100</td>
       <td align="right">256K / 256K</td><td align="right">75 / 256 → <strong>9,472</strong></td>
@@ -103,7 +104,7 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
 </summary>
 
 <table>
-  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Spill (GiB) → tok/s/GPU</th><th>Links</th></tr></thead>
+  <thead><tr><th align="left">Model / Training</th><th>GPUs</th><th>Seq / Global Batch</th><th>GPU / Host (GiB) → tok/s/GPU</th><th>Links</th></tr></thead>
   <tbody>
     <tr><td><strong>Qwen3.5-9B</strong><br />Full Finetune</td><td align="center">1 × RTX 5090</td>
       <td align="right">8K / 64K</td><td align="right">24 / 128 → <strong>3,642</strong></td>
