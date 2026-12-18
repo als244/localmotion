@@ -38,6 +38,7 @@ class CTaskResourcePhase(ctypes.Structure):
     _fields_ = [
         ("duration_ns", ctypes.c_uint64),
         ("resource", ctypes.c_uint32),
+        ("overlap_category", ctypes.c_uint32),
     ]
 
 

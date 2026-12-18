@@ -39,7 +39,11 @@ class TaskResourcePhase:
     duration_ns : int
         How long the part takes alone, in nanoseconds. At least zero.
     resource : str, optional
-        The serial resource the part occupies; None for computation.
+        The serial resource the part occupies. None means computation.
+    timing_class : str, optional
+        Overlap calibration class for work on this resource.
+    bytes : int, default 0
+        Message size used to interpolate the measured progress rates.
 
     Raises
     ------
@@ -50,11 +54,27 @@ class TaskResourcePhase:
 
     duration_ns: int
     resource: str | None = None
+    timing_class: str | None = None
+    bytes: int = 0
 
     def __post_init__(self) -> None:
         require_non_negative(self.duration_ns, "task_phase.duration_ns")
         if self.resource is not None:
             require_identifier(self.resource, "task_phase.resource")
+        require_non_negative(self.bytes, "task_phase.bytes")
+        if self.timing_class is not None:
+            require_identifier(self.timing_class, "task_phase.timing_class")
+            require(
+                self.resource is not None,
+                "task_phase.resource",
+                "a timed class requires a resource",
+            )
+        else:
+            require(
+                self.bytes == 0,
+                "task_phase.bytes",
+                "message size requires a timing class",
+            )
 
     @shared_writer
     def to_dict(self) -> dict[str, JsonValue]:
@@ -65,7 +85,13 @@ class TaskResourcePhase:
         dict
             Its fields by name.
         """
-        return {"duration_ns": self.duration_ns, "resource": self.resource}
+        row: dict[str, JsonValue] = {
+            "duration_ns": self.duration_ns,
+            "resource": self.resource,
+        }
+        if self.timing_class is not None:
+            row.update(timing_class=self.timing_class, bytes=self.bytes)
+        return row
 
     @classmethod
     def from_value(cls, value: object, path: str) -> TaskResourcePhase:
@@ -95,12 +121,16 @@ class TaskResourcePhase:
         return cls(
             expect_integer(field(data, "duration_ns", path), f"{path}.duration_ns"),
             None if resource is None else expect_string(resource, f"{path}.resource"),
+            None
+            if data.get("timing_class") is None
+            else expect_string(data["timing_class"], f"{path}.timing_class"),
+            expect_integer(data.get("bytes", 0), f"{path}.bytes"),
         )
 
 
 @dataclass(frozen=True, slots=True)
 class TaskOverlapCost:
-    """How fast a task and a timed transfer phase progress while they overlap.
+    """How fast compute and a timed transfer or task resource phase progress together.
 
     A rate is the fraction of solo progress made per unit of wall time: at 0.5,
     one nanosecond of overlap does half a nanosecond of the work. Rates apply
@@ -111,13 +141,13 @@ class TaskOverlapCost:
     Parameters
     ----------
     timing_class : str
-        The class of transfer work, matched against `TransferPhase.timing_class`.
+        The class matched against the timing class of a transfer or resource phase.
     bytes : int
         Message size the sample was measured at, in bytes.
     task_rate : float
         The task's rate during the overlap, in (0, 1].
     transfer_rate : float
-        The transfer phase's rate during the overlap, in (0, 1].
+        The communication phase's rate during the overlap, in (0, 1].
 
     Raises
     ------

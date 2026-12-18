@@ -8,7 +8,10 @@
 #include <torch/csrc/distributed/c10d/ProcessGroupNCCL.hpp>
 #include <torch/library.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -34,7 +37,35 @@ struct Record {
   std::shared_ptr<at::cuda::CUDAEvent> start, end;
 };
 
+// Hold the anchor until both streams have been submitted. A short task can
+// otherwise finish before Python has even started submitting its peer.
+// Only Measure uses this host callback. It calls no CUDA APIs and releases
+// itself on synchronous allocation or a blocking provider. Reject that sample.
+struct StartGate {
+  std::mutex mutex;
+  std::condition_variable ready;
+  bool released = false;
+  bool expired = false;
+
+  static void CUDART_CB wait(void* value) {
+    std::unique_ptr<std::shared_ptr<StartGate>> owner(
+        static_cast<std::shared_ptr<StartGate>*>(value));
+    auto& gate = **owner;
+    std::unique_lock<std::mutex> lock(gate.mutex);
+    gate.expired = !gate.ready.wait_for(
+        lock, std::chrono::milliseconds(100), [&gate] { return gate.released; });
+  }
+
+  bool release() {
+    std::lock_guard<std::mutex> lock(mutex);
+    released = true;
+    ready.notify_one();
+    return expired;
+  }
+};
+
 struct Session {
+  std::shared_ptr<StartGate> gate;
   at::cuda::CUDAEvent anchor{cudaEventDefault};
   cudaEvent_t borrowed_anchor = nullptr;
   at::CallbackHandle callback = at::INVALID_CALLBACK_HANDLE;
@@ -122,6 +153,14 @@ void begin(int64_t capacity, int64_t anchor) {
   owner->records.reserve(owner->capacity);
   if (anchor) {
     owner->borrowed_anchor = reinterpret_cast<cudaEvent_t>(static_cast<uintptr_t>(anchor));
+    owner->gate = std::make_shared<StartGate>();
+    auto handle = std::make_unique<std::shared_ptr<StartGate>>(owner->gate);
+    auto stream = c10::cuda::getCurrentCUDAStream();
+    C10_CUDA_CHECK(cudaLaunchHostFunc(stream, StartGate::wait, handle.get()));
+    handle.release();  // callback owns a reference, even on an exception below
+    // The caller recorded once to create the event. All waits and elapsed
+    // times in this sample refer to this new record, after the gate.
+    C10_CUDA_CHECK(cudaEventRecord(owner->borrowed_anchor, stream));
   } else {
     owner->anchor.record(c10::cuda::getCurrentCUDAStream());
   }
@@ -140,6 +179,7 @@ double elapsed(const Session& owner, const at::cuda::CUDAEvent& event) {
 Dict end() {
   TORCH_CHECK(current, "no task collective measurement is active");
   auto owner = std::move(current);
+  const bool expired = owner->gate && owner->gate->release();
   at::removeCallback(owner->callback);
   at::cuda::CUDAEvent finished{cudaEventDefault};
   finished.record(c10::cuda::getCurrentCUDAStream());
@@ -158,7 +198,7 @@ Dict end() {
   }
   return dictionary({
       {"duration_ms", elapsed(*owner, finished)},
-      {"errors", owner->errors}, {"records", records}});
+      {"errors", owner->errors}, {"records", records}, {"gate_expired", expired}});
 }
 } // namespace
 

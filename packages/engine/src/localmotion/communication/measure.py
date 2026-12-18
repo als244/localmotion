@@ -46,9 +46,10 @@ def measure_communication(
     Pass the result to `plan_program`. Called with no ``program``,
     ``collectives`` or ``rank_map``, it times this GPU's spill copies alone.
     Otherwise every worker calls it after the caller's process-group
-    rendezvous, with the same complete ``rank_map``: the workers time their
-    copies together, then each collective group in turn, and all receive the
-    same result, with the slowest worker's rates, the largest latencies and
+    rendezvous with the same complete ``rank_map``. Workers time their copies
+    together. Matching disjoint groups run their collectives concurrently
+    when they form one unambiguous partition of the workers. All receive
+    the same result, with the slowest worker's rates, the largest latencies and
     every observation. Communicator memory is recorded apart from timing.
 
     By default the process first takes the host placement an execution worker

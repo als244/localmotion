@@ -16,6 +16,29 @@ from .probe import CollectiveProbe
 from .requests import CollectiveRequest
 
 
+def concurrent_probes(
+    requests: tuple[CollectiveRequest, ...], world_size: int
+) -> tuple[tuple[CollectiveRequest, ...], ...]:
+    """Batch a uniform partition once, preserving each group's shard order.
+
+    Requests are the union over all candidates. If two layouts of the same
+    shape disagree on membership, do not mix their participants in a trial.
+    Incomplete explicit probes keep their own membership as well.
+    """
+    by_shape: dict[tuple[str, int, str, bool | None, int], list[CollectiveRequest]] = {}
+    for r in requests:
+        key = r.operation, r.tensor_bytes, r.dtype, r.inplace, len(r.ranks)
+        by_shape.setdefault(key, []).append(r)
+    result = []
+    for rows in by_shape.values():
+        ranks = [rank for r in rows for rank in r.ranks]
+        if len(rows[0].ranks) > 1 and sorted(ranks) == list(range(world_size)):
+            result.append(tuple(rows))
+        else:
+            result.extend((r,) for r in rows)
+    return tuple(result)
+
+
 def measure_collectives(
     requests: tuple[CollectiveRequest, ...],
     *,
@@ -25,53 +48,57 @@ def measure_collectives(
     bindings: GroupBindings | None,
     backend_setup: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], ...]:
-    """Groups are probed separately; disjoint-group contention is not inferred."""
-    rows = []
+    """Measure the actual simultaneous groups and preserve per-group evidence."""
     topology = {"node0": (0,)} if bindings is None else bindings.topology
-    for index, request in enumerate(requests, 1):
-        if len(request.ranks) == 1:
-            observation: dict[str, Any] = dict(
+    batches = concurrent_probes(requests, sum(map(len, topology.values())))
+    results: dict[CollectiveRequest, dict[str, Any]] = {}
+    for index, batch in enumerate(batches, 1):
+        first = batch[0]
+        if len(first.ranks) == 1:
+            results[first] = dict(
                 duration_seconds=0.0,
                 source="identity",
                 memory={"workspace_bytes": 0, "memory_kind": "static"},
             )
-        else:
-            if bindings is None:
-                raise ValueError(
-                    "collective measurement needs bound distributed workers"
-                )
-            with phase(
-                f"Collective {index}/{len(requests)} · {request.operation} · "
-                f"{request.tensor_bytes / (1 << 20):,.2f} MiB · "
-                f"{len(request.ranks)} ranks"
-            ):
-                observation = _measure(request, device, options, bindings)
-                event(
-                    "Measured duration: "
-                    f"{observation['duration_seconds'] * 1e3:,.3f} ms"
-                )
-        rows.append(
-            {
-                **request.to_dict(),
-                **observation,
-                "setup": dict(setup),
-                "topology": topology,
-                "backend_setup": dict(backend_setup or {}),
-            }
-        )
-    return tuple(rows)
+            continue
+        if bindings is None:
+            raise ValueError("collective measurement needs bound distributed workers")
+        with phase(
+            f"Collective {index}/{len(batches)} · {first.operation} · "
+            f"{first.tensor_bytes / (1 << 20):,.2f} MiB · "
+            f"{len(batch)} x {len(first.ranks)} ranks"
+        ):
+            observations = _measure(batch, device, options, bindings)
+            for request in batch:
+                peers = [
+                    row for row in observations if row["logical_rank"] in request.ranks
+                ]
+                results[request] = _group_result(peers, batch, device)
+            slowest = max(results[r]["duration_seconds"] for r in batch)
+            event(f"Measured duration: {slowest * 1e3:,.3f} ms")
+    return tuple(
+        {
+            **request.to_dict(),
+            **results[request],
+            "setup": dict(setup),
+            "topology": topology,
+            "backend_setup": dict(backend_setup or {}),
+        }
+        for request in requests
+    )
 
 
 def _measure(
-    request: CollectiveRequest,
+    batch: tuple[CollectiveRequest, ...],
     device: torch.device,
     options: MeasurementOptions,
     bindings: GroupBindings,
-) -> dict[str, Any]:
-    active = bindings.logical_rank in request.ranks
+) -> list[dict[str, Any]]:
+    request = next((r for r in batch if bindings.logical_rank in r.ranks), None)
+    active = request is not None
     probe, failure = None, None
     try:
-        if active:
+        if request is not None:
             probe = CollectiveProbe(
                 request, bindings.for_members(request.ranks), device
             )
@@ -109,10 +136,17 @@ def _measure(
             "zero_duration_seconds": zero,
         }
     )
-    peers = sorted(
+    return sorted(
         (row for row in bindings.gather(local) if row is not None),
         key=lambda row: row["logical_rank"],
     )
+
+
+def _group_result(
+    peers: list[dict[str, Any]],
+    batch: tuple[CollectiveRequest, ...],
+    device: torch.device,
+) -> dict[str, Any]:
     memory_rows = [
         {"logical_rank": row["logical_rank"], **row["memory"]} for row in peers
     ]
@@ -130,7 +164,8 @@ def _measure(
             ),
             default=None,
         ),
-        "scope": "one ordered group at a time; no disjoint-group overlap",
+        "scope": "concurrent disjoint groups" if len(batch) > 1 else "single group",
+        "concurrent_groups": [list(r.ranks) for r in batch],
         "memory": {
             "memory_kind": "measured" if complete else "unresolved",
             "workspace_bytes": (

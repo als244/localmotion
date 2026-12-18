@@ -127,6 +127,11 @@ def main(mode, root):
             if alias.transfer
             for phase in (*alias.transfer.fetch, *alias.transfer.evict)
         }
+        classes.update(
+            phase.timing_class
+            for measurement in plan._costed_program.measurements
+            for phase in measurement.resource_phases
+        )
         costs = [
             cost
             for measurement in overlap.tasks.values()

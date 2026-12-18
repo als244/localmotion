@@ -28,7 +28,7 @@ from .overlap_statistics import (
 def task_collective_count(
     function: Callable[[], Any], stream: torch.cuda.Stream
 ) -> int:
-    """Warm once and refuse concurrent calibration for communicating tasks."""
+    """Warm once and count task-owned framework collectives on this worker."""
     _library()  # Register observation operators, without replacing the allocator.
     torch.ops.localmotion._collective_profile_begin(4096)
     try:
@@ -69,7 +69,7 @@ class _Probe:
         self.stream = workspace.stream
         dtype = getattr(torch, route.requests[0].dtype.removeprefix("torch."))
         width = torch.empty((), dtype=dtype).element_size()
-        self.buffer = workspace.buffer.narrow(0, 0, route.buffer_bytes).view(dtype)
+        self.buffer = workspace.buffer.narrow(0, 0, route.payload_bytes).view(dtype)
         self.operations = []
         local = tuple(r for r in route.requests if groups.logical_rank in r.ranks)
         shard = self.buffer
@@ -78,14 +78,17 @@ class _Probe:
                 raise ValueError("compound collective route changes dtype")
             count = len(request.ranks)
             if request.operation in {"all_gather", "reduce_scatter"}:
-                if request.tensor_bytes != route.buffer_bytes or not request.inplace:
-                    raise ValueError(
-                        "transfer probe requires the declared in-place buffer"
-                    )
+                if request.tensor_bytes != route.payload_bytes:
+                    raise ValueError("inconsistent collective payload size")
                 size = self.buffer.numel() // count
-                shard = self.buffer.narrow(
-                    0, request.ranks.index(groups.logical_rank) * size, size
-                )
+                if request.inplace:
+                    shard = self.buffer.narrow(
+                        0, request.ranks.index(groups.logical_rank) * size, size
+                    )
+                else:
+                    shard = workspace.buffer.narrow(
+                        0, route.payload_bytes, size * width
+                    ).view(dtype)
                 source, output = (
                     (shard, self.buffer)
                     if request.operation == "all_gather"
@@ -110,7 +113,9 @@ class _Probe:
         with torch.cuda.stream(self.stream):
             for _ in range(copies):
                 for operation, output, source, group in self.operations:
-                    launch_collective(operation, output, source, group).wait()
+                    launch_collective(
+                        operation, output, source, group
+                    ).block_current_stream()
 
 
 def measure_route(
@@ -164,7 +169,7 @@ def measure_route(
     wall: dict[str, list[dict[str, float]]] = defaultdict(list)
     allocations: dict[str, list[dict[str, int]]] = defaultdict(list)
 
-    def sample(mode: str) -> PairObservation:
+    def sample(mode: str, transfer_first: bool) -> PairObservation:
         started = perf_counter()
         memory_before = torch.cuda.memory_stats(stream.device)
         # The isolated transfer median needs a short warmed burst, independent
@@ -177,7 +182,7 @@ def measure_route(
         )
         opened = perf_counter()
         try:
-            if task_count > 1 and mode != "task":
+            if transfer_first and mode != "task":
                 probe.enqueue(gate, sample_copies)
             begin.record(stream)
             for _ in range(task_count):
@@ -185,8 +190,9 @@ def measure_route(
                     result = function()
                     del result  # Reuse one task workspace, even within a burst.
             end.record(stream)
-            if task_count == 1 and mode != "task":
+            if not transfer_first and mode != "task":
                 probe.enqueue(gate, sample_copies)
+            groups.rendezvous()
         finally:
             enqueued = perf_counter()
             record = torch.ops.localmotion._collective_profile_end()
@@ -203,7 +209,10 @@ def measure_route(
             for i in range(0, len(events), max(1, width))
         )
         observation = PairObservation(
-            gate.elapsed_time(begin) * 1e6, gate.elapsed_time(end) * 1e6, transfers
+            gate.elapsed_time(begin) * 1e6,
+            gate.elapsed_time(end) * 1e6,
+            transfers,
+            record["gate_expired"],
         )
         memory_after = torch.cuda.memory_stats(stream.device)
         allocations[mode].append(
@@ -227,8 +236,8 @@ def measure_route(
     try:
         warmup_started = perf_counter()
         if not transfer_hit:
-            # Initialize the communicator with a short burst, not another full
-            # potentially 128-transfer measurement for every task/route pair.
+            # Initialize the communicator with a short burst, not another
+            # full-length measurement for every task/route pair.
             gate = torch.cuda.Event()  # type: ignore[no-untyped-call]
             gate.record(stream)
             probe.enqueue(gate, 3)
@@ -236,25 +245,36 @@ def measure_route(
         warmup_seconds = perf_counter() - warmup_started
         samples: dict[str, list[PairObservation]] = defaultdict(list)
         for repeat in range(trials):
+            # Try both launch orders for repeated trials, using the same
+            # sequence on every worker, including the provider's ranks.
+            transfer_first = (task_count > 1) != bool(repeat % 2)
             modes = ("task", "transfer", "both")
             for mode in modes if repeat % 2 == 0 else tuple(reversed(modes)):
                 if mode == "transfer":
                     if reference is None:
-                        reference = sample(mode)
+                        reference = sample(mode, True)
                     row = reference
                 elif mode == "task" and task_hit:
                     row = baselines.tasks[task_identity][repeat]
                 else:
-                    row = sample(mode)
+                    row = sample(mode, transfer_first)
                 samples[mode].append(row)
-        baselines.tasks[task_identity] = tuple(samples["task"])
+        if not any(row.gate_expired for row in samples["task"]):
+            baselines.tasks[task_identity] = tuple(samples["task"])
         assert reference is not None
-        baselines.transfers[transfer_identity] = reference
+        if not reference.gate_expired:
+            baselines.transfers[transfer_identity] = reference
         rates = paired_progress(
-            samples["task"], samples["transfer"], samples["both"], minimum_trials=trials
+            samples["task"],
+            samples["transfer"],
+            samples["both"],
+            minimum_trials=trials // 2 + 1,
         )
         return {
             "logical_rank": groups.logical_rank,
+            "gate_expired": any(
+                row.gate_expired for rows in samples.values() for row in rows
+            ),
             "rates": rates,
             "status": "measured" if rates is not None else "unidentifiable_or_unstable",
             "task_count": task_count,
@@ -283,6 +303,7 @@ def _summary(row: PairObservation) -> dict[str, Any]:
     ]
     transfers = [end - start for start, end in row.transfers[1:]]
     return {
+        "gate_expired": row.gate_expired,
         "task_ns": row.task_end_ns - row.task_start_ns,
         "overlap_ns": sum(
             max(0.0, min(end, row.task_end_ns) - max(start, row.task_start_ns))

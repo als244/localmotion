@@ -46,7 +46,10 @@ def test_missing_interior_and_nonphysical_observations_are_not_guessed():
 def test_work_counts_bound_tiny_tasks_and_very_large_messages():
     for runtime, transfer in ((1, 1), (10**9, 1), (1, 10**9), (2_000_000, 1_000_000)):
         tasks, copies = probe_work_counts(runtime, transfer)
-        assert 1 <= tasks <= 8 and 3 <= copies <= 128
+        assert 1 <= tasks <= 16 and 3 <= copies <= 48
+        assert tasks <= 8 or tasks * runtime <= 100_000_000
+    assert probe_work_counts(3_000_000, 11_000_000)[0] == 15
+    assert probe_work_counts(100_000_000, 500_000_000)[0] == 8
 
 
 def test_expensive_conditioned_pair_is_supported_without_claiming_repeatability():
@@ -61,3 +64,19 @@ def test_expensive_conditioned_pair_is_supported_without_claiming_repeatability(
     assert probe_trials(4_000_000_000, 2_000_000, 1, 128) == 1
     with pytest.raises(ValueError, match="positive integer"):
         paired_progress([task], [copies], [pair], minimum_trials=0)
+
+
+def test_expired_start_invalidates_the_pair_even_with_good_repetitions():
+    task, copies, pair = trial()
+    for mode in range(3):
+        series = [[task] * 3, [copies] * 3, [pair] * 3]
+        series[mode][0] = replace(series[mode][0], gate_expired=True)
+        assert paired_progress(*series, minimum_trials=2) is None
+
+
+def test_small_apparent_speedups_are_capped_and_large_ones_rejected():
+    task, copies, pair = trial()
+    pair = replace(pair, task_end_ns=99, transfers=((0, 19), (19, 38.5), (38.5, 58)))
+    assert paired_progress([task], [copies], [pair], minimum_trials=1) == (1.0, 1.0)
+    pair = replace(pair, task_end_ns=79)
+    assert paired_progress([task], [copies], [pair], minimum_trials=1) is None

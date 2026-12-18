@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from datetime import timedelta
 from typing import Any
 
+import torch
 import torch.distributed as dist
 
 from localmotion.parallelism import GroupRef
@@ -116,6 +117,10 @@ class GroupBindings:
                 "this logical group was not bound for the worker"
             ) from error
 
+    def rendezvous(self) -> None:
+        """Release a queued sample together, without adding work to a GPU stream."""
+        dist.barrier(group=self._control)
+
     def gather(self, value: Any) -> list[Any]:
         """Exchange small control records without involving backend GPU streams."""
         observed: list[Any] = [None] * len(self.assignment.logical_by_worker)
@@ -154,8 +159,12 @@ class GroupBindings:
             raise RuntimeError("distributed operation failed: " + "; ".join(failures))
 
     def continue_sampling(self, needed: bool, allowed: bool) -> bool:
-        votes = self.gather((needed, allowed))
-        return any(vote[0] for vote in votes) and all(vote[1] for vote in votes)
+        # This vote runs after almost every sample. A single fixed-size Gloo
+        # reduction avoids serializing and gathering one object per peer.
+        vote = torch.tensor((needed, not allowed), dtype=torch.int32, device="cpu")
+        dist.all_reduce(vote, op=dist.ReduceOp.MAX, group=self._control)
+        more, stop = vote.tolist()
+        return bool(more and not stop)
 
     def close(self) -> None:
         for group in reversed(self._owned):

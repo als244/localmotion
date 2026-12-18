@@ -1,7 +1,7 @@
 """CPU-only identities and representative routes for paired timing measurements."""
 
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from localmotion.artifacts._values import digest, plain
@@ -9,7 +9,7 @@ from localmotion.artifacts.program import Program
 
 from .info import CommunicationInfo
 from .requests import CollectiveRequest
-from .task_costs import task_collective_cost
+from .task_costs import task_collective_cost, task_collectives
 from .transfers import transfer_collectives
 
 
@@ -45,9 +45,21 @@ class OverlapRoute:
     duration_seconds: float
     requests: tuple[CollectiveRequest, ...]
 
+    standalone: bool = False
+    occurrences: int = 1
+
+    @property
+    def payload_bytes(self) -> int:
+        return max(r.tensor_bytes for r in self.requests)
+
     @property
     def buffer_bytes(self) -> int:
-        return max(r.tensor_bytes for r in self.requests)
+        """Include a disjoint shard for allocating-output reductions/gathers."""
+        extra = max(
+            (r.tensor_bytes // len(r.ranks) for r in self.requests if not r.inplace),
+            default=0,
+        )
+        return self.payload_bytes + extra
 
 
 #: The most sizes one route is probed at.
@@ -84,7 +96,17 @@ def overlap_routes(
     All members of a group family participate concurrently in paired probes.
     """
     by_class: dict[str, dict[int, OverlapRoute]] = defaultdict(dict)
-    for requests in transfer_collectives(program.bindings).values():
+    transfers = Counter(transfer_collectives(program.bindings).values())
+    tasks = (
+        task_collectives(program) if program.bindings.get("collective_tasks") else {}
+    )
+    frequency = (
+        Counter(task.measurement_id for task in program.tasks) if tasks else Counter()
+    )
+    occurrences = transfers.copy()
+    for key, family in tasks.items():
+        occurrences[family] += max(1, frequency[key])
+    for requests, count in occurrences.items():
         costs = [
             task_collective_cost(
                 tuple(r for r in requests if r.operation == operation),
@@ -102,9 +124,26 @@ def overlap_routes(
         name = timing_class(requests, info)
         size = sum(cost.transfer_bytes for cost in costs)
         by_class[name][size] = OverlapRoute(
-            name, size, sum(cost.duration_seconds for cost in costs), requests
+            name,
+            size,
+            sum(cost.duration_seconds for cost in costs),
+            requests,
+            requests not in transfers,
+            count,
         )
     result: list[OverlapRoute] = []
     for _, routes in sorted(by_class.items()):
-        result.extend(routes[size] for size in spread_sizes(sorted(routes)))
+        # Include the two largest contributors to collective time, even
+        # when both fall between points of the logarithmic size grid.
+        priority = sorted(
+            routes,
+            key=lambda n: routes[n].duration_seconds * routes[n].occurrences,
+            reverse=True,
+        )[:2]
+        chosen = (
+            spread_sizes(sorted(routes), MAX_ROUTE_SIZES - 2)
+            if len(routes) > MAX_ROUTE_SIZES
+            else sorted(routes)
+        )
+        result.extend(routes[size] for size in sorted(set(chosen).union(priority)))
     return tuple(result)

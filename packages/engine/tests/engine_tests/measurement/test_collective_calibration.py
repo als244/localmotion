@@ -106,6 +106,11 @@ def _worker(worker, rendezvous):
         assert all(peer == rows for peer in bound.gather(rows))
         for row in rows:
             peers = row["per_rank"]
+            if len(row["ranks"]) == 2:
+                assert row["concurrent_groups"] == [[3, 0], [2, 1]]
+            else:
+                assert row["concurrent_groups"] == [[3, 1, 0, 2]]
+            assert {p["logical_rank"] for p in peers} == set(row["ranks"])
             assert len({peer["samples"] for peer in peers}) == 1
             assert all(3 <= peer["samples"] <= 4 for peer in peers)
             assert len(peers) == len(row["ranks"])
@@ -134,6 +139,7 @@ def _worker(worker, rendezvous):
             assert cost.source == "measurement"
             assert cost.duration_seconds == row["duration_seconds"]
         # Stop decisions are coordinated even when only one worker wants more.
+        assert not bound.continue_sampling(False, True)
         assert bound.continue_sampling(worker == 0, True)
         assert not bound.continue_sampling(True, worker != 2)
         bound.close()
@@ -270,3 +276,19 @@ def test_nccl_calibration_on_two_gpus(tmp_path):
                 process.terminate()
         for process in workers.processes:
             process.join(timeout=5)
+
+
+def test_disjoint_batches_require_one_unambiguous_partition():
+    from localmotion.communication.measure_collectives import concurrent_probes
+    from localmotion.communication.requests import CollectiveRequest
+
+    def gather(group, size=64, inplace=True):
+        return CollectiveRequest("all_gather", group, size, "torch.bfloat16", inplace)
+
+    a, b = gather((2, 0)), gather((1, 3))
+    c, d = gather((0, 1)), gather((2, 3))
+    assert concurrent_probes((a, b), 4) == ((a, b),)
+    assert concurrent_probes((a, c, b, d), 4) == ((a,), (c,), (b,), (d,))
+    assert concurrent_probes((a, b), 8) == ((a,), (b,))
+    for other in (gather((1, 3), 128), gather((1, 3), inplace=False)):
+        assert concurrent_probes((a, other), 4) == ((a,), (other,))

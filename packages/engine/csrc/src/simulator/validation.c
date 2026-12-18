@@ -51,6 +51,8 @@ static int validate_timing(const LocalMotionSimulationProgram *program) {
                 const LocalMotionTaskResourcePhase *phase = &program->task_phases[index];
                 if ((phase->resource != LOCALMOTION_SIMULATOR_NO_INDEX &&
                      phase->resource >= program->transfer_resource_count) ||
+                    phase->overlap_category > program->overlap_category_count ||
+                    (phase->overlap_category && phase->resource == LOCALMOTION_SIMULATOR_NO_INDEX) ||
                     localmotion_add_overflow_u64(duration, phase->duration_ns, &duration)) return 0;
             }
             if (begin != end && duration != program->task_runtime_ns[task]) return 0;

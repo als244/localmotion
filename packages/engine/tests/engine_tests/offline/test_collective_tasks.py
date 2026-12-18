@@ -18,6 +18,7 @@ from localmotion import (
     write_report,
 )
 from localmotion.artifacts.program import TaskDefinition
+from localmotion.communication.overlap import overlap_routes
 from localmotion.communication.requests import collective_requests
 from localmotion.ir import (
     AliasGroupSpec,
@@ -28,6 +29,7 @@ from localmotion.ir import (
     ResidencySpec,
     ResourceKind,
     ResourceSpec,
+    TaskOverlapCost,
     TaskSpec,
 )
 from localmotion.reporting.rows import task_rows
@@ -172,6 +174,31 @@ def test_collective_memory_can_be_deferred_to_communication_info():
         apply_measurements(source, measurements)
 
 
+def test_planning_charges_standalone_collective_interference_only_during_overlap(
+    tmp_path,
+):
+    source = collective_program(workspace=8)
+    info = communication(20e-6)
+    (route,) = overlap_routes(source, info)
+    values = compute_measurements()
+    values.tasks["tail"] = replace(
+        values.tasks["tail"],
+        overlap_costs=(TaskOverlapCost(route.timing_class, route.bytes, 0.5, 0.5),),
+    )
+    plan = plan_program(
+        apply_measurements(source, values),
+        memory_budgets=MemoryBudgets(256, 1024),
+        communication_info=info,
+        search_options=options(),
+    )
+    plan.save(tmp_path / "paired.lm")
+    loaded = Plan.load(tmp_path / "paired.lm")
+    times = {row.task_id: row for row in loaded.timeline.task_intervals}
+    for key in ("tail", "reduce"):
+        assert times[key].end_ns - times[key].start_ns == 40_000
+    assert times["consume"].end_ns - times["consume"].start_ns == 3_000
+
+
 def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path):
     source = collective_program(workspace=8)
     measured = apply_measurements(source, compute_measurements())
@@ -194,9 +221,12 @@ def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path)
         }
         assert measurements["reduce"].runtime_ns == round(duration * 1e9)
         assert measurements["reduce"].workspace_bytes == 8
-        assert (
-            measurements["reduce"].resource_phases[0].resource == "sharded_collectives"
-        )
+        (phase,) = measurements["reduce"].resource_phases
+        assert phase.resource == "sharded_collectives"
+        (route,) = overlap_routes(source, communication(duration))
+        assert route.standalone
+        assert phase.timing_class == route.timing_class
+        assert phase.bytes == route.bytes == 16
         intervals = {row.task_id: row for row in result.timeline.task_intervals}
         assert intervals["reduce"].start_ns >= intervals["projection"].end_ns
         assert intervals["consume"].start_ns >= intervals["reduce"].end_ns

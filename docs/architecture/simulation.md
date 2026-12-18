@@ -130,27 +130,46 @@ An optimizer therefore reserves that queue only during its measured collective
 segments. Those segments share submission order with transfer collectives;
 waiting for the queue retains task memory but consumes no compute work.
 
-An overlap sample gives two progress rates: task and timed transfer. While the
-operations overlap for `dt`, each completes `rate * dt` of its isolated work.
-It resumes rate one when the other operation completes. The model changes
-timing, not object sizes, sharded spill payloads, or copy bandwidth. Missing
-samples retain isolated timing. Task phases, rates, and message sizes are
-serialized with the program and affect every candidate's simulation.
+A paired observation gives progress rates for compute and communication.
+While they overlap for `dt`, each completes `rate * dt` of its isolated work.
+Each resumes its solo rate when the other finishes. This applies to a timed
+transfer phase and to a standalone communication task such as a gradient
+reduce-scatter. Queued time, allocation sizes, and copy bandwidth are unchanged.
+The simulator uses the minimum applicable pair rate with several active peers.
 
-These fields arrive on task measurements. A custom caller can measure and supply
-them. Among the public phases, the optional `measure_overlap` measures overlap
-costs, and service preparation runs it before saving calibrated measurements. A
-program keeps isolated timing when that phase is skipped; `measure_overlap`
-returns an empty overlay for a Program with no sharded collective transfers or
-with model-owned communication resources. A collective task takes its timing
-from `CommunicationInfo`, as one phase on the collective queue, and has no
-overlap costs.
+### How Measure obtains the rates
 
-Calibration must measure the actual compiled task and communication operation
-independently of the training step being predicted. Pairwise rates approximate
-contention; they do not explain arbitrary multiway kernel interference, rank
-arrival skew, or host submission delays. The implementation uses the minimum
-applicable rate when more than one modeled peer is active. See the
+`measure_communication` times groups together when they partition the workers
+and agree on operation, group size, dtype, buffer layout, and payload size.
+For instance, two storage groups with ranks (0, 2) and (1, 3) run concurrently.
+Each group's observation retains its own participants and shard order.
+Incomplete or ambiguous partitions are measured individually. A symmetric
+schedule uses the slowest group duration in the family.
+
+The preparation service calls `measure_overlap` after isolated measurements.
+It runs the compiled task alone, the framework collective alone, then both
+together. A provider such as an expert exchange runs inside the original task
+with its own process groups. Its isolated time already includes that work.
+The paired sample estimates the additional interference with external
+communication. A start gate lets workers submit both streams before GPU timing
+begins. The probe checks actual overlap using NCCL events, excludes the first
+collective and unfinished tails from the transfer estimate, and discards the
+pair if a gate times out on any worker.
+
+Automatic probes bound the added work for provider programs and standalone
+collectives. They prioritize repeated expensive forms in each direction and
+message sizes that contribute the most collective time. The evidence records
+selected pairs, skipped forms, unsupported observations and per-rank times.
+Cache hits reuse only supported evidence agreed upon by all workers.
+Specifying stages or a trial count requests broader coverage.
+
+With missing evidence the simulator uses isolated timing. Examples include
+tasks with their own observed framework collectives, workers with different
+probe sequences and messages that do not fit alongside the task. Separate
+communicators have distinct timing classes. The default sharded schedule
+still models one ordered collective queue per device. It does not predict
+concurrency between different communicator streams, arrivals on different
+ranks, host submission delays or arbitrary multiway interference. See the
 [program reference](../reference/internals/ir.rst) and
 [C tables](../c/simulator.md#task-phases-and-measured-overlap) for the contract.
 

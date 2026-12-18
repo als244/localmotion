@@ -72,6 +72,9 @@ typedef struct LocalMotionTaskResourcePhase {
     uint64_t duration_ns;
     /* NO_INDEX is computation; other values share the transfer resource table. */
     uint32_t resource;
+    /* One-based index into the same measured rate table as transfers.
+       Zero means no measured contention for this phase. */
+    uint32_t overlap_category;
 } LocalMotionTaskResourcePhase;
 
 typedef struct LocalMotionSimulationDevice {

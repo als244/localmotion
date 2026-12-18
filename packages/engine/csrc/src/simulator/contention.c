@@ -29,6 +29,19 @@ static int active_modeled_transfer(
             LOCALMOTION_SIMULATOR_NO_INDEX;
 }
 
+/* A queued phase owns no bandwidth, even while its task is active. */
+static uint32_t active_task_category(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionTaskState *state,
+    uint32_t task
+) {
+    if (state->task_phase_waiting || !program->task_phase_offsets ||
+        program->task_phase_offsets[task] == program->task_phase_offsets[task + 1U]) {
+        return 0;
+    }
+    return program->task_phases[state->task_phase_index].overlap_category;
+}
+
 static double task_rate(
     const LocalMotionSimulationProgram *program,
     const LocalMotionSimulationWork *work,
@@ -53,6 +66,23 @@ static double task_rate(
             double candidate = program->task_overlap_rates[row + category];
             if (candidate < rate) {
                 rate = candidate;
+            }
+        }
+    }
+    for (uint32_t word = 0; word < work->task_word_count; ++word) {
+        uint64_t active = work->active_tasks[word];
+        while (active) {
+            uint32_t peer = word * 64U + (uint32_t)__builtin_ctzll(active);
+            active &= active - 1U;
+            if (program->task_device[peer] != device) {
+                continue;
+            }
+            uint32_t category = active_task_category(program, &work->tasks[peer], peer);
+            if (category) {
+                double candidate = program->task_overlap_rates[row + category - 1U];
+                if (candidate < rate) {
+                    rate = candidate;
+                }
             }
         }
     }
@@ -100,13 +130,16 @@ void localmotion_refresh_contention(
             uint32_t task = word * 64U + (uint32_t)__builtin_ctzll(active);
             active &= active - 1U;
             LocalMotionTaskState *state = &work->tasks[task];
-            if (!localmotion_computing_task(program, state, task)) {
+            uint32_t category = active_task_category(program, state, task);
+            if (!category && !localmotion_computing_task(program, state, task)) {
                 continue;
             }
             state->remaining_work_ns -= (work->now_ns - state->progress_ns) *
                 (long double)state->work_rate;
             state->progress_ns = work->now_ns;
-            state->work_rate = task_rate(program, work, task);
+            state->work_rate = category
+                ? transfer_rate(program, work, program->task_device[task], category - 1U)
+                : task_rate(program, work, task);
             state->end_ns = finish(
                 work->now_ns, state->remaining_work_ns, state->work_rate
             );

@@ -48,8 +48,12 @@ during that phase. The task retains its outputs and workspace while waiting.
 Its collective phases precede actions triggered by its completion; departures
 precede fetches within a boundary. A waiting collective is not active compute.
 
-`transfer_overlap_categories` maps each timed transfer phase to a measured
-category, or `NO_INDEX` for unmodeled work. `task_overlap_measurements` selects a
+`transfer_overlap_categories` maps each timed transfer phase to a
+zero-based category, or `NO_INDEX` for unmodeled work. In ABI version 2,
+`LocalMotionTaskResourcePhase.overlap_category` can refer to the same rate
+tables for a standalone communication task. Store the category index plus
+one. Zero leaves the phase uncalibrated and is required for compute phases.
+Only active resource phases affect progress. `task_overlap_measurements` selects a
 row from the two `overlap_measurement_count * overlap_category_count` rate tables.
 Each rate is a finite fraction of isolated progress in `(0, 1]`. During an
 overlap lasting `dt`, remaining isolated work decreases by `rate * dt`.
@@ -60,8 +64,7 @@ Rates do not scale workspace, payload size, or copy-lane bandwidth.
 The Python projection interpolates measured message sizes before entering C;
 the C search reuses compact per-measurement tables across all candidates. With
 multiple simultaneous modeled transfers or compute lanes, the evaluator uses
-the minimum applicable pair rate. This is a pairwise approximation, not a
-calibrated model of arbitrary multiway interference. Task phases on different
+the minimum applicable pair rate as a pairwise approximation. Task phases on different
 resource IDs can overlap; phases on the same ID serialize.
 
 These fields carry measurements supplied by the frontend. The simulator does

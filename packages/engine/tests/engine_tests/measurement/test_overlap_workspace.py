@@ -3,12 +3,16 @@
 from contextlib import nullcontext
 from types import SimpleNamespace
 
+import pytest
+
 from localmotion import Measurements, TaskMeasurement
 from localmotion.measurement import overlap
 
 
+@pytest.mark.parametrize("peer_timeout", [False, True])
 def test_admission_precedes_single_buffer_and_warmup_without_route_cache_flushes(
     monkeypatch,
+    peer_timeout,
 ):
     calls = []
     monkeypatch.setattr(overlap.torch.cuda, "stream", lambda stream: nullcontext())
@@ -43,6 +47,7 @@ def test_admission_precedes_single_buffer_and_warmup_without_route_cache_flushes
 
     monkeypatch.setattr(overlap, "measure_route", measure)
     value = object.__new__(overlap._OverlapSession)
+    value.selection = None
     value.measurements, value.cached_routes = Measurements(), {}
     value.baseline = {
         "task": TaskMeasurement(
@@ -53,9 +58,13 @@ def test_admission_precedes_single_buffer_and_warmup_without_route_cache_flushes
         SimpleNamespace(timing_class="collective_test", bytes=n, buffer_bytes=n)
         for n in (64, 128, 144)
     )
-    value.groups = SimpleNamespace(
-        gather=lambda value: [value], check=lambda error: None
-    )
+
+    def gather(row):
+        if isinstance(row, dict) and "rates" in row:
+            return [row, {**row, "logical_rank": 1, "gate_expired": peer_timeout}]
+        return [row]
+
+    value.groups = SimpleNamespace(gather=gather, check=lambda error: None)
     value.device, value.streams = "cuda", {"task": object()}
     value.function = lambda key: lambda *args: None
     value.trials, value.overlap_cache = None, None
@@ -72,6 +81,6 @@ def test_admission_precedes_single_buffer_and_warmup_without_route_cache_flushes
     ]
     assert len(used_buffers) == 2 and used_buffers[0] is used_buffers[1]
     measurement = value.measurements.tasks["task"]
-    assert len(measurement.overlap_costs) == 2
+    assert len(measurement.overlap_costs) == (0 if peer_timeout else 2)
     rows = measurement.metadata["overlap_calibration"]["observations"]
     assert sum(row["status"] == "insufficient_device_memory" for row in rows) == 1

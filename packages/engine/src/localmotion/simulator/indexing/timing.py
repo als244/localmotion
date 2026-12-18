@@ -42,6 +42,15 @@ def timing_tables(
     resources: dict[str, int],
     arena: _Arena,
 ) -> dict[str, object]:
+    classes = {item.timing_class for p in measurements for item in p.overlap_costs}
+    categories: dict[tuple[str, int], int] = {}
+
+    def category(name: str | None, size: int) -> int:
+        if name is None or name not in classes:
+            return NO_INDEX
+        return categories.setdefault((name, size), len(categories))
+
+    phase_categories = [category(t.timing_class, t.bytes) for t in transfers]
     offsets = [0]
     phases = []
     for measurement in measurements:
@@ -51,17 +60,15 @@ def timing_tables(
                 if phase.resource is None
                 else resources.setdefault(phase.resource, len(resources))
             )
-            phases.append(CTaskResourcePhase(phase.duration_ns, resource))
+            phase_category = category(phase.timing_class, phase.bytes)
+            phases.append(
+                CTaskResourcePhase(
+                    phase.duration_ns,
+                    resource,
+                    0 if phase_category == NO_INDEX else phase_category + 1,
+                )
+            )
         offsets.append(len(phases))
-    classes = {item.timing_class for p in measurements for item in p.overlap_costs}
-    categories: dict[tuple[str, int], int] = {}
-    phase_categories = []
-    for transfer in transfers:
-        if transfer.timing_class is None or transfer.timing_class not in classes:
-            phase_categories.append(NO_INDEX)
-        else:
-            key = (transfer.timing_class, transfer.bytes)
-            phase_categories.append(categories.setdefault(key, len(categories)))
     # Structural measurements repeat thousands of times. Keep one short C
     # rate row per distinct measurement; candidate validation need not scan a dense
     # task-by-transfer matrix for every schedule the planner evaluates.

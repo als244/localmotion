@@ -13,6 +13,7 @@ class PairObservation:
     task_start_ns: float
     task_end_ns: float
     transfers: tuple[tuple[float, float], ...]
+    gate_expired: bool = False
 
 
 def paired_progress(
@@ -33,6 +34,8 @@ def paired_progress(
         raise ValueError("minimum overlap trials must be a positive integer")
     task_rates, transfer_rates = [], []
     for task, copies, pair in zip(solo_tasks, solo_transfers, together, strict=True):
+        if task.gate_expired or copies.gate_expired or pair.gate_expired:
+            return None
         solo = task.task_end_ns - task.task_start_ns
         elapsed = pair.task_end_ns - pair.task_start_ns
         overlap = sum(
@@ -51,10 +54,12 @@ def paired_progress(
         if not reference or not interior or min(reference + interior) <= 0:
             continue
         transfer_rate = median(reference) / median(interior)
-        if not 0 < task_rate <= 1 or not 0 < transfer_rate <= 1:
+        # An apparent small speedup is consistent with timing noise. Do not
+        # turn it into a predicted speedup, or keep only negative fluctuations.
+        if not 0 < task_rate <= 1.05 or not 0 < transfer_rate <= 1.05:
             continue
-        task_rates.append(task_rate)
-        transfer_rates.append(transfer_rate)
+        task_rates.append(min(task_rate, 1.0))
+        transfer_rates.append(min(transfer_rate, 1.0))
     if len(task_rates) < minimum_trials:
         return None
     for values in (task_rates, transfer_rates):
@@ -66,8 +71,12 @@ def paired_progress(
 
 def probe_work_counts(runtime_ns: int, transfer_ns: int) -> tuple[int, int]:
     """Bound work while obtaining several transfers fully inside a task burst."""
-    tasks = max(1, min(8, math.ceil(4 * transfer_ns / max(1, runtime_ns))))
-    copies = max(3, min(128, math.ceil(2 * tasks * runtime_ns / max(1, transfer_ns))))
+    # A short forward can finish before the first two large collectives.
+    # Only extend the burst beyond eight calls if the projected task work
+    # still fits in 100 ms. The admission bound stays one task workspace.
+    task_limit = max(8, min(16, 100_000_000 // max(1, runtime_ns)))
+    tasks = max(1, min(task_limit, math.ceil(4 * transfer_ns / max(1, runtime_ns))))
+    copies = max(3, min(48, math.ceil(1.25 * tasks * runtime_ns / max(1, transfer_ns))))
     return tasks, copies
 
 

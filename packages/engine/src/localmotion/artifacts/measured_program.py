@@ -153,6 +153,8 @@ class MeasuredProgram(Artifact):
         self, communication_info: CommunicationInfo | None = None
     ) -> LocalMotionProgram:
         """The single internal representation consumed by search/simulation."""
+        from localmotion.communication.overlap import timing_class
+
         measurements = list(self._compute_measurements())
         definitions = {
             item.measurement_key: item for item in self.program.task_definitions
@@ -177,11 +179,14 @@ class MeasuredProgram(Artifact):
                     round(cost.duration_seconds * 1e9),
                     workspace,
                     definitions[key].compatibility_digest,
-                    # Framework reductions and sharded-weight gathers share an
-                    # ordered communication stream. Keep that contention visible.
+                    # Model one ordered queue for framework communication.
+                    # Group-specific timing still distinguishes communicators.
                     (
                         TaskResourcePhase(
-                            round(cost.duration_seconds * 1e9), "sharded_collectives"
+                            round(cost.duration_seconds * 1e9),
+                            "sharded_collectives",
+                            timing_class(requests, communication_info),
+                            cost.transfer_bytes,
                         ),
                     ),
                 )

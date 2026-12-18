@@ -37,6 +37,7 @@ from .overlap_probe import (
     measure_route,
     task_collective_count,
 )
+from .overlap_selection import selected_routes
 from .session import MeasurementSession
 
 
@@ -54,13 +55,20 @@ def _probe_identity(
     # returned TaskMeasurement, so measurements never qualify another implementation.
     return digest(
         {
+            "resources": {k: v.to_dict() for k, v in program.resources.items()},
             "forms": [
                 definition.measurement_key for definition in program.task_definitions
             ],
             "jobs": plain(jobs),
             "setup": plain(program.setup),
             "routes": [
-                (route.timing_class, route.bytes, [r.to_dict() for r in route.requests])
+                (
+                    route.timing_class,
+                    route.bytes,
+                    route.standalone,
+                    route.occurrences,
+                    [r.to_dict() for r in route.requests],
+                )
                 for route in routes
             ],
             "stages": None if stages is None else list(stages),
@@ -82,18 +90,20 @@ def measure_overlap(
 ) -> Measurements:
     """Measure each task's progress while sharded collectives overlap it.
 
-    For each task form and each collective transfer route of the Program, it
-    times the task alone, the transfer alone and both together, at up to ten
-    of the route's transfer sizes spread evenly in log bytes. The result is
-    an overlay: merge it into ``measured_program.measurements`` and apply that
-    with `apply_measurements` before planning; the isolated timings and memory
-    stay as they were. Every worker calls it after `measure_communication`,
-    following rendezvous at the Program's world size. Tasks that communicate,
-    routes that do not fit in free device memory and unsupported samples are
-    recorded as missing, never estimated. A Program without sharded
-    collective transfers, or with model-owned communication resources, gets
-    an empty overlay without GPU work; workers whose task forms differ get an
-    unmeasured one.
+    Time a task alone, a collective alone and both together. Automatic
+    probes prioritize frequently used, expensive task forms and payloads for
+    provider programs and standalone collectives. They choose up to four
+    forward and four backward forms and two payloads per operation for
+    transfers and standalone tasks separately. Ordinary transfer probes
+    cover up to ten message sizes per class. Merge the returned overlay into
+    ``measured_program.measurements`` and call `apply_measurements` before
+    planning. The isolated timings and memory stay as they were.
+    Every worker calls it after `measure_communication`,
+    following rendezvous at the Program's world size. Provider resources use
+    separate process groups and run as part of the actual timed task. Tasks
+    with their own observed framework collectives, routes that do not fit,
+    and unsupported samples remain uncalibrated. A Program without collective
+    routes gets an empty overlay. Workers must agree on task and route order.
 
     Parameters
     ----------
@@ -106,7 +116,8 @@ def measure_overlap(
     rank_map : mapping of int to int, optional
         Launcher rank to logical rank, for every worker.
     stages : sequence of int, optional
-        Indices of the stages to measure. By default every task form.
+        Indices of the stages to measure. Specifying stages or a trial count
+        disables automatic form and payload prioritization.
     inputs : mapping of str to sequence, optional
         Flat task arguments by measurement key, instead of generated ones.
         Disables cache reuse on every worker.
@@ -136,11 +147,9 @@ def measure_overlap(
     program = measured_program.program
     result = Measurements(setup=plain(program.setup))
     routes = overlap_routes(program, communication_info)
-    if not routes or resource_groups(program.resources):
+    if not routes:
         result.metadata["overlap_calibration"] = {
-            "status": "no_collective_transfers"
-            if not routes
-            else "model_owned_communication_not_probed",
+            "status": "no_collective_transfers",
             "measured_tasks": 0,
         }
         return result
@@ -221,8 +230,6 @@ def measure_overlap(
             preparations = LoadedPreparations(target)
             cleanup.callback(preparations.close)
             cleanup.callback(torch.cuda.synchronize, target)
-            cleanup.enter_context(prepare_resources(program, target, rank_map))
-            cleanup.callback(torch.cuda.synchronize, target)
             session = _OverlapSession(
                 measured_program,
                 routes,
@@ -234,8 +241,19 @@ def measure_overlap(
                 cache=cache,
                 communication_reserve_bytes=communication_info.fixed_device_bytes or 0,
             )
+            if stages is None and trials is None:
+                session.select(jobs)
             session.reuse_overlaps(jobs, backend)
-            if session.cache_misses or cache is None or not session.overlap_cache:
+            # Cached observations require no provider buffers or warmup. All
+            # ranks have agreed on exactly the same set of jobs and cache hits.
+            if any(
+                component[TASK_FORM_KEY] not in session.measurements.tasks
+                for job in jobs
+                for side, component in job.items()
+                if side != "stage"
+            ):
+                cleanup.enter_context(prepare_resources(program, target, rank_map))
+                cleanup.callback(torch.cuda.synchronize, target)
                 preparations.add(program, tuple(program.executables))
             prepared_seconds = perf_counter() - prepared_at
             jobs_at = perf_counter()
@@ -254,6 +272,8 @@ def measure_overlap(
                 else:
                     session.pair(job)
             result = session.measurements
+            for skipped in session.skipped:
+                del result.tasks[skipped]
             jobs_seconds = perf_counter() - jobs_at
             result.metadata["overlap_calibration"] = {
                 "status": "complete",
@@ -270,6 +290,10 @@ def measure_overlap(
                     bool(row.overlap_costs) for row in result.tasks.values()
                 ),
                 "attempted_tasks": len(result.tasks),
+                "sampling_skipped": session.skipped,
+                "selected_pairs": sum(
+                    len(session.for_task(key)) for key in result.tasks
+                ),
                 "sampling": {"trials": trials, "automatic_three_trial_budget_ms": 100},
                 "cache": {
                     "hits": session.cache_hits,
@@ -288,8 +312,8 @@ def measure_overlap(
                     "minimum supported progress rate; missing ranks recorded"
                 ),
                 "limits": (
-                    "pairwise NCCL interference; no host-copy interference "
-                    "or model-owned collectives"
+                    "pairwise NCCL interference with the whole task, including "
+                    "provider work. Host DMA and intra-task phases are not separated."
                 ),
             }
             return result
@@ -321,12 +345,45 @@ class _OverlapSession(MeasurementSession):
         )
         self.baseline, self.routes = measured.task_measurements, routes
         self.trials = trials
+        self.skipped: list[str] = []
         self.probe_baselines = ProbeBaselines()
         self.probe_seconds = 0.0
         self.communication_reserve_bytes = communication_reserve_bytes
         self.overlap_cache = cache
         self.route_identities: dict[tuple[str, str, int], dict[str, Any]] = {}
         self.cached_routes: dict[tuple[str, str, int], dict[str, Any]] = {}
+
+        self.selection: dict[str, tuple[OverlapRoute, ...]] | None = None
+
+    def for_task(self, key: str) -> tuple[OverlapRoute, ...]:
+        return self.routes if self.selection is None else self.selection[key]
+
+    def select(self, jobs: Sequence[Mapping[str, Any]]) -> None:
+        assert self.groups is not None
+        durations = self.groups.gather(
+            {k: row.duration_seconds or 0.0 for k, row in self.baseline.items()}
+        )
+        self.selection = selected_routes(
+            jobs,
+            self.routes,
+            {k: max(worker[k] for worker in durations) for k in durations[0]},
+            provider_groups=bool(resource_groups(self.program.resources)),
+            active={task.measurement_id for task in self.program.tasks},
+        )
+        signature = digest(
+            {
+                key: [(r.timing_class, r.bytes) for r in routes]
+                for key, routes in self.selection.items()
+            }
+        )
+        if len(set(self.groups.gather(signature))) != 1:
+            raise ValueError("workers selected different overlap routes")
+        # Mark skipped forms before preparing inputs. MeasurementSession.pair
+        # still replays the exact forward when a selected backward needs it.
+        for key, routes in self.selection.items():
+            if not routes:
+                self.skipped.append(key)
+                self._record(key, [], "outside_sample")
 
     def reuse_overlaps(
         self, jobs: Sequence[Mapping[str, Any]], backend: Mapping[str, Any]
@@ -357,9 +414,9 @@ class _OverlapSession(MeasurementSession):
         )
         for key, identity in identities.items():
             task = {"digest": digest(identity), "environment": environment}
-            for route in self.routes:
+            for route in self.for_task(key):
                 self.route_identities[key, route.timing_class, route.bytes] = {
-                    "protocol": "conditioned-shared-baselines/v2",
+                    "protocol": "concurrent-group-baselines/v5",
                     "task": task,
                     "route": {
                         "timing_class": route.timing_class,
@@ -398,9 +455,9 @@ class _OverlapSession(MeasurementSession):
         for key in identities:
             rows = [
                 self.cached_routes.get((key, r.timing_class, r.bytes))
-                for r in self.routes
+                for r in self.for_task(key)
             ]
-            if all(row is not None for row in rows):
+            if rows and all(row is not None for row in rows):
                 self._record(key, [row for row in rows if row is not None], "cached")
 
     def _record(
@@ -436,12 +493,12 @@ class _OverlapSession(MeasurementSession):
         stream = self.streams[key]
         evidence = [
             self.cached_routes[key, route.timing_class, route.bytes]
-            for route in self.routes
+            for route in self.for_task(key)
             if (key, route.timing_class, route.bytes) in self.cached_routes
         ]
         pending = [
             route
-            for route in self.routes
+            for route in self.for_task(key)
             if (key, route.timing_class, route.bytes) not in self.cached_routes
         ]
         timing: dict[str, float] = {}
@@ -524,6 +581,10 @@ class _OverlapSession(MeasurementSession):
                         trials=self.trials,
                     )
                     peers = self.groups.gather(observation)
+                    if any(peer.get("gate_expired") for peer in peers):
+                        for peer in peers:
+                            peer["rates"] = None
+                            peer["status"] = "gate_timeout"
                     supported = [
                         row["rates"] for row in peers if row["rates"] is not None
                     ]

@@ -189,3 +189,65 @@ def test_log_size_interpolation_and_endpoint_clamping():
     assert interpolate_cost(samples, "gather", 9) == pytest.approx((0.5, 0.7))
     assert interpolate_cost(samples, "gather", 10000) == (0.8, 1)
     assert interpolate_cost(samples, "scatter", 100) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    "compute,collective,task_rate,peer_rate,expected",
+    [
+        (100, 100, 0.5, 0.5, 200),
+        (100, 100, 1, 0.5, 150),
+        (100, 100, 0.5, 1, 150),
+        (200, 100, 0.5, 0.5, 300),
+        (100, 200, 0.5, 0.5, 300),
+    ],
+)
+def test_standalone_collective_and_compute_share_rates(
+    compute, collective, task_rate, peer_rate, expected
+):
+    program, schedule, config = case(task_ns=compute, collective_ns=0)
+    program = with_reduction(program, collective, task_rate, peer_rate)
+    assert LocalMotionProgram.from_json(program.to_json()) == program
+    assert simulate(program, schedule, config=config).makespan_ns == expected
+
+
+def with_reduction(program, duration, task_rate, peer_rate):
+    entry, compute, use = program.tasks
+    zero, form, consumer = program.measurements
+    scatter = TaskSpec(
+        "reduce",
+        ResourceSpec("gpu", ResourceKind.COMMUNICATION),
+        "scatter",
+        dependencies=("entry",),
+    )
+    cost = TaskCost(
+        "scatter",
+        duration,
+        0,
+        "test",
+        (TaskResourcePhase(duration, "nccl", "reduce_scatter", 512),),
+    )
+    rate = TaskOverlapCost("reduce_scatter", 512, task_rate, peer_rate)
+    return replace(
+        program,
+        tasks=(entry, compute, scatter, use),
+        measurements=(zero, replace(form, overlap_costs=(rate,)), cost, consumer),
+    )
+
+
+def test_queued_collective_does_not_slow_compute():
+    program, schedule, config = case(task_ns=150, collective_ns=100)
+    program = with_reduction(program, 50, 0.5, 0.5)
+    # Gather occupies the ordered resource for 100 ns with no measured
+    # compute penalty. Only the remaining 50 ns of compute shares the link.
+    result = simulate(program, schedule, config=config)
+    assert result.makespan_ns == 200
+    assert "transfer-resource" in result.task_intervals[2].stall_reasons
+
+
+def test_unnamed_task_phase_keeps_legacy_wire_format():
+    row = {"duration_ns": 10, "resource": "nccl"}
+    assert TaskResourcePhase.from_value(row, "phase").to_dict() == row
+    with pytest.raises(ValidationError):
+        TaskResourcePhase(10, timing_class="x")
+    with pytest.raises(ValidationError):
+        TaskResourcePhase(10, "nccl", bytes=10)

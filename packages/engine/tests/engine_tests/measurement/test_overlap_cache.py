@@ -119,6 +119,7 @@ def session(tmp_path, *, peer="matching", mode="contribute"):
         check=check,
     )
     result = object.__new__(_OverlapSession)
+    result.selection = None
     result.program, result.groups, result.inputs = program, group, {}
     result.overlap_cache = OverlapMeasurementCache(tmp_path, mode=mode)
     result.streams = SimpleNamespace(description=[])
