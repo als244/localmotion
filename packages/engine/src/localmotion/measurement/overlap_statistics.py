@@ -1,9 +1,12 @@
 """Independent paired progress estimates, without fitting a training timeline."""
 
 import math
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from statistics import median
+from typing import Any
+
+from localmotion.ir import TaskOverlapCost
 
 TRANSFER_REFERENCE_COPIES = 8
 
@@ -67,6 +70,73 @@ def paired_progress(
         if median(abs(value - center) for value in values) > 0.25 * center:
             return None
     return median(task_rates), median(transfer_rates)
+
+
+def observed_cost(observation: Mapping[str, Any]) -> TaskOverlapCost | None:
+    """Preserve the probe's conservative aggregation over supported ranks."""
+    supported = [
+        row["rates"]
+        for row in observation.get("per_rank", ())
+        if row["rates"] is not None
+    ]
+    if not supported:
+        return None
+    return TaskOverlapCost(
+        observation["timing_class"],
+        observation["bytes"],
+        min(row[0] for row in supported),
+        min(row[1] for row in supported),
+    )
+
+
+def _trial_median(trials: Sequence[Mapping[str, Any]], key: str) -> float | None:
+    times = [trial[key] for trial in trials if trial.get(key) is not None]
+    if not times or not all(
+        isinstance(t, (float, int)) and math.isfinite(t) and t > 0 for t in times
+    ):
+        return None
+    return median(times)
+
+
+def price_standalone_overlap(
+    costs: tuple[TaskOverlapCost, ...],
+    calibration: Mapping[str, Any],
+    isolated_ns: Mapping[tuple[str, int], float],
+) -> tuple[TaskOverlapCost, ...]:
+    """Apply the measured extra time to each isolated collective baseline.
+
+    A probe issues a burst. Its steady-state transfer time can be much
+    shorter than a single collective, particularly for small messages.
+    Applying the burst slowdown to the entire isolated latency exaggerates
+    the cost of startup. Preserve the raw observation and only rebase rates
+    that still match the recorded calibration.
+    """
+    if not costs or not isolated_ns or not isinstance(calibration, Mapping):
+        return costs
+    replacements = {}
+    for row in calibration.get("observations", ()):
+        base = isolated_ns.get((row.get("timing_class"), row.get("bytes")))
+        if not base:
+            continue
+        observed = observed_cost(row)
+        if observed is None or observed not in costs:
+            continue
+        delay = 0.0
+        for peer in row["per_rank"]:
+            if peer["rates"] is None:
+                continue
+            trials = peer.get("trials", {})
+            solo = _trial_median(trials.get("transfer", ()), "transfer_median_ns")
+            paired = _trial_median(trials.get("both", ()), "interior_median_ns")
+            if solo is None or paired is None:
+                # Older evidence can include rates without the trial times.
+                break
+            delay = max(delay, paired - solo)
+        else:
+            replacements[observed] = replace(
+                observed, transfer_rate=base / (base + delay)
+            )
+    return tuple(replacements.get(cost, cost) for cost in costs)
 
 
 def probe_work_counts(runtime_ns: int, transfer_ns: int) -> tuple[int, int]:

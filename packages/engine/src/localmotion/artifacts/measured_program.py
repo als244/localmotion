@@ -127,8 +127,12 @@ class MeasuredProgram(Artifact):
                 result.append(key)
         return tuple(result)
 
-    def _compute_measurements(self) -> tuple[TaskCost, ...]:
+    def _compute_measurements(
+        self, isolated_ns: Mapping[tuple[str, int], float] | None = None
+    ) -> tuple[TaskCost, ...]:
         """Validate supplied timing, without assigning placeholder collective costs."""
+        from localmotion.measurement.overlap_statistics import price_standalone_overlap
+
         definitions = {
             item.measurement_key: item for item in self.program.task_definitions
         }
@@ -144,7 +148,11 @@ class MeasuredProgram(Artifact):
                     item.workspace_bytes,
                     definitions[key].compatibility_digest,
                     item.resource_phases or (),
-                    item.overlap_costs or (),
+                    price_standalone_overlap(
+                        item.overlap_costs or (),
+                        item.metadata.get("overlap_calibration", {}),
+                        isolated_ns or {},
+                    ),
                 )
             )
         return tuple(measurements)
@@ -154,12 +162,20 @@ class MeasuredProgram(Artifact):
     ) -> LocalMotionProgram:
         """The single internal representation consumed by search/simulation."""
         from localmotion.communication.overlap import timing_class
+        from localmotion.communication.transfers import transfer_collectives
 
-        measurements = list(self._compute_measurements())
+        collectives = []
+        isolated_ns = {}
+        requests_by_key = task_collectives(self.program)
+        transfers = (
+            set(transfer_collectives(self.program.bindings).values())
+            if requests_by_key
+            else set()
+        )
         definitions = {
             item.measurement_key: item for item in self.program.task_definitions
         }
-        for key, requests in task_collectives(self.program).items():
+        for key, requests in requests_by_key.items():
             if communication_info is None:
                 raise ValueError("explicit collective tasks require CommunicationInfo")
             cost = task_collective_cost(
@@ -173,7 +189,10 @@ class MeasuredProgram(Artifact):
                 fallback_bytes=measurement.workspace_bytes,
                 fallback_kind=measurement.metadata.get("memory_kind", "estimated"),
             )
-            measurements.append(
+            route = timing_class(requests, communication_info)
+            if cost.source == "measurement" and requests not in transfers:
+                isolated_ns[route, cost.transfer_bytes] = cost.duration_seconds * 1e9
+            collectives.append(
                 TaskCost(
                     key,
                     round(cost.duration_seconds * 1e9),
@@ -185,7 +204,7 @@ class MeasuredProgram(Artifact):
                         TaskResourcePhase(
                             round(cost.duration_seconds * 1e9),
                             "sharded_collectives",
-                            timing_class(requests, communication_info),
+                            route,
                             cost.transfer_bytes,
                         ),
                     ),
@@ -193,6 +212,7 @@ class MeasuredProgram(Artifact):
             )
         from localmotion.planning.workspace import transient_output_workspace
 
+        measurements = (*self._compute_measurements(isolated_ns), *collectives)
         by_key = {
             measurement.measurement_id: measurement for measurement in measurements
         }

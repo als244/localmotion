@@ -16,24 +16,9 @@ from localmotion.store import (
 )
 from localmotion.store.artifacts import read_json
 
+from .overlap_statistics import observed_cost
+
 _SCHEMA = "localmotion.overlap-measurement/v1"
-
-
-def observed_cost(observation: Mapping[str, Any]) -> TaskOverlapCost | None:
-    """Preserve the probe's conservative aggregation over supported ranks."""
-    supported = [
-        row["rates"]
-        for row in observation.get("per_rank", ())
-        if row["rates"] is not None
-    ]
-    if not supported:
-        return None
-    return TaskOverlapCost(
-        observation["timing_class"],
-        observation["bytes"],
-        min(row[0] for row in supported),
-        min(row[1] for row in supported),
-    )
 
 
 class OverlapMeasurementCache:

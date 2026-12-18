@@ -4,12 +4,41 @@ from dataclasses import replace
 
 import pytest
 
+from localmotion.ir import TaskOverlapCost
 from localmotion.measurement.overlap_statistics import (
     PairObservation,
     paired_progress,
+    price_standalone_overlap,
     probe_trials,
     probe_work_counts,
 )
+
+
+def test_only_reprice_matching_supported_standalone_probes():
+    raw = TaskOverlapCost("reduce", 32, 0.8, 0.5)
+    other = replace(raw, timing_class="fetch")
+    peer = {
+        "rates": [0.8, 0.5],
+        "trials": {
+            "transfer": [{"transfer_median_ns": 100}],
+            "both": [{"interior_median_ns": 200}],
+        },
+    }
+    observations = [
+        {"timing_class": name, "bytes": 32, "per_rank": [peer, {"rates": None}]}
+        for name in ("reduce", "fetch")
+    ]
+    evidence = {"observations": observations}
+    times = {("reduce", 32): 400, ("fetch", 64): 400}
+    priced = price_standalone_overlap((raw, other), evidence, times)
+    assert priced == (replace(raw, transfer_rate=0.8), other)
+    # A manual override or incomplete historical evidence keeps its own rate.
+    edited = replace(raw, transfer_rate=0.9)
+    assert price_standalone_overlap((edited,), evidence, times) == (edited,)
+    peer["trials"]["both"] = [{"interior_median_ns": 99}]
+    assert price_standalone_overlap((raw,), evidence, times)[0].transfer_rate == 1
+    del peer["trials"]
+    assert price_standalone_overlap((raw,), evidence, times) == (raw,)
 
 
 def trial():

@@ -199,6 +199,59 @@ def test_planning_charges_standalone_collective_interference_only_during_overlap
     assert times["consume"].end_ns - times["consume"].start_ns == 3_000
 
 
+def test_standalone_overlap_prices_extra_time_against_the_current_baseline(tmp_path):
+    source = collective_program(workspace=8)
+    (route,) = overlap_routes(source, communication(20e-6))
+    values = compute_measurements()
+
+    def peer(reference, paired):
+        return {
+            "rates": [0.5, reference / paired],
+            "trials": {
+                "transfer": [{"transfer_median_ns": reference}],
+                "both": [
+                    {"interior_median_ns": time}
+                    for time in (None, paired, paired, 1_000_000)
+                ],
+            },
+        }
+
+    # The worst slowdown ratio and the largest increase belong to different
+    # ranks. Reprice a single call using the largest supported increase, 5 us.
+    observation = {
+        "timing_class": route.timing_class,
+        "bytes": route.bytes,
+        "per_rank": [peer(500, 2_500), peer(5_000, 10_000)],
+    }
+    raw = TaskOverlapCost(route.timing_class, route.bytes, 0.5, 0.2)
+    values.tasks["tail"] = replace(
+        values.tasks["tail"],
+        overlap_costs=(raw,),
+        metadata={"overlap_calibration": {"observations": [observation]}},
+    )
+    measured = apply_measurements(source, values)
+    measured.save(tmp_path / "measured.lm")
+    measured = MeasuredProgram.load(tmp_path / "measured.lm")
+    for duration in (10_000, 20_000):
+        plan = plan_program(
+            measured,
+            memory_budgets=MemoryBudgets(256, 1024),
+            communication_info=communication(duration * 1e-9),
+            search_options=options(),
+        )
+        plan.save(tmp_path / "priced.lm")
+        loaded = Plan.load(tmp_path / "priced.lm")
+        times = {row.task_id: row for row in loaded.timeline.task_intervals}
+        # The simulator rounds progress to whole nanoseconds.
+        assert times["reduce"].end_ns - times["reduce"].start_ns == pytest.approx(
+            duration + 5000, abs=1
+        )
+        assert times["tail"].end_ns - times["tail"].start_ns == pytest.approx(
+            20_000 + (duration + 5000) // 2, abs=1
+        )
+        assert loaded.measured_program.task_measurements["tail"].overlap_costs == (raw,)
+
+
 def test_planning_prices_completion_and_retains_buffers_until_consumed(tmp_path):
     source = collective_program(workspace=8)
     measured = apply_measurements(source, compute_measurements())

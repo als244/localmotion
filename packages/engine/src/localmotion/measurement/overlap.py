@@ -30,7 +30,7 @@ from localmotion.schema import TASK_FORM_KEY
 from localmotion.task.measurement_options import MeasurementOptions
 
 from .cache_identity import task_identities
-from .overlap_cache import OverlapMeasurementCache, observed_cost
+from .overlap_cache import OverlapMeasurementCache
 from .overlap_probe import (
     ProbeBaselines,
     ProbeWorkspace,
@@ -38,6 +38,7 @@ from .overlap_probe import (
     task_collective_count,
 )
 from .overlap_selection import selected_routes
+from .overlap_statistics import observed_cost
 from .session import MeasurementSession
 
 

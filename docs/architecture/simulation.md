@@ -156,6 +156,17 @@ begins. The probe checks actual overlap using NCCL events, excludes the first
 collective and unfinished tails from the transfer estimate, and discards the
 pair if a gate times out on any worker.
 
+The transfer reference in a probe is a burst of back-to-back collectives.
+For a standalone collective, Plan already has a separate measurement of one
+call, including startup latency. It adds the largest nonnegative increase
+in transfer time across supported ranks to that isolated time. Each rank's
+increase is the median paired interior time minus the median burst reference.
+For an isolated duration `t` and increase `d`, transfer progress while
+overlapping is `t / (t + d)`. This avoids multiplying startup latency by
+the slowdown of a much shorter steady-state transfer. Compute progress,
+compound transfers and explicit rates without matching trial evidence
+keep their original calibration.
+
 Automatic probes bound the added work for provider programs and standalone
 collectives. They prioritize repeated expensive forms in each direction and
 message sizes that contribute the most collective time. The evidence records
