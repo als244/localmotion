@@ -59,23 +59,22 @@ Use `--layout compare-8` on Build to compare [DP8 and EP8](layouts.py) with
 8K, 16K, 32K and 64K tokens per microbatch. Plan can reuse the same
 `measurements.lm` at each device budget. Spill stays at 96 GiB per rank.
 The [shared memory sweep](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html)
-reuses one set of measurements for every GPU budget. The 20 and 24 GiB
-Plans came from separate Measure jobs, so their predictions can differ.
+and both benchmark plans use the same measurements. Only the GPU memory
+budget changes between the two runs.
 
 | Plan option | Selected layout | Tokens per microbatch | Microbatches per rank | Reports |
 | --- | --- | ---: | ---: | --- |
 | `--device-gib 10` | EP8 | 16K | 16 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/runtime.html) |
-| `--device-gib 20` | DP8 | 32K | 8 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8/runtime.html) |
 | `--device-gib 24` (default) | DP8 | 64K | 4 | [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html) |
 
-For example, after Measure with the default output directory, keep the 20 GiB
+For example, after Measure with the default output directory, keep the 10 GiB
 plans and runtime in a separate directory.
 
 ```bash
-export LOCALMOTION_OUTPUT=runs/qwen30b-20gib
+export LOCALMOTION_OUTPUT=runs/qwen30b-10gib
 mkdir -p "$LOCALMOTION_OUTPUT"
 cp runs/qwen30b/measurements.lm "$LOCALMOTION_OUTPUT/"
-python -m examples.pipeline.qwen30b.plan --device-gib 20
+python -m examples.pipeline.qwen30b.plan --device-gib 10
 python -m examples.pipeline.qwen30b.execute --steps 51 --lr 0.00001
 ```
 
@@ -84,15 +83,17 @@ python -m examples.pipeline.qwen30b.execute --steps 51 --lr 0.00001
 The sixteen-GPU benchmark compared sharding over 16 ranks with two eight-rank
 replicas, using 64K-token microbatches. Use `--layout compare-16` on Build
 and `--device-gib 20` on Plan to reproduce the published budget.
-The published runtime used flat DP16. To select a particular schedule, pass
-its name from `plans.html` to Execute with `--plan`.
+Plan selected flat DP16 at 8.70 seconds per update, compared with
+8.74 seconds for two DP8 replicas. Each rank processes two 64K microbatches.
+To select a particular schedule, pass its name from `plans.html` to
+Execute with `--plan`.
 [Layout settings](layouts.py) · [Plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html) · [Runtime](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html) · [Memory](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/memory.html) · [Multi-node deployment](../../../docs/python/advanced/deployment.md)
 
 ## Benchmark inputs and timing
 
 All benchmarks used a fixed learning rate of 0.00001, 50 ordinary updates,
 a runtime trace on update 51 and a backend capture on updates 52–53.
-The 10 GiB and 16-GPU runs cycled through the same 12,238 contiguous
+All three runs cycled through the same 12,238 contiguous
 4,096-token windows of FineWeb-Edu, in order, at 512 windows per update.
 
 Run Execute with `--steps 51 --lr 0.00001` to trace the same update.

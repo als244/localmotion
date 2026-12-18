@@ -66,18 +66,18 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td><a href="examples/pipeline/qwen35_397b/README.md#run-both-budgets">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-64gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-64gib/runtime.html">Runtime</a></td></tr>
     <tr><td><strong>Qwen3-30B-A3B</strong><br />Pretraining</td><td align="center">16 × H100</td>
       <td align="right">4K / 2M</td><td align="right">96</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/memory.html">Memory</a></td>
-      <td align="right">20</td><td align="right"><strong>14,886</strong></td>
+      <td align="right">20</td><td align="right"><strong>15,078</strong></td>
       <td><a href="examples/pipeline/qwen30b/README.md#sixteen-gpus">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp16/runtime.html">Runtime</a></td></tr>
     <tr><td rowspan="2"><strong>Qwen3-30B-A3B</strong><br />Pretraining</td><td rowspan="2" align="center">8 × H100</td>
       <td rowspan="2" align="right">4K / 2M</td><td align="right">96</td><td rowspan="2"><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html">Memory</a></td>
-      <td align="right">10</td><td align="right"><strong>9,989</strong></td>
+      <td align="right">10</td><td align="right"><strong>9,991</strong></td>
       <td><a href="examples/pipeline/qwen30b/README.md#eight-gpus">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/runtime.html">Runtime</a></td></tr>
     <tr>
-      <td align="right">—</td><td align="right">24</td><td align="right"><strong>15,639</strong></td>
+      <td align="right">—</td><td align="right">24</td><td align="right"><strong>15,846</strong></td>
       <td><a href="examples/pipeline/qwen30b/README.md#eight-gpus">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-24gib/runtime.html">Runtime</a></td></tr>
     <tr><td><strong>GLM-5.3-Flash</strong><br />LoRA</td><td align="center">8 × H100</td>
       <td align="right">32K / 256K</td><td align="right">96</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/memory.html">Memory</a></td>
-      <td align="right">50</td><td align="right"><strong>2,892</strong></td>
+      <td align="right">50</td><td align="right"><strong>2,887</strong></td>
       <td><a href="examples/pipeline/glm53_flash/README.md">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html">Runtime</a></td></tr>
 </tbody></table>
 
