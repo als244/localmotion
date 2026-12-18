@@ -129,16 +129,25 @@
 <div id="tip" role="tooltip"></div>
 <script id="data" type="application/json">__TIMELINE_DATA__</script>
 <script type="module">
-const report = JSON.parse(document.getElementById("data").textContent);
+function expandViews(doc) {
+  for (const view of doc.views || []) {
+    if (view.same_as != null) {
+      view.data = {...doc.views[view.same_as].data, ...view.data};
+    }
+  }
+  return doc;
+}
+
+const report = expandViews(JSON.parse(document.getElementById("data").textContent));
 let cachedCase, cachedData, currentRender;
 
-function decodeCase(node) {
-  if (node.dataset.encoding !== "gzip") return JSON.parse(node.textContent);
+async function decodeCase(node) {
+  if (node.dataset.encoding !== "gzip") return expandViews(JSON.parse(node.textContent));
   const binary = atob(node.textContent);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return new Response(stream).json();
+  return expandViews(await new Response(stream).json());
 }
 
 function loadCase(node) {

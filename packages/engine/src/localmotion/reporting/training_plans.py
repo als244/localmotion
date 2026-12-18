@@ -1,9 +1,11 @@
 """Render a training Plan family from the same rank views used by the service."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from hashlib import sha256
+from io import SEEK_END
 from pathlib import Path
 from tempfile import TemporaryFile
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from localmotion.artifacts.plan import Plan
 from localmotion.diagnostics.occupancy.page import html_parts, script_json
@@ -52,9 +54,9 @@ def plan_views(
             yield mode, script_json(data).encode()
 
 
-def shared_plan_views(
+def _shared_plan_data(
     prepared: PreparedPlans, tokens: Mapping[tuple[int, str], int]
-) -> Iterator[tuple[int, str, str, bytes]]:
+) -> Iterator[tuple[int, str, str, dict[str, Any]]]:
     """Render common timeline data once for each shared Plan and token count."""
     groups: dict[tuple[int, int | None], tuple[Plan, list[tuple[int, str]]]] = {}
     for rank, plans in sorted(prepared.plans.items()):
@@ -73,7 +75,15 @@ def shared_plan_views(
                     occupancy_views(path, labels, tokens_per_step=count),
                     strict=True,
                 ):
-                    yield rank, identity, mode, script_json(data).encode()
+                    yield rank, identity, mode, data
+
+
+def shared_plan_views(
+    prepared: PreparedPlans, tokens: Mapping[tuple[int, str], int]
+) -> Iterator[tuple[int, str, str, bytes]]:
+    """The service sends each rank independently, with its complete timeline."""
+    for rank, identity, mode, data in _shared_plan_data(prepared, tokens):
+        yield rank, identity, mode, script_json(data).encode()
 
 
 def write_training_report(prepared: PreparedPlans, destination: Path) -> None:
@@ -104,24 +114,54 @@ def write_training_data(prepared: PreparedPlans, output: BinaryIO) -> None:
         if index:
             output.write(b",")
         output.write(script_json(row.to_dict()).encode())
-    output.write(b'],"views":[')
-    # Render each shared timeline once, then emit views in the existing rank,
-    # identity and mode order without holding every rank's JSON in memory.
+    output.write(b'],"views":')
+    _write_plan_views(_shared_plan_data(prepared, tokens), output)
+    output.write(b"}")
+
+
+def _write_plan_views(
+    records: Iterable[tuple[int, str, str, dict[str, Any]]], output: BinaryIO
+) -> None:
+    """Share identical timelines in the HTML while preserving rank navigation.
+
+    Even ranks sharing a Plan can differ in link costs or collective membership.
+    Compare the entire rendered payload except the display label. Spool unique
+    views so memory stays bounded and references always point backwards in the
+    final rank, identity and mode order.
+    """
+    output.write(b"[")
     with TemporaryFile() as views:
-        offsets = {}
-        for rank, identity, mode, data in shared_plan_views(prepared, tokens):
-            offsets[rank, identity, mode] = views.tell(), len(data)
-            views.write(data)
+        offsets: dict[tuple[int, bytes], int] = {}
+        entries = {}
+        for rank, identity, mode, data in records:
+            body = data.copy()
+            label = body.pop("plan")
+            # Store just the fields to append after the per-view plan label.
+            payload = script_json(body)[1:-1].encode()
+            fingerprint = len(payload), sha256(payload).digest()
+            offset = offsets.get(fingerprint)
+            if offset is not None:
+                views.seek(offset)
+            if offset is None or views.read(len(payload)) != payload:
+                offset = offsets[fingerprint] = views.seek(0, SEEK_END)
+                views.write(payload)
+            entries[rank, identity, mode] = offset, len(payload), label
+        first = {}
         for index, key in enumerate(
-            sorted(offsets, key=lambda k: (k[0], k[1], k[2] != "fresh"))
+            sorted(entries, key=lambda k: (k[0], k[1], k[2] != "fresh"))
         ):
             rank, identity, mode = key
-            offset, length = offsets[key]
-            views.seek(offset)
+            offset, length, label = entries[key]
             if index:
                 output.write(b",")
             view = {"rank": rank, "id": identity, "mode": mode}
-            output.write(script_json(view)[:-1].encode() + b',"data":')
-            output.write(views.read(length))
-            output.write(b"}")
-    output.write(b"]}")
+            if length and offset in first:
+                view["same_as"] = first[offset]
+            output.write(script_json(view)[:-1].encode() + b',"data":{"plan":')
+            output.write(script_json(label).encode())
+            if length and offset not in first:
+                first[offset] = index
+                views.seek(offset)
+                output.write(b"," + views.read(length))
+            output.write(b"}}")
+    output.write(b"]")

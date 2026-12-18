@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
@@ -13,7 +14,11 @@ from localmotion.communication.info import CommunicationInfo
 from localmotion.reporting import occupancy
 from localmotion.reporting.bandwidth import bandwidth_details
 from localmotion.reporting.runtime import runtime_html
-from localmotion.reporting.training_plans import plan_views, shared_plan_views
+from localmotion.reporting.training_plans import (
+    _write_plan_views,
+    plan_views,
+    shared_plan_views,
+)
 
 
 def evidence(plan):
@@ -295,3 +300,36 @@ def test_shared_plan_views_preserve_rank_measurements_and_token_counts(monkeypat
         rows[1]["summary"]["tokens_per_second"]
         == 2 * rows[0]["summary"]["tokens_per_second"]
     )
+
+
+def test_plan_html_shares_only_equal_timelines_in_display_order():
+    def record(rank, mode="fresh", *, bandwidth=25, tokens=128):
+        return (
+            rank,
+            "step",
+            mode,
+            {
+                "plan": f"Rank {rank} · </script> · {mode}",
+                "bandwidth": {"fetch": bandwidth},
+                "summary": {"tokens_per_second": tokens},
+            },
+        )
+
+    records = [
+        record(0),
+        record(0, "accumulated", tokens=256),
+        record(1, bandwidth=50),
+        record(2),
+        record(2, "accumulated", tokens=256),
+    ]
+    output = BytesIO()
+    _write_plan_views(reversed(records), output)
+    assert b"</script>" not in output.getvalue()
+    views = json.loads(output.getvalue())
+    assert [v.get("same_as") for v in views] == [None, None, None, 0, 1]
+    for view, (rank, identity, mode, data) in zip(views, records, strict=True):
+        assert (view["rank"], view["id"], view["mode"]) == (rank, identity, mode)
+        if "same_as" in view:
+            assert set(view["data"]) == {"plan"}
+            view["data"] = {**views[view["same_as"]]["data"], **view["data"]}
+        assert view["data"] == data
