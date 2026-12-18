@@ -81,8 +81,8 @@ for gib in 32 64; do
 done
 ```
 
-Both benchmark runs use four EP8 groups. At 32 GiB, each GPU processes four
-16K microbatches per update. At 64 GiB it processes one 64K microbatch.
+Plan selected four EP8 groups at both budgets. Each GPU processes four
+16K microbatches per update at 32 GiB and two 32K microbatches at 64 GiB.
 The sequence length stays at 8K in both runs.
 
 ## Run both budgets
