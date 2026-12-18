@@ -143,6 +143,17 @@ def test_lane_summary_reports_measured_bandwidth_and_the_largest_drift() -> None
     assert summary.largest_start_delta_transfer_id == "fetch_000001"
 
 
+def test_lane_summary_counts_overlapping_fetch_windows_once() -> None:
+    first = _record(0, simulated=(0, 30), stream=(0, 50))
+    second = _record(1, simulated=(10, 40), stream=(10, 60))
+    summary = lane_summary("fetch", (first, second), None)
+    assert summary.simulated_busy_seconds == pytest.approx(40e-9)
+    assert summary.lane_busy_seconds == pytest.approx(60e-9)
+    assert summary.effective_bandwidth_bytes_per_second == pytest.approx(
+        (2 << 20) / 60e-9
+    )
+
+
 def test_object_relations_name_the_neighbours_and_the_modifier() -> None:
     """Accesses are relative to the trigger; the modifier is the last write."""
 

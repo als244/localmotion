@@ -8,9 +8,7 @@ static int try_start_direction(
     uint32_t device,
     uint8_t direction
 ) {
-    int32_t *active = direction == LOCALMOTION_TRANSFER_FETCH
-        ? &work->active_fetch[device]
-        : &work->active_evict[device];
+    int32_t *active = &work->active_transfers[device][direction];
     uint32_t *cursor = direction == LOCALMOTION_TRANSFER_FETCH
         ? &work->fetch_cursor[device]
         : &work->evict_cursor[device];
@@ -680,14 +678,15 @@ int localmotion_complete_transfer(
     LocalMotionSimulationWork *work,
     LocalMotionSimulationResult *result,
     uint32_t device,
-    uint8_t direction
+    uint8_t lane
 ) {
-    int32_t *active = direction == LOCALMOTION_TRANSFER_FETCH
-        ? &work->active_fetch[device]
-        : &work->active_evict[device];
+    int32_t *slots = work->active_transfers[device];
+    int32_t *active = &slots[lane];
     uint32_t index = (uint32_t)*active;
     LocalMotionTransferState *transfer = &work->transfers[index];
-    if (work->phase_trace != NULL && transfer->phase_index < transfer->phase_end) {
+    uint8_t direction = transfer->direction;
+    if (!transfer->waiting_for_gather && work->phase_trace != NULL &&
+        transfer->phase_index < transfer->phase_end) {
         LocalMotionPhaseTrace *trace = work->phase_trace;
         if (trace->count >= trace->capacity) {
             result->status = LOCALMOTION_STATUS_INVALID_ARGUMENT;
@@ -699,7 +698,28 @@ int localmotion_complete_transfer(
             .start_ns = transfer->payload_start_ns, .end_ns = work->now_ns,
         };
     }
+    /* A second copy may finish first. Stop charging host bandwidth at
+       its physical end, then wait for FIFO publication. The wait runs
+       after that copy and before a third copy, just as in the worker. */
+    const int last = transfer->phase_index + 1U >= transfer->phase_end;
+    const int pipeline = !last &&
+        program->transfer_phases[transfer->phase_index + 1U].pipelined;
+    if (lane == LOCALMOTION_TRANSFER_FETCH && (last || pipeline) &&
+        slots[LOCALMOTION_FETCH_COLLECTIVE] >= 0) {
+        transfer->waiting_for_gather = 1U;
+        transfer->stall_mask |= LOCALMOTION_STALL_TRANSFER_RESOURCE;
+        transfer->timed_phase = 0U;
+        transfer->remaining_bytes = transfer->remaining_fraction = 0U;
+        transfer->rate_bytes_per_second = 0U;
+        transfer->end_ns = UINT64_MAX;
+        return 1;
+    }
+    transfer->waiting_for_gather = 0U;
     if (localmotion_advance_transfer_phase(program, work, transfer)) {
+        if (pipeline) {
+            slots[LOCALMOTION_FETCH_COLLECTIVE] = *active;
+            *active = -1;
+        }
         return 1;
     }
     LocalMotionAliasState *state = &work->aliases[transfer->alias];

@@ -22,7 +22,10 @@ LocalMotionStatus localmotion_register_object(
         description->initially_resident > 1U ||
         (description->transfer != NULL &&
          (description->transfer->retain == NULL || description->transfer->release == NULL ||
-          description->transfer->enqueue == NULL))) {
+          description->transfer->enqueue == NULL ||
+          description->transfer->pipelined_fetch > 1U ||
+          (description->transfer->pipelined_fetch &&
+           !(description->transfer->collective_directions & 1U))))) {
         return LOCALMOTION_STATUS_INVALID_ARGUMENT;
     }
     pthread_mutex_lock(&runtime->mutex);
@@ -33,6 +36,19 @@ LocalMotionStatus localmotion_register_object(
     if (localmotion_find_object(runtime, description->object_id) != NULL) {
         status = LOCALMOTION_STATUS_INVALID_STATE;
         goto done;
+    }
+    if (description->transfer != NULL && description->transfer->pipelined_fetch &&
+        !runtime->fetch_collective_stream_created) {
+        if (runtime->backend.create_stream(
+                runtime->backend.state, &runtime->fetch_collective_stream
+            ) != 0) {
+            status = LOCALMOTION_STATUS_BACKEND_FAILURE;
+            goto done;
+        }
+        runtime->fetch_collective_stream_created = 1U;
+        localmotion_profiler_name_stream(
+            &runtime->backend, runtime->fetch_collective_stream, "fetch_collectives"
+        );
     }
     LocalMotionObject *created = calloc(1U, sizeof(*created));
     if (created == NULL) {

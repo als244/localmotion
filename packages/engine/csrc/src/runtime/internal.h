@@ -67,6 +67,9 @@ struct LocalMotionRuntime {
 
     LocalMotionBackend backend;
     int host_numa_node; /* Preferred pool node; -1 disables placement/audit. */
+    /* Created at registration for post-copy collectives only. */
+    LocalMotionBackendStream fetch_collective_stream;
+    uint8_t fetch_collective_stream_created;
     LocalMotionRouteState *routes;
     uint32_t route_count;
     /* Every lane this runtime can resolve, built-ins and registered alike. */

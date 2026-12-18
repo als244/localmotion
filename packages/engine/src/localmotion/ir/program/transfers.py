@@ -54,6 +54,11 @@ class TransferPhase:
         samples. Timed work only; None, or a class no measurement measured, overlaps
         at full rate.
 
+    pipelined : bool, default False
+        Run this terminal ordered phase on a separate stream after the
+        fetch copy. The next eligible copy may overlap it. Full readiness
+        and FIFO completion still wait for the ordered phase.
+
     Raises
     ------
     ValidationError
@@ -67,8 +72,15 @@ class TransferPhase:
     resource: str | None = None
     submission_ordered: bool = False
     timing_class: str | None = None
+    pipelined: bool = False
 
     def __post_init__(self) -> None:
+        require(
+            isinstance(self.pipelined, bool)
+            and (not self.pipelined or self.submission_ordered),
+            "transfer.pipelined",
+            "requires an ordered collective",
+        )
         if self.timing_class is not None:
             require_identifier(self.timing_class, "transfer.timing_class")
             require(
@@ -113,6 +125,7 @@ class TransferPhase:
             "resource": self.resource,
             "submission_ordered": self.submission_ordered,
             "timing_class": self.timing_class,
+            **({"pipelined": True} if self.pipelined else {}),
         }
 
     @classmethod
@@ -151,6 +164,7 @@ class TransferPhase:
             None
             if data.get("timing_class") is None
             else expect_string(data["timing_class"], f"{path}.timing_class"),
+            expect_boolean(data.get("pipelined", False), f"{path}.pipelined"),
         )
 
 
@@ -193,6 +207,16 @@ class TransferSpec:
                 f"transfer.{name}",
                 "invalid phase",
             )
+            for index, phase in enumerate(phases):
+                if phase.pipelined:
+                    require(
+                        name == "fetch"
+                        and index == len(phases) - 1
+                        and index > 0
+                        and phases[index - 1].kind == "copy",
+                        f"transfer.{name}",
+                        "pipelining requires a terminal collective after a fetch copy",
+                    )
             require(
                 sum(phase.submission_ordered for phase in phases) <= 1,
                 f"transfer.{name}",

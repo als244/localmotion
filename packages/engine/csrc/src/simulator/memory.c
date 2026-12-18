@@ -95,8 +95,7 @@ int localmotion_allocate_work(
     );
     work->action_reuse_predecessors =
         malloc((size_t)edges * sizeof(*work->action_reuse_predecessors));
-    work->active_fetch = malloc(program->device_count * sizeof(*work->active_fetch));
-    work->active_evict = malloc(program->device_count * sizeof(*work->active_evict));
+    work->active_transfers = malloc(program->device_count * sizeof(*work->active_transfers));
     work->fetch_cursor = calloc(program->device_count, sizeof(*work->fetch_cursor));
     work->evict_cursor = calloc(program->device_count, sizeof(*work->evict_cursor));
     work->fetch_sequence = calloc(program->device_count, sizeof(*work->fetch_sequence));
@@ -127,11 +126,11 @@ int localmotion_allocate_work(
         work->active_tasks == NULL ||
         work->transfers == NULL || work->transfer_resource_free_ns == NULL ||
         work->transfer_resource_completed == NULL ||
-        work->active_fetch == NULL ||
+        work->active_transfers == NULL ||
         work->task_reuse_offsets == NULL || work->task_reuse_predecessors == NULL ||
         work->action_reuse_offsets == NULL ||
         work->action_reuse_predecessors == NULL ||
-        work->active_evict == NULL || work->fetch_cursor == NULL ||
+        work->fetch_cursor == NULL ||
         work->evict_cursor == NULL || work->fetch_sequence == NULL ||
         work->evict_sequence == NULL || work->device_object_bytes == NULL ||
         work->device_workspace_bytes == NULL ||
@@ -142,8 +141,9 @@ int localmotion_allocate_work(
         return 0;
     }
     for (uint32_t index = 0; index < program->device_count; ++index) {
-        work->active_fetch[index] = -1;
-        work->active_evict[index] = -1;
+        for (uint32_t lane = 0; lane < LOCALMOTION_TRANSFER_LANES; ++lane) {
+            work->active_transfers[index][lane] = -1;
+        }
     }
     if (program->reuse_dependency_count != 0U) {
         index_reuse(
@@ -184,8 +184,7 @@ void localmotion_free_work(LocalMotionSimulationWork *work) {
     free(work->task_reuse_predecessors);
     free(work->action_reuse_offsets);
     free(work->action_reuse_predecessors);
-    free(work->active_fetch);
-    free(work->active_evict);
+    free(work->active_transfers);
     free(work->fetch_cursor);
     free(work->evict_cursor);
     free(work->fetch_sequence);

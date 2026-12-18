@@ -25,8 +25,8 @@ typedef struct LocalMotionRouteState LocalMotionRouteState;
 
 /*
  * A route's transfers are dispatched in the order their boundaries triggered
- * them. In flight they are one FIFO in dispatch order, which is the stream's
- * order and what completion follows.
+ * them. The fetch stream may copy one object ahead of the collective
+ * stream. Publication and retirement still follow a single FIFO.
  */
 /* Where an action sits in its queue. On the action as `queue_state`, declared
    here because the queue owns the vocabulary and its canary asserts on it. */

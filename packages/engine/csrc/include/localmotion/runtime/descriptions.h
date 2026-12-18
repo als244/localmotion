@@ -135,7 +135,7 @@ typedef int (*LocalMotionTransferCopy)(
 
 /* Adapter-owned representation conversion. The runtime copies this descriptor
    and retains its context until the object is destroyed. enqueue must submit
-   every phase on, or joined back to, the supplied lane stream before returning.
+   every phase on, or joined back to, the supplied stream before returning.
    It must not call Python or wait for work that requires the runtime worker.
    A lane explicitly opts into this contract; ordinary copies are unchanged. */
 typedef struct LocalMotionObjectTransfer {
@@ -146,6 +146,10 @@ typedef struct LocalMotionObjectTransfer {
        Collective eviction callbacks require EVICT: retained WRITE_BACK is
        rejected because the conversion may reduce into its source allocation. */
     uint8_t collective_directions;
+    /* Fetch only. Call copy once before touching the destination. The runtime
+       joins that lane copy to the supplied collective stream. Subsequent
+       work on that stream can overlap the next reserved fetch's copy. */
+    uint8_t pipelined_fetch;
     void *context;
     void (*retain)(void *context);
     void (*release)(void *context);

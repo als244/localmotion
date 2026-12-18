@@ -69,6 +69,12 @@ static void destroy_actions(LocalMotionRuntime *runtime) {
                 runtime, action->completion_event
             );
         }
+        if (action->copy_event != NULL) {
+            (void)localmotion_event_lease_release(runtime, action->copy_event);
+        }
+        if (action->previous_fetch != NULL) {
+            (void)localmotion_event_lease_release(runtime, action->previous_fetch);
+        }
         if (action->dependency_event != NULL) {
             (void)localmotion_event_lease_release(
                 runtime, action->dependency_event
@@ -195,6 +201,12 @@ void localmotion_runtime_release_resources(LocalMotionRuntime *runtime) {
         }
         localmotion_transfer_queue_destroy(&route->queue);
     }
+    if (runtime->fetch_collective_stream_created) {
+        (void)runtime->backend.destroy_stream(
+            runtime->backend.state, runtime->fetch_collective_stream
+        );
+        runtime->fetch_collective_stream_created = 0U;
+    }
     free(runtime->routes);
     /*
      * After the routes: a route's lane was made by an entry here. The two
@@ -259,6 +271,12 @@ static LocalMotionStatus runtime_close_internal(
             ) != 0) {
             synchronization_failed = 1;
         }
+    }
+    if (wait_for_outstanding_work && runtime->fetch_collective_stream_created &&
+        runtime->backend.synchronize_stream(
+            runtime->backend.state, runtime->fetch_collective_stream
+        ) != 0) {
+        synchronization_failed = 1;
     }
     pthread_mutex_lock(&runtime->mutex);
     if (synchronization_failed) {

@@ -13,6 +13,12 @@ enum {
     LOCALMOTION_TRANSFER_COMPLETE = 3,
 };
 
+enum {
+    /* The other two lanes are indexed by FETCH and EVICT. */
+    LOCALMOTION_FETCH_COLLECTIVE = 2,
+    LOCALMOTION_TRANSFER_LANES = 3,
+};
+
 typedef struct LocalMotionAliasState {
     uint8_t device_allocated;
     uint8_t device_ready;
@@ -61,6 +67,7 @@ typedef struct LocalMotionTransferState {
     uint32_t phase_end;
     uint8_t timed_phase;
     uint8_t awaiting_resource_order;
+    uint8_t waiting_for_gather;
     uint64_t resource_order;
     long double remaining_work_ns;
     double work_rate;
@@ -93,8 +100,7 @@ typedef struct LocalMotionSimulationWork {
      * Such a lease is held from the schedule's start to its end; every
      * other spill lease is transient. */
     uint8_t *alias_spill_persistent;
-    int32_t *active_fetch;
-    int32_t *active_evict;
+    int32_t (*active_transfers)[LOCALMOTION_TRANSFER_LANES];
     uint32_t *fetch_cursor;
     uint32_t *evict_cursor;
     uint32_t *fetch_sequence;
@@ -324,7 +330,7 @@ int localmotion_complete_transfer(
     LocalMotionSimulationWork *work,
     LocalMotionSimulationResult *result,
     uint32_t device,
-    uint8_t direction
+    uint8_t lane
 );
 
 int localmotion_has_pending_work(

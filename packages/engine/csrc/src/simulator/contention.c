@@ -48,13 +48,11 @@ static double task_rate(
     uint32_t task
 ) {
     uint32_t device = program->task_device[task];
-    int32_t peers[2] = {
-        work->active_fetch[device], work->active_evict[device]
-    };
+    const int32_t *peers = work->active_transfers[device];
     uint64_t row = (uint64_t)program->task_overlap_measurements[task] *
         program->overlap_category_count;
     double rate = 1.0;
-    for (uint32_t lane = 0; lane < 2U; ++lane) {
+    for (uint32_t lane = 0; lane < LOCALMOTION_TRANSFER_LANES; ++lane) {
         if (peers[lane] < 0) {
             continue;
         }
@@ -146,10 +144,8 @@ void localmotion_refresh_contention(
         }
     }
     for (uint32_t device = 0; device < program->device_count; ++device) {
-        int32_t peers[2] = {
-            work->active_fetch[device], work->active_evict[device]
-        };
-        for (uint32_t lane = 0; lane < 2U; ++lane) {
+        const int32_t *peers = work->active_transfers[device];
+        for (uint32_t lane = 0; lane < LOCALMOTION_TRANSFER_LANES; ++lane) {
             if (peers[lane] < 0) {
                 continue;
             }

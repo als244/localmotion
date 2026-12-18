@@ -49,7 +49,7 @@ Its collective phases precede actions triggered by its completion; departures
 precede fetches within a boundary. A waiting collective is not active compute.
 
 `transfer_overlap_categories` maps each timed transfer phase to a
-zero-based category, or `NO_INDEX` for unmodeled work. In ABI version 2,
+zero-based category, or `NO_INDEX` for unmodeled work. Since ABI version 2,
 `LocalMotionTaskResourcePhase.overlap_category` can refer to the same rate
 tables for a standalone communication task. Store the category index plus
 one. Zero leaves the phase uncalibrated and is required for compute phases.
@@ -136,6 +136,13 @@ exposed-transfer and slack scoring. Simulation additionally models phase
 resource contention and copy-lane concurrency. `LocalMotionTransferPhase`
 describes each copy or timed phase; physical spill size is independent of the
 alias's full execution size.
+
+ABI version 3 adds `LocalMotionTransferPhase.pipelined`. Set it only on a
+terminal, submission-ordered timed phase immediately following a fetch copy.
+The simulator can run the next ready copy while this phase holds its
+collective resource. That copy releases host bandwidth when it finishes.
+Its transfer still waits for the previous gather before it can complete or
+start another gather. Zero preserves serial execution.
 
 `localmotion_simulate(const LocalMotionSimulationProgram *program,
 LocalMotionSimulationResult *result)` validates and evaluates one indexed

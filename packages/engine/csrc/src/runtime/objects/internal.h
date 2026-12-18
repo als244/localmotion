@@ -109,8 +109,10 @@ struct LocalMotionQueuedAction {
     LocalMotionEventLease *trigger_event;
     LocalMotionEventLease *completion_event;
     LocalMotionEventLease *dependency_event;
+    LocalMotionEventLease *copy_event;
+    LocalMotionEventLease *previous_fetch;
     /* A compound operation includes conversion/collectives beyond physical I/O.
-       Its interval encloses both on the lane stream, only while tracing. */
+       Its interval encloses both streams, only while tracing. */
     LocalMotionStreamInterval compound_interval;
     uint64_t compound_issued_ns;
     /*

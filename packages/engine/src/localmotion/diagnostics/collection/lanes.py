@@ -1,6 +1,7 @@
 """Summarize measured transfer durations, bytes, and runtime lane statistics."""
 
 import ctypes
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from localmotion.diagnostics.step import LaneSummary, TransferRecord
@@ -16,26 +17,16 @@ class LaneRecords:
     summary: LaneSummary
 
 
-def _lane_duration(record: TransferRecord) -> float | None:
-    """The copy's measured time on its lane, or `None` if it was not traced."""
-
-    if (
-        record.lane_started_at_seconds is None
-        or record.lane_finished_at_seconds is None
+def _busy_seconds(intervals: Iterable[tuple[float | None, float | None]]) -> float:
+    """Union of the copy-to-ready intervals, including overlapping gathers."""
+    busy = 0.0
+    right = -float("inf")
+    for start, end in sorted(
+        (a, b) for a, b in intervals if a is not None and b is not None
     ):
-        return None
-    return record.lane_finished_at_seconds - record.lane_started_at_seconds
-
-
-def _simulated_duration(record: TransferRecord) -> float | None:
-    """The lane time the simulator priced for this transfer."""
-
-    if (
-        record.simulated_started_at_seconds is None
-        or record.simulated_finished_at_seconds is None
-    ):
-        return None
-    return record.simulated_finished_at_seconds - record.simulated_started_at_seconds
+        busy += max(0.0, end - max(right, start))
+        right = max(right, end)
+    return busy
 
 
 def lane_statistics(bridge: RuntimeBridge, direction: str) -> LaneStatistics | None:
@@ -83,8 +74,16 @@ def lane_summary(
     records: tuple[TransferRecord, ...],
     lane_statistics: LaneStatistics | None,
 ) -> LaneSummary:
-    measured = tuple(item for item in records if _lane_duration(item) is not None)
-    lane_busy = sum(_lane_duration(item) or 0.0 for item in measured)
+    measured = tuple(
+        item
+        for item in records
+        if item.lane_started_at_seconds is not None
+        and item.lane_finished_at_seconds is not None
+    )
+    lane_busy = _busy_seconds(
+        (item.lane_started_at_seconds, item.lane_finished_at_seconds)
+        for item in measured
+    )
     measured_bytes = sum(item.bytes for item in measured)
     drift = max(
         (item for item in measured if item.start_delta_seconds is not None),
@@ -95,8 +94,9 @@ def lane_summary(
         direction=direction,
         transfers=len(records),
         bytes=sum(item.bytes for item in records),
-        simulated_busy_seconds=sum(
-            _simulated_duration(item) or 0.0 for item in records
+        simulated_busy_seconds=_busy_seconds(
+            (item.simulated_started_at_seconds, item.simulated_finished_at_seconds)
+            for item in records
         ),
         measured_transfers=len(measured),
         lane_busy_seconds=lane_busy,

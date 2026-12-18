@@ -66,6 +66,8 @@ typedef struct LocalMotionTransferPhase {
     uint64_t bytes;
     uint64_t duration_ns;
     uint32_t submission_ordered;
+    /* Ordered last phase after a fetch copy. Release the copy lane early. */
+    uint32_t pipelined;
 } LocalMotionTransferPhase;
 
 typedef struct LocalMotionTaskResourcePhase {

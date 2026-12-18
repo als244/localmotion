@@ -39,9 +39,8 @@ static int submit_transfer_copy(
  * `copy` hands back a handle naming the transfer, or 0 when the lane kept
  * nothing -- which is what every lane answers when no trace is running. The
  * handle rides the action to completion, where the one query that reads it
- * also retires it. Compound transfers additionally bracket the conversion on
- * the lane stream, so their readiness interval includes collectives as well
- * as the lane's physical copy.
+ * also retires it. A compound interval starts on the lane stream and ends
+ * on the stream that joins the full conversion, including any collective.
  */
 
 static LocalMotionRouteState *route_for_action(
@@ -330,6 +329,37 @@ int localmotion_action_dispatch_evict_locked(
 
 
 
+/* The worker alone appends and retires the in-flight queue. Put the prior
+ * gather's wait AFTER this DMA and before the following one. That bounds
+ * the lead to one copy and keeps every ready event in FIFO order, including
+ * a plain fetch after a gather. The two gathers already share a stream. */
+static int signal_fetch(
+    LocalMotionRuntime *runtime, LocalMotionQueuedAction *action,
+    LocalMotionEventLease *completion, uint64_t allocation_id
+) {
+    const LocalMotionRouteState *route = action->route;
+    const LocalMotionQueuedAction *prior = route->queue.inflight_tail;
+    if (prior != NULL && prior->copy_event != NULL) {
+        action->previous_fetch = prior->completion_event;
+        localmotion_event_lease_retain(action->previous_fetch);
+        if (runtime->backend.wait_event(
+                runtime->backend.state, route->stream, action->previous_fetch->event
+            ) != 0) return -1;
+    }
+    LocalMotionBackendStream stream = route->stream;
+    if (action->copy_event != NULL) {
+        stream = runtime->fetch_collective_stream;
+        if (runtime->backend.record_event(
+                runtime->backend.state, completion->event, stream
+            ) != 0) return -1;
+    } else if (route->operations->signal(
+            route->lane, action->lane_handle, completion->event
+        ) != 0) return -1;
+    return localmotion_completion_submit(
+        runtime, stream, completion, action->object->object_id, allocation_id
+    ) == LOCALMOTION_STATUS_OK ? 0 : -1;
+}
+
 int localmotion_action_dispatch_fetch_locked(
     LocalMotionRuntime *runtime,
     LocalMotionQueuedAction *action
@@ -435,15 +465,9 @@ int localmotion_action_dispatch_fetch_locked(
             allocation->pointer,
             spill->lease->pointer,
             bytes
-        ) != 0 || route->operations->signal(
-                route->lane, action->lane_handle, completion_event->event
-            ) != 0 || localmotion_completion_submit(
-                runtime,
-                route->stream,
-                completion_event,
-                object_id,
-                allocation->allocation_id
-            ) != LOCALMOTION_STATUS_OK)) {
+        ) != 0 || signal_fetch(
+            runtime, action, completion_event, allocation->allocation_id
+        ) != 0)) {
         backend_failed = 1;
     }
     if (!backend_failed && !object->retain_spill_copy) {

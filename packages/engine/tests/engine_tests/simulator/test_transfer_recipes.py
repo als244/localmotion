@@ -23,6 +23,7 @@ from localmotion.ir import (
     TaskSpec,
     TransferPhase,
     TransferSpec,
+    ValidationError,
 )
 from localmotion.simulator import SimulationConfig, simulate
 from localmotion.simulator.capi import CProgram, simulator_api
@@ -259,3 +260,85 @@ def test_pressurefit_uses_the_complete_isolated_recipe_cost():
         function(ctypes.byref(template.program), 0, 1, G, ctypes.byref(duration)) == 0
     )
     assert duration.value == 180
+
+
+def _shard_fetches(*, gather=200, pipeline=True, plain_middle=False):
+    program, _, config = case()
+    names = ("first", "next", "last")
+    spec = recipe(gather=gather)
+    copy, collective = spec.fetch
+    spec = replace(
+        spec,
+        fetch=(copy, replace(collective, submission_ordered=True, pipelined=pipeline)),
+    )
+    aliases = tuple(
+        AliasGroupSpec(name, "gpu", 100)
+        if plain_middle and name == "next"
+        else AliasGroupSpec(name, "gpu", 400, transfer=spec)
+        for name in names
+    )
+    program = replace(
+        program,
+        alias_groups=aliases,
+        objects=tuple(
+            ObjectSpec(a.alias_group_id, a.alias_group_id, 0, a.size_bytes)
+            for a in aliases
+        ),
+        tasks=(program.tasks[0], replace(program.tasks[1], inputs=names)),
+    )
+    schedule = MemorySchedule(
+        tuple(ResidencySpec(name, MemoryLocation.SPILL) for name in names),
+        tuple(MemoryAction("entry", name, MemoryActionKind.FETCH) for name in names),
+        tuple(ResidencySpec(name, MemoryLocation.DEVICE) for name in names),
+    )
+    config = replace(
+        config,
+        spill_capacity_bytes=300,
+        devices=(replace(config.devices[0], capacity_bytes=1200),),
+    )
+    assert LocalMotionProgram.from_json(program.to_json()) == program
+    return simulate(program, schedule, config=config)
+
+
+@pytest.mark.parametrize(
+    "gather,starts,ends",
+    [(200, [0, 100, 300], [300, 500, 700]), (60, [0, 100, 200], [160, 260, 360])],
+)
+def test_pipeline_overlaps_one_copy_and_waits_for_full_weight(gather, starts, ends):
+    result = _shard_fetches(gather=gather)
+    assert [t.start_ns for t in result.transfer_intervals] == starts
+    assert [t.end_ns for t in result.transfer_intervals] == ends
+    assert result.task_intervals[-1].start_ns == ends[-1]
+    assert sorted(result.transfer_phases) == sorted(
+        phase
+        for i, (start, end) in enumerate(zip(starts, ends, strict=True))
+        for phase in ((i, 0, start, start + 100), (i, 1, end - gather, end))
+    )
+    serial = _shard_fetches(gather=gather, pipeline=False)
+    assert serial.task_intervals[-1].start_ns == 3 * (100 + gather)
+    assert serial.device_peaks == result.device_peaks
+    assert serial.spill_peak_bytes == result.spill_peak_bytes
+
+
+def test_plain_fetch_may_overlap_but_cannot_overtake_gather():
+    result = _shard_fetches(plain_middle=True)
+    assert [(t.start_ns, t.end_ns) for t in result.transfer_intervals] == [
+        (0, 300),
+        (100, 300),
+        (300, 600),
+    ]
+
+
+def test_pipeline_requires_terminal_ordered_gather_after_copy():
+    spec = recipe()
+    copy, collective = spec.fetch
+    with pytest.raises(ValidationError, match="ordered collective"):
+        replace(collective, pipelined=True)
+    split = replace(collective, pipelined=True, submission_ordered=True)
+    for changes in (
+        dict(fetch=(split,)),
+        dict(fetch=(copy, split, copy)),
+        dict(evict=(copy, split)),
+    ):
+        with pytest.raises(ValidationError, match="terminal collective"):
+            replace(spec, **changes)

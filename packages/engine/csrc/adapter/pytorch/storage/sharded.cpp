@@ -1,5 +1,5 @@
 /* Full execution tensors backed by owned spill byte shards. Collective
- * completion is joined to the lane stream before the runtime publishes ready.
+ * completion is joined to the supplied stream before the runtime publishes ready.
  * Process groups are borrowed from explicit distributed bindings. */
 #include "internal.h"
 
@@ -130,7 +130,7 @@ int64_t create_transfer(const std::optional<std::string>& group_name, int64_t de
                        int64_t bytes,
                        std::optional<at::ScalarType> gradient_dtype,
                        const std::optional<std::string>& replica_group,
-                       int64_t logical_bytes) {
+                       int64_t logical_bytes, bool pipelined_fetch) {
   TORCH_CHECK(device >= 0 && device <= std::numeric_limits<c10::DeviceIndex>::max(),
               "invalid sharded transfer device");
   TORCH_CHECK(bytes >= 0, "negative sharded transfer size");
@@ -163,7 +163,8 @@ int64_t create_transfer(const std::optional<std::string>& group_name, int64_t de
   transfer->device = static_cast<c10::DeviceIndex>(device);
   transfer->description = LocalMotionObjectTransfer{
       static_cast<uint64_t>(transfer->shard_bytes),
-      static_cast<uint8_t>(gradient_dtype ? 2U : 1U), transfer.get(),
+      static_cast<uint8_t>(gradient_dtype ? 2U : 1U),
+      static_cast<uint8_t>(pipelined_fetch && !gradient_dtype && count > 1), transfer.get(),
       retain_transfer, release_transfer, enqueue_transfer};
   auto* descriptor = &transfer->description;
   (void)transfer.release();
@@ -180,7 +181,8 @@ void close_transfer(int64_t descriptor) {
 
 TORCH_LIBRARY_FRAGMENT(localmotion, m) {
   m.def("_create_sharded_transfer(str? group_name, int device, int bytes, "
-        "ScalarType? gradient_dtype=None, str? replica_group=None, int logical_bytes=-1) -> int",
+        "ScalarType? gradient_dtype=None, str? replica_group=None, int logical_bytes=-1, "
+        "bool pipelined_fetch=False) -> int",
         &create_transfer);
   m.def("_close_sharded_transfer(int descriptor) -> ()", &close_transfer);
 }

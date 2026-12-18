@@ -107,6 +107,7 @@ def test_capacity_forces_early_reduction_and_shard_only_spill(tmp_path):
     assert transfer.fetch[0].duration_ns == 2000
     assert transfer.fetch[0].timing_class == "zero_measurement"
     assert transfer.fetch[1].bytes == 64
+    assert not any(phase.pipelined for phase in (*transfer.fetch, *transfer.evict))
     assert transfer.evict[0].bytes == 128  # RS 64 + replica AR 64, per rank.
     assert transfer.evict[1].bytes == 64
     copies = [

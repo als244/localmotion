@@ -100,6 +100,8 @@ def transfer_phase_data(
             for copy in copies:
                 summaries[(direction, copy["operation"])].append(copy)
             result[direction].extend(regions(context, parts, copy_complete))
+        # The next copy may start before its predecessor's gather finishes.
+        result[direction].sort(key=lambda part: part["start_ns"])
     result["unmatched_records"] = sum(
         r["key"] not in matched for records in by_parent.values() for r in records
     )

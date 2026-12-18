@@ -120,6 +120,14 @@ distinguishes collective bytes and time from fetch/evict traffic. Ordinary DP
 compute measurement can therefore run on one representative GPU, while real
 calibration/execution uses the declared participants.
 
+Plan and Execute allow one fetch copy to overlap the preceding weight
+all-gather. The copy waits for its own trigger and destination. Its gather
+waits for the copy and for prior collective work. A third copy waits for the
+first gather, even when the second copy finishes early. This bounds the
+pipeline without a staging buffer or a change in collective submission
+order. Readiness stays in fetch order. Trace summaries count overlapping
+fetch windows once and report copy and collective events separately.
+
 ## Persistence and reports
 
 `Program`, `Measurements`, `MeasuredProgram`, `CommunicationInfo`, `Plan` and

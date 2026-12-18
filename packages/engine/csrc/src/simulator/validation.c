@@ -104,7 +104,8 @@ int localmotion_validate_program(
     for (uint32_t index = 0U; index < program->transfer_phase_count; ++index) {
         const LocalMotionTransferPhase *phase = &program->transfer_phases[index];
         if (phase->kind > LOCALMOTION_TRANSFER_PHASE_TIMED ||
-            phase->submission_ordered > 1U ||
+            phase->submission_ordered > 1U || phase->pipelined > 1U ||
+            (phase->pipelined && !phase->submission_ordered) ||
             (phase->kind == LOCALMOTION_TRANSFER_PHASE_COPY &&
              (phase->duration_ns != 0U || phase->submission_ordered != 0U)) ||
             (phase->kind == LOCALMOTION_TRANSFER_PHASE_TIMED &&
@@ -117,6 +118,13 @@ int localmotion_validate_program(
             uint32_t ordered = 0U;
             for (uint32_t phase = program->alias_transfer_offsets[row];
                  phase < program->alias_transfer_offsets[row + 1U]; ++phase) {
+                if (program->transfer_phases[phase].pipelined &&
+                    (row % 2U != LOCALMOTION_TRANSFER_FETCH ||
+                     phase == program->alias_transfer_offsets[row] ||
+                     phase + 1U != program->alias_transfer_offsets[row + 1U] ||
+                     program->transfer_phases[phase - 1U].kind != LOCALMOTION_TRANSFER_PHASE_COPY)) {
+                    return 0;
+                }
                 ordered += program->transfer_phases[phase].submission_ordered;
             }
             if (ordered > 1U) {

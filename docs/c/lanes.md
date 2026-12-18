@@ -116,9 +116,13 @@ runtime's event lease.
 `LocalMotionObjectTransfer.enqueue` receives a borrowed physical-copy callback.
 It may invoke it once, for exactly `spill_size_bytes`; an owned-zero reload can
 omit it. The callback uses this lane's `copy` and `join`. The conversion must
-enqueue all work on, or join it to, the supplied stream before returning. Runtime
-readiness and buffer reuse wait for the final `signal`, covering both transport
-and conversion. Traces retain that complete interval, while lane byte counts
+enqueue all work on, or join it to, the supplied stream before returning.
+For a pipelined fetch, the callback must perform the copy first. Its lane
+`signal` orders the supplied collective stream after the copy and lets the
+lane start one more copy while the collective runs. The runtime records
+the final completion event on the collective stream. Readiness and buffer
+reuse wait for both transport and conversion.
+Traces retain that complete interval, while lane byte counts
 describe the physical spill payload.
 
 **There is no entry for the runtime to drive a lane with.** A lane makes the

@@ -114,7 +114,14 @@ def worker(index, rendezvous, archive, mode):
                 topology={},
                 backend="nccl" if mode == "nccl" else "gloo",
             )
-            transfers = ShardedTransfers(source, bound, device)
+            transfers = ShardedTransfers(
+                source,
+                bound,
+                device,
+                pipelined=frozenset(shards)
+                if mode == "nccl" and not gradient
+                else frozenset(),
+            )
             memory = begin_plan(
                 runtime,
                 execution="execution",

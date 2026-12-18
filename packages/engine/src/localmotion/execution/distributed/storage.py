@@ -7,17 +7,34 @@ import torch
 from localmotion.parallelism import GroupRef
 
 if TYPE_CHECKING:
+    from localmotion.artifacts.plan import Plan
     from localmotion.artifacts.program import Program
     from localmotion.communication.binding.groups import GroupBindings
+
+
+def pipelined_fetches(plan: "Plan") -> frozenset[str]:
+    """Read the saved recipe so existing serial plans keep their original streams."""
+    return frozenset(
+        alias.alias_group_id
+        for alias in plan._costed_program.alias_groups
+        if alias.transfer is not None and alias.transfer.fetch[-1].pipelined
+    )
 
 
 class ShardedTransfers:
     """Own descriptor references; registered runtime objects retain their own."""
 
-    def __init__(self, program: "Program", groups: "GroupBindings", device: int):
+    def __init__(
+        self,
+        program: "Program",
+        groups: "GroupBindings",
+        device: int,
+        *,
+        pipelined: frozenset[str] = frozenset(),
+    ):
         self.descriptors: dict[str, int] = {}
         cache: dict[
-            tuple[str | None, int, int, torch.dtype | None, str | None], int
+            tuple[str | None, int, int, torch.dtype | None, str | None, bool], int
         ] = {}
         try:
             shards = {
@@ -50,6 +67,7 @@ class ShardedTransfers:
                     description["logical_bytes"],
                     dtype,
                     replica_name,
+                    alias in pipelined,
                 )
                 if key not in cache:
                     cache[key] = int(
@@ -60,6 +78,7 @@ class ShardedTransfers:
                             dtype,
                             replica_name,
                             description["logical_bytes"],
+                            alias in pipelined,
                         )
                     )
                 self.descriptors[alias] = cache[key]

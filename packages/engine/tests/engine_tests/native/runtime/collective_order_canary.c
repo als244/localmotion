@@ -134,7 +134,92 @@ static int ordered_submission(uint8_t delayed_direction) {
     return failed ? -1 : 0;
 }
 
+/* A gate on the first gather holds the collective stream. Record the actual
+ * device-side copy progress independently of the host submission handshake. */
+static LocalMotionBackend underlying;
+static LocalMotionBackendSignals progress;
+static uint32_t issued;
+
+static int counted_copy(
+    void *state, void *device, const void *host, uint64_t bytes,
+    LocalMotionBackendStream stream
+) {
+    if (underlying.copy_host_to_device(state, device, host, bytes, stream) != 0)
+        return -1;
+    return underlying.write_value(state, stream, progress, 1U, ++issued);
+}
+
+static int gather(
+    void *context, const LocalMotionBackend *backend,
+    LocalMotionBackendStream stream, uint8_t fetch,
+    void *destination, const void *source,
+    LocalMotionTransferCopy copy, void *copy_context
+) {
+    (void)context;
+    if (!fetch || copy(copy_context, destination, source, 8U) != 0) return -1;
+    return backend->wait_value(backend->state, stream, progress, 0U, 1U);
+}
+
+static int pipeline_depth(uint8_t pipelined) {
+    const LocalMotionMockBackendConfig config = {0};
+    if (localmotion_mock_backend_create(&config, &underlying) != 0) return -1;
+    LocalMotionBackend mock = underlying;
+    mock.copy_host_to_device = counted_copy;
+    issued = 0U;
+    progress = 0U;
+    LocalMotionRuntime *runtime = NULL;
+    LocalMotionBackendStream compute = 0U;
+    uint64_t *values = NULL;
+    int failed = localmotion_test_create_runtime(
+        &mock, 64U, 32U, 8U, 1000U, &runtime
+    ) != LOCALMOTION_STATUS_OK ||
+        mock.create_stream(mock.state, &compute) != 0 ||
+        mock.allocate_signals(mock.state, 2U, &progress, &values) != 0;
+    LocalMotionRuntimeAction actions[3] = {0};
+    for (uint32_t i = 0; i < 3U && !failed; ++i) {
+        const LocalMotionObjectTransfer transfer = {
+            .spill_size_bytes = 8U, .collective_directions = 1U,
+            .pipelined_fetch = pipelined, .context = &progress,
+            .retain = context_noop, .release = context_noop, .enqueue = gather,
+        };
+        const LocalMotionObjectDescription object = {
+            .object_id = i + 1U, .size_bytes = 16U, .initial_pool_id = 1U,
+            .retain_spill_copy = 1U, .initially_resident = 1U, .transfer = &transfer,
+        };
+        failed = localmotion_register_object(runtime, &object) != LOCALMOTION_STATUS_OK;
+        actions[i].object_id = object.object_id;
+        actions[i].kind = LOCALMOTION_RUNTIME_FETCH;
+    }
+    failed = failed || localmotion_test_submit_actions(
+        runtime, 0U, compute, actions, 3U
+    ) != LOCALMOTION_STATUS_OK;
+    if (!failed) {
+        const uint64_t expected = pipelined ? 2U : 1U;
+        const struct timespec delay = {.tv_nsec = 1000000L};
+        _Atomic uint64_t *copies = (_Atomic uint64_t *)&values[1];
+        for (int i = 0; i < 1000 && atomic_load(copies) < expected; ++i)
+            (void)nanosleep(&delay, NULL);
+        /* Even after the host has queued all three, copy three must wait. */
+        (void)nanosleep(&delay, NULL);
+        failed = atomic_load(copies) != expected;
+    }
+    if (values != NULL) atomic_store((_Atomic uint64_t *)values, 1U);
+    if (runtime != NULL) {
+        failed = localmotion_runtime_wait_idle(runtime) != LOCALMOTION_STATUS_OK || failed;
+        localmotion_test_destroy_runtime(runtime);
+    }
+    if (!failed) failed = atomic_load((_Atomic uint64_t *)&values[1]) != 3U;
+    if (compute != 0U) mock.destroy_stream(mock.state, compute);
+    if (progress != 0U) mock.free_signals(mock.state, progress);
+    localmotion_backend_destroy(&underlying);
+    return failed ? -1 : 0;
+}
+
 int main(void) {
+    if (pipeline_depth(0U) != 0 || pipeline_depth(1U) != 0) {
+        fprintf(stderr, "collective fetch pipeline depth failed\n");
+        return EXIT_FAILURE;
+    }
     for (uint8_t direction = 0U; direction < 2U; ++direction) {
         if (ordered_submission(direction) != 0) {
             fprintf(stderr, "collective submission order failed (delay=%u)\n", direction);

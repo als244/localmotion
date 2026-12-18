@@ -16,6 +16,7 @@ def _runtime_record_reserve(
     selected_task_count: int,
     initial_transfer_count: int,
     scheduled_transfer_count: int,
+    copy_event_count: int = 0,
     event_pool_peak_in_use: int,
     fixed_lifetime_count: int,
     dynamic_lifetime_count: int,
@@ -38,6 +39,7 @@ def _runtime_record_reserve(
         selected_task_count
         + initial_transfer_count
         + scheduled_transfer_count
+        + copy_event_count
         + 2 * event_pool_peak_in_use
         + 64,
     )
@@ -78,6 +80,7 @@ def seal_worker_budget(
     selected_task_count: int,
     initial_transfer_count: int,
     scheduled_transfer_count: int,
+    copy_event_count: int,
     fixed_lifetime_count: int,
     dynamic_lifetime_count: int,
     task_allocation_count: int,
@@ -106,6 +109,7 @@ def seal_worker_budget(
         selected_task_count=selected_task_count,
         initial_transfer_count=initial_transfer_count,
         scheduled_transfer_count=scheduled_transfer_count,
+        copy_event_count=copy_event_count,
         event_pool_peak_in_use=int(statistics.runtime.event_lease_peak_in_use),
         fixed_lifetime_count=fixed_lifetime_count,
         dynamic_lifetime_count=dynamic_lifetime_count,

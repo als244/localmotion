@@ -117,8 +117,8 @@ static int resource_free(
         return 0;
     }
     for (uint32_t device = 0; device < program->device_count; ++device) {
-        int32_t peers[2] = {work->active_fetch[device], work->active_evict[device]};
-        for (uint32_t lane = 0; lane < 2; ++lane) {
+        const int32_t *peers = work->active_transfers[device];
+        for (uint32_t lane = 0; lane < LOCALMOTION_TRANSFER_LANES; ++lane) {
             if (peers[lane] < 0) {
                 continue;
             }

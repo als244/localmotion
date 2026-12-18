@@ -148,12 +148,18 @@ can satisfy it; otherwise it returns a structured no-progress status.
   The runtime copies the `LocalMotionObjectTransfer` and holds its `context`,
   through `retain` and `release`, until the object is destroyed.
   `spill_size_bytes` is the payload's size in the spill pool, and `enqueue`
-  submits one transfer's work on the lane stream. `collective_directions`
+  submits one transfer's work on the supplied stream. `collective_directions`
   marks the directions whose conversions run collectives, bit 0 for fetch and
   bit 1 for eviction; a task boundary submits those in a fixed order,
   evictions before fetches. Task admission refuses a write-back of an object
   whose eviction is collective, because the conversion may reduce into its
   source allocation.
+
+  With `pipelined_fetch` set, bit 0 must be set as well. The runtime supplies
+  a separate stream for the fetch collective. Call the borrowed copy function
+  exactly once before accessing the destination on this stream. The runtime
+  orders the stream after that copy. See [transfer lanes](lanes.md).
+
 - `localmotion_bind_spill_view()` lets a newly registered, nonresident object
   share the persistent spill allocation of a spill-only object. Both objects
   must retain their spill copies and have no queued actions. The source has a

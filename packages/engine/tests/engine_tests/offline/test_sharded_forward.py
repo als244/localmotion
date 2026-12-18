@@ -81,6 +81,8 @@ def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path)
     assert transfer.fetch[0].kind == "copy"
     assert transfer.fetch[0].bytes == 16
     assert transfer.fetch[1].bytes == 48
+    assert transfer.fetch[1].pipelined
+    assert not any(phase.pipelined for phase in transfer.evict)
     assert transfer.fetch[1].duration_ns == 4000  # 3 us startup + 48 bytes / 48 MB/s.
     assert transfer.evict[0].bytes == 16
     fetched = [
@@ -106,6 +108,7 @@ def test_planner_keeps_local_copies_and_full_gather_as_distinct_phases(tmp_path)
     loaded = Plan.load(tmp_path / "sharded.lm")
     assert loaded.program.parallelism == result.program.parallelism
     assert loaded.timeline == result.timeline
+    assert loaded._costed_program.alias_groups[0].transfer.fetch[-1].pipelined
     # Two schedules sharing the same weight use one host shard, including
     # after reloading the saved Plan with its full-width capture aliases.
     assert loaded.program.alias_groups[0].spill_size_bytes == 64

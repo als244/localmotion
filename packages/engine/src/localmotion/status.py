@@ -16,7 +16,7 @@ from typing import Final
 #: Everything in liblocalmotion ships together and versions together; see
 #: `<localmotion/localmotion.h>`. Backends and the PyTorch adapter are
 #: compiled separately and keep their own.
-ABI_VERSION: Final = 2
+ABI_VERSION: Final = 3
 
 
 class Status(IntEnum):

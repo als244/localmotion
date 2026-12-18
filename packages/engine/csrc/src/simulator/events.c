@@ -19,25 +19,15 @@ uint64_t localmotion_next_event_time(
         }
     }
     for (uint32_t device = 0; device < program->device_count; ++device) {
-        if (work->active_fetch[device] >= 0) {
-            uint32_t index = (uint32_t)work->active_fetch[device];
-            uint64_t payload_start = work->transfers[index].payload_start_ns;
-            if (payload_start > work->now_ns && payload_start < next) {
-                next = payload_start;
+        for (uint32_t lane = 0; lane < LOCALMOTION_TRANSFER_LANES; ++lane) {
+            int32_t index = work->active_transfers[device][lane];
+            if (index < 0) continue;
+            const LocalMotionTransferState *transfer = &work->transfers[index];
+            if (transfer->payload_start_ns > work->now_ns &&
+                transfer->payload_start_ns < next) {
+                next = transfer->payload_start_ns;
             }
-            if (work->transfers[index].end_ns < next) {
-                next = work->transfers[index].end_ns;
-            }
-        }
-        if (work->active_evict[device] >= 0) {
-            uint32_t index = (uint32_t)work->active_evict[device];
-            uint64_t payload_start = work->transfers[index].payload_start_ns;
-            if (payload_start > work->now_ns && payload_start < next) {
-                next = payload_start;
-            }
-            if (work->transfers[index].end_ns < next) {
-                next = work->transfers[index].end_ns;
-            }
+            if (transfer->end_ns < next) next = transfer->end_ns;
         }
     }
     return next;
@@ -48,32 +38,22 @@ int localmotion_complete_events(
     LocalMotionSimulationWork *work,
     LocalMotionSimulationResult *result
 ) {
-    for (uint32_t device = 0; device < program->device_count; ++device) {
-        if (work->active_fetch[device] >= 0) {
-            uint32_t index = (uint32_t)work->active_fetch[device];
-            if (work->transfers[index].end_ns == work->now_ns &&
-                !localmotion_complete_transfer(
-                    program,
-                    work,
-                    result,
-                    device,
-                    LOCALMOTION_TRANSFER_FETCH
-                )) {
-                return 0;
+    /* Retire the older gather before its successor at the same timestamp. */
+    const uint8_t order[] = {
+        LOCALMOTION_FETCH_COLLECTIVE, LOCALMOTION_TRANSFER_FETCH, LOCALMOTION_TRANSFER_EVICT
+    };
+    for (uint32_t i = 0; i < LOCALMOTION_TRANSFER_LANES; ++i) {
+        const uint8_t lane = order[i];
+        for (uint32_t device = 0; device < program->device_count; ++device) {
+            const int32_t *slots = work->active_transfers[device];
+            int32_t index = slots[lane];
+            if (index < 0) continue;
+            LocalMotionTransferState *transfer = &work->transfers[index];
+            if (transfer->waiting_for_gather && slots[LOCALMOTION_FETCH_COLLECTIVE] < 0) {
+                transfer->end_ns = work->now_ns;
             }
-        }
-    }
-    for (uint32_t device = 0; device < program->device_count; ++device) {
-        if (work->active_evict[device] >= 0) {
-            uint32_t index = (uint32_t)work->active_evict[device];
-            if (work->transfers[index].end_ns == work->now_ns &&
-                !localmotion_complete_transfer(
-                    program,
-                    work,
-                    result,
-                    device,
-                    LOCALMOTION_TRANSFER_EVICT
-                )) {
+            if (transfer->end_ns == work->now_ns &&
+                !localmotion_complete_transfer(program, work, result, device, lane)) {
                 return 0;
             }
         }

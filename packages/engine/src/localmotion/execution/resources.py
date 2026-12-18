@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 import torch
 
 from localmotion.artifacts.plan import Plan
+from localmotion.execution.distributed.storage import pipelined_fetches
 from localmotion.ir import MemoryActionKind
 from localmotion.planning.worker_memory import (
     communicator_reservation,
@@ -63,6 +64,20 @@ def worker_streams(plans: Sequence[Plan], device: int) -> ResourceStreams:
     return streams
 
 
+def _copy_events(plan: Plan) -> int:
+    """Each split fetch retains a copy-to-collective event until ready."""
+    aliases = pipelined_fetches(plan)
+    if not aliases:
+        return 0
+    return sum(
+        r.location.value == "device" and r.alias_group_id in aliases
+        for r in plan.schedule.initial_residency
+    ) + sum(
+        a.kind == MemoryActionKind.FETCH and a.alias_group_id in aliases
+        for a in plan.schedule.actions
+    )
+
+
 def seal_paths(plans: Sequence[Plan]) -> None:
     installed = installed_runtime()
     assert installed is not None
@@ -78,6 +93,7 @@ def seal_paths(plans: Sequence[Plan]) -> None:
             for p in plans
             for r in p.schedule.initial_residency
         ),
+        copy_event_count=sum(_copy_events(p) for p in plans),
         scheduled_transfer_count=sum(
             a.kind in {MemoryActionKind.FETCH, MemoryActionKind.EVICT}
             for p in plans

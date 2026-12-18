@@ -31,6 +31,7 @@ class CTransferPhase(ctypes.Structure):
         ("bytes", ctypes.c_uint64),
         ("duration_ns", ctypes.c_uint64),
         ("submission_ordered", ctypes.c_uint32),
+        ("pipelined", ctypes.c_uint32),
     ]
 
 

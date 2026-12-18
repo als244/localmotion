@@ -64,7 +64,13 @@ def communication_transfers(
                 ),
             )
         elif record is None:
-            if info.fetch_latency_seconds or info.evict_latency_seconds:
+            # A plain copy can finish before the preceding weight's gather.
+            # Keep its physical interval separate from its FIFO readiness.
+            if (
+                info.fetch_latency_seconds
+                or info.evict_latency_seconds
+                or (weights and alias.transfer is None)
+            ):
                 alias = replace(
                     alias,
                     transfer=records.transfer(
@@ -92,6 +98,7 @@ def communication_transfers(
                     ),
                     resource="sharded_collectives",
                     submission_ordered=True,
+                    pipelined=key in weights,
                     timing_class=timing_class(requests[key], info),
                 ),
             )

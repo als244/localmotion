@@ -77,6 +77,10 @@ void localmotion_action_complete(
     LocalMotionEventLease *trigger_event = action->trigger_event;
     LocalMotionEventLease *completion_event = action->completion_event;
     LocalMotionEventLease *dependency_event = action->dependency_event;
+    LocalMotionEventLease *copy_event = action->copy_event;
+    LocalMotionEventLease *previous_fetch = action->previous_fetch;
+    action->copy_event = NULL;
+    action->previous_fetch = NULL;
     LocalMotionStreamInterval compound = action->compound_interval;
     action->compound_interval = (LocalMotionStreamInterval){0};
     action->compound_issued_ns = 0U;
@@ -139,8 +143,12 @@ void localmotion_action_complete(
         localmotion_event_lease_release(runtime, completion_event) != 0;
     const int dependency_release_failed = dependency_event != NULL &&
         localmotion_event_lease_release(runtime, dependency_event) != 0;
+    const int copy_release_failed = copy_event != NULL &&
+        localmotion_event_lease_release(runtime, copy_event) != 0;
+    const int previous_release_failed = previous_fetch != NULL &&
+        localmotion_event_lease_release(runtime, previous_fetch) != 0;
     if (trigger_release_failed || completion_release_failed ||
-        dependency_release_failed) {
+        dependency_release_failed || copy_release_failed || previous_release_failed) {
         localmotion_latch_task_failure(
             runtime,
             LOCALMOTION_STATUS_BACKEND_FAILURE,

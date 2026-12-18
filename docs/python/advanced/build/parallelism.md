@@ -78,6 +78,14 @@ all-gather if no later task or caller needs the full weight. The next full-weigh
 fetch gathers the updated shards. Replicated weight storage with a sharded
 optimizer still requires each rank to receive the other ranks' updates.
 
+When fetching a sharded weight, Execute copies the local shard into its
+place in the full device buffer, then gathers the remaining shards. During
+that gather the next eligible fetch can start its host copy. This uses the
+next fetch's planned destination and respects its trigger and memory reuse
+dependencies. Training tasks wait for the entire weight. Replanning from
+saved measurements enables this overlap. Older saved plans keep their
+original serial fetches.
+
 With `stage_delayed`, Plan can also give the optimizer a device buffer the size
 of its local weight shard. The full weight can then leave device memory after
 its last backward use, before the optimizer runs. Both device buffers fetch

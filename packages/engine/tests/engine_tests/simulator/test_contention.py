@@ -36,6 +36,7 @@ def case(
     task_rate=0.5,
     collective_rate=0.5,
     copy_ns=0,
+    pipelined=False,
     compute_after=0,
     task_phases=(),
     enabled=True,
@@ -60,6 +61,7 @@ def case(
                             duration_ns=collective_ns,
                             resource="nccl",
                             submission_ordered=True,
+                            pipelined=pipelined,
                             timing_class="gather",
                         ),
                     ),
@@ -121,21 +123,33 @@ def replay(*args, **kwargs):
         (100, 100, {"task_rate": 1, "collective_rate": 1}, 100),
     ],
 )
-def test_progress_changes_only_during_overlap(task, collective, kwargs, expected):
-    assert replay(task, collective, **kwargs).makespan_ns == expected
+@pytest.mark.parametrize("pipelined", [False, True])
+def test_progress_changes_only_during_overlap(
+    task, collective, kwargs, expected, pipelined
+):
+    assert (
+        replay(task, collective, pipelined=pipelined, **kwargs).makespan_ns == expected
+    )
 
 
 @pytest.mark.parametrize(
     "copy,rate,expected", [(0, 1, 170), (50, 1, 220), (0, 0.5, 200)]
 )
-def test_task_reserves_communicator_only_during_its_own_phase(copy, rate, expected):
+@pytest.mark.parametrize("pipelined", [False, True])
+def test_task_reserves_communicator_only_during_its_own_phase(
+    copy, rate, expected, pipelined
+):
     phases = (
         TaskResourcePhase(30),
         TaskResourcePhase(40, "nccl"),
         TaskResourcePhase(30),
     )
     result = replay(
-        copy_ns=copy, task_rate=rate, collective_rate=rate, task_phases=phases
+        copy_ns=copy,
+        task_rate=rate,
+        collective_rate=rate,
+        task_phases=phases,
+        pipelined=pipelined,
     )
     assert result.makespan_ns == expected
     assert "transfer-resource" in result.task_intervals[1].stall_reasons

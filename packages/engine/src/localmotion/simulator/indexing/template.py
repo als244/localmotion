@@ -258,6 +258,7 @@ def index_simulation_template(
                         phase.bytes,
                         phase.duration_ns,
                         int(phase.submission_ordered),
+                        int(phase.pipelined),
                     )
                 )
             phase_offsets.append(len(phases))

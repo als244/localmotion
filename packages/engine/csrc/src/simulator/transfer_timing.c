@@ -212,8 +212,8 @@ static void start_phase(
             /* A measured overlap rate can change the owner's finish time.
                Retry on actual completion, never reserve a future interval. */
             for (uint32_t device = 0; device < program->device_count; ++device) {
-                int32_t peers[2] = {work->active_fetch[device], work->active_evict[device]};
-                for (uint32_t lane = 0; lane < 2; ++lane) {
+                const int32_t *peers = work->active_transfers[device];
+                for (uint32_t lane = 0; lane < LOCALMOTION_TRANSFER_LANES; ++lane) {
                     if (peers[lane] < 0) continue;
                     LocalMotionTransferState *other = &work->transfers[peers[lane]];
                     if (other != transfer && other->timed_phase &&
@@ -293,16 +293,18 @@ void localmotion_refresh_transfer_rates(
     LocalMotionSimulationWork *work
 ) {
     for (uint32_t device = 0U; device < program->device_count; ++device) {
-        LocalMotionTransferState *fetch = work->active_fetch[device] < 0 ? NULL
-            : &work->transfers[work->active_fetch[device]];
-        LocalMotionTransferState *evict = work->active_evict[device] < 0 ? NULL
-            : &work->transfers[work->active_evict[device]];
-        if (fetch != NULL && fetch->awaiting_resource_order) {
-            start_phase(program, work, fetch, work->now_ns);
+        const int32_t *slots = work->active_transfers[device];
+        for (uint32_t lane = 0; lane < LOCALMOTION_TRANSFER_LANES; ++lane) {
+            if (slots[lane] < 0) continue;
+            LocalMotionTransferState *transfer = &work->transfers[slots[lane]];
+            if (transfer->awaiting_resource_order) {
+                start_phase(program, work, transfer, work->now_ns);
+            }
         }
-        if (evict != NULL && evict->awaiting_resource_order) {
-            start_phase(program, work, evict, work->now_ns);
-        }
+        int32_t in = slots[LOCALMOTION_TRANSFER_FETCH];
+        int32_t out = slots[LOCALMOTION_TRANSFER_EVICT];
+        LocalMotionTransferState *fetch = in < 0 ? NULL : &work->transfers[in];
+        LocalMotionTransferState *evict = out < 0 ? NULL : &work->transfers[out];
         int fetching = payload_active(fetch, work->now_ns);
         int evicting = payload_active(evict, work->now_ns);
         const LocalMotionSimulationDevice *config = &program->devices[device];

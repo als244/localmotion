@@ -15,8 +15,13 @@ from localmotion.communication.requests import CollectiveRequest, collective_req
 from localmotion.parallelism.agreement import agreement_digest
 from localmotion.resources.description import resource_groups
 
-from .storage import ShardedTransfers
+from .storage import ShardedTransfers, pipelined_fetches
 from .warmup import warm_collectives
+
+
+def _transfer_key(plan: Plan) -> tuple[str, frozenset[str]]:
+    return plan.program.digest, pipelined_fetches(plan)
+
 
 _CTA_FIELDS = ("cta_policy", "min_ctas", "max_ctas")
 _TUNING_ENV = (
@@ -110,7 +115,7 @@ def check_backend_calibration(
 class DistributedWorker:
     def __init__(self, plans: Mapping[str, Plan], rank_map: Mapping[int, int] | None):
         self.plans = dict(plans)
-        self.transfers: dict[str, ShardedTransfers] = {}
+        self.transfers: dict[tuple[str, frozenset[str]], ShardedTransfers] = {}
         first = next(iter(plans.values()))
         self.requests: tuple[CollectiveRequest, ...] = ()
         failure = None
@@ -183,17 +188,17 @@ class DistributedWorker:
         failure = None
         try:
             for plan in self.plans.values():
-                key = plan.program.digest
+                key = _transfer_key(plan)
                 if key not in self.transfers:
                     self.transfers[key] = ShardedTransfers(
-                        plan.program, self.groups, device
+                        plan.program, self.groups, device, pipelined=key[1]
                     )
         except Exception as error:
             failure = str(error)
         self.groups.check(failure)
 
     def descriptors(self, plan: Plan) -> Mapping[str, int]:
-        return self.transfers[plan.program.digest].descriptors
+        return self.transfers[_transfer_key(plan)].descriptors
 
     def close(self) -> None:
         for transfers in self.transfers.values():
