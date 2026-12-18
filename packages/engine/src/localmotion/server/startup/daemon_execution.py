@@ -38,7 +38,11 @@ from localmotion.training.preparation.capture.compiled_reuse import (
     reuse_compiled_tasks,
 )
 from localmotion.training.preparation.capture.groups import capture_groups
-from localmotion.training.preparation.phases.job import JOB_NAME, load_job
+from localmotion.training.preparation.phases.job import (
+    JOB_NAME,
+    PREBUILT_NAME,
+    load_job,
+)
 from localmotion.training.worker.runtime import PreparedWorker
 from localmotion_client._records import Value
 from localmotion_client.buffers import BufferBudget
@@ -134,7 +138,9 @@ def _phase_inputs(
 ) -> list[tuple[str, Path]]:
     """Collect job_root files a rank's node daemon needs before starting ``phase``."""
     files: list[tuple[str, Path]] = []
-    for name in (JOB_NAME, REUSE_NAME):
+    # load_job uses the Build manifest to select the same compatibility
+    # checks on each remote worker as on the controller.
+    for name in (JOB_NAME, PREBUILT_NAME, REUSE_NAME):
         candidate = job_root / name
         if candidate.is_file():
             files.append((name, candidate))

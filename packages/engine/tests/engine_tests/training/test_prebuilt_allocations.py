@@ -15,8 +15,9 @@ from engine_tests.training.test_setup_resolution import arguments, installed
 from localmotion import Program, prebuild_training
 from localmotion.artifacts.collection import BUILD_FORMAT, PhaseCollection
 from localmotion.server import BearerTokens, Server
+from localmotion.server.startup.daemon_execution import _phase_inputs
 from localmotion.training.inputs.adapters import InputAdapter
-from localmotion.training.preparation import prebuilt
+from localmotion.training.preparation import prebuilt, setup
 from localmotion.training.preparation.capture import build as capture
 from localmotion.training.preparation.capture.allocation_coverage import (
     validate_allocation_coverage,
@@ -196,6 +197,33 @@ def test_one_gpu_build_then_independent_eight_rank_measurement(tmp_path, monkeyp
     assert staged.read_bytes() == source_bytes
     staged.write_bytes(b"finalized on target")
     assert files[0].read_bytes() == source_bytes
+
+
+def test_remote_workers_retain_prebuilt_provenance(tmp_path, monkeypatch):
+    settings = dp_settings()
+    templates, _ = fake_compiler(monkeypatch, installed(), settings)
+    source = prebuild_training(tmp_path / "build", packages=(), **settings)
+    saved = job.PreparationJob.load(source / job.PREBUILT_NAME)
+    controller = tmp_path / "controller"
+    prebuilt.stage_prebuilt(
+        source, controller, saved, max_disk_bytes=16 << 20, max_files=64
+    )
+
+    # The worker has a compatible, newer installation than the Build producer.
+    engine, client = setup.setup_sources()
+    current = replace(engine, digest="0" * 64)
+    monkeypatch.setattr(setup, "setup_sources", lambda: (current, client))
+    for phase in ("measure", "communicate"):
+        worker = tmp_path / phase
+        for name, path in _phase_inputs(phase, controller, 1, {templates[1].id}):
+            dest = worker / name
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            dest.write_bytes(path.read_bytes())
+        job.load_job(worker)
+        assert job.PreparationJob.load(worker / job.PREBUILT_NAME) == saved
+        (worker / job.PREBUILT_NAME).unlink()
+        with pytest.raises(ValueError, match="source identity changed"):
+            job.load_job(worker)
 
 
 def test_portable_build_file_stages_every_rank_for_measurement(tmp_path, monkeypatch):
