@@ -16,9 +16,32 @@ def test_report_labels_match_the_entire_parallelism_declaration(tmp_path: Path):
     dp = data_parallel(8, fields=[["tokens"]])
     ep = expert_parallel(8, experts=["layers.*.experts.*"])
     custom = replace(ep, groups={**ep.groups, "checkpoints": ep.groups["local"]})
+    groups = expert_parallel(8, ranks_per_expert_group=4, experts=["up", "down"])
+    sharded = replace(
+        groups,
+        default_parameter_storage=dp.default_parameter_storage,
+        parameter_storage={
+            key: replace(storage, compute_weights="sharded")
+            for key, storage in groups.parameter_storage.items()
+        },
+    )
+    partial = replace(
+        sharded,
+        parameter_storage={
+            **sharded.parameter_storage,
+            "down": groups.parameter_storage["down"],
+        },
+    )
     rows = [
         ({"layout": name, "settings": {"parallelism": layout.to_dict()}}, None)
-        for name, layout in [("data", dp), ("experts", ep), ("custom", custom)]
+        for name, layout in [
+            ("data", dp),
+            ("experts", ep),
+            ("custom", custom),
+            ("groups", groups),
+            ("sharded", sharded),
+            ("partial", partial),
+        ]
     ]
     page = tmp_path / "plans.html"
     write_variant_report(rows, page, expand_comparison=True)
@@ -30,6 +53,8 @@ def test_report_labels_match_the_entire_parallelism_declaration(tmp_path: Path):
     assert manifest["layout_labels"] == {
         "data": "Data parallel (DP8)",
         "experts": "Expert parallel (EP8)",
+        "groups": "Expert parallel (2 groups of 4 ranks)",
+        "sharded": "Expert parallel (2 x EP4, sharded weights)",
     }
     assert manifest["expand_comparison"] is True
 

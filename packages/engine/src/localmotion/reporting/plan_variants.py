@@ -2,6 +2,7 @@
 
 from base64 import b64encode
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from gzip import GzipFile
 from pathlib import Path
 from shutil import copyfileobj
@@ -47,6 +48,22 @@ def _layout_labels(rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
                 if width == ranks
                 else f"Expert parallel ({ranks // width} groups of {width} ranks)"
             )
+            if width < ranks and layout != standard:
+                # Corresponding owners can shard each expert's weights across
+                # groups while non-expert state is sharded across all ranks.
+                standard = replace(
+                    standard,
+                    default_parameter_storage=data_parallel(
+                        ranks, min_shard_bytes=floor
+                    ).default_parameter_storage,
+                    parameter_storage={
+                        pattern: replace(storage, compute_weights="sharded")
+                        for pattern, storage in standard.parameter_storage.items()
+                    },
+                )
+                name = (
+                    f"Expert parallel ({ranks // width} x EP{width}, sharded weights)"
+                )
         else:
             standard = data_parallel(
                 ranks,
