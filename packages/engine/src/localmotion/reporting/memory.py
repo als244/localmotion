@@ -5,8 +5,11 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable
+from html import escape
 from pathlib import Path
 from typing import Any
+
+from localmotion.artifacts._values import digest
 
 GIB = 1 << 30
 
@@ -38,6 +41,12 @@ def configuration(
     chunks = (options["chunking"] or {}).get("config", {})
     policy = (options["graph_pair_policy"] or {}).get("config", {})
     return {
+        # Visible labels omit e.g. storage thresholds and partition settings.
+        # Keep all traversals of the same physical build on one curve.
+        "variant_id": digest((parallelism, build)),
+        "min_shard_bytes": parallelism.get("default_parameter_storage", {}).get(
+            "min_shard_bytes"
+        ),
         "layout": layout,
         "microbatch": build["microbatch_size"],
         "depth": order["depth"],
@@ -141,6 +150,7 @@ class MemorySeries:
                 )
             if self.variants[point["variant"]] != self.original:
                 raise ValueError("the original Plan configuration was not reproduced")
+        labels = _display_labels(curve["config"] for curve in self.series.values())
         return {
             "title": title,
             "gpu": gpu,
@@ -150,10 +160,46 @@ class MemorySeries:
             "spill": self.settings["memory"]["spill_gib"],
             "reference": self.reference,
             "candidates": len(self.series),
-            "series": list(self.series.values()),
-            "variants": self.variants,
+            "series": [
+                {**row, "config": labels[key]} for key, row in self.series.items()
+            ],
+            "variants": [labels[json.dumps(v, sort_keys=True)] for v in self.variants],
             "points": self.points,
         }
+
+
+def _display_labels(configs: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Give different builds with identical short captions distinct names."""
+    labels = {}
+    groups: dict[tuple[Any, ...], dict[str, int | None]] = {}
+    members = {}
+    for config in configs:
+        key = json.dumps(config, sort_keys=True)
+        labels[key] = config.copy()
+        caption = tuple(
+            config.get(k)
+            for k in ("layout", "microbatch", "projection", "moe", "retention")
+        )
+        choices = groups.setdefault(caption, {})
+        choices[config.get("variant_id", "")] = config.get("min_shard_bytes")
+        members[key] = choices
+    for key, choices in members.items():
+        if len(choices) < 2:
+            continue
+        visible = labels[key]
+        id_ = visible["variant_id"]
+        floor = choices[id_]
+        if floor is not None and len(set(choices.values())) == len(choices):
+            size = (
+                f"{floor // (1 << 20)} MiB"
+                if floor and floor % (1 << 20) == 0
+                else f"{floor:,} B"
+            )
+            suffix = f"minimum shard {size}"
+        else:
+            suffix = f"build {sorted(choices).index(id_) + 1}"
+        visible["layout"] = " · ".join(filter(None, (visible["layout"], suffix)))
+    return labels
 
 
 def write_report(
@@ -175,8 +221,31 @@ def write_report(
                 raise ValueError("expected a sibling report directory name")
         data = {**data, "related_runs": sorted(runs)}
     template = Path(__file__).with_name("memory.html").read_text(encoding="utf-8")
+    # One scenario applies to every global batch in this chart.
+    first = data["batches"][0] if "batches" in data else data
+    details = ""
+    explanation = "The CPU planner reuses the original task timings and transfer rates."
+    source = "All budgets use the same task timings and transfer rates from Measure."
+    if scenario := first.get("communication"):
+        name = escape(scenario["name"])
+        items = "".join(
+            f'<p class="note">{escape(line)}</p>'
+            for line in first["timing_assumptions"]
+        )
+        details = (
+            f"<details><summary>Timing assumptions · {name}</summary>{items}</details>"
+        )
+        explanation = "The CPU planner reuses one set of timing assumptions."
+        source = "All budgets use the same timing assumptions."
+    template = template.replace("__TIMING_EXPLANATION__", explanation).replace(
+        "__TIMING_SOURCE__", source
+    )
     payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace(
         "<", r"\u003c"
     )
     output.parent.mkdir(exist_ok=True, parents=True)
-    output.write_text(template.replace("__MEMORY_DATA__", payload), encoding="utf-8")
+    prefix, suffix = template.split("__MEMORY_DATA__")
+    output.write_text(
+        prefix.replace("__TIMING_DETAILS__", details) + payload + suffix,
+        encoding="utf-8",
+    )

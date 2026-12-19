@@ -209,6 +209,16 @@ def resolve_preparation(
         )
         planning[name] = _search(value) if name == "search" else value
         origins[f"planning.{name}"] = origin
+    if (
+        supplied.planning.communication is not None
+        or preset.planning.communication is not None
+    ):
+        planning["communication"] = (
+            supplied.planning.communication or preset.planning.communication
+        )
+        origins["planning.communication"] = (
+            "explicit" if supplied.planning.communication else "preset"
+        )
     # A complete explicit search supersedes the preset's search controls.
     overrides = {}
     for name in ("recompute_fractions", "tail_save_counts"):

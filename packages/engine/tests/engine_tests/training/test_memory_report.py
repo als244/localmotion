@@ -277,3 +277,34 @@ def test_incompatible_capture_cannot_be_rebound(measured, tmp_path, monkeypatch)
                 plans=export,
             )
     assert not html.exists() and not archive.exists()
+
+
+def test_memory_scenario_is_visible_and_matches_reference(
+    measured, tmp_path, monkeypatch
+):
+    from localmotion_client import OverlapRates, TransferRates
+
+    scenario = TransferRates("slow", overlap=OverlapRates(compute=0.8), mode="missing")
+    result = write_memory_report(
+        tmp_path / "m.lm",
+        tmp_path / "example.html",
+        device_gib=8,
+        communication=scenario,
+    )
+    data = _data(result)
+    assert data["communication"] == scenario.to_dict()
+    assert "80.00%" in str(data["timing_assumptions"])
+    reference = SimpleNamespace(
+        alternative=False,
+        estimated_step_seconds=1,
+        worker_memory=[{}],
+        settings={"communication": scenario.to_dict()},
+    )
+    monkeypatch.setattr(api, "load_plans", lambda path: {"custom": reference})
+    with pytest.raises(ValueError, match="communication differs"):
+        write_memory_report(
+            destination=tmp_path / "different.html",
+            device_gib=8,
+            reference_plan="calibrated.lm",
+            communication=replace(scenario, mode="override"),
+        )

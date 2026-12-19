@@ -553,3 +553,49 @@ def test_local_cost_changes_cannot_relabel_memory_or_collective_geometry(measure
                 ),
             )
         )
+
+
+def test_portable_timing_scenario_survives_service_admission(measured, tmp_path):
+    from localmotion_client import OverlapRates, TransferRates
+
+    root, _, inputs, target = measured
+    config = target.layouts.setup.config
+    scenario = TransferRates(
+        "test", fetch_gib_per_second=8, overlap=OverlapRates(compute=0.9)
+    )
+    original = {k: v.to_dict() for k, v in inputs.communication.items()}
+    proposal = inputs.plan(config=config, communication=scenario)
+    proposal.write(tmp_path / "proposal.lm")
+    restored = LocalPlans.load(tmp_path / "proposal.lm")
+    bundle, edits = reconcile_local_plans(restored, root, target)
+    assert bundle.recheck(installed()).coverage
+    assert edits and all(
+        "timing_scenario" in v["communication"] for v in edits.values()
+    )
+    assert original == {k: v.to_dict() for k, v in inputs.communication.items()}
+
+
+def test_service_search_passes_same_timing_to_spawned_cpu_workers(measured):
+    from localmotion.training.preparation.phases import operations
+    from localmotion_client import TransferRates
+
+    root, _, inputs, _ = measured
+    scenario = TransferRates("host", fetch_gib_per_second=9)
+    config = replace(
+        inputs.config,
+        memory=Memory(3, 1),
+        preparation=replace(
+            inputs.config.preparation,
+            planning=replace(
+                inputs.config.preparation.planning, communication=scenario, workers=1
+            ),
+        ),
+    )
+    job.PreparationJob((), config).save(root / job.JOB_NAME)
+    operations.plan(root)
+    bundle = TrainingBundle.load(root / operations.BUNDLE_NAME)
+    for plans in bundle.plans.values():
+        for plan in plans.values():
+            assert plan.communication_info.fetch_bytes_per_second == 9 * 2**30
+    for key, info in inputs.communication.items():
+        assert type(info).load(root / "communication" / f"{key}.lm") == info

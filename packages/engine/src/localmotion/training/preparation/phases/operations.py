@@ -453,10 +453,16 @@ def plan(directory: str | Path) -> None:
             key: MeasuredProgram.load(root / "calibrated" / f"{key}.lm")
             for key in inventory.templates
         }
-        communication = {
+        measured_costs = {
             key: CommunicationInfo.load(root / "communication" / f"{key}.lm")
             for key in inventory.templates
         }
+    from localmotion.training.preparation.artifacts.cost_evidence import scenario_costs
+
+    scenario = inventory.layouts.setup.config.preparation.planning.communication
+    communication = scenario_costs(measured_costs, scenario)
+    if scenario is not None:
+        event(f"Plan uses estimated communication timings · {scenario.name}")
     with phase("Search layouts and orderings"):
         searched = parallel_search(
             root, inventory, sources=measured, communication=communication

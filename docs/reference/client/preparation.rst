@@ -30,6 +30,8 @@ The combined training client accepts the corresponding phase keywords.
 
 .. autoclass:: localmotion_client.TransferRates
 
+.. autoclass:: localmotion_client.OverlapRates
+
 Handles and resolved state
 --------------------------
 

@@ -111,7 +111,7 @@ details p {margin-top:8px; max-width:105ch}
 <div id="chart">
 <h1 id="title"></h1>
 <p id="workload"></p>
-<p class="note" id="source" hidden></p>
+<p class="note" id="source" hidden></p>__TIMING_DETAILS__
 <section class="panel" aria-labelledby="heading">
   <div class="row">
     <h2 id="heading">Predicted performance</h2>
@@ -159,7 +159,7 @@ details p {margin-top:8px; max-width:105ch}
   <div id="variants"></div>
   <details>
     <summary>How to read these estimates</summary>
-    <p>The CPU planner reuses the original task timings and transfer rates. Only the device budget per GPU changes.
+    <p>__TIMING_EXPLANATION__ Only the device budget per GPU changes.
     The global batch, sequence length, precision, GPU count and spill budget stay fixed. A budget is a planner input. Actual free
     device memory can be lower.</p>
     <p>The fastest admitted plan at each sampled budget sets the step time. Throughput divides global tokens by
@@ -227,7 +227,7 @@ if (data.highlight_only && !data.standalone) {
   $("source").textContent = "Budget markers link to the original Plan and Runtime. The current planner’s estimates may differ from those runs.";
   $("source").hidden = false;
 } else if (runs.length > 1) {
-  $("source").textContent = "All budgets use the same task timings and transfer rates from Measure. "+
+  $("source").textContent = "__TIMING_SOURCE__ "+
     "Only the GPU memory budget changes.";
   $("source").hidden = false;
 }

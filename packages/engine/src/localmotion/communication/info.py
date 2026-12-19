@@ -9,6 +9,7 @@ from typing import Any, ClassVar
 
 from localmotion.artifacts._values import freeze, plain, seconds
 from localmotion.artifacts.archive import Artifact
+from localmotion_client import TransferRates
 
 
 @dataclass(frozen=True)
@@ -106,6 +107,9 @@ class CommunicationInfo(Artifact):
             raise ValueError("topology must assign each logical rank to one node")
         object.__setattr__(self, "topology", freeze(self.topology))
         object.__setattr__(self, "metadata", freeze(self.metadata))
+        if "timing_scenario" in self.metadata:
+            # Validate serialized assumptions at the archive boundary.
+            _ = self._timing_scenario
         for scope in ("scale_up", "scale_out"):
             rate = getattr(self, f"{scope}_bytes_per_second")
             latency = getattr(self, f"{scope}_latency_seconds")
@@ -134,6 +138,14 @@ class CommunicationInfo(Artifact):
             for name in self.__dataclass_fields__
             if name != "artifact_kind"
         }
+
+    @cached_property
+    def _timing_scenario(self) -> TransferRates | None:
+        if "timing_scenario" not in self.metadata:
+            return None
+        if self.metadata.get("timing_kind") != "estimated":
+            raise ValueError("timing scenarios must be labeled estimated")
+        return TransferRates.from_dict(plain(self.metadata["timing_scenario"]))
 
     @cached_property
     def _measurement_index(

@@ -20,6 +20,7 @@ from localmotion.errors import PlanInfeasibleError, PlanSearchExhaustedError
 from localmotion.measurement.apply import apply_measurements
 from localmotion.planning.memory_search.algorithm import SearchOptions
 from localmotion.planning.plan import plan_program
+from localmotion.training.preparation.artifacts.cost_evidence import transfer_scenario
 from localmotion.training.preparation.capture.templates import (
     TemplateInventory,
     instantiate_program,
@@ -34,6 +35,7 @@ from localmotion.training.preparation.planning.sharing import (
     representative_sources,
     representative_use,
 )
+from localmotion_client import TransferRates
 from localmotion_client._records import plain
 from localmotion_client.protocol.training import ResolvedTraining
 
@@ -56,6 +58,10 @@ def _search(
 ) -> dict[str, Any]:
     request = PlanningRequest.from_dict(row)
     source, communication = _measurements(root, request.use.template)
+    if settings.get("communication") is not None:
+        communication = transfer_scenario(
+            communication, TransferRates.from_dict(settings["communication"])
+        )
     search = replace(
         SearchOptions.from_dict(settings["search"], "search"),
         workers=settings["threads"],
@@ -224,6 +230,7 @@ def search_requests(
         {
             "search": planning.search,
             "threads": threads,
+            "communication": planning.communication,
         }
     )
     event(

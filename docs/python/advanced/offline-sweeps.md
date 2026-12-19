@@ -44,6 +44,66 @@ planner predictions. A missing point means the bounded search found no
 schedule at that budget. Set `refine_gib=0.5` to add samples below the
 first fit.
 
+### Change communication assumptions
+
+Pass a {py:class}`localmotion_client.TransferRates` to `communication=` to
+use one timing scenario throughout the chart. The same object works in
+[Plan cases](planning.md#named-cases-and-transfer-rates) and in the service's
+`PlanningOptions(communication=...)`. The following example assumes a slower
+network between nodes and models contention with host copies. The values
+are illustrative.
+
+```python
+from localmotion import write_memory_report
+from localmotion_client import BatchConfig, OverlapRates, TransferRates
+
+network = TransferRates(
+    "shared-link",
+    scale_out_gib_per_second=20,
+    scale_out_latency_seconds=5e-6,
+    overlap=OverlapRates(
+        scope="inter_node",
+        compute=0.95,
+        collective_during_compute=0.85,
+        fetch=0.70,
+        collective_during_fetch=0.90,
+    ),
+)
+result = write_memory_report(
+    "measurements.lm", "shared-link.html",
+    global_batch=BatchConfig(limits={"token_capacity": 2_097_152}),
+    device_gib=[32, 48, 64], spill_gib=112,
+    communication=network,
+)
+```
+
+A task and an inter-node collective running together progress at 95% and
+85% of their solo speeds. When a fetch overlaps the collective without an eviction, the
+fetch runs at 70% and the collective at 90%. These fractions apply only
+while the operations overlap. For simultaneous fetch and eviction, the
+copy fractions multiply the **bidirectional** copy rates. Set
+`concurrent_fetch`, `concurrent_evict` and `collective_during_both` to
+model that interval separately.
+
+Use `mode="missing"` on `TransferRates` to fill gaps. This preserves measured
+collective durations, copy profiles and task curves, including interpolated
+rates. The default `mode="override"` replaces the specified rates and uses
+the ring model to reprice affected collectives when link parameters change.
+For a ring that crosses both local and inter-node links, supply the local
+bandwidth and latency too if the export lacks them.
+
+To specialize a scenario, pass a list of {py:class}`localmotion_client.OverlapRates`
+rules. Match by scope, collective operation, group size or an inclusive
+range of full tensor sizes. Later matches take precedence on each supplied
+field. If a reduce-scatter and replica reduction share one ordered slot,
+a compute rule matching either applies to the entire slot. Copy rules
+apply to the individual collectives.
+
+The chart and exported Plans record the scenario. A `reference_plan`
+supplies its scenario by default. An explicit scenario must match it.
+To compare assumptions, generate a separate chart for each. The original
+measurement archive stays unchanged.
+
 ### Run a selected budget
 
 With `plans="plans.lm"`, the planner validates and saves the winning

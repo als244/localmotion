@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Any
 from localmotion.artifacts._values import nonnegative_int, plain, seconds
 from localmotion.ir import CopyOverlapRates
 
+from .scenarios import copy_rates
+
 if TYPE_CHECKING:
     from .info import CommunicationInfo
 
@@ -148,15 +150,25 @@ def collective_cost(
                 row["duration_seconds"],
                 traffic,
                 "estimate"
-                if info.metadata.get("timing_kind") == "estimated"
+                if "measured_duration_seconds" in row
+                or (
+                    info.metadata.get("timing_kind") == "estimated"
+                    and info._timing_scenario is None
+                )
                 else "measurement",
                 (
                     "transfer_bytes uses ring-equivalent per-rank traffic; "
                     "the measured backend algorithm is not inferred",
                 ),
-                CopyOverlapRates.from_value(row["copy_overlap"], "copy_overlap")
-                if "copy_overlap" in row
-                else None,
+                copy_rates(
+                    info,
+                    operation,
+                    ranks,
+                    tensor_bytes,
+                    CopyOverlapRates.from_value(row["copy_overlap"], "copy_overlap")
+                    if "copy_overlap" in row
+                    else None,
+                ),
             )
     nodes = {rank: node for node, members in info.topology.items() for rank in members}
     scopes = {
@@ -179,4 +191,5 @@ def collective_cost(
             "effective per-participant directional rates; "
             "no additional shared-link contention",
         ),
+        copy_rates(info, operation, ranks, tensor_bytes, None),
     )

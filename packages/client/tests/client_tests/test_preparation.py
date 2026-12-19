@@ -176,3 +176,39 @@ def test_planning_axes_and_named_sparse_cases_roundtrip():
         PlanCandidates(
             communication=[pcie, TransferRates("pcie", fetch_gib_per_second=24)]
         )
+
+
+def test_overlap_rates_roundtrip_without_changing_existing_settings():
+    from localmotion_client import OverlapRates, PlanCandidates, PlanCase, TransferRates
+    from localmotion_client.config import PlanningOptions
+
+    assert "overlap" not in TransferRates("simple", fetch_gib_per_second=4).to_dict()
+    assert "communication" not in PlanningOptions().to_dict()
+    scenario = TransferRates(
+        "fabric",
+        overlap=OverlapRates(
+            scope="inter_node",
+            group_size=4,
+            compute=0.97,
+            collective_during_compute=0.94,
+        ),
+    )
+    for obj in (
+        PlanCandidates(cases=[PlanCase(communication=scenario)]),
+        PlanningOptions(communication=scenario),
+    ):
+        assert type(obj).from_dict(obj.to_dict()) == obj
+    for rule in (
+        dict(),
+        dict(fetch=0),
+        dict(fetch=1.01),
+        dict(compute=float("nan")),
+        dict(compute=True),
+        dict(scope="gpu", evict=0.1),
+        dict(group_size=1, compute=0.1),
+        dict(min_bytes=4, max_bytes=3, evict=0.2),
+    ):
+        with pytest.raises(ValueError):
+            OverlapRates(**rule)
+    with pytest.raises(ValueError, match="mode"):
+        TransferRates("test", mode="guess", overlap=scenario.overlap)

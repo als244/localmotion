@@ -17,6 +17,7 @@ from localmotion.communication.info import CommunicationInfo
 from localmotion.training.preparation.capture.failures import PreparationFailure
 from localmotion.training.preparation.offline.plans import LocalPlans
 from localmotion.training.preparation.planning.requests import PlanningRequest
+from localmotion_client import TransferRates
 from localmotion_client.protocol.training import ResolvedTraining
 
 T = TypeVar("T", bound=Artifact)
@@ -186,7 +187,7 @@ class PlanningInputs:
         *,
         config: ResolvedTraining,
         measurements: Mapping[str, Measurements] | None = None,
-        communication: Mapping[str, CommunicationInfo] | None = None,
+        communication: Mapping[str, CommunicationInfo] | TransferRates | None = None,
         candidates: Sequence[str] | None = None,
     ) -> LocalPlans:
         """Plan exported candidates into a proposal for the service.
@@ -206,9 +207,10 @@ class PlanningInputs:
             Edited timings by template ID. Defaults to ``sources[key].measurements``.
             Only timings may change, marked ``duration_kind="estimated"`` in
             their metadata.
-        communication : mapping of str to CommunicationInfo, optional
-            Edited communication costs by template ID. Only rates, latencies
-            and collective durations may change, marked
+        communication : TransferRates or mapping of str to CommunicationInfo, optional
+            A named timing scenario or edited communication costs by template ID.
+            Manual edits can change only rates, latencies and collective
+            durations. Mark them
             ``timing_kind="estimated"`` in the metadata.
         candidates : sequence of str, optional
             The candidates to plan, without repeats. By default all.
@@ -228,8 +230,13 @@ class PlanningInputs:
             lacks physical memory admission, or no candidate has every Plan
             it needs.
         """
+        from localmotion.training.preparation.artifacts.cost_evidence import (
+            scenario_costs,
+        )
         from localmotion.training.preparation.offline.search import search
 
+        if isinstance(communication, TransferRates):
+            communication = scenario_costs(self.communication, communication)
         return search(
             self,
             config=config,
