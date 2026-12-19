@@ -81,9 +81,9 @@ for gib in 32 64; do
 done
 ```
 
-Plan selected four EP8 groups at both budgets. Each GPU processes four
-16K microbatches per update at 32 GiB and two 32K microbatches at 64 GiB.
-The sequence length stays at 8K in both runs.
+At 32 GiB, Plan selected four EP8 groups with four 16K microbatches per
+GPU per update. At 64 GiB, it selected flat DP32 with two 32K microbatches
+per GPU per update. The sequence length stays at 8K in both runs.
 
 ## Run both budgets
 
