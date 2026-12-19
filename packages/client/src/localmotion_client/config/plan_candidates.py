@@ -7,74 +7,13 @@ from dataclasses import dataclass, fields
 from itertools import product
 from typing import Any, Literal, get_args
 
-from .._records import Record, integer, number, record, text
+from .._records import Record, integer, record, text
 from .batch import Memory
 from .preparation import PlanningOptions
+from .transfer_rates import TransferRates
 
 OptimizerOrdering = Literal["stage_interleaved", "stage_delayed", "tail"]
 OPTIMIZER_ORDERINGS = get_args(OptimizerOrdering)
-
-
-@dataclass(frozen=True)
-class TransferRates(Record):
-    """A named planning scenario with absolute GPU/spill or network rates.
-
-    Omitted rates and latencies inherit the measurements for each program.
-
-    Parameters
-    ----------
-    name : str
-        Scenario label in the plan report.
-    fetch_gib_per_second, evict_gib_per_second : float, optional
-        Solo spill-to-device and device-to-spill throughput in GiB/s.
-    fetch_concurrent_gib_per_second, evict_concurrent_gib_per_second : float, optional
-        Directional throughput when fetch and eviction run concurrently.
-    fetch_latency_seconds, evict_latency_seconds : float, optional
-        Launch latency for each direction in seconds.
-    scale_up_gib_per_second, scale_out_gib_per_second : float, optional
-        Intra-node and inter-node collective bandwidth in GiB/s.
-    scale_up_latency_seconds, scale_out_latency_seconds : float, optional
-        Intra-node and inter-node collective latency in seconds.
-    """
-
-    name: str
-    fetch_gib_per_second: float | None = None
-    evict_gib_per_second: float | None = None
-    fetch_concurrent_gib_per_second: float | None = None
-    evict_concurrent_gib_per_second: float | None = None
-    fetch_latency_seconds: float | None = None
-    evict_latency_seconds: float | None = None
-    scale_up_gib_per_second: float | None = None
-    scale_out_gib_per_second: float | None = None
-    scale_up_latency_seconds: float | None = None
-    scale_out_latency_seconds: float | None = None
-
-    def __post_init__(self) -> None:
-        text(self.name, "communication name")
-        if self.name == "measured":
-            raise ValueError("measured identifies the captured communication rates")
-        if not self.overrides():
-            raise ValueError("a communication scenario needs a rate or latency")
-
-    def overrides(self) -> dict[str, float]:
-        """Return the supplied rates in bytes/s and latencies in seconds.
-
-        Returns
-        -------
-        dict
-            The physical communication fields supplied by the caller.
-        """
-        values = {}
-        for field in fields(self):
-            value = getattr(self, field.name)
-            if field.name == "name" or value is None:
-                continue
-            number(value, field.name, minimum=0)
-            if field.name.endswith("_gib_per_second"):
-                value *= 1 << 30
-                number(value, field.name, minimum=1)
-            values[field.name.replace("_gib_per_second", "_bytes_per_second")] = value
-        return values
 
 
 def _choices(value: Any, name: str) -> tuple[Any, ...]:

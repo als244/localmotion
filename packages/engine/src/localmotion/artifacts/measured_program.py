@@ -213,7 +213,12 @@ class MeasuredProgram(Artifact):
             )
         from localmotion.planning.workspace import transient_output_workspace
 
-        measurements = (*self._compute_measurements(isolated_ns), *collectives)
+        compute = self._compute_measurements(isolated_ns)
+        if communication_info is not None and communication_info._timing_scenario:
+            from localmotion.communication.scenarios import compute_rates
+
+            compute = compute_rates(self.program, communication_info, compute)
+        measurements = (*compute, *collectives)
         by_key = {
             measurement.measurement_id: measurement for measurement in measurements
         }

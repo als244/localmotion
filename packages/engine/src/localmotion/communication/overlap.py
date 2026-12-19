@@ -2,6 +2,7 @@
 
 import math
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from localmotion.artifacts._values import digest, plain
@@ -96,6 +97,30 @@ def overlap_routes(
     All members of a group family participate concurrently in paired probes.
     """
     by_class: dict[str, dict[int, OverlapRoute]] = defaultdict(dict)
+    for route in all_routes(program, info, require_measured=True):
+        by_class[route.timing_class][route.bytes] = route
+    result: list[OverlapRoute] = []
+    for _, routes in sorted(by_class.items()):
+        # Include the two largest contributors to collective time, even
+        # when both fall between points of the logarithmic size grid.
+        priority = sorted(
+            routes,
+            key=lambda n: routes[n].duration_seconds * routes[n].occurrences,
+            reverse=True,
+        )[:2]
+        chosen = (
+            spread_sizes(sorted(routes), MAX_ROUTE_SIZES - 2)
+            if len(routes) > MAX_ROUTE_SIZES
+            else sorted(routes)
+        )
+        result.extend(routes[size] for size in sorted(set(chosen).union(priority)))
+    return tuple(result)
+
+
+def all_routes(
+    program: Program, info: CommunicationInfo, *, require_measured: bool = False
+) -> Iterator[OverlapRoute]:
+    """Enumerate every actual size, before sampling representative probes."""
     transfers = Counter(transfer_collectives(program.bindings).values())
     tasks = (
         task_collectives(program) if program.bindings.get("collective_tasks") else {}
@@ -117,13 +142,15 @@ def overlap_routes(
         ]
         if not any(cost.transfer_bytes for cost in costs):
             continue
-        if any(cost.source not in {"measurement", "identity"} for cost in costs):
+        if require_measured and any(
+            cost.source not in {"measurement", "identity"} for cost in costs
+        ):
             raise ValueError(
                 "overlap calibration requires measured collective durations"
             )
         name = timing_class(requests, info)
         size = sum(cost.transfer_bytes for cost in costs)
-        by_class[name][size] = OverlapRoute(
+        yield OverlapRoute(
             name,
             size,
             sum(cost.duration_seconds for cost in costs),
@@ -131,19 +158,3 @@ def overlap_routes(
             requests not in transfers,
             count,
         )
-    result: list[OverlapRoute] = []
-    for _, routes in sorted(by_class.items()):
-        # Include the two largest contributors to collective time, even
-        # when both fall between points of the logarithmic size grid.
-        priority = sorted(
-            routes,
-            key=lambda n: routes[n].duration_seconds * routes[n].occurrences,
-            reverse=True,
-        )[:2]
-        chosen = (
-            spread_sizes(sorted(routes), MAX_ROUTE_SIZES - 2)
-            if len(routes) > MAX_ROUTE_SIZES
-            else sorted(routes)
-        )
-        result.extend(routes[size] for size in sorted(set(chosen).union(priority)))
-    return tuple(result)

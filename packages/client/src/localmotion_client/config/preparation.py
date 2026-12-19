@@ -9,6 +9,7 @@ from typing import Any, Self
 
 from .._records import Record, Value, integer, mapping, number, plain, record, text
 from ..parallelism import Parallelism
+from .transfer_rates import TransferRates
 
 
 def _layout(value: Any) -> Parallelism:
@@ -475,6 +476,9 @@ class PlanningOptions(Record):
     tail_save_counts : sequence of int, optional
         Numbers of final eligible forward invocations to save in each pass.
         Each count is tried with each recompute fraction on the remaining groups.
+    communication : TransferRates, optional
+        Apply a named timing scenario when the service plans. Measurement
+        exports retain the original hardware observations.
     """
 
     microbatch_counts: Sequence[int] | None = None
@@ -483,7 +487,15 @@ class PlanningOptions(Record):
     recompute_fractions: Sequence[float | str] | None = None
     tail_save_counts: Sequence[int] | None = None
 
+    communication: TransferRates | None = None
+
     def __post_init__(self) -> None:
+        if self.communication is not None:
+            object.__setattr__(
+                self,
+                "communication",
+                record(TransferRates, self.communication, "communication"),
+            )
         object.__setattr__(
             self,
             "microbatch_counts",
@@ -522,7 +534,7 @@ class PlanningOptions(Record):
         # Resolved settings store the options in the algorithm's plan key.
         # Keep existing workload and artifact identities when no override was given.
         values = super().to_dict()
-        for name in ("recompute_fractions", "tail_save_counts"):
+        for name in ("recompute_fractions", "tail_save_counts", "communication"):
             if values[name] is None:
                 del values[name]
         return values

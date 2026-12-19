@@ -10,6 +10,7 @@ from tempfile import TemporaryFile
 from typing import Any, BinaryIO
 
 from localmotion.diagnostics.occupancy.page import html_parts, script_json
+from localmotion.reporting.bandwidth import timing_assumptions
 from localmotion_client.parallelism import Parallelism, data_parallel, expert_parallel
 from localmotion_client.parallelism.placements import Sharded
 
@@ -118,7 +119,12 @@ def write_variant_report(
     assert suffix.startswith(close)
     with destination.open("wb") as output:
         output.write(prefix.encode())
-        rows = [row for row, _ in variants]
+        rows = []
+        for row, _ in variants:
+            scenario = row.get("settings", {}).get("communication")
+            if scenario:
+                row = {**row, "timing_assumptions": timing_assumptions(scenario)}
+            rows.append(row)
         manifest = {
             "variants": rows,
             "layout_labels": _layout_labels(rows),

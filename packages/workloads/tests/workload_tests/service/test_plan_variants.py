@@ -6,7 +6,7 @@ import zipfile
 import pytest
 import torch
 
-from localmotion import build_training, load_plans, plan_training
+from localmotion import build_training, load_plans, plan_training, write_memory_report
 from localmotion.artifacts.collection import variant_collection
 from localmotion.server import BearerTokens, Server
 from localmotion_client import (
@@ -68,6 +68,8 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
             assert len(variant_collection(archive, phase).manifest["variants"]) == 2
 
     budget = Memory(device_gib=3, spill_gib=0.25)
+    network = TransferRates("pcie", fetch_gib_per_second=12, evict_gib_per_second=10)
+    global_batch = BatchConfig(limits={"token_capacity": 16, "max_sequences": 2})
     cases = PlanCandidates(
         cases=[
             PlanCase(
@@ -80,9 +82,7 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
                 base_name="custom",
                 memory=budget,
                 optimizer_ordering="tail",
-                communication=TransferRates(
-                    "pcie", fetch_gib_per_second=12, evict_gib_per_second=10
-                ),
+                communication=network,
                 recompute_fractions=[0, 1],
                 data_orderings=[(1, 2), (2, 1)],
             ),
@@ -91,7 +91,7 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
     archive = plan_training(
         measurement,
         tmp_path / "plans.lm",
-        global_batch=BatchConfig(limits={"token_capacity": 16, "max_sequences": 2}),
+        global_batch=global_batch,
         plan_candidates=cases,
         workers=2,
         save_alternatives=True,
@@ -117,6 +117,24 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
     )
     assert other.name in (tmp_path / "plans.html").read_text()
 
+    swept = tmp_path / "sweep.lm"
+    report = write_memory_report(
+        measurement,
+        tmp_path / "memory.html",
+        global_batch=global_batch,
+        device_gib=budget.device_gib,
+        spill_gib=budget.spill_gib,
+        communication=network,
+        plans=swept,
+    )
+    html = report.path.read_text()
+    assert "minimum shard 0 B" in html and "minimum shard 2 MiB" in html
+    assert "Timing assumptions · pcie" in html
+    assert "__TIMING_" not in html
+    selected = report.plans[budget.device_gib]
+    assert selected.settings["communication"]["name"] == network.name
+    assert selected.for_rank(0).communication_info.fetch_bytes_per_second == 12 << 30
+
     batch = text_batch([list(range(9)), list(range(9, 18))])
     losses = []
     with Server(
@@ -127,9 +145,13 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
         with ServiceClient(
             f"http://127.0.0.1:{server.address[1]}", token=token
         ) as service:
-            for name, saved in ((None, winner), (other.name, other)):
+            for path, name, saved in (
+                (archive, None, winner),
+                (archive, other.name, other),
+                (swept, selected.name, selected),
+            ):
                 training = service.create_training_client(
-                    plans=archive, plan_name=name
+                    plans=path, plan_name=name
                 ).result(180)
                 try:
                     step = training.step(
@@ -154,4 +176,5 @@ def test_named_qwen_schedules_run_the_order_and_recomputation_in_the_plan(tmp_pa
                     ]
                 finally:
                     training.close().result()
-    assert losses[0] == pytest.approx(losses[1], rel=2e-5, abs=2e-5)
+    for loss in losses[1:]:
+        assert losses[0] == pytest.approx(loss, rel=2e-5, abs=2e-5)

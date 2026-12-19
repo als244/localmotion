@@ -110,6 +110,28 @@ scenario is always included alongside the named scenarios. Explicit cases
 describe exactly the comparisons requested. Each scenario is ranked on its
 own terms. A plan using custom rates requires selection by name at execution.
 
+Use [overlap rates](offline-sweeps.md#change-communication-assumptions) to
+control how fast each participant progresses while work overlaps. In
+addition to `PlanCase(communication=network)`, the same scenario works in
+`PlanningInputs.plan(config=config, communication=network)` for a service
+proposal. Keep the original export for admission checks.
+
+### What Measure saves
+
+A grouped `measurements.lm` holds a collection per parallel layout. Each
+collection indexes candidate builds and maps logical ranks to captured
+programs. Each capture includes the program, its per-task measurements,
+the calibrated program with overlap observations, and separate communication
+records. Task records include timing, workspace, implementation identity and
+allocation evidence. Communication records include the rank topology, host
+copy rates, communicator memory and collective observations by operation,
+ordered ranks, tensor size, dtype and buffer layout.
+
+Timing scenarios change predictions for the captured ranks. They preserve
+the topology, physical memory requirements, code and allocation checks.
+An eight-rank measurement archive alone cannot produce an executable
+32-rank Plan.
+
 ## Inspect or execute a saved plan
 
 `plan_training` validates each executable it saves. For execution on a different

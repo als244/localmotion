@@ -6,7 +6,7 @@ from pathlib import Path
 
 from localmotion.planning.memory_search.algorithm import SearchOptions
 from localmotion.training.components import Registry, load_registry
-from localmotion.training.preparation.artifacts.cost_evidence import transfer_scenario
+from localmotion.training.preparation.artifacts.cost_evidence import scenario_costs
 from localmotion.training.preparation.capture.failures import prune_failed_templates
 from localmotion.training.preparation.capture.templates import (
     TemplateInventory,
@@ -160,13 +160,7 @@ def plan_case(
 
         config = map_phase_settings(config, options)
     inputs, inventory, rejected = case_inventory(inputs, config, registry)
-    communication = inputs.communication
-    if case.communication is not None:
-        changes = case.communication.overrides()
-        communication = {
-            key: transfer_scenario(costs, changes)
-            for key, costs in communication.items()
-        }
+    communication = scenario_costs(inputs.communication, case.communication)
     return plan_family(
         inventory,
         inputs.sources,

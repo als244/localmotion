@@ -1,5 +1,6 @@
 """Compact transfer-rate evidence for a worker's plan and runtime reports."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from localmotion.communication.info import CommunicationInfo
@@ -41,7 +42,11 @@ def bandwidth_details(info: CommunicationInfo, rank: int | None) -> dict[str, An
                 for p in sample.get("per_rank", ())
                 if p.get("duration_seconds") is not None
             }
-            duration = max(peers.values()) if peers.keys() == members else None
+            duration = (
+                max(peers.values())
+                if peers.keys() == members
+                else sample.get("measured_duration_seconds")
+            )
         if duration is None or duration <= 0:
             continue
         nodes = {
@@ -79,3 +84,38 @@ def bandwidth_details(info: CommunicationInfo, rank: int | None) -> dict[str, An
             for (scope, op, count), (size, low, high) in samples.items()
         ],
     }
+
+
+def timing_assumptions(settings: Mapping[str, Any]) -> list[str]:
+    """Display the same portable, explicit timing assumptions in both reports."""
+
+    def label(key: str, value: Any) -> str:
+        if key.endswith("_gib_per_second"):
+            title = key.removesuffix("_gib_per_second").replace("_", " ")
+            return f"{title} {value:g} GiB/s"
+        if key.endswith("_latency_seconds"):
+            return (
+                f"{key.removesuffix('_seconds').replace('_', ' ')} {value * 1e6:g} µs"
+            )
+        if isinstance(value, str):
+            return value.replace("_", " ")
+        if key in {"min_bytes", "max_bytes", "group_size"}:
+            return f"{key.replace('_', ' ')} {value:,}"
+        return f"{key.replace('_', ' ')} {value:.2%}"
+
+    policy = (
+        "Fill gaps in measured timings"
+        if settings.get("mode") == "missing"
+        else "Override matching timings"
+    )
+    rows = [policy + ". Other rates retain their calibration."]
+    links = [
+        label(k, v)
+        for k, v in settings.items()
+        if k not in {"name", "overlap", "mode"} and v is not None
+    ]
+    if links:
+        rows.append(" · ".join(links))
+    for rule in settings.get("overlap", ()):
+        rows.append(" · ".join(label(k, v) for k, v in rule.items()))
+    return rows

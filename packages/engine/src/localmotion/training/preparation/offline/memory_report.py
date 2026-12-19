@@ -20,6 +20,7 @@ from localmotion.planning._record_cache import sharing_planning_records
 from localmotion.planning.memory_search import SearchOptions
 from localmotion.planning.plan import plan_program
 from localmotion.planning.shared import shared_memory
+from localmotion.reporting.bandwidth import timing_assumptions
 from localmotion.reporting.memory import (
     GIB,
     MemorySeries,
@@ -35,6 +36,7 @@ from localmotion.training.preparation.artifacts.catalog import (
     describe_bundle,
     load_plans,
 )
+from localmotion.training.preparation.artifacts.cost_evidence import scenario_costs
 from localmotion.training.preparation.artifacts.receipts import validate_archive
 from localmotion.training.preparation.capture.templates import (
     TemplateInventory,
@@ -61,7 +63,7 @@ from localmotion.training.preparation.planning.sharing import (
     representative_sources,
     representative_use,
 )
-from localmotion_client import BatchConfig, Memory, PlanCase
+from localmotion_client import BatchConfig, Memory, PlanCase, TransferRates
 from localmotion_client._records import number
 
 
@@ -124,6 +126,7 @@ class _Candidate:
     key: str
     use: TemplateUse
     search: SearchOptions
+    communication: TransferRates | None = None
 
     @sharing_planning_records()
     def estimate(
@@ -168,15 +171,18 @@ class _Candidate:
         if summary["estimated_step_seconds"] != plan.timeline.makespan_ns / 1e9:
             raise ValueError("admitted training Plan differs from the selected step")
         bundle.save(path)
+        scenario = self.communication.name if self.communication else "measured"
         return {
-            "name": f"measured-{memory.device_gib:.15g}g-{memory.spill_gib:.15g}g",
+            "name": f"{scenario}-{memory.device_gib:.15g}g-{memory.spill_gib:.15g}g",
             "alternative": False,
             "layout": self.layout,
-            "scenario": "measured",
+            "scenario": scenario,
             "error": None,
             **summary,
             "settings": {
-                **case_settings(inputs, PlanCase(memory=memory)),
+                **case_settings(
+                    inputs, PlanCase(memory=memory, communication=self.communication)
+                ),
                 **summary["settings"],
             },
         }
@@ -408,6 +414,7 @@ def write_memory_report(
     *,
     device_gib: float | Sequence[float],
     spill_gib: float | None = None,
+    communication: TransferRates | None = None,
     global_batch: BatchConfig | Sequence[BatchConfig] | None = None,
     plans: str | Path | None = None,
     reference_plan: str | Path | None = None,
@@ -420,7 +427,7 @@ def write_memory_report(
 ) -> MemoryReport:
     """Compare complete training steps at several device budgets on CPU.
 
-    The chart reuses the recorded task timings and transfer rates. It compares
+    The chart reuses recorded timings unless overridden. It compares
     all measured builds, parallel layouts and microbatch traversals for the same
     text update. Each layout must have symmetric ranks and a single step operation.
     No GPU, checkpoint, service, prior Plan or execution trace is required.
@@ -436,6 +443,10 @@ def write_memory_report(
     spill_gib : float, optional
         Fixed host budget per rank. Defaults to the reference Plan or the common
         recorded budget. Specify it explicitly to change the allocation.
+    communication : TransferRates, optional
+        Apply the same named timing assumptions as a PlanCase to every budget.
+        A reference Plan supplies its scenario by default and must match
+        any explicit choice.
     global_batch : BatchConfig or sequence of BatchConfig, optional
         Required for microbatch measurements unless a reference supplies it.
         Use the update-wide token capacity as in `localmotion.plan_training`.
@@ -488,6 +499,8 @@ def write_memory_report(
             number(gib, key, minimum=1 / GIB)
     if not isinstance(gpu, str) or not isinstance(title, str):
         raise TypeError("gpu and title must be display strings")
+    if communication is not None and not isinstance(communication, TransferRates):
+        raise TypeError("communication must be TransferRates")
     settings: dict[str, Any] = {"memory": {}}
     ranks = seconds = None
     if reference_plan is not None:
@@ -498,6 +511,11 @@ def write_memory_report(
         ranks = len(baseline.worker_memory)
         seconds = baseline.estimated_step_seconds
         settings = plain(baseline.settings)
+        scenario = settings.get("communication")
+        reference = TransferRates.from_dict(scenario) if scenario is not None else None
+        if communication is not None and communication != reference:
+            raise ValueError("communication differs from reference_plan")
+        communication = reference
         budgets.add(settings["memory"]["device_gib"])
         if spill_gib is not None and spill_gib != settings["memory"]["spill_gib"]:
             raise ValueError("spill_gib differs from reference_plan")
@@ -536,6 +554,19 @@ def write_memory_report(
             return load_registry(packages)
 
         layouts = list(measured_layouts(source, root / "variant.lm"))
+        if communication is not None:
+            layouts = [
+                (
+                    label,
+                    replace(
+                        inputs,
+                        communication=scenario_costs(
+                            inputs.communication, communication
+                        ),
+                    ),
+                )
+                for label, inputs in layouts
+            ]
         for _, inputs in layouts:
             config = inputs.config
             if ranks is None:
@@ -579,6 +610,8 @@ def write_memory_report(
             cases = _batch_cases(
                 layouts, target, spec, registry, export=archive is not None
             )
+            if communication is not None:
+                cases = [replace(case, communication=communication) for case in cases]
             series = MemorySeries(spec)
             _sweep(
                 cases,
@@ -596,6 +629,9 @@ def write_memory_report(
                 ranks=ranks,
                 baseline_seconds=seconds if verify else None,
             )
+            if communication is not None:
+                chart["communication"] = communication.to_dict()
+                chart["timing_assumptions"] = timing_assumptions(chart["communication"])
             if reference_gib is not None:
                 chart["reference"] = reference_gib
                 chart["highlight_only"] = True

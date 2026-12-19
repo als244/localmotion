@@ -7,26 +7,45 @@ from typing import Any
 from localmotion.artifacts._values import plain
 from localmotion.artifacts.measurements import Measurements
 from localmotion.communication.info import CommunicationInfo
+from localmotion_client import TransferRates
+
+
+def scenario_costs(
+    original: Mapping[str, CommunicationInfo], scenario: TransferRates | None
+) -> Mapping[str, CommunicationInfo]:
+    """Resolve a named scenario once per measured template."""
+    if scenario is None:
+        return original
+    return {key: transfer_scenario(info, scenario) for key, info in original.items()}
 
 
 def transfer_scenario(
-    original: CommunicationInfo, rates: Mapping[str, float]
+    original: CommunicationInfo, rates: Mapping[str, float] | TransferRates | None
 ) -> CommunicationInfo:
-    """Apply absolute timing assumptions to the measured geometry and memory."""
-    changed: dict[str, Any] = {
-        key: rate for key, rate in rates.items() if getattr(original, key) != rate
-    }
-    if not changed:
+    """Bind timings to measured geometry, without changing physical evidence."""
+    if rates is None:
         return original
-    effective = replace(
-        original, **changed, metadata={**original.metadata, "timing_kind": "estimated"}
-    )
+    scenario = rates if isinstance(rates, TransferRates) else None
+    missing = scenario is not None and scenario.mode == "missing"
+    values = rates.overrides() if isinstance(rates, TransferRates) else rates
+    changed: dict[str, Any] = {
+        key: rate
+        for key, rate in values.items()
+        if getattr(original, key) != rate
+        and (not missing or getattr(original, key) is None)
+    }
+    if not changed and (scenario is None or not scenario.overlap):
+        return original
+    metadata = {**original.metadata, "timing_kind": "estimated"}
+    if scenario is not None:
+        metadata["timing_scenario"] = scenario.to_dict()
+    effective = replace(original, **changed, metadata=metadata)
     scopes = {
         key.removesuffix("_bytes_per_second").removesuffix("_latency_seconds")
         for key in changed
         if key.startswith("scale_")
     }
-    if scopes and original.measurements:
+    if not missing and scopes and original.measurements:
         from localmotion.communication.collectives import collective_cost
 
         # Exact observations take precedence over fitted bandwidth. Re-price the
@@ -55,7 +74,10 @@ def transfer_scenario(
             duration = collective_cost(
                 model, tensor_bytes=sample["tensor_bytes"], **options
             ).duration_seconds
-            samples.append({**sample, "duration_seconds": duration})
+            priced = {**sample, "duration_seconds": duration}
+            if scenario is not None and duration != sample["duration_seconds"]:
+                priced["measured_duration_seconds"] = sample["duration_seconds"]
+            samples.append(priced)
         effective = replace(effective, measurements=tuple(samples))
     communication_edits(original, effective)
     return effective
@@ -129,13 +151,24 @@ def communication_edits(
         if name.endswith(("_bytes_per_second", "_latency_seconds"))
     }
     edits = _edits(before, after, fields | {"metadata", "measurements"})
-    _edits(before["metadata"], after["metadata"], {"timing_kind"})
+    provenance = _edits(
+        before["metadata"], after["metadata"], {"timing_kind", "timing_scenario"}
+    )
+    if "timing_scenario" in provenance:
+        edits["timing_scenario"] = provenance["timing_scenario"]
     left, right = before["measurements"], after["measurements"]
     if len(left) != len(right):
         raise ValueError("local planning changed collective measurement geometry")
     samples = {}
     for index, (a, b) in enumerate(zip(left, right, strict=True)):
-        delta = _edits(a, b, {"duration_seconds"})
+        delta = _edits(a, b, {"duration_seconds", "measured_duration_seconds"})
+        if "measured_duration_seconds" in delta and (
+            "duration_seconds" not in delta
+            or "measured_duration_seconds" in a
+            or b.get("measured_duration_seconds") != a.get("duration_seconds")
+            or changed._timing_scenario is None
+        ):
+            raise ValueError("edited timing must preserve the measured duration")
         if delta:
             samples[str(index)] = delta
     edits.pop("metadata", None)

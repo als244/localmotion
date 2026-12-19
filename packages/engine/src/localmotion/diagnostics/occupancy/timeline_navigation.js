@@ -96,6 +96,11 @@ const variant = variants.find(c => c.name === route.get("plan")) || bestCase(var
 if (variant) {
   const root = document.getElementById("cases");
   root.className = "panel";
+  if (variant.timing_assumptions) {
+    const timing = element("details", null, root);
+    element("summary", "Timing assumptions · " + variant.scenario, timing);
+    for (const line of variant.timing_assumptions) element("p", line, timing);
+  }
   const filters = element("div", null, root); filters.className = "pickers";
   const budget = c => c.settings.memory.device_gib + " GiB GPU · " + c.settings.memory.spill_gib + " GiB spill";
   const choose = c => navigate(c.name, null, null);

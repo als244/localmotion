@@ -4,7 +4,7 @@ from .batch import BatchConfig, Memory
 from .execution import Execution
 from .model import LoRA, Model, Objective, Optimizer, Weights
 from .operations import Operation
-from .plan_candidates import PlanCandidates, PlanCase, TransferRates
+from .plan_candidates import PlanCandidates, PlanCase
 from .preparation import (
     BuildCandidates,
     BuildCase,
@@ -14,6 +14,7 @@ from .preparation import (
     Policy,
 )
 from .resources import Resources, WorkerSettings
+from .transfer_rates import OverlapRates, TransferRates
 
 __all__ = [
     "BatchConfig",
@@ -28,6 +29,7 @@ __all__ = [
     "Objective",
     "Operation",
     "Optimizer",
+    "OverlapRates",
     "PlanCandidates",
     "PlanCase",
     "PlanningOptions",
