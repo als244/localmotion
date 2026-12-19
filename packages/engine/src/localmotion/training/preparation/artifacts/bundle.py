@@ -41,7 +41,7 @@ class TrainingBundle(Artifact):
 
     artifact_kind: ClassVar[str] = "training_bundle"
     shared_metadata: ClassVar[bool] = True
-    # Each rank reference counts toward the limit even when ranks share a Plan.
+    # Bound the expanded records even when the binary tables share subtrees.
     metadata_limit_bytes: ClassVar[int | None] = _PLAN_METADATA_LIMIT
     payload_limit_bytes: ClassVar[int | None] = 8 << 30
     config: ResolvedTraining
@@ -136,14 +136,32 @@ class TrainingBundle(Artifact):
         return self._value(checksums=False)
 
     def _value(self, *, checksums: bool) -> dict[str, Any]:
+        # The planner shares an immutable Plan across equivalent workers. Record
+        # its owners explicitly so the expansion guard counts the schedule once.
+        # Never infer sharing from a name, timing estimate or logical layout.
+        owners: dict[tuple[str, int], list[int]] = {}
+        if not checksums and len(self.plans) > 1:
+            for rank, plans in sorted(self.plans.items()):
+                for key, plan in sorted(plans.items()):
+                    owners.setdefault((key, id(plan)), []).append(rank)
+        grouped = any(len(ranks) > 1 for ranks in owners.values())
         return {
-            "version": 1 if checksums else 2,
+            "version": 3 if grouped else (1 if checksums else 2),
             "config": self.config.to_dict(),
             "sources": [
                 {"id": key, **_saved(source, checksums=checksums)}
                 for key, source in sorted(self.sources.items())
             ],
-            "plans": [
+            ("shared_plans" if grouped else "plans"): [
+                {
+                    "ranks": ranks,
+                    "id": key,
+                    "value": self.plans[ranks[0]][key]._archive_value(),
+                }
+                for (key, _), ranks in owners.items()
+            ]
+            if grouped
+            else [
                 {
                     "rank": rank,
                     "id": key,
@@ -169,12 +187,15 @@ class TrainingBundle(Artifact):
     def from_dict(
         cls, value: dict[str, Any], *, payloads: Mapping[str, bytes] | None = None
     ) -> TrainingBundle:
+        grouped = value.get("version") == 3
+        field = "shared_plans" if grouped else "plans"
         if (
-            set(value) != {"version", "config", "sources", "plans", "metadata"}
+            set(value) != {"version", "config", "sources", field, "metadata"}
             or type(value["version"]) is not int
-            or value["version"] not in (1, 2)
+            or value["version"] not in (1, 2, 3)
         ):
             raise ValueError("unsupported training bundle schema")
+        config = ResolvedTraining.from_dict(value["config"])
         checksums = value["version"] == 1
         sources = {}
         for row in value["sources"]:
@@ -184,23 +205,32 @@ class TrainingBundle(Artifact):
                 raise ValueError("duplicate bundle source")
             sources[key] = MeasuredProgram.from_dict(row["value"], payloads=payloads)
         plans: dict[int, dict[str, Plan]] = {}
-        for row in value["plans"]:
-            _entry(row, {"rank", "id", "value"}, checksums=checksums)
-            rank, key = integer(row["rank"], "logical rank"), _identity(row["id"])
-            if key in plans.setdefault(rank, {}):
-                raise ValueError("duplicate bundle Plan")
+        for row in value[field]:
+            _entry(
+                row,
+                {"ranks" if grouped else "rank", "id", "value"},
+                checksums=checksums,
+            )
+            ranks = row["ranks"] if grouped else [row["rank"]]
+            if not isinstance(ranks, list) or not ranks:
+                raise ValueError("expected nonempty bundle Plan ranks")
+            key = _identity(row["id"])
             value_row = row["value"]
-            plans[rank][key] = share(
+            plan = share(
                 Plan,
                 value_row,
                 partial(Plan.from_dict, value_row, payloads=payloads),
             )
-        return cls(
-            ResolvedTraining.from_dict(value["config"]),
-            sources,
-            plans,
-            value["metadata"],
-        )
+            previous = -1
+            for owner in ranks:
+                rank = integer(owner, "logical rank")
+                if grouped and not previous < rank < config.parallelism.world_size:
+                    raise ValueError("invalid bundle Plan rank order or range")
+                if key in plans.setdefault(rank, {}):
+                    raise ValueError("duplicate bundle Plan")
+                plans[rank][key] = plan
+                previous = rank
+        return cls(config, sources, plans, value["metadata"])
 
 
 def read_saved_plan_config(

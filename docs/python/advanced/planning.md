@@ -132,6 +132,10 @@ estimated duration for a full update. `for_rank` loads the executable schedule
 for the requested operation and global batch. An ordinary single-plan file
 has the name `default`.
 
+When several ranks share a schedule, the archive stores it once and lists
+the ranks that use it. Use a matching or newer LocalMotion installation
+to read these grouped archives. Older per-rank archives remain readable.
+
 ```python
 # Select the fastest measured winner that fits this allocation.
 training = service.create_training_client(plans="plans.lm").result()

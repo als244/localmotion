@@ -139,9 +139,10 @@ def make_bundle(monkeypatch, **settings):
     return bundle, checked
 
 
-def test_bundle_reconstructs_shared_names_and_rejects_rank_local_renaming(monkeypatch):
+@pytest.fixture
+def two_rank_family(monkeypatch):
     fields = inventory().layouts.setup.context.schema.fields
-    bundle, checked = make_bundle(
+    return make_bundle(
         monkeypatch,
         build_candidates=BuildCandidates(
             parallelism=[
@@ -155,6 +156,12 @@ def test_bundle_reconstructs_shared_names_and_rejects_rank_local_renaming(monkey
             ]
         ),
     )
+
+
+def test_bundle_reconstructs_shared_names_and_rejects_rank_local_renaming(
+    two_rank_family,
+):
+    bundle, checked = two_rank_family
     restored = bundle.recheck(installed())
     assert restored.plans[0].keys() == restored.plans[1].keys()
     assert len(checked) == len(bundle.plans[0])
@@ -167,6 +174,77 @@ def test_bundle_reconstructs_shared_names_and_rejects_rank_local_renaming(monkey
     renamed["d" * 64] = renamed.pop(first)
     with pytest.raises(ValueError, match="required worker Plan"):
         replace(bundle, plans={0: bundle.plans[0], 1: renamed}).recheck(installed())
+
+
+def test_shared_plan_archive_accounts_for_one_schedule_per_owner_group(
+    two_rank_family, tmp_path
+):
+    bundle, _ = two_rank_family
+    archive = tmp_path / "plans.lm"
+    bundle.save(archive)
+    with zipfile.ZipFile(archive) as source:
+        data = source.read("artifact.bin")
+    grouped, _ = tables.decode(data, expanded_limit=16 << 30)
+    assert grouped["version"] == 3
+    assert len(grouped["shared_plans"]) == len(bundle.plans[0])
+    assert all(row["ranks"] == [0, 1] for row in grouped["shared_plans"])
+    legacy = dict(grouped, version=2)
+    legacy["plans"] = [
+        {"id": row["id"], "rank": rank, "value": row["value"]}
+        for row in legacy.pop("shared_plans")
+        for rank in row["ranks"]
+    ]
+    # A legitimate plan fits the limit once, but exceeds it if each worker
+    # reference expands the entire schedule. Keep enforcing the bound.
+    limit = len(json.dumps(grouped, separators=(",", ":")))
+    tables.decode(data, expanded_limit=limit)
+    with pytest.raises(ValueError, match="expanded size"):
+        tables.decode(tables.encode(legacy), expanded_limit=limit)
+    restored = TrainingBundle.load(archive)
+    assert read_saved_plan_config(archive) == bundle.config
+    assert restored.to_dict() == bundle.to_dict()
+    assert all(restored.plans[0][k] is restored.plans[1][k] for k in bundle.plans[0])
+    assert (
+        TrainingBundle.from_dict(legacy, payloads=bundle._archive_payloads()).to_dict()
+        == bundle.to_dict()
+    )
+    restored.recheck(installed())
+
+
+def test_shared_plan_archive_keeps_distinct_plans_with_the_same_name(
+    two_rank_family, tmp_path
+):
+    bundle, _ = two_rank_family
+    key, original = next(iter(bundle.plans[0].items()))
+    changed = replace(original, reserved_spill_bytes=1)
+    other = "a" * 64
+    bundle = replace(
+        bundle,
+        plans={0: {key: original, other: original}, 1: {key: changed, other: original}},
+    )
+    archive = tmp_path / "mixed.lm"
+    bundle.save(archive)
+    restored = TrainingBundle.load(archive)
+    assert restored.to_dict() == bundle.to_dict()
+    assert restored.plans[0][other] is restored.plans[1][other]
+    assert restored.plans[0][key] is not restored.plans[1][key]
+
+
+def test_shared_plan_archive_requires_unique_valid_owners(two_rank_family):
+    bundle, _ = two_rank_family
+    value = plain(bundle._archive_value())
+    rows = value["shared_plans"]
+    payloads = bundle._archive_payloads()
+    for ranks in ([], [1, 0], [0, 0], [2], [False], "0"):
+        malformed = {**rows[0], "ranks": ranks}
+        with pytest.raises(ValueError, match="rank"):
+            TrainingBundle.from_dict(
+                {**value, "shared_plans": [malformed]}, payloads=payloads
+            )
+    with pytest.raises(ValueError, match="duplicate bundle Plan"):
+        TrainingBundle.from_dict(
+            {**value, "shared_plans": [*rows, rows[0]]}, payloads=payloads
+        )
 
 
 def test_bundle_keeps_every_explicit_batch_option(monkeypatch):
