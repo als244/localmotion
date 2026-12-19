@@ -20,6 +20,7 @@ from .aggregation import combine_host
 from .binding.backend import shared_backend_setup
 from .binding.groups import GroupBindings
 from .binding.ranks import RankAssignment
+from .copy_overlap import measure_copy_overlap
 from .host import measure_host_copies
 from .info import CommunicationInfo
 from .measure_collectives import measure_collectives
@@ -51,6 +52,18 @@ def measure_communication(
     when they form one unambiguous partition of the workers. All receive
     the same result, with the slowest worker's rates, the largest latencies and
     every observation. Communicator memory is recorded apart from timing.
+
+    For pinned host memory the largest copy size runs in both directions
+    together. After removing startup, Measure credits each lane's time
+    outside the shared interval at its solo rate. If too few repetitions
+    have reliable overlap, it uses the whole payload duration for that lane.
+    The paired observations record the method and the overlap duration.
+
+    With pinned host memory and a largest copy size of at least 16 MiB,
+    Measure also times bulk collectives alongside fetches, evictions and
+    simultaneous copies. The largest requested payload per matching group
+    configuration supplies the progress rates for sizes of at least 16 MiB.
+    Plan applies them only during actual simulated overlap.
 
     By default the process first takes the host placement an execution worker
     takes: thread affinity narrowed to the device's NUMA node, and that node's
@@ -236,6 +249,21 @@ def measure_communication(
                     bindings=bindings,
                     backend_setup=backend,
                 )
+            if (
+                bindings is not None
+                and requests
+                and (spill is None or type(spill) is PinnedHostPool)
+            ):
+                with phase("Host copies during collectives"):
+                    measure_copy_overlap(
+                        requests,
+                        measurements,
+                        bindings,
+                        host,
+                        target,
+                        sizes[-1],
+                        options.maximum_samples,
+                    )
             with phase("Measure retained communication memory"):
                 fixed, memory_metadata = (
                     memory.finish(bindings, requests, setup, backend_setup=backend)

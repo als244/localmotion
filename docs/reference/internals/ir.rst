@@ -48,6 +48,8 @@ can be planned, simulated and admitted with no model and no device.
 
 .. autoclass:: localmotion.ir.TaskOverlapCost
 
+.. autoclass:: localmotion.ir.CopyOverlapRates
+
 .. autoclass:: localmotion.ir.TaskAlternativeGroup
 
 .. autoclass:: localmotion.ir.TaskAlternativeOption

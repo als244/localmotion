@@ -42,15 +42,30 @@ static uint32_t active_task_category(
     return program->task_phases[state->task_phase_index].overlap_category;
 }
 
-static double task_rate(
+/* Compute and host copies see the same set of active timed phases. Take
+   the most restrictive observed rate, without multiplying shared penalties. */
+typedef enum ProgressKind {
+    COMPUTE, FETCH_ONLY, EVICT_ONLY, FETCH_BOTH, EVICT_BOTH
+} ProgressKind;
+
+static double phase_limit(
+    const LocalMotionSimulationProgram *program, uint32_t category,
+    ProgressKind kind, const double *compute
+) {
+    if (kind == COMPUTE) return compute[category];
+    const LocalMotionCopyOverlap *rates = &program->copy_overlap_rates[category];
+    if (kind == FETCH_ONLY) return rates->fetch;
+    if (kind == EVICT_ONLY) return rates->evict;
+    if (kind == FETCH_BOTH) return rates->concurrent_fetch;
+    return rates->concurrent_evict;
+}
+
+static double active_rate(
     const LocalMotionSimulationProgram *program,
     const LocalMotionSimulationWork *work,
-    uint32_t task
+    uint32_t device, ProgressKind kind, const double *compute
 ) {
-    uint32_t device = program->task_device[task];
     const int32_t *peers = work->active_transfers[device];
-    uint64_t row = (uint64_t)program->task_overlap_measurements[task] *
-        program->overlap_category_count;
     double rate = 1.0;
     for (uint32_t lane = 0; lane < LOCALMOTION_TRANSFER_LANES; ++lane) {
         if (peers[lane] < 0) {
@@ -61,7 +76,7 @@ static double task_rate(
             uint32_t category = program->transfer_overlap_categories[
                 peer->phase_index
             ];
-            double candidate = program->task_overlap_rates[row + category];
+            double candidate = phase_limit(program, category, kind, compute);
             if (candidate < rate) {
                 rate = candidate;
             }
@@ -77,7 +92,7 @@ static double task_rate(
             }
             uint32_t category = active_task_category(program, &work->tasks[peer], peer);
             if (category) {
-                double candidate = program->task_overlap_rates[row + category - 1U];
+                double candidate = phase_limit(program, category - 1U, kind, compute);
                 if (candidate < rate) {
                     rate = candidate;
                 }
@@ -87,6 +102,44 @@ static double task_rate(
     return rate;
 }
 
+static double task_rate(
+    const LocalMotionSimulationProgram *program,
+    const LocalMotionSimulationWork *work, uint32_t task
+) {
+    uint64_t row = (uint64_t)program->task_overlap_measurements[task] *
+        program->overlap_category_count;
+    return active_rate(
+        program, work, program->task_device[task], COMPUTE, program->task_overlap_rates + row
+    );
+}
+
+static uint64_t scaled_rate(uint64_t base, double fraction) {
+    if (fraction >= 1.0) return base;
+    uint64_t result = (uint64_t)((long double)base * fraction);
+    return result ? result : 1U;
+}
+
+void localmotion_copy_rates(
+    const LocalMotionSimulationProgram *program, const LocalMotionSimulationWork *work,
+    uint32_t device, int fetching, int evicting, uint64_t *fetch_rate, uint64_t *evict_rate
+) {
+    if (fetching) {
+        *fetch_rate = scaled_rate(*fetch_rate, active_rate(
+            program, work, device, evicting ? FETCH_BOTH : FETCH_ONLY, NULL
+        ));
+    }
+    if (evicting) {
+        *evict_rate = scaled_rate(*evict_rate, active_rate(
+            program, work, device, fetching ? EVICT_BOTH : EVICT_ONLY, NULL
+        ));
+    }
+}
+
+static int copying(const LocalMotionSimulationWork *work, int32_t slot) {
+    return slot >= 0 && !work->transfers[slot].timed_phase &&
+        work->transfers[slot].rate_bytes_per_second != 0U;
+}
+
 static double transfer_rate(
     const LocalMotionSimulationProgram *program,
     const LocalMotionSimulationWork *work,
@@ -94,6 +147,15 @@ static double transfer_rate(
     uint32_t category
 ) {
     double rate = 1.0;
+    if (program->copy_overlap_rates) {
+        const int32_t *peers = work->active_transfers[device];
+        int fetch = copying(work, peers[LOCALMOTION_TRANSFER_FETCH]);
+        int evict = copying(work, peers[LOCALMOTION_TRANSFER_EVICT]);
+        const LocalMotionCopyOverlap *r = &program->copy_overlap_rates[category];
+        if (fetch && evict) rate = r->during_both;
+        else if (fetch) rate = r->during_fetch;
+        else if (evict) rate = r->during_evict;
+    }
     for (uint32_t word = 0; word < work->task_word_count; ++word) {
         uint64_t active = work->active_tasks[word];
         while (active != 0U) {
@@ -118,7 +180,6 @@ void localmotion_refresh_contention(
     const LocalMotionSimulationProgram *program,
     LocalMotionSimulationWork *work
 ) {
-    localmotion_refresh_task_phases(program, work);
     if (program->overlap_category_count == 0U) {
         return;
     }

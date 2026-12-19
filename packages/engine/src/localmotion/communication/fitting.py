@@ -1,7 +1,54 @@
-"""Fit a nonnegative startup time plus byte-proportional copy cost."""
+"""Fit startup, solo bandwidth and progress during overlapping transfers."""
 
 from collections.abc import Sequence
 from math import isfinite, sqrt
+from statistics import median
+
+Interval = tuple[float, float]
+
+
+def overlap_seconds(*intervals: Interval) -> float:
+    return max(0.0, min(b for _, b in intervals) - max(a for a, _ in intervals))
+
+
+def overlap_progress(work: float, known: float, exposure: float) -> float | None:
+    """Solve work = known progress + relative rate * exposure at full speed."""
+    # A short intersection amplifies noise. Ignore implausible observations
+    # and never infer a speedup from interference.
+    if exposure <= 0 or exposure < 0.25 * work:
+        return None
+    rate = (work - known) / exposure
+    return min(rate, 1.0) if 0 < rate <= 1.25 else None
+
+
+def fit_concurrent_copy_rate(
+    size: int,
+    solo: float,
+    payloads: Sequence[Interval],
+    overlaps: Sequence[float],
+) -> tuple[float, int, str]:
+    """Return concurrent bytes/s, usable sample count and estimation method."""
+    # Fit before taking the median. Start order and the last lane to finish
+    # can differ between repetitions. Both the prefix and tail run solo.
+    durations = [end - start for start, end in payloads]
+    elapsed = median(durations)
+    if elapsed <= 0:
+        raise ValueError("inconsistent copy startup fit; retry with larger sizes")
+    rates = []
+    for duration, both in zip(durations, overlaps, strict=True):
+        # When solo bytes outnumber shared bytes, subtracting them amplifies
+        # the relative error of the solo bandwidth estimate.
+        alone = solo * (duration - both)
+        if alone > size / 2:
+            continue
+        progress = overlap_progress(size, alone, solo * both)
+        if progress is not None:
+            rates.append(solo * progress)
+    if 2 * len(rates) > len(durations):
+        return median(rates), len(rates), "overlap"
+    # Small probes can finish before the other stream starts. Retain the
+    # bounded whole-window estimate when a reliable split is impossible.
+    return min(solo, size / elapsed), len(rates), "whole_window"
 
 
 def fit_copy_cost(samples: Sequence[tuple[int, float]]) -> tuple[float, float, float]:

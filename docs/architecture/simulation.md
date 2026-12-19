@@ -89,16 +89,14 @@ lane.
 Each device names four positive integer rates in bytes per second: fetch solo,
 fetch concurrent, evict solo, and evict concurrent. A pair of equal rates gives
 the fixed-rate model. The simulator integrates remaining bytes at the applicable
-rate without adding per-transfer latency. Latency remains in calibration,
-configuration, and saved metadata, but neither simulation nor the planner's
-transfer-duration estimates use it. This applies to every route, including
-opening fetches and terminal writebacks. Queueing, source-readiness, and memory
+rate. In a transfer recipe, a separate timed startup phase can precede the
+payload. Only the payload consumes copy bandwidth. Queueing, source-readiness, and memory
 waits still apply. Queued or source-blocked copies do not contend. Reverse lanes
 on different logical devices do not affect each other.
 
 An alias group with transfer phases moves through them in order: a copy phase
 moves its bytes at these rates, and a timed phase occupies its named serial
-resource for its recorded duration, whatever the rates. Readiness is published
+resource. Its recorded duration describes isolated work. Readiness is published
 once every phase has completed.
 
 For example, a 100-byte fetch starts at 2 bytes/ns. An evict starts 25 ns later,
@@ -112,6 +110,21 @@ The C implementation preserves billionths of a byte across rate changes and
 rounds only completion times up to integer nanoseconds. Overflow-safe integer
 arithmetic keeps replay deterministic. The independent Python oracle uses
 unbounded integers and updates progress at every event.
+
+For pinned host memory, Measure times the largest fetch and eviction on a
+shared device clock. It removes each lane's fitted startup latency before
+intersecting the payload intervals. For a payload of `B` bytes that takes `T`
+seconds, with `D` seconds of overlap, the concurrent rate is
+`(B - solo_rate * (T - D)) / D`. This credits both a head start and a late
+finish at the solo rate. Using `B / T` for just the overlapping portion would
+give that portion some of the benefit of copying alone.
+
+Measure fits each repetition separately. It discards samples where more than
+half the bytes would have moved alone or where the inferred rate is unreliable.
+If a majority of samples are usable, it takes the median of the inferred rates.
+Otherwise it uses the full payload's median duration. Both estimates are capped
+at the solo rate. Each paired observation records `fit` (`overlap` or
+`whole_window`), the median `overlap_seconds` and the usable `overlap_samples`.
 
 Runtime calibration measures both rates for pinned host, network, and SSD
 routes. `CommunicationInfo` keeps both, and planning carries all four into the
@@ -134,8 +147,10 @@ A paired observation gives progress rates for compute and communication.
 While they overlap for `dt`, each completes `rate * dt` of its isolated work.
 Each resumes its solo rate when the other finishes. This applies to a timed
 transfer phase and to a standalone communication task such as a gradient
-reduce-scatter. Queued time, allocation sizes, and copy bandwidth are unchanged.
-The simulator uses the minimum applicable pair rate with several active peers.
+reduce-scatter. Timing changes leave allocation sizes and queue order intact.
+When several peers compete, the simulator takes the minimum applicable rate.
+For example, if compute and copying each reduce collective progress to 60%,
+the phase progresses at 60% of its isolated rate during the joint interval.
 
 ### How Measure obtains the rates
 
@@ -145,6 +160,31 @@ For instance, two storage groups with ranks (0, 2) and (1, 3) run concurrently.
 Each group's observation retains its own participants and shard order.
 Incomplete or ambiguous partitions are measured individually. A symmetric
 schedule uses the slowest group duration in the family.
+
+For pinned host memory, `measure_communication` also pairs a large collective
+with a fetch, an eviction, and both together. These probes run once per
+operation, ordered group partition, dtype and buffer layout in a calibration.
+They use the largest requested tensor for that route and cover bulk tensors
+of at least 16 MiB. Smaller tensors, identity groups, other spill backends
+and measurements made with smaller host buffers keep independent copy timing.
+The probes reuse up to 64 MiB of pinned and device memory per direction.
+
+Device events bound the active intervals. To estimate a rate, subtract work done
+outside the intersection and divide the remaining work by what the isolated
+participant could have done inside it. For three-way overlap, the copy baseline
+is the measured two-way rate. The parts with just one active copy use the
+previously measured single-direction factors. Insufficient overlap or a missing
+measurement leaves the corresponding rate at one. The calibration stores
+per-rank samples and the median participant rates for each group.
+
+Each timed phase can now carry seven progress fractions. Four modify the
+solo and concurrent copy rates. Three modify the phase's own progress during
+fetches, evictions or both. This also covers a pipelined all-gather while
+the next fetch is in progress. For a scatter followed by a replica reduction
+in one ordered phase, Plan combines the component times and the bytes each
+copy would move during those times. The scheduler still scores legal
+schedules with the same event simulator. It requires no workload-specific
+ordering or training trace.
 
 The preparation service calls `measure_overlap` after isolated measurements.
 It runs the compiled task alone, the framework collective alone, then both
@@ -169,10 +209,25 @@ keep their original calibration.
 
 Automatic probes bound the added work for provider programs and standalone
 collectives. They prioritize repeated expensive forms in each direction and
-message sizes that contribute the most collective time. The evidence records
-selected pairs, skipped forms, unsupported observations and per-rank times.
+message sizes that contribute the most collective time.
+
+Measure uses Plan's terminal weight publication check to exclude standalone
+gathers whose results have no remaining readers and whose updated shards are
+already available for storage. It keeps the corresponding weight fetches.
+If another task still uses the same collective, its route also stays eligible.
+
+When this frees a probe in a program with provider communication, Measure
+redistributes the original pair budget. It first samples one representative
+size per timing class on the selected tasks, then covers recurring backward
+forms that can appear during gradient accumulation. Additional samples refine
+the size estimates. This can leave a class with a single size, in which case
+the simulator uses its rates for other sizes in that class. The budget limits
+the number of pairs. Actual measurement time depends on the tasks and sizes.
+
+The evidence records selected pairs, skipped forms, unsupported observations
+and per-rank times.
 Cache hits reuse only supported evidence agreed upon by all workers.
-Specifying stages or a trial count requests broader coverage.
+Specifying stages or a trial count bypasses automatic selection.
 
 With missing evidence the simulator uses isolated timing. Examples include
 tasks with their own observed framework collectives, workers with different

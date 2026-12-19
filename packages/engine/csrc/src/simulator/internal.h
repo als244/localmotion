@@ -177,6 +177,10 @@ int localmotion_advance_transfer_phase(
     LocalMotionTransferState *transfer
 );
 
+void localmotion_copy_rates(
+    const LocalMotionSimulationProgram *, const LocalMotionSimulationWork *,
+    uint32_t device, int fetching, int evicting, uint64_t *fetch_rate, uint64_t *evict_rate
+);
 void localmotion_refresh_transfer_rates(
     const LocalMotionSimulationProgram *program,
     LocalMotionSimulationWork *work

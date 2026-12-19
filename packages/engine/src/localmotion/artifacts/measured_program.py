@@ -206,6 +206,7 @@ class MeasuredProgram(Artifact):
                             "sharded_collectives",
                             route,
                             cost.transfer_bytes,
+                            copy_overlap=cost.copy_overlap,
                         ),
                     ),
                 )

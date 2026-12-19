@@ -59,7 +59,17 @@ Each rate is a finite fraction of isolated progress in `(0, 1]`. During an
 overlap lasting `dt`, remaining isolated work decreases by `rate * dt`.
 Outside overlap the rate returns to one. Completion times are recalculated
 when either participant starts or stops; queued work does not consume progress.
-Rates do not scale workspace, payload size, or copy-lane bandwidth.
+These compute-pair rates leave workspace, payload size and copy bandwidth unchanged.
+
+ABI version 4 adds the optional `LocalMotionSimulationProgram.copy_overlap_rates`
+array. Each category has one `LocalMotionCopyOverlap` row. The `fetch` and
+`evict` fractions multiply the respective solo bandwidths. When both copies
+run, `concurrent_fetch` and `concurrent_evict` multiply the calibrated two-way
+bandwidths. The timed phase itself uses `during_fetch`, `during_evict` or
+`during_both`. All seven fractions must be finite and in `(0, 1]`. A null
+pointer keeps the independent copy timing of older measurements. Only active
+payloads on the same device take part. A queued phase and a timed copy
+startup consume no transfer bandwidth.
 
 The Python projection interpolates measured message sizes before entering C;
 the C search reuses compact per-measurement tables across all candidates. With

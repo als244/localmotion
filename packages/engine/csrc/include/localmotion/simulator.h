@@ -79,6 +79,18 @@ typedef struct LocalMotionTaskResourcePhase {
     uint32_t overlap_category;
 } LocalMotionTaskResourcePhase;
 
+/* Fractions of the corresponding isolated progress rates, in (0,1].
+   Concurrent copy fractions multiply the measured two-way copy rates. */
+typedef struct LocalMotionCopyOverlap {
+    double fetch;
+    double evict;
+    double concurrent_fetch;
+    double concurrent_evict;
+    double during_fetch;
+    double during_evict;
+    double during_both;
+} LocalMotionCopyOverlap;
+
 typedef struct LocalMotionSimulationDevice {
     uint64_t capacity_bytes;
     uint64_t fetch_solo_bandwidth_bytes_per_second;
@@ -169,6 +181,8 @@ typedef struct LocalMotionSimulationProgram {
     const uint32_t *transfer_overlap_categories;
     const double *task_overlap_rates;
     const double *transfer_overlap_rates;
+    /* Optional, one entry per category. NULL leaves copy timing independent. */
+    const LocalMotionCopyOverlap *copy_overlap_rates;
 } LocalMotionSimulationProgram;
 
 /* Optimistic isolated recipe time used by heuristics, including every timed

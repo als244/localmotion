@@ -9,6 +9,7 @@ import pytest
 
 from localmotion.ir import (
     AliasGroupSpec,
+    CopyOverlapRates,
     DeviceSpec,
     LocalMotionProgram,
     MemoryAction,
@@ -20,6 +21,7 @@ from localmotion.ir import (
     ResourceKind,
     ResourceSpec,
     TaskCost,
+    TaskResourcePhase,
     TaskSpec,
     TransferPhase,
     TransferSpec,
@@ -262,11 +264,13 @@ def test_pressurefit_uses_the_complete_isolated_recipe_cost():
     assert duration.value == 180
 
 
-def _shard_fetches(*, gather=200, pipeline=True, plain_middle=False):
+def _shard_fetches(*, gather=200, pipeline=True, plain_middle=False, rates=None):
     program, _, config = case()
     names = ("first", "next", "last")
     spec = recipe(gather=gather)
     copy, collective = spec.fetch
+    if rates is not None:
+        collective = replace(collective, timing_class="gather", copy_overlap=rates)
     spec = replace(
         spec,
         fetch=(copy, replace(collective, submission_ordered=True, pipelined=pipeline)),
@@ -342,3 +346,53 @@ def test_pipeline_requires_terminal_ordered_gather_after_copy():
     ):
         with pytest.raises(ValidationError, match="terminal collective"):
             replace(spec, **changes)
+
+
+def test_pipelined_fetch_and_collective_each_resume_at_full_rate():
+    # Each of the first two gathers does 100 ns of work during a 200 ns
+    # half-rate copy, then finishes its remaining 100 ns alone.
+    rates = CopyOverlapRates(fetch=0.5, during_fetch=0.5)
+    result = _shard_fetches(rates=rates)
+    assert [t.end_ns for t in result.transfer_intervals] == [400, 700, 900]
+    assert sorted(result.transfer_phases) == [
+        (0, 0, 0, 100),
+        (0, 1, 100, 400),
+        (1, 0, 100, 300),
+        (1, 1, 400, 700),
+        (2, 0, 400, 600),
+        (2, 1, 700, 900),
+    ]
+    serial = _shard_fetches(pipeline=False, rates=rates)
+    assert [t.end_ns for t in serial.transfer_intervals] == [300, 600, 900]
+
+
+def test_standalone_collective_uses_the_two_way_rates_then_releases_both_lanes():
+    plain = TransferSpec(
+        100, (TransferPhase("copy", 100),), (TransferPhase("copy", 100),)
+    )
+    program, schedule, config = case(
+        evicting=True, fetch_recipe=plain, evict_recipe=plain
+    )
+    rates = CopyOverlapRates(
+        concurrent_fetch=0.5, concurrent_evict=0.5, during_both=0.5
+    )
+    collective = TaskResourcePhase(100, "queue", "scatter", 100, copy_overlap=rates)
+    op = TaskCost("phase", 100, 0, "v1", (collective,))
+    entry, consumer = program.tasks
+    phase = TaskSpec(
+        "reduce",
+        ResourceSpec("gpu", ResourceKind.COMMUNICATION),
+        "phase",
+        dependencies=("entry",),
+    )
+    program = replace(
+        program,
+        tasks=(entry, phase, consumer),
+        measurements=(*program.measurements, op),
+    )
+    assert LocalMotionProgram.from_json(program.to_json()) == program
+    result = simulate(program, schedule, config=config)
+    # At .25 B/ns for 200 ns, each lane moves 50 B. The two-way baseline
+    # then moves the remaining 50 B at .5 B/ns.
+    assert result.task_intervals[1].end_ns == 200
+    assert [t.end_ns for t in result.transfer_intervals] == [300, 300]

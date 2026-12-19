@@ -84,3 +84,54 @@ def test_automatic_sampling_prefers_present_tasks_before_expanded_variants():
         "9",
         "8",
     }
+
+
+def test_reuse_publication_budget_across_communicators_and_repeated_variants():
+    jobs = [
+        {
+            "stage": stage,
+            "forward": {TASK_FORM_KEY: "f"},
+            "backward": {TASK_FORM_KEY: f"b{stage % 4}{suffix}"},
+        }
+        for stage in range(12)
+        for suffix in ("", "_acc")
+    ]
+    active = {"f", *(f"b{i}" for i in range(4))}
+    durations = {job["backward"][TASK_FORM_KEY]: 1.0 for job in jobs}
+    durations["f"] = 1.0
+
+    def gather(name, ranks, size, *, standalone=False):
+        request = CollectiveRequest("all_gather", ranks, size, "torch.uint8", True)
+        return OverlapRoute(name, size, size / 1e9, (request,), standalone)
+
+    live = (
+        gather("small", (0, 1), 128),
+        gather("small", (0, 1), 256),
+        gather("world", (0, 1, 2, 3), 64),
+    )
+    routes = (
+        *live,
+        gather("publish", (0, 1), 256, standalone=True),
+        gather("publish", (0, 1), 128, standalone=True),
+    )
+    options = dict(active=active, provider_groups=True)
+    old = selected_routes(jobs, routes, durations, **options)
+    assert selected_routes(jobs, routes, durations, planned=routes, **options) == old
+    assert not old["b0_acc"] and live[-1] not in old["b0"]
+    new = selected_routes(jobs, routes, durations, planned=live, **options)
+    assert sum(map(len, new.values())) <= sum(map(len, old.values()))
+    assert all(
+        {r.timing_class for r in row} == {"small", "world"} for row in new.values()
+    )
+    assert new == selected_routes(
+        jobs[::-1], routes, durations, planned=live, **options
+    )
+
+
+def test_removing_publications_does_not_trim_data_parallel_transfer_sweep():
+    live = tuple(route(n, inplace=True) for n in (16, 32, 64, 128))
+    jobs = [{"optimizer": {TASK_FORM_KEY: "update"}}]
+    selected = selected_routes(
+        jobs, (*live, route(512)), {"update": 1}, provider_groups=False, planned=live
+    )
+    assert selected == {"update": live}

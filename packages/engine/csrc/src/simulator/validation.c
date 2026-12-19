@@ -59,6 +59,18 @@ static int validate_timing(const LocalMotionSimulationProgram *program) {
         }
     }
     if (program->overlap_category_count == 0U) return 1;
+    if (program->copy_overlap_rates != NULL) {
+        for (uint32_t i = 0; i < program->overlap_category_count; ++i) {
+            const LocalMotionCopyOverlap *r = &program->copy_overlap_rates[i];
+            const double rates[] = {
+                r->fetch, r->evict, r->concurrent_fetch, r->concurrent_evict,
+                r->during_fetch, r->during_evict, r->during_both
+            };
+            for (size_t j = 0; j < sizeof(rates) / sizeof(rates[0]); ++j) {
+                if (!(rates[j] > 0.0 && rates[j] <= 1.0)) return 0;
+            }
+        }
+    }
     if (!require_pointer(program->task_overlap_measurements, program->task_count) ||
         !require_pointer(program->transfer_overlap_categories, program->transfer_phase_count) ||
         !require_pointer(program->task_overlap_rates, program->overlap_measurement_count) ||

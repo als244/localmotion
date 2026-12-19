@@ -56,7 +56,9 @@ class CommunicationInfo(Artifact):
         Time of each ring step across nodes, in seconds.
     measurements : sequence of mapping, default ()
         Measured collectives, each with its ``operation``, ``ranks``,
-        ``tensor_bytes``, ``dtype`` and ``duration_seconds``.
+        ``tensor_bytes``, ``dtype`` and ``duration_seconds``. Optional
+        ``copy_overlap`` rates describe two-way interference with host
+        transfers. Without them, the copy and collective progress independently.
     fixed_device_bytes : int, optional
         Device memory the communicators retain on each worker, in bytes.
 

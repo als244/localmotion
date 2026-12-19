@@ -30,6 +30,7 @@ int main(void) {
     REPORT(LocalMotionRuntimeStatistics);
     REPORT(LocalMotionAllocationEvent);
     REPORT(LocalMotionTraceConfig);
+    REPORT(LocalMotionCopyOverlap);
     REPORT(LocalMotionSimulationDevice);
     REPORT(LocalMotionSimulationProgram);
     REPORT(LocalMotionSimulationResult);

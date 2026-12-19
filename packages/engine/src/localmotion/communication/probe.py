@@ -1,5 +1,6 @@
 """Bounded collective buffers and completion-aware timings; no runtime pools."""
 
+from collections.abc import Callable
 from time import perf_counter_ns
 
 import torch
@@ -68,7 +69,7 @@ class CollectiveProbe:
         # end event therefore includes completion, not just host submission.
         work.wait()
 
-    def sample(self) -> int:
+    def sample(self, before_start: Callable[[], None] | None = None) -> int:
         if self.stream is None:
             # CPU/Gloo exercises the same launch/order path in tests. Public
             # hardware calibration resolves only CUDA devices.
@@ -78,6 +79,8 @@ class CollectiveProbe:
             return perf_counter_ns() - start
         with torch.cuda.stream(self.stream):
             self._reset()
+            if before_start is not None:
+                before_start()
             self.start.record()
             self._launch()
             self.end.record()

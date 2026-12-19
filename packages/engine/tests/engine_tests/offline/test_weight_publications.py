@@ -12,6 +12,8 @@ from localmotion import (
     apply_measurements,
 )
 from localmotion.artifacts.program import TaskDefinition
+from localmotion.communication.overlap import OverlapRoute
+from localmotion.communication.requests import CollectiveRequest
 from localmotion.ir import (
     AliasGroupSpec,
     DeviceSpec,
@@ -24,6 +26,7 @@ from localmotion.ir import (
     ResourceSpec,
     TaskSpec,
 )
+from localmotion.measurement.overlap_selection import planned_routes
 from localmotion.planning.training.publications import elide_weight_gathers
 from localmotion.schema import TASK_FORM_KEY
 
@@ -121,6 +124,17 @@ def measured_update(
             metadata={"memory_kind": "static"},
         ),
     )
+
+
+def test_automatic_probes_keep_the_fetch_and_respect_later_readers():
+    request = CollectiveRequest("all_gather", (1, 0), 16, "torch.float32", True)
+    publish = OverlapRoute("publication", 8, 1e-6, (request,), standalone=True)
+    fetch = OverlapRoute("fetch", 8, 1e-6, (replace(request, dtype="torch.uint8"),))
+    routes = (publish, fetch)
+    groups = (request.ranks,)
+    assert planned_routes(measured_update(groups), routes) == (fetch,)
+    for flags in ({"tied_reader": True}, {"device_output": True}):
+        assert planned_routes(measured_update(groups, **flags), routes) == routes
 
 
 @pytest.mark.parametrize("groups", [((1, 0),), ((1, 0), (3, 2))])

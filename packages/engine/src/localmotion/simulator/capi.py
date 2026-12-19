@@ -43,6 +43,18 @@ class CTaskResourcePhase(ctypes.Structure):
     ]
 
 
+class CCopyOverlap(ctypes.Structure):
+    _fields_ = [
+        ("fetch", ctypes.c_double),
+        ("evict", ctypes.c_double),
+        ("concurrent_fetch", ctypes.c_double),
+        ("concurrent_evict", ctypes.c_double),
+        ("during_fetch", ctypes.c_double),
+        ("during_evict", ctypes.c_double),
+        ("during_both", ctypes.c_double),
+    ]
+
+
 class CProgram(ctypes.Structure):
     _fields_ = [
         ("abi_version", ctypes.c_uint32),
@@ -108,6 +120,7 @@ class CProgram(ctypes.Structure):
         ("transfer_overlap_categories", ctypes.POINTER(ctypes.c_uint32)),
         ("task_overlap_rates", ctypes.POINTER(ctypes.c_double)),
         ("transfer_overlap_rates", ctypes.POINTER(ctypes.c_double)),
+        ("copy_overlap_rates", ctypes.POINTER(CCopyOverlap)),
     ]
 
 

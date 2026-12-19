@@ -37,7 +37,7 @@ from .overlap_probe import (
     measure_route,
     task_collective_count,
 )
-from .overlap_selection import selected_routes
+from .overlap_selection import planned_routes, selected_routes
 from .overlap_statistics import observed_cost
 from .session import MeasurementSession
 
@@ -157,6 +157,7 @@ def measure_overlap(
     requests = collective_requests(program, None)
     target, failure, identity = None, None, ""
     jobs: list[dict[str, Any]] = []
+    automatic = None
     try:
         if trials is not None and (type(trials) is not int or trials < 1):
             raise ValueError("overlap trials must be a positive integer or None")
@@ -175,6 +176,8 @@ def measure_overlap(
                 "overlap measurement needs rendezvous at the Program world size"
             )
         jobs = list(stage_jobs(program, stages))
+        if stages is None and trials is None:
+            automatic = planned_routes(measured_program, routes)
         identity = _probe_identity(program, routes, jobs, stages=stages, trials=trials)
     except Exception as error:
         if not dist.is_initialized():
@@ -242,8 +245,8 @@ def measure_overlap(
                 cache=cache,
                 communication_reserve_bytes=communication_info.fixed_device_bytes or 0,
             )
-            if stages is None and trials is None:
-                session.select(jobs)
+            if automatic is not None:
+                session.select(jobs, automatic)
             session.reuse_overlaps(jobs, backend)
             # Cached observations require no provider buffers or warmup. All
             # ranks have agreed on exactly the same set of jobs and cache hits.
@@ -359,7 +362,9 @@ class _OverlapSession(MeasurementSession):
     def for_task(self, key: str) -> tuple[OverlapRoute, ...]:
         return self.routes if self.selection is None else self.selection[key]
 
-    def select(self, jobs: Sequence[Mapping[str, Any]]) -> None:
+    def select(
+        self, jobs: Sequence[Mapping[str, Any]], planned: tuple[OverlapRoute, ...]
+    ) -> None:
         assert self.groups is not None
         durations = self.groups.gather(
             {k: row.duration_seconds or 0.0 for k, row in self.baseline.items()}
@@ -370,6 +375,7 @@ class _OverlapSession(MeasurementSession):
             {k: max(worker[k] for worker in durations) for k in durations[0]},
             provider_groups=bool(resource_groups(self.program.resources)),
             active={task.measurement_id for task in self.program.tasks},
+            planned=planned,
         )
         signature = digest(
             {

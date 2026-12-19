@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from localmotion.artifacts._values import nonnegative_int, plain, seconds
+from localmotion.ir import CopyOverlapRates
 
 if TYPE_CHECKING:
     from .info import CommunicationInfo
@@ -29,6 +30,7 @@ class CollectiveCost:
     transfer_bytes: int
     source: str
     assumptions: tuple[str, ...] = ()
+    copy_overlap: CopyOverlapRates | None = None
 
 
 def validate_measurement(row: Mapping[str, Any]) -> None:
@@ -54,6 +56,8 @@ def validate_measurement(row: Mapping[str, Any]) -> None:
         raise ValueError("collective measurement requires dtype")
     if row.get("duration_seconds") is not None:
         seconds(row["duration_seconds"], "duration_seconds")
+    if "copy_overlap" in row:
+        CopyOverlapRates.from_value(row["copy_overlap"], "copy_overlap")
     if row.get("zero_duration_seconds") is not None:
         seconds(row["zero_duration_seconds"], "zero_duration_seconds")
     if not isinstance(row.get("setup"), Mapping) or not row["setup"]:
@@ -150,6 +154,9 @@ def collective_cost(
                     "transfer_bytes uses ring-equivalent per-rank traffic; "
                     "the measured backend algorithm is not inferred",
                 ),
+                CopyOverlapRates.from_value(row["copy_overlap"], "copy_overlap")
+                if "copy_overlap" in row
+                else None,
             )
     nodes = {rank: node for node, members in info.topology.items() for rank in members}
     scopes = {

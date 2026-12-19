@@ -7,7 +7,7 @@ on those queues. Neither requires a particular framework or collective API.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 from localmotion.serialization.sharing import shared_writer
 
@@ -22,6 +22,65 @@ from ..validation import (
     require_non_negative,
     require_tuple,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class CopyOverlapRates:
+    """Progress while a timed phase and host copies share a device.
+
+    All rates are fractions in (0, 1]. A value of one leaves progress unchanged.
+
+    Parameters
+    ----------
+    fetch : float, default 1.0
+        Fraction of solo fetch bandwidth.
+    evict : float, default 1.0
+        Fraction of solo eviction bandwidth.
+    concurrent_fetch : float, default 1.0
+        Fraction of two-way fetch bandwidth when both copies run.
+    concurrent_evict : float, default 1.0
+        Fraction of two-way eviction bandwidth when both copies run.
+    during_fetch : float, default 1.0
+        Phase progress when only a fetch is active.
+    during_evict : float, default 1.0
+        Phase progress when only an eviction is active.
+    during_both : float, default 1.0
+        Phase progress during simultaneous fetch and eviction.
+    """
+
+    fetch: float = 1.0
+    evict: float = 1.0
+    concurrent_fetch: float = 1.0
+    concurrent_evict: float = 1.0
+    during_fetch: float = 1.0
+    during_evict: float = 1.0
+    during_both: float = 1.0
+
+    def __post_init__(self) -> None:
+        for name, value in self.to_dict().items():
+            require(
+                isinstance(value, (float, int))
+                and not isinstance(value, bool)
+                and 0 < value <= 1,
+                f"copy_overlap.{name}",
+                "expected a finite progress rate in (0, 1]",
+            )
+
+    def to_dict(self) -> dict[str, float]:
+        """Return the seven named fractions."""
+        return {f.name: getattr(self, f.name) for f in fields(self)}
+
+    @classmethod
+    def from_value(cls, value: object, path: str) -> CopyOverlapRates:
+        """Read a complete row of measured rates."""
+        row = expect_mapping(value, path)
+        values = []
+        for column in fields(cls):
+            rate = field(row, column.name, path)
+            require(isinstance(rate, (float, int)), path, "expected numeric rates")
+            assert isinstance(rate, (float, int))
+            values.append(rate)
+        return cls(*values)
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +103,8 @@ class TaskResourcePhase:
         Overlap calibration class for work on this resource.
     bytes : int, default 0
         Message size used to interpolate the measured progress rates.
+    copy_overlap : CopyOverlapRates, optional
+        Progress rates for overlapping copies on this device.
 
     Raises
     ------
@@ -56,9 +117,19 @@ class TaskResourcePhase:
     resource: str | None = None
     timing_class: str | None = None
     bytes: int = 0
+    copy_overlap: CopyOverlapRates | None = None
 
     def __post_init__(self) -> None:
         require_non_negative(self.duration_ns, "task_phase.duration_ns")
+        require(
+            self.copy_overlap is None
+            or (
+                isinstance(self.copy_overlap, CopyOverlapRates)
+                and self.timing_class is not None
+            ),
+            "task_phase.copy_overlap",
+            "requires a rate row and a timing class",
+        )
         if self.resource is not None:
             require_identifier(self.resource, "task_phase.resource")
         require_non_negative(self.bytes, "task_phase.bytes")
@@ -91,6 +162,8 @@ class TaskResourcePhase:
         }
         if self.timing_class is not None:
             row.update(timing_class=self.timing_class, bytes=self.bytes)
+        if self.copy_overlap is not None:
+            row["copy_overlap"] = {**self.copy_overlap.to_dict()}
         return row
 
     @classmethod
@@ -125,6 +198,11 @@ class TaskResourcePhase:
             if data.get("timing_class") is None
             else expect_string(data["timing_class"], f"{path}.timing_class"),
             expect_integer(data.get("bytes", 0), f"{path}.bytes"),
+            None
+            if "copy_overlap" not in data
+            else CopyOverlapRates.from_value(
+                data["copy_overlap"], f"{path}.copy_overlap"
+            ),
         )
 
 

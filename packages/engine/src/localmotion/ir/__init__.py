@@ -16,6 +16,7 @@ from .indexing import (
 )
 from .program import (
     AliasGroupSpec,
+    CopyOverlapRates,
     DeviceSpec,
     LocalMotionProgram,
     MutationSpec,
@@ -47,6 +48,7 @@ from .validation import ValidationError
 
 __all__ = [
     "AliasGroupSpec",
+    "CopyOverlapRates",
     "DeviceSpec",
     "EntrypointSpec",
     "ExecutionPlan",

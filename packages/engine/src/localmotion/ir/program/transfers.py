@@ -25,6 +25,7 @@ from ..validation import (
     require_non_negative,
     require_tuple,
 )
+from .timing import CopyOverlapRates
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +59,8 @@ class TransferPhase:
         Run this terminal ordered phase on a separate stream after the
         fetch copy. The next eligible copy may overlap it. Full readiness
         and FIFO completion still wait for the ordered phase.
+    copy_overlap : CopyOverlapRates, optional
+        Progress rates for overlapping copies on this device.
 
     Raises
     ------
@@ -73,6 +76,7 @@ class TransferPhase:
     submission_ordered: bool = False
     timing_class: str | None = None
     pipelined: bool = False
+    copy_overlap: CopyOverlapRates | None = None
 
     def __post_init__(self) -> None:
         require(
@@ -80,6 +84,15 @@ class TransferPhase:
             and (not self.pipelined or self.submission_ordered),
             "transfer.pipelined",
             "requires an ordered collective",
+        )
+        require(
+            self.copy_overlap is None
+            or (
+                isinstance(self.copy_overlap, CopyOverlapRates)
+                and self.timing_class is not None
+            ),
+            "transfer.copy_overlap",
+            "requires a rate row and a timing class",
         )
         if self.timing_class is not None:
             require_identifier(self.timing_class, "transfer.timing_class")
@@ -125,6 +138,11 @@ class TransferPhase:
             "resource": self.resource,
             "submission_ordered": self.submission_ordered,
             "timing_class": self.timing_class,
+            **(
+                {"copy_overlap": {**self.copy_overlap.to_dict()}}
+                if self.copy_overlap is not None
+                else {}
+            ),
             **({"pipelined": True} if self.pipelined else {}),
         }
 
@@ -165,6 +183,11 @@ class TransferPhase:
             if data.get("timing_class") is None
             else expect_string(data["timing_class"], f"{path}.timing_class"),
             expect_boolean(data.get("pipelined", False), f"{path}.pipelined"),
+            None
+            if "copy_overlap" not in data
+            else CopyOverlapRates.from_value(
+                data["copy_overlap"], f"{path}.copy_overlap"
+            ),
         )
 
 

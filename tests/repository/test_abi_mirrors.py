@@ -23,7 +23,7 @@ from localmotion.planning.memory_search.algorithms.pressurefit.capi import (
 from localmotion.planning.memory_search.capi import CScheduleAdmissionResult
 from localmotion.runtime import abi
 from localmotion.schema import ARTIFACT_VERSION
-from localmotion.simulator.capi import CDevice, CProgram, CResult
+from localmotion.simulator.capi import CCopyOverlap, CDevice, CProgram, CResult
 from localmotion.status import ABI_VERSION, Status
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,6 +41,7 @@ _MIRRORS = {
     "LocalMotionRuntimeStatistics": abi.RuntimeStatistics,
     "LocalMotionAllocationEvent": abi.AllocationEvent,
     "LocalMotionTraceConfig": abi.TraceConfig,
+    "LocalMotionCopyOverlap": CCopyOverlap,
     "LocalMotionSimulationDevice": CDevice,
     "LocalMotionSimulationProgram": CProgram,
     "LocalMotionSimulationResult": CResult,

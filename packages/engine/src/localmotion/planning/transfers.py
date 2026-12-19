@@ -4,12 +4,12 @@ from dataclasses import replace
 
 from localmotion.artifacts.program import Program
 from localmotion.communication import CommunicationInfo
-from localmotion.communication.collectives import matching_measurements
+from localmotion.communication.collectives import CollectiveCost, matching_measurements
 from localmotion.communication.overlap import timing_class
 from localmotion.communication.requests import CollectiveRequest
 from localmotion.communication.task_costs import task_collective_cost
 from localmotion.communication.transfers import transfer_collectives
-from localmotion.ir import LocalMotionProgram, TransferPhase
+from localmotion.ir import CopyOverlapRates, LocalMotionProgram, TransferPhase
 from localmotion.planning._record_cache import PlanningRecords, planning_records
 
 
@@ -33,6 +33,38 @@ def host_phases(
             ),
         )
     ) + (records.phase("copy", bytes=size),)
+
+
+def _combined_overlap(costs: list[CollectiveCost]) -> CopyOverlapRates | None:
+    """A scatter and any replica sum share one uninterrupted resource phase.
+
+    Preserve their total elapsed time and copy progress under each steady
+    copy pattern. Uncalibrated parts of the chain run at the isolated rate.
+    """
+    if len(costs) == 1:
+        return costs[0].copy_overlap
+    total = sum(c.duration_seconds for c in costs)
+    if not total or not any(c.copy_overlap for c in costs):
+        return None
+    rates = [c.copy_overlap or CopyOverlapRates() for c in costs]
+    result = {}
+    for phase, lanes in (
+        ("during_fetch", ("fetch",)),
+        ("during_evict", ("evict",)),
+        ("during_both", ("concurrent_fetch", "concurrent_evict")),
+    ):
+        times = [
+            c.duration_seconds / getattr(r, phase)
+            for c, r in zip(costs, rates, strict=True)
+        ]
+        elapsed = sum(times)
+        result[phase] = total / elapsed
+        for lane in lanes:
+            result[lane] = (
+                sum(t * getattr(r, lane) for t, r in zip(times, rates, strict=True))
+                / elapsed
+            )
+    return CopyOverlapRates(**result)
 
 
 def communication_transfers(
@@ -100,6 +132,7 @@ def communication_transfers(
                     submission_ordered=True,
                     pipelined=key in weights,
                     timing_class=timing_class(requests[key], info),
+                    copy_overlap=_combined_overlap([cost for _, cost in costs]),
                 ),
             )
             size = record["shard_bytes"]

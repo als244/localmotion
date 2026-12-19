@@ -6,9 +6,9 @@ import bisect
 import ctypes
 import math
 
-from localmotion.ir import TaskCost, TaskOverlapCost, TransferPhase
+from localmotion.ir import CopyOverlapRates, TaskCost, TaskOverlapCost, TransferPhase
 
-from ..capi import NO_INDEX, CTaskResourcePhase
+from ..capi import NO_INDEX, CCopyOverlap, CTaskResourcePhase
 from .arrays import _Arena
 
 
@@ -43,14 +43,16 @@ def timing_tables(
     arena: _Arena,
 ) -> dict[str, object]:
     classes = {item.timing_class for p in measurements for item in p.overlap_costs}
-    categories: dict[tuple[str, int], int] = {}
+    categories: dict[tuple[str, int, CopyOverlapRates | None], int] = {}
 
-    def category(name: str | None, size: int) -> int:
-        if name is None or name not in classes:
+    def category(name: str | None, size: int, rates: CopyOverlapRates | None) -> int:
+        if name is None or (name not in classes and rates is None):
             return NO_INDEX
-        return categories.setdefault((name, size), len(categories))
+        return categories.setdefault((name, size, rates), len(categories))
 
-    phase_categories = [category(t.timing_class, t.bytes) for t in transfers]
+    phase_categories = [
+        category(t.timing_class, t.bytes, t.copy_overlap) for t in transfers
+    ]
     offsets = [0]
     phases = []
     for measurement in measurements:
@@ -60,7 +62,9 @@ def timing_tables(
                 if phase.resource is None
                 else resources.setdefault(phase.resource, len(resources))
             )
-            phase_category = category(phase.timing_class, phase.bytes)
+            phase_category = category(
+                phase.timing_class, phase.bytes, phase.copy_overlap
+            )
             phases.append(
                 CTaskResourcePhase(
                     phase.duration_ns,
@@ -83,7 +87,7 @@ def timing_tables(
             measurement_indices[measurement.measurement_id] = index
             row = tuple(
                 interpolate_cost(measurement.overlap_costs, timing_class, size)
-                for timing_class, size in categories
+                for timing_class, size, _ in categories
             )
             task_rates.extend(item[0] for item in row)
             transfer_rates.extend(item[1] for item in row)
@@ -92,7 +96,16 @@ def timing_tables(
     def doubles(values: list[float]) -> object:
         return arena.keep((ctypes.c_double * len(values))(*values)) if values else None
 
+    copy_rates = None
+    if any(rates is not None for _, _, rates in categories):
+        neutral = CopyOverlapRates()
+        rows = [
+            CCopyOverlap(**(rates or neutral).to_dict()) for _, _, rates in categories
+        ]
+        copy_rates = arena.keep((CCopyOverlap * len(rows))(*rows))
+
     return {
+        "copy_overlap_rates": copy_rates,
         "task_phase_count": len(phases),
         "task_phase_offsets": arena.u32(tuple(offsets)) if phases else None,
         "task_phases": arena.keep((CTaskResourcePhase * len(phases))(*phases))

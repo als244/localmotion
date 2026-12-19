@@ -22,6 +22,7 @@ from localmotion.communication.overlap import overlap_routes
 from localmotion.communication.requests import collective_requests
 from localmotion.ir import (
     AliasGroupSpec,
+    CopyOverlapRates,
     DeviceSpec,
     MemoryLocation,
     MutationSpec,
@@ -399,4 +400,36 @@ def test_collective_descriptions_must_match_local_task_and_group_geometry():
                     "reduce": {**description, "tensor_bytes": 64},
                 },
             },
+        )
+
+
+def test_copy_overlap_is_bound_to_matched_observations_and_survives_plan_io(tmp_path):
+    source = collective_program(workspace=8)
+    measured = apply_measurements(source, compute_measurements())
+    rates = CopyOverlapRates(fetch=0.6, during_fetch=0.8)
+    info = communication(10e-6)
+    row = dict(info.measurements[0], copy_overlap=rates.to_dict())
+    # The same message on another ordered group must not inherit these rates.
+    other = dict(row, ranks=(0, 1), copy_overlap=CopyOverlapRates(evict=0.4).to_dict())
+    calibrated = replace(info, measurements=(row, other))
+    calibrated.save(tmp_path / "communication.lm")
+    result = plan_program(
+        measured,
+        memory_budgets=MemoryBudgets(256, 1024),
+        communication_info=CommunicationInfo.load(tmp_path / "communication.lm"),
+        search_options=options(),
+    )
+    result.save(tmp_path / "plan.lm")
+    restored = Plan.load(tmp_path / "plan.lm")
+    (scatter,) = (
+        m for m in restored._costed_program.measurements if m.measurement_id == "reduce"
+    )
+    assert scatter.resource_phases[0].copy_overlap == rates
+    assert restored.timeline.makespan_ns == result.timeline.makespan_ns
+    with pytest.raises(ValueError, match="during_fetch"):
+        replace(
+            info,
+            measurements=(
+                {**row, "copy_overlap": dict(rates.to_dict(), during_fetch=0)},
+            ),
         )

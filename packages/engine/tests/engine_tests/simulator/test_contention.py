@@ -6,6 +6,7 @@ import pytest
 
 from localmotion.ir import (
     AliasGroupSpec,
+    CopyOverlapRates,
     DeviceSpec,
     LocalMotionProgram,
     MemoryAction,
@@ -265,3 +266,36 @@ def test_unnamed_task_phase_keeps_legacy_wire_format():
         TaskResourcePhase(10, timing_class="x")
     with pytest.raises(ValidationError):
         TaskResourcePhase(10, "nccl", bytes=10)
+
+
+@pytest.mark.parametrize("rate", [0, -1, float("nan"), float("inf"), 1.1, True])
+def test_invalid_copy_overlap_rates_are_refused(rate):
+    with pytest.raises(ValidationError):
+        CopyOverlapRates(during_evict=rate)
+
+
+def test_timed_phase_uses_strongest_competing_rate_and_preserves_copy_tail():
+    program, schedule, config = case(task_ns=100, collective_ns=0, copy_ns=150)
+    program = with_reduction(program, 100, 1.0, 0.5)
+    zero, compute, scatter, use = program.measurements
+    rates = CopyOverlapRates(fetch=0.5, during_fetch=0.5)
+    (phase,) = scatter.resource_phases
+    program = replace(
+        program,
+        measurements=(
+            zero,
+            compute,
+            replace(
+                scatter,
+                resource_phases=(
+                    replace(phase, resource="reduction", copy_overlap=rates),
+                ),
+            ),
+            use,
+        ),
+    )
+    result = simulate(program, schedule, config=config)
+    # During the first 100 ns both compute and copy would halve scatter
+    # progress. Only the copy competes in the next 100 ns.
+    assert result.task_intervals[2].end_ns == 200
+    assert result.transfer_intervals[0].end_ns == 250

@@ -64,12 +64,15 @@ def test_probe_forms_order_collective_geometry_and_sampling_must_still_agree():
 
 
 @pytest.mark.parametrize("invalid_local_target", [False, True])
+@pytest.mark.parametrize("options", [{}, {"stages": [0]}, {"trials": 1}])
 def test_different_worker_tasks_keep_missing_overlap_without_probing(
-    monkeypatch, invalid_local_target
+    monkeypatch, invalid_local_target, options
 ):
     from localmotion.measurement import overlap
 
     value = program("binary")
+    value.bindings.pop("training_templates")
+    value.bindings["kind"] = "optim_step"
     value.parallelism = SimpleNamespace(world_size=2)
     request = CollectiveRequest("all_reduce", (0, 1), 16, "torch.float32")
     route = OverlapRoute("collective", 16, 1e-6, (request,))
@@ -109,14 +112,18 @@ def test_different_worker_tasks_keep_missing_overlap_without_probing(
     monkeypatch.setattr(overlap.dist, "get_world_size", lambda: 2)
     monkeypatch.setattr(overlap, "shared_backend_setup", forbidden)
     monkeypatch.setattr(overlap, "LoadedPreparations", forbidden)
+    if options:
+        # Explicit probes keep the full route inventory even when the planner
+        # could elide a publication in its default traversal.
+        monkeypatch.setattr(overlap, "planned_routes", forbidden)
     inputs = SimpleNamespace(program=value)
     communication = SimpleNamespace(topology={})
     if invalid_local_target:
         with pytest.raises(ValueError, match="device/toolchain differs"):
-            overlap.measure_overlap(inputs, communication)
+            overlap.measure_overlap(inputs, communication, **options)
         assert not closed
     else:
-        result = overlap.measure_overlap(inputs, communication)
+        result = overlap.measure_overlap(inputs, communication, **options)
         assert not result.tasks
         assert result.metadata["overlap_calibration"]["status"] == (
             "different_worker_tasks_not_probed"

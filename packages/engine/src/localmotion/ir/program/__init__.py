@@ -51,7 +51,7 @@ from .specs import (
     TaskCost,
     TaskSpec,
 )
-from .timing import TaskOverlapCost, TaskResourcePhase
+from .timing import CopyOverlapRates, TaskOverlapCost, TaskResourcePhase
 from .transfers import TransferPhase, TransferSpec
 
 PROGRAM_SCHEMA = artifact_schema("program")
@@ -361,6 +361,7 @@ def _without_inactive_dependencies(task: TaskSpec, active: set[str]) -> TaskSpec
 
 __all__ = [
     "AliasGroupSpec",
+    "CopyOverlapRates",
     "DeviceSpec",
     "LocalMotionProgram",
     "MutationSpec",

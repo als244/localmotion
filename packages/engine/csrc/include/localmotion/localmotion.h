@@ -36,7 +36,7 @@ extern "C" {
  * compiled separately against a contract, and can genuinely differ from the
  * library they load into.
  */
-#define LOCALMOTION_ABI_VERSION 3U
+#define LOCALMOTION_ABI_VERSION 4U
 
 /* The one version every stored artifact carries; mirrored by
  * localmotion.schema.ARTIFACT_VERSION and folded into the schedule digest. */

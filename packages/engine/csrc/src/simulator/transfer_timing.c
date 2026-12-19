@@ -301,6 +301,12 @@ void localmotion_refresh_transfer_rates(
                 start_phase(program, work, transfer, work->now_ns);
             }
         }
+    }
+    /* Let waiting resource phases acquire their slots before pricing either
+       side of the overlap at this event boundary. */
+    localmotion_refresh_task_phases(program, work);
+    for (uint32_t device = 0U; device < program->device_count; ++device) {
+        const int32_t *slots = work->active_transfers[device];
         int32_t in = slots[LOCALMOTION_TRANSFER_FETCH];
         int32_t out = slots[LOCALMOTION_TRANSFER_EVICT];
         LocalMotionTransferState *fetch = in < 0 ? NULL : &work->transfers[in];
@@ -308,11 +314,18 @@ void localmotion_refresh_transfer_rates(
         int fetching = payload_active(fetch, work->now_ns);
         int evicting = payload_active(evict, work->now_ns);
         const LocalMotionSimulationDevice *config = &program->devices[device];
-        set_rate(fetch, !fetching ? 0U : evicting
+        uint64_t fetch_rate = evicting
             ? config->fetch_concurrent_bandwidth_bytes_per_second
-            : config->fetch_solo_bandwidth_bytes_per_second, work->now_ns);
-        set_rate(evict, !evicting ? 0U : fetching
+            : config->fetch_solo_bandwidth_bytes_per_second;
+        uint64_t evict_rate = fetching
             ? config->evict_concurrent_bandwidth_bytes_per_second
-            : config->evict_solo_bandwidth_bytes_per_second, work->now_ns);
+            : config->evict_solo_bandwidth_bytes_per_second;
+        if (program->copy_overlap_rates && (fetching || evicting)) {
+            localmotion_copy_rates(
+                program, work, device, fetching, evicting, &fetch_rate, &evict_rate
+            );
+        }
+        set_rate(fetch, fetching ? fetch_rate : 0U, work->now_ns);
+        set_rate(evict, evicting ? evict_rate : 0U, work->now_ns);
     }
 }
