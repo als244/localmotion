@@ -67,6 +67,7 @@ def configured(
     limits_change=lambda limits: limits,
     ranks=1,
     artifact_count=100,
+    occupied_devices=frozenset(),
 ):
     inv = inventory()
     if ranks > 1:
@@ -170,7 +171,7 @@ def configured(
         root.mkdir()
         PreparationJob(tuple(packages), config, host_limit_bytes).save(root / JOB_NAME)
         for phase in ("build", "measure", "communicate", "plan"):
-            assert not node.used.devices
+            assert node.used.devices == occupied_devices
             phases.append(phase)
             result = launch(
                 PhaseInvocation(
@@ -182,7 +183,7 @@ def configured(
                     root / (phase + ".log"),
                 )
             )
-            assert result.returncode == 0 and not node.used.devices
+            assert result.returncode == 0 and node.used.devices == occupied_devices
         (root / BUNDLE_NAME).write_bytes(payload)
         return bundle
 
@@ -389,11 +390,13 @@ def test_checkpoint_is_not_silently_replaced_with_fresh_weights(tmp_path, monkey
 def test_waiting_job_stays_queued_until_phase_admission_and_stop_preserves_other_lease(
     tmp_path, monkeypatch
 ):
-    with configured(tmp_path, monkeypatch) as ctx:
+    with configured(tmp_path, monkeypatch, occupied_devices={"gpu"}) as ctx:
         occupied = ctx.node.reserve(ResourceRequest({"gpu": 4 << 30}, 0))
         try:
             submit(ctx, wait_for_resources=True)
-            until(lambda: ctx.owners and ctx.owners[0]._phases is not None)
+            # Wait for the build request. Creating the phase runner alone
+            # does not establish that it reached resource admission.
+            until(lambda: ctx.phases == ["build"])
             assert ctx.service.catalog.get(IDENTITY).stage == "queued"
             ctx.jobs.close(timeout=5)
             assert not occupied.closed and ctx.node.used.devices == {"gpu"}
