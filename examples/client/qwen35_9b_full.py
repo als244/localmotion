@@ -1,6 +1,7 @@
 """Full-parameter Qwen3.5-9B fine-tuning on UltraChat.
 
 Run with python -m examples.client.qwen35_9b_full.
+Use --device-gib 24 or 75 and --steps 2 for the single-H100 benchmarks.
 """
 
 import json
@@ -23,7 +24,7 @@ from ._options import arguments
 
 
 def train(name, *, device_gib):
-    options = arguments(name, "ultrachat-qwen35")
+    options = arguments(name, "ultrachat-qwen35", device_gib=device_gib)
     service = (
         ServiceClient(options.url)
         if options.url
@@ -50,7 +51,7 @@ def train(name, *, device_gib):
                     "max_sequences": 64,
                 }
             ),
-            memory=Memory(device_gib=device_gib, spill_gib=128),
+            memory=Memory(device_gib=options.device_gib, spill_gib=128),
             progress=True,
         )
         (options.output / "run.json").write_text(

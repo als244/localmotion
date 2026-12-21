@@ -21,7 +21,7 @@ python -m examples.client.qwen35_35b_lora --host training-host
 | [qwen4_multimodal.py](qwen4_multimodal.py) | LoRA (rank 32), one 8K microbatch, up to 8K per conversation after image and video encoding | [Local media and batch JSON](../../docs/examples/qwen4-multimodal.md) | 24 / 112 GiB |
 | [qwen35_9b_full_14gib.py](qwen35_9b_full_14gib.py) | Full finetune, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 14 / 128 GiB |
 | [qwen35_9b_full.py](qwen35_9b_full.py) | Full finetune, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
-| [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA SFT; same conversations and batch limits | `data/ultrachat-qwen35` | 24 / 128 GiB |
+| [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
 | [qwen3_30b_dp8.py](qwen3_30b_dp8.py) | 8-GPU DP pretraining; 2M tokens/step, 4K sequences | `data/fineweb-qwen3` | 24 / 96 GiB |
 | [qwen35_35b_32k.py](qwen35_35b_32k.py) | LoRA; one 32K sequence, 8K computation chunks | `data/fineweb-qwen35` | 12 / 128 GiB |
 | [qwen35_35b_128k.py](qwen35_35b_128k.py) | LoRA; one 128K sequence, 8K computation chunks | `data/fineweb-qwen35` | 31 / 128 GiB |
@@ -29,9 +29,31 @@ python -m examples.client.qwen35_35b_lora --host training-host
 
 Common flags: `--steps` (default 4), `--data`, `--output`, `--port`, and `--repeat-first-batch` (for a quick learning sanity check). Long-context chunking is covered in the [long-context guide](../../docs/python/advanced/long-context.md).
 
-The two Qwen3.5-9B examples share the same training setup and differ only in GPU budget and output directory. Use `--steps 2` to trace the second update as in the benchmark.
+### Single-H100 benchmarks
 
-Each demo writes to its output directory:
+The Qwen3.5 examples below use 128 GiB of host memory per worker. Pass
+`--device-gib` to change the GPU budget. Each invocation traces its final
+update, so use `--steps 2` to reproduce the benchmark's second update.
+
+```bash
+for budget in 24 75; do
+    python -m examples.client.qwen35_9b_full --host training-host --steps 2 \
+        --device-gib "$budget" --output "runs/9b-full-$budget"
+    python -m examples.client.qwen35_35b_lora --host training-host --steps 2 \
+        --device-gib "$budget" --output "runs/35b-lora-$budget"
+done
+for budget in 31 75; do
+    python -m examples.client.qwen35_35b_128k --host training-host --steps 2 \
+        --device-gib "$budget" --output "runs/35b-128k-$budget"
+done
+```
+
+The 128K example uses 8K chunks for projections and experts at both budgets.
+
+### Saved artifacts
+
+Each demo saves the following files in its output directory.
+
 - `plans.html` — predicted timeline and memory breakdown (offline).
 - `traces/runtime.html` — traced final step vs. prediction (offline).
 - `plans.lm` — reusable plans with their training configuration.

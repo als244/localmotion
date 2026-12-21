@@ -5,7 +5,14 @@ from pathlib import Path
 
 
 def arguments(
-    name, dataset, *, saved_plan=False, checkpoint=None, nodes=0, prebuild=False
+    name,
+    dataset,
+    *,
+    saved_plan=False,
+    checkpoint=None,
+    nodes=0,
+    prebuild=False,
+    device_gib=None,
 ):
     parser = argparse.ArgumentParser(description=name.replace("_", " "))
     connection = parser.add_mutually_exclusive_group()
@@ -21,6 +28,13 @@ def arguments(
     parser.add_argument("--data", type=Path, default=Path("data") / dataset)
     parser.add_argument("--output", type=Path, default=Path("runs/client") / name)
     parser.add_argument("--steps", type=int, default=4)
+    if device_gib is not None:
+        parser.add_argument(
+            "--device-gib",
+            type=float,
+            default=device_gib,
+            help="GPU memory budget per rank in GiB (default %(default)s)",
+        )
     if prebuild:
         parser.add_argument(
             "--build-only",

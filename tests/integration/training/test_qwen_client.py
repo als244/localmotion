@@ -41,7 +41,11 @@ def test_qwen35_9b_examples_share_workload_across_budgets(monkeypatch, tmp_path)
             demo.main()
         assert (tmp_path / "runs/client" / demo.__name__.split(".")[-1]).is_dir()
 
-    regular, smaller = (call.kwargs for call in create.call_args_list)
+    monkeypatch.setattr(sys, "argv", ["demo", "--device-gib", "75"])
+    with pytest.raises(RequestReceived):
+        qwen35_9b_full.main()
+
+    regular, smaller, larger = (call.kwargs for call in create.call_args_list)
     assert regular["model"] == Model.from_pretrained("Qwen/Qwen3.5-9B")
     assert regular["global_batch"] == BatchConfig(
         limits={
@@ -52,6 +56,31 @@ def test_qwen35_9b_examples_share_workload_across_budgets(monkeypatch, tmp_path)
     )
     assert regular["memory"] == Memory(24, 128)
     assert smaller == {**regular, "memory": Memory(14, 128)}
+    assert larger == {**regular, "memory": Memory(75, 128)}
+
+
+@pytest.mark.parametrize(
+    "example,default", [("qwen35_35b_lora", 24), ("qwen35_35b_128k", 31)]
+)
+def test_qwen35_moe_device_budget_preserves_workload(
+    monkeypatch, tmp_path, example, default
+):
+    class RequestReceived(Exception):
+        pass
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("examples.data.text.TokenBatches", Mock())
+    service = Mock()
+    monkeypatch.setattr("localmotion_client.ServiceClient", service)
+    create = service.return_value.create_training_client
+    create.side_effect = RequestReceived
+    for flags in ([], ["--device-gib", "75"]):
+        monkeypatch.setattr(sys, "argv", ["demo", *flags])
+        with pytest.raises(RequestReceived):
+            runpy.run_module(f"examples.client.{example}", run_name="__main__")
+    regular, larger = (call.kwargs for call in create.call_args_list)
+    assert regular["memory"] == Memory(default, 128)
+    assert larger == {**regular, "memory": Memory(75, 128)}
 
 
 def test_qwen35_397b_full_finetune(monkeypatch, tmp_path):

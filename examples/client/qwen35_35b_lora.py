@@ -1,6 +1,7 @@
 """Qwen3.5-35B-A3B LoRA fine-tuning on UltraChat.
 
 Run with python -m examples.client.qwen35_35b_lora.
+Use --device-gib 24 or 75 and --steps 2 for the single-H100 benchmarks.
 """
 
 import json
@@ -22,7 +23,7 @@ from localmotion_client.text import text_batch_statistics
 
 from ._options import arguments
 
-options = arguments("qwen35_35b_lora", "ultrachat-qwen35")
+options = arguments("qwen35_35b_lora", "ultrachat-qwen35", device_gib=24)
 service = (
     ServiceClient(options.url)
     if options.url
@@ -48,7 +49,7 @@ creation = service.create_training_client(
             "max_sequences": 64,
         }
     ),
-    memory=Memory(device_gib=24, spill_gib=128),
+    memory=Memory(device_gib=options.device_gib, spill_gib=128),
     progress=True,
 )
 (options.output / "run.json").write_text(
