@@ -10,6 +10,7 @@ include training. The scripts pass `builds.lm`, `measurements.lm` and
 | --- | --- |
 | [Qwen3-30B-A3B pretraining](pipeline/qwen30b/README.md) | Fixed-length FineWeb-Edu batches, microbatch search and eight- or sixteen-rank layout comparisons |
 | [Qwen3.5-397B-A17B full fine-tuning](pipeline/qwen35_397b/README.md) | Compare DP32 and four EP8 groups, then train on 32 GPUs at 32 and 64 GiB per GPU |
+| [Qwen3.6-35B-A3B full fine-tuning](pipeline/qwen36_35b/README.md) | Compare DP8 and EP8 with one 128K sequence per GPU and BF16 AdamW with stochastic rounding |
 | [Qwen3.8-2.4T-A95B-FP8 LoRA](pipeline/qwen38_2p4t/README.md) | Train rank-32 adapters with one 32K sequence per GPU and compare DP32 with four EP8 groups |
 | [GLM-5.3-Flash LoRA fine-tuning](pipeline/glm53_flash/README.md) | Loading a pretrained model, assistant-only supervision on 32K conversations and exporting trained adapters |
 | [Qwen4-35B-A3B fine-tuning](pipeline/qwen4/README.md) | One FineWeb-Edu sequence per update with rank-32 LoRA at 64K, 200K or 256K, or training the last two decoder blocks at 64K or 128K |

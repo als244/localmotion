@@ -1,0 +1,90 @@
+# Qwen3.6-35B-A3B full fine-tuning on eight H100s
+
+Fine-tune all **34,660,610,688 text decoder parameters** on FineWeb-Edu.
+Each GPU processes one independent 131,072-token sequence per update.
+Together the eight GPUs process 1,048,576 next-token targets. The budget is
+**75 GiB on the GPU and 112 GiB of host spill per rank**.
+
+[The workload](settings.py) uses the Qwen3.6 BF16 checkpoint and the
+Qwen3.5 MoE implementation. It optimizes next-token cross-entropy with
+AdamW. Gradients, master parameters and both moments use BF16. Stochastic
+rounding applies to parameter and moment updates. The model keeps
+DeltaNet's small `A_log` and `dt_bias` tensors in FP32.
+
+## Build on one GPU
+
+From the repository root, set the path to your local checkpoint and choose
+a directory for the artifacts.
+
+```bash
+export QWEN_CHECKPOINT=/path/to/Qwen3.6-35B-A3B
+export LOCALMOTION_OUTPUT="$PWD/runs/qwen36-35b-128k"
+python -m examples.pipeline.qwen36_35b.build
+```
+
+[Build](build.py) prints the parameter summary and writes four candidates
+to `builds.lm`. Both layouts use 8K projection chunks and 32K MoE chunks.
+Chunking preserves the full 128K attention span.
+
+| Layout | Routed experts per layer on each GPU | Retention choices |
+| --- | ---: | --- |
+| DP8 | 256 | `cost-input`, `cost-attention` |
+| EP8 | 32 | `cost-input`, `cost-attention` |
+
+Both policies let Plan retain intermediate tensors based on their cost.
+For stages that replay forward work, `cost-input` keeps the stage inputs
+and `cost-attention` also retains attention results.
+
+## Measure and plan
+
+Start a [LocalMotion service](../../../docs/python/client.md#start-the-service)
+on one node with eight H100s. Set `LOCALMOTION_URL` and
+`LOCALMOTION_TOKEN`. Use the node ID returned by
+`ServiceClient.list_hardware()` in place of `node-0` for both phases that
+use the service.
+
+```bash
+python -m examples.pipeline.qwen36_35b.measure --nodes node-0
+python -m examples.pipeline.qwen36_35b.plan --workers 4
+```
+
+[Measure](measure.py) writes `measurements.lm`. [Plan](plan.py) runs on CPU,
+selects the fastest feasible candidate and writes `plans.lm` and
+`plans.html`. To plan on another machine, copy `measurements.lm` into
+the output directory there. To compare the four candidates across GPU
+budgets, generate a Memory report and select **Compare builds**.
+
+```bash
+python -m examples.advanced.memory_report "$LOCALMOTION_OUTPUT/measurements.lm" \
+    --tokens-per-update 1048576 --spill-gib 112 \
+    --device-gib 8 12 16 20 24 28 32 36 40 44 48 52 56 60 64 68 72 75 76 80
+```
+
+## Execute
+
+Use the same [FineWeb-Edu token stream](../qwen35_397b/README.md#run-both-budgets)
+as the 397B example. The tokenizer vocabulary is shared with Qwen3.5.
+Thirteen updates require at least 13,631,489 tokens, including the final
+shifted target.
+
+```bash
+export QWEN_DATA="$PWD/data/fineweb-qwen35"
+python -m tools.datasets.prepare_text --tokenizer Qwen/Qwen3.5-2B \
+    --dataset HuggingFaceFW/fineweb-edu \
+    --revision 87f09149ef4734204d70ed1d046ddc9ca3f2b8f9 \
+    --files sample/10BT/000_00000.parquet --val-tokens 2253860 \
+    --max-train-tokens 100000000 --out "$QWEN_DATA"
+python -m examples.pipeline.qwen36_35b.execute --nodes node-0 \
+    --plans "$LOCALMOTION_OUTPUT/plans.lm" --output "$LOCALMOTION_OUTPUT/execution" \
+    --profile
+```
+
+For [Execute](execute.py), set `QWEN_CHECKPOINT` to the path visible to the
+workers and use a fresh execution directory. The [training loop](../_qwen_execute.py)
+uses a constant learning rate of `1e-5` and records every update in
+`results.json`. Update 11 supplies the Runtime report after ten ordinary
+updates. Per-GPU throughput is 131,072 divided by its duration in seconds.
+Open `execution/runtime.html` for rank zero, `ranks/` for the other seven
+reports and `raw/` for all eight trace archives. The optional `--profile`
+flag captures updates 12 and 13 in `nsys/`. This benchmark does not write
+a fine-tuned checkpoint.

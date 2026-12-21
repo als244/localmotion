@@ -1,4 +1,4 @@
-"""Run the four-node Qwen MoE examples and collect traces from every rank."""
+"""Run the distributed Qwen MoE examples and collect traces from every rank."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 from time import monotonic, sleep
 
 from examples.data.text import TokenBatches
-from examples.pipeline._qwen_moe import NODES, RANKS, worker_resources
+from examples.pipeline._qwen_moe import NODES, worker_resources
 from localmotion_client import Execution, ServiceClient
 
 
@@ -18,8 +18,8 @@ def save_json(path, value):
     temporary.replace(path)
 
 
-def save_runtime(result, output):
-    if result.artifact_issues or len(result.traces) != RANKS:
+def save_runtime(result, output, ranks):
+    if result.artifact_issues or len(result.traces) != ranks:
         raise RuntimeError(f"Incomplete runtime trace {result.artifact_issues}")
     for rank, trace in enumerate(result.traces):
         name = "runtime.html" if rank == 0 else f"ranks/rank-{rank}.html"
@@ -27,11 +27,11 @@ def save_runtime(result, output):
         trace.download(output / "raw" / f"rank-{rank}.zip").result()
 
 
-def save_profiles(training, directory):
+def save_profiles(training, directory, ranks):
     directory.mkdir()
     deadline = monotonic() + 360
     issues = []
-    for rank in range(RANKS):
+    for rank in range(ranks):
         capture = training.profiler_capture(rank=rank).result()
         while capture.record.status == "pending" and monotonic() < deadline:
             sleep(1)
@@ -54,6 +54,7 @@ def run_updates(
     plans,
     data,
     output,
+    node_count=NODES,
     ordinary_steps=10,
     profile=False,
     plan_name=None,
@@ -61,6 +62,7 @@ def run_updates(
     """Replay one plan from the base checkpoint, keeping one update queued."""
     if ordinary_steps < 1:
         raise ValueError("At least one ordinary step is required")
+    workers = worker_resources(nodes, node_count=node_count)
     trace_step = ordinary_steps + 1
     steps = trace_step + (2 if profile else 0)
     batches = TokenBatches(data, sequence_length, tokens // sequence_length)
@@ -71,7 +73,7 @@ def run_updates(
     training = service.create_training_client(
         plans=plans,
         plan_name=plan_name,
-        worker_resources=worker_resources(nodes),
+        worker_resources=workers,
         checkpoint_path=os.environ.get("QWEN_CHECKPOINT"),
         execution=Execution(profiler=profiler),
         progress=True,
@@ -104,17 +106,17 @@ def run_updates(
             if update == trace_step:
                 # The later profiler window can take minutes to finalize.
                 # Keep the training trace even if that separate capture fails.
-                save_runtime(result, output)
+                save_runtime(result, output, len(workers))
     finally:
         training.close().result()
 
     if profile:
-        save_profiles(training, output / "nsys")
+        save_profiles(training, output / "nsys", len(workers))
 
 
-def execute_cli(train, output, description):
+def execute_cli(train, output, description, *, node_count=NODES):
     parser = argparse.ArgumentParser(description=description)
-    parser.add_argument("--nodes", nargs=NODES, required=True)
+    parser.add_argument("--nodes", nargs=node_count, required=True)
     parser.add_argument("--plans", type=Path, default=output / "plans.lm")
     parser.add_argument("--plan", help="Select a named entry in the plan archive")
     parser.add_argument("--output", type=Path, default=output / "execution")

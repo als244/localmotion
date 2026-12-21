@@ -1,4 +1,4 @@
-"""The two four-node Qwen MoE examples use the same physical topology."""
+"""Rank layouts and node placement for Qwen MoE examples on eight-GPU nodes."""
 
 from dataclasses import replace
 
@@ -42,9 +42,11 @@ def layouts(*, routed_lora=False):
     return [dp, ep]
 
 
-def worker_resources(nodes):
-    if len(nodes) != NODES or len(set(nodes)) != NODES:
-        raise ValueError(f"Choose {NODES} distinct service nodes")
+def worker_resources(nodes, *, node_count=NODES):
+    if len(nodes) != node_count or len(set(nodes)) != node_count:
+        if node_count == 1:
+            raise ValueError("Choose one service node")
+        raise ValueError(f"Choose {node_count} distinct service nodes")
     return [
         Resources(node=node, devices=[index])
         for node in nodes

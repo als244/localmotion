@@ -183,18 +183,76 @@ def test_qwen38_fp8_lora(monkeypatch, tmp_path):
                 assert param.gradients == param.optimizer == param.compute_weights
 
 
-@pytest.mark.parametrize("example", ["qwen35_397b", "qwen38_2p4t"])
-def test_qwen_moe_places_each_ep_group_on_one_node(example):
+def test_qwen36_full_finetune(monkeypatch, tmp_path):
+    from examples.pipeline.qwen36_35b import settings
+    from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
+
+    monkeypatch.setenv("QWEN_CHECKPOINT", str(tmp_path))
+    setup = settings.workload()
+    assert setup.model == Model.from_pretrained(str(tmp_path.resolve()))
+    assert setup.objective == Objective("cross_entropy")
+    assert setup.optimizer == Optimizer(
+        "adamw",
+        precision={
+            "gradient_dtype": "bfloat16",
+            "master_dtype": "bfloat16",
+            "opt_state_dtype": "bfloat16",
+            "parameter_rounding": "stochastic",
+            "opt_state_rounding": "stochastic",
+        },
+    )
+    assert settings.SEQUENCE_LENGTH == 131_072
+    assert settings.TOKENS == 1_048_576
+    (dp, flat), (ep, grouped) = settings.candidates().by_layout()
+    assert flat == grouped
+    assert flat.microbatch_limits == {"max_sequence_length": 131072, "max_sequences": 1}
+    assert [
+        c.build.to_dict()["graph_pair_policy"]["config"]["name"] for c in flat.cases
+    ] == [
+        "cost-input",
+        "cost-attention",
+    ]
+    for case in flat.cases:
+        assert case.microbatch_size == settings.SEQUENCE_LENGTH
+        assert case.build.to_dict()["chunking"]["config"] == {
+            "token_capacity": 131072,
+            "chunk_size": 8192,
+            "expert_chunk_size": 32768,
+        }
+    for layout, local_count in ((dp, 256), (ep, 32)):
+        banks = (
+            ParameterGeometry(
+                ("blocks.0.moe.experts.gate_up_weight",),
+                (local_count, 1024, 2048),
+                True,
+                storage_bytes=local_count * 1024 * 2048 * 2,
+            ),
+            ParameterGeometry(
+                ("blocks.0.moe.experts.down_weight",),
+                (local_count, 2048, 512),
+                True,
+                storage_bytes=local_count * 2048 * 512 * 2,
+            ),
+        )
+        for bank in resolve_parameters(layout, banks):
+            assert bank.global_shape[0] == 256
+            assert bank.optimizer == bank.gradients == bank.compute_weights
+
+
+@pytest.mark.parametrize(
+    "example,count", [("qwen35_397b", 4), ("qwen38_2p4t", 4), ("qwen36_35b", 1)]
+)
+def test_qwen_moe_places_each_ep_group_on_one_node(example, count):
     measure = import_module(f"examples.pipeline.{example}.measure").measure
 
     service = Mock()
-    nodes = ["first", "second", "third", "fourth"]
+    nodes = [f"node-{i}" for i in range(count)]
     measure(service, nodes)
     workers = service.measure_training.call_args.kwargs["worker_resources"]
     assert [(w.node, list(w.devices)) for w in workers] == [
         (node, [index]) for node in nodes for index in range(8)
     ]
-    with pytest.raises(ValueError, match="distinct"):
+    with pytest.raises(ValueError, match=r"distinct|one service node"):
         measure(service, ["first"] * 4)
 
 
@@ -204,6 +262,7 @@ def test_qwen_moe_places_each_ep_group_on_one_node(example):
         ("qwen35_397b", 32, 2_097_152),
         ("qwen35_397b", 64, 2_097_152),
         ("qwen38_2p4t", 75, 1_048_576),
+        ("qwen36_35b", 75, 1_048_576),
     ],
 )
 def test_qwen_moe_plan_budgets(monkeypatch, tmp_path, example, budget, tokens):
@@ -225,22 +284,26 @@ def test_qwen_moe_plan_budgets(monkeypatch, tmp_path, example, budget, tokens):
 
 @pytest.mark.parametrize("profile", [False, True])
 @pytest.mark.parametrize(
-    "example,length,sequences",
-    [("qwen35_397b", 8192, 256), ("qwen38_2p4t", 32768, 32)],
+    "example,length,sequences,ranks",
+    [
+        ("qwen35_397b", 8192, 256, 32),
+        ("qwen38_2p4t", 32768, 32, 32),
+        ("qwen36_35b", 131072, 8, 8),
+    ],
 )
 def test_qwen_moe_trace_and_capture(
-    monkeypatch, tmp_path, profile, example, length, sequences
+    monkeypatch, tmp_path, profile, example, length, sequences, ranks
 ):
     from examples.pipeline._qwen_moe import worker_resources
 
     execute = import_module(f"examples.pipeline.{example}.execute")
     batches = Mock(return_value=list(range(13)))
     monkeypatch.setattr("examples.pipeline._qwen_execute.TokenBatches", batches)
-    nodes = [f"node-{i}" for i in range(4)]
+    nodes = [f"node-{i}" for i in range(ranks // 8)]
     service = Mock()
     training = service.create_training_client.return_value.result.return_value
     training.get_config.return_value.to_dict.return_value = {}
-    traces = [Mock() for _ in range(32)]
+    traces = [Mock() for _ in range(ranks)]
     results = []
     for step in range(1, 14):
         result = Mock(
@@ -264,7 +327,7 @@ def test_qwen_moe_trace_and_capture(
     )
     batches.assert_called_once_with(tmp_path, length, sequences)
     options = service.create_training_client.call_args.kwargs
-    assert options["worker_resources"] == worker_resources(nodes)
+    assert options["worker_resources"] == worker_resources(nodes, node_count=ranks // 8)
     profiler = options["execution"].profiler
     assert profiler == ({"start_step": 12, "num_steps": 2} if profile else None)
     count = 13 if profile else 11
@@ -274,8 +337,8 @@ def test_qwen_moe_trace_and_capture(
     assert json.loads((output / "results.json").read_text())[-1] == {"step": count}
     training.close.assert_called_once()
     traces[0].download_report.assert_called_once_with(output / "runtime.html")
-    traces[31].download.assert_called_once_with(output / "raw/rank-31.zip")
-    assert training.profiler_capture.call_count == (32 if profile else 0)
+    traces[-1].download.assert_called_once_with(output / f"raw/rank-{ranks - 1}.zip")
+    assert training.profiler_capture.call_count == (ranks if profile else 0)
 
 
 def test_qwen_moe_runtime_trace_survives_a_later_profile_failure(monkeypatch, tmp_path):
