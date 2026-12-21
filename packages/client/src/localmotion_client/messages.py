@@ -26,7 +26,7 @@ class Media:
     data: bytes
     kind: ClassVar[str]
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not isinstance(self.data, bytes) or not 0 < len(self.data) <= MAX_BYTES:
             raise ValueError("expected nonempty encoded media bytes up to 16 MiB")
 
@@ -94,7 +94,7 @@ class Message:
     role: str
     content: tuple[str | Media, ...]
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.role not in ("system", "user", "assistant") or not self.content:
             raise ValueError("expected a system, user or assistant role with content")
         for part in self.content:
@@ -108,7 +108,7 @@ class MessageBatch(tuple[Datum, ...]):
     """Inline messages to be processed once by the installed workload."""
 
 
-def _encode(conversation, available):
+def _encode(conversation: Iterable[Mapping[str, Any]], available: int) -> bytes:
     header = []
     blobs = []
     count = size = 0
@@ -121,7 +121,7 @@ def _encode(conversation, available):
         if not isinstance(body, Sequence) or count + len(body) > _MAX_PARTS:
             raise ValueError("expected at most 128 ordered parts per conversation")
         message = Message(turn["role"], tuple(body))
-        parts = []
+        parts: list[str | list[str | int]] = []
         for part in message.content:
             count += 1
             if isinstance(part, str):
@@ -161,7 +161,7 @@ def message_batch(conversations: Iterable[Iterable[Mapping[str, Any]]]) -> Messa
     MessageBatch
         A complete submission for ``step``, ``forward_backward`` or ``forward``.
     """
-    records = []
+    records: list[Datum] = []
     available = MAX_BYTES
     for turns in conversations:
         if len(records) >= MAX_RECORDS:
@@ -203,7 +203,7 @@ def _decode(datum: Datum) -> tuple[Message, ...]:
         count += len(parts)
         if count > _MAX_PARTS:
             raise ValueError("too many message parts")
-        content = []
+        content: list[str | Media] = []
         for part in parts:
             if isinstance(part, str):
                 content.append(part)

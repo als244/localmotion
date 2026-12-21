@@ -72,6 +72,35 @@ def test_invalid_images_and_incomplete_spans():
             image_text_batch(cfg, [seq], [imgs])
 
 
+@pytest.mark.parametrize(
+    "vision, field",
+    [
+        (True, "resolved image_text settings"),
+        ({"video_token": 8}, "image_token"),
+        ({"image_token": "9"}, "image_token"),
+        ({"image_token": 9, "video_token": False}, "video_token"),
+    ],
+)
+def test_invalid_vision_settings_name_the_missing_or_invalid_field(vision, field):
+    cfg = config(4, 3, 16, 16)
+    cfg.model = Model("fixture", config={"vision": vision})
+    with pytest.raises(ValueError, match=field):
+        image_text_batch(cfg, [[1, 2]], [[]])
+
+
+@pytest.mark.parametrize("side", ["symbolic", 0])
+def test_even_an_image_free_document_needs_resolved_tile_dimensions(side):
+    with pytest.raises(ValueError, match=r"inputs\.tiles dimension"):
+        image_text_batch(config(4, 3, side, side), [[1, 2]], [[]])
+
+
+def test_missing_tile_field_fails_before_packing():
+    cfg = config(4, 3, 16, 16)
+    cfg.inputs = InputSchema([TensorField(("inputs", "tokens"), "int32")], [])
+    with pytest.raises(ValueError, match=r"inputs\.tiles shape"):
+        image_text_batch(cfg, [[1, 2]], [[]])
+
+
 def test_exact_dtype_is_opt_in_and_survives_transport():
     field = TensorField(("inputs", "encoded"), "uint8", (3,), exact_dtype=True)
     assert TensorField.from_dict(field.to_dict()) == field

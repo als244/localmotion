@@ -90,7 +90,7 @@ def observed_cost(observation: Mapping[str, Any]) -> TaskOverlapCost | None:
 
 
 def _trial_median(trials: Sequence[Mapping[str, Any]], key: str) -> float | None:
-    times = [trial[key] for trial in trials if trial.get(key) is not None]
+    times: list[float] = [trial[key] for trial in trials if trial.get(key) is not None]
     if not times or not all(
         isinstance(t, (float, int)) and math.isfinite(t) and t > 0 for t in times
     ):

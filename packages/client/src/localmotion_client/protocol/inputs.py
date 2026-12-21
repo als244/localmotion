@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from .._records import Record, Value, freeze, integer, names, number, record, text
 
@@ -114,7 +114,7 @@ class TensorField(Record):
     validity: Sequence[str] | None = None
     exact_dtype: bool = False
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         result = super().to_dict()
         if not self.exact_dtype:
             result.pop("exact_dtype")

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from .._records import Record, integer, mapping, names, number, record, text
 from .checkpoint_settings import SaveSettings
@@ -163,7 +163,7 @@ class OperationRequest(Record):
     restore: str | None = None
     message_version: int = 0
 
-    def to_dict(self):
+    def to_dict(self) -> dict[str, Any]:
         result = super().to_dict()
         if not self.message_version:
             result.pop("message_version")

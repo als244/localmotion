@@ -2,10 +2,15 @@
 
 from collections.abc import Sequence
 from itertools import product
+from typing import TypedDict
 
 from .._records import integer
 from ..config.preparation import BuildCandidates, BuildCase, BuildOptions, Policy
 from ..parallelism import Parallelism
+
+
+class _PartitionOption(TypedDict, total=False):
+    partition: Policy
 
 
 def text_build_candidates(
@@ -110,13 +115,15 @@ def text_build_candidates(
             "max_sequence_length": max_sequence_length,
             "max_sequences": max_sequences_per_microbatch,
         }
+    # Omission inherits the preset. An explicit None is invalid for partition.
+    boundary: _PartitionOption = {} if partition is None else {"partition": partition}
     return BuildCandidates(
         microbatch_limits=limits,
         cases=[
             BuildCase(
                 tokens,
                 BuildOptions(
-                    **({"partition": partition} if partition is not None else {}),
+                    **boundary,
                     chunking=(
                         None
                         if projection == expert == heads == 0

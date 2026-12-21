@@ -44,7 +44,7 @@ class IntegerRuns:
 
     runs: Sequence[tuple[int, int]]
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not self.runs:
             raise ValueError("representative runs must be nonempty")
         runs = []

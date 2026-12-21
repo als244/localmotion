@@ -97,9 +97,9 @@ def reuse_packed_views(graph: GraphModule, assignments: dict[Node, int]) -> None
                 for node in reversed(path):
                     key = (destination, node)
                     if key not in copies:
-                        duplicate = graph.graph.node_copy(
-                            node, lambda _, parent=parent: parent
-                        )
+                        # Each view has one input, now supplied by its local parent.
+                        inputs = {node.all_input_nodes[0]: parent}
+                        duplicate = graph.graph.node_copy(node, inputs.__getitem__)
                         assignments[duplicate] = destination
                         copies[key] = duplicate
                     parent = copies[key]

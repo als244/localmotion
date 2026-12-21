@@ -146,7 +146,7 @@ def _write_plan_views(
                 offset = offsets[fingerprint] = views.seek(0, SEEK_END)
                 views.write(payload)
             entries[rank, identity, mode] = offset, len(payload), label
-        first = {}
+        first: dict[int, int] = {}
         for index, key in enumerate(
             sorted(entries, key=lambda k: (k[0], k[1], k[2] != "fresh"))
         ):

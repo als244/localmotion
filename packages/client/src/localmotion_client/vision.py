@@ -1,10 +1,11 @@
 """CPU helpers for packed RGB and text. The model supplies the tile layout."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 from ._records import integer
 from .config.preparation import BuildCandidates
@@ -50,13 +51,15 @@ def image_text_build_candidates(
     )
 
 
-def _tiles(image, shape, *, video=False):
+def _tiles(
+    image: ArrayLike, shape: tuple[int, ...], *, video: bool = False
+) -> tuple[NDArray[np.uint8], tuple[int, int, int, int]]:
     rgb = np.asarray(image)
     if len(shape) == 5 and shape[:3] == (4, 3, 2):
         if video:
             if rgb.ndim != 4 or rgb.shape[0] != 2:
                 raise ValueError("video placeholders need exactly two RGB frames")
-            frames = rgb
+            frames = (rgb[0], rgb[1])
         else:
             frames = (rgb, rgb)
         planes = []
@@ -133,14 +136,20 @@ def image_text_batch(
         Packed text targets, image tiles and their placement metadata.
     """
     vision = config.model.config.get("vision")
-    if not vision:
+    if not isinstance(vision, Mapping):
         raise ValueError("image_text_batch requires resolved image_text settings")
-    placeholder = vision["image_token"]
+    placeholder = integer(vision.get("image_token"), "vision.image_token")
     video = vision.get("video_token")
-    shape = next(
-        tuple(f.shape[1:])
-        for f in config.inputs.fields
-        if f.path == ("inputs", "tiles")
+    if video is not None:
+        video = integer(video, "vision.video_token")
+    tile_shape = next(
+        (f.shape[1:] for f in config.inputs.fields if f.path == ("inputs", "tiles")),
+        None,
+    )
+    if not tile_shape:
+        raise ValueError("image_text_batch requires a resolved inputs.tiles shape")
+    shape = tuple(
+        integer(dim, "inputs.tiles dimension", minimum=1) for dim in tile_shape
     )
     expanded = []
     masks = []
@@ -176,7 +185,11 @@ def image_text_batch(
         expanded.append(np.repeat(ids, repeats))
         masks.append((~visual, repeats))
 
-    def mask(allowed, repeats, supplied=None):
+    def mask(
+        allowed: NDArray[np.bool_],
+        repeats: NDArray[np.int64],
+        supplied: ArrayLike | None = None,
+    ) -> NDArray[np.bool_]:
         if supplied is not None:
             array = np.asarray(supplied)
             if array.shape != allowed.shape or not np.isin(array, [0, 1]).all():
