@@ -1,7 +1,7 @@
 """Enrich saved compute measurements with independently measured collective overlap."""
 
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack
 from time import perf_counter
 from typing import Any
@@ -20,8 +20,10 @@ from localmotion.communication.binding.groups import GroupBindings
 from localmotion.communication.info import CommunicationInfo
 from localmotion.communication.overlap import OverlapRoute, overlap_routes
 from localmotion.communication.requests import collective_requests
+from localmotion.diagnostics.progress import event
 from localmotion.operator_preparation.lifecycle import LoadedPreparations
 from localmotion.pytorch.accelerator import resolve_device
+from localmotion.pytorch.failures import device_exhausted
 from localmotion.pytorch.task_inputs import prepare_inputs
 from localmotion.pytorch.toolchain import build_setup
 from localmotion.resources.description import resource_groups
@@ -103,8 +105,11 @@ def measure_overlap(
     following rendezvous at the Program's world size. Provider resources use
     separate process groups and run as part of the actual timed task. Tasks
     with their own observed framework collectives, routes that do not fit,
-    and unsupported samples remain uncalibrated. A Program without collective
-    routes gets an empty overlay. Workers must agree on task and route order.
+    and unsupported samples remain uncalibrated. If a worker runs out of memory
+    allocating or warming a probe, all workers omit that buffer size and try
+    smaller transfers. Errors in timed trials still propagate.
+    A Program without collective routes gets an empty overlay. Workers must
+    agree on task and route order.
 
     Parameters
     ----------
@@ -325,6 +330,54 @@ def measure_overlap(
         groups.close()
 
 
+def _warm_probe(
+    size: int,
+    invoke: Callable[[], Any],
+    stream: torch.cuda.Stream,
+    groups: GroupBindings,
+    cleanup: ExitStack,
+    timing: dict[str, float],
+) -> tuple[ProbeWorkspace | None, bool]:
+    """Agree on buffer allocation and untimed warmup before issuing any probes."""
+    with ExitStack() as attempt:
+        before = perf_counter()
+        workspace, failure = None, None
+        try:
+            workspace = ProbeWorkspace(size, stream)
+            attempt.callback(workspace.close)
+        except Exception as error:
+            if not device_exhausted(error):
+                failure = str(error)
+        groups.check(failure)
+        allocated = all(groups.gather(workspace is not None))
+        timing["buffer_seconds"] = timing.get("buffer_seconds", 0.0) + (
+            perf_counter() - before
+        )
+        if not allocated:
+            return None, False
+
+        before = perf_counter()
+        count = None
+        try:
+            count = task_collective_count(invoke, stream)
+        except Exception as error:
+            if not device_exhausted(error):
+                failure = str(error)
+        groups.check(failure)
+        counts = groups.gather(count)
+        timing["warmup_seconds"] = timing.get("warmup_seconds", 0.0) + (
+            perf_counter() - before
+        )
+        if any(counts):
+            return None, True
+        if None in counts:
+            # An allocation failure can interrupt the warmup before its sync.
+            stream.synchronize()
+            return None, False
+        cleanup.enter_context(attempt.pop_all())
+        return workspace, False
+
+
 class _OverlapSession(MeasurementSession):
     def __init__(
         self,
@@ -538,41 +591,37 @@ class _OverlapSession(MeasurementSession):
                         - (32 << 20)
                     )
                 )
-                admitted = []
-                for route in pending:
-                    if spare < route.buffer_bytes:
-                        evidence.append(
-                            {
-                                "timing_class": route.timing_class,
-                                "bytes": route.bytes,
-                                "status": "insufficient_device_memory",
-                            }
-                        )
-                    else:
-                        admitted.append(route)
                 timing["admission_seconds"] = perf_counter() - before
-                if admitted:
-                    before = perf_counter()
-                    workspace, failure = None, None
-                    try:
-                        workspace = ProbeWorkspace(
-                            max(route.buffer_bytes for route in admitted), stream
-                        )
-                        cleanup.callback(workspace.close)
-                    except Exception as error:
-                        failure = str(error)
-                    self.groups.check(failure)
-                    assert workspace is not None
-                    timing["buffer_seconds"] = perf_counter() - before
-                    before = perf_counter()
-                    count, failure = 0, None
-                    try:
-                        count = task_collective_count(invoke, stream)
-                    except Exception as error:
-                        failure = str(error)
-                    self.groups.check(failure)
-                    communicating = any(self.groups.gather(bool(count)))
-                    timing["warmup_seconds"] = perf_counter() - before
+                while True:
+                    admitted = []
+                    for route in pending:
+                        if spare < route.buffer_bytes:
+                            evidence.append(
+                                {
+                                    "timing_class": route.timing_class,
+                                    "bytes": route.bytes,
+                                    "status": "insufficient_device_memory",
+                                }
+                            )
+                        else:
+                            admitted.append(route)
+                    if not admitted:
+                        break
+                    size = max(route.buffer_bytes for route in admitted)
+                    workspace, communicating = _warm_probe(
+                        size, invoke, stream, self.groups, cleanup, timing
+                    )
+                    if workspace is not None or communicating:
+                        break
+                    # The live-byte bound cannot predict allocator fragmentation.
+                    # Drop this size on every rank and retry the next real size.
+                    # Never retry or clear the allocator inside a timed trial.
+                    event(
+                        f"Overlap {key[:12]} skipped {size / (1 << 20):,.2f} MiB "
+                        "buffer after device allocation failure during setup"
+                    )
+                    pending, spare = admitted, size - 1
+                    torch.cuda.empty_cache()
                 for route in admitted if not communicating else ():
                     assert workspace is not None
                     before = perf_counter()
