@@ -3,20 +3,10 @@
 import argparse
 import os
 
-from localmotion_client import Resources, ServiceClient
+from examples.pipeline._qwen_moe import NODES, worker_resources
+from localmotion_client import ServiceClient
 
-from .settings import GPUS_PER_NODE, NODES, OUTPUT
-
-
-def worker_resources(nodes):
-    if len(nodes) != NODES or len(set(nodes)) != NODES:
-        raise ValueError(f"Choose {NODES} distinct service nodes")
-    # Each contiguous group of ranks must share an intra-node fabric.
-    return [
-        Resources(node=node, devices=[index])
-        for node in nodes
-        for index in range(GPUS_PER_NODE)
-    ]
+from .settings import OUTPUT
 
 
 def measure(service, nodes):

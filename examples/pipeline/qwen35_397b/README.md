@@ -30,7 +30,8 @@ consecutive ranks for each eight-GPU node. Within a node each rank computes
 with 64 of the 512 experts in each block. Only ranks with the same local
 index across nodes shard that slice. For example, ranks 0, 8, 16 and 24
 share the first slice. Non-expert parameters use the same 32-way storage
-as DP32. See [settings.py](settings.py) for the declarations.
+as DP32. See the [layout declarations](../_qwen_moe.py) and the
+[workload settings](settings.py).
 
 ## Preparation
 

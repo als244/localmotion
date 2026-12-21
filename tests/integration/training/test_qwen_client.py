@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import sys
 from dataclasses import replace
+from importlib import import_module
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import MagicMock, Mock
@@ -103,8 +104,59 @@ def test_qwen35_397b_full_finetune(monkeypatch, tmp_path):
         assert norm.optimizer.groups == world
 
 
-def test_qwen35_397b_places_each_ep_group_on_one_node():
-    from examples.pipeline.qwen35_397b.measure import measure
+def test_qwen38_fp8_lora(monkeypatch, tmp_path):
+    from examples.pipeline.qwen38_2p4t import settings
+    from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
+
+    monkeypatch.setenv("QWEN_CHECKPOINT", str(tmp_path))
+    setup = settings.workload()
+    assert setup.model == Model.from_pretrained(
+        str(tmp_path.resolve()), lora=LoRA(rank=32, alpha=32)
+    )
+    assert setup.objective == Objective("cross_entropy")
+    assert setup.optimizer == Optimizer(
+        "adamw",
+        precision=dict.fromkeys(
+            ("gradient_dtype", "master_dtype", "opt_state_dtype"), "float32"
+        ),
+    )
+    (dp, flat), (ep, grouped) = settings.candidates().by_layout()
+    assert flat == grouped
+    assert flat.microbatch_limits == {"max_sequence_length": 32768, "max_sequences": 1}
+    (case,) = flat.cases
+    assert case.microbatch_size == 32768
+    assert case.build.to_dict()["graph_pair_policy"]["config"]["name"] == "cost-input"
+    assert settings.TOKENS == 1_048_576
+    world = (tuple(range(32)),)
+    copies = tuple(tuple(range(i, 32, 8)) for i in range(8))
+    for layout, count, owners in [(dp, 512, world), (ep, 64, copies)]:
+        shapes = {
+            "gate_up_weight": (count, 4096, 8192),
+            "down_weight": (count, 8192, 2048),
+            "lora_gate_up_b": (count, 4096, 32),
+            "lora_down_a": (count, 32, 2048),
+            "lora_gate_up_a": (1, 64, 8192),
+            "lora_down_b": (1, 8192, 32),
+        }
+        geometry = tuple(
+            ParameterGeometry(
+                (f"blocks.0.moe.experts.{name}",), shape, name.startswith("lora_")
+            )
+            for name, shape in shapes.items()
+        )
+        for param, item in zip(
+            resolve_parameters(layout, geometry), geometry, strict=True
+        ):
+            shared = item.shape[0] == 1
+            assert param.global_shape[0] == (1 if shared else 512)
+            assert param.compute_weights.groups == (world if shared else owners)
+            if item.trainable:
+                assert param.gradients == param.optimizer == param.compute_weights
+
+
+@pytest.mark.parametrize("example", ["qwen35_397b", "qwen38_2p4t"])
+def test_qwen_moe_places_each_ep_group_on_one_node(example):
+    measure = import_module(f"examples.pipeline.{example}.measure").measure
 
     service = Mock()
     nodes = ["first", "second", "third", "fourth"]
@@ -117,30 +169,44 @@ def test_qwen35_397b_places_each_ep_group_on_one_node():
         measure(service, ["first"] * 4)
 
 
-@pytest.mark.parametrize("budget", [32, 64])
-def test_qwen35_397b_plan_budgets(monkeypatch, tmp_path, budget):
-    from examples.pipeline.qwen35_397b import settings
-
+@pytest.mark.parametrize(
+    "example,budget,tokens",
+    [
+        ("qwen35_397b", 32, 2_097_152),
+        ("qwen35_397b", 64, 2_097_152),
+        ("qwen38_2p4t", 75, 1_048_576),
+    ],
+)
+def test_qwen_moe_plan_budgets(monkeypatch, tmp_path, example, budget, tokens):
+    settings = import_module(f"examples.pipeline.{example}.settings")
     plan = Mock()
     monkeypatch.setattr("localmotion.plan_training", plan)
     target = tmp_path / str(budget)
-    monkeypatch.setattr(
-        sys, "argv", ["plan", "--device-gib", str(budget), "--output", str(target)]
-    )
-    runpy.run_module("examples.pipeline.qwen35_397b.plan", run_name="__main__")
+    argv = ["plan", "--output", str(target)]
+    if budget != 75:
+        argv.extend(["--device-gib", str(budget)])
+    monkeypatch.setattr(sys, "argv", argv)
+    runpy.run_module(f"examples.pipeline.{example}.plan", run_name="__main__")
     args, options = plan.call_args
     assert args == (settings.OUTPUT / "measurements.lm", target / "plans.lm")
     assert options["report"] == target / "plans.html"
     assert list(options["plan_candidates"].memory) == [Memory(budget, 112)]
-    assert options["global_batch"] == BatchConfig(limits={"token_capacity": 2_097_152})
+    assert options["global_batch"] == BatchConfig(limits={"token_capacity": tokens})
 
 
 @pytest.mark.parametrize("profile", [False, True])
-def test_qwen35_397b_trace_and_capture(monkeypatch, tmp_path, profile):
-    from examples.pipeline.qwen35_397b import execute
+@pytest.mark.parametrize(
+    "example,length,sequences",
+    [("qwen35_397b", 8192, 256), ("qwen38_2p4t", 32768, 32)],
+)
+def test_qwen_moe_trace_and_capture(
+    monkeypatch, tmp_path, profile, example, length, sequences
+):
+    from examples.pipeline._qwen_moe import worker_resources
 
+    execute = import_module(f"examples.pipeline.{example}.execute")
     batches = Mock(return_value=list(range(13)))
-    monkeypatch.setattr(execute, "TokenBatches", batches)
+    monkeypatch.setattr("examples.pipeline._qwen_execute.TokenBatches", batches)
     nodes = [f"node-{i}" for i in range(4)]
     service = Mock()
     training = service.create_training_client.return_value.result.return_value
@@ -167,9 +233,9 @@ def test_qwen35_397b_trace_and_capture(monkeypatch, tmp_path, profile):
         output=output,
         profile=profile,
     )
-    batches.assert_called_once_with(tmp_path, 8192, 256)
+    batches.assert_called_once_with(tmp_path, length, sequences)
     options = service.create_training_client.call_args.kwargs
-    assert options["worker_resources"] == execute.worker_resources(nodes)
+    assert options["worker_resources"] == worker_resources(nodes)
     profiler = options["execution"].profiler
     assert profiler == ({"start_step": 12, "num_steps": 2} if profile else None)
     count = 13 if profile else 11
@@ -181,6 +247,43 @@ def test_qwen35_397b_trace_and_capture(monkeypatch, tmp_path, profile):
     traces[0].download_report.assert_called_once_with(output / "runtime.html")
     traces[31].download.assert_called_once_with(output / "raw/rank-31.zip")
     assert training.profiler_capture.call_count == (32 if profile else 0)
+
+
+def test_qwen_moe_runtime_trace_survives_a_later_profile_failure(monkeypatch, tmp_path):
+    from examples.pipeline.qwen38_2p4t import execute
+
+    monkeypatch.setattr(
+        "examples.pipeline._qwen_execute.TokenBatches", lambda *_: range(4)
+    )
+    service = Mock()
+    training = service.create_training_client.return_value.result.return_value
+    training.get_config.return_value.to_dict.return_value = {}
+    traces = [Mock() for _ in range(32)]
+    updates = []
+    for step in (1, 2, 3):
+        result = Mock(
+            completed_updates=step, execution_seconds=1.0, loss=2.0, artifact_issues=[]
+        )
+        result.record.to_dict.return_value = {"step": step}
+        result.traces = traces if step == 2 else []
+        updates.append(Mock(result=Mock(return_value=result)))
+    updates.append(Mock(result=Mock(side_effect=RuntimeError("profile failed"))))
+    training.step.side_effect = updates
+    output = tmp_path / "execution"
+    with pytest.raises(RuntimeError, match="profile failed"):
+        execute.train(
+            service,
+            nodes=[f"node-{i}" for i in range(4)],
+            plans=tmp_path / "plans.lm",
+            data=tmp_path,
+            output=output,
+            ordinary_steps=1,
+            profile=True,
+        )
+    training.close.assert_called_once()
+    traces[0].download_report.assert_called_once_with(output / "runtime.html")
+    traces[31].download.assert_called_once_with(output / "raw/rank-31.zip")
+    assert json.loads((output / "results.json").read_text())[-1] == {"step": 3}
 
 
 @pytest.mark.parametrize(
