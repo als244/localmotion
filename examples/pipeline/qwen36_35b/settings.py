@@ -38,8 +38,6 @@ def candidates():
         microbatch_tokens=[SEQUENCE_LENGTH],
         max_sequence_length=SEQUENCE_LENGTH,
         max_sequences_per_microbatch=1,
-        projection_chunks=[8192],
-        moe_chunks=[32768],
         retention=["cost-input", "cost-attention"],
         parallelism=[
             data_parallel(RANKS),

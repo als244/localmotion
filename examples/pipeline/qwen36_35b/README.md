@@ -23,8 +23,8 @@ python -m examples.pipeline.qwen36_35b.build
 ```
 
 [Build](build.py) prints the parameter summary and writes four candidates
-to `builds.lm`. Both layouts use 8K projection chunks and 32K MoE chunks.
-Chunking preserves the full 128K attention span.
+to `builds.lm`. Both layouts process each 128K microbatch without projection
+or MoE chunking.
 
 | Layout | Routed experts per layer on each GPU | Retention choices |
 | --- | ---: | --- |

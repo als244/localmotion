@@ -214,11 +214,7 @@ def test_qwen36_full_finetune(monkeypatch, tmp_path):
     ]
     for case in flat.cases:
         assert case.microbatch_size == settings.SEQUENCE_LENGTH
-        assert case.build.to_dict()["chunking"]["config"] == {
-            "token_capacity": 131072,
-            "chunk_size": 8192,
-            "expert_chunk_size": 32768,
-        }
+        assert case.build.to_dict()["chunking"] is None
     for layout, local_count in ((dp, 256), (ep, 32)):
         banks = (
             ParameterGeometry(
