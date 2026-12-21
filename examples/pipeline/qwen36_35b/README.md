@@ -11,7 +11,7 @@ AdamW. Gradients, master parameters and both moments use BF16. Stochastic
 rounding applies to parameter and moment updates. The model keeps
 DeltaNet's small `A_log` and `dt_bias` tensors in FP32.
 
-## Build on one GPU
+## Build on one H100
 
 From the repository root, set the path to your local checkpoint and choose
 a directory for the artifacts.
@@ -41,7 +41,9 @@ Start a [LocalMotion service](../../../docs/python/client.md#start-the-service)
 on one node with eight H100s. Set `LOCALMOTION_URL` and
 `LOCALMOTION_TOKEN`. Use the node ID returned by
 `ServiceClient.list_hardware()` in place of `node-0` for both phases that
-use the service.
+use the service. For `--profile`, configure the
+[distributed profiler limits](../../../docs/python/advanced/deployment.md#service-limits-for-the-distributed-pipeline-examples)
+before starting the service.
 
 ```bash
 python -m examples.pipeline.qwen36_35b.measure --nodes node-0

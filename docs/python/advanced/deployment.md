@@ -119,9 +119,10 @@ Closing a client connection does not stop accepted work. See
 
 ### Service limits for the distributed pipeline examples
 
-The Qwen and GLM examples used 64 GiB of preparation host memory, 64 GiB of
-preparation disk and 192 GiB of temporary disk. Set these limits on the service
-that handles Measure and Execute. The per-rank training budgets are set in Plan.
+The Qwen3-30B and GLM examples used 64 GiB of preparation host memory,
+64 GiB of preparation disk and 192 GiB of temporary disk. Set these limits
+on the service that handles Measure and Execute. Plan sets the per-rank
+training budgets separately.
 
 ```python
 from dataclasses import replace
@@ -146,6 +147,31 @@ disk (`disk_bytes`) per worker, and 240 seconds to finalize (`finish_seconds`).
 On one node, each captured worker reserves that disk allowance twice, once for
 Nsight's working files and once for the downloadable report. At 3 GiB per
 worker, all eight captures together reserve 48 GiB of temporary disk.
+
+The Qwen3.6-35B full fine-tuning example measures and runs 128K sequences
+on one eight-GPU node. For its two-update Nsight capture, the service used
+`temporary_disk_bytes=512 << 30` and these profiler limits. Apply them to
+the limits above before starting the service.
+
+```python
+limits = replace(
+    limits,
+    temporary_disk_bytes=512 << 30,
+    creation=replace(
+        limits.creation,
+        profiler=replace(
+            limits.creation.profiler,
+            host_bytes=2 << 30,
+            disk_bytes=16 << 30,
+            finish_seconds=330,
+        ),
+    ),
+)
+```
+
+The eight captures reserve a combined 256 GiB of temporary disk in addition
+to preparation and runtime storage. Omit `--profile` to collect the Runtime
+report alone.
 
 ## Checkpoint lookup and component packages
 
