@@ -57,6 +57,9 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
     <th rowspan="2">Seq /<br />Global Batch</th><th rowspan="2">Host<br />(GiB)</th><th rowspan="2">Predicted<br />Perf.</th>
     <th colspan="2" scope="colgroup">Measured</th><th rowspan="2">Run</th>
   </tr><tr><th>GPU (GiB)</th><th>tok/s/GPU</th></tr></thead><tbody>
+    <tr><td><strong>Qwen3.8-2.4T-A95B-FP8</strong><br />LoRA</td><td align="center">32 × H100</td>
+      <td align="right">32K / 1M</td><td align="right">112</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen38-2p4t-fp8-lora/memory.html">Memory</a></td><td align="right">75</td><td align="right"><strong>381</strong></td>
+      <td><a href="examples/pipeline/qwen38_2p4t/README.md#run-the-selected-plan">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen38-2p4t-fp8-lora/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen38-2p4t-fp8-lora/runtime.html">Runtime</a></td></tr>
     <tr><td rowspan="2"><strong>Qwen3.5-397B-A17B</strong><br />Full Finetune</td><td rowspan="2" align="center">32 × H100</td>
       <td rowspan="2" align="right">8K / 2M</td><td align="right">112</td><td rowspan="2"><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-32gib/memory.html">Memory</a></td><td align="right">32</td><td align="right"><strong>2,011</strong></td>
       <td><a href="examples/pipeline/qwen35_397b/README.md#run-both-budgets">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-32gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-397b-a17b-32gib/runtime.html">Runtime</a></td></tr>
