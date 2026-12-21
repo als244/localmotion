@@ -1,10 +1,10 @@
 """Bounded staging and immutable execution-lifetime settings."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Self
 
-from .._records import Record, Value, integer, mapping, number
+from .._records import Record, Value, integer, mapping, names, number, text
 
 
 @dataclass(frozen=True)
@@ -32,8 +32,10 @@ class Execution(Record):
         gradients. None never expires.
     profiler : mapping, optional
         Capture ``num_steps`` consecutive optimizer updates starting at the
-        one-based ``start_step`` (both default to 2). Omit ``ranks`` to
-        capture every worker or supply a list of global logical ranks.
+        one-based ``start_step`` (both default to 2). By default, capture the
+        lowest global rank on each participating node. Set ``ranks`` to
+        ``"all"`` or a list of global logical ranks, or supply ``nodes``
+        with a list of service node IDs to capture every worker on those nodes.
         The capture spans gradient accumulation and includes timeline annotations.
         On CUDA, Nsight Systems collects device metrics on each selected GPU
         by default. Its options include ``gpu_metrics``, ``gpu_metrics_frequency``
@@ -75,6 +77,58 @@ class Execution(Record):
             raise ValueError("idle_timeout_seconds must be positive or None")
         if self.profiler is not None:
             object.__setattr__(self, "profiler", mapping(self.profiler, "profiler"))
+
+    def profiler_ranks(self, worker_nodes: Sequence[str]) -> tuple[int, ...]:
+        """Resolve the global ranks to capture for a worker placement.
+
+        Parameters
+        ----------
+        worker_nodes : sequence of str
+            Service node ID for each worker in global rank order. Repeat a
+            node ID once for each worker placed there.
+
+        Returns
+        -------
+        tuple of int
+            Selected ranks in ascending order. Empty when profiling is off.
+
+        Raises
+        ------
+        ValueError
+            If the selection is invalid or names a node or rank outside the run.
+        """
+        if self.profiler is None:
+            return ()
+        if isinstance(worker_nodes, (str, bytes)) or not worker_nodes:
+            raise ValueError("provide one node ID per worker")
+        first: dict[str, int] = {}
+        for rank, node in enumerate(worker_nodes):
+            first.setdefault(text(node, "worker node"), rank)
+        if "nodes" in self.profiler:
+            if "ranks" in self.profiler:
+                raise ValueError("choose either profiler nodes or ranks")
+            nodes = self.profiler["nodes"]
+            if not isinstance(nodes, tuple) or not nodes:
+                raise ValueError("profiler nodes must be a nonempty list of node IDs")
+            selected = set(names(nodes, "profiler nodes"))
+            if missing := selected.difference(first):
+                raise ValueError(f"profiler nodes outside this run: {sorted(missing)}")
+            return tuple(i for i, node in enumerate(worker_nodes) if node in selected)
+        ranks = self.profiler.get("ranks")
+        if ranks is None:
+            return tuple(first.values())
+        if ranks == "all":
+            return tuple(range(len(worker_nodes)))
+        if not isinstance(ranks, tuple):
+            raise ValueError('profiler ranks must be "all" or a list of rank IDs')
+        ids = tuple(integer(rank, "profiler rank") for rank in ranks)
+        if len(set(ids)) != len(ids):
+            raise ValueError("profiler ranks must be distinct")
+        if any(rank >= len(worker_nodes) for rank in ids):
+            raise ValueError(
+                f"profiler ranks must be below world size {len(worker_nodes)}"
+            )
+        return tuple(sorted(ids))
 
     def to_dict(self) -> dict[str, Any]:
         value = super().to_dict()

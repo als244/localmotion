@@ -1,8 +1,10 @@
 """Fine-tune the adapters and save the runtime report and trained weights."""
 
+import argparse
 import os
 from time import monotonic, sleep
 
+from examples.pipeline._profiling import parse_profile_args
 from localmotion_client import Execution, ServiceClient
 from localmotion_client.display import CommandTable
 from localmotion_client.text import text_batch_statistics
@@ -24,10 +26,10 @@ def wait_for_start(training, step):
         sleep(0.02)
 
 
-def save_captures(training):
+def save_captures(training, ranks):
     # Workers finalize profiler reports when the run closes.
     deadline = monotonic() + 300
-    for rank in range(RANKS):
+    for rank in ranks:
         capture = training.profiler_capture(rank=rank).result()
         while capture.record.status == "pending" and monotonic() < deadline:
             sleep(1)
@@ -40,6 +42,11 @@ def save_captures(training):
 
 
 def main():
+    args = parse_profile_args(argparse.ArgumentParser(description=__doc__))
+    # This example runs on one eight-worker node.
+    ranks = (
+        list(range(RANKS)) if args.profile_ranks == "all" else args.profile_ranks or [0]
+    )
     data = iter(batches())
     table = CommandTable(show_supervised=True)
     with ServiceClient(
@@ -49,7 +56,11 @@ def main():
             plans=OUTPUT / "plans.lm",
             checkpoint_path=os.environ.get("GLM_CHECKPOINT"),
             execution=Execution(
-                profiler={"start_step": TRACE_STEP + 1, "num_steps": PROFILER_STEPS}
+                profiler={
+                    "start_step": TRACE_STEP + 1,
+                    "num_steps": PROFILER_STEPS,
+                    "ranks": ranks,
+                }
             ),
         ).result()
         try:
@@ -77,7 +88,7 @@ def main():
             training.close().result()
         trace.download_report(OUTPUT / "runtime.html").result()
         weights.download(OUTPUT / "lora-weights").result()
-        save_captures(training)
+        save_captures(training, ranks)
 
 
 if __name__ == "__main__":

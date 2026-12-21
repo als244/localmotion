@@ -8,6 +8,7 @@ from pathlib import Path
 from time import monotonic, sleep
 
 from examples.data.text import TokenBatches
+from examples.pipeline._profiling import parse_profile_args
 from examples.pipeline._qwen_moe import NODES, worker_resources
 from localmotion_client import Execution, ServiceClient
 
@@ -58,6 +59,7 @@ def run_updates(
     ordinary_steps=10,
     profile=False,
     profile_ranks=None,
+    profile_nodes=None,
     plan_name=None,
 ):
     """Replay one plan from the base checkpoint, keeping one update queued."""
@@ -65,14 +67,31 @@ def run_updates(
         raise ValueError("At least one ordinary step is required")
     workers = worker_resources(nodes, node_count=node_count)
     trace_step = ordinary_steps + 1
+    captures = ()
+    profiler = None
+    if profile:
+        selection = {}
+        if profile_ranks is not None:
+            selection["ranks"] = (
+                "all" if profile_ranks == "all" else list(profile_ranks)
+            )
+        if profile_nodes is not None:
+            selection["nodes"] = list(profile_nodes)
+        captures = Execution(profiler=selection).profiler_ranks(
+            [worker.node for worker in workers]
+        )
+        if not captures:
+            raise ValueError("Select at least one profiler rank")
+        # Send the same explicit IDs we download, even to a service whose
+        # default collector selection differs.
+        profiler = {"start_step": trace_step + 1, "num_steps": 2, "ranks": captures}
+    elif profile_ranks is not None or profile_nodes is not None:
+        raise ValueError("Profiler selection requires profile=True")
     steps = trace_step + (2 if profile else 0)
     batches = TokenBatches(data, sequence_length, tokens // sequence_length)
     if len(batches) < steps:
         raise ValueError(f"Need {steps} full updates, found {len(batches)}")
     output.mkdir(parents=True, exist_ok=False)
-    profiler = {"start_step": trace_step + 1, "num_steps": 2} if profile else None
-    if profiler is not None and profile_ranks is not None:
-        profiler["ranks"] = list(profile_ranks)
     training = service.create_training_client(
         plans=plans,
         plan_name=plan_name,
@@ -113,10 +132,8 @@ def run_updates(
     finally:
         training.close().result()
 
-    if profiler is not None:
-        save_profiles(
-            training, output / "nsys", profiler.get("ranks", range(len(workers)))
-        )
+    if captures:
+        save_profiles(training, output / "nsys", captures)
 
 
 def execute_cli(train, output, description, *, node_count=NODES):
@@ -126,12 +143,7 @@ def execute_cli(train, output, description, *, node_count=NODES):
     parser.add_argument("--plan", help="Select a named entry in the plan archive")
     parser.add_argument("--output", type=Path, default=output / "execution")
     parser.add_argument("--ordinary-steps", type=int, default=10)
-    parser.add_argument(
-        "--profile",
-        action="store_true",
-        help="Capture two additional updates with Nsight Systems",
-    )
-    args = parser.parse_args()
+    args = parse_profile_args(parser, optional=True)
     with ServiceClient(
         os.environ.get("LOCALMOTION_URL", "http://127.0.0.1:8000")
     ) as service:
@@ -144,4 +156,6 @@ def execute_cli(train, output, description, *, node_count=NODES):
             output=args.output,
             ordinary_steps=args.ordinary_steps,
             profile=args.profile,
+            profile_ranks=args.profile_ranks,
+            profile_nodes=args.profile_nodes,
         )

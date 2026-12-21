@@ -105,7 +105,9 @@ python -m tools.datasets.prepare_text --tokenizer Qwen/Qwen3.5-2B \
 Set `QWEN_CHECKPOINT` to the checkpoint directory visible to all workers.
 Use the same node order as Measure and a fresh execution directory per run.
 With `--profile`, enable Nsight Systems on the service and allow room for
-one capture per GPU.
+one capture per node (ranks 0, 8, 16 and 24). Add `--profile-nodes node-1`
+for every rank on that node, `--profile-ranks 0 9` for specific global
+ranks or `--profile-ranks all` for all 32 workers.
 
 ```bash
 for gib in 32 64; do

@@ -100,8 +100,9 @@ Data preparation uses the full tokenizer. During Execute the client only reads
 prepared corpus. The service and workers load the weights.
 
 Execute trains for 53 updates at a learning rate of 0.00001. Rank 0's runtime
-report covers update 51. The backend profiler captures updates 52 and 53 on all
-eight GPUs. The adapter export records the pretrained base required to use the
+report covers update 51. The backend profiler captures updates 52 and 53 on
+rank 0. Add `--profile-ranks 0 3` to Execute to select specific global ranks or
+`--profile-ranks all` for all eight GPUs. The adapter export records the pretrained base required to use the
 trained weights. [Retrieving profiler captures](../../../docs/python/advanced/service-client.md#runtime-tracing-and-profiler-captures)
 
 ## Predict performance across memory budgets

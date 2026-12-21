@@ -202,6 +202,11 @@ def test_automatic_budgets_are_sized_on_the_selected_workers_and_recorded(
         automatic = replace(requested["config"], memory=Memory(0, 0))
         preview = client.describe_training(config=automatic).result(5)
         assert preview.config == ctx.config
+        for selector in ({}, {"ranks": "all"}, {"nodes": ["local"]}):
+            profiled = client.describe_training(
+                config=automatic.with_profiler(selector)
+            ).result(5)
+            assert profiled.config.memory == preview.config.memory
         assert "3.59961 GiB device, 6.00391 GiB spill" in preview.summary()
         # A set budget is kept.
         partial = client.describe_training(

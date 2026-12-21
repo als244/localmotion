@@ -88,5 +88,6 @@ uses a constant learning rate of `1e-5` and records every update in
 updates. Per-GPU throughput is 131,072 divided by its duration in seconds.
 Open `execution/runtime.html` for rank zero, `ranks/` for the other seven
 reports and `raw/` for all eight trace archives. The optional `--profile`
-flag captures updates 12 and 13 in `nsys/`. This benchmark does not write
-a fine-tuned checkpoint.
+flag captures updates 12 and 13 on rank 0 in `nsys/`. Add
+`--profile-ranks 0 3` for specific global ranks or `--profile-ranks all`
+for all eight. This benchmark does not write a fine-tuned checkpoint.

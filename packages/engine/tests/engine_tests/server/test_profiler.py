@@ -278,14 +278,23 @@ def test_manifest_failure_retains_files_and_retries_after_confirmed_worker_exit(
             )
 
 
-def test_only_selected_logical_rank_publishes_a_capture(tmp_path, monkeypatch):
-    def only_rank_one(config):
-        return replace(
-            config, execution=replace(config.execution, profiler={"ranks": [1]})
-        )
+@pytest.mark.parametrize(
+    "selector, selected",
+    [
+        ({}, (0,)),
+        ({"ranks": [1]}, (1,)),
+        ({"ranks": "all"}, (0, 1)),
+        ({"nodes": ["local"]}, (0, 1)),
+    ],
+)
+def test_only_selected_logical_ranks_publish_captures(
+    tmp_path, monkeypatch, selector, selected
+):
+    def profiled(config):
+        return config.with_profiler(selector)
 
     with configured(
-        tmp_path, monkeypatch, change=only_rank_one, limits_change=limits, ranks=2
+        tmp_path, monkeypatch, change=profiled, limits_change=limits, ranks=2
     ) as ctx:
         collector_workers(monkeypatch, CHILD)
         with (
@@ -293,16 +302,33 @@ def test_only_selected_logical_rank_publishes_a_capture(tmp_path, monkeypatch):
             ServiceClient(address(server), token=TOKEN, session_id="session") as client,
         ):
             training = client.create_training_client(config=ctx.config).result(10)
-            assert (
-                training.profiler_capture(rank=1).result(5).record.status == "pending"
+            assert training.get_config() == ctx.config
+            node = ctx.owners[0]._node
+            assert node._capture_settings.ranks == selected
+            assert node.lease.request.host_bytes == (
+                sum(
+                    ctx.factory.limits.worker.peak_bytes(w.startup)
+                    for w in node.prepared.values()
+                )
+                + len(selected) * ctx.factory.limits.profiler.host_bytes
             )
-            with pytest.raises(RemoteError) as unavailable:
-                training.profiler_capture(rank=0).result(5)
-            assert unavailable.value.status == 404
+            for rank in selected:
+                assert (
+                    training.profiler_capture(rank=rank).result(5).record.status
+                    == "pending"
+                )
+            for rank in set(range(2)) - set(selected):
+                with pytest.raises(RemoteError) as unavailable:
+                    training.profiler_capture(rank=rank).result(5)
+                assert unavailable.value.status == 404
             assert training.close().result(5).record.state_valid
             until(lambda: ctx.jobs.used == (0, 0))
-            capture = client.get_profiler_capture(training.run_id, rank=1).result(5)
-            assert capture.record.status == "ready" and capture.report is not None
-            with pytest.raises(RemoteError) as unavailable:
-                client.get_profiler_capture(training.run_id, rank=0).result(5)
-            assert unavailable.value.status == 404
+            for rank in selected:
+                capture = client.get_profiler_capture(
+                    training.run_id, rank=rank
+                ).result(5)
+                assert capture.record.status == "ready" and capture.report is not None
+            for rank in set(range(2)) - set(selected):
+                with pytest.raises(RemoteError) as unavailable:
+                    client.get_profiler_capture(training.run_id, rank=rank).result(5)
+                assert unavailable.value.status == 404

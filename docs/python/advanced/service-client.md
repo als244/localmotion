@@ -619,11 +619,26 @@ semantics. Tracing is opt-in and its overhead belongs to that call.
 
 Configure an execution profiler at run creation with
 `Execution(profiler={"start_step": 2, "num_steps": 2})`.
-This collects updates 2 and 3 in one continuous trace per rank. Add `"ranks": [0]` to
-capture only global rank 0, or pass several global rank IDs. Omit `ranks`
-to capture all workers. Only selected workers launch a collector and reserve
-report space. For split
-training, capture starts before the first contributing `forward_backward` and
+This collects updates 2 and 3 in one continuous trace on the lowest global
+rank of each node. The service uses the actual worker placement. For example,
+with ranks 0–7 on `node-0` and 8–15 on `node-1`, the default captures 0 and 8.
+
+| Profiler settings | Global ranks captured in this example |
+| --- | --- |
+| `Execution(profiler={})` | 0 and 8 |
+| `Execution(profiler={"ranks": "all"})` | 0–15 |
+| `Execution(profiler={"nodes": ["node-1"]})` | 8–15 |
+| `Execution(profiler={"ranks": [0, 11]})` | 0 and 11 |
+
+Choose either `nodes` or `ranks`. Node IDs must belong to this run.
+Given the node ID of each worker in global rank order, call
+`execution.profiler_ranks(worker_nodes)` to list the ranks to download.
+Only selected workers launch collectors. Their host and disk reservations
+are separate from the training spill budget. Enabling profiling leaves
+Runtime trace coverage and spill sizing unchanged. The node needs enough
+free RAM for both training and the selected collectors.
+
+For split training, capture starts before the first contributing `forward_backward` and
 ends after the final selected `optim_step`. It includes all executor calls and
 any evaluation between those boundaries. An interrupted window ends capture for
 that run. Each selected rank records device metrics on its assigned GPU by default.

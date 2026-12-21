@@ -44,7 +44,7 @@ from .settings import ProfilerSettings
 class CollectorLimits:
     """Envelope of the execution profiler, as `LocalCreationLimits.profiler`.
 
-    A run that captures wraps each worker in a collector. A deployment
+    A run that captures wraps each selected worker in a collector. A deployment
     qualifies these bounds for its installed profiler version and workload;
     they are accounting reservations, not operating-system quotas. A capture
     whose files exceed them is reported failed rather than published.
@@ -52,7 +52,8 @@ class CollectorLimits:
     Parameters
     ----------
     host_bytes : int, default 1 GiB
-        Host memory, in bytes, reserved for each worker's collector.
+        Host memory, in bytes, reserved per selected collector in addition to
+        the worker's training memory.
     disk_bytes : int, default 2 GiB
         Disk space, in bytes, of each collector's working directory; also the
         largest report published.

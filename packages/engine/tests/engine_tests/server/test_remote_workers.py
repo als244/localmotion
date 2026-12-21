@@ -766,7 +766,12 @@ def test_remote_daemon_nsys_capture_end_to_end(tmp_path: Path) -> None:
                 plans=uploaded,
                 worker_resources=[Resources(node="gpu-node-nsys")],
                 execution=Execution(
-                    profiler={"start_step": 1, "num_steps": 1, "gpu_metrics": False}
+                    profiler={
+                        "start_step": 1,
+                        "num_steps": 1,
+                        "gpu_metrics": False,
+                        "nodes": ["gpu-node-nsys"],
+                    }
                 ),
             ).result(120)
             r = training2.step(_regression_records()).result(120)

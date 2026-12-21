@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from localmotion_client import Execution
 from localmotion_client.protocol.captures import (
     PROFILER_MEDIA_TYPE,
     ProfilerManifest,
@@ -11,6 +12,44 @@ from localmotion_client.protocol.captures import (
 )
 from localmotion_client.protocol.codec import decode, encode
 from localmotion_client.protocol.requests import ArtifactRef
+
+
+@pytest.mark.parametrize(
+    "profiler, expected",
+    [
+        (None, ()),
+        ({}, (0, 1, 3)),
+        ({"ranks": "all"}, tuple(range(6))),
+        ({"ranks": [5, 2]}, (2, 5)),
+        ({"ranks": []}, ()),
+        ({"nodes": ["b"]}, (1, 4, 5)),
+        ({"nodes": ["c", "a"]}, (0, 2, 3)),
+    ],
+)
+def test_profiler_ranks_follow_placement(profiler, expected):
+    execution = Execution.from_dict(Execution(profiler=profiler).to_dict())
+    assert execution.profiler_ranks(["a", "b", "a", "c", "b", "b"]) == expected
+    assert execution.to_dict()["profiler"] == profiler
+
+
+@pytest.mark.parametrize(
+    "profiler",
+    [
+        {"nodes": ["a"], "ranks": [0]},
+        {"nodes": ["a", "a"]},
+        {"nodes": ["other"]},
+        {"nodes": []},
+        {"nodes": "a"},
+        {"ranks": [1, 1]},
+        {"ranks": [True]},
+        {"ranks": [-1]},
+        {"ranks": [2]},
+        {"ranks": "first"},
+    ],
+)
+def test_invalid_profiler_selection(profiler):
+    with pytest.raises(ValueError, match="profiler"):
+        Execution(profiler=profiler).profiler_ranks(["a", "b"])
 
 
 def test_nsight_manifest_requires_complete_window_history_and_report_bytes():

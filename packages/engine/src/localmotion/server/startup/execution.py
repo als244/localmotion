@@ -27,6 +27,8 @@ from localmotion.training.worker.launch import WorkerProcess
 from localmotion.training.worker.node import WorkerNode
 from localmotion.training.worker.requests import NodeFiles
 from localmotion.training.worker.runtime import PreparedWorker
+from localmotion_client import Execution
+from localmotion_client._records import Value
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.creation import TrainingCreation
 from localmotion_client.protocol.hardware import WorkerPlacement
@@ -95,6 +97,13 @@ class PlacementSelection:
     @property
     def nodes(self) -> tuple[str, ...]:
         return tuple(worker.node for worker in self.workers)
+
+
+def profiler_options(execution: Execution) -> dict[str, Value] | None:
+    """Separate portable collector options from placement-dependent selectors."""
+    if execution.profiler is None:
+        return None
+    return {k: v for k, v in execution.profiler.items() if k not in ("nodes", "ranks")}
 
 
 class NodeExecution(Protocol):

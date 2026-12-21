@@ -146,7 +146,8 @@ For the GLM example's two-update profiler capture, the benchmark also set
 disk (`disk_bytes`) per worker, and 240 seconds to finalize (`finish_seconds`).
 On one node, each captured worker reserves that disk allowance twice, once for
 Nsight's working files and once for the downloadable report. At 3 GiB per
-worker, all eight captures together reserve 48 GiB of temporary disk.
+worker, the default rank-zero capture reserves 6 GiB of temporary disk.
+With `--profile-ranks all`, eight captures together reserve 48 GiB.
 
 The Qwen3.6-35B full fine-tuning example measures and runs 128K sequences
 on one eight-GPU node. For its two-update Nsight capture, the service used
@@ -169,9 +170,10 @@ limits = replace(
 )
 ```
 
-The eight captures reserve a combined 256 GiB of temporary disk in addition
-to preparation and runtime storage. Omit `--profile` to collect the Runtime
-report alone.
+With `--profile`, the rank-zero capture reserves 32 GiB of temporary disk
+in addition to preparation and runtime storage. With
+`--profile --profile-ranks all`, eight captures reserve a combined 256 GiB.
+Omit `--profile` to collect the Runtime report alone.
 
 The Qwen3.8-2.4T-A95B-FP8 LoRA example uses four eight-GPU nodes.
 For Measure, set `max_nodes=4`, `remote_worker_slots=32`, 64 GiB of
@@ -181,10 +183,11 @@ the example also runs one Nsight collector per node on ranks 0, 8, 16
 and 24. Profiling all eight GPUs on each node can exhaust host memory
 even when the spill pool fits.
 
-For a profiled Execute, start with the following service limits. Each
-collector reserves 24 GiB of additional host memory and 32 GiB of scratch
-disk. Leave room for the operating system and file cache. These reservations
-do not cap Nsight's actual memory usage.
+For this workload's long captures, the following example raises the host
+allowance from the service default of 1 GiB to 24 GiB per selected collector
+and reserves 32 GiB of scratch disk per collector. Budget this RAM separately
+from the 112 GiB spill pool per rank. Leave room for the operating system and
+file cache. These reservations do not cap Nsight's actual memory usage.
 
 ```python
 limits = ServerLimits()

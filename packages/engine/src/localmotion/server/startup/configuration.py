@@ -26,6 +26,7 @@ from localmotion.server.startup.execution import (
     DirectNodeExecution,
     NodeExecution,
     PlacementSelection,
+    profiler_options,
 )
 from localmotion.server.startup.memory import (
     resolve_worker_memories,
@@ -313,12 +314,11 @@ class LocalCreationFactory:
             topology=row["settings"].get("topology"),
         )
         execution = request.execution or Execution.from_dict(row["execution"])
-        capture = ProfilerSettings.from_settings(execution.profiler)
-        if capture is not None:
-            try:
-                capture.validate_world(layout.world_size)
-            except ValueError as error:
-                raise HardwareSelectionError(str(error)) from error
+        try:
+            ProfilerSettings.from_settings(profiler_options(execution))
+            selected = set(execution.profiler_ranks(placement.nodes))
+        except ValueError as error:
+            raise HardwareSelectionError(str(error)) from error
         nodes = {node.id: node for node in inventory.nodes}
         headroom = {}
         for node_id in set(placement.nodes):
@@ -334,8 +334,7 @@ class LocalCreationFactory:
                     )
                 )
             )
-            if capture is not None:
-                fixed += len(capture.selected(ranks)) * self.limits.profiler.host_bytes
+            fixed += len(selected.intersection(ranks)) * self.limits.profiler.host_bytes
             capacity = node.host_capacity_bytes
             if not placement.uses_daemons:
                 capacity -= self.base_host_bytes

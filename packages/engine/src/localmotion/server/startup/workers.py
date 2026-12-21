@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from uuid import uuid4
 
 from localmotion.diagnostics.progress import phase
@@ -21,6 +21,7 @@ from localmotion.training.worker.checkpoint_records import RankRestore, RankWeig
 from localmotion.training.worker.protocol import WorkerScope
 from localmotion.training.worker.runtime import PreparedWorker
 from localmotion_client import Resources
+from localmotion_client._records import Value
 from localmotion_client.protocol.hardware import HardwareInventory
 from localmotion_client.protocol.requests import ArtifactRef
 
@@ -61,6 +62,7 @@ def resolve_workers(
     server_incarnation: str,
     *,
     ranks: int,
+    profiler: Mapping[str, Value] | None,
     weights: list[ArtifactRef],
     checkpoint: ResolvedCheckpoint | None,
     weights_source: ResolvedWeights | None,
@@ -78,6 +80,7 @@ def resolve_workers(
                     rank,
                 ),
                 bundle=plans,
+                profiler=profiler,
                 rank_map={worker: worker for worker in range(ranks)},
                 weights=weights,
                 restore=None

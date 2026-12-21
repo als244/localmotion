@@ -33,6 +33,7 @@ from localmotion.server.startup.execution import (
     NodeExecution,
     PhaseRunner,
     WorkerNodeOwner,
+    profiler_options,
 )
 from localmotion.server.startup.logs import LogReader, live_chunks, publish_logs
 from localmotion.server.startup.progress import StartupLog
@@ -69,6 +70,7 @@ from localmotion.training.preparation.setup import (
 )
 from localmotion.training.session.checkpoint import ResolvedCheckpoint
 from localmotion.training.worker.resources import startup_metadata_bytes
+from localmotion_client._records import Value
 from localmotion_client.buffers import BufferLease
 from localmotion_client.protocol.creation import TrainingCreation
 from localmotion_client.protocol.preparation import PREPARATION_MEDIA_TYPE
@@ -203,11 +205,10 @@ class LocalCreation:
             self._artifacts = self._pin.__enter__()
             creation = load_creation(self._artifacts, self.info)
             execution = creation.config.execution
-            capture = (
-                ProfilerSettings.from_settings(execution.profiler)
-                if creation.kind == "training"
-                else None
+            profiler = (
+                profiler_options(execution) if creation.kind == "training" else None
             )
+            capture = ProfilerSettings.from_settings(profiler)
             with phase("Resolve installed training components"):
                 registry = load_registry(factory.packages)
                 setup = (
@@ -223,8 +224,6 @@ class LocalCreation:
                 self._artifacts, self.identity.session_id, creation, setup
             )
             ranks = setup.context.parallelism.world_size
-            if capture is not None:
-                capture.validate_world(ranks)
             self._scratch = factory.disk.reserve(
                 limits.preparation_disk_bytes, timeout=0
             )
@@ -245,6 +244,13 @@ class LocalCreation:
                 wait=creation.wait_for_resources,
                 topology=saved[0].topology if saved is not None else None,
             )
+            placement = self._execution.placement
+            if profiler is not None and capture is not None:
+                # Admission, all worker launches and capture barriers must agree
+                # on the same global rank list, including on remote nodes.
+                selected = execution.profiler_ranks(placement.nodes)
+                profiler["ranks"] = selected
+                capture = replace(capture, ranks=selected)
             if (
                 capture is not None
                 and capture.ranks != ()
@@ -256,7 +262,6 @@ class LocalCreation:
                 replace(capture, executable=limits.profiler.executable).command(
                     (), output="unused"
                 )
-            placement = self._execution.placement
             devices = placement.devices
             for worker in placement.workers:
                 event(
@@ -268,7 +273,7 @@ class LocalCreation:
             if saved is not None:
                 bundle, plans = saved
             elif creation.plans is None:
-                prepared = self._prepare(creation, devices, root, capture)
+                prepared = self._prepare(creation, devices, root)
                 if prepared is None:
                     return
                 bundle, plans = prepared
@@ -286,8 +291,9 @@ class LocalCreation:
                     else resolve_plan_setup(registry, bundle.config)
                 )
                 family = admit_saved_bundle(bundle, plans.sha256, plan_setup)
-                if creation.plans is not None:
-                    # Prepared here, selection already held the set to this.
+                if creation.plans is not None or capture is not None:
+                    # Check the extra collectors at admission, leaving training
+                    # budgets and Plan selection independent of profiling.
                     require_host_memory(
                         family.plans,
                         family.memory,
@@ -338,7 +344,7 @@ class LocalCreation:
                 weights=weights,
                 devices=devices,
                 root=root,
-                capture=capture,
+                profiler=profiler,
             )
         finally:
             self._startup_log.finish()
@@ -349,7 +355,6 @@ class LocalCreation:
         creation: TrainingCreation,
         devices: tuple[str, ...],
         root: Path,
-        capture: ProfilerSettings | None,
     ) -> tuple[TrainingBundle, ArtifactRef] | None:
         """Run the existing phases and retire their owners before worker startup.
 
@@ -400,7 +405,7 @@ class LocalCreation:
         host_limit = (
             None
             if creation.kind == "preparation"
-            else self._execution.plan_host_limit(creation, capture)
+            else self._execution.plan_host_limit(creation, None)
         )
 
         def measure(
@@ -639,10 +644,11 @@ class LocalCreation:
         weights: list[ArtifactRef],
         devices: tuple[str, ...],
         root: Path,
-        capture: ProfilerSettings | None,
+        profiler: Mapping[str, Value] | None,
     ) -> None:
         """Admit storage and start the one live run using the resolved Plans."""
         factory, limits = self._factory, self._factory.limits
+        capture = ProfilerSettings.from_settings(profiler)
         execution = creation.config.execution
         ranks = len(devices)
         command_bytes, transfer_bytes, arena_bytes = _arena(
@@ -654,6 +660,7 @@ class LocalCreation:
             self.identity,
             factory.storage.incarnation,
             ranks=ranks,
+            profiler=profiler,
             weights=weights,
             checkpoint=checkpoint,
             weights_source=weights_source,

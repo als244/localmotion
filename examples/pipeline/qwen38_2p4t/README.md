@@ -124,3 +124,15 @@ Divide 32,768 by the traced update duration in seconds to get tokens/s/GPU.
 Add `--profile` to collect Nsight Systems reports for updates 12 and 13
 in `nsys/`. These captures use the first rank on each node (0, 8, 16 and 24)
 to limit profiler memory use. All 32 GPUs still train on every update.
+
+| Execute options | Global ranks profiled |
+| --- | --- |
+| `--profile` | 0, 8, 16, 24 |
+| `--profile --profile-nodes node-1` | 8–15 for the node order above |
+| `--profile --profile-ranks 0 9 23` | 0, 9, 23 |
+| `--profile --profile-ranks all` | 0–31 |
+
+Each additional collector uses host RAM and scratch disk. Check the
+[service limits](../../../docs/python/advanced/deployment.md#service-limits-for-the-distributed-pipeline-examples)
+before profiling several ranks on the same node. The 112 GiB spill budget
+per rank stays the same for all four choices.

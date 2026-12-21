@@ -3,7 +3,7 @@
 import os
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO
 
@@ -17,6 +17,7 @@ from localmotion.planning.spill import spill_configuration
 from localmotion.training.components.initialization import InitializationRuntime
 from localmotion.training.inputs.staging import StagingLimitError
 from localmotion.training.preparation.planning.records import PreparedPlans
+from localmotion_client._records import Value
 from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.captures import ProfilerWindow
 from localmotion_client.protocol.frozen import FrozenBase
@@ -84,12 +85,19 @@ class PreparedWorker:
         scope: WorkerScope,
         *,
         bundle: ArtifactRef,
+        profiler: Mapping[str, Value] | None = None,
         rank_map: Mapping[int, int] | None = None,
         restore: RankRestore | None = None,
         weights: Sequence[ArtifactRef] = (),
         initial_weights: RankWeights | None = None,
     ) -> "PreparedWorker":
         bindings = WorkerBindings(prepared, scope)
+        if profiler is not None:
+            # Only the launch uses placement-resolved ranks. Keep the registered
+            # configuration and reusable Plan independent of this placement.
+            bindings.setup = replace(
+                bindings.setup, config=bindings.setup.config.with_profiler(profiler)
+            )
         ProfilerSettings.from_settings(bindings.setup.config.execution.profiler)
         assignment = RankAssignment.resolve(
             bindings.setup.context.parallelism.world_size, rank_map

@@ -93,6 +93,8 @@ class LiveRun:
             or set(ranks) != family.plans.keys()
         ):
             raise ValueError("live run requires every prepared rank exactly once")
+        first = next(iter(nodes[0].prepared.values()))
+        execution = first.bindings.setup.config.execution
         for node in nodes:
             for worker in node.prepared.values():
                 scope = worker.startup.scope
@@ -101,6 +103,7 @@ class LiveRun:
                     or scope.server_incarnation != storage.incarnation
                     or worker.startup.bundle != plans
                     or worker.bindings.prepared is not family
+                    or worker.bindings.setup.config.execution != execution
                 ):
                     raise ValueError("worker startup differs from this prepared run")
                 if (worker.restore is None) != (checkpoint is None) or (
@@ -115,14 +118,13 @@ class LiveRun:
                     raise ValueError(
                         "worker initialization differs from run checkpoint"
                     )
-        self._frozen_base = next(iter(nodes[0].prepared.values())).frozen_base
+        self._frozen_base = first.frozen_base
         if any(
             worker.frozen_base != self._frozen_base
             for node in nodes
             for worker in node.prepared.values()
         ):
             raise ValueError("workers disagree on initialized frozen base")
-        execution = family.inventory.layouts.setup.config.execution
         self._profiler = ProfilerSettings.from_settings(execution.profiler)
         if (
             uploads.max_bytes < execution.max_staging_bytes

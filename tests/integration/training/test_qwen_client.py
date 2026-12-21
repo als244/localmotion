@@ -299,7 +299,16 @@ def test_qwen38_memory_sweep_shares_plan_search(monkeypatch, tmp_path):
     assert opts["spill_gib"] == 112 and 75 in opts["device_gib"]
 
 
-@pytest.mark.parametrize("profile", [False, True])
+@pytest.mark.parametrize(
+    "profile,selection",
+    [
+        (False, {}),
+        (True, {}),
+        (True, {"profile_ranks": "all"}),
+        (True, {"profile_ranks": [3, 7]}),
+        (True, {"profile_nodes": ["node-0"]}),
+    ],
+)
 @pytest.mark.parametrize(
     "example,length,sequences,ranks",
     [
@@ -309,7 +318,7 @@ def test_qwen38_memory_sweep_shares_plan_search(monkeypatch, tmp_path):
     ],
 )
 def test_qwen_moe_trace_and_capture(
-    monkeypatch, tmp_path, profile, example, length, sequences, ranks
+    monkeypatch, tmp_path, profile, selection, example, length, sequences, ranks
 ):
     from examples.pipeline._qwen_moe import worker_resources
 
@@ -341,16 +350,20 @@ def test_qwen_moe_trace_and_capture(
         data=tmp_path,
         output=output,
         profile=profile,
+        **selection,
     )
     batches.assert_called_once_with(tmp_path, length, sequences)
     options = service.create_training_client.call_args.kwargs
     assert options["worker_resources"] == worker_resources(nodes, node_count=ranks // 8)
     profiler = options["execution"].profiler
-    captured = tuple(range(ranks))
-    expected = {"start_step": 12, "num_steps": 2}
-    if example == "qwen38_2p4t":
-        captured = (0, 8, 16, 24)
-        expected["ranks"] = captured
+    captured = tuple(range(0, ranks, 8))
+    if selection.get("profile_ranks") == "all":
+        captured = tuple(range(ranks))
+    elif "profile_ranks" in selection:
+        captured = (3, 7)
+    elif "profile_nodes" in selection:
+        captured = tuple(range(8))
+    expected = {"start_step": 12, "num_steps": 2, "ranks": captured}
     assert profiler == (expected if profile else None)
     count = 13 if profile else 11
     calls = training.step.call_args_list
@@ -364,6 +377,50 @@ def test_qwen_moe_trace_and_capture(
         c.kwargs["rank"] for c in training.profiler_capture.call_args_list
     )
     assert requested == (captured if profile else ())
+
+
+@pytest.mark.parametrize(
+    "args, ranks, nodes",
+    [
+        ([], None, None),
+        (["--profile-ranks", "all"], "all", None),
+        (["--profile-ranks", "7", "16"], [7, 16], None),
+        (["--profile-nodes", "d"], None, ["d"]),
+    ],
+)
+def test_qwen_capture_cli(monkeypatch, tmp_path, args, ranks, nodes):
+    from examples.pipeline import _qwen_execute
+
+    monkeypatch.setattr(_qwen_execute, "ServiceClient", MagicMock())
+    monkeypatch.setattr(
+        sys, "argv", ["execute", "--nodes", "a", "b", "c", "d", "--profile", *args]
+    )
+    train = Mock()
+    _qwen_execute.execute_cli(train, tmp_path, "test")
+    options = train.call_args.kwargs
+    assert options["profile"] is True
+    assert options["profile_ranks"] == ranks
+    assert options["profile_nodes"] == nodes
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--profile-ranks", "all"],
+        ["--profile", "--profile-ranks", "all", "1"],
+        ["--profile", "--profile-ranks", "0", "--profile-nodes", "a"],
+    ],
+)
+def test_qwen_capture_cli_rejects_invalid_selection(monkeypatch, tmp_path, args):
+    from examples.pipeline import _qwen_execute
+
+    monkeypatch.setattr(sys, "argv", ["execute", "--nodes", "a", "b", "c", "d", *args])
+    service = MagicMock()
+    monkeypatch.setattr(_qwen_execute, "ServiceClient", service)
+    with pytest.raises(SystemExit) as error:
+        _qwen_execute.execute_cli(Mock(), tmp_path, "test")
+    assert error.value.code == 2
+    service.assert_not_called()
 
 
 def test_qwen_moe_runtime_trace_survives_a_later_profile_failure(monkeypatch, tmp_path):

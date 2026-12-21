@@ -117,7 +117,7 @@ if pending_step is not None:
     report(pending_step.result())
 ```
 
-Distributed runs return one runtime report per traced worker. Open a report to compare measured and predicted compute, transfers and memory use. To measure the gap between two updates, use `Execution(profiler={"start_step": 2, "num_steps": 2, "ranks": [0]})` to capture updates 2 and 3 on global rank 0. Omit `ranks` to capture every GPU. Each selected rank records device metrics and timeline annotations for input staging, command waits and execution. [Plan report guide](advanced/plan-report.md) · [Execution profiler settings](advanced/service-client.md#runtime-tracing-and-profiler-captures)
+Distributed runs return one runtime report per traced worker. Open a report to compare measured and predicted compute, transfers and memory use. For a continuous capture of updates 2 and 3, use `Execution(profiler={"start_step": 2, "num_steps": 2})`. This selects the lowest global rank on each node. Add `"ranks": "all"`, `"ranks": [0, 3]` or `"nodes": ["node-1"]` to choose which workers to profile. [Plan report guide](advanced/plan-report.md) · [Execution profiler settings](advanced/service-client.md#runtime-tracing-and-profiler-captures)
 
 ## Runtime operations
 
