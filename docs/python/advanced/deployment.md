@@ -173,6 +173,40 @@ The eight captures reserve a combined 256 GiB of temporary disk in addition
 to preparation and runtime storage. Omit `--profile` to collect the Runtime
 report alone.
 
+The Qwen3.8-2.4T-A95B-FP8 LoRA example uses four eight-GPU nodes.
+For Measure, set `max_nodes=4`, `remote_worker_slots=32`, 64 GiB of
+preparation host memory, 128 GiB of preparation disk and 384 GiB of
+temporary disk. Execute records Runtime on all 32 ranks. With `--profile`,
+the example also runs one Nsight collector per node on ranks 0, 8, 16
+and 24. Profiling all eight GPUs on each node can exhaust host memory
+even when the spill pool fits.
+
+For a profiled Execute, start with the following service limits. Each
+collector reserves 24 GiB of additional host memory and 32 GiB of scratch
+disk. Leave room for the operating system and file cache. These reservations
+do not cap Nsight's actual memory usage.
+
+```python
+limits = ServerLimits()
+limits = replace(
+    limits,
+    max_nodes=4,
+    remote_worker_slots=32,
+    temporary_disk_bytes=512 << 30,
+    creation=replace(
+        limits.creation,
+        preparation_host_bytes=64 << 30,
+        preparation_disk_bytes=64 << 30,
+        profiler=replace(
+            limits.creation.profiler,
+            host_bytes=24 << 30,
+            disk_bytes=32 << 30,
+            finish_seconds=360,
+        ),
+    ),
+)
+```
+
 ## Checkpoint lookup and component packages
 
 For an unpinned `Model.from_pretrained("Qwen/Qwen3.5-9B")`, the server looks for

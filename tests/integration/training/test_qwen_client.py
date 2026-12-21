@@ -346,7 +346,12 @@ def test_qwen_moe_trace_and_capture(
     options = service.create_training_client.call_args.kwargs
     assert options["worker_resources"] == worker_resources(nodes, node_count=ranks // 8)
     profiler = options["execution"].profiler
-    assert profiler == ({"start_step": 12, "num_steps": 2} if profile else None)
+    captured = tuple(range(ranks))
+    expected = {"start_step": 12, "num_steps": 2}
+    if example == "qwen38_2p4t":
+        captured = (0, 8, 16, 24)
+        expected["ranks"] = captured
+    assert profiler == (expected if profile else None)
     count = 13 if profile else 11
     calls = training.step.call_args_list
     assert [c.args[0] for c in calls] == list(range(count))
@@ -355,7 +360,10 @@ def test_qwen_moe_trace_and_capture(
     training.close.assert_called_once()
     traces[0].download_report.assert_called_once_with(output / "runtime.html")
     traces[-1].download.assert_called_once_with(output / f"raw/rank-{ranks - 1}.zip")
-    assert training.profiler_capture.call_count == (ranks if profile else 0)
+    requested = tuple(
+        c.kwargs["rank"] for c in training.profiler_capture.call_args_list
+    )
+    assert requested == (captured if profile else ())
 
 
 def test_qwen_moe_runtime_trace_survives_a_later_profile_failure(monkeypatch, tmp_path):

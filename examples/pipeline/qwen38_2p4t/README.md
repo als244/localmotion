@@ -65,6 +65,8 @@ Set `LOCALMOTION_URL` and `LOCALMOTION_TOKEN` for a
 in one pool. Replace the node IDs with those from `ServiceClient.list_hardware()`.
 Pass the same order to Measure and Execute so each EP8 group stays on one
 node. Allow additional host memory for staging, traces and file caching.
+See the [service limits for this example](../../../docs/python/advanced/deployment.md#service-limits-for-the-distributed-pipeline-examples)
+for Measure and optional profiling.
 
 ```bash
 python -m examples.pipeline.qwen38_2p4t.measure --nodes node-0 node-1 node-2 node-3
@@ -95,7 +97,8 @@ Open `memory.html` and select **Compare builds** to see both layouts.
 Prepare consecutive FineWeb-Edu windows on the client using the same text
 tokenization as the [397B example](../qwen35_397b/README.md#run-both-budgets).
 Each sequence uses one-token-shifted targets and an independent attention
-boundary. Thirteen updates need at least 13,631,489 tokens.
+boundary. The 11-update benchmark needs at least 11,534,337 tokens. Allow
+13,631,489 tokens when profiling two additional updates.
 
 ```bash
 export QWEN_DATA="$PWD/data/fineweb-qwen35"
@@ -105,8 +108,7 @@ python -m tools.datasets.prepare_text --tokenizer Qwen/Qwen3.5-2B \
     --files sample/10BT/000_00000.parquet --val-tokens 2253860 \
     --max-train-tokens 100000000 --out "$QWEN_DATA"
 python -m examples.pipeline.qwen38_2p4t.execute --nodes node-0 node-1 node-2 node-3 \
-    --plans "$LOCALMOTION_OUTPUT/plans.lm" --output "$LOCALMOTION_OUTPUT/execution" \
-    --profile
+    --plans "$LOCALMOTION_OUTPUT/plans.lm" --output "$LOCALMOTION_OUTPUT/execution"
 ```
 
 For [Execute](execute.py), set `QWEN_CHECKPOINT` to the path visible to all
@@ -118,5 +120,7 @@ This benchmark does not export the trained adapters.
 After ten ordinary updates, update 11 supplies the rank-zero `runtime.html`,
 the other ranks' reports in `ranks/` and all 32 archives in `raw/`.
 Divide 32,768 by the traced update duration in seconds to get tokens/s/GPU.
-With `--profile`, the service also collects Nsight Systems reports for
-updates 12 and 13 in `nsys/`. Omit the flag to stop after the Runtime trace.
+
+Add `--profile` to collect Nsight Systems reports for updates 12 and 13
+in `nsys/`. These captures use the first rank on each node (0, 8, 16 and 24)
+to limit profiler memory use. All 32 GPUs still train on every update.

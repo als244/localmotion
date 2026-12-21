@@ -1,4 +1,4 @@
-"""Run the distributed Qwen MoE examples and collect traces from every rank."""
+"""Collect Runtime on every rank and optional Nsight captures on selected ranks."""
 
 import argparse
 import json
@@ -31,7 +31,7 @@ def save_profiles(training, directory, ranks):
     directory.mkdir()
     deadline = monotonic() + 360
     issues = []
-    for rank in range(ranks):
+    for rank in ranks:
         capture = training.profiler_capture(rank=rank).result()
         while capture.record.status == "pending" and monotonic() < deadline:
             sleep(1)
@@ -57,6 +57,7 @@ def run_updates(
     node_count=NODES,
     ordinary_steps=10,
     profile=False,
+    profile_ranks=None,
     plan_name=None,
 ):
     """Replay one plan from the base checkpoint, keeping one update queued."""
@@ -70,6 +71,8 @@ def run_updates(
         raise ValueError(f"Need {steps} full updates, found {len(batches)}")
     output.mkdir(parents=True, exist_ok=False)
     profiler = {"start_step": trace_step + 1, "num_steps": 2} if profile else None
+    if profiler is not None and profile_ranks is not None:
+        profiler["ranks"] = list(profile_ranks)
     training = service.create_training_client(
         plans=plans,
         plan_name=plan_name,
@@ -110,8 +113,10 @@ def run_updates(
     finally:
         training.close().result()
 
-    if profile:
-        save_profiles(training, output / "nsys", len(workers))
+    if profiler is not None:
+        save_profiles(
+            training, output / "nsys", profiler.get("ranks", range(len(workers)))
+        )
 
 
 def execute_cli(train, output, description, *, node_count=NODES):
@@ -124,7 +129,7 @@ def execute_cli(train, output, description, *, node_count=NODES):
     parser.add_argument(
         "--profile",
         action="store_true",
-        help="Capture two additional updates on all ranks",
+        help="Capture two additional updates with Nsight Systems",
     )
     args = parser.parse_args()
     with ServiceClient(
