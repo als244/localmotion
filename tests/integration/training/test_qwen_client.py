@@ -278,6 +278,27 @@ def test_qwen_moe_plan_budgets(monkeypatch, tmp_path, example, budget, tokens):
     assert options["global_batch"] == BatchConfig(limits={"token_capacity": tokens})
 
 
+def test_qwen38_memory_sweep_shares_plan_search(monkeypatch, tmp_path):
+    from examples.pipeline.qwen38_2p4t import settings
+
+    monkeypatch.setattr(settings, "OUTPUT", tmp_path)
+    plan, sweep = Mock(), Mock()
+    monkeypatch.setattr("localmotion.plan_training", plan)
+    monkeypatch.setattr("localmotion.write_memory_report", sweep)
+    monkeypatch.setattr(sys, "argv", ["plan"])
+    runpy.run_module("examples.pipeline.qwen38_2p4t.plan", run_name="__main__")
+    runpy.run_module("examples.pipeline.qwen38_2p4t.memory", run_name="__main__")
+    opts = sweep.call_args.kwargs
+    assert opts["reference_plan"] == plan.call_args.args[1]
+    assert opts["search"].to_dict() == plan.call_args.kwargs["search"].to_dict()
+    assert (
+        "tight-transfer"
+        in opts["search"].resolved_algorithm.options.residency_strategies
+    )
+    assert opts["global_batch"] == plan.call_args.kwargs["global_batch"]
+    assert opts["spill_gib"] == 112 and 75 in opts["device_gib"]
+
+
 @pytest.mark.parametrize("profile", [False, True])
 @pytest.mark.parametrize(
     "example,length,sequences,ranks",

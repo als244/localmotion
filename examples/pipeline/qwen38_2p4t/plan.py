@@ -4,9 +4,29 @@ import argparse
 from pathlib import Path
 
 from localmotion import plan_training
+from localmotion.planning.memory_search import SearchOptions
+from localmotion.planning.memory_search.algorithms.pressurefit import (
+    PressureFit,
+    PressureFitOptions,
+)
 from localmotion_client import BatchConfig, Memory, PlanCandidates
 
 from .settings import DEVICE_GIB, OUTPUT, SPILL_GIB, TOKENS
+
+# Include policies that minimize transfers. Keeping more layer inputs on the
+# GPU can make DP32 fit the host budget even when stall-based choices miss it.
+SEARCH = SearchOptions(
+    algorithm=PressureFit(
+        PressureFitOptions(
+            residency_strategies=(
+                "headroom-stall",
+                "headroom-transfer",
+                "tight-stall",
+                "tight-transfer",
+            )
+        )
+    )
+)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -23,5 +43,6 @@ if __name__ == "__main__":
             memory=[Memory(device_gib=args.device_gib, spill_gib=SPILL_GIB)]
         ),
         report=args.output / "plans.html",
+        search=SEARCH,
         workers=args.workers,
     )

@@ -77,13 +77,15 @@ the selected executable schedule to `plans.lm` and its timeline to
 `plans.html`. To run Plan on another machine, copy `measurements.lm` into its
 output directory and set `LOCALMOTION_OUTPUT` there.
 
-To compare the layouts across GPU budgets with the same global batch and host
-budget, use the [Memory report](../../advanced/memory_report.py) on CPU.
+The default planner search can miss a feasible DP32 schedule when saved
+layer inputs fill host memory. This example also tries keeping inputs on
+the GPU to reduce transfer volume. Both [Plan](plan.py) and the
+[Memory sweep](memory.py) use all four PressureFit residency strategies.
+Run the sweep on CPU after Plan to check the winner at 75 GiB and compare
+the layouts across GPU budgets with the same global batch and host budget.
 
 ```bash
-python -m examples.advanced.memory_report "$LOCALMOTION_OUTPUT/measurements.lm" \
-    --tokens-per-update 1048576 --spill-gib 112 \
-    --device-gib 16 24 32 40 48 52 56 60 64 68 72 75 76 80
+python -m examples.pipeline.qwen38_2p4t.memory
 ```
 
 Open `memory.html` and select **Compare builds** to see both layouts.
