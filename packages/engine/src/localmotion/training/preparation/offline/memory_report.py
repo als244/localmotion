@@ -45,6 +45,7 @@ from localmotion.training.preparation.capture.templates import (
 )
 from localmotion.training.preparation.offline.executable import (
     _planning_memory,
+    _planning_search,
     case_inventory,
     for_global_batch,
 )
@@ -415,6 +416,7 @@ def write_memory_report(
     device_gib: float | Sequence[float],
     spill_gib: float | None = None,
     communication: TransferRates | None = None,
+    search: SearchOptions | None = None,
     global_batch: BatchConfig | Sequence[BatchConfig] | None = None,
     plans: str | Path | None = None,
     reference_plan: str | Path | None = None,
@@ -447,6 +449,10 @@ def write_memory_report(
         Apply the same named timing assumptions as a PlanCase to every budget.
         A reference Plan supplies its scenario by default and must match
         any explicit choice.
+    search : SearchOptions, optional
+        Use the same search choices as `localmotion.plan_training` across all
+        layouts and budgets. Defaults to the recorded search. The chart
+        evaluates each search with one worker for reproducible tie breaking.
     global_batch : BatchConfig or sequence of BatchConfig, optional
         Required for microbatch measurements unless a reference supplies it.
         Use the update-wide token capacity as in `localmotion.plan_training`.
@@ -501,6 +507,8 @@ def write_memory_report(
         raise TypeError("gpu and title must be display strings")
     if communication is not None and not isinstance(communication, TransferRates):
         raise TypeError("communication must be TransferRates")
+    if search is not None and not isinstance(search, SearchOptions):
+        raise TypeError("search must be SearchOptions")
     settings: dict[str, Any] = {"memory": {}}
     ranks = seconds = None
     if reference_plan is not None:
@@ -554,6 +562,11 @@ def write_memory_report(
             return load_registry(packages)
 
         layouts = list(measured_layouts(source, root / "variant.lm"))
+        if search is not None:
+            layouts = [
+                (label, replace(inputs, config=_planning_search(inputs.config, search)))
+                for label, inputs in layouts
+            ]
         if communication is not None:
             layouts = [
                 (

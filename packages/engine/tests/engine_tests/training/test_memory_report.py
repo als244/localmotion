@@ -7,8 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
+from engine_tests.training.test_preparation_templates import inventory
 from localmotion import MemoryReport, PlanningInputs, write_memory_report
 from localmotion.planning.memory_search import SearchOptions
+from localmotion.planning.memory_search.algorithms.pressurefit import (
+    PressureFit,
+    PressureFitOptions,
+)
 from localmotion.step.ordering import StepDataOrdering
 from localmotion.training.preparation.capture.templates import TemplateUse
 from localmotion.training.preparation.offline import memory_report as api
@@ -94,6 +99,42 @@ def test_chart_only_uses_measurements_and_infers_host_and_batch(
     assert len(attempted) == 8 and len(data["series"]) == 2
     assert [v["microbatch"] for v in data["variants"]] == [4096]
     assert data["points"][-1]["ties"] == 2
+
+
+def test_explicit_search_applies_to_every_layout_and_budget(tmp_path, monkeypatch):
+    cfg = inventory(operations={"step": ["metrics"]}).layouts.setup.config
+    original = _inputs()
+    inputs = replace(original, config=replace(cfg, batches=original.config.batches))
+    layouts = [
+        (key, replace(inputs, candidates={key: inputs.candidates[key]}))
+        for key in ("a", "b")
+    ]
+    monkeypatch.setattr(api, "measured_layouts", lambda *_: iter(layouts))
+    monkeypatch.setattr(
+        api, "representative_sources", lambda *a, **kw: {"a": "a", "b": "b"}
+    )
+    options = PressureFitOptions(residency_strategies=("tight-transfer",))
+    search = SearchOptions(algorithm=PressureFit(options), workers=3)
+    seen = set()
+
+    def estimate(case, budget, spill):
+        seen.add((case.layout, budget))
+        assert case.search.workers == 1
+        assert case.search.resolved_algorithm.options == options
+        phase = case.inputs.config.preparation
+        assert phase.origins["planning.search"] == "explicit"
+        assert (
+            SearchOptions.from_dict(phase.planning.search, "search").to_dict()
+            == search.to_dict()
+        )
+
+    monkeypatch.setattr(api._Candidate, "estimate", estimate)
+    output = tmp_path / "report.html"
+    write_memory_report(destination=output, device_gib=[5, 6], search=search)
+    assert seen == {(layout, g) for layout, _ in layouts for g in (5, 6)}
+    assert inputs.config.preparation == cfg.preparation
+    with pytest.raises(TypeError, match="SearchOptions"):
+        write_memory_report(destination=output, device_gib=5, search=options)
 
 
 def test_export_reuses_the_chart_winner_and_requires_validation(

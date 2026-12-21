@@ -142,23 +142,7 @@ def plan_case(
     if search is not None:
         search = planning_search_options(search, choices)
     if change_search:
-
-        def options(phase: ResolvedPreparation) -> ResolvedPreparation:
-            assert phase.planning.search is not None
-            configured = search or planning_search_options(
-                SearchOptions.from_dict(phase.planning.search, "planning.search"),
-                choices,
-            )
-            return replace(
-                phase,
-                planning=replace(
-                    phase.planning,
-                    search=mapping(configured.to_dict(), "planning.search"),
-                ),
-                origins={**phase.origins, "planning.search": "explicit"},
-            )
-
-        config = map_phase_settings(config, options)
+        config = _planning_search(config, search, choices)
     inputs, inventory, rejected = case_inventory(inputs, config, registry)
     communication = scenario_costs(inputs.communication, case.communication)
     return plan_family(
@@ -172,6 +156,31 @@ def plan_case(
         data_orderings=case.data_orderings,
         alternatives=alternatives,
     )
+
+
+def _planning_search(
+    config: ResolvedTraining,
+    search: SearchOptions | None,
+    choices: PlanningOptions | None = None,
+) -> ResolvedTraining:
+    """Use the same explicit search for all shared and per-worker settings."""
+
+    def options(phase: ResolvedPreparation) -> ResolvedPreparation:
+        assert phase.planning.search is not None
+        configured = search or planning_search_options(
+            SearchOptions.from_dict(phase.planning.search, "planning.search"),
+            choices or PlanningOptions(),
+        )
+        return replace(
+            phase,
+            planning=replace(
+                phase.planning,
+                search=mapping(configured.to_dict(), "planning.search"),
+            ),
+            origins={**phase.origins, "planning.search": "explicit"},
+        )
+
+    return map_phase_settings(config, options)
 
 
 def case_inventory(

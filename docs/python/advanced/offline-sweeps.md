@@ -44,6 +44,12 @@ planner predictions. A missing point means the bounded search found no
 schedule at that budget. Set `refine_gib=0.5` to add samples below the
 first fit.
 
+If you pass a custom `search` to {py:func}`localmotion.plan_training`, pass
+the same `SearchOptions` to `write_memory_report(search=...)` to compare the
+same strategies at every budget. The sweep uses one search worker to break
+ties consistently. Use `reference_plan="plans.lm"` to verify the prediction
+at the saved budget.
+
 ### Change communication assumptions
 
 Pass a {py:class}`localmotion_client.TransferRates` to `communication=` to
