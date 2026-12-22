@@ -1,7 +1,8 @@
 """Qwen/Qwen3.5-35B-A3B text-only LoRA at 131,072 tokens.
 
 Run with python -m examples.client.qwen35_35b_128k.
-Use --device-gib 28 or 75 and --steps 2 for the single-H100 benchmarks.
+Use --steps 2 for the 28 GiB benchmark on one RTX 5090 or H100.
+For the 75 GiB H100 benchmark, add --device-gib 75.
 """
 
 import json
@@ -23,7 +24,7 @@ from localmotion_client.text import text_batch_statistics, text_build_candidates
 
 from ._options import arguments
 
-options = arguments("qwen35_35b_128k", "fineweb-qwen35", device_gib=31)
+options = arguments("qwen35_35b_128k", "fineweb-qwen35", device_gib=28)
 data = TokenBatches(options.data, sequence_length=131072, sequences_per_step=1)
 service = (
     ServiceClient(options.url)

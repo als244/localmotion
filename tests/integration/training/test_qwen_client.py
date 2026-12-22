@@ -64,8 +64,8 @@ def test_qwen35_9b_examples_share_workload_across_budgets(monkeypatch, tmp_path)
     [
         ("qwen35_35b_lora", 24, 12),
         ("qwen35_35b_lora", 24, 75),
-        ("qwen35_35b_128k", 31, 28),
-        ("qwen35_35b_128k", 31, 75),
+        ("qwen35_35b_128k", 28, 31),
+        ("qwen35_35b_128k", 28, 75),
     ],
 )
 def test_qwen35_moe_device_budget_preserves_workload(

@@ -163,7 +163,7 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/runtime.html">Runtime</a></td></tr>
     <tr><td align="right">32K / 32K</td><td align="right">—</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/memory.html">Memory Sweep</a></td><td align="right">12</td><td align="right"><strong>4,427</strong></td>
       <td><a href="examples/client/qwen35_35b_32k.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-32k/runtime.html">Runtime</a></td></tr>
-    <tr><td align="right">128K / 128K</td><td align="right">—</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/memory.html">Memory Sweep</a></td><td align="right">31</td><td align="right"><strong>2,698</strong></td>
+    <tr><td align="right">128K / 128K</td><td align="right">—</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/memory.html">Memory Sweep</a></td><td align="right">28</td><td align="right"><strong>2,688</strong></td>
       <td><a href="examples/client/qwen35_35b_128k.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/runtime.html">Runtime</a></td></tr>
 </tbody></table>
 
