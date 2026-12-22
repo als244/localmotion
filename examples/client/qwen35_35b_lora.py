@@ -1,7 +1,7 @@
 """Qwen3.5-35B-A3B LoRA fine-tuning on UltraChat.
 
 Run with python -m examples.client.qwen35_35b_lora.
-Use --steps 2 and set --device-gib to 12, 24 or 75 for the single-H100 benchmarks.
+Use --steps 2 and set --device-gib to 12 or 75 for the single-H100 benchmarks.
 """
 
 import json

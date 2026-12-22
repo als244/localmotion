@@ -39,6 +39,8 @@ update, so use `--steps 2` to reproduce the benchmark's second update.
 for budget in 12 24 75; do
     python -m examples.client.qwen35_9b_full --host training-host --steps 2 \
         --device-gib "$budget" --output "runs/9b-full-$budget"
+done
+for budget in 12 75; do
     python -m examples.client.qwen35_35b_lora --host training-host --steps 2 \
         --device-gib "$budget" --output "runs/35b-lora-$budget"
 done
