@@ -21,7 +21,7 @@ python -m examples.client.qwen35_35b_lora --host training-host
 | [qwen4_multimodal.py](qwen4_multimodal.py) | LoRA (rank 32), one 8K microbatch, up to 8K per conversation after image and video encoding | [Local media and batch JSON](../../docs/examples/qwen4-multimodal.md) | 24 / 112 GiB |
 | [qwen35_9b_full_14gib.py](qwen35_9b_full_14gib.py) | Full finetune, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 14 / 128 GiB |
 | [qwen35_9b_full.py](qwen35_9b_full.py) | Full finetune, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
-| [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 24 / 128 GiB |
+| [qwen35_35b_lora.py](qwen35_35b_lora.py) | LoRA, 64K tokens/step, conversations up to 8K | `data/ultrachat-qwen35` | 12 / 128 GiB |
 | [qwen3_30b_dp8.py](qwen3_30b_dp8.py) | 8-GPU DP pretraining; 2M tokens/step, 4K sequences | `data/fineweb-qwen3` | 24 / 96 GiB |
 | [qwen35_35b_32k.py](qwen35_35b_32k.py) | LoRA; one 32K sequence, 8K computation chunks | `data/fineweb-qwen35` | 12 / 128 GiB |
 | [qwen35_35b_128k.py](qwen35_35b_128k.py) | LoRA; one 128K sequence, 8K computation chunks | `data/fineweb-qwen35` | 28 / 128 GiB |

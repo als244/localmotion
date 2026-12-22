@@ -1,7 +1,8 @@
 """Qwen3.5-35B-A3B LoRA fine-tuning on UltraChat.
 
 Run with python -m examples.client.qwen35_35b_lora.
-Use --steps 2 and set --device-gib to 12 or 75 for the single-H100 benchmarks.
+Use --steps 2 for the 12 GiB benchmark on one RTX 5090 or H100.
+For the 75 GiB H100 benchmark, add --device-gib 75.
 """
 
 import json
@@ -23,7 +24,7 @@ from localmotion_client.text import text_batch_statistics
 
 from ._options import arguments
 
-options = arguments("qwen35_35b_lora", "ultrachat-qwen35", device_gib=24)
+options = arguments("qwen35_35b_lora", "ultrachat-qwen35", device_gib=12)
 service = (
     ServiceClient(options.url)
     if options.url
