@@ -41,8 +41,7 @@ The chart shows the fastest plan by default. Select **Compare builds** for indiv
 
 All LoRA runs use rank 32, alpha 32 and the [default targets for each model family](docs/python/advanced/build/moe-lora.md).
 
-<details open>
-<summary>
+<details open><summary>
 
 ### Distributed H100
 
@@ -78,11 +77,9 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td align="right">32K / 256K</td><td align="right">96</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/memory.html">Memory Sweep</a></td><td align="right">50</td><td align="right"><strong>2,887</strong></td>
       <td><a href="examples/pipeline/glm53_flash/README.md">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/glm53-flash-lora-dp8/runtime.html">Runtime</a></td></tr>
 </tbody></table>
-
 </details>
 
-<details open>
-<summary>
+<details open><summary>
 
 ### Single H100
 
@@ -100,8 +97,12 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td><a href="examples/client/qwen35_9b_full.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full-h100/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full-h100/runtime.html">Runtime</a></td></tr>
     <tr><td align="right">—</td><td align="right">75</td><td align="right"><strong>9,873</strong></td>
       <td><a href="examples/client/qwen35_9b_full.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full-h100-75gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-9b-full-h100-75gib/runtime.html">Runtime</a></td></tr>
-    <tr><td rowspan="4"><strong>Qwen3.5-35B-A3B</strong><br />LoRA</td><td rowspan="4" align="center">1 × H100</td>
-      <td rowspan="2" align="right">8K / 64K</td><td align="right">128</td><td rowspan="2"><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-12gib/memory.html">Memory Sweep</a></td><td align="right">12</td><td align="right"><strong>15,113</strong></td>
+    <tr><td rowspan="6"><strong>Qwen3.5-35B-A3B</strong><br />LoRA</td><td rowspan="6" align="center">1 × H100</td>
+      <td rowspan="4" align="right">8K / 64K</td><td align="right">128</td><td rowspan="4"><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-12gib/memory.html">Memory Sweep</a></td><td align="right">6</td><td align="right"><strong>9,415</strong></td>
+      <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-6gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-6gib/runtime.html">Runtime</a></td></tr>
+    <tr><td align="right">—</td><td align="right">8</td><td align="right"><strong>12,093</strong></td>
+      <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-8gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-8gib/runtime.html">Runtime</a></td></tr>
+    <tr><td align="right">—</td><td align="right">12</td><td align="right"><strong>15,113</strong></td>
       <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-12gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-12gib/runtime.html">Runtime</a></td></tr>
     <tr><td align="right">—</td><td align="right">75</td><td align="right"><strong>15,931</strong></td>
       <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-75gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-h100-75gib/runtime.html">Runtime</a></td></tr>
@@ -116,11 +117,9 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
       <td align="right">128K / 128K</td><td align="right">112</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/memory.html">Memory Sweep</a></td><td align="right">24</td><td align="right"><strong>24,045</strong></td>
       <td><a href="examples/pipeline/qwen4/README.md#h100-benchmark">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen4-35b-a3b-last-two-128k-h100/runtime.html">Runtime</a></td></tr>
 </tbody></table>
-
 </details>
 
-<details open>
-<summary>
+<details open><summary>
 
 ### Single RTX 5090
 
@@ -168,7 +167,6 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
     <tr><td align="right">128K / 128K</td><td align="right">—</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/memory.html">Memory Sweep</a></td><td align="right">28</td><td align="right"><strong>2,688</strong></td>
       <td><a href="examples/client/qwen35_35b_128k.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-128k/runtime.html">Runtime</a></td></tr>
 </tbody></table>
-
 </details>
 
 ## Install
