@@ -153,9 +153,18 @@ For encoded files, use the message interface below.
 
 ## Ordered messages with images and video
 
-[Train Qwen4 on images, video and text](../examples/qwen4-multimodal.md)
-walks through a complete 8K update. **Microbatch size and sequence length
-both count decoder rows after visual encoding** and next-token shifting.
+Use `message_batch` to combine text, images and short video clips in the
+order they appear in a conversation. Choose the input preset for your
+model before Build.
+
+| Preset | Workloads | Accepted user content |
+| --- | --- | --- |
+| `image_text` | Qwen3.5 dense and MoE, Qwen4, GLM-5.3-Flash, Inkling-2-Mini | Text and JPEG or PNG images |
+| `image_video_text` | Qwen3.5 dense and MoE, Qwen4, GLM-5.3-Flash | Text, images and short MP4 clips |
+
+**Microbatch size and sequence length both count decoder rows after
+visual encoding and next-token shifting.** The [Qwen4 example](../examples/qwen4-multimodal.md)
+shows how to fit text, images and video into an 8K update.
 
 Both service-created and saved-plan training clients accept `message_batch`.
 It reads attachments on the caller's machine. A laptop needs the client
@@ -167,11 +176,6 @@ version with the GLM5-Next PIL image processor. For video, both FFmpeg and
 FFprobe need a working decoder for the clip's codec. Verify it with a short
 sample on the service host. No caller path, URL, tokenizer code or Python
 object is sent to the workers.
-
-| Preset | Workloads | Accepted user content |
-| --- | --- | --- |
-| `image_text` | Qwen3.5 dense and MoE, Qwen4, GLM-5.3-Flash, Inkling-2-Mini | Text and JPEG or PNG images |
-| `image_video_text` | Qwen3.5 dense and MoE, Qwen4, GLM-5.3-Flash | Text, images and short MP4 clips |
 
 Set `config={"input_preset": "image_video_text"}` before Build for the
 following example. Increase **both** the microbatch and global batch limits

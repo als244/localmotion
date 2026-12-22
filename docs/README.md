@@ -10,7 +10,7 @@
 
 - [Data, batches and model inputs](python/data.md) covers custom schemas, corpus preparation, packing and routing a global batch to workers.
 - [Client workflow](python/client.md) walks through service startup and fine-tuning Qwen3.5-9B in Python.
-- [Qwen4 multimodal training](examples/qwen4-multimodal.md) covers image and video messages, decoder capacity and answer supervision.
+- [Multimodal inputs](python/data.md#ordered-messages-with-images-and-video) covers supported models, image and video messages, decoder capacity and answer supervision.
 - [Text training examples](examples/client-training.md) cover corpus preparation and fine-tuning with the client.
 - [Models, optimizers and objectives](python/catalog.md): built-in architectures, LoRA, freezing, and combined objectives.
 - [Examples](examples/README.md): Python training demos, phase scripts and advanced examples.

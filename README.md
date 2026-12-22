@@ -188,7 +188,7 @@ Setup installs the engine, training service, client and CPU planner. For a separ
 | [Installation](docs/install.md) | GPU training, client and CPU planner setup |
 | [LocalMotion Pipeline](docs/python/phases.md) | Phase inputs, outputs and public APIs |
 | [Client guide](docs/python/client.md) | [Start a training service](docs/python/client.md#start-the-service), submit updates, validate batches and save checkpoints |
-| [Qwen4 multimodal training](docs/examples/qwen4-multimodal.md) | Train LoRA on local images, video and text in an 8K decoder microbatch |
+| [Multimodal inputs](docs/python/data.md#ordered-messages-with-images-and-video) | Check model support, combine text, images and video in messages, and size batches |
 | [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
 | [Runnable examples](examples/README.md) | Qwen and GLM pipeline scripts, training client recipes, advanced workflows, and a custom extension |
 | [Model catalog](docs/python/catalog.md) | Supported architectures and checkpoints, LoRA, and training objectives |
