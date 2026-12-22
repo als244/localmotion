@@ -44,7 +44,7 @@ for budget in 12 75; do
     python -m examples.client.qwen35_35b_lora --host training-host --steps 2 \
         --device-gib "$budget" --output "runs/35b-lora-$budget"
 done
-for budget in 31 75; do
+for budget in 28 75; do
     python -m examples.client.qwen35_35b_128k --host training-host --steps 2 \
         --device-gib "$budget" --output "runs/35b-128k-$budget"
 done

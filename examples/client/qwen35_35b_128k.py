@@ -1,7 +1,7 @@
 """Qwen/Qwen3.5-35B-A3B text-only LoRA at 131,072 tokens.
 
 Run with python -m examples.client.qwen35_35b_128k.
-Use --device-gib 31 or 75 and --steps 2 for the single-H100 benchmarks.
+Use --device-gib 28 or 75 and --steps 2 for the single-H100 benchmarks.
 """
 
 import json
