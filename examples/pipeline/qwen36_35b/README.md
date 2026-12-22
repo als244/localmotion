@@ -3,7 +3,7 @@
 Fine-tune all **34,660,610,688 text decoder parameters** on FineWeb-Edu.
 Each GPU processes one independent 131,072-token sequence per update.
 Together the eight GPUs process 1,048,576 next-token targets. The budget is
-**75 GiB on the GPU and 112 GiB of host spill per rank**.
+**40 GiB on the GPU and 112 GiB of host spill per rank**.
 
 [The workload](settings.py) uses the Qwen3.6 BF16 checkpoint and the
 Qwen3.5 MoE implementation. It optimizes next-token cross-entropy with
@@ -53,13 +53,22 @@ python -m examples.pipeline.qwen36_35b.plan --workers 4
 [Measure](measure.py) writes `measurements.lm`. [Plan](plan.py) runs on CPU,
 selects the fastest feasible candidate and writes `plans.lm` and
 `plans.html`. To plan on another machine, copy `measurements.lm` into
-the output directory there. To compare the four candidates across GPU
-budgets, generate a Memory report and select **Compare builds**.
+the output directory there. You can reuse the same measurements at other
+GPU budgets. This command saves a 75 GiB plan alongside the 40 GiB plan.
 
 ```bash
-python -m examples.advanced.memory_report "$LOCALMOTION_OUTPUT/measurements.lm" \
-    --tokens-per-update 1048576 --spill-gib 112 \
-    --device-gib 8 12 16 20 24 28 32 36 40 44 48 52 56 60 64 68 72 75 76 80
+python -m examples.pipeline.qwen36_35b.plan --workers 4 --device-gib 75 \
+    --output "$LOCALMOTION_OUTPUT/75gib"
+```
+
+To reproduce the **Memory Sweep**, use the 40 GiB plan as the reference.
+Open `memory.html` and select **Compare builds** to see all four candidates.
+
+```bash
+python -m tools.planning.memory_reports "$LOCALMOTION_OUTPUT" \
+    "$LOCALMOTION_OUTPUT/memory.html" --gpu H100 \
+    --title 'Qwen3.6-35B-A3B full fine-tuning' --extra-gib 28 36 44 52 60 68 75 \
+    --tokens-per-update 1048576 --spill-gib 112
 ```
 
 ## Execute
@@ -90,4 +99,5 @@ Open `execution/runtime.html` for rank zero, `ranks/` for the other seven
 reports and `raw/` for all eight trace archives. The optional `--profile`
 flag captures updates 12 and 13 on rank 0 in `nsys/`. Add
 `--profile-ranks 0 3` for specific global ranks or `--profile-ranks all`
-for all eight. This benchmark does not write a fine-tuned checkpoint.
+to capture all eight as in the benchmark. This example does not write a
+fine-tuned checkpoint.

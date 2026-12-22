@@ -253,21 +253,24 @@ def test_qwen_moe_places_each_ep_group_on_one_node(example, count):
 
 
 @pytest.mark.parametrize(
-    "example,budget,tokens",
+    "example,budget,tokens,use_default",
     [
-        ("qwen35_397b", 32, 2_097_152),
-        ("qwen35_397b", 64, 2_097_152),
-        ("qwen38_2p4t", 75, 1_048_576),
-        ("qwen36_35b", 75, 1_048_576),
+        ("qwen35_397b", 32, 2_097_152, False),
+        ("qwen35_397b", 64, 2_097_152, False),
+        ("qwen38_2p4t", 75, 1_048_576, True),
+        ("qwen36_35b", 40, 1_048_576, True),
+        ("qwen36_35b", 75, 1_048_576, False),
     ],
 )
-def test_qwen_moe_plan_budgets(monkeypatch, tmp_path, example, budget, tokens):
+def test_qwen_moe_plan_budgets(
+    monkeypatch, tmp_path, example, budget, tokens, use_default
+):
     settings = import_module(f"examples.pipeline.{example}.settings")
     plan = Mock()
     monkeypatch.setattr("localmotion.plan_training", plan)
     target = tmp_path / str(budget)
     argv = ["plan", "--output", str(target)]
-    if budget != 75:
+    if not use_default:
         argv.extend(["--device-gib", str(budget)])
     monkeypatch.setattr(sys, "argv", argv)
     runpy.run_module(f"examples.pipeline.{example}.plan", run_name="__main__")
