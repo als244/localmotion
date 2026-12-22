@@ -1,8 +1,8 @@
 """Qwen3.5-35B-A3B LoRA fine-tuning on UltraChat.
 
 Run with python -m examples.client.qwen35_35b_lora.
-Use --steps 2 for the 12 GiB benchmark on one RTX 5090 or H100.
-For the 75 GiB H100 benchmark, add --device-gib 75.
+Use --steps 2 to trace the second update. The default GPU budget is 12 GiB.
+Add --device-gib 24 for the larger RTX 5090 run or --device-gib 75 for the H100.
 """
 
 import json
