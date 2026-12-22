@@ -60,10 +60,15 @@ def test_qwen35_9b_examples_share_workload_across_budgets(monkeypatch, tmp_path)
 
 
 @pytest.mark.parametrize(
-    "example,default", [("qwen35_35b_lora", 24), ("qwen35_35b_128k", 31)]
+    "example,default,budget",
+    [
+        ("qwen35_35b_lora", 24, 12),
+        ("qwen35_35b_lora", 24, 75),
+        ("qwen35_35b_128k", 31, 75),
+    ],
 )
 def test_qwen35_moe_device_budget_preserves_workload(
-    monkeypatch, tmp_path, example, default
+    monkeypatch, tmp_path, example, default, budget
 ):
     class RequestReceived(Exception):
         pass
@@ -74,13 +79,13 @@ def test_qwen35_moe_device_budget_preserves_workload(
     monkeypatch.setattr("localmotion_client.ServiceClient", service)
     create = service.return_value.create_training_client
     create.side_effect = RequestReceived
-    for flags in ([], ["--device-gib", "75"]):
+    for flags in ([], ["--device-gib", str(budget)]):
         monkeypatch.setattr(sys, "argv", ["demo", *flags])
         with pytest.raises(RequestReceived):
             runpy.run_module(f"examples.client.{example}", run_name="__main__")
-    regular, larger = (call.kwargs for call in create.call_args_list)
+    regular, override = (call.kwargs for call in create.call_args_list)
     assert regular["memory"] == Memory(default, 128)
-    assert larger == {**regular, "memory": Memory(75, 128)}
+    assert override == {**regular, "memory": Memory(budget, 128)}
 
 
 def test_qwen35_397b_full_finetune(monkeypatch, tmp_path):
