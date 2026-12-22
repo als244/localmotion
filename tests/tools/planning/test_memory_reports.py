@@ -152,7 +152,7 @@ def test_benchmark_rows_link_matching_offline_reports(tmp_path):
     links_by_sweep = {}
     rows = _benchmark_rows((root / "README.md").read_text())
     for hardware, spill, sizes, device, links in rows:
-        assert set(links) == {"Code", "Plan", "Runtime", "Memory"}
+        assert set(links) == {"Code", "Plan", "Runtime", "Memory Sweep"}
         base, filename = links["Plan"].rsplit("/", 1)
         assert filename == "plans.html" and base not in urls
         assert links["Runtime"] == f"{base}/runtime.html"
@@ -161,8 +161,8 @@ def test_benchmark_rows_link_matching_offline_reports(tmp_path):
         folder = reports / base.split("/")[-1]
         assert (folder / "plans.html").is_file() and (folder / "runtime.html").is_file()
         prefix = base.rsplit("/", 1)[0]
-        sweep = links["Memory"].split("/")[-2]
-        assert links["Memory"] == f"{prefix}/{sweep}/memory.html"
+        sweep = links["Memory Sweep"].split("/")[-2]
+        assert links["Memory Sweep"] == f"{prefix}/{sweep}/memory.html"
         path = reports / sweep / "memory.html"
         payload = re.search(
             r'<script type="application/json" id="data">(.*?)</script>',
