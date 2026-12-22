@@ -41,11 +41,7 @@ def test_qwen35_9b_examples_share_workload_across_budgets(monkeypatch, tmp_path)
             demo.main()
         assert (tmp_path / "runs/client" / demo.__name__.split(".")[-1]).is_dir()
 
-    monkeypatch.setattr(sys, "argv", ["demo", "--device-gib", "75"])
-    with pytest.raises(RequestReceived):
-        qwen35_9b_full.main()
-
-    regular, smaller, larger = (call.kwargs for call in create.call_args_list)
+    regular, smaller = (call.kwargs for call in create.call_args_list)
     assert regular["model"] == Model.from_pretrained("Qwen/Qwen3.5-9B")
     assert regular["global_batch"] == BatchConfig(
         limits={
@@ -56,7 +52,11 @@ def test_qwen35_9b_examples_share_workload_across_budgets(monkeypatch, tmp_path)
     )
     assert regular["memory"] == Memory(24, 128)
     assert smaller == {**regular, "memory": Memory(14, 128)}
-    assert larger == {**regular, "memory": Memory(75, 128)}
+    for budget in (12, 75):
+        monkeypatch.setattr(sys, "argv", ["demo", "--device-gib", str(budget)])
+        with pytest.raises(RequestReceived):
+            qwen35_9b_full.main()
+        assert create.call_args.kwargs == {**regular, "memory": Memory(budget, 128)}
 
 
 @pytest.mark.parametrize(
