@@ -2,7 +2,7 @@
 
 Run with python -m examples.client.qwen35_35b_lora.
 Use --steps 2 to trace the second update. The default GPU budget is 12 GiB.
-Add --device-gib 24 for the larger RTX 5090 run or --device-gib 75 for the H100.
+The RTX 5090 benchmarks use --device-gib 6, 8, 12 or 24. The H100 runs use 12 or 75.
 """
 
 import json

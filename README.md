@@ -1,10 +1,6 @@
-<p align="center">
-  <img src="docs/assets/localmotion-logo.png" alt="LocalMotion" width="440">
-</p>
+<p align="center"><img src="docs/assets/localmotion-logo.png" alt="LocalMotion" width="440"></p>
 
-<p align="center">
-  <a href="https://localmotion.readthedocs.io/en/latest/"><strong>Documentation</strong></a>
-</p>
+<p align="center"><a href="https://localmotion.readthedocs.io/en/latest/"><strong>Documentation</strong></a></p>
 
 # LocalMotion
 
@@ -158,8 +154,12 @@ All LoRA runs use rank 32, alpha 32 and the [default targets for each model fami
     <tr><td><strong>Qwen3.6-27B</strong><br />LoRA</td><td align="center">1 × RTX 5090</td>
       <td align="right">64K / 64K</td><td align="right">128</td><td><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/memory.html">Memory Sweep</a></td><td align="right">30</td><td align="right"><strong>957</strong></td>
       <td><a href="examples/client/qwen36_27b_64k.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen36-27b-64k/runtime.html">Runtime</a></td></tr>
-    <tr><td rowspan="4"><strong>Qwen3.5-35B-A3B</strong><br />LoRA</td><td rowspan="4" align="center">1 × RTX 5090</td>
-      <td rowspan="2" align="right">8K / 64K</td><td align="right">128</td><td rowspan="2"><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-12gib/memory.html">Memory Sweep</a></td><td align="right">12</td><td align="right"><strong>6,653</strong></td>
+    <tr><td rowspan="6"><strong>Qwen3.5-35B-A3B</strong><br />LoRA</td><td rowspan="6" align="center">1 × RTX 5090</td>
+      <td rowspan="4" align="right">8K / 64K</td><td align="right">128</td><td rowspan="4"><a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-12gib/memory.html">Memory Sweep</a></td><td align="right">6</td><td align="right"><strong>5,076</strong></td>
+      <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-6gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-6gib/runtime.html">Runtime</a></td></tr>
+    <tr><td align="right">—</td><td align="right">8</td><td align="right"><strong>6,324</strong></td>
+      <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-8gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-8gib/runtime.html">Runtime</a></td></tr>
+    <tr><td align="right">—</td><td align="right">12</td><td align="right"><strong>6,653</strong></td>
       <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-12gib/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora-12gib/runtime.html">Runtime</a></td></tr>
     <tr><td align="right">—</td><td align="right">24</td><td align="right"><strong>6,889</strong></td>
       <td><a href="examples/client/qwen35_35b_lora.py">Code</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/plans.html">Plan</a>&#160;·&#160;<a href="https://localmotion.readthedocs.io/en/latest/reports/qwen35-35b-lora/runtime.html">Runtime</a></td></tr>

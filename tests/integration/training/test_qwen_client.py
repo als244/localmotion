@@ -62,6 +62,8 @@ def test_qwen35_9b_examples_share_workload_across_budgets(monkeypatch, tmp_path)
 @pytest.mark.parametrize(
     "example,default,budget",
     [
+        ("qwen35_35b_lora", 12, 6),
+        ("qwen35_35b_lora", 12, 8),
         ("qwen35_35b_lora", 12, 24),
         ("qwen35_35b_lora", 12, 75),
         ("qwen35_35b_128k", 28, 31),

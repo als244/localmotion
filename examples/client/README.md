@@ -35,7 +35,7 @@ The 8K Qwen3.5-35B-A3B LoRA runs use a 64K global batch and 128 GiB of
 host memory. Use `--steps 2` to trace the second update at each GPU budget.
 
 ```bash
-for budget in 12 24; do
+for budget in 6 8 12 24; do
     python -m examples.client.qwen35_35b_lora --host training-host --steps 2 \
         --device-gib "$budget" --output "runs/35b-lora-5090-$budget"
 done
