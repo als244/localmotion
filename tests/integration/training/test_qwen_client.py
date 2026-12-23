@@ -733,7 +733,7 @@ def test_qwen4_build_defaults_and_explicit_search(monkeypatch, variant):
 @pytest.mark.parametrize(
     "variant,length,device,tokens",
     [
-        ("decoder-8k", 8192, 75, 2_097_152),
+        ("decoder-8k", 8192, 24, 2_097_152),
         ("decoder-128k", 131_072, 24, 1_048_576),
         ("cp8-1m", 1_048_576, 75, 1_048_576),
     ],
@@ -817,6 +817,7 @@ def test_qwen4_decoder_training(monkeypatch, tmp_path, variant, length, device, 
     assert kwargs["report_alternatives"] == (
         ["data_ordering"] if variant == "decoder-128k" else []
     )
+    assert kwargs["workers"] == (1 if variant == "decoder-8k" else 8)
     assert kwargs["global_batch"].limits == {
         "token_capacity": tokens,
         "max_sequence_length": length,

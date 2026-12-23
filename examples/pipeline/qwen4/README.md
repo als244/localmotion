@@ -15,7 +15,7 @@ reads to that filesystem.
 | `lora-256k` | 1 × 262,144 | 75 / 256 GiB | Same rank-32 adapters in all 40 blocks |
 | `last-two-64k` | 1 × 65,536 | 24 / 112 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
 | `last-two-128k` | 1 × 131,072 | 24 / 112 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
-| `decoder-8k` | 256 × 8,192 | 75 / 112 GiB per worker | [Full fine-tuning with data or expert parallelism](#full-fine-tuning-at-8k) |
+| `decoder-8k` | 256 × 8,192 | 24 / 112 GiB per worker | [Full fine-tuning with data or expert parallelism](#full-fine-tuning-at-8k) |
 | `decoder-128k` | 8 × 131,072 | 24 or 75 / 112 GiB per worker | [Full fine-tuning with optional context parallelism](#eight-128k-sequences-per-update) |
 | `cp8-1m` | 1 × 1,048,576 | 75 / 112 GiB per worker | [Same decoder with one long sequence](#one-1m-sequence-with-context-parallelism) |
 
@@ -225,6 +225,11 @@ Plan considers all ways to factor each microbatch count into passes and
 breadth. This gives 72 schedules across the 16 builds. The Memory Sweep
 compares all of them at each budget. The Plan timeline shows the selected
 schedule.
+
+At 24 GiB of GPU memory and 112 GiB of host memory per worker, the
+eight-H100 benchmark selects DP8. Each GPU processes eight microbatches
+of 32,768 tokens in four passes of two microbatches each. The predicted
+update takes 29.32 seconds.
 
 Set the checkpoint and service variables above and replace `node-0` with
 the service node ID. Use a fresh data directory if the existing corpus

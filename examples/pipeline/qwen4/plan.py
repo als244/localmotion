@@ -34,5 +34,6 @@ if __name__ == "__main__":
         ),
         report=args.output / "plans.html",
         report_alternatives=["data_ordering"] if VARIANT == "decoder-128k" else [],
-        workers=8,
+        # Match the sweep's deterministic search order for the 8K layout comparison.
+        workers=1 if VARIANT == "decoder-8k" else 8,
     )

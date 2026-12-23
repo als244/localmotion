@@ -21,7 +21,7 @@ DATA = Path(os.environ.get("QWEN_DATA", "data/fineweb-qwen4")).expanduser()
 VARIANT = os.environ.get("QWEN_VARIANT", "lora-64k")
 VARIANTS = {
     # Sequence length, device GiB, spill GiB.
-    "decoder-8k": (8192, 75, 112),
+    "decoder-8k": (8192, 24, 112),
     "decoder-128k": (131_072, 24, 112),
     "cp8-1m": (1_048_576, 75, 112),
     "lora-64k": (65_536, 24, 112),
