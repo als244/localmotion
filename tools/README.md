@@ -42,7 +42,7 @@ kernel computes its gradients during forward.
   count the selected experts per token, plus the router and shared experts.
   With shared outer factors, gate/up A and down B run once per token and
   gate/up B and down A run once per selected route.
-* **Decoder Finetune** trains the Qwen4 decoder including the routers and
+* **Full Finetune** for Qwen4 trains the decoder including the routers and
   Engram projections. The frozen Engram table needs no input gradient.
   The discrete sparse indexers contribute only forward work.
 * **Global batch** counts every sequence independently. CP8 divides one

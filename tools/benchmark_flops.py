@@ -269,15 +269,7 @@ def inkling(work, c):
 def model_work(name, training, lengths):
     c = MODELS[name]
     work = Work(lengths)
-    if training == "Decoder Finetune" and name != "Qwen4-35B-A3B":
-        raise ValueError(f"Unknown decoder training configuration for {name}")
-    if training not in {
-        "Pretraining",
-        "Full Finetune",
-        "Decoder Finetune",
-        "LoRA",
-        "Last two blocks",
-    }:
+    if training not in {"Pretraining", "Full Finetune", "LoRA", "Last two blocks"}:
         raise ValueError(f"Unknown training mode {training}")
     if name.startswith("Qwen"):
         qwen(work, c, training)
@@ -327,7 +319,7 @@ def traced_work(model, training, gpus, length, batch, path):
     elif training == "Last two blocks":
         if model != "Qwen4-35B-A3B" or params["trainable"] != 1_694_831_296:
             raise ValueError(f"Unexpected trainable block selection in {path}")
-    elif training == "Decoder Finetune":
+    elif training == "Full Finetune" and model == "Qwen4-35B-A3B":
         # Qwen4 trains the Engram projections and the routers while keeping
         # the Engram table and the discrete sparse indexers frozen.
         if (params["total"], params["trainable"]) != (55_518_065_792, 35_024_497_280):

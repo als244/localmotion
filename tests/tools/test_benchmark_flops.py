@@ -95,7 +95,7 @@ def test_cp8_counts_one_complete_causal_sequence_and_frozen_indexers():
     n = 1 << 20
     dense = model_work("Qwen3.6-35B-A3B", "Full Finetune", (n,))
     assert dense.flops["attention"] == 12 * 10 * 4096 * causal_pairs(n)
-    sparse = model_work("Qwen4-35B-A3B", "Decoder Finetune", (n,))
+    sparse = model_work("Qwen4-35B-A3B", "Full Finetune", (n,))
     pools, tokens = sparse_pairs(n, 4, 2048)
     assert sparse.flops["attention"] == 12 * 10 * 4096 * tokens
     assert sparse.flops["index"] == 2 * 10 * (n * 2048 * 640 + 4 * 128 * pools)
