@@ -15,7 +15,8 @@ reads to that filesystem.
 | `lora-256k` | 1 × 262,144 | 75 / 256 GiB | Same rank-32 adapters in all 40 blocks |
 | `last-two-64k` | 1 × 65,536 | 24 / 112 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
 | `last-two-128k` | 1 × 131,072 | 24 / 112 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
-| `decoder-128k` | 8 × 131,072 | 24 or 75 / 112 GiB per worker | [Decoder on eight GPUs](#eight-128k-sequences-per-update), with frozen Engram table and sparse indexers |
+| `decoder-8k` | 256 × 8,192 | 75 / 112 GiB per worker | [Full fine-tuning with data or expert parallelism](#full-fine-tuning-at-8k) |
+| `decoder-128k` | 8 × 131,072 | 24 or 75 / 112 GiB per worker | [Full fine-tuning with optional context parallelism](#eight-128k-sequences-per-update) |
 | `cp8-1m` | 1 × 1,048,576 | 75 / 112 GiB per worker | [Same decoder with one long sequence](#one-1m-sequence-with-context-parallelism) |
 
 From the repository root, set `QWEN_CHECKPOINT` to the checkpoint directory
@@ -34,7 +35,8 @@ The default variant writes to `runs/qwen4`. The others write to
 | [Execute](execute.py) | Saved plan, checkpoint and tokenized documents | Per-update losses and times, plus Runtime for each worker |
 
 For the single-worker variants, run the following commands. For eight GPUs,
-choose [eight 128K sequences](#eight-128k-sequences-per-update) or
+choose [256 8K sequences](#full-fine-tuning-at-8k),
+[eight 128K sequences](#eight-128k-sequences-per-update) or
 [one 1M sequence](#one-1m-sequence-with-context-parallelism).
 
 ```bash
@@ -47,7 +49,8 @@ python -m examples.pipeline.qwen4.execute --profile
 
 Data preparation reads the first shard of the FineWeb-Edu 10BT sample with
 the checkpoint's `tokenizer-compat` tokenizer. It appends the text decoder's
-document EOS, then writes up to 14 million tokens to `QWEN_DATA` (default
+document EOS, then writes up to 14 million tokens or 14 updates, whichever
+is larger, to `QWEN_DATA` (default
 `data/fineweb-qwen4`). Execute takes consecutive fixed windows and
 supervises every next token. [Data preparation](prepare_data.py) ·
 [Pinned dataset](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu/tree/87f09149ef4734204d70ed1d046ddc9ca3f2b8f9/sample/10BT)
@@ -65,7 +68,8 @@ gather with a populated cache. Execute also reads missing rows from the
 checkpoint. Early updates can take longer while the OS file cache warms up.
 
 The single-GPU benchmarks trace update 51 after 50 ordinary updates.
-The eight-GPU benchmarks trace update 3 after two ordinary updates.
+The eight-GPU 8K benchmark traces update 11 after ten ordinary updates.
+The 128K and 1M full fine-tuning benchmarks trace update 3.
 The main benchmark table uses throughput from the traced update.
 
 A LoRA backward task can repeat the Engram lookup even when the stage
@@ -189,6 +193,67 @@ plan. A dash means the saved plans have no schedule for that combination.
 Workspace is the largest measured task workspace, shown as a range when
 policies differ.
 
+## Full fine-tuning at 8K
+
+All three eight-GPU recipes use the BF16 checkpoint, unchunked projections
+and experts, and `cost-attention`. They train the decoder, including routers,
+routed experts and Engram projections. The discrete sparse indexers and
+file-backed Engram table stay frozen. AdamW uses BF16 gradients, masters
+and moments, with stochastic rounding for parameters and moments. The
+model keeps its FP32 DeltaNet parameters in FP32.
+
+The 8K recipe takes 256 independent windows of 8,192 tokens per update
+for a global batch of 2,097,152 tokens. Each GPU processes 32 windows.
+Build compares four microbatch sizes for each of four layouts on one node.
+
+| Tokens/GPU per microbatch | Sequences per microbatch | Microbatches/GPU per update |
+| ---: | ---: | ---: |
+| 8,192 | 1 | 32 |
+| 16,384 | 2 | 16 |
+| 32,768 | 4 | 8 |
+| 65,536 | 8 | 4 |
+
+With DP8 each GPU computes with the full expert banks. With expert
+parallelism, four groups of two, two groups of four or one group of eight
+split the routed experts within each group. Each group holds a copy of the
+expert weights. Corresponding owners across groups shard their gradients
+and optimizer state. Keeping their compute weights local avoids gathering
+them before each use. For this checkpoint the BF16 routed weights take
+30 GiB per worker with EP2, 15 GiB with EP4 and 7.5 GiB with EP8.
+
+Plan considers all ways to factor each microbatch count into passes and
+breadth. This gives 72 schedules across the 16 builds. The Memory Sweep
+compares all of them at each budget. The Plan timeline shows the selected
+schedule.
+
+Set the checkpoint and service variables above and replace `node-0` with
+the service node ID. Use a fresh data directory if the existing corpus
+has fewer than 13 full updates. Build runs on a single worker. Measure
+and Execute each use all eight GPUs, and Plan runs on CPU.
+
+```bash
+export QWEN_VARIANT=decoder-8k
+export LOCALMOTION_OUTPUT="$PWD/runs/qwen4-35b-a3b-8k-h100"
+export QWEN_DATA="$PWD/data/fineweb-qwen4-8k"
+python -m examples.pipeline.qwen4.prepare_data
+python -m examples.pipeline.qwen4.build
+python -m examples.pipeline.qwen4.measure --nodes node-0
+python -m examples.pipeline.qwen4.plan
+python -m examples.pipeline.qwen4.execute --nodes node-0 --ordinary-steps 10 --profile
+```
+
+Execute records Runtime on every GPU for update 11. The optional
+`--profile` captures updates 12 and 13 on rank 0. To reproduce the
+[Memory Sweep](../../../docs/python/advanced/offline-sweeps.md) from the
+same measurements and check the selected budget against `plans.lm`,
+run this on CPU after Plan. Execute is optional for the sweep.
+
+```bash
+python -m tools.planning.memory_reports "$LOCALMOTION_OUTPUT" \
+    "$LOCALMOTION_OUTPUT/memory.html" --gpu H100 \
+    --title 'Qwen4-35B-A3B full fine-tuning · 8K sequences'
+```
+
 ## Eight 128K sequences per update
 
 Set `QWEN_VARIANT=decoder-128k` to train on eight independent FineWeb-Edu
@@ -196,12 +261,8 @@ windows per update. Each window supplies 131,072 next-token predictions
 and fills one logical microbatch. Attention, positions and recurrent state
 reset at each window. The global batch contains 1,048,576 tokens.
 
-Both eight-GPU recipes use the BF16 checkpoint, unchunked projections and
-experts, and `cost-attention`. The trainable decoder includes the routers,
-routed experts and Engram projections. The discrete sparse indexers and
-file-backed Engram table stay frozen. AdamW uses BF16 gradients, masters
-and moments, with stochastic rounding for parameters and moments. The
-model keeps its FP32 DeltaNet parameters in FP32.
+Use the same [trainable parameters and precision](#full-fine-tuning-at-8k)
+as the 8K recipe.
 
 Use the checkpoint and data paths above. Run
 `python -m examples.pipeline.qwen4.prepare_data` if the corpus is missing.

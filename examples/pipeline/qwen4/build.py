@@ -1,9 +1,13 @@
-"""Compare context layouts, chunk sizes and activation retention for Qwen4."""
+"""Compare parallel layouts, chunk sizes and activation retention for Qwen4."""
 
 import argparse
 
 from localmotion import build_training, parameter_summary
-from localmotion_client.parallelism import context_parallel, data_parallel
+from localmotion_client.parallelism import (
+    context_parallel,
+    data_parallel,
+    expert_parallel,
+)
 from localmotion_client.preparation import Policy
 from localmotion_client.text import text_build_candidates
 
@@ -38,15 +42,30 @@ def candidates(
     partition = Policy(
         "localmotion/before_modules@1", {"base": "auto", "patterns": boundaries}
     )
+    microbatches = [SEQUENCE_LENGTH]
     layouts = None
-    if DECODER:
+    if VARIANT == "decoder-8k":
+        microbatches = [8192, 16384, 32768, 65536]
+        layouts = [data_parallel(8)]
+        for width in (2, 4, 8):
+            layouts.append(
+                expert_parallel(
+                    8,
+                    ranks_per_expert_group=width,
+                    experts=[
+                        "blocks.*.moe.experts.gate_up_weight",
+                        "blocks.*.moe.experts.down_weight",
+                    ],
+                )
+            )
+    elif DECODER:
         base = data_parallel(8)
         sizes = (1, 2, 4, 8) if VARIANT == "decoder-128k" else (8,)
         layouts = [context_parallel(base, size=size) for size in sizes]
     return text_build_candidates(
-        microbatch_tokens=[SEQUENCE_LENGTH],
+        microbatch_tokens=microbatches,
         parallelism=layouts,
-        max_sequences_per_microbatch=1,
+        max_sequences_per_microbatch=max(microbatches) // SEQUENCE_LENGTH,
         max_sequence_length=SEQUENCE_LENGTH,
         projection_chunks=projection_chunks,
         moe_chunks=moe_chunks,

@@ -9,7 +9,7 @@ from transformers import AutoTokenizer
 
 from tools.datasets.corpus import tokenize, write_meta
 
-from .settings import CHECKPOINT, DATA
+from .settings import CHECKPOINT, DATA, TOKENS
 
 DATASET = "HuggingFaceFW/fineweb-edu"
 REVISION = "87f09149ef4734204d70ed1d046ddc9ca3f2b8f9"
@@ -29,9 +29,13 @@ def main():
     DATA.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=DATA.parent) as temporary:
         corpus = Path(temporary) / "corpus"
-        # Cover 50 ordinary, one traced and two profiled updates at 256K.
+        # Cover 53 updates at 256K or 13 updates for the distributed examples.
         counts = tokenize(
-            tokenizer, [shard], corpus, val_tokens=0, max_train_tokens=14_000_000
+            tokenizer,
+            [shard],
+            corpus,
+            val_tokens=0,
+            max_train_tokens=max(14_000_000, 14 * TOKENS),
         )
         write_meta(
             corpus,

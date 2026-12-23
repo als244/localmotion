@@ -731,14 +731,15 @@ def test_qwen4_build_defaults_and_explicit_search(monkeypatch, variant):
 
 
 @pytest.mark.parametrize(
-    "variant,length,device,sizes",
+    "variant,length,device,tokens",
     [
-        ("decoder-128k", 131_072, 24, (1, 2, 4, 8)),
-        ("cp8-1m", 1_048_576, 75, (8,)),
+        ("decoder-8k", 8192, 75, 2_097_152),
+        ("decoder-128k", 131_072, 24, 1_048_576),
+        ("cp8-1m", 1_048_576, 75, 1_048_576),
     ],
 )
-def test_qwen4_decoder_training(monkeypatch, tmp_path, variant, length, device, sizes):
-    from localmotion_client.parallelism import context_parallel
+def test_qwen4_decoder_training(monkeypatch, tmp_path, variant, length, device, tokens):
+    from localmotion_client.parallelism import context_parallel, expert_parallel
 
     monkeypatch.setenv("QWEN_VARIANT", variant)
     monkeypatch.setenv("QWEN_CHECKPOINT", str(tmp_path))
@@ -753,7 +754,7 @@ def test_qwen4_decoder_training(monkeypatch, tmp_path, variant, length, device, 
     setup = recipe["workload"]()
     execute = runpy.run_module("examples.pipeline.qwen4.execute")
     assert execute["train"].keywords["execution"] == setup.execution
-    assert execute["train"].keywords["tokens"] == 1_048_576
+    assert execute["train"].keywords["tokens"] == tokens
     assert execute["train"].keywords["sequence_length"] == length
     assert setup.model.lora is None
     assert setup.optimizer == Optimizer(
@@ -775,20 +776,34 @@ def test_qwen4_decoder_training(monkeypatch, tmp_path, variant, length, device, 
     for p in summary.parameters:
         frozen = ".indexer." in p.name or p.name.endswith(".ngram_embedding.weight")
         assert p.trainable == (not frozen)
-    for (layout, candidates), size in zip(
-        build["candidates"]().by_layout(), sizes, strict=True
+    if variant == "decoder-8k":
+        sizes = [8192, 16384, 32768, 65536]
+        experts = [
+            "blocks.*.moe.experts.gate_up_weight",
+            "blocks.*.moe.experts.down_weight",
+        ]
+        layouts = [data_parallel(8)] + [
+            expert_parallel(8, experts=experts, ranks_per_expert_group=width)
+            for width in (2, 4, 8)
+        ]
+    else:
+        sizes = [length]
+        widths = (1, 2, 4, 8) if variant == "decoder-128k" else (8,)
+        layouts = [context_parallel(data_parallel(8), size=w) for w in widths]
+    for (layout, candidates), expected in zip(
+        build["candidates"]().by_layout(), layouts, strict=True
     ):
-        assert layout == context_parallel(data_parallel(8), size=size)
+        assert layout == expected
         assert candidates.microbatch_limits == {
             "max_sequence_length": length,
-            "max_sequences": 1,
+            "max_sequences": max(sizes) // length,
         }
-        (case,) = candidates.cases
-        assert case.microbatch_size == recipe["SEQUENCE_LENGTH"] == length
-        assert case.max_datums == 1
-        opts = case.build.to_dict()
-        assert opts["chunking"] is None
-        assert opts["graph_pair_policy"]["config"]["name"] == "cost-attention"
+        assert [case.microbatch_size for case in candidates.cases] == sizes
+        for case in candidates.cases:
+            assert case.max_datums == max(sizes) // length
+            opts = case.build.to_dict()
+            assert opts["chunking"] is None
+            assert opts["graph_pair_policy"]["config"]["name"] == "cost-attention"
 
     plan = Mock()
     monkeypatch.setattr("localmotion.plan_training", plan)
@@ -799,10 +814,13 @@ def test_qwen4_decoder_training(monkeypatch, tmp_path, variant, length, device, 
     args, kwargs = plan.call_args
     assert args == (recipe["OUTPUT"] / "measurements.lm", tmp_path / "plans.lm")
     assert kwargs["report"] == tmp_path / "plans.html"
+    assert kwargs["report_alternatives"] == (
+        ["data_ordering"] if variant == "decoder-128k" else []
+    )
     assert kwargs["global_batch"].limits == {
-        "token_capacity": 1_048_576,
+        "token_capacity": tokens,
         "max_sequence_length": length,
-        "max_sequences": 1_048_576 // length,
+        "max_sequences": tokens // length,
     }
 
 

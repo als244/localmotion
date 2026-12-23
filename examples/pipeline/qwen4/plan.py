@@ -6,7 +6,7 @@ from pathlib import Path
 from localmotion import plan_training
 from localmotion_client import BatchConfig, Memory, PlanCandidates
 
-from .settings import DEVICE_GIB, OUTPUT, SEQUENCE_LENGTH, SPILL_GIB, TOKENS
+from .settings import DEVICE_GIB, OUTPUT, SEQUENCE_LENGTH, SPILL_GIB, TOKENS, VARIANT
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -33,6 +33,6 @@ if __name__ == "__main__":
             memory=[Memory(device_gib=args.device_gib, spill_gib=args.spill_gib)]
         ),
         report=args.output / "plans.html",
-        report_alternatives=["data_ordering"] if TOKENS > SEQUENCE_LENGTH else [],
+        report_alternatives=["data_ordering"] if VARIANT == "decoder-128k" else [],
         workers=8,
     )
