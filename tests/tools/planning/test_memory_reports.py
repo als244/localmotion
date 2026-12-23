@@ -134,6 +134,7 @@ def _benchmark_rows(readme):
                 host_gib = int(host.text)
             assert int(throughput.findtext("strong").replace(",", "")) > 0
             assert float(flops.text) > 0
+            assert [link.text for link in links] == ["Plan", "Runtime", "Code"]
             yield (
                 hardware.text,
                 host_gib,
