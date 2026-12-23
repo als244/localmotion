@@ -255,7 +255,11 @@ def test_sparse_variants_use_forward_choices_and_saved_normalizers(
 def test_cpu_row_hint_matches_packed_embedding_with_eos(preset):
     import numpy as np
 
-    from localmotion_workloads.inputs.text.preparation import LENGTHS, TOKENS
+    from localmotion_workloads.inputs.text.preparation import (
+        BOUNDARIES,
+        LENGTHS,
+        TOKENS,
+    )
     from localmotion_workloads.models.families.qwen.qwen4moe.config import PRESETS
     from localmotion_workloads.models.families.qwen.qwen4moe.training import _row_ids
 
@@ -282,3 +286,22 @@ def test_cpu_row_hint_matches_packed_embedding_with_eos(preset):
                         + buffers["ngram_heads_offsets"][j]
                     )
     np.testing.assert_array_equal(ids, expected)
+
+    # The SSD row hint must use the same cross-rank n-gram input as the PLE.
+    # Shards include both an EOS reset and a packed document boundary.
+    width = c.ngram_size - 1
+    padded = np.pad(tokens, ((0, 0), (width, 0)))
+    parts = [
+        _row_ids(
+            c,
+            layer,
+            {
+                TOKENS: tokens[:, start : start + 2],
+                LENGTHS: lengths,
+                BOUNDARIES: np.arange(0, 9, 2, dtype=np.int32) - start,
+                ("inputs", "context_history"): padded[:, start : start + width],
+            },
+        )
+        for start in range(0, 8, 2)
+    ]
+    np.testing.assert_array_equal(np.concatenate(parts), expected)

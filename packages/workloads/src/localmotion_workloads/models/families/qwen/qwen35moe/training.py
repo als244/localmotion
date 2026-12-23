@@ -104,5 +104,6 @@ def register(registry):
         Settings,
         build=build,
         configure=Settings.configure,
+        context_parallel=True,
         sources=("models/families/qwen/moe", "models/families/qwen/delta_net.py"),
     )

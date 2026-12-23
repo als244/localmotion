@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 from ..placement.groups import GroupRef
@@ -34,6 +35,7 @@ __all__ = [
     "Replicated",
     "Sharded",
     "StorageMode",
+    "context_parallel",
     "data_parallel",
     "expert_parallel",
     "placement_from_record",
@@ -76,6 +78,68 @@ def _data_inputs(
         ),
         loss="leader",
         outputs=_parse_outputs(outputs),
+    )
+
+
+def context_parallel(base: Parallelism, *, size: int) -> Parallelism:
+    """Share each logical packed microbatch among consecutive workers.
+
+    The world size, parameter storage, expert ownership and replica reductions
+    come from ``base``. Each group shares the complete microbatch token
+    capacity. The workload resolves field slices and output assembly once
+    the input schema is available. Submit complete documents in their
+    original order.
+
+    Parameters
+    ----------
+    base : Parallelism
+        A layout such as `data_parallel` or `expert_parallel` with the default
+        input placement. Leave field and output overrides unset.
+    size : int
+        Workers per context group. Must be a positive divisor of the
+        number of ranks in each replica. One leaves the layout unchanged.
+        The packed text workload also checks the microbatch capacity and
+        head counts during preparation.
+
+    Returns
+    -------
+    Parallelism
+        A Build layout with one independent input partition per group.
+
+    Raises
+    ------
+    TypeError
+        If ``base`` is not a parallelism declaration.
+    ValueError
+        If the size is invalid or a multi-worker group conflicts with
+        existing input placement or the group name ``context``.
+
+    Examples
+    --------
+    >>> layout = context_parallel(data_parallel(8), size=4)
+    >>> layout.group("context").groups
+    ((0, 1, 2, 3), (4, 5, 6, 7))
+    """
+    if not isinstance(base, Parallelism):
+        raise TypeError("base must be a Parallelism declaration")
+    width = base.ranks_per_replica
+    if type(size) is not int or size < 1 or width % size:
+        raise ValueError("context size must be a positive divisor of ranks_per_replica")
+    if size == 1:
+        return base
+    if base.inputs is not None and base.inputs != InputPlacement.independent(
+        base.world_size
+    ):
+        raise ValueError("context parallelism requires an unmodified input layout")
+    if "context" in base.groups:
+        raise ValueError("group name 'context' is already in use")
+    groups = tuple(tuple(range(i, i + size)) for i in range(0, width, size))
+    layout = replace(base, groups={**base.groups, "context": groups})
+    return replace(
+        layout,
+        inputs=InputPlacement(
+            layout.group("context"), loss="partitioned", context_parallel=True
+        ),
     )
 
 

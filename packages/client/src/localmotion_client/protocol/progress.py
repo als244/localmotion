@@ -22,7 +22,9 @@ def log_stream(name: str) -> bool:
     return isinstance(name, str) and (
         name in LOG_STREAMS
         or re.fullmatch(
-            r"(worker|measurement-layout|communicate-layout)-(0|[1-9][0-9]{0,5})\.(stdout|stderr)",
+            # Older runs used "measurement" before the phase became "measure".
+            r"(worker|measure-layout|measurement-layout|communicate-layout)-"
+            r"(0|[1-9][0-9]{0,5})\.(stdout|stderr)",
             name,
         )
         is not None

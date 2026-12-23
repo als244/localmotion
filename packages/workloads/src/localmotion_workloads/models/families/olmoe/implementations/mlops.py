@@ -73,14 +73,12 @@ class Attention(nn.Module):
             rotary.cosine,
             rotary.sine,
         )
-        attended = mlops.flash_attention(
+        attended = packing.attention(
             query.reshape(batch * sequence, config.n_heads, config.head_dim),
             key.reshape(batch * sequence, config.n_kv_heads, config.head_dim),
             self.wv(hidden).reshape(
                 batch * sequence, config.n_kv_heads, config.head_dim
             ),
-            packing.cu_seqlens,
-            packing.max_seqlen,
         )
         return self.wo(attended.reshape(batch, sequence, config.query_width))
 

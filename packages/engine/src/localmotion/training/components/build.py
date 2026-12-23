@@ -80,11 +80,17 @@ class ModelBuild:
     allocation_invariants: Mapping[str, str] = field(default_factory=dict)
     grad_dtype: str | None = None
     component_layouts: Sequence[ComponentLayout] = ()
+    #: With equal construction, input geometry and output ownership, the
+    #: model and its providers use the same graph for any rank's input values.
+    #: Rank-local metadata must be tensor inputs, never captured constants.
+    rank_independent_capture: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(
             self, "component_layouts", declared_layouts(self.component_layouts)
         )
+        if not isinstance(self.rank_independent_capture, bool):
+            raise TypeError("model build rank_independent_capture must be boolean")
         if self.grad_dtype not in (None, "float16", "bfloat16", "float32", "float64"):
             raise ValueError("model build grad_dtype must name a floating dtype")
         resources = dict(self.resources)
@@ -117,4 +123,9 @@ class ModelBuild:
             "allocation_invariants": dict(self.allocation_invariants),
             "grad_dtype": self.grad_dtype,
             "component_layouts": [value.to_dict() for value in self.component_layouts],
+            **(
+                {"rank_independent_capture": True}
+                if self.rank_independent_capture
+                else {}
+            ),
         }

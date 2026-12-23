@@ -245,6 +245,19 @@ class MeasurementSession:
             if cache_error is not None:
                 raise ValueError(cache_error)
 
+    def _replay_control(self, key: str, args: Sequence[Any]) -> Any:
+        # ControlInputs materializes arguments and takes the resulting CPU
+        # snapshot on the caller stream. A producer can own a provider bound
+        # to its normal compute lane, even when replayed outside timing.
+        caller = torch.cuda.current_stream(self.device)
+        producer = self.streams[key]
+        producer.wait_stream(caller)
+        try:
+            with torch.cuda.stream(producer):
+                return self.function(key)(*args)
+        finally:
+            caller.wait_stream(producer)
+
     def pair(self, job: Mapping[str, Any]) -> None:
         forward, backward = job["forward"], job.get("backward")
         key = forward[TASK_FORM_KEY]
@@ -255,7 +268,7 @@ class MeasurementSession:
         torch.cuda.empty_cache()
         arguments = self.controls.prepare(
             forward,
-            lambda key, args: self.function(key)(*args),
+            self._replay_control,
             supplied=self.inputs.get(key),
         )
         self.measure(key, arguments)

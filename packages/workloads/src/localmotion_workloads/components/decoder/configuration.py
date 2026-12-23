@@ -101,6 +101,7 @@ class Settings:
 
 @dataclass(frozen=True)
 class ImageSettings(Settings):
+    global_mrope: ClassVar[bool] = False
     input_preset: str = "text"
     vision: dict | None = None
     processor_revision: str | None = None

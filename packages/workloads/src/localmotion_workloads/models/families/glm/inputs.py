@@ -38,8 +38,22 @@ def packed_inputs(tokens, sequence_lengths=None):
     return tokens.reshape(-1), cumulative, chunks
 
 
-def token_features(self, tokens, sequence_lengths=None, **inputs):
-    flat, cumulative, chunks = packed_inputs(tokens, sequence_lengths)
+def token_features(
+    self, tokens, sequence_lengths=None, context_boundaries=None, **inputs
+):
+    if context_boundaries is None:
+        flat, cumulative, chunks = packed_inputs(tokens, sequence_lengths)
+    else:
+        from localmotion_workloads.models.decoder.packing import (
+            ContextLengths,
+            packed_metadata,
+        )
+
+        lengths = ContextLengths(sequence_lengths, context_boundaries)
+        context = packed_metadata(tokens, lengths, capacity=self.config.max_seq_len)
+        flat = tokens.reshape(-1)
+        cumulative, chunks = context.linear_metadata(tokens, lengths)
+        inputs["context"] = context
     return {
         "head_hidden": self.hidden(
             flat, cumulative, cumulative, chunks, **inputs

@@ -2,7 +2,9 @@
 
 Packed metadata lives on the device. KDA receives fixed-capacity cumulative and
 chunk arrays, with 64-row intra-chunk matrices and histories sized by allocated
-chunk rows. Empty sequence slots change work, never storage. The pooled indexer
+chunk rows. Empty sequence slots change work, never storage. In context
+parallel mode each rank allocates one incoming state and a fixed-size
+transition per peer, independent of the number of crossing documents. The pooled indexer
 allocates T*(top_k+pool-1) indices, floor(T/pool) pooled rows and a shape-bounded
 score workspace. It consumes boundary values on-device; the host-boundary cuDNN
 indexer is intentionally excluded from this contract.
@@ -18,6 +20,9 @@ reconstructs fixed 64-column intra-chunk matrices and capacity-sized histories.
 The GPU-side active chunk count changes only which work runs, not those extents.
 
 Four-stream mHC uses T*4/T*16 coefficients and input-sized outputs/gradients.
+TileKernels Sinkhorn and its VJP each allocate one logits-shaped output.
+Backward may also make a contiguous copy of the incoming gradient, determined
+by its strides. The iteration count is fixed and scratch stays on chip.
 TileKernels post allocates an input-shaped output and four input-shaped gradients;
 its on-chip tiles and contiguous copies depend only on geometry and layout.
 DeepGEMM preprocessing allocates fixed split*T*24 and split*T partials; backward
@@ -52,6 +57,7 @@ def contracts(config):
         **{
             f"torch.ops.mlops.{name}_{direction}.default": CONTRACT
             for name in (
+                "kimi_delta_attention_context",
                 "kimi_delta_attention_fla",
                 "kimi_delta_attention_fla_ieee",
                 "kimi_delta_attention_cula_sm90_native",
@@ -75,6 +81,8 @@ def contracts(config):
                 "mhc_post_four_coefficient_grads",
                 "mhc_pre_deepgemm",
                 "mhc_pre_deepgemm_backward",
+                "mhc_sinkhorn_tilekernels",
+                "mhc_sinkhorn_tilekernels_backward",
                 "mhc_post_tilekernels",
                 "mhc_post_tilekernels_backward",
             )

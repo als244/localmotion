@@ -35,6 +35,11 @@ def bounded_sequence_length(capacity: int) -> int:
     return capacity if maximum is None else min(capacity, maximum)
 
 
+def context_kwargs(context):
+    """Keep the ordinary call signature for interchangeable single-rank layers."""
+    return {} if context is None else {"context": context}
+
+
 def attention_metadata(
     tokens: torch.Tensor,
     sequence_lengths: SequenceLengths,
@@ -65,6 +70,14 @@ def attention_metadata(
     return positions, lengths
 
 
+class ContextLengths(NamedTuple):
+    """Logical document lengths and peer boundaries relative to this rank."""
+
+    lengths: torch.Tensor
+    boundaries: torch.Tensor
+    history: torch.Tensor | None = None
+
+
 class Packing(NamedTuple):
     """Where the packed sequences are, in the form attention reads."""
 
@@ -76,6 +89,54 @@ class Packing(NamedTuple):
     max_seqlen: int
     #: The lengths as integers when they are structure; ``None`` when data.
     lengths: tuple[int, ...] | None
+    context_size: int = 1
+    context_rank: torch.Tensor | None = None
+    history: torch.Tensor | None = None
+
+    def global_positions(self):
+        """Positions of every packed row for operators that redistribute heads."""
+        if self.context_size == 1:
+            return self.positions
+        rows = torch.arange(
+            self.positions.numel() * self.context_size,
+            dtype=torch.int32,
+            device=self.positions.device,
+        )
+        owners = torch.searchsorted(self.cu_seqlens[1:], rows, right=True)
+        return (rows - self.cu_seqlens[owners]).long()
+
+    def linear_metadata(self, tokens, sequence_lengths):
+        """Recurrences run on complete sequences and a subset of heads."""
+        import mlops
+
+        if isinstance(sequence_lengths, ContextLengths):
+            # Only numel and device are used to bound the chunk table. Expand
+            # the descriptor without copying tokens or reading rank data back.
+            return mlops.prepare_packed_sequence_metadata(
+                sequence_lengths.lengths, tokens.expand(self.context_size, -1)
+            )
+        return mlops.prepare_packed_sequence_metadata(
+            sequence_lengths if self.lengths is None else self.lengths, tokens
+        )
+
+    def attention(self, query, key, value):
+        import mlops
+
+        if self.context_size == 1:
+            return mlops.flash_attention(
+                query, key, value, self.cu_seqlens, self.max_seqlen
+            )
+        from mlops.context_parallel import context_attention
+
+        return context_attention(
+            query,
+            key,
+            value,
+            self.cu_seqlens,
+            self.max_seqlen,
+            size=self.context_size,
+            name="context",
+        )
 
 
 def packed_metadata(
@@ -97,6 +158,11 @@ def packed_metadata(
     """
 
     capacity = bounded_sequence_length(capacity)
+    context_size = 1
+    boundaries = history = None
+    if isinstance(sequence_lengths, ContextLengths):
+        sequence_lengths, boundaries, history = sequence_lengths
+        context_size = boundaries.shape[0] - 1
     if not isinstance(sequence_lengths, torch.Tensor):
         positions, lengths = attention_metadata(
             tokens, sequence_lengths, capacity=capacity
@@ -116,6 +182,8 @@ def packed_metadata(
         raise ValueError("a lengths tensor must be one-dimensional int32 beside tokens")
     ends = torch.cumsum(sequence_lengths, 0, dtype=torch.int32)
     token = torch.arange(tokens.shape[1], dtype=torch.int32, device=tokens.device)
+    if boundaries is not None:
+        token = token - boundaries[0]
     # A repeated end is an empty sequence, which owns no token.
     sequence = torch.searchsorted(ends, token, right=True)
     positions = (token - (ends - sequence_lengths)[sequence]).long()
@@ -125,4 +193,6 @@ def packed_metadata(
     # retains empty slots. A conservative kernel length bound of two selects
     # the general varlen path; actual token positions, rotary indices and the
     # scheduled input capacity stay unchanged.
-    return Packing(positions, cu_seqlens, max(2, min(capacity, tokens.shape[1])), None)
+    bound = max(2, min(capacity, tokens.shape[1] * context_size))
+    rank = None if boundaries is None else (-boundaries[:1] // tokens.shape[1]).long()
+    return Packing(positions, cu_seqlens, bound, None, context_size, rank, history)

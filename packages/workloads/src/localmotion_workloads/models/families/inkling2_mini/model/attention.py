@@ -1,6 +1,7 @@
 """Relative GQA and sequence-reset short convolutions for Inkling text training."""
 
 import torch
+from mlops.context_parallel import exchange_projections, heads_to_rows, preceding_rows
 from mlops.dynamic_residual_conv import DynamicResidualConv
 from mlops.inkling_activation import PackedResidualConv, sigmoid_gated_value
 from mlops.l2_norm import clip_vector_norm
@@ -36,13 +37,25 @@ class ShortConv(nn.Module):
             self.weight_proj = nn.Parameter(torch.empty(heads * taps, dynamic_input))
             nn.init.normal_(self.weight_proj, std=0.02)
 
-    def forward(self, x, positions, source=None):
+    def forward(self, x, positions, source=None, *, context=None):
+        history = self.taps - 1 if context is not None else 0
+        if history:
+            size, rank, _ = context
+            prefix = preceding_rows(x[0], rank, history, size=size, name="context")
+            x = torch.cat((prefix.unsqueeze(0), x), 1)
+            # Output rows in the prefix are discarded. Local positions alone
+            # decide which source rows belong to the same document.
+            positions = F.pad(positions, (history, 0))
         if self.heads is None:
-            return PackedResidualConv.apply(x, self.weight, positions)
-        coeff = F.linear(source, self.weight_proj).unflatten(
-            -1, (self.heads, self.taps)
-        )
-        return DynamicResidualConv.apply(x, self.static_w, coeff, positions)
+            result = PackedResidualConv.apply(x, self.weight, positions)
+        else:
+            coeff = F.linear(source, self.weight_proj).unflatten(
+                -1, (self.heads, self.taps)
+            )
+            if history:
+                coeff = F.pad(coeff, (0, 0, 0, 0, history, 0))
+            result = DynamicResidualConv.apply(x, self.static_w, coeff, positions)
+        return result[:, history:] if history else result
 
 
 def clipped(x, threshold, gain=None, length_scale=None):
@@ -73,7 +86,7 @@ class Attention(nn.Module):
         self.k_sconv = ShortConv(kv_width, c.conv_kernel, **dynamic)
         self.v_sconv = ShortConv(kv_width, c.conv_kernel, **dynamic)
 
-    def forward(self, q_input, k_input, v_input, positions, distance):
+    def forward(self, q_input, k_input, v_input, positions, distance, *, context=None):
         c = self.c
         tau = (
             None
@@ -86,22 +99,70 @@ class Attention(nn.Module):
         )
         q = self.wq_du(q_input).unflatten(-1, (c.n_heads, c.head_dim))
         q = clipped(q, c.qk_clip, self.q_scale, tau).transpose(1, 2)
-        k = self.k_sconv(self.wk_dv(k_input), positions, k_input).unflatten(
-            -1, (c.n_kv_heads, c.head_dim)
-        )
-        v = self.v_sconv(self.wv_dv(v_input), positions, v_input).unflatten(
-            -1, (c.n_kv_heads, c.head_dim)
-        )
+        k = self.k_sconv(
+            self.wk_dv(k_input), positions, k_input, context=context
+        ).unflatten(-1, (c.n_kv_heads, c.head_dim))
+        v = self.v_sconv(
+            self.wv_dv(v_input), positions, v_input, context=context
+        ).unflatten(-1, (c.n_kv_heads, c.head_dim))
         k = clipped(k, c.qk_clip).transpose(1, 2)
         v = rms(v, c.norm_epsilon).to(v.dtype).transpose(1, 2)
         rel = self.wr_du(q_input).unflatten(-1, (c.n_heads, c.d_rel))
         rel = clipped(rel, c.rel_clip, self.rel_scale, tau)
         sink = self.attn_sink_proj(q_input).transpose(1, 2).unsqueeze(-1)
-        attended = self.attend(q, k, v, rel, sink, positions, distance)
+        if context is not None:
+            size, rank, full_positions = context
+            halo = c.window - 1
+            if (
+                self.local
+                and distance is None
+                and q.shape[2] >= halo
+                and (c.use_fused_attention(q.shape[2]) or c.attention_query_chunk_size)
+            ):
+                # Send just one predecessor window of K/V, with no Q, sink,
+                # relative profiles or output traffic. Each query includes self.
+                if halo:
+                    kv = torch.stack([t[0].transpose(0, 1)[-halo:] for t in (k, v)], 1)
+                    prefix = preceding_rows(kv, rank, halo, size=size, name="context")
+                    k, v = [
+                        torch.cat((prior.transpose(0, 1).unsqueeze(0), t), dim=2)
+                        for prior, t in zip(prefix.unbind(1), (k, v), strict=True)
+                    ]
+                attended = self.attend(q, k, v, rel, sink, positions, None)
+            else:
+                attended = self.context_attention(
+                    q, k, v, rel, sink, full_positions, distance, size
+                )
+        else:
+            attended = self.attend(q, k, v, rel, sink, positions, distance)
         gated = sigmoid_gated_value(
             attended.transpose(1, 2).flatten(-2), self.gate_attn(q_input)
         )
         return self.wo_ud(gated.to(q.dtype))
+
+    def context_attention(self, q, k, v, relative, sink, positions, distance, size):
+        # Each head has its own relative feature vector and one sink logit.
+        # Move these before projecting to the much wider relative profiles.
+        if k.shape[1] < size:
+            copies = size // k.shape[1]
+            k = k.repeat_interleave(copies, dim=1)
+            v = v.repeat_interleave(copies, dim=1)
+        values = (q, k, v, relative.transpose(1, 2), sink)
+        channels = [t[0].transpose(0, 1).flatten(1) for t in values]
+        packed = exchange_projections(channels, size=size, name="context")
+        parts = packed.split([x.shape[1] // size for x in channels], -1)
+        query, key, value, rel, logits = [
+            part.view(1, packed.shape[0], -1, t.shape[-1]).transpose(1, 2)
+            for part, t in zip(parts, values, strict=True)
+        ]
+        out = self.attend(
+            query, key, value, rel.transpose(1, 2), logits, positions, distance
+        )
+        return (
+            heads_to_rows(out[0].transpose(0, 1), size=size, name="context")
+            .transpose(0, 1)
+            .unsqueeze(0)
+        )
 
     def attend(self, q, k, v, relative, sink, positions, distance):
         c = self.c
@@ -132,7 +193,7 @@ class Attention(nn.Module):
                 window,
                 c.attention_query_chunk_size,
             )
-        copies = c.n_heads // c.n_kv_heads
+        copies = q.shape[1] // k.shape[1]
         scores = (
             q @ k.repeat_interleave(copies, dim=1).transpose(-1, -2)
         ) * c.head_dim**-0.5

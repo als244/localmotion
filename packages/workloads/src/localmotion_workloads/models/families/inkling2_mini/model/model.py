@@ -12,7 +12,7 @@ from localmotion_workloads.models.decoder.heads import (
     decoder_target_logprobs,
     decoder_token_features,
 )
-from localmotion_workloads.models.decoder.packing import packed_metadata
+from localmotion_workloads.models.decoder.packing import context_kwargs, packed_metadata
 
 from .attention import Attention, Norm, ShortConv
 from .experts import Experts
@@ -76,7 +76,17 @@ class Layer(nn.Module):
         self.attn_sconv = ShortConv(c.d_model, c.conv_kernel)
         self.mlp_sconv = ShortConv(c.d_model, c.conv_kernel)
 
-    def forward(self, x, blocks, positions, distance, previous=None, queries=None):
+    def forward(
+        self,
+        x,
+        blocks,
+        positions,
+        distance,
+        previous=None,
+        queries=None,
+        *,
+        context=None,
+    ):
         activation_dtype = self.attn.wq_du.weight.dtype
         q = k = v = x
         if self.attn_query is not None:
@@ -101,7 +111,11 @@ class Layer(nn.Module):
                 k = v = q
             else:
                 k, v = k_norm(k, activation_dtype), v_norm(v, activation_dtype)
-        attn = self.attn_sconv(self.attn(q, k, v, positions, distance), positions)
+        attn = self.attn_sconv(
+            self.attn(q, k, v, positions, distance, **context_kwargs(context)),
+            positions,
+            **context_kwargs(context),
+        )
         if self.boundary:
             blocks = (*blocks, x)
             partial = attn.to(x.dtype)
@@ -115,9 +129,10 @@ class Layer(nn.Module):
         else:
             value = self.mlp_norm(value, activation_dtype)
         value = self.mlp(value)
-        return (partial.float() + self.mlp_sconv(value, positions).float()).to(
-            x.dtype
-        ), blocks
+        return (
+            partial.float()
+            + self.mlp_sconv(value, positions, **context_kwargs(context)).float()
+        ).to(x.dtype), blocks
 
 
 class Embedding(nn.Embedding):
@@ -165,14 +180,19 @@ class Model(nn.Module):
 
     def hidden(self, tokens, sequence_lengths=None, **images):
         c = self.config
-        positions = packed_metadata(
-            tokens, sequence_lengths, capacity=c.max_seq_len
-        ).positions.reshape_as(tokens)
+        packing = packed_metadata(tokens, sequence_lengths, capacity=c.max_seq_len)
+        positions = packing.positions.reshape_as(tokens)
+        context = None
+        if packing.context_size > 1:
+            context = (
+                packing.context_size,
+                packing.context_rank,
+                packing.global_positions().view(1, -1),
+            )
+        rows = tokens.shape[1] * packing.context_size
         distance = None
-        if not c.attention_query_chunk_size and not c.use_fused_attention(
-            tokens.shape[1]
-        ):
-            index = torch.arange(tokens.shape[1], device=tokens.device)
+        if not c.attention_query_chunk_size and not c.use_fused_attention(rows):
+            index = torch.arange(rows, device=tokens.device)
             distance = index[:, None] - index[None, :]
         embedding = self.embed(tokens)
         if images:
@@ -181,7 +201,9 @@ class Model(nn.Module):
             embedding = inject(self, embedding, **images)
         x, blocks = embedding.bfloat16(), ()
         for i in range(c.core_start):
-            x, blocks = self.layers[i](x, blocks, positions, distance)
+            x, blocks = self.layers[i](
+                x, blocks, positions, distance, **context_kwargs(context)
+            )
         prefix, prefix_blocks = x, blocks
         previous = None
         for p in range(c.passes):
@@ -196,10 +218,18 @@ class Model(nn.Module):
                     kv = self.middle_cycle_cross_pass_kv_queries
                     queries = torch.stack((qm[j], kv[j], kv[j + 1], qm[j + 1]))
                 x, blocks = self.layers[i](
-                    x, blocks, positions, distance, previous, queries
+                    x,
+                    blocks,
+                    positions,
+                    distance,
+                    previous,
+                    queries,
+                    **context_kwargs(context),
                 )
         for i in range(c.core_end, c.n_layers):
-            x, blocks = self.layers[i](x, blocks, positions, distance)
+            x, blocks = self.layers[i](
+                x, blocks, positions, distance, **context_kwargs(context)
+            )
         return self.norm(mix(blocks, x, self.output_query).squeeze(-2), embedding.dtype)
 
     def forward(self, tokens, sequence_lengths=None):

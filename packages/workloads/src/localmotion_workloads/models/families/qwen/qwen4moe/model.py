@@ -34,12 +34,20 @@ class Block(nn.Module):
         self, hidden, packing, rotary, cumulative, chunks, *, tokens, router_mask=None
     ):
         if self.ple is not None:
-            hidden = hidden + self.ple(hidden, tokens, packing.positions)
+            hidden = hidden + self.ple(
+                hidden, tokens, packing.positions, context=packing
+            )
         mixed, weights = self.attn_hyper_connection(hidden)
         update = (
             self.mixer(mixed, packing, rotary)
             if self.kind == "full"
-            else self.mixer(mixed, cumulative, chunks)
+            else self.mixer(
+                mixed,
+                cumulative,
+                chunks,
+                context_size=packing.context_size,
+                context_rank=packing.context_rank,
+            )
         )
         hidden = inject(hidden, update, weights)
         mixed, weights = self.mlp_hyper_connection(hidden)

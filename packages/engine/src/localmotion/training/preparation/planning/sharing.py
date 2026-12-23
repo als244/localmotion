@@ -35,7 +35,7 @@ def _ownership(value: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def computation_identity(program: Program) -> str:
+def computation_identity(program: Program, *, for_kernel_reuse: bool = False) -> str:
     """Compare source computation and hardware, independently of tuning winners.
 
     All ranks execute the representative's complete binary/measurement/Plan, never a
@@ -46,6 +46,21 @@ def computation_identity(program: Program) -> str:
     """
     value = program.to_dict()
     bindings = value["bindings"]
+    if (
+        for_kernel_reuse
+        and program.parallelism is not None
+        and program.parallelism.inputs is not None
+        and program.parallelism.inputs.context_parallel
+    ):
+        # Context peers have different *sample values* for their rows and
+        # position metadata. These are runtime tensor inputs. Keep geometry,
+        # sources, aliasing, constants and the graph in the kernel identity.
+        # Exact samples remain in each measured Program and Plan.
+        for description in bindings.get("task_inputs", {}).values():
+            for source in description.get("provenance", ()):
+                if source.get("role") == "control":
+                    source.pop("value", None)
+                    source.pop("value_bytes", None)
     template = bindings["preparation_template"]
     template.pop("id")
     template["binding"] = _ownership(template["binding"])

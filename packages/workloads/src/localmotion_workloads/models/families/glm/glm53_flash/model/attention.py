@@ -9,11 +9,20 @@ from mlops import (
     pooled_topk,
     sparse_latent_attention,
 )
+from mlops.context_parallel import (
+    context_kda,
+    exchange_projections,
+    gather_rows,
+    head_slice,
+    heads_to_rows,
+    recurrent_convolution,
+)
 from mlops.lora import LoRALinear
 from mlops.sequential_moe.precision.linear import FrozenLinear, FrozenLoRALinear
 from torch import nn
 from torch.nn import functional as F
 
+from localmotion_workloads.models.decoder.packing import context_kwargs
 from localmotion_workloads.models.families.glm.layers import RMSNorm, linear
 
 from .layers import (
@@ -64,30 +73,73 @@ class KDA(nn.Module):
         self.o_norm = GatedNorm(c, device)
         self.o_proj = linear(width, c.hidden_size, c, device)
 
-    def forward(self, x, boundaries, cumulative, chunks):
+    def forward(self, x, boundaries, cumulative, chunks, *, context=None):
         c = self.config
-        projected = mlops.causal_conv_silu_qkv(
-            self.q_proj(x),
-            self.k_proj(x),
-            self.v_proj(x),
-            self.conv1d.weight,
-            cumulative,
-            chunks,
+        heads = c.linear_num_heads
+        q, k, v = self.q_proj(x), self.k_proj(x), self.v_proj(x)
+        weight = self.conv1d.weight
+        dt_bias, decay = self.forget_gate.dt_bias, self.forget_gate.A_log
+        # Long shards carry enough work to amortize the boundary-state scan.
+        # Short shards and narrower heads use the complete-head exchange.
+        state_cp = (
+            context is not None and c.linear_head_dim == 128 and x.shape[0] >= 4096
         )
-        q, k, v = (
-            t.reshape(-1, c.linear_num_heads, c.linear_head_dim) for t in projected
-        )
+        head_cp = context is not None and not state_cp
+        if head_cp:
+            size, rank = context.context_size, context.context_rank
+            heads //= size
+            width = heads * c.linear_head_dim
+            raw = self.forget_gate.f_b_proj(self.forget_gate.f_a_proj(x))
+            q, k, v, raw, beta = exchange_projections(
+                (q, k, v, raw, self.b_proj(x).sigmoid()), size=size, name="context"
+            ).split((width, width, width, width, heads), -1)
+            weight = torch.cat(
+                [head_slice(t, rank, size=size) for t in weight.chunk(3)]
+            )
+            dt_bias = head_slice(dt_bias, rank, size=size)
+            decay = head_slice(decay, rank, size=size)
+        if state_cp:
+            projected, cumulative, chunks, edges = recurrent_convolution(
+                q,
+                k,
+                v,
+                weight,
+                context.cu_seqlens,
+                context.context_rank,
+                size=context.context_size,
+                name="context",
+            )
+        else:
+            projected = mlops.causal_conv_silu_qkv(q, k, v, weight, cumulative, chunks)
+        q, k, v = (t.reshape(-1, heads, c.linear_head_dim) for t in projected)
         q, k = mlops.l2_norm(q), mlops.l2_norm(k)
-        raw = self.forget_gate.f_b_proj(self.forget_gate.f_a_proj(x)).reshape_as(q)
+        if not head_cp:
+            raw = self.forget_gate.f_b_proj(self.forget_gate.f_a_proj(x))
         g = kda_decay(
-            raw,
-            self.forget_gate.dt_bias,
-            self.forget_gate.A_log,
+            raw.reshape_as(q),
+            dt_bias,
+            decay,
             lower_bound=c.linear_lower_bound,
         )
-        attended = kimi_delta_attention(
-            q, k, v, g, self.b_proj(x).sigmoid(), cumulative, chunks
-        )
+        if not head_cp:
+            beta = self.b_proj(x).sigmoid()
+        if state_cp:
+            attended = context_kda(
+                q,
+                k,
+                v,
+                g,
+                beta,
+                cumulative,
+                chunks,
+                edges,
+                size=context.context_size,
+                name="context",
+            )
+        else:
+            attended = kimi_delta_attention(q, k, v, g, beta, cumulative, chunks)
+        if head_cp:
+            attended = heads_to_rows(attended, size=size, name="context")
         gate = self.g_b_proj(self.g_a_proj(x)).reshape_as(attended)
         return self.o_proj(self.o_norm(attended, gate).flatten(-2))
 
@@ -124,12 +176,17 @@ class Indexer(nn.Module):
         # export, which splits the attention stage around the indexer.
         self.requires_grad_(False)
 
-    def forward(self, x, q_residual, boundaries):
+    def forward(self, x, q_residual, boundaries, context=None):
         c = self.config
         q = self.wq_b(q_residual).reshape(-1, c.index_n_heads, c.index_head_dim)
         key = self.k_norm(self.wk(x))
         gates = F.linear(x, self.index_kpool_compress_gate)
         weights = self.weights_proj(x).float()
+        if context is not None:
+            # Pool in document order, even when a peer cut falls inside a pool.
+            key, gates = gather_rows(
+                torch.stack((key, gates), 1), size=context.context_size, name="context"
+            ).unbind(1)
         return pooled_topk(
             q,
             key,
@@ -138,6 +195,7 @@ class Indexer(nn.Module):
             self.index_kpool_compress_ape,
             boundaries,
             top_k=c.index_topk,
+            context="context" if context is not None else "",
         )
 
 
@@ -163,14 +221,14 @@ class SparseMLA(nn.Module):
         )
         self.indexer = Indexer(c, device)
 
-    def forward(self, x, boundaries, cumulative, chunks):
+    def forward(self, x, boundaries, cumulative, chunks, *, context=None):
         c = self.config
         q_residual = self.q_a_layernorm(self.q_a_proj(x))
         query = self.q_b_proj(q_residual).reshape(
             -1, c.num_attention_heads, c.qk_nope_head_dim
         )
         latent = self.kv_a_layernorm(self.kv_a_proj_with_mqa(x))
-        indices = self.indexer(x, q_residual, boundaries)
+        indices = self.indexer(x, q_residual, boundaries, **context_kwargs(context))
         weight = (
             self.kv_b_proj.materialize_weight()
             if isinstance(self.kv_b_proj, FrozenLinear)
@@ -192,6 +250,8 @@ class SparseMLA(nn.Module):
             if scale != 1.0:
                 update = scale * update
             q_latent = q_latent + update
+        if context is not None:
+            latent = gather_rows(latent, size=context.context_size, name="context")
         attended = sparse_latent_attention(
             q_latent, latent, indices, scale=c.qk_nope_head_dim**-0.5
         )

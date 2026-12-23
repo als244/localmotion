@@ -5,6 +5,7 @@ from mlops import mhc_combine
 from mlops.modules import LanguageModelHead
 from torch import nn
 
+from localmotion_workloads.models.decoder.packing import context_kwargs
 from localmotion_workloads.models.families.glm.inputs import token_features
 from localmotion_workloads.models.families.glm.layers import RMSNorm
 from localmotion_workloads.models.families.glm.lora import enable_lora
@@ -34,9 +35,15 @@ class DecoderLayer(nn.Module):
         self.attn_hc = HyperConnection(config, device)
         self.ffn_hc = HyperConnection(config, device)
 
-    def forward(self, streams, boundaries, cumulative, chunks):
+    def forward(self, streams, boundaries, cumulative, chunks, context=None):
         post, mixing, x = self.attn_hc(streams)
-        branch = self.self_attn(self.input_layernorm(x), boundaries, cumulative, chunks)
+        branch = self.self_attn(
+            self.input_layernorm(x),
+            boundaries,
+            cumulative,
+            chunks,
+            **context_kwargs(context),
+        )
         streams = mhc_combine(
             branch,
             streams,
@@ -102,6 +109,7 @@ class Model(nn.Module):
         images=None,
         *,
         feature_row=None,
+        context=None,
         **vision,
     ):
         if not isinstance(boundaries, torch.Tensor):
@@ -136,7 +144,9 @@ class Model(nn.Module):
             )
         streams = hidden.unsqueeze(-2).expand(-1, self.config.hc_mult, -1).contiguous()
         for layer in self.layers:
-            streams = layer(streams, boundaries, cumulative, chunks)
+            streams = layer(
+                streams, boundaries, cumulative, chunks, **context_kwargs(context)
+            )
         # Published hyper-head: unweighted stream mean, then final RMS normalization.
         return self.norm(streams.mean(-2))
 

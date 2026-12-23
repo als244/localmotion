@@ -36,8 +36,10 @@ def text_build_candidates(
     Parameters
     ----------
     microbatch_tokens : sequence of int
-        Token capacities to try for one microbatch of each input partition,
-        which under `data_parallel` is one worker.
+        Token capacities to try for one complete microbatch per input
+        partition. With `data_parallel` each worker owns a partition. With
+        `~localmotion_client.parallelism.context_parallel` the workers in each
+        context group share this capacity.
     max_sequences_per_microbatch : int, optional
         Maximum number of sequences packed into one microbatch; padding does not count
         against it. By default the text preset uses eight times the number of

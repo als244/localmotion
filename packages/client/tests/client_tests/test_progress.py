@@ -124,3 +124,18 @@ def test_worker_progress_has_independent_bounded_cursors():
     for name in ("worker--1.stdout", "worker-01.stdout", "worker-0/file.stdout"):
         with pytest.raises(ValueError):
             ProgressRequest({name: 0})
+
+
+def test_layout_progress_roundtrips_measure_and_legacy_stream_names():
+    names = (
+        "measure-layout-0.stdout",
+        "measurement-layout-1.stderr",
+        "communicate-layout-2.stdout",
+    )
+    page = ProgressPage("session", "run", [chunk(b"log", stream=n) for n in names])
+    assert decode(encode(page)) == page
+    request = ProgressRequest({name: i for i, name in enumerate(names)})
+    assert decode(encode(request)) == request
+    for bad in ("measure.stdout-0", "measure-layout-01.stdout", "measure-layout-0"):
+        with pytest.raises(ValueError):
+            ProgressRequest({bad: 0})

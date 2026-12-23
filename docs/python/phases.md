@@ -6,7 +6,7 @@ models and catalog models use the same training APIs.
 
 | Phase | Inputs | Outputs |
 | --- | --- | --- |
-| **Build** · `build_training` | Workload, physical microbatch sizes and limits, parallelism layouts | `builds.lm` with compiled Programs for each candidate and rank |
+| **Build** · `build_training` | Workload, microbatch sizes and limits per input partition, parallelism layouts including [context parallelism](advanced/build/context-parallelism.md) | `builds.lm` with compiled Programs for each candidate and rank |
 | **Measure** · `ServiceClient.measure_training` | `builds.lm` and target GPUs | `measurements.lm` with finalized Programs, task timings, memory measurements and communication costs |
 | **Plan** · `plan_training` | `measurements.lm`, global batch size, GPU and spill memory budgets per worker, and any search options | `plans.lm` with runnable schedules and, on request, `plans.html` |
 | **Execute** · `ServiceClient.create_training_client`, then `TrainingClient.step` | `plans.lm`, initial or restored model weights, and training batches | Loss and timing for each update, plus optional runtime traces |

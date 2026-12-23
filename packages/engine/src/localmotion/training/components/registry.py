@@ -7,7 +7,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass, is_dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
-from localmotion.parallelism import Parallelism
+from localmotion.parallelism import InputPlacement, Parallelism
 from localmotion.resources.description import validate_resources
 from localmotion_client import Model, Optimizer
 from localmotion_client._records import Value, mapping, plain
@@ -225,6 +225,22 @@ class ResolvedModel:
         return normalize_gradient_destination_rules(
             self.component.gradient_destination_rules(configured)
         )
+
+    def context_inputs(
+        self, schema: InputSchema, placement: InputPlacement
+    ) -> InputPlacement:
+        hook = self.component.context_inputs
+        if hook is None:
+            raise ValueError(
+                f"{self.component.id} does not support context parallelism"
+            )
+        configured, _ = _configuration(self.component.config, self.config)
+        resolved = hook(configured, schema, placement)
+        if not isinstance(resolved, InputPlacement) or (
+            not resolved.context_parallel or resolved.partitions != placement.partitions
+        ):
+            raise ValueError("context input adapter changed the partition geometry")
+        return resolved
 
     def default_parallelism(self, schema: InputSchema) -> Parallelism:
         if self.component.default_parallelism is None:

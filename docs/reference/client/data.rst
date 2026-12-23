@@ -41,6 +41,9 @@ Prepared images, video and text
 Candidate sizing and live display
 ---------------------------------
 
+For :doc:`context parallelism </python/advanced/build/context-parallelism>`,
+``microbatch_tokens`` counts rows across one complete context group.
+
 .. autofunction:: localmotion_client.text.text_build_candidates
 
 .. autofunction:: localmotion_client.text.text_batch_statistics

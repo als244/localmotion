@@ -4,11 +4,13 @@ from itertools import pairwise
 
 import torch
 from mlops import pooled_topk, sparse_latent_attention
+from mlops.context_parallel import gather_rows
 from mlops.lora import LoRALinear
 from mlops.sequential_moe.precision.linear import FrozenLinear, FrozenLoRALinear
 from torch import nn
 from torch.nn import functional as F
 
+from localmotion_workloads.models.decoder.packing import context_kwargs
 from localmotion_workloads.models.families.glm.layers import RMSNorm, linear
 
 
@@ -60,7 +62,7 @@ class Indexer(nn.Module):
         self.weights_proj = linear(c.hidden_size, c.index_n_heads, c, device)
         self.requires_grad_(False)
 
-    def forward(self, x, q_residual, boundaries, positions):
+    def forward(self, x, q_residual, boundaries, positions, context=None):
         c = self.config
         q = self.wq_b(q_residual).reshape(-1, c.index_n_heads, c.index_head_dim)
         key = self.k_norm(self.wk(x))
@@ -74,6 +76,8 @@ class Indexer(nn.Module):
         # Pool size one is ordinary causal token selection: no key compression
         # and no forced tail. Reuse the bounded Triton scorer/selector, with
         # BF16 dot-product operands and FP32 score accumulation and head weights.
+        if context is not None:
+            key = gather_rows(key, size=context.context_size, name="context")
         return pooled_topk(
             q,
             key,
@@ -82,6 +86,7 @@ class Indexer(nn.Module):
             key.new_zeros((1, c.index_head_dim)),
             boundaries,
             top_k=c.index_topk,
+            context="context" if context is not None else "",
         )
 
 
@@ -114,7 +119,7 @@ class SparseMLA(nn.Module):
         )
         self.indexer = Indexer(c, device) if c.indexer_types[index] == "full" else None
 
-    def forward(self, x, boundaries, positions, previous_indices=None):
+    def forward(self, x, boundaries, positions, previous_indices=None, *, context=None):
         c = self.config
         q_residual = self.q_a_layernorm(self.q_a_proj(x))
         query, q_rope = (
@@ -131,7 +136,9 @@ class SparseMLA(nn.Module):
         indices = (
             previous_indices
             if self.indexer is None
-            else self.indexer(x, q_residual, boundaries, positions)
+            else self.indexer(
+                x, q_residual, boundaries, positions, **context_kwargs(context)
+            )
         )
         if indices is None:
             raise ValueError(
@@ -159,6 +166,13 @@ class SparseMLA(nn.Module):
             if scale != 1.0:
                 update = scale * update
             q_latent = q_latent + update
+        if context is not None:
+            # Keep query projections local and communicate the joint latent once.
+            latent, k_rope = gather_rows(
+                torch.cat((latent, k_rope), -1),
+                size=context.context_size,
+                name="context",
+            ).split((c.kv_lora_rank, c.qk_rope_head_dim), -1)
         attended = sparse_latent_attention(
             q_latent,
             latent,

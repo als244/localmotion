@@ -106,6 +106,53 @@ def test_different_computations_or_provider_choices_are_not_replaced(contract):
         combine(canonical, local)
 
 
+@pytest.mark.parametrize("encoding", ["value", "value_bytes"])
+def test_context_kernel_reuse_preserves_rank_local_samples_and_checks_abi(encoding):
+    from localmotion.training.preparation.planning.sharing import computation_identity
+    from localmotion_client.parallelism import context_parallel, data_parallel
+
+    def captured(tile, rank, width=3):
+        program = fixture(tile, rank=rank)
+        return replace(
+            program,
+            parallelism=context_parallel(data_parallel(2), size=2),
+            bindings={
+                **program.bindings,
+                "preparation_template": {
+                    "id": str(rank),
+                    "binding": {"logical_rank": rank},
+                },
+                "parameter_ownership": [],
+                "task_inputs": {
+                    "update_impl": {
+                        "tensor_geometry": [{"shape": [width]}],
+                        "provenance": [
+                            {
+                                "role": "control",
+                                "source": "input_1",
+                                encoding: (
+                                    [0, 128, 256] if not rank else [-128, 0, 128]
+                                )
+                                if encoding == "value"
+                                else ("AQ==" if not rank else "Ag=="),
+                            }
+                        ],
+                    }
+                },
+            },
+        )
+
+    canonical, local = captured(256, 0), captured(128, 1)
+    assert computation_identity(local) != computation_identity(canonical)
+    shared = reuse_compiled_tasks(local, canonical)
+    assert shared.executables == canonical.executables
+    assert shared.bindings["task_inputs"] == local.bindings["task_inputs"]
+    assert shared.bindings["task_inputs"] != canonical.bindings["task_inputs"]
+    combine(canonical, shared)
+    different = captured(128, 1, width=5)
+    assert reuse_compiled_tasks(different, canonical) is different
+
+
 def test_equivalent_complete_templates_share_provider_and_inductor_choices():
     def captured(tile, rank):
         program = fixture(

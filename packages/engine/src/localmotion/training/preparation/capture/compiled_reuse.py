@@ -22,7 +22,8 @@ def reuse_compiled_tasks(program: Program, canonical: Program) -> Program:
         {"id", "binding"} <= program.bindings.get("preparation_template", {}).keys()
         and {"id", "binding"}
         <= canonical.bindings.get("preparation_template", {}).keys()
-        and computation_identity(program) == computation_identity(canonical)
+        and computation_identity(program, for_kernel_reuse=True)
+        == computation_identity(canonical, for_kernel_reuse=True)
     ):
         if (
             program.executables == canonical.executables
@@ -38,7 +39,11 @@ def reuse_compiled_tasks(program: Program, canonical: Program) -> Program:
                 **canonical.bindings,
                 **{
                     key: program.bindings[key]
-                    for key in ("preparation_template", "training_operation")
+                    for key in (
+                        "preparation_template",
+                        "training_operation",
+                        "task_inputs",
+                    )
                     if key in program.bindings
                 },
             },

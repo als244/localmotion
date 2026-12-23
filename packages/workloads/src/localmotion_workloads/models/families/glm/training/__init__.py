@@ -11,6 +11,7 @@ def register(registry, settings):
         registry,
         settings,
         create=create,
+        context_parallel=True,
         build=build,
         initialization=describe,
         capture_context=capture_context,

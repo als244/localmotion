@@ -293,7 +293,7 @@ def _share_finalized_program(
         canonical = Program.load(canonical_path)
     needs_transfer = any(group.gather(not canonical_path.is_file()))
     if needs_transfer:
-        identities = group.gather(computation_identity(program))
+        identities = group.gather(computation_identity(program, for_kernel_reuse=True))
         if len(set(identities)) < len(identities):
             payloads = group.gather(
                 canonical_path.read_bytes() if group.logical_rank == 0 else None

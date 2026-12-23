@@ -83,6 +83,26 @@ The shared setup applies this before initialization and capture; no special
 model base class or casting hook is needed. See [parameter precision](precision.md)
 for matching rules and the distinction between storage and computation.
 
+### Optional context parallelism
+
+If a model can process shards of the same document, register
+`ModelComponent(context_inputs=...)`. The CPU hook takes the model config,
+the complete input schema and the requested input placement. Return an
+`InputPlacement` with the same ordered partitions, `context_parallel=True`
+and partitioned loss. Declare how to split aligned fields and join outputs.
+Use `InputFieldPlacement(path, "replicate")` for fields that every group
+member needs in full. The [frozen vision adapter](../../../packages/workloads/src/localmotion_workloads/inputs/vision/preparation.py)
+uses this for tiles and image descriptors, while slicing decoder rows. Include
+any temporary CPU arrays in the adapter's `fill_scratch_bytes`.
+Preparation rejects CP for a model that omits the hook.
+
+The model's input adapter must supply the document boundaries and each
+worker's position within the pack. Its sequence operators must preserve
+cross-worker dependencies in both forward and backward. All peers participate
+in the same collectives, including peers with no supervised targets.
+See the [packed text implementation](../../../packages/workloads/src/localmotion_workloads/inputs/text/preparation.py)
+and [context parallelism guide](build/context-parallelism.md).
+
 ## 3. Describe initial weights
 
 Model construction also runs on storage-free tensors during preparation. Initial

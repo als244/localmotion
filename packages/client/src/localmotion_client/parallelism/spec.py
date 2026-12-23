@@ -134,6 +134,12 @@ class Parallelism:
             if not isinstance(self.inputs, InputPlacement):
                 raise TypeError("inputs must be InputPlacement")
             self.inputs.validate(self.world_size)
+            if self.inputs.context_parallel:
+                partition = self.inputs.partitions
+                if self.group(partition.name) != partition:
+                    raise ValueError(
+                        "context partitions must match their logical groups"
+                    )
 
     @classmethod
     def dp(

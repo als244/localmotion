@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 import os
+from dataclasses import replace
 from pathlib import Path
 from time import monotonic, sleep
 
@@ -61,6 +62,7 @@ def run_updates(
     profile_ranks=None,
     profile_nodes=None,
     plan_name=None,
+    execution=None,
 ):
     """Replay one plan from the base checkpoint, keeping one update queued."""
     if ordinary_steps < 1:
@@ -97,7 +99,7 @@ def run_updates(
         plan_name=plan_name,
         worker_resources=workers,
         checkpoint_path=os.environ.get("QWEN_CHECKPOINT"),
-        execution=Execution(profiler=profiler),
+        execution=replace(execution or Execution(), profiler=profiler),
         progress=True,
     ).result()
     records = []
@@ -136,7 +138,9 @@ def run_updates(
         save_profiles(training, output / "nsys", captures)
 
 
-def execute_cli(train, output, description, *, node_count=NODES):
+def execute_cli(
+    train, output, description, *, node_count=NODES, default_data="data/fineweb-qwen35"
+):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--nodes", nargs=node_count, required=True)
     parser.add_argument("--plans", type=Path, default=output / "plans.lm")
@@ -152,7 +156,7 @@ def execute_cli(train, output, description, *, node_count=NODES):
             nodes=args.nodes,
             plans=args.plans,
             plan_name=args.plan,
-            data=Path(os.environ.get("QWEN_DATA", "data/fineweb-qwen35")),
+            data=Path(os.environ.get("QWEN_DATA", default_data)),
             output=args.output,
             ordinary_steps=args.ordinary_steps,
             profile=args.profile,

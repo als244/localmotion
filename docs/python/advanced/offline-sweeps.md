@@ -37,8 +37,13 @@ both settings recorded only needs
 
 Each point compares the measured builds, parallel layouts and traversal
 orders that fill the update. The chart supports a single text training step
-with equivalent rank schedules in each layout. **Winner** shows the fastest
-schedule found at each budget. **Compare builds** and **Compare schedules**
+with one coordinated step per rank. With [context parallelism](build/context-parallelism.md),
+the microbatch size counts rows across the whole context group. The sweep
+plans each distinct worker program, checks collective order and requires
+every rank to fit. Step time, idle and recompute use the slowest rank. The
+GPU and host peaks each use the highest value across ranks.
+
+**Winner** shows the fastest schedule found at each budget. **Compare builds** and **Compare schedules**
 show the other choices when available. Throughput, idle and recompute are
 planner predictions. A missing point means the bounded search found no
 schedule at that budget. Set `refine_gib=0.5` to add samples below the

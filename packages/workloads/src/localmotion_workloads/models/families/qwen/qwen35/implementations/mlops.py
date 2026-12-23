@@ -74,14 +74,12 @@ class GatedAttention(nn.Module):
             rotary.cosine,
             rotary.sine,
         )
-        attended = mlops.flash_attention(
+        attended = packing.attention(
             query.reshape(batch * sequence, config.n_heads, config.head_dim),
             key.reshape(batch * sequence, config.n_kv_heads, config.head_dim),
             self.wv(hidden).reshape(
                 batch * sequence, config.n_kv_heads, config.head_dim
             ),
-            packing.cu_seqlens,
-            packing.max_seqlen,
         ).reshape(batch, sequence, config.attention_width)
         gated = attended * torch.sigmoid(gate.float()).to(attended.dtype)
         return self.wo(gated)
@@ -129,7 +127,13 @@ class Block(nn.Module):
         if self.kind == "full":
             update = self.mixer(normalized, packing, rotary)
         else:
-            update = self.mixer(normalized, cumulative, chunk_indices)
+            update = self.mixer(
+                normalized,
+                cumulative,
+                chunk_indices,
+                context_size=packing.context_size,
+                context_rank=packing.context_rank,
+            )
         hidden = hidden + update
         return hidden + self.mlp(self.ffn_norm(hidden))
 
@@ -173,9 +177,7 @@ class Model(nn.Module):
             tokens, sequence_lengths, capacity=self.config.max_seq_len
         )
         # Linear attention reads its own form of the same packing.
-        cumulative, chunk_indices = mlops.prepare_packed_sequence_metadata(
-            sequence_lengths if packing.lengths is None else packing.lengths, tokens
-        )
+        cumulative, chunk_indices = packing.linear_metadata(tokens, sequence_lengths)
         hidden = mlops.embedding(tokens, self.embed.weight)
         rotary = self.rotary
         if mrope is not None:

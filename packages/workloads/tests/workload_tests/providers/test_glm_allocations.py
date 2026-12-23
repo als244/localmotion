@@ -1,4 +1,4 @@
-"""Public GLM builds cover the Hopper calls observed in the real DP8 capture."""
+"""Public GLM builds cover the Hopper calls observed in DP8 and CP2 captures."""
 
 import pytest
 
@@ -22,11 +22,15 @@ from localmotion_client import (
 from localmotion_client.parallelism import data_parallel, expert_parallel
 from localmotion_client.preparation import BuildCandidates
 
-# These exact calls were missing from the full GLM Flash H100 capture. Keep this
+# Keep the calls observed on GLM H100 workloads, including contextual KDA,
 # independent of the declaration table so a removed/renamed rule fails on CPU.
 HOPPER_CALLS = (
     "torch.ops.mlops.kimi_delta_attention_cula_sm90_native_fwd.default",
     "torch.ops.mlops.kimi_delta_attention_cula_sm90_native_bwd.default",
+    "torch.ops.mlops.kimi_delta_attention_context_fwd.default",
+    "torch.ops.mlops.kimi_delta_attention_context_bwd.default",
+    "torch.ops.mlops.mhc_sinkhorn_tilekernels.default",
+    "torch.ops.mlops.mhc_sinkhorn_tilekernels_backward.default",
     "torch.ops.mlops.mhc_post_tilekernels.default",
     "torch.ops.mlops.mhc_post_tilekernels_backward.default",
 )

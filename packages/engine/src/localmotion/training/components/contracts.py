@@ -19,7 +19,7 @@ from localmotion_client.protocol.operations import OperationKey
 from .allocations import allocation_invariants
 
 if TYPE_CHECKING:
-    from localmotion.parallelism import Parallelism
+    from localmotion.parallelism import InputPlacement, Parallelism
     from localmotion.pytorch.capture.gradients import GradientDestinationRule
     from localmotion.training.inputs.adapters import InputAdapter, InputLayout
     from localmotion_client.datum import Datum
@@ -100,6 +100,10 @@ class ModelComponent:
         | None
     ) = None
     message_workspace_bytes: int = 0
+    #: Resolve field ownership for a cooperating logical input partition.
+    context_inputs: (
+        Callable[[Any, InputSchema, InputPlacement], InputPlacement] | None
+    ) = None
 
     def __post_init__(self) -> None:
         versioned_id(self.id)
@@ -131,6 +135,8 @@ class ModelComponent:
             versioned_id(self.preparation)
         if self.configure is not None and not callable(self.configure):
             raise TypeError("configure must be an installed CPU settings function")
+        if self.context_inputs is not None and not callable(self.context_inputs):
+            raise TypeError("context_inputs must be callable")
         if self.default_parallelism is not None and not callable(
             self.default_parallelism
         ):
@@ -226,8 +232,14 @@ class ObjectiveComponent:
         Callable[[Mapping[str, Value], ResolvedModel], Mapping[str, Value]] | None
     ) = None
 
+    #: The objective never specializes its graph or constants on a logical
+    #: rank or its sample tensors. The model build must also opt in.
+    rank_independent_capture: bool = False
+
     def __post_init__(self) -> None:
         versioned_id(self.id)
+        if not isinstance(self.rank_independent_capture, bool):
+            raise TypeError("objective rank_independent_capture must be boolean")
         if not callable(self.compute) or not callable(self.config):
             raise TypeError("objective compute and config must be callable")
         if not isinstance(self.inputs, InputSchema) and not callable(self.inputs):

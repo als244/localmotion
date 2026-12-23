@@ -1,4 +1,4 @@
-"""Choose a 1M-token update schedule from the measured DP8 and EP8 candidates."""
+"""Choose a 1M-token update schedule from the measured candidates."""
 
 import argparse
 from pathlib import Path

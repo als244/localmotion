@@ -2,6 +2,7 @@
 
 import mlops
 import torch
+from mlops.context_parallel import gather_rows
 from torch import nn
 
 from ..moe.attention import Attention, rms_norm
@@ -20,7 +21,7 @@ class Indexer(nn.Module):
         self.q_layernorm = rms_norm(config.indexer_head_dim, config)
         self.k_layernorm = rms_norm(config.indexer_head_dim, config)
 
-    def project(self, hidden, positions, rotary):
+    def project(self, hidden, positions, rotary, packing=None):
         c = self.config
         r = c.indexer_compress_ratio
         projected = self.index_qk_proj(hidden).unflatten(-1, (-1, c.indexer_head_dim))
@@ -33,6 +34,13 @@ class Indexer(nn.Module):
             rotary.cosine,
             rotary.sine,
         )
+        if packing is not None and packing.context_size > 1:
+            # Pool after gathering. A document's four-row pool can straddle
+            # the rank boundary even when every shard has an aligned size.
+            k = gather_rows(k[0], size=packing.context_size, name="context").unsqueeze(
+                0
+            )
+            positions = packing.global_positions().view(1, -1)
         pooled, ends, start_positions = mlops.qwen4.compress_keys(k, positions, r)
         if hasattr(rotary, "rows"):
             # Compression still follows document-local causal order. The
@@ -60,8 +68,12 @@ class SparseAttention(Attention):
             return super().attend(hidden, query, key, value, packing, rotary)
         batch, sequence = hidden.shape[:2]
         positions = packing.positions.reshape(batch, sequence)
+        size = packing.context_size
+        group = "context" if size > 1 else ""
         with torch.no_grad():
-            index_q, groups, ends = self.indexer.project(hidden, positions, rotary)
+            index_q, groups, ends = self.indexer.project(
+                hidden, positions, rotary, packing
+            )
             starts = mlops.select_compressed_blocks(
                 index_q,
                 groups,
@@ -70,7 +82,15 @@ class SparseAttention(Attention):
                 c.indexer_compress_ratio,
                 c.indexer_budget,
                 physical_blocks=True,
+                context=group,
             )
+        if group:
+            # Keep the two KV heads compact throughout the gather. Each rank
+            # computes just its query rows, including in the reverse block map.
+            key, value = [
+                gather_rows(t[0], size=size, name=group).unsqueeze(0)
+                for t in (key, value)
+            ]
         return mlops.selected_block_attention(
-            query, key, value, starts, c.indexer_compress_ratio
+            query, key, value, starts, c.indexer_compress_ratio, context=group
         )

@@ -501,7 +501,8 @@ def _describe(
         parallelism = resolved_model.default_parallelism(schema)
         if resolved_model.component.default_parallelism is not None:
             origins["parallelism"] = "component"
-    if parallelism.inputs is None:
+    input_placement = parallelism.inputs
+    if input_placement is None:
         if parallelism.world_size != 1:
             raise ValueError(
                 "multiple workers require explicit generic input placement"
@@ -515,15 +516,21 @@ def _describe(
         origins["parallelism.inputs"] = "engine_default"
     else:
         origins["parallelism.inputs"] = origins["parallelism"]
-        if not parallelism.inputs.fields:
-            if any(len(group) != 1 for group in parallelism.inputs.partitions.groups):
+        if input_placement.context_parallel:
+            parallelism = replace(
+                parallelism,
+                inputs=resolved_model.context_inputs(schema, input_placement),
+            )
+            origins["parallelism.inputs.fields"] = "component"
+        elif not input_placement.fields:
+            if any(len(group) != 1 for group in input_placement.partitions.groups):
                 raise ValueError(
                     "cooperating input workers require explicit field placement"
                 )
             parallelism = replace(
                 parallelism,
                 inputs=replace(
-                    parallelism.inputs,
+                    input_placement,
                     fields=[InputFieldPlacement(tuple(f.path)) for f in schema.fields],
                 ),
             )

@@ -4,6 +4,7 @@ import torch
 from mlops.modules import LanguageModelHead
 from torch import nn
 
+from localmotion_workloads.models.decoder.packing import context_kwargs
 from localmotion_workloads.models.families.glm.inputs import token_features
 from localmotion_workloads.models.families.glm.layers import RMSNorm
 from localmotion_workloads.models.families.glm.lora import enable_lora
@@ -24,9 +25,13 @@ class DecoderLayer(nn.Module):
         self.input_layernorm = RMSNorm(config.hidden_size, config, device)
         self.post_attention_layernorm = RMSNorm(config.hidden_size, config, device)
 
-    def forward(self, x, boundaries, positions, indices):
+    def forward(self, x, boundaries, positions, indices, context=None):
         branch, indices = self.self_attn(
-            self.input_layernorm(x), boundaries, positions, indices
+            self.input_layernorm(x),
+            boundaries,
+            positions,
+            indices,
+            **context_kwargs(context),
         )
         x = x + branch
         return x + self.mlp(self.post_attention_layernorm(x)), indices
@@ -64,7 +69,7 @@ class Model(nn.Module):
         if config.lora_rank:
             enable_lora(self, config)
 
-    def hidden(self, tokens, boundaries, cumulative=None, chunks=None):
+    def hidden(self, tokens, boundaries, cumulative=None, chunks=None, *, context=None):
         if tokens.ndim != 1 or (
             not isinstance(boundaries, torch.Tensor)
             and (boundaries[0] != 0 or boundaries[-1] != tokens.numel())
@@ -73,10 +78,14 @@ class Model(nn.Module):
                 "Packed sequence boundaries must cover the flat token input"
             )
         x = self.embed_tokens(tokens)
-        positions = positions_for(boundaries, x)
+        positions = (
+            positions_for(boundaries, x) if context is None else context.positions
+        )
         indices = None
         for layer in self.layers:
-            x, indices = layer(x, boundaries, positions, indices)
+            x, indices = layer(
+                x, boundaries, positions, indices, **context_kwargs(context)
+            )
         return self.norm(x)
 
     def forward(self, tokens, boundaries, cumulative=None, chunks=None):

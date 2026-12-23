@@ -19,6 +19,12 @@ from .config import Vision
 _LIMITS = {"visual_capacity", "max_images"}
 
 
+def context_inputs(config, schema, placement):
+    """Keep complete encoder inputs within the group and shard decoder rows."""
+    shared = (geometry.TILES, geometry.IMAGES) if config.vision else ()
+    return text.context_inputs(config, schema, placement, replicated=shared)
+
+
 def schema(config):
     base = text.schema(config)
     if not config.vision:
@@ -118,13 +124,27 @@ def adapter(config, layout, *, base):
         return original
     c = Vision(**config.vision)
     shapes = layout.buffer.fields
+    (tokens,) = shapes[text.TOKENS]
+    (local,) = layout.local_shape(text.TOKENS)
     extra = geometry.fields(
-        c, shapes[text.TOKENS][0], shapes[geometry.TILES][0], shapes[geometry.IMAGES][0]
+        c,
+        local,
+        shapes[geometry.TILES][0],
+        shapes[geometry.IMAGES][0],
+        rotary_tokens=tokens if config.global_mrope else local,
     )
+    rows = layout.placement.region(text.TOKENS, (tokens,), layout.logical_rank)[0]
+    # Reconstruct geometry in logical coordinates before slicing. Only the
+    # local feature map and the declared rotary coordinates reach the device.
+    scratch = 0
+    if local != tokens:
+        scratch = 4 * tokens
+        if c.kind == "qwen" and not config.global_mrope:
+            scratch += 12 * tokens
 
     def fill(context, arrays):
         original.fill(context, arrays)
-        geometry.fill(c, context, arrays)
+        geometry.fill(c, context, arrays, rows=rows if local != tokens else None)
 
     views = [
         v for v in original.views if v.source not in (geometry.TILES, geometry.IMAGES)
@@ -137,7 +157,8 @@ def adapter(config, layout, *, base):
         # Per-document masks and positions, and up to four patch rows per
         # slot with axes, four bilinear taps and interpolation products.
         fill_scratch_bytes=original.fill_scratch_bytes
-        + 32 * shapes[text.TOKENS][0]
+        + scratch
+        + 32 * tokens
         + 1024 * shapes[geometry.TILES][0],
     )
 

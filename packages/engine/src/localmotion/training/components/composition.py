@@ -277,6 +277,9 @@ def resolve_sum(
         reduction="sum"
         if all(term.component.reduction == "sum" for term in terms.values())
         else "custom",
+        rank_independent_capture=all(
+            term.component.rank_independent_capture for term in terms.values()
+        ),
         padding_safe=all(term.component.padding_safe for term in terms.values()),
         physical_batch_loss=any(
             term.component.physical_batch_loss for term in terms.values()

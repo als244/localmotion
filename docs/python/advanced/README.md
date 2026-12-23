@@ -5,7 +5,7 @@ For phase inputs and outputs, see [LocalMotion Pipeline](../phases.md).
 
 | Phase | Guide |
 | --- | --- |
-| Build | [Parallelism and ownership](build/parallelism.md), [stage partitioning](../../examples/custom-partitioning.md), [axis chunking](build/chunking.md), [graph-pair policies](build/stage-policies.md), [trainable parameters and LoRA](build/trainable-parameters.md) |
+| Build | [Parallelism and ownership](build/parallelism.md), [context parallelism](build/context-parallelism.md), [stage partitioning](../../examples/custom-partitioning.md), [axis chunking](build/chunking.md), [graph-pair policies](build/stage-policies.md), [trainable parameters and LoRA](build/trainable-parameters.md) |
 | Measure | [Compute, memory and communication measurements](../../reference/engine/measurement.rst) |
 | Plan | [Budgets, communication scenarios, recomputation, task ordering and named plans](planning.md) |
 | Execute | [Data and input routing](../data.md), [saved plans](saved-plans.md), [runtime tracing](step-diagnostics.md) |

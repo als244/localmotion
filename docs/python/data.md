@@ -40,7 +40,12 @@ Pass `candidates` to `build_training`, supply `batch_limits` as `global_batch` t
 
 Tokenize the corpus with the model’s tokenizer. The Qwen pretraining example prepares FineWeb-Edu into token files ahead of training. The chat example also applies the model’s chat template and stores a mask identifying supervised tokens. Build and Measure can use representative inputs before the training corpus is ready. [Prepare FineWeb-Edu](../examples/qwen-pretraining.md#prepare-fineweb-edu) · [Prepare UltraChat](../examples/client-training.md#prepare-ultrachat)
 
-The text workload declares `token_capacity` for tokens across the global batch, `max_sequence_length` for one sequence, and `max_sequences` for the number of sequences. Build specifies token positions per microbatch and sets `max_sequence_length` and `max_sequences` per physical microbatch. Plan sets total tokens per update and can also cap total sequences. Packing preserves sequence boundaries.
+The text workload declares `token_capacity` for tokens across the global batch, `max_sequence_length` for one sequence, and `max_sequences` for the number of sequences. Build specifies token positions and sequence limits per logical microbatch. Plan sets total tokens per update and can also cap total sequences. Packing preserves sequence boundaries.
+
+With [context parallelism](advanced/build/context-parallelism.md), several
+workers share one packed microbatch. Submit whole sequences. Their lengths
+define attention boundaries. The optional `loss_masks` select supervised
+tokens and leave attention context intact.
 
 - **`text_datum`** takes one tokenized sequence and creates one next-token example. Inputs use all but the last token and targets use all but the first. A supplied loss mask or weights follow the targets.
 - **`text_batch`** takes tokenized sequences and optional masks. It weights each supervised target by the reciprocal of the number of supervised targets in the entire batch. This gives a global token mean with the supplied summed cross-entropy objective. For SFT, pass `loss_masks=assistant_masks` with one boolean mask per original sequence. For custom token weights, use `text_datum(tokens, weights=...)`. For gradient accumulation, form and normalize the whole update first, then submit slices.
@@ -116,6 +121,13 @@ counts projected image rows, which also consume decoder capacity.
 fit together. For example, one 256 × 256 Qwen image needs 64 visual rows.
 A sequence of 9 IDs containing one placeholder expands to 72 IDs and occupies
 71 decoder rows after shifting.
+
+With [context parallelism](advanced/build/context-parallelism.md#images-and-video),
+pass the layout to `image_text_build_candidates(parallelism=[...], ...)`.
+The limits above cover one whole pack per context group. Each worker encodes
+the complete images and video frame pairs in that pack. Each decoder row,
+including a visual row, belongs to one worker. An image can span a worker
+boundary. Keep the same examples and loss masks when changing the group size.
 
 After creating `training` through the service or from a saved plan, supply
 one token sequence and one ordered list of RGB images per document.

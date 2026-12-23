@@ -10,7 +10,7 @@ TILES = ("inputs", "tiles")
 IMAGES = ("inputs", "images")
 
 
-def fields(c, tokens, slots, count):
+def fields(c, tokens, slots, count, *, rotary_tokens=None):
     patches = 4 * slots
     encoder = patches + (count if c.cls else 0)
 
@@ -31,7 +31,7 @@ def fields(c, tokens, slots, count):
             field("valid_pixels", (slots, 2)),
         ]
         if c.cls
-        else [field("mrope", (3, tokens))]
+        else [field("mrope", (3, rotary_tokens or tokens))]
     )
     return [
         *base,
@@ -81,12 +81,27 @@ def _patches(c, a, start, h, w, height, width, image):
     return y, x
 
 
-def fill(c, context, arrays):
-    """Rebase local tile, image and decoder offsets independently after packing."""
+def fill(c, context, arrays, *, rows=None):
+    """Validate complete placeholder spans even when a CP cut divides an image."""
     a = {p[-1]: v for p, v in arrays.items() if p[0] == "inputs"}
-    inputs = context.routed.fields
+    owner = context.routed.owner
+    if rows is None:
+        _fill_pack(c, context.routed.fields, owner.regions, a)
+        return
+    tokens = len(owner.fields[TOKENS])
+    full = {**a, "feature_row": np.full(tokens, -1, dtype=np.int32)}
+    local_rotary = "mrope" in a and a["mrope"].shape[1] != tokens
+    if local_rotary:
+        full["mrope"] = np.zeros((3, tokens), dtype=np.int32)
+    _fill_pack(c, owner.fields, owner.regions, full)
+    a["feature_row"][:] = full["feature_row"][rows]
+    if local_rotary:
+        a["mrope"][:] = full["mrope"][:, rows]
+
+
+def _fill_pack(c, inputs, regions, a):
     cursor = image = 0
-    for region in context.routed.owner.regions:
+    for region in regions:
         span = region.fields[TOKENS][0]
         tiles = region.fields[TILES][0]
         tokens = inputs[TOKENS][span]

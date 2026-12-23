@@ -74,12 +74,10 @@ class Attention(nn.Module):
 
     def attend(self, hidden, query, key, value, packing, rotary):
         c = self.config
-        return mlops.flash_attention(
+        return packing.attention(
             query.reshape(-1, c.n_heads, c.head_dim),
             key.reshape(-1, c.n_kv_heads, c.head_dim),
             value.reshape(-1, c.n_kv_heads, c.head_dim),
-            packing.cu_seqlens,
-            packing.max_seqlen,
         )
 
 

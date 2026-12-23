@@ -64,7 +64,7 @@ def bind(config, key, *, absolute=False):
     return partial(reduce, absolute=absolute, outputs=key.outputs == "prediction")
 
 
-def fixture(*, second=None):
+def fixture(*, second=None, share_capture=False):
     registry = Registry()
     registry.add_model(
         ModelComponent(
@@ -106,6 +106,7 @@ def fixture(*, second=None):
             evaluate=evaluation,
             participation=Participation(("valid",)),
             padding_safe=True,
+            rank_independent_capture=share_capture,
         )
         if absolute and second is not None:
             component = second(component)
@@ -125,6 +126,15 @@ def fixture(*, second=None):
         defaults=settings.defaults,
     )
     return registry, model, settings, resolved
+
+
+@pytest.mark.parametrize("first, second", [(True, True), (True, False), (False, True)])
+def test_rank_independent_capture_requires_every_term(first, second):
+    *_, resolved = fixture(
+        share_capture=first,
+        second=lambda child: replace(child, rank_independent_capture=second),
+    )
+    assert resolved.component.rank_independent_capture == (first and second)
 
 
 def test_composed_short_objective_names_pin_every_child_component():

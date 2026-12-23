@@ -69,6 +69,7 @@ training = service.create_training_client(
 | `optimizer` | Update rule and precision for gradients, moments, and master weights. Supply `lr` per update. |
 | `global_batch` | Limits for each submitted update, including scheduled padding. In the separate-phase API this argument belongs to `plan_training`. Packed text uses `token_capacity`, `max_sequence_length` and `max_sequences`. |
 | `memory` | Execution and spill budgets in GiB **per worker**. |
+| `build_candidates` | Optional microbatch and layout choices. Use [context parallelism](advanced/build/context-parallelism.md) to split a text or multimodal microbatch across GPUs. |
 | `progress` | Stream preparation and worker-startup logs while waiting (silent by default). |
 
 To share one workload definition with a separate build job, put the same named

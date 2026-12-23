@@ -1,10 +1,11 @@
 # Qwen3.6-35B-A3B full fine-tuning on eight H100s
 
 Fine-tune all **34,660,610,688 text decoder parameters** on FineWeb-Edu.
-Each GPU processes one independent 131,072-token sequence per update.
-Together the eight GPUs process 1,048,576 next-token targets. Both runs
+By default, each GPU processes one independent 131,072-token sequence per update.
+Together the eight GPUs process 1,048,576 next-token targets. The two 128K runs
 use **112 GiB of host spill per rank** with GPU budgets of **40 GiB**
-(the default) and **75 GiB**.
+(the default) and **75 GiB**. The [CP8 variant](#one-1m-sequence-with-context-parallelism)
+uses the same token budget for a single continuous context.
 
 [The workload](settings.py) uses the Qwen3.6 BF16 checkpoint and the
 Qwen3.5 MoE implementation. It optimizes next-token cross-entropy with
@@ -120,3 +121,48 @@ the other seven reports, `raw/` for the trace archives and `nsys/` for
 the optional profiles. Omit `--profile-ranks all` to profile only rank 0,
 or omit both profiling flags to stop after the Runtime update. This example
 does not write a fine-tuned checkpoint.
+
+## One 1M sequence with context parallelism
+
+Set `QWEN_VARIANT=cp8-1m` for every phase. The [settings](settings.py) use
+`context_parallel(data_parallel(8), size=8)` with **75 GiB GPU** and
+**112 GiB host** per worker. The sequence, logical microbatch and global
+batch each have 1,048,576 decoder rows. Each worker owns 131,072 consecutive
+rows. Full attention and DeltaNet see the complete sequence through head
+exchange. This requires substantially more attention work than processing
+eight independent sequences.
+
+This variant is a **systems test**. It increases the rotary table capacity
+from 262,144 to 1,048,576 positions and keeps the checkpoint's original RoPE
+frequencies. It exercises positions beyond the native context. Throughput and
+finite training loss do not establish model quality at that length.
+
+Use the same checkpoint, service and data setup as above. Choose a fresh
+output directory so the two variants have separate artifacts. Build uses
+`cost-attention` and a single sharded parameter layout. The example below
+runs two ordinary updates and collects Runtime on the third. Each update
+consumes a contiguous window of the token stream as one attention sequence.
+
+```bash
+export QWEN_VARIANT=cp8-1m
+export LOCALMOTION_OUTPUT="$PWD/runs/qwen36-35b-cp8-1m"
+python -m examples.pipeline.qwen36_35b.build
+python -m examples.pipeline.qwen36_35b.measure --nodes node-0
+python -m examples.pipeline.qwen36_35b.plan
+python -m examples.pipeline.qwen36_35b.execute --nodes node-0 --ordinary-steps 2
+```
+
+After Measure and Plan, generate a [memory sweep](../../../docs/python/advanced/offline-sweeps.md)
+on CPU. It keeps the one-sequence batch and 112 GiB host budget fixed and
+checks the 75 GiB prediction against the saved plan.
+
+```bash
+python -m tools.planning.memory_reports "$LOCALMOTION_OUTPUT" \
+    "$LOCALMOTION_OUTPUT/memory.html" --gpu H100 \
+    --title 'Qwen3.6-35B-A3B full fine-tuning · CP8 · 1M context' \
+    --extra-gib 28 36 44 52 60 68 75 --tokens-per-update 1048576 --spill-gib 112
+```
+
+See [context parallelism](../../../docs/python/advanced/build/context-parallelism.md)
+for packed sequences and combining CP with expert parallelism. Unset
+`QWEN_VARIANT` and select the 128K output directory to return to the default.

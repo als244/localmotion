@@ -1,20 +1,22 @@
 # Qwen4-35B-A3B fine-tuning
 
-Train Qwen4 on FineWeb-Edu using one sequence per optimizer update. Choose a
-variant with `QWEN_VARIANT`. All variants keep the frozen Engram table in the
+Train Qwen4 on FineWeb-Edu with one or eight workers. Choose a variant
+with `QWEN_VARIANT`. All variants keep the frozen Engram table in the
 checkpoint files and queue one batch ahead to overlap row reads with training.
 Stage the checkpoint on the worker's local SSD and keep it available during training.
 LocalMotion opens the files in place, so a path on shared storage sends row
 reads to that filesystem.
 [Workload settings](settings.py) · [Engram placement and host override](../../../packages/workloads/src/localmotion_workloads/models/families/qwen/qwen4moe/README.md#engram-placement-and-training)
 
-| Variant | Sequence and global batch | Device / spill budget | Trainable weights |
+| Variant | Sequences per update × length | Device / spill budget | Trainable weights |
 | --- | ---: | ---: | --- |
-| `lora-64k` (default) | 65,536 tokens | 24 / 112 GiB | Rank-32 LoRA, alpha 32, on attention, DeltaNet, routed experts and shared MLPs in all 40 blocks |
-| `lora-200k` | 204,800 tokens | 75 / 200 GiB | Same rank-32 adapters in all 40 blocks |
-| `lora-256k` | 262,144 tokens | 75 / 256 GiB | Same rank-32 adapters in all 40 blocks |
-| `last-two-64k` | 65,536 tokens | 24 / 112 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
-| `last-two-128k` | 131,072 tokens | 24 / 112 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
+| `lora-64k` (default) | 1 × 65,536 | 24 / 112 GiB | Rank-32 LoRA, alpha 32, on attention, DeltaNet, routed experts and shared MLPs in all 40 blocks |
+| `lora-200k` | 1 × 204,800 | 75 / 200 GiB | Same rank-32 adapters in all 40 blocks |
+| `lora-256k` | 1 × 262,144 | 75 / 256 GiB | Same rank-32 adapters in all 40 blocks |
+| `last-two-64k` | 1 × 65,536 | 24 / 112 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
+| `last-two-128k` | 1 × 131,072 | 24 / 112 GiB | 39 tensors in decoder blocks 38 and 39, with MoE routers and sparse indexers frozen |
+| `decoder-128k` | 8 × 131,072 | 24 or 75 / 112 GiB per worker | [Decoder on eight GPUs](#eight-128k-sequences-per-update), with frozen Engram table and sparse indexers |
+| `cp8-1m` | 1 × 1,048,576 | 75 / 112 GiB per worker | [Same decoder with one long sequence](#one-1m-sequence-with-context-parallelism) |
 
 From the repository root, set `QWEN_CHECKPOINT` to the checkpoint directory
 available to Build, data preparation and the training service. The default
@@ -27,9 +29,13 @@ The default variant writes to `runs/qwen4`. The others write to
 | Phase | Input | Result |
 | --- | --- | --- |
 | [Build](build.py) | Text decoder, trainable selection and chunking options | Parameter summary and `builds.lm` |
-| [Measure](measure.py) | Saved builds and the training GPU | `measurements.lm` |
-| [Plan](plan.py) | Measurements, one sequence and the variant's device and spill budgets | `plans.lm`, `plans.html` |
-| [Execute](execute.py) | Saved plan, checkpoint and tokenized documents | Per-update losses and times in `updates.jsonl`, plus `runtime.html` |
+| [Measure](measure.py) | Saved builds and the training GPUs | `measurements.lm` |
+| [Plan](plan.py) | Measurements, global batch and the variant's device and spill budgets | `plans.lm`, `plans.html` |
+| [Execute](execute.py) | Saved plan, checkpoint and tokenized documents | Per-update losses and times, plus Runtime for each worker |
+
+For the single-worker variants, run the following commands. For eight GPUs,
+choose [eight 128K sequences](#eight-128k-sequences-per-update) or
+[one 1M sequence](#one-1m-sequence-with-context-parallelism).
 
 ```bash
 python -m examples.pipeline.qwen4.prepare_data
@@ -58,9 +64,9 @@ pinned buffers for rows and their indices. Together they take 528 MiB at 64K,
 gather with a populated cache. Execute also reads missing rows from the
 checkpoint. Early updates can take longer while the OS file cache warms up.
 
-All five benchmark runs use both pinned buffers. The main benchmark table
-shows the throughput from each runtime trace for update 51. The 50 ordinary
-updates are timed separately and include file reads.
+The single-GPU benchmarks trace update 51 after 50 ordinary updates.
+The eight-GPU benchmarks trace update 3 after two ordinary updates.
+The main benchmark table uses throughput from the traced update.
 
 A LoRA backward task can repeat the Engram lookup even when the stage
 uses `save`. The Recompute percentage counts confirmed forward replay during
@@ -79,7 +85,7 @@ file pages are already in memory.
 
 ## FP8 checkpoint
 
-Set `QWEN_CHECKPOINT` before Build to run a variant with the
+Set `QWEN_CHECKPOINT` before Build to run LoRA or last-two-block training with the
 FP8 checkpoint. Use a separate output directory for each checkpoint and
 variant. The variants use the same decoder, adapter targets, batch sizes,
 and optimizer settings.
@@ -142,7 +148,7 @@ that feeds stream mixing.
 
 ## Projection and MoE chunk sizes
 
-Every variant builds four candidates by default. Build compares full
+The single-GPU variants build four candidates by default. Build compares full
 projections and 8,192-token projection chunks, each with 32,768-token
 routed-expert chunks and two [retention policies](../../../docs/python/advanced/build/stage-policies.md),
 `cost-input` and `cost-attention`. Plan chooses a form per stage and selects
@@ -182,6 +188,112 @@ The tables show predicted seconds per update. **Bold** marks the selected
 plan. A dash means the saved plans have no schedule for that combination.
 Workspace is the largest measured task workspace, shown as a range when
 policies differ.
+
+## Eight 128K sequences per update
+
+Set `QWEN_VARIANT=decoder-128k` to train on eight independent FineWeb-Edu
+windows per update. Each window supplies 131,072 next-token predictions
+and fills one logical microbatch. Attention, positions and recurrent state
+reset at each window. The global batch contains 1,048,576 tokens.
+
+Both eight-GPU recipes use the BF16 checkpoint, unchunked projections and
+experts, and `cost-attention`. The trainable decoder includes the routers,
+routed experts and Engram projections. The discrete sparse indexers and
+file-backed Engram table stay frozen. AdamW uses BF16 gradients, masters
+and moments, with stochastic rounding for parameters and moments. The
+model keeps its FP32 DeltaNet parameters in FP32.
+
+Use the checkpoint and data paths above. Run
+`python -m examples.pipeline.qwen4.prepare_data` if the corpus is missing.
+Replace `node-0` with the service ID of a node with eight GPUs.
+Build and Measure once. Plan reuses `measurements.lm` on CPU for both
+budgets, with 112 GiB of host spill per worker.
+
+```bash
+export QWEN_VARIANT=decoder-128k
+export LOCALMOTION_OUTPUT="$PWD/runs/qwen4-35b-a3b-128k-h100"
+export QWEN_75="${LOCALMOTION_OUTPUT}-75gib"
+python -m examples.pipeline.qwen4.build
+python -m examples.pipeline.qwen4.measure --nodes node-0
+python -m examples.pipeline.qwen4.plan --device-gib 24
+python -m examples.pipeline.qwen4.plan --device-gib 75 --output "$QWEN_75"
+```
+
+Build compares [context group sizes](../../../docs/python/advanced/build/context-parallelism.md#size-the-batch)
+1, 2, 4 and 8. Both selected plans use `microbatch_tokens=131072`. At
+24 GiB, four GPUs share each window. At 75 GiB, each GPU handles a
+complete window. Each GPU processes 131,072 tokens per update either way.
+
+| GPU budget | CP size | Tokens/GPU per microbatch | Microbatches/GPU per update | Passes × breadth |
+| ---: | ---: | ---: | ---: | ---: |
+| 24 GiB | 4 | 32,768 | 4 | 2 × 2 |
+| 75 GiB | 1 | 131,072 | 1 | 1 × 1 |
+
+Run both plans from the same checkpoint. Each run reads the same three
+batches and records update 3 on all eight workers.
+
+```bash
+python -m examples.pipeline.qwen4.execute --nodes node-0 --ordinary-steps 2
+python -m examples.pipeline.qwen4.execute --nodes node-0 --ordinary-steps 2 \
+    --plans "$QWEN_75/plans.lm" --output "$QWEN_75/execution"
+```
+
+Each directory contains `plans.html`, `execution/results.json`,
+`execution/runtime.html` for rank 0 and `execution/ranks/` for the other
+workers. Link the Runtime reports beside the Plans for the shared
+[Memory Sweep](../../../docs/python/advanced/offline-sweeps.md). The sweep
+reads the batch limits and host budget from the 24 GiB plan and marks
+both measured GPU budgets on the chart.
+
+```bash
+ln -s execution/runtime.html "$LOCALMOTION_OUTPUT/runtime.html"
+ln -s execution/runtime.html "$QWEN_75/runtime.html"
+python -m tools.planning.memory_reports "$LOCALMOTION_OUTPUT" \
+    "$LOCALMOTION_OUTPUT/memory.html" --gpu H100 \
+    --title 'Qwen4-35B-A3B decoder training · eight 128K sequences' \
+    --also-run 75 "${QWEN_75##*/}"
+```
+
+## One 1M sequence with context parallelism
+
+The `cp8-1m` variant uses the BF16 checkpoint at its native capacity of
+1,048,576 positions. One sequence fills the logical microbatch and the
+global batch. Each of the eight workers owns 131,072 consecutive rows.
+[Context parallelism](../../../docs/python/advanced/build/context-parallelism.md)
+lets sparse attention select keys across the full sequence and preserves
+the history for DeltaNet and Engram across worker boundaries.
+
+Build uses `context_parallel(data_parallel(8), size=8)` with the same
+decoder parameters and AdamW precision as the [128K recipe](#eight-128k-sequences-per-update).
+
+Set `QWEN_CHECKPOINT` and `QWEN_DATA` as above. Run
+`python -m examples.pipeline.qwen4.prepare_data` if the corpus is missing.
+Replace `node-0` with the service ID of a node with eight GPUs. The commands
+below consume three consecutive windows of 1,048,576 tokens each. The
+third update collects a Runtime trace on every rank.
+
+```bash
+export QWEN_VARIANT=cp8-1m
+export LOCALMOTION_OUTPUT="$PWD/runs/qwen4-cp8-1m"
+python -m examples.pipeline.qwen4.build
+python -m examples.pipeline.qwen4.measure --nodes node-0
+python -m examples.pipeline.qwen4.plan
+python -m examples.pipeline.qwen4.execute --nodes node-0 --ordinary-steps 2
+```
+
+Look in `$LOCALMOTION_OUTPUT` for `plans.html`, `execution/results.json`,
+`execution/runtime.html` for rank 0 and `execution/ranks/` for the other
+workers. Generate a [memory sweep](../../../docs/python/advanced/offline-sweeps.md)
+on CPU from the same measurements and plans.
+
+```bash
+python -m tools.planning.memory_reports "$LOCALMOTION_OUTPUT" \
+    "$LOCALMOTION_OUTPUT/memory.html" --gpu H100 \
+    --title 'Qwen4-35B-A3B decoder training · CP8 · 1M context' \
+    --extra-gib 28 36 44 52 60 68 75 --tokens-per-update 1048576 --spill-gib 112
+```
+
+Unset `QWEN_VARIANT` and `LOCALMOTION_OUTPUT` to return to the single-GPU defaults.
 
 ## 64K LoRA
 

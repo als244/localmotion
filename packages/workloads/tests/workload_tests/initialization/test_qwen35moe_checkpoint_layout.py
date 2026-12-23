@@ -8,6 +8,7 @@ import torch
 from safetensors.torch import save_file
 from torch import nn
 
+from localmotion_workloads.models.decoder.packing import packed_metadata
 from workload_tests.initialization.test_checkpoints import (
     materialized,
     metadata,
@@ -38,7 +39,7 @@ def test_loaded_query_gate_matches_huggingface_projection(tmp_path, monkeypatch)
 
     monkeypatch.setattr(mlops, "flash_attention", attend)
     hidden = torch.randn(2, 5, config.d_model, generator=generator)
-    packing = SimpleNamespace(positions=None, cu_seqlens=None, max_seqlen=5)
+    packing = packed_metadata(torch.zeros(2, 5, dtype=torch.long), None, capacity=32)
     actual = attention(hidden, packing, SimpleNamespace(cosine=None, sine=None))
     # Transformers splits each head's projection into its query and gate halves.
     projected = nn.functional.linear(hidden, weight)

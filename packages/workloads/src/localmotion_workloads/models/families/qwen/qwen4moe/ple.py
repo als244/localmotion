@@ -4,7 +4,9 @@ import math
 
 import mlops
 import torch
+from mlops.context_parallel import preceding_rows
 from torch import nn
+from torch.nn import functional as F
 
 from ..moe.initialization import Conv1d, Embedding, Linear
 from .hyper_connection import GroupNorm
@@ -48,7 +50,10 @@ class NGramEmbedding(nn.Module):
             storage = getattr(self, name)
             storage.copy_(storage.new_tensor(values))
 
-    def forward(self, tokens, positions):
+    def forward(self, tokens, positions, history=None):
+        if history is not None:
+            tokens = torch.cat((history, tokens), dim=1)
+            positions = F.pad(positions, (history.shape[1], 0))
         ids = mlops.qwen4.ngram_indices(
             tokens,
             positions,
@@ -57,6 +62,8 @@ class NGramEmbedding(nn.Module):
             self.ngram_heads_offsets,
             self.config.eos_token_id,
         )
+        if history is not None:
+            ids = ids[:, history.shape[1] :].contiguous()
         table = self.ngram_embedding
         if isinstance(table, ScaledEmbedding):
             return mlops.scaled_fp8_embedding(
@@ -84,10 +91,23 @@ class PerLayerEmbedding(nn.Module):
             width, config.ple_conv_kernel_size, std=config.initializer_range
         )
 
-    def forward(self, hidden, tokens, positions):
+    def forward(self, hidden, tokens, positions, *, context=None):
         c = self.config
         positions = positions.reshape_as(tokens)
-        features = self.ple_embedding(tokens, positions)
+        size = 1 if context is None else context.context_size
+        history = None
+        if size > 1:
+            history = context.history
+            if history is None:
+                # Direct module calls have no CPU input adapter.
+                history = preceding_rows(
+                    tokens[0],
+                    context.context_rank,
+                    c.ngram_size - 1,
+                    size=size,
+                    name="context",
+                ).unsqueeze(0)
+        features = self.ple_embedding(tokens, positions, history)
         group_shape = (c.hc_count, c.d_model)
         gate = mlops.qwen4.normalized_dot(
             self.key_proj(features).unflatten(-1, group_shape),
@@ -101,6 +121,15 @@ class PerLayerEmbedding(nn.Module):
             gate.sigmoid().unsqueeze(-1) * self.value_proj(features).unsqueeze(-2)
         ).flatten(-2)
         normed = self.norm_conv(value)
-        return mlops.qwen4.ple_conv(
+        prior = (c.ple_conv_kernel_size - 1) * c.ngram_size if size > 1 else 0
+        if prior:
+            prefix = preceding_rows(
+                normed[0], context.context_rank, prior, size=size, name="context"
+            )
+            normed = torch.cat((prefix.unsqueeze(0), normed), dim=1)
+            positions = F.pad(positions, (prior, 0))
+            value = F.pad(value, (0, 0, prior, 0))
+        output = mlops.qwen4.ple_conv(
             normed, self.conv1d.weight[:, 0], positions, value, c.ngram_size
         )
+        return output[:, prior:] if prior else output

@@ -32,4 +32,4 @@ def create(settings):
 
 
 def register(registry):
-    register_decoder(registry, Settings, create=create)
+    register_decoder(registry, Settings, create=create, context_parallel=True)

@@ -168,7 +168,7 @@ details p {margin-top:8px; max-width:105ch}
     <p>Effective compute is 100% minus idle and confirmed recompute. It includes mixed and unclassified work
     because the planner cannot separate replay from useful work in those intervals. It measures the share of
     step time, independent of hardware utilization.</p>
-    <p>Microbatch sizes are per GPU. A traversal of 2 × 4 means two passes through four microbatches each.
+    <p>__MICROBATCH_UNIT__ A traversal of 2 × 4 means two passes through four microbatches each.
     The retention policy supplies alternatives for each stage. The planner chooses which activations to save
     at each budget, even when the configuration stays the same.</p>
     <p>The search is bounded. It may miss a feasible plan or find a slower one at a larger budget. The smallest

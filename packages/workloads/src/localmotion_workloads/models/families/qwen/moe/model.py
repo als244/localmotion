@@ -43,7 +43,13 @@ class Block(nn.Module):
         if self.kind == "full":
             update = self.mixer(normalized, packing, rotary)
         else:
-            update = self.mixer(normalized, cumulative, chunk_indices)
+            update = self.mixer(
+                normalized,
+                cumulative,
+                chunk_indices,
+                context_size=packing.context_size,
+                context_rank=packing.context_rank,
+            )
         hidden = hidden + update
         return self.moe(self.ffn_norm(hidden), hidden, router_mask=router_mask)
 
@@ -155,16 +161,13 @@ class QwenMoE(nn.Module):
         packing = packed_metadata(tokens, sequence_lengths, capacity=c.max_seq_len)
         cumulative, chunks = None, None
         if c.full_attention_interval > 1:
-            cumulative, chunks = mlops.prepare_packed_sequence_metadata(
-                sequence_lengths if packing.lengths is None else packing.lengths,
-                tokens,
-            )
+            cumulative, chunks = packing.linear_metadata(tokens, sequence_lengths)
         hidden = self.embed_tokens(tokens, **images)
         rotary = self.rotary
         if mrope is not None:
             from localmotion_workloads.inputs.vision.tower import packed_rotary
 
-            rotary = packed_rotary(rotary, mrope)
+            rotary = packed_rotary(rotary, mrope, packing=packing)
         counts, probabilities = [], []
         for block in self.blocks:
             hidden, count, probability = block(

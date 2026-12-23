@@ -51,45 +51,87 @@ class GatedDeltaNet(nn.Module):
         hidden: torch.Tensor,
         cumulative: torch.Tensor,
         chunk_indices: torch.Tensor,
+        *,
+        context_size: int = 1,
+        context_rank: torch.Tensor | None = None,
     ) -> torch.Tensor:
         config = self.config
         batch, sequence, _width = hidden.shape
         qkvz = self.w_qkvz(hidden)
         controls = self.w_ba(hidden)
+        projected = qkvz[..., : config.convolution_width]
+        conv_weight, a_log, dt_bias = self.conv.weight, self.A_log, self.dt_bias
+        key_heads = config.lin_k_heads // context_size
+        value_heads = config.lin_v_heads // context_size
+        key_width = key_heads * config.lin_k_head_dim
+        rows = batch * sequence * context_size
+        if context_size > 1:
+            from mlops.context_parallel import exchange_projections, head_slice
+
+            # A single all-to-all sends each head's Q/K/V and both controls
+            # to the same peer. The output gate stays with the token owner.
+            widths = (
+                config.linear_key_width,
+                config.linear_key_width,
+                config.linear_value_width,
+            )
+            projected = exchange_projections(
+                (
+                    *projected.flatten(0, 1).split(widths, -1),
+                    *controls.flatten(0, 1).chunk(2, -1),
+                ),
+                size=context_size,
+                name="context",
+            )
+            projected, controls = projected.split(
+                (config.convolution_width // context_size, 2 * value_heads), dim=-1
+            )
+            projected = projected.unsqueeze(0).contiguous()
+            conv_weight = torch.cat(
+                [
+                    head_slice(t, context_rank, size=context_size)
+                    for t in conv_weight.split(widths)
+                ]
+            )
+            a_log = head_slice(a_log, context_rank, size=context_size)
+            dt_bias = head_slice(dt_bias, context_rank, size=context_size)
         convolved = mlops.causal_conv_silu(
-            qkvz[..., : config.convolution_width],
-            self.conv.weight,
+            projected,
+            conv_weight,
             cumulative,
             chunk_indices,
         )
         query = mlops.l2_norm(
-            convolved[..., : config.linear_key_width].reshape(
-                batch * sequence, config.lin_k_heads, config.lin_k_head_dim
-            )
+            convolved[..., :key_width].reshape(rows, key_heads, config.lin_k_head_dim)
         )
         key = mlops.l2_norm(
-            convolved[
-                ..., config.linear_key_width : 2 * config.linear_key_width
-            ].reshape(batch * sequence, config.lin_k_heads, config.lin_k_head_dim)
+            convolved[..., key_width : 2 * key_width].reshape(
+                rows, key_heads, config.lin_k_head_dim
+            )
         )
-        value = convolved[..., 2 * config.linear_key_width :].reshape(
-            batch * sequence, config.lin_v_heads, config.lin_v_head_dim
+        value = convolved[..., 2 * key_width :].reshape(
+            rows, value_heads, config.lin_v_head_dim
         )
-        beta = torch.sigmoid(controls[..., : config.lin_v_heads].float()).to(
-            hidden.dtype
-        )
-        decay = controls[..., config.lin_v_heads :]
+        beta = torch.sigmoid(controls[..., :value_heads].float()).to(hidden.dtype)
+        decay = controls[..., value_heads:]
         mixed = mlops.linear_attention(
             query,
             key,
             value,
-            beta.reshape(batch * sequence, config.lin_v_heads),
-            decay.reshape(batch * sequence, config.lin_v_heads),
-            self.A_log,
-            self.dt_bias,
+            beta.reshape(rows, value_heads),
+            decay.reshape(rows, value_heads),
+            a_log,
+            dt_bias,
             cumulative,
             chunk_indices,
-        ).reshape(batch, sequence, config.lin_v_heads, config.lin_v_head_dim)
+        )
+        if context_size > 1:
+            from mlops.context_parallel import heads_to_rows
+
+            mixed = heads_to_rows(mixed, size=context_size, name="context")
+        mixed = mixed.reshape(
+            batch, sequence, config.lin_v_heads, config.lin_v_head_dim
+        )
         gate = qkvz[..., config.convolution_width :].view_as(mixed)
         normalized = self.lin_norm(mixed, gate)
         return self.w_out(normalized.reshape(batch, sequence, -1))

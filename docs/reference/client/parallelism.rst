@@ -15,9 +15,16 @@ for ZeRO-style storage, replicas and matrix optimizer sharding. The
 :ref:`BF16 compute-weight examples <replicated-compute-weights>` cover flat
 DP16 and two EP8 groups.
 
+Wrap a layout in `context_parallel` to split each logical text microbatch
+across a group of workers. See :doc:`context parallelism
+<../../python/advanced/build/context-parallelism>` for sizing examples,
+model support and combinations with expert parallelism.
+
 .. autofunction:: localmotion_client.parallelism.data_parallel
 
 .. autofunction:: localmotion_client.parallelism.expert_parallel
+
+.. autofunction:: localmotion_client.parallelism.context_parallel
 
 .. autodata:: localmotion_client.parallelism.MIN_SHARD_BYTES
 
@@ -236,9 +243,16 @@ numbers ranks across the whole run.
      - list of field records
      - required; may be ``[]``
      - How each input field reaches a partition's members, at most one record
-       per path. When nonempty, it needs a record for every input field. Empty,
-       every field is delivered whole, which the server refuses when a
-       partition has more than one member.
+       per path. When nonempty, it needs a record for every input field.
+       With context parallelism, leave this empty for the workload to resolve.
+       Otherwise, empty means every field is delivered whole, which requires a
+       single member per partition.
+   * - ``context_parallel``
+     - bool
+     - ``False``
+     - If true, the partitions match the named logical groups, have at
+       least two members each and use partitioned loss. The workload
+       resolves token slices and output assembly during preparation.
    * - ``loss``
      - ``"leader"`` or ``"partitioned"``
      - ``"leader"``
@@ -249,9 +263,9 @@ numbers ranks across the whole run.
    * - ``outputs``
      - mapping of str to output record
      - required; may be ``{}``
-     - How each named output is assembled from a partition's members. An
-       output may go without a record only when every partition has one
-       member.
+     - How each named output is assembled from a partition's members.
+       A resolved multi-worker partition needs a record for each output.
+       The packed text CP workload supplies ``concat`` for target log probabilities.
 
 A field record:
 

@@ -42,6 +42,15 @@ For example, `blocks.0.moe.experts.gate_up_weight` identifies the first Qwen
 block's expert bank under both DP and EP. Its local expert count depends on
 the placement. The router keeps the name `blocks.0.moe.router.weight`.
 
+## Context parallelism for packed decoders
+
+Use [context parallelism](context-parallelism.md) to share a logical text or
+multimodal microbatch across several GPUs. For example,
+`context_parallel(data_parallel(8), size=4)` gives two independent input
+partitions with four workers each. Wrapping an expert layout the same way
+keeps its expert groups. The existing parameter placement, storage and
+replica reductions apply in both cases.
+
 ## ZeRO-style storage
 
 Choose the state to shard using `Parallelism.dp`. These three layouts each

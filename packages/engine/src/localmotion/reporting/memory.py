@@ -37,6 +37,11 @@ def configuration(
             )
         else:
             layout = f"DP{ranks}"
+    inputs = parallelism.get("inputs")
+    context_size = 1
+    if inputs and inputs.get("context_parallel"):
+        context_size = len(inputs["partitions"]["groups"][0])
+        layout = f"CP{context_size} on {layout}"
     options = build["build"]
     chunks = (options["chunking"] or {}).get("config", {})
     policy = (options["graph_pair_policy"] or {}).get("config", {})
@@ -48,6 +53,7 @@ def configuration(
             "min_shard_bytes"
         ),
         "layout": layout,
+        **({"context_size": context_size} if context_size > 1 else {}),
         "microbatch": build["microbatch_size"],
         "depth": order["depth"],
         "breadth": order["breadth"],
@@ -223,6 +229,19 @@ def write_report(
     template = Path(__file__).with_name("memory.html").read_text(encoding="utf-8")
     # One scenario applies to every global batch in this chart.
     first = data["batches"][0] if "batches" in data else data
+    unit = "Microbatch sizes are per GPU."
+    if any(
+        curve["config"].get("context_size", 1) > 1
+        for batch in data.get("batches", [data])
+        for curve in batch["series"]
+    ):
+        unit = (
+            "With context parallelism, the microbatch size covers the entire "
+            "context group. Otherwise it is per GPU. Step time and compute shares "
+            "use the slowest rank. Each memory peak is the maximum across ranks "
+            "for that pool."
+        )
+    template = template.replace("__MICROBATCH_UNIT__", unit)
     details = ""
     explanation = "The CPU planner reuses the original task timings and transfer rates."
     source = "All budgets use the same task timings and transfer rates from Measure."

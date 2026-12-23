@@ -21,5 +21,6 @@ def register(registry):
     register_decoder(
         registry,
         Settings,
+        context_parallel=True,
         sources=("models/families/qwen/moe", "models/families/qwen/delta_net.py"),
     )

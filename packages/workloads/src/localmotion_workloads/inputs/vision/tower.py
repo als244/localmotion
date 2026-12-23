@@ -239,12 +239,23 @@ class PackedRotary(NamedTuple):
     rows: torch.Tensor
 
 
-def packed_rotary(rotary, mrope):
+def packed_rotary(rotary, mrope, *, packing=None):
     width = rotary.width // 2
     sections = ((width + 2) // 3, (width + 1) // 3, width // 3)
     cos, sin = mlops.interleaved_rope_tables(
         rotary.cosine, rotary.sine, mrope, sections
     )
-    return PackedRotary(
-        cos, sin, torch.arange(mrope.shape[1], device=mrope.device, dtype=torch.int32)
-    )
+    if packing is not None and mrope.shape[1] != packing.positions.numel():
+        # Global tables also serve compressed keys. Local Q/K projections
+        # index only the physical rows belonging to this worker.
+        count = packing.positions.numel()
+        if (
+            packing.context_rank is None
+            or mrope.shape[1] != count * packing.context_size
+        ):
+            raise ValueError("rotary coordinates must cover local or logical rows")
+        rows = torch.arange(count, device=mrope.device, dtype=torch.int32)
+        rows = rows + packing.context_rank.to(torch.int32) * count
+    else:
+        rows = torch.arange(mrope.shape[1], device=mrope.device, dtype=torch.int32)
+    return PackedRotary(cos, sin, rows)

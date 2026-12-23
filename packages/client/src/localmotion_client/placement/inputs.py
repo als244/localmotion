@@ -176,16 +176,20 @@ class InputPlacement:
         every rank exactly once.
     fields : sequence of InputFieldPlacement, default ()
         How each input field reaches a partition's members, at most one entry
-        per path. When empty, every field is delivered whole, which run
-        preparation refuses when a partition has more than one member.
+        per path. With context parallelism the workload supplies these
+        records. Otherwise, empty delivers every field whole and requires
+        one member per partition.
     loss : str, default "leader"
         Whose loss counts. ``"leader"``: only each partition's leader's, for
         a loss every member computes in full. ``"partitioned"``: every
         member's, summed, for a loss each member computes from its own part.
     outputs : mapping of str to OutputPlacement, default {}
-        How each named output is assembled from a partition's members. An
-        output may go without an entry only when every partition has one
-        member.
+        How each named output is assembled from a partition's members.
+        A resolved multi-worker partition needs an entry per output.
+    context_parallel : bool, default False
+        Each ordered partition shares one logical decoder microbatch. The
+        workload resolves fields and outputs during preparation. Requires
+        multiple workers per partition and partitioned loss.
 
     Raises
     ------
@@ -201,10 +205,19 @@ class InputPlacement:
     fields: Sequence[InputFieldPlacement] = ()
     loss: Literal["leader", "partitioned"] = "leader"
     outputs: Mapping[str, OutputPlacement] = field(default_factory=dict)
+    context_parallel: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.partitions, GroupRef):
             raise TypeError("input partitions must be a GroupRef")
+        if type(self.context_parallel) is not bool:
+            raise TypeError("context_parallel must be boolean")
+        if self.context_parallel and (
+            self.partitions.size < 2 or self.loss != "partitioned"
+        ):
+            raise ValueError(
+                "context parallelism needs partitioned loss and multiple ranks"
+            )
         fields = tuple(self.fields)
         if any(not isinstance(item, InputFieldPlacement) for item in fields):
             raise TypeError("input fields require InputFieldPlacement records")
@@ -423,6 +436,7 @@ class InputPlacement:
         """
         return {
             "version": 1,
+            **({"context_parallel": True} if self.context_parallel else {}),
             "partitions": {
                 "name": self.partitions.name,
                 "groups": [list(group) for group in self.partitions.groups],

@@ -133,6 +133,7 @@ def test_forward_only_roots_are_dead_when_backward_preparation_starts(
             inputs={},
             streams={"forward": SimpleNamespace(synchronize=lambda: None)},
             function=lambda key: functions[key],
+            _replay_control=lambda *args: pytest.fail("no control producer expected"),
             measure=lambda key, arguments: functions[key](*arguments),
         )
         session.MeasurementSession.pair(

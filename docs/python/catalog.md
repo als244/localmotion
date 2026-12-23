@@ -31,6 +31,12 @@ For Qwen and GLM-5.3-Flash, `"image_video_text"` also accepts short video clips.
 file formats, supervision rules and limits. Both presets add a frozen
 vision encoder and projector to the decoder workload.
 The default preset accepts text and omits the vision parameters.
+
+[Context parallelism](advanced/build/context-parallelism.md) supports
+packed text on Llama 3, OLMoE, Qwen3, Qwen3.5, Qwen4, Inkling-2-Mini,
+GLM-5.3 and GLM-5.3-Flash, including the Qwen MoE variants. Both
+[vision presets](advanced/build/context-parallelism.md#images-and-video)
+also support context parallelism on compatible checkpoints. Enable it at Build.
 [Run a Qwen4 multimodal update](../examples/qwen4-multimodal.md).
 
 For Inkling LoRA, set `config={"architecture": {"expert_storage": "bf16"}}`
@@ -107,7 +113,8 @@ objective = Objective.sum(
 ```
 
 Padding is excluded from balancing by default. Balancing statistics are computed
-per physical microbatch, so splitting a batch can change that term. Token losses
+per logical microbatch across its context group. Changing which documents
+share a pack can change that term. Token losses
 are weighted sums; choose input weights or `grad_scale` for your normalization.
 By default, MoE balancing shares the primary token weights, so `text_batch()`
 normalizes both terms over the global supervised-token count. Advanced callers

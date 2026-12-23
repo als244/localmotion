@@ -1,19 +1,20 @@
-"""Compare chunk sizes and activation retention for Qwen4 fine-tuning."""
+"""Compare context layouts, chunk sizes and activation retention for Qwen4."""
 
 import argparse
 
 from localmotion import build_training, parameter_summary
+from localmotion_client.parallelism import context_parallel, data_parallel
 from localmotion_client.preparation import Policy
 from localmotion_client.text import text_build_candidates
 
-from .settings import LAST_TWO, OUTPUT, SEQUENCE_LENGTH, workload
+from .settings import DECODER, LAST_TWO, OUTPUT, SEQUENCE_LENGTH, VARIANT, workload
 
 RETENTION_POLICIES = ("attention-input", "cost-input", "cost-attention")
 
-# Four candidates for every variant. Zero keeps the full sequence.
-DEFAULT_PROJECTION_CHUNKS = (0, 8192)
-DEFAULT_MOE_CHUNKS = (32_768,)
-DEFAULT_RETENTION = ("cost-input", "cost-attention")
+# The single-GPU recipes compare four candidates. Decoder runs start unchunked.
+DEFAULT_PROJECTION_CHUNKS = (0,) if DECODER else (0, 8192)
+DEFAULT_MOE_CHUNKS = (0,) if DECODER else (32_768,)
+DEFAULT_RETENTION = ("cost-attention",) if DECODER else ("cost-input", "cost-attention")
 
 
 def candidates(
@@ -37,8 +38,14 @@ def candidates(
     partition = Policy(
         "localmotion/before_modules@1", {"base": "auto", "patterns": boundaries}
     )
+    layouts = None
+    if DECODER:
+        base = data_parallel(8)
+        sizes = (1, 2, 4, 8) if VARIANT == "decoder-128k" else (8,)
+        layouts = [context_parallel(base, size=size) for size in sizes]
     return text_build_candidates(
         microbatch_tokens=[SEQUENCE_LENGTH],
+        parallelism=layouts,
         max_sequences_per_microbatch=1,
         max_sequence_length=SEQUENCE_LENGTH,
         projection_chunks=projection_chunks,

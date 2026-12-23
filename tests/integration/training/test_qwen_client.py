@@ -191,6 +191,34 @@ def test_qwen38_fp8_lora(monkeypatch, tmp_path):
                 assert param.gradients == param.optimizer == param.compute_weights
 
 
+def test_qwen36_cp8_full_finetune(monkeypatch, tmp_path):
+    from localmotion_client.parallelism import context_parallel
+
+    monkeypatch.setenv("QWEN_CHECKPOINT", str(tmp_path))
+    monkeypatch.setenv("QWEN_VARIANT", "cp8-1m")
+    monkeypatch.delenv("LOCALMOTION_OUTPUT", raising=False)
+    module = "examples.pipeline.qwen36_35b.settings"
+    monkeypatch.delitem(sys.modules, module, raising=False)
+    recipe = runpy.run_module(module)
+    setup = recipe["workload"]()
+    assert recipe["OUTPUT"] == Path("runs/qwen36-35b-cp8-1m")
+    assert recipe["SEQUENCE_LENGTH"] == recipe["TOKENS"] == 1_048_576
+    assert (recipe["DEVICE_GIB"], recipe["SPILL_GIB"]) == (75, 112)
+    assert setup.model.lora is None and setup.model.trainable is None
+    assert setup.model.config["architecture"] == {"max_seq_len": 1_048_576}
+    ((layout, candidates),) = recipe["candidates"]().by_layout()
+    assert layout == context_parallel(data_parallel(8), size=8)
+    assert candidates.microbatch_limits == {
+        "max_sequence_length": 1_048_576,
+        "max_sequences": 1,
+    }
+    (case,) = candidates.cases
+    assert case.microbatch_size == 1_048_576 and case.max_datums == 1
+    assert (
+        case.build.to_dict()["graph_pair_policy"]["config"]["name"] == "cost-attention"
+    )
+
+
 def test_qwen36_full_finetune(monkeypatch, tmp_path):
     from examples.pipeline.qwen36_35b import settings
     from localmotion.parallelism.resolve import ParameterGeometry, resolve_parameters
@@ -700,6 +728,82 @@ def test_qwen4_build_defaults_and_explicit_search(monkeypatch, variant):
         projection_chunks=[0], moe_chunks=[8192], retention=["cost-input"]
     )
     assert [choice(case) for case in custom.cases] == [((length, 8192), "cost-input")]
+
+
+@pytest.mark.parametrize(
+    "variant,length,device,sizes",
+    [
+        ("decoder-128k", 131_072, 24, (1, 2, 4, 8)),
+        ("cp8-1m", 1_048_576, 75, (8,)),
+    ],
+)
+def test_qwen4_decoder_training(monkeypatch, tmp_path, variant, length, device, sizes):
+    from localmotion_client.parallelism import context_parallel
+
+    monkeypatch.setenv("QWEN_VARIANT", variant)
+    monkeypatch.setenv("QWEN_CHECKPOINT", str(tmp_path))
+    monkeypatch.delenv("LOCALMOTION_OUTPUT", raising=False)
+    settings = ModuleType("examples.pipeline.qwen4.settings")
+    recipe = runpy.run_module(settings.__name__)
+    settings.__dict__.update(recipe)
+    monkeypatch.setitem(sys.modules, settings.__name__, settings)
+    build = runpy.run_module("examples.pipeline.qwen4.build")
+    assert recipe["OUTPUT"] == Path(f"runs/qwen4-{variant}")
+    assert (recipe["DEVICE_GIB"], recipe["SPILL_GIB"]) == (device, 112)
+    setup = recipe["workload"]()
+    execute = runpy.run_module("examples.pipeline.qwen4.execute")
+    assert execute["train"].keywords["execution"] == setup.execution
+    assert execute["train"].keywords["tokens"] == 1_048_576
+    assert execute["train"].keywords["sequence_length"] == length
+    assert setup.model.lora is None
+    assert setup.optimizer == Optimizer(
+        "adamw",
+        precision={
+            "gradient_dtype": "bfloat16",
+            "master_dtype": "bfloat16",
+            "opt_state_dtype": "bfloat16",
+            "parameter_rounding": "stochastic",
+            "opt_state_rounding": "stochastic",
+        },
+    )
+    model = replace(
+        setup.model, name="qwen4moe", config={"preset": "35b-a3b"}, initialize=None
+    )
+    summary = parameter_summary(replace(setup, model=model))
+    assert summary.trainable_parameters == 35_024_497_280
+    assert sum(p.trainable for p in summary.parameters) == 841
+    for p in summary.parameters:
+        frozen = ".indexer." in p.name or p.name.endswith(".ngram_embedding.weight")
+        assert p.trainable == (not frozen)
+    for (layout, candidates), size in zip(
+        build["candidates"]().by_layout(), sizes, strict=True
+    ):
+        assert layout == context_parallel(data_parallel(8), size=size)
+        assert candidates.microbatch_limits == {
+            "max_sequence_length": length,
+            "max_sequences": 1,
+        }
+        (case,) = candidates.cases
+        assert case.microbatch_size == recipe["SEQUENCE_LENGTH"] == length
+        assert case.max_datums == 1
+        opts = case.build.to_dict()
+        assert opts["chunking"] is None
+        assert opts["graph_pair_policy"]["config"]["name"] == "cost-attention"
+
+    plan = Mock()
+    monkeypatch.setattr("localmotion.plan_training", plan)
+    monkeypatch.setattr(
+        sys, "argv", ["plan", "--device-gib", "75", "--output", str(tmp_path)]
+    )
+    runpy.run_module("examples.pipeline.qwen4.plan", run_name="__main__")
+    args, kwargs = plan.call_args
+    assert args == (recipe["OUTPUT"] / "measurements.lm", tmp_path / "plans.lm")
+    assert kwargs["report"] == tmp_path / "plans.html"
+    assert kwargs["global_batch"].limits == {
+        "token_capacity": 1_048_576,
+        "max_sequence_length": length,
+        "max_sequences": 1_048_576 // length,
+    }
 
 
 @pytest.mark.parametrize(

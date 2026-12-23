@@ -4,15 +4,34 @@ import argparse
 import json
 import math
 import os
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from time import monotonic, sleep
 
 from examples.data.text import TokenBatches
-from localmotion_client import Execution, ServiceClient
+from examples.pipeline._qwen_execute import execute_cli, run_updates
+from localmotion_client import ServiceClient
 from localmotion_client.display import CommandTable
 from localmotion_client.text import text_batch_statistics
 
-from .settings import DATA, LAST_TWO, OUTPUT, SEQUENCE_LENGTH, STAGING_BYTES
+from .settings import (
+    DATA,
+    DECODER,
+    EXECUTION,
+    LAST_TWO,
+    OUTPUT,
+    SEQUENCE_LENGTH,
+    TOKENS,
+)
+
+train = partial(
+    run_updates,
+    node_count=1,
+    sequence_length=SEQUENCE_LENGTH,
+    tokens=TOKENS,
+    execution=EXECUTION,
+)
 
 
 def save_capture(training):
@@ -50,7 +69,7 @@ def main():
     ) as service:
         training = service.create_training_client(
             plans=OUTPUT / "plans.lm",
-            execution=Execution(max_staging_bytes=STAGING_BYTES, profiler=profiler),
+            execution=replace(EXECUTION, profiler=profiler),
         ).result()
         try:
 
@@ -101,4 +120,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if DECODER:
+        execute_cli(train, OUTPUT, __doc__, node_count=1, default_data=DATA)
+    else:
+        main()

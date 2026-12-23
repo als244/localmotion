@@ -56,6 +56,7 @@ from localmotion.training.preparation.offline.variants import (
     case_settings,
     measured_layouts,
 )
+from localmotion.training.preparation.planning.records import WorkerPlans
 from localmotion.training.preparation.planning.requests import (
     PlanningRequest,
     planning_requests,
@@ -64,6 +65,7 @@ from localmotion.training.preparation.planning.sharing import (
     representative_sources,
     representative_use,
 )
+from localmotion.training.preparation.planning.validation import _collectives
 from localmotion_client import BatchConfig, Memory, PlanCase, TransferRates
 from localmotion_client._records import number
 
@@ -125,51 +127,68 @@ class _Candidate:
     layout: str
     inputs: PlanningInputs
     key: str
-    use: TemplateUse
+    uses: dict[str, TemplateUse]
     search: SearchOptions
     communication: TransferRates | None = None
 
     @sharing_planning_records()
     def estimate(
         self, budget: float, spill: float
-    ) -> tuple[dict[str, Any], Plan] | None:
-        source = self.inputs.sources[self.use.template]
-        program = instantiate_program(self.use, source.program)
-        request = self.inputs.requests[self.inputs.candidates[self.key][0]]
+    ) -> tuple[dict[str, Any], dict[str, Plan]] | None:
+        # Keep the exact rank bindings. In particular CP workers can run the
+        # same kernels on different rows and still need distinct Programs.
+        searched: dict[TemplateUse, Plan] = {}
+        plans = {}
+        budgets = MemoryBudgets(int(budget * GIB), int(spill * GIB))
         try:
-            plan = plan_program(
-                apply_measurements(program, source.measurements),
-                memory_budgets=MemoryBudgets(int(budget * GIB), int(spill * GIB)),
-                communication_info=self.inputs.communication[self.use.template],
-                search_options=self.search,
-                ordering=request.ordering,
-            )
-            memory = shared_memory(plan, {})
+            for key, use in self.uses.items():
+                if use not in searched:
+                    source = self.inputs.sources[use.template]
+                    program = instantiate_program(use, source.program)
+                    searched[use] = plan_program(
+                        apply_measurements(program, source.measurements),
+                        memory_budgets=budgets,
+                        communication_info=self.inputs.communication[use.template],
+                        search_options=self.search,
+                        ordering=self.inputs.requests[key].ordering,
+                    )
+                plans[key] = searched[use]
+            if len(searched) > 1:
+                _collectives(
+                    {self.inputs.requests[k].rank: WorkerPlans(k, None) for k in plans},
+                    self._workers(plans),
+                )
+            peaks = [shared_memory(plan, {}) for plan in searched.values()]
         except (PlanInfeasibleError, PlanSearchExhaustedError):
             return None
+        slowest = max(plans, key=lambda k: plans[k].timeline.makespan_ns)
+        plan = plans[slowest]
         sample = observation(
-            occupancy_data(plan, rank=0)["summary"],
-            memory.execution_bytes,
-            memory.spill_bytes,
+            occupancy_data(plan, rank=self.inputs.requests[slowest].rank)["summary"],
+            max(m.execution_bytes for m in peaks),
+            max(m.spill_bytes for m in peaks),
             (choice.option_id for choice in plan.selections),
         )
-        return sample, plan
+        return sample, plans
+
+    def _workers(self, plans: dict[str, Plan]) -> dict[int, dict[str, Plan]]:
+        return {self.inputs.requests[k].rank: {k: plan} for k, plan in plans.items()}
 
     def save(
-        self, plan: Plan, memory: Memory, path: Path, registry: Registry
+        self, plans: dict[str, Plan], memory: Memory, path: Path, registry: Registry
     ) -> dict[str, Any]:
-        # Reuse the searched schedule for every equivalent worker. Recheck
-        # coverage, collectives and joint placement before publishing it.
+        # Recheck coverage, collectives and joint placement before publishing.
         inputs = self.inputs
         config = _planning_memory(inputs.config, memory)
         inputs, inventory = _checked_inventory(replace(inputs, config=config), registry)
-        workers = {
-            inputs.requests[k].rank: {k: plan} for k in inputs.candidates[self.key]
-        }
+        workers = self._workers(plans)
         family = admit_schedules(inventory, (self.key,), workers)
         bundle = TrainingBundle.from_prepared(family, inputs.sources)
         summary = describe_bundle(bundle, family)
-        if summary["estimated_step_seconds"] != plan.timeline.makespan_ns / 1e9:
+        if (
+            summary["estimated_step_seconds"]
+            != max(p.timeline.makespan_ns for p in plans.values()) / 1e9
+        ):
             raise ValueError("admitted training Plan differs from the selected step")
         bundle.save(path)
         scenario = self.communication.name if self.communication else "measured"
@@ -269,34 +288,36 @@ def _candidates(layout: str, inputs: PlanningInputs) -> Iterator[_Candidate]:
         if desc["capacities"]["token_capacity"] != batch["limits"]["token_capacity"]:
             continue
         requests = [inputs.requests[k] for k in members]
-        uses = {representative_use(r.use, representatives) for r in requests}
+        uses = {
+            k: representative_use(inputs.requests[k].use, representatives)
+            for k in members
+        }
         if (
             {r.rank for r in requests} != set(range(ranks))
             or len(requests) != ranks
-            or len(uses) != 1
             or any(r.ordering != requests[0].ordering for r in requests)
         ):
-            raise ValueError("expected one shared step schedule across all ranks")
-        (use,) = uses
+            raise ValueError("expected one step per rank with a common traversal")
         order = requests[0].ordering
-        if (
-            use.kind != "step"
-            or order is None
-            or order.depth * order.breadth != use.count
+        if order is None or any(
+            use.kind != "step" or order.depth * order.breadth != use.count
+            for use in uses.values()
         ):
             raise ValueError("inconsistent step traversal")
         label = configuration(
             config.parallelism.to_dict(), desc["build"], order.to_dict()
         )
-        yield _Candidate(label, layout, inputs, key, use, search)
+        yield _Candidate(label, layout, inputs, key, uses, search)
 
 
 def _evaluate(
     cases: list[_Candidate], budget: float, spill: float, *, save: bool
-) -> tuple[list[tuple[dict[str, Any], dict[str, Any] | None]], dict[int, Plan]]:
+) -> tuple[
+    list[tuple[dict[str, Any], dict[str, Any] | None]], dict[int, dict[str, Plan]]
+]:
     """Retain only potential winners until the previous budget breaks any tie."""
     rows = []
-    best: dict[int, Plan] = {}
+    best: dict[int, dict[str, Plan]] = {}
     fastest = float("inf")
     for i, case in enumerate(cases):
         result = case.estimate(budget, spill)
@@ -431,7 +452,9 @@ def write_memory_report(
 
     The chart reuses recorded timings unless overridden. It compares
     all measured builds, parallel layouts and microbatch traversals for the same
-    text update. Each layout must have symmetric ranks and a single step operation.
+    text update. Each layout must have one step per rank with a common traversal.
+    Time and compute fractions describe the slowest rank. Memory peaks are
+    the maximum across ranks for each pool.
     No GPU, checkpoint, service, prior Plan or execution trace is required.
 
     Parameters

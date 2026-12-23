@@ -16,4 +16,9 @@ class Settings(DecoderSettings):
 
 
 def register(registry):
-    register_decoder(registry, Settings, sources=("models/families/qwen/delta_net.py",))
+    register_decoder(
+        registry,
+        Settings,
+        context_parallel=True,
+        sources=("models/families/qwen/delta_net.py",),
+    )

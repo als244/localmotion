@@ -13,6 +13,7 @@ together.
 :maxdepth: 2
 
 Parallelism and ownership <parallelism>
+Context parallelism <context-parallelism>
 Rank placement across nodes <rank-placement>
 Stage partitioning <../../../examples/custom-partitioning>
 Axis chunking <chunking>
@@ -21,9 +22,12 @@ Trainable parameters and LoRA <trainable-parameters>
 MoE LoRA and Tinker <moe-lora>
 ```
 
-## Physical microbatch limits
+## Microbatch limits
 
 `microbatch_sizes` uses the input preset’s unit, such as tokens or images per input partition. For packed text, set `microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128}` to compile attention for sequences up to 4096 tokens and reserve 128 sequence slots in each microbatch. Use `BuildCandidates.typical` for preset-specific measurement hints, such as a representative text sequence length. Fixed-shape stacked inputs need only the candidate sizes. Plan chooses how many measured microbatches form an update. [Data, batches and model inputs](../../data.md)
+
+With [context parallelism](context-parallelism.md), one input partition
+spans several GPUs. Keep the token and sequence limits for the whole pack.
 
 ## Compare specific build cases
 

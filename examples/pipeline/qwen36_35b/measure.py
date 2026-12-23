@@ -1,4 +1,4 @@
-"""Measure DP8 and EP8 on one eight-GPU node."""
+"""Measure the selected builds on one eight-GPU node."""
 
 import argparse
 import os

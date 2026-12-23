@@ -16,4 +16,4 @@ class Settings(DecoderSettings):
 
 
 def register(registry):
-    register_decoder(registry, Settings)
+    register_decoder(registry, Settings, context_parallel=True)

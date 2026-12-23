@@ -249,6 +249,21 @@ and saved workers execute the resulting operations without calling the factory.
 Opaque replacements still require their exact allocation contracts. These are
 model integration hooks; runtime clients keep submitting settings and inputs.
 
+### Reusing a capture across ranks
+
+By default, Build compares the representative inputs and their slice offsets
+before sharing a capture. A model can set `rank_independent_capture=True` on
+its `ModelBuild` when rank, row offset and input values never specialize the
+captured graph, constants or provider setup. The `ObjectiveComponent` must
+make the same guarantee. A sum of objectives requires every term to opt in.
+
+Use runtime tensors for positions, document boundaries and other rank-local
+values. Build checks the construction and operation settings, output and
+loss ownership, tensor geometry and aliasing. It recreates the saved input
+samples and allocation checks for each rank. If a sample requires evaluating
+a stage or reconstructing a different view, Build captures that rank separately.
+Leave the flag off if a component branches on its rank during capture.
+
 ### Pretrained model resolution
 
 An installed `ModelReferenceComponent` resolves pretrained metadata on CPU and

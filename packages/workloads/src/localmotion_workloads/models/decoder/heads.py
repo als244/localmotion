@@ -11,13 +11,19 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from localmotion_workloads.models.decoder.packing import SequenceLengths
+from localmotion_workloads.models.decoder.packing import ContextLengths, SequenceLengths
 
 TARGET_LOGIT_BYTES = 64 << 20
 
 
 def decoder_token_features(self, tokens, sequence_lengths=None, **inputs):
     """Expose the model-defined head so objectives can reduce inside its chunks."""
+    if "context_boundaries" in inputs:
+        sequence_lengths = ContextLengths(
+            sequence_lengths,
+            inputs.pop("context_boundaries"),
+            inputs.pop("context_history", None),
+        )
     return {
         "head_hidden": self.hidden(tokens, sequence_lengths, **inputs),
         "head": self.lm_head,
@@ -126,6 +132,12 @@ def token_features(
     **inputs,
 ):
     """Model-defined head inputs and optional router statistics in one pass."""
+    if "context_boundaries" in inputs:
+        sequence_lengths = ContextLengths(
+            sequence_lengths,
+            inputs.pop("context_boundaries"),
+            inputs.pop("context_history", None),
+        )
     if not router_statistics:
         hidden, _ = model.hidden(tokens, sequence_lengths, **inputs)
         return {"head_hidden": hidden, "head": model.lm_head}
@@ -146,6 +158,11 @@ def token_features(
         if router_mask is None
         else router_mask.sum(),
         "router_top_k": model.config.top_k,
+        **(
+            {"context_size": sequence_lengths.boundaries.shape[0] - 1}
+            if isinstance(sequence_lengths, ContextLengths)
+            else {}
+        ),
     }
 
 

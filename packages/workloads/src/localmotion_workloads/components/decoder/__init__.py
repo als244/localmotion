@@ -46,6 +46,38 @@ def _image_build(settings, context, *, base):
     )
 
 
+def _context_build(settings, context, *, base):
+    result = base(settings, context)
+    placement = context.layout.placement
+    if not placement.context_parallel:
+        return result
+    from localmotion import Resource
+
+    # One ordered group for all layers and microbatch shapes. The calls only
+    # allocate fixed-shape outputs. Communicator state belongs to the runtime.
+    resource = Resource(
+        "mlops.context_parallel:initialize",
+        groups={"context": placement.partitions},
+    )
+    return replace(
+        result,
+        # Positions, row ownership and boundary history enter as tensors.
+        # Rank-specific resource groups and model options still have to match.
+        rank_independent_capture=True,
+        resources={**result.resources, "context": resource},
+        allocation_invariants={
+            **result.allocation_invariants,
+            "torch.ops.mlops.context_exchange.default": "mlops/context-exchange@1",
+            "torch.ops.mlops.context_sum.default": "mlops/context-sum@1",
+            "torch.ops.mlops.context_shift.default": "mlops/context-shift@1",
+            "torch.ops.mlops.context_gather.default": "mlops/context-gather@1",
+            "torch.ops.mlops.context_reduce_scatter.default": (
+                "mlops/context-reduce-scatter@1"
+            ),
+        },
+    )
+
+
 def _logical_settings(model):
     # Each local expert bank contains the full tensor under its ordinary name.
     config = dict(model.config)
@@ -68,6 +100,7 @@ def register(
     gradient_destinations=None,
     sources=(),
     providers=(),
+    context_parallel=False,
 ):
     family = settings.family
     preparation = inputs
@@ -158,7 +191,8 @@ def register(
             layout_implementation=expert_parallel.layout_implementation
             if settings.moe
             else None,
-            build=build,
+            context_inputs=preparation.context_inputs if context_parallel else None,
+            build=partial(_context_build, base=build) if context_parallel else build,
             capture_context=capture_context,
             gradient_destination_rules=gradient_destinations
             or (gradient_destination_rules if settings.moe else None),

@@ -76,7 +76,9 @@ training.close().result()
 service.close()
 ```
 
-`microbatch_tokens` describes the physical input buffer. `projection_chunks`
+`microbatch_tokens` describes the complete pack for each input partition.
+With [context parallelism](build/context-parallelism.md), a group of workers
+shares that capacity. `projection_chunks`
 and `moe_chunks` divide work inside the captured model while keeping the same
 logical sequence. The bounded output head, retention policy and ordering keep
 their normal defaults. The batch limits also allow shorter independent sequences

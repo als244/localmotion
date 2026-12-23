@@ -1,7 +1,9 @@
 """Packed token views and sequence boundaries shared by supplied text models."""
 
+from dataclasses import replace
 from math import ceil
 
+from localmotion.parallelism import InputFieldPlacement, OutputPlacement
 from localmotion.training.components import (
     InputAdapter,
     InputView,
@@ -17,6 +19,51 @@ from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorFiel
 
 TOKENS = ("inputs", "tokens")
 LENGTHS = ("inputs", "sequence_lengths")
+BOUNDARIES = ("inputs", "context_boundaries")
+
+
+def context_inputs(config, schema, placement, *, replicated=()):
+    """Slice aligned fields only after packing complete logical documents."""
+    size = placement.partitions.size
+    # Head exchanges need aligned shards. Latent attention instead gathers
+    # a shared KV bank and leaves query heads local.
+    arch = config.architecture
+    heads, kv = arch.get("n_heads"), arch.get("n_kv_heads")
+    if (
+        heads is not None
+        and kv is not None
+        and (heads % size or (kv % size and size % kv))
+    ):
+        raise ValueError(
+            "context size must split whole query heads and aligned KV groups"
+        )
+    if any(
+        arch[field] % size
+        for field in ("lin_k_heads", "lin_v_heads", "linear_num_heads")
+        if field in arch
+    ):
+        raise ValueError("context size must evenly divide the recurrent head counts")
+    fields = []
+    for field in schema.fields:
+        path = tuple(field.path)
+        if path in replicated:
+            fields.append(InputFieldPlacement(path, "replicate"))
+        elif (
+            field.batching == "pack"
+            and field.pack_axis == 0
+            and tuple(field.shape) == ("position",)
+        ):
+            fields.append(InputFieldPlacement(path, "slice", 0))
+        else:
+            raise ValueError("context parallelism requires aligned packed token fields")
+    resolved = replace(
+        placement,
+        fields=fields,
+        outputs={"logprobs": OutputPlacement("concat", 0)},
+    )
+    if (placement.fields or placement.outputs) and resolved != placement:
+        raise ValueError("context input placement conflicts with the decoder schema")
+    return resolved
 
 
 def schema(config):
@@ -42,7 +89,21 @@ def schema(config):
 
 def adapter(config, layout):
     (size,) = layout.buffer.fields[TOKENS]
-    if any(layout.local_shape(p) != s for p, s in layout.buffer.fields.items()):
+    placement = layout.placement
+    metadata = []
+    if placement.context_parallel:
+        peers = placement.partitions.size
+        if size % peers:
+            raise ValueError(
+                "logical microbatch tokens must divide evenly across context ranks"
+            )
+        # Physical shard edges in local coordinates. The first edge gives the
+        # negative global start. Combine with the full document offsets to
+        # locate fragments without specializing graphs to a process rank.
+        metadata.append(
+            TensorField(BOUNDARIES, "int32", (peers + 1,), minimum=-size, maximum=size)
+        )
+    elif any(layout.local_shape(p) != s for p, s in layout.buffer.fields.items()):
         raise ValueError("packed attention requires complete sequences per worker")
     capacity = int(
         layout.limits.get("max_sequence_length", config.architecture["max_seq_len"])
@@ -50,6 +111,10 @@ def adapter(config, layout):
     slots = layout.buffer.max_datums + ceil(size / capacity)
 
     def fill(context, arrays):
+        if placement.context_parallel:
+            rank = placement.partitions.index(context.routed.logical_rank)
+            for peer in range(peers + 1):
+                arrays[BOUNDARIES][peer] = (peer - rank) * (size // peers)
         lengths = arrays[LENGTHS]
         end = 0
         for index, region in enumerate(context.routed.owner.regions):
@@ -69,9 +134,12 @@ def adapter(config, layout):
 
     return InputAdapter(
         views=[
-            InputView(p, p, (1, *shape)) for p, shape in layout.buffer.fields.items()
+            InputView(p, p, (1, *layout.local_shape(p))) for p in layout.buffer.fields
         ],
-        metadata=[TensorField(LENGTHS, "int32", (slots,), minimum=0, maximum=capacity)],
+        metadata=[
+            TensorField(LENGTHS, "int32", (slots,), minimum=0, maximum=capacity),
+            *metadata,
+        ],
         fill=fill,
         padding_safe=True,
     )

@@ -19,7 +19,7 @@ from localmotion.training.preparation.capture.templates import TemplateUse
 from localmotion.training.preparation.offline import memory_report as api
 from localmotion.training.preparation.planning.requests import PlanningRequest
 from localmotion_client import BatchConfig, Memory
-from localmotion_client.parallelism import data_parallel
+from localmotion_client.parallelism import context_parallel, data_parallel
 
 
 def _inputs():
@@ -349,3 +349,75 @@ def test_memory_scenario_is_visible_and_matches_reference(
             reference_plan="calibrated.lm",
             communication=replace(scenario, mode="override"),
         )
+
+
+def test_context_sweep_keeps_rank_plans_and_checks_collective_order(monkeypatch):
+    inputs = _inputs()
+    inputs.config.parallelism = context_parallel(data_parallel(2), size=2)
+    first = inputs.requests[inputs.candidates["a"][0]]
+    second = replace(first, rank=1, use=replace(first.use, template="other"))
+    requests = {r.id: r for r in (first, second)}
+    inputs = replace(
+        inputs,
+        requests=requests,
+        candidates={"a": tuple(requests)},
+        sources={
+            t: SimpleNamespace(program=t, measurements=None) for t in ("a", "other")
+        },
+        communication={"a": None, "other": None},
+    )
+    reps = {"a": "a", "other": "other"}
+    monkeypatch.setattr(api, "representative_sources", lambda *_, **kw: reps)
+    monkeypatch.setattr(api, "instantiate_program", lambda use, p: p)
+    monkeypatch.setattr(api, "apply_measurements", lambda p, _: p)
+    searched = []
+
+    def search(p, **kwargs):
+        searched.append(p)
+        rank = int(p == "other")
+        return SimpleNamespace(
+            timeline=SimpleNamespace(makespan_ns=(1 + rank) * 10**9),
+            selections=(),
+            execution_bytes=(5 - rank) << 30,
+            spill_bytes=(7 + rank) << 30,
+        )
+
+    def occupancy(plan, *, rank):
+        return {
+            "summary": dict(
+                seconds=plan.timeline.makespan_ns / 1e9,
+                idle_percent=rank,
+                recompute_percent=0,
+                mixed_percent=0,
+                unclassified_percent=0,
+            )
+        }
+
+    def check(workers, plans):
+        assert workers[0].main == first.id and workers[1].main == second.id
+        assert plans[0][first.id] is not plans[1][second.id]
+
+    monkeypatch.setattr(api, "plan_program", search)
+    monkeypatch.setattr(api, "shared_memory", lambda plan, _: plan)
+    monkeypatch.setattr(api, "occupancy_data", occupancy)
+    monkeypatch.setattr(api, "_collectives", check)
+    (case,) = api._candidates("default", inputs)
+    assert case.label["layout"] == "CP2 on DP2"
+    sample, plans = case.estimate(8, 12)
+    assert searched == ["a", "other"]
+    assert sample["seconds"] == 2 and sample["idle"] == 1
+    assert (sample["execution"], sample["spill"]) == (5, 8)
+    assert plans[first.id] is not plans[second.id]
+
+    def mismatch(*_):
+        raise api.PlanInfeasibleError("mismatch", kind="prepared_collective_order")
+
+    monkeypatch.setattr(api, "_collectives", mismatch)
+    assert case.estimate(8, 12) is None
+    # Equivalent programs still need only one search and share their schedule.
+    reps["other"] = "a"
+    searched.clear()
+    (shared,) = api._candidates("default", inputs)
+    _, plans = shared.estimate(8, 12)
+    assert searched == ["a"]
+    assert plans[first.id] is plans[second.id]

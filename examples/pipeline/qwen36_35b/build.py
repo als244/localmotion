@@ -1,4 +1,4 @@
-"""Build DP8 and EP8 for both retention policies on one GPU."""
+"""Build the selected context length and layouts on one GPU."""
 
 from localmotion import build_training, parameter_summary
 

@@ -8,11 +8,34 @@ import torch
 
 from localmotion.build.metadata import _input_source
 from localmotion.errors import CaptureError
+from localmotion.measurement.session import MeasurementSession
 from localmotion.pytorch.capture.artifacts import TaskInputProvenance
 from localmotion.pytorch.control_inputs import ControlInputs
 from localmotion.pytorch.task_inputs import _initialize, prepare_inputs
 from localmotion.schema import TASK_FORM_KEY
 from localmotion.task.inputs import TaskInputRole
+
+
+@pytest.mark.cuda
+def test_control_replay_runs_on_the_producer_lane_and_restores_the_caller():
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    caller, producer = torch.cuda.Stream(), torch.cuda.Stream()
+
+    def produce(values):
+        assert torch.cuda.current_stream() == producer
+        return values.cumsum(0)
+
+    session = SimpleNamespace(
+        device=caller.device,
+        streams={"routing": producer},
+        function={"routing": produce}.__getitem__,
+    )
+    with torch.cuda.stream(caller):
+        values = torch.arange(1024, device=caller.device)
+        offsets = MeasurementSession._replay_control(session, "routing", (values,))
+        assert torch.cuda.current_stream() == caller
+        torch.testing.assert_close(offsets.cpu(), torch.arange(1024).cumsum(0))
 
 
 def test_long_control_sequence_survives_portable_metadata():

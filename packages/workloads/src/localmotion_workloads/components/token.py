@@ -227,6 +227,7 @@ def register(registry):
                     ("response_mask" if policy else "loss_mask",)
                 ),
                 padding_safe=True,
+                rank_independent_capture=True,
             ),
             source=source,
         )

@@ -102,22 +102,34 @@ def compute(evaluated, inputs, loss_inputs, loss_params, *, config):
     from localmotion.pytorch.contracts import ObjectiveResult
     from localmotion_workloads.objectives.moe import router_balance
 
-    auxiliary = router_balance(
-        evaluated["router_counts"],
-        evaluated["router_probability_sum"],
-        evaluated["router_rows"],
-        top_k=evaluated["router_top_k"],
-        layer_reduction=config.layer_reduction,
-        normalize_top_k=config.normalize_top_k,
-    )
     # Share text_batch's global token normalization by default. The router
-    # statistic still uses its own mask and is computed per physical microbatch.
+    # statistic still uses its own mask and is computed per logical microbatch.
     valid = loss_inputs[config.participation_field]
     count = valid.sum()
     mass = (
         count
         if config.weight_field is None
         else torch.where(valid, loss_inputs[config.weight_field], 0.0).sum()
+    )
+    counts, rows = evaluated["router_counts"], evaluated["router_rows"]
+    size = evaluated.get("context_size", 1)
+    if size > 1:
+        # Pool the common coefficients once per logical microbatch. Each peer
+        # differentiates only its local probability sums and reports its share.
+        from mlops.context_parallel import sum_statistics
+
+        stats = torch.cat(
+            (counts.float().flatten(), rows.float().reshape(1), mass.float().reshape(1))
+        )
+        stats = sum_statistics(stats.detach(), size=size, name="context")
+        counts, rows, mass = stats[:-2].reshape_as(counts), stats[-2], stats[-1]
+    auxiliary = router_balance(
+        counts,
+        evaluated["router_probability_sum"],
+        rows,
+        top_k=evaluated["router_top_k"],
+        layer_reduction=config.layer_reduction,
+        normalize_top_k=config.normalize_top_k,
     )
     loss = auxiliary * mass
     return ObjectiveResult(loss, {"loss_sum": loss.detach(), "valid_tokens": count})
@@ -162,6 +174,7 @@ def register(registry):
             requires=("router_statistics",),
             participation=lambda config: Participation((config.participation_field,)),
             reduction="custom",
+            rank_independent_capture=True,
             padding_safe=lambda config: not config.include_padding,
             physical_batch_loss=lambda config: config.include_padding,
         ),

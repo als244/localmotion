@@ -157,6 +157,7 @@ def register(registry):
     register_decoder(
         registry,
         Settings,
+        context_parallel=True,
         build=build,
         capture_context=capture,
         gradient_destinations=gradient_destinations,
