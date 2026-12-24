@@ -62,8 +62,9 @@ The host spill budget caps the pinned pool. Allow additional host memory
 for the service, staging buffers and the operating system's file cache.
 
 The BF16 checkpoint stores 38.15 GiB of Engram weights. The planner budgets two
-pinned buffers for rows and their indices. Together they take 528 MiB at 64K,
-1,056 MiB at 128K and 2,112 MiB at 256K per worker. Measure times the GPU
+pinned windows for rows and their indices. For one microbatch per worker
+they take 528 MiB at 64K, 1,056 MiB at 128K and 2,112 MiB at 256K.
+With multiple microbatches each window holds two slots. Measure times the GPU
 gather with a populated cache. Execute also reads missing rows from the
 checkpoint. Early updates can take longer while the OS file cache warms up.
 
@@ -204,32 +205,34 @@ model keeps its FP32 DeltaNet parameters in FP32.
 
 The 8K recipe takes 256 independent windows of 8,192 tokens per update
 for a global batch of 2,097,152 tokens. Each GPU processes 32 windows.
-Build compares four microbatch sizes for each of four layouts on one node.
+Build compares two microbatch sizes per layout on one node.
 
-| Tokens/GPU per microbatch | Sequences per microbatch | Microbatches/GPU per update |
-| ---: | ---: | ---: |
-| 8,192 | 1 | 32 |
-| 16,384 | 2 | 16 |
-| 32,768 | 4 | 8 |
-| 65,536 | 8 | 4 |
+| Layout | Tokens/GPU per microbatch | Sequences per microbatch | Microbatches/GPU per update |
+| --- | ---: | ---: | ---: |
+| EP8 | 8,192 | 1 | 32 |
+| EP8 | 16,384 | 2 | 16 |
+| DP8 | 16,384 | 2 | 16 |
+| DP8 | 32,768 | 4 | 8 |
 
-With DP8 each GPU computes with the full expert banks. With expert
-parallelism, four groups of two, two groups of four or one group of eight
-split the routed experts within each group. Each group holds a copy of the
-expert weights. Corresponding owners across groups shard their gradients
-and optimizer state. Keeping their compute weights local avoids gathering
-them before each use. For this checkpoint the BF16 routed weights take
-30 GiB per worker with EP2, 15 GiB with EP4 and 7.5 GiB with EP8.
+EP8 splits the routed experts across eight GPUs. Each worker holds 7.5 GiB
+of BF16 expert weights, which helps at low GPU budgets. DP8 makes the full
+expert bank for each layer available locally, avoiding token exchange.
+Both layouts reserve metadata for up to eight sequences per microbatch.
 
 Plan considers all ways to factor each microbatch count into passes and
-breadth. This gives 72 schedules across the 16 builds. The Memory Sweep
-compares all of them at each budget. The Plan timeline shows the selected
-schedule.
+breadth. The Memory Sweep compares these 20 schedules at each budget.
+The Plan timeline shows the selected schedule.
 
 At 24 GiB of GPU memory and 112 GiB of host memory per worker, the
 eight-H100 benchmark selects DP8. Each GPU processes eight microbatches
-of 32,768 tokens in four passes of two microbatches each. The predicted
-update takes 29.32 seconds.
+of 32,768 tokens in four passes of two microbatches each. Plan predicts
+29.21 seconds per update. Runtime measured 30.05 seconds on update 11,
+or 8,724 tokens/s/GPU.
+
+The published sweep uses the same measurements as the linked Plan for
+DP8 at 32K. It reuses earlier measurements for the three smaller cases.
+Those EP8 estimates include 528 MiB of pinned row storage. A fresh EP8
+build with the choices above needs 264 MiB per worker.
 
 Set the checkpoint and service variables above and replace `node-0` with
 the service node ID. Use a fresh data directory if the existing corpus

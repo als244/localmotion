@@ -1,6 +1,7 @@
 """Compare parallel layouts, chunk sizes and activation retention for Qwen4."""
 
 import argparse
+from functools import partial
 
 from localmotion import build_training, parameter_summary
 from localmotion_client.parallelism import (
@@ -8,7 +9,7 @@ from localmotion_client.parallelism import (
     data_parallel,
     expert_parallel,
 )
-from localmotion_client.preparation import Policy
+from localmotion_client.preparation import BuildCandidates, Policy
 from localmotion_client.text import text_build_candidates
 
 from .settings import DECODER, LAST_TWO, OUTPUT, SEQUENCE_LENGTH, VARIANT, workload
@@ -42,36 +43,37 @@ def candidates(
     partition = Policy(
         "localmotion/before_modules@1", {"base": "auto", "patterns": boundaries}
     )
-    microbatches = [SEQUENCE_LENGTH]
-    layouts = None
-    if VARIANT == "decoder-8k":
-        microbatches = [8192, 16384, 32768, 65536]
-        layouts = [data_parallel(8)]
-        for width in (2, 4, 8):
-            layouts.append(
-                expert_parallel(
-                    8,
-                    ranks_per_expert_group=width,
-                    experts=[
-                        "blocks.*.moe.experts.gate_up_weight",
-                        "blocks.*.moe.experts.down_weight",
-                    ],
-                )
-            )
-    elif DECODER:
-        base = data_parallel(8)
-        sizes = (1, 2, 4, 8) if VARIANT == "decoder-128k" else (8,)
-        layouts = [context_parallel(base, size=size) for size in sizes]
-    return text_build_candidates(
-        microbatch_tokens=microbatches,
-        parallelism=layouts,
-        max_sequences_per_microbatch=max(microbatches) // SEQUENCE_LENGTH,
+    choices = partial(
+        text_build_candidates,
+        # Keep the measured packed-sequence metadata capacity across layouts.
+        max_sequences_per_microbatch=8 if VARIANT == "decoder-8k" else 1,
         max_sequence_length=SEQUENCE_LENGTH,
         projection_chunks=projection_chunks,
         moe_chunks=moe_chunks,
         partition=partition,
         retention=retention,
     )
+    if VARIANT == "decoder-8k":
+        ep8 = expert_parallel(
+            8,
+            ranks_per_expert_group=8,
+            experts=[
+                "blocks.*.moe.experts.gate_up_weight",
+                "blocks.*.moe.experts.down_weight",
+            ],
+        )
+        dp = choices(microbatch_tokens=[16_384, 32_768], parallelism=[data_parallel(8)])
+        ep = choices(microbatch_tokens=[8192, 16_384], parallelism=[ep8])
+        assert dp.cases and ep.cases
+        return BuildCandidates(
+            cases=[*dp.cases, *ep.cases], microbatch_limits=dp.microbatch_limits
+        )
+    layouts = None
+    if DECODER:
+        base = data_parallel(8)
+        sizes = (1, 2, 4, 8) if VARIANT == "decoder-128k" else (8,)
+        layouts = [context_parallel(base, size=size) for size in sizes]
+    return choices(microbatch_tokens=[SEQUENCE_LENGTH], parallelism=layouts)
 
 
 if __name__ == "__main__":

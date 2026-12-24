@@ -777,30 +777,35 @@ def test_qwen4_decoder_training(monkeypatch, tmp_path, variant, length, device, 
         frozen = ".indexer." in p.name or p.name.endswith(".ngram_embedding.weight")
         assert p.trainable == (not frozen)
     if variant == "decoder-8k":
-        sizes = [8192, 16384, 32768, 65536]
+        max_sequences = 8
         experts = [
             "blocks.*.moe.experts.gate_up_weight",
             "blocks.*.moe.experts.down_weight",
         ]
-        layouts = [data_parallel(8)] + [
-            expert_parallel(8, experts=experts, ranks_per_expert_group=width)
-            for width in (2, 4, 8)
+        layouts = [
+            (data_parallel(8), [16_384, 32_768]),
+            (
+                expert_parallel(8, experts=experts, ranks_per_expert_group=8),
+                [8192, 16_384],
+            ),
         ]
     else:
-        sizes = [length]
+        max_sequences = 1
         widths = (1, 2, 4, 8) if variant == "decoder-128k" else (8,)
-        layouts = [context_parallel(data_parallel(8), size=w) for w in widths]
-    for (layout, candidates), expected in zip(
+        layouts = [
+            (context_parallel(data_parallel(8), size=w), [length]) for w in widths
+        ]
+    for (layout, candidates), (expected, sizes) in zip(
         build["candidates"]().by_layout(), layouts, strict=True
     ):
         assert layout == expected
         assert candidates.microbatch_limits == {
             "max_sequence_length": length,
-            "max_sequences": max(sizes) // length,
+            "max_sequences": max_sequences,
         }
         assert [case.microbatch_size for case in candidates.cases] == sizes
         for case in candidates.cases:
-            assert case.max_datums == max(sizes) // length
+            assert case.max_datums == max_sequences
             opts = case.build.to_dict()
             assert opts["chunking"] is None
             assert opts["graph_pair_policy"]["config"]["name"] == "cost-attention"
