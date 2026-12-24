@@ -1,5 +1,6 @@
 """Published Qwen4 text weights, packed sequences and independent training parity."""
 
+import itertools
 import json
 from pathlib import Path
 
@@ -305,3 +306,55 @@ def test_cpu_row_hint_matches_packed_embedding_with_eos(preset):
         for start in range(0, 8, 2)
     ]
     np.testing.assert_array_equal(np.concatenate(parts), expected)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="requires CUDA")
+@pytest.mark.parametrize("shards", [1, 4])
+def test_exact_ssd_rows_match_device_hashes_on_packed_inputs(shards):
+    import mlops
+    import numpy as np
+
+    from localmotion_workloads.inputs.text.preparation import (
+        BOUNDARIES,
+        LENGTHS,
+        TOKENS,
+    )
+    from localmotion_workloads.models.families.qwen.qwen4moe.config import PRESETS
+    from localmotion_workloads.models.families.qwen.qwen4moe.training import _row_ids
+
+    c = PRESETS["35b-a3b"]
+    layer = c.ple_layer_ids[0] - 1
+    meta = constants(c, layer)
+    # Include a split inside a document, EOS next to a split and an empty slot.
+    lengths = np.array([129, 63, 64, 0], dtype=np.int32)
+    tokens = np.random.default_rng(8).integers(
+        0, c.vocab_size, size=(1, 256), dtype=np.int64
+    )
+    tokens[0, [35, 63, 131]] = c.eos_token_id
+    pos = np.concatenate([np.arange(n) for n in lengths]).reshape(tokens.shape)
+    expected = mlops.qwen4.ngram_indices(
+        torch.tensor(tokens, device="cuda"),
+        torch.tensor(pos, device="cuda"),
+        *(
+            torch.tensor(meta[k], device="cuda")
+            for k in (
+                "layer_multipliers",
+                "ngram_heads_vocab_sizes",
+                "ngram_heads_offsets",
+            )
+        ),
+        c.eos_token_id,
+    )
+    width = c.ngram_size - 1
+    padded = np.pad(tokens, ((0, 0), (width, 0)))
+    bounds = np.arange(shards + 1, dtype=np.int32) * (tokens.size // shards)
+    actual = []
+    for start, end in itertools.pairwise(bounds):
+        fields = {TOKENS: tokens[:, start:end], LENGTHS: lengths}
+        if shards > 1:
+            fields[BOUNDARIES] = bounds - start
+            fields["inputs", "context_history"] = padded[:, start : start + width]
+        actual.append(_row_ids(c, layer, fields))
+    np.testing.assert_array_equal(
+        np.concatenate(actual), expected.cpu().numpy().reshape(-1)
+    )

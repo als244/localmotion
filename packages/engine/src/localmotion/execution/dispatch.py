@@ -123,7 +123,7 @@ def _run(
         if state.caches_by_pointer and bound.function is not None:
             from localmotion.pytorch.file_embedding import active_caches
 
-            token = active_caches.set(state.caches_by_pointer)
+            token = active_caches.set((state.caches_by_pointer, entry.task_id))
             try:
                 result = bound.function(*arguments)
             finally:

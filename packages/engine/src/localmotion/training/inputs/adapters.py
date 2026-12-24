@@ -95,13 +95,19 @@ class RowLookup:
     """Predict one frozen table's row IDs from an immutable packed CPU frame.
 
     The installed function must use only the supplied arrays and fixed constants.
-    Its output is a hint. The worker verifies the actual IDs at every lookup.
+    By default the worker checks device IDs at every lookup. Set `exact`
+    only if every use of this table for the frame (including replay) reads
+    these rows in this order. The CPU function then supplies the authoritative
+    indices, like any other prepared model input.
     """
 
     rows: int
     indices: Callable[[Mapping[Path, NDArray[Any]]], NDArray[Any]]
+    exact: bool = False
 
     def __post_init__(self) -> None:
+        if type(self.exact) is not bool:
+            raise ValueError("row lookup exact must be a bool")
         if type(self.rows) is not int or self.rows <= 0 or not callable(self.indices):
             raise ValueError("row lookup requires a positive bound and a CPU function")
 

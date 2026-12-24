@@ -156,14 +156,25 @@ zero and the dense and scaled FP8 embedding operators used by Qwen4. A tied
 output projection would need the full table, so Build rejects it. To update
 the table itself, select [host placement](#pinned-host-parameters).
 
-A workload can supply a CPU row-ID function and an upper bound through
-`InputAdapter.row_lookups`. Build then reserves two pinned buffers, each
-large enough for the largest declared lookup across the plans sharing that
-table. The worker can use a queued batch to fill the inactive buffer while
-the GPU processes the current batch. The first lookup for that batch waits
-for any unfinished reads. The worker checks the input digest before switching
-buffers and checks the actual IDs before using the rows. A missing or stale
-hint falls back to loading the requested rows during the lookup.
+A workload can supply a CPU function and a row count bound through
+`InputAdapter.row_lookups`. By default, `RowLookup` provides a hint and the
+worker checks the device IDs at each lookup. Use `RowLookup(..., exact=True)`
+only when the packed input and fixed model constants determine **every** row
+ID in order, including duplicates, on every use of the table in that
+microbatch. Qwen4's frozen Engram lookup satisfies this contract. The worker
+can then use the verified CPU frame directly, without copying IDs back from
+the GPU. A speculative read must match the frame digest and input binding.
+If preparation fails, the worker uses the device IDs.
+
+Plan budgets two windows in pinned spill. Each holds one microbatch per
+worker, or up to two when the prepared schedules include multiple
+microbatches per worker. Each slot holds the largest declared lookup across
+the plans sharing the table. While the GPU reads one window, the worker
+prepares the next from the selected task order or a queued batch. Forward
+and backward can share a slot until the traversal moves to the next
+window. Wider traversals may need to reload earlier rows. The first lookup
+waits for any unfinished reads, and a slot becomes writable only after the
+GPU finishes its last read.
 
 Tables without a predictor use a single cache targeting 64 MiB. An explicit
 `ssd_cache_rows` selects a single cache and disables lookahead. For a 128-feature BF16 row, the example
@@ -172,7 +183,7 @@ alignment in pinned spill. The full logical shape and parameter name stay
 in the checkpoint and parameter summary. Use the same placement and capacity
 for all plans sharing a table.
 
-Each lookup sends row IDs to the CPU. The worker collapses duplicate IDs
+The worker collapses duplicate IDs
 and uses parallel positional reads to fill missing rows directly in their
 pinned slots. A GPU kernel reads the mapped indices and rows in place.
 Only the lookup result needs device storage. The OS can reclaim file pages.

@@ -52,6 +52,11 @@ def plan_identity(use: TemplateUse, ordering: StepDataOrdering | None) -> str:
             "template": use.template,
             "kind": use.kind,
             "count": use.count,
+            **(
+                {"prefetch_width": use.prefetch_width}
+                if use.prefetch_width != 1
+                else {}
+            ),
             "ordering": None
             if ordering is None or use.kind not in ("step", "forward_backward")
             else ordering.label,

@@ -68,12 +68,15 @@ class TemplateUse:
         capture derives its Program with `backward_program` or
         `optimizer_program`.
     count : int
-        Examples per run, at least one; one for ``"optim_step"``.
+        Examples per run, at least one. Optimizer steps use one.
+    prefetch_width : int
+        Number of frames in each half of a double-buffered SSD lease.
     """
 
     template: str
     kind: ProgramKind
     count: int
+    prefetch_width: int = 1
 
 
 @dataclass(frozen=True)
@@ -93,6 +96,21 @@ class TemplateInventory:
     layouts: PreparedLayouts
     templates: Mapping[str, CaptureTemplate]
     families: Mapping[OperationKey, tuple[TemplateCandidate, ...]]
+
+
+def _prefetch_width(layouts: PreparedLayouts) -> int:
+    # All operations share the same mapped weights. Bound storage independently
+    # of gradient accumulation depth, even across a family of different counts.
+    return (
+        2
+        if any(
+            len(part) > 1
+            for candidates in layouts.families.values()
+            for row in candidates
+            for part in row.candidate.schedule.partitions
+        )
+        else 1
+    )
 
 
 def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
@@ -235,6 +253,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
         )
         return key
 
+    width = _prefetch_width(layouts) if capacities else 1
     for key, candidates in layouts.families.items():
         family = []
         for row in candidates:
@@ -274,7 +293,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
                     )
                     main = remember(binding, row)
                     workers[rank] = WorkerTemplates(
-                        TemplateUse(main, _kind(key), len(part)),
+                        TemplateUse(main, _kind(key), len(part), width),
                         TemplateUse(main, "optim_step", 1)
                         if key.operation == "forward_backward"
                         and setup.optimizer is not None
@@ -310,6 +329,11 @@ def _measured_inventory(
     """Repeat exactly the measured rank templates, retaining their full build family."""
     families = {}
     needed = set()
+    width = (
+        _prefetch_width(layouts)
+        if any(t.prefetch_rows for t in captured.templates.values())
+        else 1
+    )
     for operation, rows in layouts.families.items():
         originals = {
             (r.layout.candidate.batch, r.layout.candidate.case): r
@@ -320,7 +344,10 @@ def _measured_inventory(
             shape = row.candidate
             assert shape.capture_batch is not None
             workers = {
-                rank: replace(worker, main=replace(worker.main, count=shape.count))
+                rank: replace(
+                    worker,
+                    main=replace(worker.main, count=shape.count, prefetch_width=width),
+                )
                 for rank, worker in originals[
                     shape.capture_batch, shape.case
                 ].workers.items()
@@ -381,7 +408,22 @@ def instantiate_program(use: TemplateUse, program: Program) -> Program:
         raise ValueError("saved template cannot supply the requested operation")
     # Even forward count one uses the grouped ABI expected by service staging and
     # output publication. Ordinary core forward Programs keep their original ABI.
-    return instantiate_examples(program, [0] * use.count)
+    result = instantiate_examples(program, [0] * use.count)
+    mapped = result.bindings.get("mapped_prefetch", ())
+    if not mapped or use.prefetch_width == 1:
+        return result
+    # The per-lookup geometry and measured task allocations stay unchanged.
+    # Charge the extra host banks before Plan admits a schedule.
+    return replace(
+        result,
+        bindings={**result.bindings, "mapped_prefetch_width": use.prefetch_width},
+        alias_groups=tuple(
+            replace(a, mapped_cache_bytes=a.mapped_cache_bytes * use.prefetch_width)
+            if a.alias_group_id in mapped and a.mapped_cache_bytes is not None
+            else a
+            for a in result.alias_groups
+        ),
+    )
 
 
 def validate_template(template: CaptureTemplate, program: Program) -> None:

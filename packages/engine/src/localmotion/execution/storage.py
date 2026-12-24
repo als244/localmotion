@@ -58,6 +58,7 @@ class Storage(TensorLayout):
         self.spill = SpillStorage(bridge, {**self.spill_sizes, **cache_bytes})
         self.file_caches: dict[str, FileRowCache] = {}
         prefetch = set(plan.program.bindings.get("mapped_prefetch", ()))
+        width = plan.program.bindings.get("mapped_prefetch_width", 1)
         self.caches_by_pointer: dict[int, FileRowCache] = {}
         self.mapped = {
             a.alias_group_id: a.mapped_backing
@@ -137,8 +138,8 @@ class Storage(TensorLayout):
                     if alias in cache_bytes:
                         source, key = sources[alias]
                         if cache_bytes[alias] != source.spill.sizes[key] or (
-                            (alias in prefetch)
-                            != (source.file_caches[key].peer is not None)
+                            (width if alias in prefetch else 0)
+                            != source.file_caches[key].width
                         ):
                             raise ValueError(
                                 "shared SSD parameter has differing cache sizes"
@@ -158,6 +159,7 @@ class Storage(TensorLayout):
                             tuple(geometry["shape"]),
                             dtype_of(geometry),
                             double_buffer=alias in prefetch,
+                            prefetch_width=width,
                         )
             self.caches_by_pointer = {
                 self.owners[alias].data_ptr(): cache

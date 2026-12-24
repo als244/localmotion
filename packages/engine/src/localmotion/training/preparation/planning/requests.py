@@ -51,9 +51,12 @@ class PlanningRequest:
         dict
             ``rank``, ``use`` and ``ordering``.
         """
+        use = asdict(self.use)
+        if self.use.prefetch_width == 1:
+            del use["prefetch_width"]
         return {
             "rank": self.rank,
-            "use": asdict(self.use),
+            "use": use,
             "ordering": None if self.ordering is None else self.ordering.to_dict(),
         }
 
@@ -77,13 +80,13 @@ class PlanningRequest:
             If ``value`` has other keys, an unsupported operation, or a count
             below one.
         """
-        if set(value) != {"rank", "use", "ordering"} or set(value["use"]) != {
-            "template",
-            "kind",
-            "count",
-        }:
+        if set(value) != {"rank", "use", "ordering"} or set(value["use"]) - {
+            "prefetch_width"
+        } != {"template", "kind", "count"}:
             raise ValueError("invalid exported planning request")
         use = TemplateUse(**value["use"])
+        if type(use.prefetch_width) is not int or use.prefetch_width not in (1, 2):
+            raise ValueError("invalid row prefetch width")
         if use.kind not in {"step", "forward", "forward_backward", "optim_step"}:
             raise ValueError("unsupported exported operation")
         integer(use.count, "request count", minimum=1)

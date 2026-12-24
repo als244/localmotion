@@ -67,6 +67,7 @@ def adapter(settings, layout):
         f"blocks.{layer - 1}.ple.ple_embedding.ngram_embedding.weight": RowLookup(
             tokens * (c.ngram_size - 1) * c.heads_per_ngram,
             partial(_row_ids, c, layer - 1),
+            exact=True,
         )
         for layer in c.ple_layer_ids
     }

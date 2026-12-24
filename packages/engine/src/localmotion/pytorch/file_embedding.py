@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
@@ -13,7 +14,10 @@ if TYPE_CHECKING:
 
 # Compiled tasks see a tensor, never a Python file handle. Executor supplies
 # its own bindings for the duration of the call, including recomputation.
-active_caches: ContextVar[dict[int, FileRowCache] | None] = ContextVar(
+active_rows: ContextVar[
+    Callable[[FileRowCache, str], tuple[FileRowCache, int]] | None
+] = ContextVar("active_rows", default=None)
+active_caches: ContextVar[tuple[dict[int, FileRowCache], str] | None] = ContextVar(
     "active_caches", default=None
 )
 
@@ -24,7 +28,14 @@ def file_embedding(
 ) -> torch.Tensor:
     """Read only the rows for this invocation, in cache-sized windows."""
     caches = active_caches.get()
-    cache = None if caches is None else caches[table.data_ptr()].current()
+    cache = None
+    prepared = 0
+    if caches is not None:
+        tables, task = caches
+        cache = tables[table.data_ptr()]
+        select = active_rows.get()
+        if select is not None and cache.width:
+            cache, prepared = select(cache, task)
     offset = 0 if cache is None else cache.offset_bytes
     if offset:
         table = table.as_strided(
@@ -38,6 +49,8 @@ def file_embedding(
         table.untyped_storage(), offset // 8 + aligned, (rows,), (1,)
     )
     count = tokens.numel()
+    if prepared and prepared != count:
+        raise ValueError("exact SSD row lookup differs from the device token count")
     shape = (*tokens.shape, width)
     flat = tokens.contiguous().view(-1)
     out = (
@@ -48,7 +61,7 @@ def file_embedding(
     for start in range(0, count, rows):
         length = min(count - start, rows)
         if cache is not None:
-            cache.prepare(flat[start : start + length])
+            cache.prepare(flat[start : start + length], prepared=bool(prepared))
         if scale is None:
             assert out is not None
             torch.index_select(

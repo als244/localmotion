@@ -21,7 +21,7 @@ from localmotion.orchestration.launch.publication import (
     OutputFiles,
     OutputWriter,
 )
-from localmotion.orchestration.launch.row_hints import offer_rows
+from localmotion.orchestration.launch.row_hints import MAX_FRAMES, offer_rows
 from localmotion.orchestration.launch.staging import FileDelivery
 from localmotion.training.inputs.spool import InputSpool, SpooledFrame
 from localmotion.training.session.dispatch import ExecutionNotStarted
@@ -103,14 +103,17 @@ class WorkerRequests:
         if not self._executing.is_set():
             return
         by_node: dict[NodeFiles, dict[int, list[SpooledFrame]]] = {}
-        sent: set[int] = set()
+        local: dict[int, list[tuple[Path, str]]] = {}
         for (_, rank), frame in spool.frames.items():
             node = self.nodes[rank]
             if node.prefetch is not None:
                 by_node.setdefault(node, {}).setdefault(rank, []).append(frame)
-            elif rank not in sent and frame.binding.adapter.row_lookups:
-                offer_rows(node.grants.root, rank, frame.path, frame.reference.sha256)
-                sent.add(rank)
+            elif frame.binding.adapter.row_lookups:
+                rows = local.setdefault(rank, [])
+                if len(rows) < MAX_FRAMES:
+                    rows.append((frame.path, frame.reference.sha256))
+        for rank, rows in local.items():
+            offer_rows(self.nodes[rank].grants.root, rank, rows)
         for node, frames in by_node.items():
             assert node.prefetch is not None
             node.prefetch(frames)

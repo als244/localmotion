@@ -10,7 +10,6 @@ import weakref
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from functools import cache
-from threading import Event
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -85,6 +84,7 @@ class FileRowCache:
         dtype: torch.dtype,
         *,
         double_buffer: bool = False,
+        prefetch_width: int = 1,
     ):
         if (
             host.device.type != "cpu"
@@ -93,16 +93,17 @@ class FileRowCache:
             or not host.is_contiguous()
         ):
             raise ValueError("the SSD cache requires contiguous host bytes")
-        self.peer: FileRowCache | None = None
         self.offset_bytes = 0
-        self._second = False
-        self._ready: Event | None = None
+        self.width = prefetch_width if double_buffer else 0
+        self._extra: list[FileRowCache] = []
         if double_buffer:
-            if host.numel() % 2:
+            if self.width not in (1, 2) or host.numel() % (2 * self.width):
                 raise ValueError("unequal SSD row buffers")
-            host, spare = host.chunk(2)
-            self.peer = FileRowCache(spare, shape, dtype)
-            self.peer.offset_bytes = host.numel()
+            host, *spares = host.chunk(2 * self.width)
+            for index, spare in enumerate(spares, start=1):
+                bank = FileRowCache(spare, shape, dtype)
+                bank.offset_bytes = index * host.numel()
+                self._extra.append(bank)
         self.rows, width = shape
         self.row_bytes = width * dtype.itemsize
         self.nbytes = self.rows * self.row_bytes
@@ -120,29 +121,19 @@ class FileRowCache:
         self._reset([])
         self._pending: torch.cuda.Event | None = None
 
-    def inactive(self) -> FileRowCache:
-        assert self.peer is not None
-        return self if self._second else self.peer
+    def bank(self, index: int) -> FileRowCache:
+        return self if index == 0 else self._extra[index - 1]
 
-    def activate(self, ready: Event) -> None:
-        """Rotate only between synchronized calls. Wait at first use."""
-        assert self.peer is not None
-        self._second = not self._second
-        self._ready = ready
-
-    def current(self) -> FileRowCache:
-        if self._ready is not None:
-            self._ready.wait()
-            self._ready = None
-        if self._second:
-            assert self.peer is not None
-            return self.peer
-        return self
+    def wait_for_read(self) -> None:
+        """Only the background writer waits for the previous device reader."""
+        if self._pending is not None:
+            self._pending.synchronize()
+            self._pending = None
 
     def _bind(self, parts: list[_Extent]) -> None:
         self._reset(parts)
-        if self.peer is not None:
-            self.peer._reset(parts)
+        for bank in self._extra:
+            bank._reset(parts)
 
     def bind(self, spans: Iterable[FileRange]) -> None:
         """Open checkpoint ranges in tensor order without faulting their data in."""
@@ -323,11 +314,13 @@ class FileRowCache:
         self._last = (request.copy(), resolved)
         self._indices[: request.size] = resolved
 
-    def prepare(self, tokens: torch.Tensor) -> None:
+    def prepare(self, tokens: torch.Tensor, *, prepared: bool = False) -> None:
         # Only IDs travel from GPU to CPU. A different stream may have
         # consumed this same cache during an earlier call.
         if self._pending is not None:
             torch.cuda.current_stream(tokens.device).wait_event(self._pending)
+        if prepared:
+            return
         request = self._scratch.view(tokens.dtype)[: tokens.numel()]
         # The blocking ID copy into pinned scratch waits for the preceding GPU
         # read to finish before resolve replaces the IDs with slot indices.

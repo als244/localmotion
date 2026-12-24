@@ -1,7 +1,7 @@
 """One invocation adapter for the existing admitted and initialized Executor."""
 
 from collections.abc import Callable
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from localmotion.orchestration.capture.runtime import UpdateCapture
 
     from .randomness import WorkerRandomness
-    from .row_prefetch import RowPrefetch
+    from .row_prefetch import RowPrefetch, Visits
 
 
 class WorkerExecution:
@@ -57,6 +57,7 @@ class WorkerExecution:
         self._traces, self._diagnostics = traces, diagnostics
         self._capture = capture
         self._ahead = ahead
+        self._visits: dict[tuple[str, bool], Visits] = {}
         self._first_step = True
 
     def prepare(self, call: BoundWorkerCall) -> BoundWorkerCall:
@@ -130,8 +131,6 @@ class WorkerExecution:
                 self._ahead.close()
             elif call.command.request.operation == "restore":
                 self._ahead.invalidate()
-            elif call.frames:
-                self._ahead.begin(call.frames[0][0].reference.sha256)
         if call.command.request.operation == "restore":
             if self._restore is None:
                 raise ValueError("worker has no checkpoint loader")
@@ -153,10 +152,25 @@ class WorkerExecution:
         evaluation = (
             self._randomness is not None and call.command.request.operation == "forward"
         )
+        rows: AbstractContextManager[None] = nullcontext()
+        if self._ahead is not None and call.frames:
+            from .row_prefetch import visits
+
+            key = (call.plan, call.command.accumulate_gradients)
+            if key not in self._visits:
+                plan = self._bindings.prepared.plans[call.command.scope.rank][call.plan]
+                if call.command.accumulate_gradients:
+                    assert plan._accumulation_plan is not None
+                    plan = plan._accumulation_plan
+                self._visits[key] = visits(plan, self._ahead.width)
+            rows = self._ahead.invocation(
+                tuple(frame for frame, _ in call.frames), self._visits[key]
+            )
         with (
+            rows,
             self._randomness.evaluation()
             if evaluation and self._randomness is not None
-            else nullcontext()
+            else nullcontext(),
         ):
             return self._run(call)
 

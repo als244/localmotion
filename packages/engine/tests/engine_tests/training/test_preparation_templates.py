@@ -24,9 +24,11 @@ from localmotion.training.components import (
 from localmotion.training.preparation.capture.templates import (
     TemplateUse,
     capture_inventory,
+    instantiate_program,
     instantiate_template,
 )
 from localmotion.training.preparation.configuration.layouts import prepare_layouts
+from localmotion.training.preparation.planning.requests import PlanningRequest
 from localmotion.training.preparation.setup import resolve_training
 from localmotion_client import BatchConfig
 from localmotion_client.config.preparation import PresetDefaults
@@ -228,6 +230,53 @@ def test_saved_template_identity_is_checked_before_cpu_derivation(tmp_path):
         instantiate_template(template, TemplateUse(template.id, "forward", 1), program)
     with pytest.raises(ValueError, match="optimizer requires"):
         instantiate_template(template, replace(use.optimizer, count=2), program)
+
+
+def test_prefetch_width_is_part_of_plan_identity_and_spill_size():
+    from localmotion.ir import SharedResidencyPolicy
+
+    source = captured()
+    table = next(
+        o.alias_group_id for o in source.objects if o.object_id == "linear.weight"
+    )
+    program = replace(
+        source,
+        bindings={
+            **source.bindings,
+            "preparation_template": {"id": "test"},
+            "mapped_prefetch": [table],
+        },
+        alias_groups=tuple(
+            replace(
+                alias,
+                shared_residency=SharedResidencyPolicy.SHARED_READ_ONLY,
+                mapped_backing="ssd",
+                mapped_cache_bytes=48,
+            )
+            if alias.alias_group_id == table
+            else alias
+            for alias in source.alias_groups
+        ),
+    )
+    one = PlanningRequest(0, TemplateUse("test", "step", 2), None)
+    two = replace(one, use=replace(one.use, prefetch_width=2))
+    assert "prefetch_width" not in one.to_dict()["use"]
+    assert one.id != two.id
+    for request, expected in ((one, 48), (two, 96)):
+        restored = PlanningRequest.from_dict(request.to_dict())
+        assert restored == request
+        expanded = instantiate_program(restored.use, program)
+        assert [
+            a.mapped_cache_bytes for a in expanded.alias_groups if a.mapped_backing
+        ] == [expected]
+        assert (
+            expanded.bindings.get("mapped_prefetch_width", 1)
+            == request.use.prefetch_width
+        )
+    invalid = two.to_dict()
+    invalid["use"]["prefetch_width"] = 3
+    with pytest.raises(ValueError, match="prefetch width"):
+        PlanningRequest.from_dict(invalid)
 
 
 def test_capture_inventory_is_available_without_framework_or_catalog():

@@ -189,7 +189,7 @@ class Executor:
                 continue
             for row in path.plan.program.bindings["registrations"]:
                 cache = storage.file_caches.get(storage.aliases[row["object_id"]])
-                if cache is not None and cache.peer is not None and cache not in seen:
+                if cache is not None and cache.width and cache not in seen:
                     tables[row["name"]] = cache
                     seen.add(cache)
         return tables

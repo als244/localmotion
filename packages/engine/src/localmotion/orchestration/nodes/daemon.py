@@ -39,7 +39,7 @@ from localmotion.orchestration.launch.admission import (
 from localmotion.orchestration.launch.connected import ConnectedProcess
 from localmotion.orchestration.launch.node_capacity import discover_capacity
 from localmotion.orchestration.launch.processes import worker_command
-from localmotion.orchestration.launch.row_hints import offer_rows
+from localmotion.orchestration.launch.row_hints import MAX_FRAMES, offer_rows
 from localmotion.training.components import load_registry
 from localmotion.training.worker.binary import _BINARY
 from localmotion.training.worker.protocol import CODEC as WORKER_CODEC
@@ -945,14 +945,14 @@ class DaemonAssignments:
                             staging,
                             None,
                         )
+                    hints = []
                     for index, item in enumerate(files):
                         key, digest = str(item["key"]), str(item["sha256"])
                         path = directory / f"{key}-{digest}"
                         (staging / key).replace(path)
-                        if index == 0:
-                            offer_rows(
-                                worker.worker_root / "files", worker.rank, path, digest
-                            )
+                        if index < MAX_FRAMES:
+                            hints.append((path, digest))
+                    offer_rows(worker.worker_root / "files", worker.rank, hints)
         return {"prefetched": True}
 
     def handle(self, command: Command) -> Mapping[str, Value]:
