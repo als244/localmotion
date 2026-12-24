@@ -232,7 +232,33 @@ def test_saved_template_identity_is_checked_before_cpu_derivation(tmp_path):
         instantiate_template(template, replace(use.optimizer, count=2), program)
 
 
-def test_prefetch_width_is_part_of_plan_identity_and_spill_size():
+def test_optimizer_shares_multi_frame_lease_with_backward(monkeypatch):
+    from localmotion.training.components.registry import ResolvedModel
+    from localmotion.training.inputs.adapters import InputBinding, RowLookup
+
+    bind = ResolvedModel.bind_inputs
+
+    def mapped(model, layout):
+        binding = bind(model, layout)
+        return InputBinding(
+            layout,
+            replace(binding.adapter, row_lookups={"table": RowLookup(4, lambda _: ())}),
+        )
+
+    monkeypatch.setattr(ResolvedModel, "bind_inputs", mapped)
+    result = inventory()
+    rows = result.families[OperationKey("forward_backward", "metrics")]
+    assert any(row.workers[0].main.count > 1 for row in rows)
+    for row in rows:
+        worker = row.workers[0]
+        assert worker.optimizer.count == 1
+        assert worker.optimizer.prefetch_width == worker.main.prefetch_width == 2
+
+
+@pytest.mark.parametrize(
+    "kind, count", [("step", 2), ("forward_backward", 2), ("optim_step", 1)]
+)
+def test_prefetch_width_is_part_of_plan_identity_and_spill_size(kind, count):
     from localmotion.ir import SharedResidencyPolicy
 
     source = captured()
@@ -258,7 +284,7 @@ def test_prefetch_width_is_part_of_plan_identity_and_spill_size():
             for alias in source.alias_groups
         ),
     )
-    one = PlanningRequest(0, TemplateUse("test", "step", 2), None)
+    one = PlanningRequest(0, TemplateUse("test", kind, count), None)
     two = replace(one, use=replace(one.use, prefetch_width=2))
     assert "prefetch_width" not in one.to_dict()["use"]
     assert one.id != two.id

@@ -294,7 +294,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
                     main = remember(binding, row)
                     workers[rank] = WorkerTemplates(
                         TemplateUse(main, _kind(key), len(part), width),
-                        TemplateUse(main, "optim_step", 1)
+                        TemplateUse(main, "optim_step", 1, width)
                         if key.operation == "forward_backward"
                         and setup.optimizer is not None
                         else None,
@@ -347,6 +347,11 @@ def _measured_inventory(
                 rank: replace(
                     worker,
                     main=replace(worker.main, count=shape.count, prefetch_width=width),
+                    optimizer=(
+                        replace(worker.optimizer, prefetch_width=width)
+                        if worker.optimizer is not None
+                        else None
+                    ),
                 )
                 for rank, worker in originals[
                     shape.capture_batch, shape.case
@@ -401,14 +406,17 @@ def instantiate_program(use: TemplateUse, program: Program) -> Program:
     if use.kind == "optim_step":
         if kind != "step" or use.count != 1:
             raise ValueError("optimizer requires one saved step template")
-        return optimizer_program(program)
-    if use.kind == "forward_backward" and kind == "step":
-        program = backward_program(program)
-    elif use.kind != kind:
-        raise ValueError("saved template cannot supply the requested operation")
-    # Even forward count one uses the grouped ABI expected by service staging and
-    # output publication. Ordinary core forward Programs keep their original ABI.
-    result = instantiate_examples(program, [0] * use.count)
+        # The optimizer shares registered parameters with the backward Plan,
+        # including frozen SSD tables that it never reads itself.
+        result = optimizer_program(program)
+    else:
+        if use.kind == "forward_backward" and kind == "step":
+            program = backward_program(program)
+        elif use.kind != kind:
+            raise ValueError("saved template cannot supply the requested operation")
+        # Even forward count one uses the grouped ABI expected by service staging
+        # and output publication. Core forward Programs keep their original ABI.
+        result = instantiate_examples(program, [0] * use.count)
     mapped = result.bindings.get("mapped_prefetch", ())
     if not mapped or use.prefetch_width == 1:
         return result
