@@ -43,6 +43,7 @@ All implementations and external providers are pinned by the model component.
 """
 
 from localmotion.operator_preparation import OperatorPreparation
+from localmotion_workloads.components.moe_allocations import BLOCK_FP8_PROJECTION
 from localmotion_workloads.components.moe_provider import (
     allocations as moe_allocations,
 )
@@ -91,6 +92,7 @@ def contracts(config):
         SPARSE_FACTORY: "localmotion/sparse-forward-prepared-activation@1",
     }
     if config.architecture["expert_storage"] == "fp8_block":
+        result.update(BLOCK_FP8_PROJECTION)
         result.update(
             {
                 f"torch.ops.mlops.lora_sonicmoe_{direction}_{phase}.default": (

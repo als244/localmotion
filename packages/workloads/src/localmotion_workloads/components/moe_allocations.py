@@ -17,6 +17,14 @@ from .text_allocations import CONTRACTS as TEXT_CONTRACTS
 
 CONTRACT_ID = "localmotion/moe-fixed-provider-allocation@1"
 
+# Grouped block FP8 allocates the full routed row count, one scale per
+# 128 input columns and fixed-size expert tile offsets, independent of routing.
+BLOCK_FP8_PROJECTION = {
+    "torch.ops.mlops.block_fp8_grouped_projection.default": (
+        "mlops/block-fp8-grouped-projection@1"
+    ),
+}
+
 CONTRACTS = {
     **TEXT_CONTRACTS,
     **HYBRID_CONTRACTS,

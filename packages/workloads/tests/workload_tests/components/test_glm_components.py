@@ -35,13 +35,14 @@ from workload_tests.initialization.test_pretrained_initialization import fill
 
 
 @pytest.mark.parametrize("family", ["glm53", "glm53_flash"])
-def test_public_random_setup_prepares_runtime_packing(family):
+@pytest.mark.parametrize("storage", ["bf16", "fp8_block"])
+def test_public_random_setup_prepares_runtime_packing(family, storage):
     registry = load_registry(["localmotion-workloads"])
     setup = resolve_training(
         registry,
         model=Model(
             family,
-            config={"preset": "tiny"},
+            config={"preset": "tiny", "architecture": {"expert_storage": storage}},
             lora=LoRA(4),
             initialize=Weights.random(seed=17),
         ),
@@ -54,6 +55,10 @@ def test_public_random_setup_prepares_runtime_packing(family):
     )
     inventory = capture_inventory(prepare_layouts(setup))
     assert inventory.templates
+    for template in inventory.templates.values():
+        contracts = template.model_build.allocation_invariants
+        projection = "torch.ops.mlops.block_fp8_grouped_projection.default"
+        assert (projection in contracts) == (storage == "fp8_block")
     assert resolve_training(registry, setup.config).config == setup.config
     with torch.device("meta"):
         model = setup.model.create()

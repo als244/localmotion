@@ -9,6 +9,7 @@ from localmotion_workloads.components.decoder import register as register_decode
 from localmotion_workloads.components.decoder.configuration import (
     ImageSettings as DecoderSettings,
 )
+from localmotion_workloads.components.moe_allocations import BLOCK_FP8_PROJECTION
 
 from . import config
 
@@ -85,14 +86,13 @@ def build(settings, context):
                 ),
             )
         )
-    projection = "mlops/block-fp8-grouped-projection@1"
     encoding = "mlops/block-fp8-encoding@1"
     return replace(
         result,
         component_layouts=tuple(layouts),
         allocation_invariants={
             **result.allocation_invariants,
-            "torch.ops.mlops.block_fp8_grouped_projection.default": projection,
+            **BLOCK_FP8_PROJECTION,
             "torch.ops.mlops.requantize_block_fp8.default": encoding,
         },
     )
