@@ -20,6 +20,8 @@ Throughput vs. GPU memory
    :alt: Qwen3-30B-A3B pretraining throughput per GPU versus peak GPU memory on eight H100s
    :width: 100%
 
+`Memory sweep <reports/qwen3-30b-8xh100-20gib/memory.html>`__ · `20 GiB plan <reports/qwen3-30b-8xh100-20gib/plans.html>`__ · `20 GiB runtime trace (update 7) <reports/qwen3-30b-8xh100-20gib/runtime.html>`__
+
 The single-GPU plots compare Qwen3.5-9B full fine-tuning and Qwen3.5-35B-A3B LoRA.
 
 .. container:: frontier-grid
@@ -48,7 +50,7 @@ The single-GPU plots compare Qwen3.5-9B full fine-tuning and Qwen3.5-35B-A3B LoR
          :alt: Qwen3.5-35B-A3B LoRA on one RTX 5090
          :width: 100%
 
-`Explore an interactive memory sweep <reports/qwen3-30b-dp8-ep8-10gib/memory.html>`__ · :doc:`Benchmarked workloads <benchmarks>` · :doc:`Run your own sweep <python/advanced/offline-sweeps>`
+:doc:`Benchmarked workloads <benchmarks>` · :doc:`Run your own sweep <python/advanced/offline-sweeps>`
 
 How LocalMotion works
 ---------------------

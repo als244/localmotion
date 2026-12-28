@@ -21,9 +21,11 @@
 
 ## Throughput vs. GPU memory
 
-When pretraining Qwen3-30B-A3B on eight H100s, LocalMotion reached **16,114 tokens/s/GPU at 20 GiB**. That’s **98.4%** of the throughput measured at 75 GiB per GPU.
+When pretraining Qwen3-30B-A3B on eight H100s, LocalMotion averaged **16,114 tokens/s/GPU at 20 GiB** over updates 2–6. That’s **98.4%** of the throughput measured at 75 GiB per GPU.
 
 [![Qwen3-30B-A3B pretraining throughput per GPU versus peak GPU memory on eight H100s](docs/assets/frontier-qwen3-30b-8xh100.svg)](docs/assets/frontier-qwen3-30b-8xh100.svg)
+
+[Memory sweep](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/memory.html) · [20 GiB plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/plans.html) · [20 GiB runtime trace (update 7)](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/runtime.html)
 
 The single-GPU plots show Qwen3.5-9B full fine-tuning on the top row and Qwen3.5-35B-A3B LoRA below.
 
@@ -32,7 +34,7 @@ The single-GPU plots show Qwen3.5-9B full fine-tuning on the top row and Qwen3.5
 | [![Qwen3.5-9B full fine-tuning on one H100](docs/assets/frontier-qwen35-9b-h100.svg)](docs/assets/frontier-qwen35-9b-h100.svg) | [![Qwen3.5-9B full fine-tuning on one RTX 5090](docs/assets/frontier-qwen35-9b-rtx5090.svg)](docs/assets/frontier-qwen35-9b-rtx5090.svg) |
 | [![Qwen3.5-35B-A3B LoRA on one H100](docs/assets/frontier-qwen35-35b-h100.svg)](docs/assets/frontier-qwen35-35b-h100.svg) | [![Qwen3.5-35B-A3B LoRA on one RTX 5090](docs/assets/frontier-qwen35-35b-rtx5090.svg)](docs/assets/frontier-qwen35-35b-rtx5090.svg) |
 
-[Explore an interactive memory sweep](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html) · [Benchmarked workloads](docs/benchmarks.md)
+[Benchmarked workloads](docs/benchmarks.md)
 
 ## How LocalMotion works
 

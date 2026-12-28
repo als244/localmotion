@@ -213,6 +213,39 @@ def test_benchmark_rows_link_matching_offline_reports(tmp_path):
     assert urls
 
 
+def test_pretraining_comparison_links_the_sweep_and_plan_that_ran():
+    root = Path(__file__).resolve().parents[3]
+    readme = (root / "README.md").read_text()
+    index = (root / "docs/index.rst").read_text()
+    folder = "reports/qwen3-30b-8xh100-20gib"
+
+    def report(name):
+        path = f"{folder}/{name}.html"
+        assert f"](https://localmotion.readthedocs.io/en/latest/{path})" in readme
+        assert f"<{path}>" in index
+        html = (root / "docs/_extra" / path).read_text()
+        return json.loads(
+            re.search(r'<script [^>]*id="data"[^>]*>(.*?)</script>', html, re.S)[1]
+        )
+
+    sweep, plans, runtime = map(report, ("memory", "plans", "runtime"))
+    budget = sweep["reference"]
+    assert budget == 20 and not sweep.get("standalone")
+    point = next(p for p in sweep["points"] if p["budget"] == budget)
+    assert "rows" in plans, "Expected the single plan used for the comparison"
+    config = next(r["values"] for r in plans["rows"] if r["kind"] == "configuration")
+    assert config["memory"] == {"device_gib": budget, "spill_gib": sweep["spill"]}
+    invocation = runtime["rows"][0]["values"]
+    assert invocation["batch_tokens"] == sweep["tokens"]
+    assert invocation["completed_updates_before"] == 6
+    assert len(plans["views"]) == sweep["ranks"]
+    plan = next(v for v in plans["views"] if v["rank"] == invocation["rank"])
+    assert plan["id"] == invocation["plan"]
+    prediction = next(v for v in runtime["views"] if v["data"]["view"] == "simulated")
+    assert plan["data"]["summary"] == prediction["data"]["summary"]
+    assert point["seconds"] == plan["data"]["end_seconds"]
+
+
 @pytest.mark.parametrize("historical", [False, True])
 def test_publisher_delegates_to_engine(monkeypatch, tmp_path, historical):
     calls = []
