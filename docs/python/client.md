@@ -76,7 +76,10 @@ To share one workload definition with a separate build job, put the same named
 fields in a `TrainingSetup` and pass it as `config=workload`. See the
 [Qwen pretraining walkthrough](../examples/qwen-pretraining.md).
 
-Do this once before the training loop. The server builds, measurements, plans, initializes weights, and starts workers; `.result()` returns the ready `TrainingClient`. See the [catalog](catalog.md) for built-in models, LoRA, freezing, and objectives.
+Do this once before the training loop. The server builds, measures, plans,
+initializes weights and starts workers. The call to `.result()` returns the
+ready `TrainingClient`. See the [catalog](catalog.md) for built-in models,
+LoRA, freezing and objectives.
 
 ## Inspect the plan
 
