@@ -230,6 +230,28 @@ def _resume(
     return destination
 
 
+def setup_files(
+    manifest: CheckpointManifest | WeightsManifest,
+) -> dict[str, ArtifactRef]:
+    """Fixed local filenames for dependencies of fresh weight initialization."""
+    if not isinstance(manifest, WeightsManifest):
+        return {}
+    info = manifest.info
+    files = {"configuration.json": info.configuration, "plans.lm": info.plans}
+    if info.frozen_base is not None and info.frozen_base.artifact is not None:
+        files["frozen-base.lm"] = info.frozen_base.artifact
+    return files
+
+
+def generation_files(
+    manifest: CheckpointManifest | WeightsManifest,
+) -> dict[str, ArtifactRef]:
+    return {
+        **setup_files(manifest),
+        **{f"ranks/rank-{row.rank:05d}.lm": row.archive for row in manifest.ranks},
+    }
+
+
 def resume_checkpoint(
     transport: HTTPTransport,
     reference: ArtifactRef,
@@ -266,6 +288,8 @@ def resume_checkpoint(
                 identity.with_suffix(".pending").name,
                 "ranks",
                 ".manifest.pending",
+                *setup_files(manifest),
+                *(partial_path(Path(name)).name for name in setup_files(manifest)),
             }
             with os.scandir(destination) as entries:
                 for entry in entries:
@@ -298,21 +322,21 @@ def resume_checkpoint(
                         and entry.name.removesuffix(".localmotion-download") in names
                     ):
                         raise ValueError("checkpoint ranks contain an unrelated file")
-            for row in manifest.ranks:
-                target = ranks / f"rank-{row.rank:05d}.lm"
+            for name, source in generation_files(manifest).items():
+                target = destination / name
                 if target.exists() or target.is_symlink():
                     # Reuse the same bounded full-prefix verifier, without I/O
                     # to the service or overwriting a previously completed rank.
                     with _regular(target, os.O_RDONLY) as stream:
                         transport.download(
-                            "/v1/artifacts/" + row.archive.id,
-                            row.archive,
+                            "/v1/artifacts/" + source.id,
+                            source,
                             stream,
-                            offset=row.archive.size_bytes,
-                            prefix_sha256=row.archive.sha256,
+                            offset=source.size_bytes,
+                            prefix_sha256=source.sha256,
                         )
                 else:
-                    resume_download(transport, row.archive, target, memory=memory)
+                    resume_download(transport, source, target, memory=memory)
             temporary = destination / ".manifest.pending"
             with _regular(temporary, os.O_RDWR | os.O_CREAT | os.O_TRUNC) as stream:
                 part = memoryview(body)

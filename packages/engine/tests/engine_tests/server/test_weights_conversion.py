@@ -287,3 +287,50 @@ def test_weights_conversion_failure_never_publishes_a_partial_generation(
         with pytest.raises((ValueError, OSError, RuntimeError)):
             execute(artifacts, source, kwargs, cancel=failure == "cancel")
         assert artifacts.used == before and kwargs["memory"].used == (0, 0)
+
+
+@pytest.mark.parametrize("resume", [False, True])
+def test_portable_weights_reopen_without_source_service_at_new_world_size(
+    tmp_path, resume
+):
+    from contextlib import nullcontext
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from engine_tests.server.test_artifacts import store
+    from engine_tests.server.test_http import TOKEN, endpoint
+    from engine_tests.server.test_service_client import address
+    from localmotion_client import ServiceClient
+
+    directory = tmp_path / "weights"
+    for subdir in ("first", "second", "upload"):
+        (tmp_path / subdir).mkdir()
+    with (
+        TemporaryDirectory(dir=tmp_path) as old,
+        exported(Path(old), counts=(2, 4)) as (original, source, _, options),
+        endpoint(tmp_path / "first") as http,
+        ServiceClient(address(http.client), token=TOKEN) as service,
+    ):
+        http.service.artifacts = lambda owner: nullcontext(original)
+        service.artifact(source.reference).download(directory, resume=resume).result(10)
+        target_files = {}
+        for ref in (options["plans"], options["configuration"]):
+            with original.open(ref) as current:
+                target_files[ref] = current.read()
+
+    assert not Path(old).exists()
+    assert (directory / "configuration.json").is_file()
+    assert (directory / "plans.lm").is_file()
+    with (
+        store(tmp_path / "second") as artifacts,
+        endpoint(tmp_path / "upload") as http,
+        ServiceClient(address(http.client), token=TOKEN) as remote,
+    ):
+        http.service.artifacts = lambda owner: nullcontext(artifacts)
+        for ref, data in target_files.items():
+            artifacts.put(ref, lambda _, data=data: io.BytesIO(data))
+        uploaded = remote.artifacts.upload(directory).result(10)
+        resolved = resolve_weights(artifacts, uploaded.reference, options["config"])
+        moved = execute(artifacts, resolved, {**options, "root": tmp_path})
+        assert moved.manifest.info.world_size == 4
+        assert moved.manifest.info.weights == "master"

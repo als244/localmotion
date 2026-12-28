@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO
 
 from .artifacts import ArtifactHandle
-from .downloads import CHECKPOINT_SCRATCH_BYTES
+from .downloads import CHECKPOINT_SCRATCH_BYTES, generation_files, setup_files
 from .protocol.checkpoints import CheckpointManifest, WeightsManifest
 from .protocol.codec import MAX_METADATA_BYTES, ProtocolError, decode
 from .protocol.requests import ArtifactRef
@@ -180,15 +180,21 @@ def _checkpoint(
             ranks = path / "ranks"
             if not stat.S_ISDIR(ranks.lstat().st_mode):
                 raise ValueError("checkpoint ranks require a real directory")
-            for row in manifest.ranks:
-                target = ranks / f"rank-{row.rank:05d}.lm"
-                with _source(target) as source:
-                    if os.fstat(source.fileno()).st_size != row.archive.size_bytes:
+            files = generation_files(manifest)
+            setup = setup_files(manifest)
+            # Older weight directories have no setup files. They remain
+            # usable on a service that already has their exact dependencies.
+            if setup and not any(os.path.lexists(path / name) for name in setup):
+                for name in setup:
+                    del files[name]
+            for name, member in files.items():
+                with _source(path / name) as source:
+                    if os.fstat(source.fileno()).st_size != member.size_bytes:
                         raise ValueError(
-                            "checkpoint rank size differs from its reference"
+                            "checkpoint file size differs from its reference"
                         )
-            for row in manifest.ranks:
-                _file(service, ranks / f"rank-{row.rank:05d}.lm", row.archive)
+            for name, member in files.items():
+                _file(service, path / name, member)
             _unchanged(manifest_path, stream, original)
             # Register the manifest last, after all exact rank references exist.
             return _file(service, manifest_path, expected)

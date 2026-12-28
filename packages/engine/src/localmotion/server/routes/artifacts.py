@@ -293,9 +293,8 @@ def uploads(
                 ):
                     with path.open("rb") as stream:
                         manifest = read_saved_manifest(status.reference, stream)
-                    # A local backup contains ranks, not implicit copies of
-                    # Plans or frozen bases. Restore checks those separately
-                    # before starting workers, through the same resolver.
+                    # Older directories contain only ranks. Initialization
+                    # and resume check setup dependencies before startup.
                     require_checkpoint_dependencies(store, manifest, setup=False)
 
             exchange._reply(store.uploads.complete(name, validate=validate))

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ._async import CallFuture
 from .artifacts import ArtifactHandle
+from .downloads import generation_files
 from .protocol.checkpoints import CheckpointManifest, WeightsManifest
 from .protocol.codec import MAX_METADATA_BYTES, decode
 
@@ -61,9 +62,10 @@ class GenerationHandle[Manifest: CheckpointManifest | WeightsManifest](ArtifactH
 
         The worker files are copied one at a time into ``ranks/`` and verified;
         ``manifest.json`` is written last, so its presence marks a complete
-        copy. An existing destination is never overwritten. The Plans and
-        frozen base weights the manifest names are separate artifacts and are
-        not copied.
+        copy. An existing destination is never overwritten. A weights export
+        also includes the source configuration, Plans and any frozen-base
+        artifact. An external pretrained base must remain accessible.
+        A training checkpoint keeps its setup dependencies separate.
 
         Parameters
         ----------
@@ -108,12 +110,12 @@ class GenerationHandle[Manifest: CheckpointManifest | WeightsManifest](ArtifactH
             try:
                 ranks.mkdir()
                 created_ranks = True
-                for row in manifest.ranks:
-                    target = ranks / f"rank-{row.rank:05d}.lm"
+                for name, source in generation_files(manifest).items():
+                    target = destination / name
                     with target.open("xb") as stream:
                         files.append(target)
                         self._service._transport.download(
-                            "/v1/artifacts/" + row.archive.id, row.archive, stream
+                            "/v1/artifacts/" + source.id, source, stream
                         )
                 target = destination / "manifest.json"
                 with target.open("xb") as stream:

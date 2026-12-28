@@ -485,6 +485,26 @@ no historical weight source. Derived buffers, such as rotary position tables,
 are recreated from the installed model. Custom artifact formats still
 use the installed model's initializer.
 
+To move weights between services, download the directory and upload it as a unit.
+The client includes `configuration.json`, `plans.lm` and any artifact-backed
+`frozen-base.lm` alongside the rank files. The source Plan describes which slices
+each rank stored. A new run can use a different compatible layout. If the export
+omits weights from a pretrained model, make that pinned base available on the
+destination. Treat the directory as private since it includes model and setup metadata.
+
+```python
+from localmotion_client import Weights
+
+weights = training.export_weights(name="final").result()
+directory = weights.download("weights-final", resume=True).result()
+copied = other_service.artifacts.upload(directory).result()
+initializer = Weights.artifact(copied.id)
+```
+
+Older directories with only the rank files and manifest still require separate
+transfers of the original setup artifacts. Training checkpoints continue to use
+the [checkpoint transfer procedure](#uploads).
+
 For the same computation, reuse the saved Plans and change only initialization:
 
 ```python
