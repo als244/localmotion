@@ -25,7 +25,7 @@ When pretraining Qwen3-30B-A3B on eight H100s, LocalMotion averaged **16,114 tok
 
 [![Qwen3-30B-A3B pretraining throughput per GPU versus peak GPU memory on eight H100s](docs/assets/frontier-qwen3-30b-8xh100.svg)](docs/assets/frontier-qwen3-30b-8xh100.svg)
 
-[Memory sweep](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/memory.html) · [20 GiB plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/plans.html) · [20 GiB runtime trace (update 7)](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/runtime.html)
+[Memory sweep](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/memory.html) · [20 GiB plan](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/plans.html) · [20 GiB runtime trace](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-8xh100-20gib/runtime.html)
 
 The single-GPU plots show Qwen3.5-9B full fine-tuning on the top row and Qwen3.5-35B-A3B LoRA below.
 

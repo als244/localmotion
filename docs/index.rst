@@ -20,7 +20,7 @@ Throughput vs. GPU memory
    :alt: Qwen3-30B-A3B pretraining throughput per GPU versus peak GPU memory on eight H100s
    :width: 100%
 
-`Memory sweep <reports/qwen3-30b-8xh100-20gib/memory.html>`__ · `20 GiB plan <reports/qwen3-30b-8xh100-20gib/plans.html>`__ · `20 GiB runtime trace (update 7) <reports/qwen3-30b-8xh100-20gib/runtime.html>`__
+`Memory sweep <reports/qwen3-30b-8xh100-20gib/memory.html>`__ · `20 GiB plan <reports/qwen3-30b-8xh100-20gib/plans.html>`__ · `20 GiB runtime trace <reports/qwen3-30b-8xh100-20gib/runtime.html>`__
 
 The single-GPU plots compare Qwen3.5-9B full fine-tuning and Qwen3.5-35B-A3B LoRA.
 
