@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://localmotion.readthedocs.io/en/latest/"><strong>Documentation</strong></a> ·
   <a href="#install"><strong>Install</strong></a> ·
+  <a href="#quickstart"><strong>Quickstart</strong></a> ·
   <a href="docs/benchmarks.md"><strong>Benchmarks</strong></a>
 </p>
 
@@ -62,6 +63,16 @@ source .venv/bin/activate
 ```
 
 Setup installs the engine, training service, client and CPU planner. For a separate client or planning host, or an existing Conda environment, see the [installation guide](docs/install.md).
+
+## Quickstart
+
+Pretrain the Qwen3.5-0.8B text decoder from scratch on one GPU. The [example](examples/quickstart.py) fetches a small sample of FineWeb-Edu, compares two microbatch sizes and runs five updates with an 8 GiB GPU memory budget.
+
+```bash
+python -m examples.quickstart
+```
+
+In `runs/quickstart/`, open `memory.html` to explore the throughput curve, then compare the predicted schedule in `plans.html` with the final update in `runtime.html`. The [quickstart guide](docs/quickstart.md) shows how to try other budgets without training again.
 
 ## Next steps
 

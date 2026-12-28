@@ -1,6 +1,8 @@
 # Examples
 
-Start with [Qwen3-30B-A3B pretraining on eight GPUs](qwen-pretraining.md).
+Start with the [Qwen3.5-0.8B quickstart](../quickstart.md) to run the entire pipeline locally in one command.
+
+For a distributed example, follow [Qwen3-30B-A3B pretraining on eight GPUs](qwen-pretraining.md).
 Its four scripts build the workload, measure it on the training GPUs, plan on
 CPU and execute a traced update from the saved plans. The
 [GLM-5.3-Flash LoRA pipeline](../../examples/pipeline/glm53_flash/README.md)

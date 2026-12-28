@@ -1,5 +1,7 @@
 # LocalMotion examples
 
+Run `python -m examples.quickstart` from the repository root to pretrain Qwen3.5-0.8B on FineWeb-Edu. See the [quickstart guide](../docs/quickstart.md) and [Python script](quickstart.py).
+
 ## Pipeline
 
 Run Build, Measure and Plan separately, then use Execute in examples that

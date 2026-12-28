@@ -1,3 +1,7 @@
+---
+orphan: true
+---
+
 # Train Qwen4 on images, video and text
 
 Use the [client example](../../examples/client/qwen4_multimodal.py) to train

@@ -175,6 +175,7 @@ def test_all_local_markdown_links_and_anchors_resolve() -> None:
 def test_documentation_index_exposes_reading_paths() -> None:
     index = (DOCS / "README.md").read_text()
     for target in (
+        "quickstart.md",
         "architecture/README.md",
         "benchmarks.md",
         "python/README.md",
@@ -197,6 +198,7 @@ def test_root_readme_remains_a_minimal_entrypoint() -> None:
     assert len(readme.splitlines()) <= 200
     assert "](docs/benchmarks.md)" in readme
     assert "](docs/install.md)" in readme
+    assert "](docs/quickstart.md)" in readme
     assert "](docs/python/client.md)" in readme
 
     _, _, next_steps = readme.partition("\n## Next steps\n")

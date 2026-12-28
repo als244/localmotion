@@ -2,7 +2,7 @@
 
 The [client workflow](../python/client.md) and [demo collection](../../examples/client/README.md) train on real text corpora using each model's own tokenizer. Prepare the tokenized files once on a machine with Hugging Face access, then keep them on the client—training itself needs only NumPy and `localmotion-client`.
 
-For images and video, follow [Train Qwen4 on images, video and text](qwen4-multimodal.md). The service renders messages for that example, so you can skip corpus tokenization.
+For images and video, follow the [Qwen4 multimodal example](qwen4-multimodal.md). The service renders messages for that example, so you can skip corpus tokenization.
 
 ## Prepare UltraChat
 

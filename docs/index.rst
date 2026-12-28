@@ -5,7 +5,7 @@ LocalMotion
    :start-after: # LocalMotion
    :end-before: ## Throughput vs. GPU memory
 
-:doc:`Install LocalMotion <install>` · :doc:`Start with Python <python/build-measure-plan-execute>` · :doc:`Benchmarked workloads <benchmarks>`
+:doc:`Install LocalMotion <install>` · :doc:`Quickstart <quickstart>` · :doc:`Benchmarked workloads <benchmarks>`
 
 .. _throughput-vs-gpu-memory:
 
@@ -92,6 +92,7 @@ Models
    :caption: Getting started
 
    install
+   quickstart
    python/build-measure-plan-execute
    examples/qwen-pretraining
    benchmarks
@@ -116,7 +117,6 @@ Models
    python/catalog
    python/data
    examples/client-training
-   examples/qwen4-multimodal
    python/advanced/deployment
    python/advanced/writing-extensions
 
