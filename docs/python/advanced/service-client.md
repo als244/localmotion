@@ -23,6 +23,15 @@ Operator setup and storage are in [Service deployment](deployment.md).
 
 ## Connection and setup
 
+For one machine, [local_client](../../reference/engine/service.rst) starts the training service and closes it when the block ends. Pass a persistent directory to keep runs and checkpoints. If you omit `service_root`, download any outputs you need before exiting.
+
+```python
+import localmotion
+
+with localmotion.local_client(service_root="runs/experiment") as service:
+    print(service.list_hardware().result())
+```
+
 Connect to a running endpoint with a client credential in `LOCALMOTION_TOKEN`.
 Client and service exchange protocol version 1 and reject any other version.
 For listener setup, storage, component packages and local checkpoint lookup, see

@@ -10,6 +10,8 @@ and collector limit records are documented under :doc:`../internals/plumbing`.)
 Server and deployment
 ---------------------
 
+.. autofunction:: localmotion.local_client
+
 .. autoclass:: localmotion.server.Server
 
 .. autoclass:: localmotion.server.NodeDaemon

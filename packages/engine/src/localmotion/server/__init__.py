@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from .allocation import Allocation as Allocation
     from .authentication import BearerTokens as BearerTokens
     from .deployment import ServerLimits as ServerLimits
+    from .local import local_client as local_client
     from .service import Server as Server
     from .startup.configuration import LocalCreationLimits as LocalCreationLimits
 
@@ -37,9 +38,11 @@ __all__ = [
     "WorkerHost",
     "WorkerScope",
     "WorkerStartup",
+    "local_client",
 ]
 
 _MODULES = {
+    "local_client": ".local",
     "Allocation": ".allocation",
     "BearerTokens": ".authentication",
     "CollectorLimits": "localmotion.orchestration.capture.files",

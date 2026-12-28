@@ -2,15 +2,12 @@
 
 import argparse
 import math
-from contextlib import contextmanager
 from pathlib import Path
-from secrets import token_hex
 from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from localmotion import plan_training, write_memory_report
-from localmotion.server import BearerTokens, Server
+from localmotion import local_client, plan_training, write_memory_report
 from localmotion_client import (
     BatchConfig,
     BuildCandidates,
@@ -18,7 +15,6 @@ from localmotion_client import (
     Model,
     Objective,
     Optimizer,
-    ServiceClient,
     Weights,
 )
 from localmotion_client.display import CommandTable
@@ -127,19 +123,6 @@ def train(training, tokens, steps, planned_seconds, report):
     result.traces[0].download_report(report).result()
 
 
-@contextmanager
-def local_service(root):
-    token = token_hex(32)
-    server = Server(
-        service_root=root,
-        authentication=BearerTokens({token: "quickstart"}),
-    )
-    with server.start(port=0):
-        host, port = server.address
-        with ServiceClient(f"http://{host}:{port}", token=token) as service:
-            yield service
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -168,7 +151,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=args.output) as directory:
         output = Path(directory)
-        with local_service(output / "service") as service:
+        with local_client(service_root=output / "service") as service:
             plans, seconds = prepare(service, output, args.device_gib)
             print("Starting training…", flush=True)
             training = service.create_training_client(plans=plans).result()

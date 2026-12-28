@@ -234,3 +234,33 @@ assert server._node.used.claims == 0
         timeout=10,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_local_client_owned_directory_and_user_storage(tmp_path, monkeypatch):
+    import localmotion
+    from localmotion.server import local_client
+
+    assert localmotion.local_client is local_client
+    roots = []
+    real_start = Server.start
+
+    def start(server, *args, **kwargs):
+        roots.append(server.root)
+        return real_start(server, *args, **kwargs)
+
+    monkeypatch.setattr(Server, "start", start)
+    with deployment(tmp_path, monkeypatch):
+        with pytest.raises(RuntimeError, match="test exit"), local_client() as client:
+            assert client.describe_training(**arguments()).result(5).config.model.name
+            assert roots[-1].exists()
+            raise RuntimeError("test exit")
+        assert not roots[-1].exists()
+        root = tmp_path / "preserved"
+        with local_client(service_root=root) as client:
+            assert client.list_hardware().result(5)
+            session = client.session_id
+        assert root.exists()
+        with local_client(service_root=root, session_id=session) as reopened:
+            assert reopened.session_id == session
+            assert reopened.list_hardware().result(5)
+        assert root.exists()
