@@ -1788,6 +1788,708 @@ L 663.339053 202.496239
 L 680.765501 202.496239
 " style="fill: none; stroke: #354361; stroke-width: 0.8; stroke-linecap: square"/>
    </g>
+   <g id="tflops-0">
+    <!-- 0 -->
+    <g style="fill: #53697a" transform="translate(92.8804 380.0608) scale(0.085 -0.085)">
+     <defs>
+      <path id="Lato-Semibold-87" d="M 3536 2304
+Q 3536 1699 3406 1257
+Q 3277 816 3049 525
+Q 2822 234 2515 93
+Q 2208 -48 1853 -48
+Q 1498 -48 1190 93
+Q 883 234 657 525
+Q 432 816 304 1257
+Q 176 1699 176 2304
+Q 176 2909 304 3352
+Q 432 3795 657 4084
+Q 883 4374 1190 4516
+Q 1498 4659 1853 4659
+Q 2208 4659 2515 4516
+Q 2822 4374 3049 4084
+Q 3277 3795 3406 3352
+Q 3536 2909 3536 2304
+z
+M 2826 2304
+Q 2826 2816 2744 3157
+Q 2662 3498 2528 3702
+Q 2394 3907 2218 3993
+Q 2042 4080 1853 4080
+Q 1661 4080 1486 3993
+Q 1312 3907 1177 3702
+Q 1043 3498 963 3157
+Q 883 2816 883 2304
+Q 883 1792 963 1451
+Q 1043 1110 1177 905
+Q 1312 701 1486 614
+Q 1661 528 1853 528
+Q 2042 528 2218 614
+Q 2394 701 2528 905
+Q 2662 1110 2744 1451
+Q 2826 1792 2826 2304
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Lato-Semibold-87"/>
+    </g>
+   </g>
+   <g id="tflops-unit-0">
+    <!-- TFLOPS -->
+    <g style="fill: #637386" transform="translate(100.5604 380.0608) scale(0.078 -0.078)">
+     <defs>
+      <path id="Lato-Italic-1a" d="M 3722 4586
+L 3661 4083
+L 2307 4083
+L 1805 0
+L 1210 0
+L 1709 4083
+L 352 4083
+L 410 4586
+L 3722 4586
+z
+" transform="scale(0.015625)"/>
+      <path id="Lato-Italic-a" d="M 3427 4096
+L 1418 4096
+L 1216 2464
+L 2934 2464
+L 2870 1978
+L 1158 1978
+L 915 0
+L 314 0
+L 877 4586
+L 3488 4586
+L 3427 4096
+z
+" transform="scale(0.015625)"/>
+      <path id="Lato-Italic-10" d="M 973 506
+L 2784 506
+L 2723 0
+L 314 0
+L 877 4586
+L 1475 4586
+L 973 506
+z
+" transform="scale(0.015625)"/>
+      <path id="Lato-Italic-13" d="M 4544 2618
+Q 4544 2032 4363 1542
+Q 4182 1053 3860 699
+Q 3539 346 3099 149
+Q 2659 -48 2141 -48
+Q 1718 -48 1380 102
+Q 1043 253 804 520
+Q 566 787 440 1155
+Q 314 1523 314 1962
+Q 314 2547 496 3038
+Q 678 3530 1001 3885
+Q 1325 4240 1765 4438
+Q 2205 4637 2720 4637
+Q 3142 4637 3480 4485
+Q 3818 4333 4054 4064
+Q 4291 3795 4417 3425
+Q 4544 3056 4544 2618
+z
+M 3930 2605
+Q 3930 2954 3840 3237
+Q 3750 3520 3585 3718
+Q 3421 3917 3182 4025
+Q 2944 4134 2646 4134
+Q 2269 4134 1953 3982
+Q 1638 3830 1409 3548
+Q 1181 3267 1054 2868
+Q 928 2470 928 1978
+Q 928 1629 1016 1347
+Q 1104 1066 1270 867
+Q 1437 669 1673 561
+Q 1910 454 2208 454
+Q 2589 454 2905 604
+Q 3222 755 3449 1035
+Q 3677 1315 3803 1713
+Q 3930 2112 3930 2605
+z
+" transform="scale(0.015625)"/>
+      <path id="Lato-Italic-16" d="M 1120 1722
+L 909 0
+L 314 0
+L 874 4586
+L 2138 4586
+Q 2502 4586 2771 4499
+Q 3040 4413 3214 4253
+Q 3389 4093 3475 3869
+Q 3562 3645 3562 3370
+Q 3562 3008 3443 2705
+Q 3325 2403 3099 2185
+Q 2874 1968 2542 1845
+Q 2211 1722 1786 1722
+L 1120 1722
+z
+M 1414 4115
+L 1178 2195
+L 1843 2195
+Q 2115 2195 2323 2278
+Q 2531 2362 2672 2510
+Q 2813 2659 2886 2865
+Q 2960 3072 2960 3315
+Q 2960 3501 2905 3648
+Q 2851 3795 2742 3899
+Q 2634 4003 2467 4059
+Q 2301 4115 2080 4115
+L 1414 4115
+z
+" transform="scale(0.015625)"/>
+      <path id="Lato-Italic-19" d="M 2966 3875
+Q 2931 3830 2899 3806
+Q 2867 3782 2822 3782
+Q 2768 3782 2707 3838
+Q 2646 3894 2552 3960
+Q 2458 4026 2323 4082
+Q 2189 4138 1987 4138
+Q 1782 4138 1622 4074
+Q 1462 4010 1352 3899
+Q 1242 3789 1184 3641
+Q 1126 3494 1126 3325
+Q 1126 3158 1203 3044
+Q 1280 2931 1405 2849
+Q 1530 2768 1691 2705
+Q 1853 2643 2019 2577
+Q 2186 2512 2347 2432
+Q 2509 2352 2633 2233
+Q 2758 2115 2835 1948
+Q 2912 1782 2912 1546
+Q 2912 1219 2800 929
+Q 2688 640 2478 422
+Q 2269 205 1971 77
+Q 1674 -51 1302 -51
+Q 893 -51 571 110
+Q 250 272 42 547
+L 253 832
+Q 278 867 316 889
+Q 355 912 400 912
+Q 461 912 531 840
+Q 602 768 710 680
+Q 819 592 979 520
+Q 1139 448 1379 448
+Q 1600 448 1777 518
+Q 1955 589 2078 713
+Q 2202 838 2269 1012
+Q 2336 1187 2336 1398
+Q 2336 1574 2259 1691
+Q 2182 1808 2057 1888
+Q 1933 1968 1773 2027
+Q 1613 2086 1446 2147
+Q 1280 2208 1120 2285
+Q 960 2362 835 2480
+Q 710 2598 633 2771
+Q 557 2944 557 3197
+Q 557 3478 659 3737
+Q 762 3997 954 4195
+Q 1146 4394 1422 4512
+Q 1699 4630 2045 4630
+Q 2397 4630 2678 4496
+Q 2960 4362 3142 4128
+L 2966 3875
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Lato-Italic-1a"/>
+     <use xlink:href="#Lato-Italic-a" transform="translate(54.59375 0)"/>
+     <use xlink:href="#Lato-Italic-10" transform="translate(107.59375 0)"/>
+     <use xlink:href="#Lato-Italic-13" transform="translate(151.59375 0)"/>
+     <use xlink:href="#Lato-Italic-16" transform="translate(226.140625 0)"/>
+     <use xlink:href="#Lato-Italic-19" transform="translate(282.34375 0)"/>
+    </g>
+   </g>
+   <g id="tflops-2500">
+    <!-- 58 -->
+    <g style="fill: #53697a" transform="translate(87.9504 336.3848) scale(0.085 -0.085)">
+     <defs>
+      <path id="Lato-Semibold-8c" d="M 3171 4310
+Q 3171 4163 3078 4070
+Q 2986 3978 2768 3978
+L 1418 3978
+L 1232 2906
+Q 1562 2973 1843 2973
+Q 2205 2973 2481 2865
+Q 2758 2758 2945 2569
+Q 3133 2381 3227 2126
+Q 3322 1872 3322 1574
+Q 3322 1206 3194 905
+Q 3066 605 2838 392
+Q 2611 179 2302 64
+Q 1994 -51 1635 -51
+Q 1424 -51 1233 -9
+Q 1043 32 876 104
+Q 710 176 569 270
+Q 429 365 317 467
+L 528 762
+Q 595 858 707 858
+Q 778 858 861 806
+Q 944 755 1054 696
+Q 1165 637 1315 585
+Q 1466 534 1674 534
+Q 1901 534 2080 608
+Q 2259 682 2382 814
+Q 2506 947 2570 1132
+Q 2634 1318 2634 1539
+Q 2634 1741 2574 1901
+Q 2515 2061 2398 2173
+Q 2282 2285 2106 2344
+Q 1930 2403 1699 2403
+Q 1530 2403 1352 2374
+Q 1174 2346 992 2285
+L 563 2406
+L 941 4608
+L 3171 4608
+L 3171 4310
+z
+" transform="scale(0.015625)"/>
+      <path id="Lato-Semibold-a5" d="M 1856 -51
+Q 1504 -51 1214 43
+Q 925 138 717 310
+Q 509 483 393 729
+Q 278 976 278 1280
+Q 278 1702 491 1987
+Q 704 2272 1130 2403
+Q 784 2541 609 2803
+Q 435 3066 435 3434
+Q 435 3693 537 3917
+Q 640 4141 827 4305
+Q 1014 4470 1276 4564
+Q 1539 4659 1856 4659
+Q 2173 4659 2433 4564
+Q 2694 4470 2881 4305
+Q 3069 4141 3173 3917
+Q 3277 3693 3277 3434
+Q 3277 3066 3102 2803
+Q 2928 2541 2582 2403
+Q 3005 2272 3219 1987
+Q 3434 1702 3434 1280
+Q 3434 976 3318 729
+Q 3203 483 2995 310
+Q 2787 138 2497 43
+Q 2208 -51 1856 -51
+z
+M 1856 493
+Q 2064 493 2227 552
+Q 2390 611 2500 718
+Q 2611 826 2668 973
+Q 2726 1120 2726 1293
+Q 2726 1504 2660 1657
+Q 2595 1811 2478 1912
+Q 2362 2013 2202 2062
+Q 2042 2112 1856 2112
+Q 1670 2112 1510 2062
+Q 1350 2013 1233 1912
+Q 1117 1811 1051 1657
+Q 986 1504 986 1293
+Q 986 1120 1043 973
+Q 1101 826 1211 718
+Q 1322 611 1485 552
+Q 1648 493 1856 493
+z
+M 1856 2659
+Q 2064 2659 2208 2723
+Q 2352 2787 2440 2894
+Q 2528 3002 2568 3139
+Q 2608 3277 2608 3421
+Q 2608 3565 2561 3694
+Q 2515 3824 2420 3920
+Q 2326 4016 2185 4073
+Q 2045 4131 1856 4131
+Q 1667 4131 1524 4073
+Q 1382 4016 1289 3920
+Q 1197 3824 1150 3694
+Q 1104 3565 1104 3421
+Q 1104 3277 1144 3139
+Q 1184 3002 1272 2894
+Q 1360 2787 1504 2723
+Q 1648 2659 1856 2659
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Lato-Semibold-8c"/>
+     <use xlink:href="#Lato-Semibold-a5" transform="translate(58 0)"/>
+    </g>
+   </g>
+   <g id="tflops-unit-2500">
+    <!-- TFLOPS -->
+    <g style="fill: #637386" transform="translate(100.5604 336.3848) scale(0.078 -0.078)">
+     <use xlink:href="#Lato-Italic-1a"/>
+     <use xlink:href="#Lato-Italic-a" transform="translate(54.59375 0)"/>
+     <use xlink:href="#Lato-Italic-10" transform="translate(107.59375 0)"/>
+     <use xlink:href="#Lato-Italic-13" transform="translate(151.59375 0)"/>
+     <use xlink:href="#Lato-Italic-16" transform="translate(226.140625 0)"/>
+     <use xlink:href="#Lato-Italic-19" transform="translate(282.34375 0)"/>
+    </g>
+   </g>
+   <g id="tflops-5000">
+    <!-- 115 -->
+    <g style="fill: #53697a" transform="translate(83.0204 292.7088) scale(0.085 -0.085)">
+     <defs>
+      <path id="Lato-Semibold-88" d="M 774 522
+L 1734 522
+L 1734 3408
+Q 1734 3558 1744 3722
+L 1005 3098
+Q 957 3059 907 3048
+Q 858 3037 814 3046
+Q 771 3056 737 3077
+Q 704 3098 685 3123
+L 470 3424
+L 1859 4618
+L 2419 4618
+L 2419 522
+L 3286 522
+L 3286 0
+L 774 0
+L 774 522
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Lato-Semibold-88"/>
+     <use xlink:href="#Lato-Semibold-88" transform="translate(58 0)"/>
+     <use xlink:href="#Lato-Semibold-8c" transform="translate(116 0)"/>
+    </g>
+   </g>
+   <g id="tflops-unit-5000">
+    <!-- TFLOPS -->
+    <g style="fill: #637386" transform="translate(100.5604 292.7088) scale(0.078 -0.078)">
+     <use xlink:href="#Lato-Italic-1a"/>
+     <use xlink:href="#Lato-Italic-a" transform="translate(54.59375 0)"/>
+     <use xlink:href="#Lato-Italic-10" transform="translate(107.59375 0)"/>
+     <use xlink:href="#Lato-Italic-13" transform="translate(151.59375 0)"/>
+     <use xlink:href="#Lato-Italic-16" transform="translate(226.140625 0)"/>
+     <use xlink:href="#Lato-Italic-19" transform="translate(282.34375 0)"/>
+    </g>
+   </g>
+   <g id="tflops-7500">
+    <!-- 173 -->
+    <g style="fill: #53697a" transform="translate(83.0204 249.0328) scale(0.085 -0.085)">
+     <defs>
+      <path id="Lato-Semibold-8d" d="M 3478 4608
+L 3478 4304
+Q 3478 4170 3449 4086
+Q 3421 4003 3392 3946
+L 1571 240
+Q 1523 138 1435 69
+Q 1347 0 1203 0
+L 707 0
+L 2563 3645
+Q 2614 3744 2665 3824
+Q 2717 3904 2781 3978
+L 480 3978
+Q 416 3978 368 4027
+Q 320 4077 320 4141
+L 320 4608
+L 3478 4608
+z
+" transform="scale(0.015625)"/>
+      <path id="Lato-Semibold-8a" d="M 1920 4659
+Q 2227 4659 2478 4571
+Q 2730 4483 2910 4326
+Q 3091 4170 3188 3952
+Q 3286 3734 3286 3475
+Q 3286 3037 3083 2789
+Q 2880 2541 2525 2429
+Q 3386 2176 3386 1347
+Q 3386 1014 3261 755
+Q 3136 496 2923 317
+Q 2710 138 2427 43
+Q 2144 -51 1827 -51
+Q 1472 -51 1213 33
+Q 954 118 766 276
+Q 579 435 454 659
+Q 330 883 243 1162
+L 541 1286
+Q 659 1338 766 1315
+Q 874 1293 922 1197
+Q 973 1094 1037 977
+Q 1101 861 1201 763
+Q 1302 666 1451 600
+Q 1600 534 1818 534
+Q 2038 534 2203 606
+Q 2368 678 2478 792
+Q 2589 906 2643 1046
+Q 2698 1187 2698 1325
+Q 2698 1498 2656 1643
+Q 2614 1789 2494 1891
+Q 2374 1994 2155 2053
+Q 1936 2112 1581 2112
+L 1581 2608
+Q 1872 2611 2072 2667
+Q 2272 2723 2392 2820
+Q 2512 2918 2565 3056
+Q 2618 3194 2618 3357
+Q 2618 3533 2563 3667
+Q 2509 3802 2411 3893
+Q 2314 3984 2179 4029
+Q 2045 4074 1882 4074
+Q 1725 4074 1592 4029
+Q 1459 3984 1355 3904
+Q 1251 3824 1180 3713
+Q 1110 3603 1078 3472
+Q 1034 3341 958 3296
+Q 883 3251 739 3277
+L 378 3341
+Q 426 3667 558 3913
+Q 691 4160 892 4325
+Q 1094 4490 1355 4574
+Q 1616 4659 1920 4659
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Lato-Semibold-88"/>
+     <use xlink:href="#Lato-Semibold-8d" transform="translate(58 0)"/>
+     <use xlink:href="#Lato-Semibold-8a" transform="translate(116 0)"/>
+    </g>
+   </g>
+   <g id="tflops-unit-7500">
+    <!-- TFLOPS -->
+    <g style="fill: #637386" transform="translate(100.5604 249.0328) scale(0.078 -0.078)">
+     <use xlink:href="#Lato-Italic-1a"/>
+     <use xlink:href="#Lato-Italic-a" transform="translate(54.59375 0)"/>
+     <use xlink:href="#Lato-Italic-10" transform="translate(107.59375 0)"/>
+     <use xlink:href="#Lato-Italic-13" transform="translate(151.59375 0)"/>
+     <use xlink:href="#Lato-Italic-16" transform="translate(226.140625 0)"/>
+     <use xlink:href="#Lato-Italic-19" transform="translate(282.34375 0)"/>
+    </g>
+   </g>
+   <g id="tflops-10000">
+    <!-- 231 -->
+    <g style="fill: #53697a" transform="translate(83.0204 205.3568) scale(0.085 -0.085)">
+     <defs>
+      <path id="Lato-Semibold-89" d="M 1898 4659
+Q 2205 4659 2462 4568
+Q 2720 4477 2907 4309
+Q 3094 4141 3200 3901
+Q 3306 3661 3306 3360
+Q 3306 3104 3230 2886
+Q 3155 2669 3027 2470
+Q 2899 2272 2728 2085
+Q 2557 1898 2368 1706
+L 1254 566
+Q 1392 602 1531 626
+Q 1670 650 1795 650
+L 3149 650
+Q 3261 650 3325 584
+Q 3389 518 3389 416
+L 3389 0
+L 272 0
+L 272 234
+Q 272 304 301 381
+Q 330 458 394 522
+L 1827 1958
+Q 2010 2141 2152 2307
+Q 2294 2474 2395 2640
+Q 2496 2806 2549 2977
+Q 2602 3149 2602 3338
+Q 2602 3520 2546 3659
+Q 2490 3798 2392 3889
+Q 2294 3981 2158 4027
+Q 2022 4074 1859 4074
+Q 1702 4074 1569 4029
+Q 1437 3984 1333 3904
+Q 1229 3824 1160 3713
+Q 1091 3603 1059 3472
+Q 1011 3341 936 3296
+Q 861 3251 717 3277
+L 355 3341
+Q 403 3667 536 3913
+Q 669 4160 870 4325
+Q 1072 4490 1333 4574
+Q 1594 4659 1898 4659
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Lato-Semibold-89"/>
+     <use xlink:href="#Lato-Semibold-8a" transform="translate(58 0)"/>
+     <use xlink:href="#Lato-Semibold-88" transform="translate(116 0)"/>
+    </g>
+   </g>
+   <g id="tflops-unit-10000">
+    <!-- TFLOPS -->
+    <g style="fill: #637386" transform="translate(100.5604 205.3568) scale(0.078 -0.078)">
+     <use xlink:href="#Lato-Italic-1a"/>
+     <use xlink:href="#Lato-Italic-a" transform="translate(54.59375 0)"/>
+     <use xlink:href="#Lato-Italic-10" transform="translate(107.59375 0)"/>
+     <use xlink:href="#Lato-Italic-13" transform="translate(151.59375 0)"/>
+     <use xlink:href="#Lato-Italic-16" transform="translate(226.140625 0)"/>
+     <use xlink:href="#Lato-Italic-19" transform="translate(282.34375 0)"/>
+    </g>
+   </g>
+   <g id="tflops-12500">
+    <!-- 289 -->
+    <g style="fill: #53697a" transform="translate(83.0204 161.6808) scale(0.085 -0.085)">
+     <defs>
+      <path id="Lato-Semibold-8e" d="M 2166 1808
+Q 2230 1888 2284 1960
+Q 2339 2032 2390 2106
+Q 2221 1984 2016 1923
+Q 1811 1862 1581 1862
+Q 1331 1862 1100 1947
+Q 870 2032 691 2200
+Q 512 2368 405 2616
+Q 298 2864 298 3187
+Q 298 3491 411 3760
+Q 525 4029 729 4229
+Q 934 4429 1219 4544
+Q 1504 4659 1850 4659
+Q 2192 4659 2470 4548
+Q 2749 4438 2944 4238
+Q 3139 4038 3244 3761
+Q 3350 3485 3350 3152
+Q 3350 2944 3313 2758
+Q 3277 2573 3208 2398
+Q 3139 2224 3041 2056
+Q 2944 1888 2822 1715
+L 1738 160
+Q 1690 90 1595 45
+Q 1501 0 1382 0
+L 752 0
+L 2166 1808
+z
+M 2691 3229
+Q 2691 3430 2628 3588
+Q 2566 3747 2452 3859
+Q 2339 3971 2182 4030
+Q 2026 4090 1840 4090
+Q 1645 4090 1488 4026
+Q 1331 3962 1219 3848
+Q 1107 3734 1046 3579
+Q 986 3424 986 3238
+Q 986 2829 1205 2609
+Q 1424 2390 1818 2390
+Q 2029 2390 2190 2457
+Q 2352 2525 2464 2638
+Q 2576 2752 2633 2904
+Q 2691 3056 2691 3229
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Lato-Semibold-89"/>
+     <use xlink:href="#Lato-Semibold-a5" transform="translate(58 0)"/>
+     <use xlink:href="#Lato-Semibold-8e" transform="translate(116 0)"/>
+    </g>
+   </g>
+   <g id="tflops-unit-12500">
+    <!-- TFLOPS -->
+    <g style="fill: #637386" transform="translate(100.5604 161.6808) scale(0.078 -0.078)">
+     <use xlink:href="#Lato-Italic-1a"/>
+     <use xlink:href="#Lato-Italic-a" transform="translate(54.59375 0)"/>
+     <use xlink:href="#Lato-Italic-10" transform="translate(107.59375 0)"/>
+     <use xlink:href="#Lato-Italic-13" transform="translate(151.59375 0)"/>
+     <use xlink:href="#Lato-Italic-16" transform="translate(226.140625 0)"/>
+     <use xlink:href="#Lato-Italic-19" transform="translate(282.34375 0)"/>
+    </g>
+   </g>
+   <g id="tflops-15000">
+    <!-- 346 -->
+    <g style="fill: #53697a" transform="translate(83.0204 118.0048) scale(0.085 -0.085)">
+     <defs>
+      <path id="Lato-Semibold-8b" d="M 2906 1702
+L 3542 1702
+L 3542 1306
+Q 3542 1248 3505 1206
+Q 3469 1165 3395 1165
+L 2906 1165
+L 2906 0
+L 2307 0
+L 2307 1165
+L 314 1165
+Q 240 1165 187 1208
+Q 134 1251 118 1315
+L 48 1667
+L 2259 4611
+L 2906 4611
+L 2906 1702
+z
+M 2307 3386
+Q 2307 3482 2313 3594
+Q 2320 3706 2336 3827
+L 787 1702
+L 2307 1702
+L 2307 3386
+z
+" transform="scale(0.015625)"/>
+      <path id="Lato-Semibold-a4" d="M 1597 2912
+Q 1546 2848 1499 2789
+Q 1453 2730 1408 2672
+Q 1555 2758 1729 2806
+Q 1904 2854 2109 2854
+Q 2378 2854 2624 2766
+Q 2870 2678 3057 2504
+Q 3245 2330 3357 2072
+Q 3469 1814 3469 1478
+Q 3469 1158 3352 880
+Q 3235 602 3024 395
+Q 2813 189 2517 69
+Q 2221 -51 1862 -51
+Q 1504 -51 1216 64
+Q 928 179 725 388
+Q 522 598 413 892
+Q 304 1187 304 1549
+Q 304 1862 438 2204
+Q 573 2547 854 2925
+L 1987 4445
+Q 2038 4512 2136 4560
+Q 2234 4608 2355 4608
+L 2963 4608
+L 1597 2912
+z
+M 966 1437
+Q 966 1232 1024 1062
+Q 1082 893 1194 773
+Q 1306 653 1470 585
+Q 1635 518 1850 518
+Q 2058 518 2230 587
+Q 2403 656 2526 777
+Q 2650 899 2717 1065
+Q 2784 1232 2784 1427
+Q 2784 1638 2718 1806
+Q 2653 1974 2533 2089
+Q 2413 2205 2245 2267
+Q 2077 2330 1875 2330
+Q 1667 2330 1499 2259
+Q 1331 2189 1212 2067
+Q 1094 1946 1030 1782
+Q 966 1619 966 1437
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#Lato-Semibold-8a"/>
+     <use xlink:href="#Lato-Semibold-8b" transform="translate(58 0)"/>
+     <use xlink:href="#Lato-Semibold-a4" transform="translate(116 0)"/>
+    </g>
+   </g>
+   <g id="tflops-unit-15000">
+    <!-- TFLOPS -->
+    <g style="fill: #637386" transform="translate(100.5604 118.0048) scale(0.078 -0.078)">
+     <use xlink:href="#Lato-Italic-1a"/>
+     <use xlink:href="#Lato-Italic-a" transform="translate(54.59375 0)"/>
+     <use xlink:href="#Lato-Italic-10" transform="translate(107.59375 0)"/>
+     <use xlink:href="#Lato-Italic-13" transform="translate(151.59375 0)"/>
+     <use xlink:href="#Lato-Italic-16" transform="translate(226.140625 0)"/>
+     <use xlink:href="#Lato-Italic-19" transform="translate(282.34375 0)"/>
+    </g>
+   </g>
+   <g id="tflops-17500">
+    <!-- 404 -->
+    <g style="fill: #53697a" transform="translate(83.0204 74.3288) scale(0.085 -0.085)">
+     <use xlink:href="#Lato-Semibold-8b"/>
+     <use xlink:href="#Lato-Semibold-87" transform="translate(58 0)"/>
+     <use xlink:href="#Lato-Semibold-8b" transform="translate(116 0)"/>
+    </g>
+   </g>
+   <g id="tflops-unit-17500">
+    <!-- TFLOPS -->
+    <g style="fill: #637386" transform="translate(100.5604 74.3288) scale(0.078 -0.078)">
+     <use xlink:href="#Lato-Italic-1a"/>
+     <use xlink:href="#Lato-Italic-a" transform="translate(54.59375 0)"/>
+     <use xlink:href="#Lato-Italic-10" transform="translate(107.59375 0)"/>
+     <use xlink:href="#Lato-Italic-13" transform="translate(151.59375 0)"/>
+     <use xlink:href="#Lato-Italic-16" transform="translate(226.140625 0)"/>
+     <use xlink:href="#Lato-Italic-19" transform="translate(282.34375 0)"/>
+    </g>
+   </g>
    <g id="patch_3">
     <path d="M 77.8104 383.8608
 L 77.8104 69.3936

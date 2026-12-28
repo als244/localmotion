@@ -1,6 +1,7 @@
 """Check model-work formulas against explicit masks and known contractions."""
 
 import math
+import re
 
 import pytest
 
@@ -57,6 +58,31 @@ def test_qwen3_pretraining_matches_active_weights_and_triangle():
     work = model_work("Qwen3-30B-A3B", "Pretraining", (n,) * batch)
     expected = 6 * batch * n * (weights + 48 * 32 * 128 * (n + 1))
     assert sum(work.flops.values()) == expected
+
+
+@pytest.mark.parametrize(
+    "plot,model,training,lengths",
+    [
+        ("qwen3-30b-8xh100", "Qwen3-30B-A3B", "Pretraining", (4096,) * 512),
+        ("qwen35-9b-h100", "Qwen3.5-9B", "Full Finetune", (8192,) * 8),
+        ("qwen35-9b-rtx5090", "Qwen3.5-9B", "Full Finetune", (8192,) * 8),
+        ("qwen35-35b-h100", "Qwen3.5-35B-A3B", "LoRA", (8192,) * 8),
+        ("qwen35-35b-rtx5090", "Qwen3.5-35B-A3B", "LoRA", (8192,) * 8),
+    ],
+)
+def test_frontier_tflops_at_each_throughput_tick(plot, model, training, lengths):
+    # The y axis already gives tokens/s per GPU. Attention resets at each window.
+    work = model_work(model, training, lengths)
+    flops_per_token = sum(work.flops.values()) / sum(lengths)
+    svg = (BENCHMARKS.parent / "assets" / f"frontier-{plot}.svg").read_text()
+    # Matplotlib preserves each label as a comment before its glyph paths.
+    ticks = re.findall(r'<g id="ytick_\d+">.*?<!-- ([\d,]+) -->', svg, re.S)
+    rates = [int(tick.replace(",", "")) for tick in ticks]
+    labels = re.findall(r'<g id="tflops-(\d+)">\s*<!-- (\d+) -->', svg)
+    assert rates and [(int(rate), int(value)) for rate, value in labels] == [
+        (rate, round(rate * flops_per_token / 1e12)) for rate in rates
+    ]
+    assert svg.count("<!-- TFLOPS -->") == len(rates)
 
 
 def test_qwen35_lora_packed_update_matches_active_matrices():
