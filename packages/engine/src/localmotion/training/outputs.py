@@ -62,7 +62,10 @@ class OutputLayout:
         outputs: OutputSet,
         schedule: PackingSchedule,
         placement: InputPlacement,
+        *,
+        composed: bool = False,
     ) -> None:
+        self._composed = composed
         self.schema, self.outputs = schema, outputs
         self.schedule, self.placement = schedule, placement
         if len(schedule.partitions) != placement.partition_count:
@@ -169,6 +172,10 @@ class OutputLayout:
 
     def _rule(self, name: str) -> OutputPlacement:
         rule = self.placement.outputs.get(name)
+        if rule is None and self._composed and self.placement.context_parallel:
+            # Objective.sum prefixes the model's output with the term name.
+            # Keep the original context assembly rule for that child output.
+            rule = self.placement.outputs.get(name.partition(".")[2])
         if rule is None:
             if any(len(group) != 1 for group in self.placement.partitions.groups):
                 raise ValueError(

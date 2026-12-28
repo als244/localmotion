@@ -87,7 +87,7 @@ def _candidate(
     placement = setup.context.parallelism.inputs
     assert placement is not None
     schedule = candidate.schedule
-    outputs = OutputLayout(schema, contract.outputs, schedule, placement)
+    outputs = contract.output_layout(schema, schedule, placement)
     datum_outputs = tuple(
         sorted(
             name

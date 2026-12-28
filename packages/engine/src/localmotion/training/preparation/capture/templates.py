@@ -14,7 +14,6 @@ from localmotion.schema import MEASUREMENT_SCENARIO
 from localmotion.training.components.build import ModelBuild, ModelBuildContext
 from localmotion.training.components.samples import RepresentativePattern
 from localmotion.training.inputs.adapters import InputLayout
-from localmotion.training.outputs import OutputLayout
 from localmotion.training.preparation.capture.binding import OperationBinding
 from localmotion.training.preparation.configuration.layouts import (
     LayoutCandidate,
@@ -277,9 +276,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
                 else key
             )
             contract = OperationContract(capture_key, setup.objective)
-            outputs = OutputLayout(
-                setup.context.schema, contract.outputs, canonical, placement
-            )
+            outputs = contract.output_layout(setup.context.schema, canonical, placement)
             workers = {}
             representative_capacities = []
             offset = 0

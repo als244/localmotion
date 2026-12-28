@@ -243,3 +243,60 @@ def test_cp_reuse_matches_independent_build(tmp_path, monkeypatch):
     assert first.bindings["task_inputs"] != shared.bindings["task_inputs"]
     assert shared.to_dict() == reference.to_dict()
     assert shared.executables == reference.executables
+
+
+def test_composed_teacher_targets_and_evaluation_on_packed_context_shards():
+    objective = Objective.sum(
+        {
+            "hard": Objective("cross_entropy"),
+            "teacher": Objective("kl_distill", config={"top_k": 3}),
+        }
+    )
+    setup = resolve_training(
+        load_registry(["localmotion-workloads"]),
+        model=Model("qwen3", config={"preset": "tiny"}),
+        objective=objective,
+        optimizer=Optimizer("adamw"),
+        global_batch=BatchConfig(
+            limits={
+                "token_capacity": 64,
+                "max_sequence_length": 32,
+                "max_sequences": 8,
+            },
+            typical={"sequence_length": 11},
+        ),
+        operations={
+            "step": ["metrics"],
+            "forward": ["sequence_nll", "accuracy", "logprobs"],
+        },
+        memory=Memory(4, 1),
+        build_candidates=BuildCandidates(
+            parallelism=[context_parallel(data_parallel(2), size=2)],
+            microbatch_sizes=[32],
+        ),
+    )
+    inventory = capture_inventory(prepare_layouts(setup))
+    seen = set()
+    for template in inventory.templates.values():
+        binding = template.binding
+        key = binding.contract.key.outputs
+        seen.add((key, binding.logical_rank))
+        with representative_inputs(
+            binding.inputs, template.representative, max_bytes=1 << 20
+        ) as sample:
+            if key == "metrics":
+                for name in ("target_ids", "target_probs"):
+                    assert sample.fields["loss_inputs", name].shape == (1, 16, 3)
+            if key == "sequence_nll":
+                assert binding.outputs._rule("hard.sequence_nll").mode == "sum"
+                offsets = sample.fields["loss_inputs", "datum_offsets"]
+                np.testing.assert_array_equal(
+                    offsets[:3], [0, 11, 16] if binding.logical_rank == 0 else [0, 0, 6]
+                )
+            else:
+                assert ("loss_inputs", "datum_offsets") not in sample.fields
+            if key == "logprobs":
+                assert binding.outputs.worker_shape(
+                    "hard.logprobs", 0, binding.logical_rank
+                ) == (16,)
+    assert len(seen) == 8

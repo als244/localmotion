@@ -5,11 +5,15 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from localmotion.parallelism import InputPlacement
 from localmotion.training.components.registry import ResolvedObjective
+from localmotion.training.outputs import OutputLayout
 from localmotion_client.config.operations import Operation
+from localmotion_client.inputs.shapes import PackingSchedule
 from localmotion_client.inputs.validation import Path
 from localmotion_client.protocol.components import OutputSet
 from localmotion_client.protocol.controls import ControlSchema, Scalar
+from localmotion_client.protocol.inputs import InputSchema
 from localmotion_client.protocol.operations import OperationKey
 
 
@@ -68,6 +72,20 @@ class OperationContract:
         assert self.key.outputs is not None
         return self.objective.outputs[self.key.outputs].select(
             forward=self.key.operation == "forward"
+        )
+
+    def output_layout(
+        self,
+        schema: InputSchema,
+        schedule: PackingSchedule,
+        placement: InputPlacement,
+    ) -> OutputLayout:
+        return OutputLayout(
+            schema,
+            self.outputs,
+            schedule,
+            placement,
+            composed=self.objective.component.id == "localmotion/sum@1",
         )
 
     @property
