@@ -516,8 +516,8 @@ memory for a shard, the largest parameter and conversion workspace. Set
   before choosing a serving runtime.
   The export excludes vision towers and auxiliary prediction heads. Encoded
   weights, GLM and Inkling export are unsupported.
-- Supply the **original** local Hugging Face directory to copy tokenizer files
-  or restore omitted pretrained tensors. The loader checks the recorded file
+- Supply the **original** local Hugging Face directory to preserve tokenizer files,
+  special token IDs and generation settings or restore omitted pretrained tensors. The loader checks the recorded file
   pins. Metadata-pinned local shards require matching modification times.
   Frozen parameters from a recorded random initializer can be regenerated.
   An omitted base from another LocalMotion artifact requires separate conversion.

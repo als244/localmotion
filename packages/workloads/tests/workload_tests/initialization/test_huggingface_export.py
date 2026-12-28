@@ -105,3 +105,32 @@ def test_merged_shared_outer_and_split_projections(tmp_path):
             8 << 20,
             None,
         )
+
+
+def test_base_special_token_ids_and_generation_settings(tmp_path):
+    settings, model, weights = decoder("qwen3")
+    base, output = tmp_path / "base", tmp_path / "model"
+    base.mkdir()
+    output.mkdir()
+    data = {
+        "text_config": {
+            "vocab_size": model.config.vocab_size,
+            "eos_token_id": [12, 13],
+        },
+        "pad_token_id": 14,
+        "bos_token_id": 10,
+        "vision_config": {"hidden_size": 56},
+    }
+    (base / "config.json").write_text(json.dumps(data))
+    (base / "generation_config.json").write_text('{"eos_token_id": [12, 13]}')
+    (base / "tokenizer_config.json").write_text('{"add_bos_token": true}')
+    export_decoder(settings, weights, output, base, 8 << 20, None)
+    info = json.loads((output / "config.json").read_text())
+    assert info["eos_token_id"] == [12, 13]
+    assert info["bos_token_id"] == 10 and info["pad_token_id"] == 14
+    assert "vision_config" not in info
+    for name in ("tokenizer_config.json", "generation_config.json"):
+        assert (output / name).read_bytes() == (base / name).read_bytes()
+    (base / "config.json").write_text('{"vocab_size": 3}')
+    with pytest.raises(ValueError, match="vocabulary"):
+        export_decoder(settings, weights, output, base, 8 << 20, None)

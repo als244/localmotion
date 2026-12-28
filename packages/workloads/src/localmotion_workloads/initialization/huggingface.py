@@ -13,7 +13,7 @@ from localmotion.artifacts.tensors import TensorChunk
 from localmotion_workloads.components.decoder.configuration import create
 from localmotion_workloads.models.catalog import reader
 
-from . import local_files, weight_files
+from . import hub, local_files, weight_files
 from .decoder import LORA_LEAVES, FromCheckpoint, Initialize
 
 
@@ -257,6 +257,17 @@ def export_decoder(settings, weights, output, base, limit, frozen, merge_lora=Tr
     if getattr(config, "fp8_checkpoint", False):
         raise ValueError("FP8 weight export requires an encoded checkpoint mapping")
     metadata = settings.catalog.to_huggingface(config)
+    if base is not None and (base / "config.json").is_file():
+        # The architecture comes from training. Tokenizer settings belong to
+        # the source. Some multimodal checkpoints put them on the wrapper.
+        original = hub.read_config(base / "config.json")
+        text = original.get("text_config") or original
+        if text.get("vocab_size", config.vocab_size) != config.vocab_size:
+            raise ValueError("base checkpoint vocabulary differs from the decoder")
+        for key in ("bos_token_id", "eos_token_id", "pad_token_id"):
+            value = text.get(key, original.get(key))
+            if value is not None:
+                metadata[key] = value
     checkpoint = reader(name)
     source = getattr(checkpoint, "text_source", checkpoint.sources)
     with torch.device("meta"):
@@ -275,6 +286,7 @@ def export_decoder(settings, weights, output, base, limit, frozen, merge_lora=Tr
     _json(output / "config.json", metadata)
     if base is not None:
         for filename in (
+            "generation_config.json",
             "tokenizer.json",
             "tokenizer_config.json",
             "special_tokens_map.json",
