@@ -31,7 +31,7 @@ The single-GPU plots show Qwen3.5-9B full fine-tuning on the top row and Qwen3.5
 | [![Qwen3.5-9B full fine-tuning on one H100](docs/assets/frontier-qwen35-9b-h100.svg)](docs/assets/frontier-qwen35-9b-h100.svg) | [![Qwen3.5-9B full fine-tuning on one RTX 5090](docs/assets/frontier-qwen35-9b-rtx5090.svg)](docs/assets/frontier-qwen35-9b-rtx5090.svg) |
 | [![Qwen3.5-35B-A3B LoRA on one H100](docs/assets/frontier-qwen35-35b-h100.svg)](docs/assets/frontier-qwen35-35b-h100.svg) | [![Qwen3.5-35B-A3B LoRA on one RTX 5090](docs/assets/frontier-qwen35-35b-rtx5090.svg)](docs/assets/frontier-qwen35-35b-rtx5090.svg) |
 
-Select a plot to enlarge it. [How we measured performance](docs/benchmarks.md#about-the-comparison-plots) · [Benchmarked workloads, plans and runtime traces](docs/benchmarks.md)
+[Benchmarked workloads, plans and runtime traces](docs/benchmarks.md)
 
 ## How LocalMotion works
 
@@ -72,4 +72,4 @@ Setup installs the engine, training service, client and CPU planner. For a separ
 
 ## Next steps
 
-[Python walkthrough](docs/python/build-measure-plan-execute.md) · [Runnable examples](examples/README.md) · [Parallelism](docs/python/advanced/build/parallelism.md) · [Full documentation](https://localmotion.readthedocs.io/en/latest/)
+[Python walkthrough](docs/python/build-measure-plan-execute.md) · [Runnable examples](examples/README.md) · [Full documentation](https://localmotion.readthedocs.io/en/latest/)

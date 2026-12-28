@@ -200,13 +200,11 @@ def test_root_readme_remains_a_minimal_entrypoint() -> None:
     assert "](docs/python/client.md)" in readme
 
     _, _, next_steps = readme.partition("\n## Next steps\n")
-    for target in (
+    assert _MARKDOWN_LINK.findall(next_steps) == [
         "docs/python/build-measure-plan-execute.md",
         "examples/README.md",
-        "docs/python/advanced/build/parallelism.md",
         "https://localmotion.readthedocs.io/en/latest/",
-    ):
-        assert f"]({target})" in next_steps
+    ]
 
 
 def test_readme_and_docs_show_the_same_training_frontiers() -> None:

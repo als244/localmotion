@@ -5,7 +5,7 @@ LocalMotion
    :start-after: # LocalMotion
    :end-before: ## Throughput vs. GPU memory
 
-:doc:`Install LocalMotion <install>` · :doc:`Start with Python <python/build-measure-plan-execute>` · :doc:`Parallelism <python/advanced/build/parallelism>` · :doc:`Benchmarked workloads <benchmarks>`
+:doc:`Install LocalMotion <install>` · :doc:`Start with Python <python/build-measure-plan-execute>` · :doc:`Benchmarked workloads <benchmarks>`
 
 .. _throughput-vs-gpu-memory:
 
@@ -21,7 +21,6 @@ Throughput vs. GPU memory
    :width: 100%
 
 The single-GPU plots compare Qwen3.5-9B full fine-tuning and Qwen3.5-35B-A3B LoRA.
-Select a plot to enlarge it.
 
 .. container:: frontier-grid
 
@@ -49,9 +48,9 @@ Select a plot to enlarge it.
          :alt: Qwen3.5-35B-A3B LoRA on one RTX 5090
          :width: 100%
 
-See :doc:`benchmarked workloads <benchmarks>` for measurement details, memory sweeps,
-plans and runtime traces. You can also :doc:`predict throughput across memory budgets
-offline <python/advanced/offline-sweeps>` for your own workload.
+See :doc:`benchmarked workloads <benchmarks>` for memory sweeps, plans and runtime
+traces. You can also :doc:`predict throughput across memory budgets offline
+<python/advanced/offline-sweeps>` for your own workload.
 
 How LocalMotion works
 ---------------------
