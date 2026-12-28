@@ -512,19 +512,27 @@ path as the first argument, or use the same converter from a shell.
 python -m localmotion.export_hf weights-final hf-final --base-checkpoint /models/qwen3
 ```
 
-Open the new directory with `AutoModelForCausalLM.from_pretrained("hf-final")`
-in a Transformers version that supports the architecture. The converter
+Load the result with `Model.from_pretrained("/absolute/path/to/hf-final")`
+or a reader that supports that text architecture and tensor layout. For
+architectures supported by Transformers, use
+`AutoModelForCausalLM.from_pretrained("hf-final")`. The converter
 never uploads to the Hub. It verifies the source archives, reconstructs each
 tensor across ranks and writes safetensors in a new directory. Allow host
 memory for a shard, the largest parameter and conversion workspace. Set
 `max_shard_bytes` to change the 5 GiB target. A larger tensor stays together.
 
-- Floating-point text decoders include Llama 3, OLMoE, Qwen3, Qwen3 MoE,
-  Qwen3.5, Qwen3.5 MoE and Qwen4 MoE. Qwen3.5 uses zero-centered norms.
-  Qwen4 requires a reader that recognizes `qwen4_moe_text`. Test compatibility
-  before choosing a serving runtime.
-  The export excludes vision towers and auxiliary prediction heads. Encoded
-  weights, GLM and Inkling export are unsupported.
+- Supported text decoders include Llama 3, OLMoE, Qwen3, Qwen3 MoE,
+  Qwen3.5, Qwen3.5 MoE, Qwen4 MoE, GLM-5.3, GLM-5.3-Flash and Inkling 2 Mini.
+  Qwen3.5 uses zero-centered norms. Vision towers and auxiliary prediction
+  heads are outside the text export. Check support for the exported model type
+  in your serving runtime, especially `qwen4_moe_text`, `glm_moe_dsa`,
+  `glm5_next_text` and `inkling2_loop_text`.
+- The output uses floating-point weights. GLM native 128 × 128 block FP8
+  weights and Inkling NVFP4 and MXFP8 expert banks expand to BF16 before
+  LoRA merging. GLM also writes dense routed experts in BF16 when exporting
+  FP32 masters. Allow additional disk space for the expanded model. Quantized
+  execution can give different logits. Other encoded formats, including
+  Qwen FP8 checkpoints, are unsupported.
 - When the export omits pretrained tensors, the converter uses an explicit
   `base_checkpoint` first. Otherwise it checks the original absolute path
   for a local model or the exact pinned revision in the local Hub cache
