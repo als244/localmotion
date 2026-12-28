@@ -74,6 +74,8 @@ Pretrain the Qwen3.5-0.8B text decoder from scratch on one GPU. The [example](ex
 python -m examples.quickstart
 ```
 
+Building and measuring can take several minutes before the first training update appears.
+
 In `runs/quickstart/`, open `memory.html` to explore the throughput curve, then compare the predicted schedule in `plans.html` with the final update in `runtime.html`. The [quickstart guide](docs/quickstart.md) shows how to try other budgets without training again.
 
 ## Next steps
