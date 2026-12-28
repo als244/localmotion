@@ -22,6 +22,7 @@ class Closable(Protocol):
 class _Owner[Value: Closable]:
     value: Value | None = None
     users: int = 0
+    exclusive: bool = False
     state: Literal["opening", "ready", "retiring", "failed"] = "opening"
 
 
@@ -91,6 +92,8 @@ class OwnerCache[Key: Hashable, Value: Closable]:
                     raise RuntimeError("owner cache is closing or closed")
                 existing = self._entries.get(key)
                 if existing is not None and existing.state == "ready":
+                    if existing.exclusive:
+                        raise TimeoutError("owner maintenance is in progress")
                     existing.users += 1
                     self._entries.move_to_end(key)
                     return existing
@@ -132,6 +135,21 @@ class OwnerCache[Key: Hashable, Value: Closable]:
             with self._mutex:
                 owner.users -= 1
                 assert owner.users >= 0
+
+    @contextmanager
+    def exclusive(self, key: Key) -> Iterator[Value]:
+        """Exclude live runs, creation and short-lived I/O for this owner only."""
+        with self.use(key) as value:
+            with self._mutex:
+                owner = self._entries[key]
+                if owner.users != 1:
+                    raise RuntimeError("owner still has active users")
+                owner.exclusive = True
+            try:
+                yield value
+            finally:
+                with self._mutex:
+                    owner.exclusive = False
 
     def close(self) -> None:
         with self._mutex:

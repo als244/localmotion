@@ -21,7 +21,7 @@ from ..config import (
 )
 from ..config.preparation import PresetDefaults
 from .captures import ProfilerManifest
-from .checkpoints import CheckpointManifest, WeightsManifest
+from .checkpoints import CheckpointManifest, RemovalReceipt, WeightsManifest
 from .components import ComponentSource, OutputSet
 from .controls import ControlSchema
 from .creation import PlanSelection, TrainingCreation
@@ -94,6 +94,7 @@ _KINDS: Mapping[str, type[Record]] = {
     "plans.report": PlanReportRequest,
     "plans.report_document": PlanReportDocument,
     "checkpoint.manifest": CheckpointManifest,
+    "generation.removal": RemovalReceipt,
     "weights.manifest": WeightsManifest,
     "metrics.page": MetricPage,
     "metrics.record": MetricRecord,

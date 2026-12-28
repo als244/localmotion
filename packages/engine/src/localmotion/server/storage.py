@@ -175,6 +175,14 @@ class ServiceStorage:
         with self._artifacts.use(owner) as artifacts:
             yield artifacts
 
+    @contextmanager
+    def maintain_artifacts(self, owner: str) -> Iterator[ArtifactStore]:
+        identifier(owner, "authenticated owner ID")
+        with self._mutex:
+            self._usable()
+        with self._artifacts.exclusive(owner) as artifacts:
+            yield artifacts
+
     def recover(self) -> None:
         with self._mutex:
             self._usable(recovered=False)

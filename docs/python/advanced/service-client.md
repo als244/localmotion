@@ -455,6 +455,28 @@ frozen before submission and returned in the manifest. The save future preserves
 its request identity and `.accepted()` observation. Request lookup exposes the
 same handle as `training.requests.get(request_id).result().checkpoint`.
 
+## Reclaim checkpoint storage
+
+Keep the handles returned by successful saves. Close active runs and finish
+transfers under this account before cleanup. To keep the two most recent saves,
+collect handles in submission order and preview the others.
+
+```python
+for old in saved[:-2]:
+    print(old.id, old.delete(dry_run=True).result())
+# After reviewing those byte counts, explicitly remove the old generations.
+for old in saved[:-2]:
+    old.delete().result()
+```
+
+The same methods work for weight exports. Deletion removes the manifest,
+its names and unshared rank files. Setup files stay in service storage.
+A retained generation that depends on this one blocks removal. A repeated
+delete returns zero if the exact generation is already gone. Request history
+still records the original reference. Its bytes are unavailable after removal.
+A name reused by a later save continues to point at that newer save.
+Local downloads are unaffected. There is no automatic deletion by default.
+
 ## Hugging Face import and export
 
 Use `Model.from_pretrained` for a supported Hugging Face checkpoint. For a

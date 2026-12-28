@@ -232,6 +232,7 @@ class ArtifactUploads:
                 if status.reference != reference:
                     raise ValueError("upload ID already names different content")
                 return status
+            store._index.check_identity(reference)
             store._capacity((reference.id,), reference.size_bytes)
             status = UploadStatus(
                 reference,

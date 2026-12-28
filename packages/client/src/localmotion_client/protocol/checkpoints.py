@@ -309,3 +309,18 @@ def _generation(
     if len({row.archive.id for row in ranks}) != len(ranks):
         raise ValueError(f"{kind} ranks must reference distinct archives")
     return info, ranks
+
+
+@dataclass(frozen=True)
+class RemovalReceipt(Record):
+    reference: ArtifactRef
+    size_bytes: int
+    dry_run: bool
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "reference", record(ArtifactRef, self.reference, "generation")
+        )
+        integer(self.size_bytes, "generation bytes")
+        if type(self.dry_run) is not bool:
+            raise TypeError("dry_run must be boolean")

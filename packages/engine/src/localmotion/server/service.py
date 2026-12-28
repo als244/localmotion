@@ -357,6 +357,7 @@ class Server:
             authentication=self.authentication,
             runs=self._jobs.access,
             artifacts=self._storage.artifacts,
+            maintain_artifacts=self._storage.maintain_artifacts,
             jobs=self._jobs,
             describe=describe,
             parameter_summary=partial(publish_summary, factory),

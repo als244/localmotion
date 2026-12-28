@@ -304,3 +304,30 @@ def uploads(
             exchange._reply(ArtifactUpload(status.reference))
             return
         raise KeyError("unknown upload route")
+
+
+def retention(exchange: _Handler, owner: str, name: str, reference: object) -> None:
+    from localmotion_client.protocol.checkpoints import RemovalReceipt
+
+    if not isinstance(reference, ArtifactRef) or reference.id != name:
+        raise ProtocolError("expected the exact generation reference")
+    maintenance = exchange.server.maintain_artifacts
+    if maintenance is None:
+        raise KeyError("artifact maintenance is unavailable")
+    dry_run = exchange.command == "POST"
+    try:
+        with maintenance(owner) as store:
+            if store.owner_id != owner:
+                raise PermissionError("generation removal crossed owner scope")
+            size = store.remove_generation(reference, dry_run=dry_run)
+    except RuntimeError:
+        exchange._reply(
+            ServiceError(
+                "generation_busy",
+                "Close active runs and transfers first. "
+                "Retained exports may depend on these weights.",
+            ),
+            409,
+        )
+        return
+    exchange._reply(RemovalReceipt(reference, size, dry_run))

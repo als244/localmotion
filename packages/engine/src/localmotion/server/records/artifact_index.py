@@ -88,6 +88,9 @@ class ArtifactIndex:
                 "status BLOB NOT NULL)"
             )
             self._db.execute("CREATE INDEX upload_expiry ON uploads(expires_at)")
+            self._db.execute(
+                "CREATE TABLE removed (id TEXT PRIMARY KEY, reference BLOB NOT NULL)"
+            )
         except BaseException:
             if hasattr(self, "_db"):
                 self._db.close()
@@ -115,7 +118,30 @@ class ArtifactIndex:
             is not None
         )
 
+    def removed(self, name: str) -> ArtifactRef | None:
+        row = self._db.execute(
+            "SELECT reference FROM removed WHERE id=?", (name,)
+        ).fetchone()
+        return None if row is None else self._decode(row[0])
+
+    def remove(self, reference: ArtifactRef) -> None:
+        if self.get(reference.id) != reference:
+            raise ValueError("removal requires its exact committed artifact")
+        self._db.execute("DELETE FROM aliases WHERE artifact_id=?", (reference.id,))
+        self._db.execute("DELETE FROM artifacts WHERE id=?", (reference.id,))
+        self._db.execute(
+            "INSERT INTO removed VALUES (?, ?)",
+            (reference.id, reference_bytes(reference)),
+        )
+
+    def check_identity(self, reference: ArtifactRef) -> None:
+        previous = self.removed(reference.id)
+        if previous is not None and previous != reference:
+            raise ValueError("removed artifact ID already names different content")
+
     def insert(self, reference: ArtifactRef) -> None:
+        self.check_identity(reference)
+        self._db.execute("DELETE FROM removed WHERE id=?", (reference.id,))
         self._db.execute(
             "INSERT INTO artifacts VALUES (?, ?, ?)",
             (reference.id, storage_key(reference.id), reference_bytes(reference)),

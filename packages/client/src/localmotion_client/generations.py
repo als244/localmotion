@@ -46,6 +46,43 @@ class GenerationHandle[Manifest: CheckpointManifest | WeightsManifest](ArtifactH
             raise ValueError("artifact is not the expected generation manifest")
         return value, body
 
+    def delete(self, *, dry_run: bool = False) -> CallFuture[int]:
+        """Remove this saved generation and its unshared rank files.
+
+        Close active runs and finish transfers on this account first.
+        Request history keeps the original reference. Other generations
+        that depend on this one prevent its deletion.
+
+        Parameters
+        ----------
+        dry_run : bool, optional
+            Only preview how many bytes would be reclaimed.
+
+        Returns
+        -------
+        CallFuture of int
+            Artifact payload bytes removed or eligible for removal.
+            An exact retry after deletion returns zero.
+        """
+        from .protocol.checkpoints import RemovalReceipt
+        from .protocol.codec import ProtocolError
+
+        if type(dry_run) is not bool:
+            raise TypeError("dry_run must be boolean")
+
+        def remove() -> int:
+            result = self._service._request(
+                "POST" if dry_run else "DELETE",
+                f"/v1/artifacts/{self.id}/generation",
+                RemovalReceipt,
+                self.reference,
+            )
+            if result.reference != self.reference or result.dry_run != dry_run:
+                raise ProtocolError("receipt differs from requested removal")
+            return result.size_bytes
+
+        return self._service._work.submit(remove)
+
     def manifest(self) -> CallFuture[Manifest]:
         """Download and verify the manifest, without the worker files.
 

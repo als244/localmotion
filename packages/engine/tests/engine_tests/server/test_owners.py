@@ -233,3 +233,17 @@ def test_request_cleanup_failure_retains_exclusive_owner_for_retry(
     cache.close()
     with factory("a"):
         pass
+
+
+def test_maintenance_excludes_ordinary_borrows_in_both_directions():
+    cache = OwnerCache(Owner, max_owners=2)
+    with cache.use("first"), pytest.raises(RuntimeError), cache.exclusive("first"):
+        pass
+    with cache.exclusive("first"):
+        with pytest.raises(TimeoutError), cache.use("first"):
+            pass
+        with cache.use("other"):
+            pass
+    with cache.use("first"):
+        pass
+    cache.close()

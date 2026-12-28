@@ -204,6 +204,8 @@ class HTTPService(ThreadingHTTPServer):
         runs: Callable[[RunIdentity], AbstractContextManager[RunAccess]],
         artifacts: Callable[[str], AbstractContextManager[ArtifactStore]],
         memory: BufferBudget,
+        maintain_artifacts: Callable[[str], AbstractContextManager[ArtifactStore]]
+        | None = None,
         jobs: RunJobs | None = None,
         describe: Callable[[TrainingDescription], TrainingPreview] | None = None,
         parameter_summary: Callable[
@@ -222,6 +224,7 @@ class HTTPService(ThreadingHTTPServer):
         self.incarnation = identifier(incarnation, "server incarnation")
         self.authentication, self.runs, self.artifacts = authentication, runs, artifacts
         self.memory = memory
+        self.maintain_artifacts = maintain_artifacts
         self.jobs = jobs
         # The deployment callback reserves its CPU resolution envelope. HTTP
         # keeps decoded request/response metadata in its existing scratch owner.
@@ -589,6 +592,17 @@ class _Handler(BaseHTTPRequestHandler):
             and not query
         ):
             artifact_routes.download(self, owner, parts[2])
+            return
+        if (
+            len(parts) == 4
+            and parts[:2] == ("v1", "artifacts")
+            and parts[3] == "generation"
+            and self.command in ("POST", "DELETE")
+            and not query
+        ):
+            if self.headers.get("Content-Type") != CONTROL_MEDIA_TYPE:
+                raise ProtocolError("generation requires a control record")
+            artifact_routes.retention(self, owner, parts[2], body.record())
             return
         if (
             len(parts) == 4

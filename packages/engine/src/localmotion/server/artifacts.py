@@ -150,16 +150,23 @@ class ArtifactStore:
             if row.kind == "artifact.alias":
                 self._index.set_alias(ArtifactAlias.from_dict(dict(row.data)))
                 continue
+            if row.kind == "artifact.remove":
+                self._forget(ArtifactRef.from_dict(dict(row.data)))
+                continue
             if row.kind != "artifact.put":
                 raise ValueError("unknown committed artifact record")
             reference = ArtifactRef.from_dict(dict(row.data))
-            with self._open(reference):
-                pass
             self._index.insert(reference)
             self._bytes += reference.size_bytes
             self._count += 1
-        # The exclusive journal writer owns these private directories. Published
-        # references are never swept; uncertain commits were reconciled above.
+        # A later removal may already have unlinked a historical put. Validate
+        # only the final live set before sweeping abandoned payloads.
+        cursor = ""
+        while page := self._index.page(cursor, 128):
+            for ref in page:
+                with self._open(ref):
+                    pass
+            cursor = page[-1].id
         with os.scandir(self._data) as entries:
             for entry in entries:
                 if not re.fullmatch(r"[0-9a-f]{64}", entry.name):
@@ -180,6 +187,44 @@ class ArtifactStore:
                     raise ValueError("unexpected file in private artifact staging")
                 shutil.rmtree(entry.path)
         _sync_directory(self._scratch)
+
+    def _forget(self, ref: ArtifactRef) -> None:
+        self._index.remove(ref)
+        self._count -= 1
+        self._bytes -= ref.size_bytes
+
+    def remove_generation(self, reference: ArtifactRef, *, dry_run: bool) -> int:
+        """Remove only a verified generation under an exclusive service lease."""
+        from .retention import removal_set
+
+        with self._mutex:
+            self._usable()
+            if type(dry_run) is not bool:
+                raise TypeError("dry_run must be boolean")
+            if (
+                self._readers
+                or self._pending
+                or self._receiving
+                or self._index.upload_page("", 1)
+            ):
+                raise RuntimeError("artifact readers or writers are active")
+            if self._index.removed(reference.id) == reference:
+                return 0
+            targets = removal_set(self, reference)
+            if not dry_run:
+                try:
+                    self._journal.append(
+                        [("artifact.remove", ref.to_dict()) for ref in targets]
+                    )
+                    for ref in targets:
+                        self._forget(ref)
+                    for ref in targets:
+                        self._path(ref).unlink()
+                    _sync_directory(self._data)
+                except BaseException:
+                    self._broken = True
+                    raise
+            return sum(ref.size_bytes for ref in targets)
 
     def _usable(self) -> None:
         if self.closed:
@@ -271,6 +316,7 @@ class ArtifactStore:
                 if existing != reference:
                     raise ValueError("artifact ID already names different content")
                 return existing
+            self._index.check_identity(reference)
             ids = (reference.id,)
             self._capacity(ids, reference.size_bytes)
             delivery = FileDelivery(
@@ -389,6 +435,8 @@ class ArtifactStore:
                 # A different producer may have committed another new name
                 # since staging. Check before linking files or appending records.
                 self._alias_capacity(alias)
+            for reference in references:
+                self._index.check_identity(reference)
             try:
                 # Link only after hashing the complete stream. The same
                 # filesystem keeps this bounded and avoids a second copy.
