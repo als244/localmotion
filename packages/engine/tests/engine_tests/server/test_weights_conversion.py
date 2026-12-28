@@ -334,3 +334,23 @@ def test_portable_weights_reopen_without_source_service_at_new_world_size(
         moved = execute(artifacts, resolved, {**options, "root": tmp_path})
         assert moved.manifest.info.world_size == 4
         assert moved.manifest.info.weights == "master"
+
+
+@pytest.mark.parametrize("precision", ["compute", "master"])
+def test_logical_weights_read_shards_at_export_precision(tmp_path, precision):
+    from localmotion.checkpoint.logical_weights import logical_weights
+    from localmotion_client.downloads import generation_files
+
+    directory = tmp_path / "download"
+    with exported(tmp_path, weights=precision) as (artifacts, source, _, _):
+        (directory / "ranks").mkdir(parents=True)
+        (directory / "manifest.json").write_bytes(encode(source.manifest))
+        for name, ref in generation_files(source.manifest).items():
+            with artifacts.open(ref) as stream:
+                (directory / name).write_bytes(stream.read())
+    with logical_weights(directory) as (_, _, state):
+        expected = WEIGHT if precision == "master" else WEIGHT.bfloat16()
+        torch.testing.assert_close(state["linear.weight"], expected, atol=0, rtol=0)
+    (directory / "ranks" / "rank-00001.lm").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checksum"), logical_weights(directory):
+        pytest.fail("opened a corrupt archive")

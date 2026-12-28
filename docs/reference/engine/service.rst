@@ -12,6 +12,8 @@ Server and deployment
 
 .. autofunction:: localmotion.local_client
 
+.. autofunction:: localmotion.export_huggingface
+
 .. autoclass:: localmotion.server.Server
 
 .. autoclass:: localmotion.server.NodeDaemon

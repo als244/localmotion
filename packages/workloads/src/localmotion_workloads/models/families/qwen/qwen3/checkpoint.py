@@ -69,9 +69,17 @@ class Qwen3Checkpoint(Checkpoint):
     config_from_metadata = staticmethod(from_huggingface)
 
     def sources(self, name: str, config) -> Source:
+        if (
+            name == "embed.weight"
+            and config.tied_embeddings
+            and "lm_head.weight" in self.reader.info
+        ):
+            return tied("model.embed_tokens.weight", "lm_head.weight")
+        return self.text_source(name, config)
+
+    @staticmethod
+    def text_source(name, config):
         if name == "embed.weight":
-            if config.tied_embeddings and "lm_head.weight" in self.reader.info:
-                return tied("model.embed_tokens.weight", "lm_head.weight")
             return tensor("model.embed_tokens.weight")
         if name == "final_norm.weight":
             return tensor("model.norm.weight")

@@ -455,6 +455,56 @@ frozen before submission and returned in the manifest. The save future preserves
 its request identity and `.accepted()` observation. Request lookup exposes the
 same handle as `training.requests.get(request_id).result().checkpoint`.
 
+## Hugging Face import and export
+
+Use `Model.from_pretrained` for a supported Hugging Face checkpoint. For a
+local directory, use its absolute path on the training service. Enable
+`verify_checksums=True` to pin the contents of the base weights when moving
+between filesystems. After training, convert on a CPU machine with the
+engine and workload packages installed.
+
+```python
+import localmotion
+from localmotion_client import Model
+
+model = Model.from_pretrained("/models/qwen3", verify_checksums=True)
+# Use model when creating the training client and train normally.
+weights = training.export_weights(weights="compute").result()
+localmotion.export_huggingface(weights, "hf-final", base_checkpoint="/models/qwen3")
+```
+
+A handle downloads into temporary storage under the output parent. To convert
+a previously downloaded [weights directory](#weight-exports) instead, pass its
+path as the first argument, or use the same converter from a shell.
+
+```bash
+python -m localmotion.export_hf weights-final hf-final --base-checkpoint /models/qwen3
+```
+
+Open the new directory with `AutoModelForCausalLM.from_pretrained("hf-final")`
+in a Transformers version that supports the architecture. The converter
+never uploads to the Hub. It verifies the source archives, reconstructs each
+tensor across ranks and writes safetensors in a new directory. Allow host
+memory for a shard, the largest parameter and conversion workspace. Set
+`max_shard_bytes` to change the 5 GiB target. A larger tensor stays together.
+
+- Floating-point text decoders include Llama 3, OLMoE, Qwen3, Qwen3 MoE,
+  Qwen3.5, Qwen3.5 MoE and Qwen4 MoE. Qwen3.5 uses zero-centered norms.
+  Qwen4 requires a reader that recognizes `qwen4_moe_text`. Test compatibility
+  before choosing a serving runtime.
+  The export excludes vision towers and auxiliary prediction heads. Encoded
+  weights, GLM and Inkling export are unsupported.
+- Supply the **original** local Hugging Face directory to copy tokenizer files
+  or restore omitted pretrained tensors. The loader checks the recorded file
+  pins. Metadata-pinned local shards require matching modification times.
+  Frozen parameters from a recorded random initializer can be regenerated.
+  An omitted base from another LocalMotion artifact requires separate conversion.
+- LoRA defaults to a merged model, including split projections and shared
+  expert factors. For a pretrained model with only direct linear projections
+  adapted, use `merge_lora=False` or `--adapter-only` to write a PEFT adapter.
+  Load it on the matching base with `PeftModel.from_pretrained(base, "adapter")`.
+  Merged low-precision weights can round differently during inference.
+
 ## Weight exports
 
 `training.export_weights(name="inference").result()` returns a separate

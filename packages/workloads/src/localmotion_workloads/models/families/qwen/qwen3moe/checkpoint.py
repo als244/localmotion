@@ -35,7 +35,8 @@ BLOCK = {
 class Qwen3MoECheckpoint(Checkpoint):
     config_from_metadata = staticmethod(from_huggingface)
 
-    def sources(self, name: str, config) -> Source:
+    @staticmethod
+    def sources(name: str, config) -> Source:
         if name == "embed.weight":
             return tensor("model.embed_tokens.weight")
         if name == "final_norm.weight":

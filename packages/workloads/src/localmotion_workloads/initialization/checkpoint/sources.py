@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from math import prod
 
@@ -23,6 +23,17 @@ class Source:
     shape: tuple[int, ...] | None = None
     # Large banks can identify the file tensors touched by one destination slice.
     release_keys: Callable[[int, int], Sequence[str]] | None = None
+
+    inverse: Callable[[torch.Tensor], Iterable[torch.Tensor]] | None = None
+
+    def split(self, value: torch.Tensor):
+        """Yield file tensors in the same order as the import mapping."""
+        if self.inverse is None:
+            if self.assemble is not None or len(self.keys) != 1:
+                raise ValueError(f"no inverse for checkpoint transform {self.keys}")
+            yield self.keys[0], value
+            return
+        yield from zip(self.keys, self.inverse(value), strict=True)
 
     def geometry(self, reader):
         return (
@@ -79,9 +90,18 @@ def tensor(key: str) -> Source:
     return Source((key,), flat_keys=(key,))
 
 
-def concatenated(*keys: str, dim: int = 0) -> Source:
+def concatenated(
+    *keys: str, dim: int = 0, sizes: tuple[int, ...] | None = None
+) -> Source:
     """Several tensors joined along ``dim``, in the order given."""
     from .ranges import copy_parts
+
+    def inverse(value):
+        if sizes is None and value.size(dim) % len(keys):
+            raise ValueError("unequal projections need explicit split sizes")
+        return value.split(
+            sizes or (value.size(dim) // len(keys),) * len(keys), dim=dim
+        )
 
     parts = tuple(tensor(key) for key in keys)
     return Source(
@@ -91,6 +111,7 @@ def concatenated(*keys: str, dim: int = 0) -> Source:
         if dim == 0
         else None,
         flat_keys=tuple(keys) if dim == 0 else None,
+        inverse=inverse,
     )
 
 
@@ -117,6 +138,11 @@ def bank(experts: Sequence[Source]) -> Source:
         keys,
         assemble,
         lambda reader, offset, target: copy_parts(experts, reader, offset, target),
+        inverse=lambda value: (
+            part
+            for expert, row in zip(experts, value, strict=True)
+            for _, part in expert.split(row)
+        ),
         flat_keys=keys
         if all(part.flat_keys == part.keys for part in experts)
         else None,
@@ -131,6 +157,11 @@ def deinterleaved(key: str, heads: int) -> Source:
         lambda values: deinterleave_heads(values[0], heads),
         lambda reader, offset, target: copy_deinterleaved(
             reader.tensor(key), heads, offset, target
+        ),
+        inverse=lambda value: (
+            value.reshape(2, heads, -1, value.shape[1])
+            .transpose(0, 1)
+            .reshape_as(value),
         ),
     )
 

@@ -69,6 +69,11 @@ def block_source(prefix: str, rest: str, config, kind: str) -> Source | None:
             return concatenated(
                 prefix + "linear_attn.in_proj_qkv.weight",
                 prefix + "linear_attn.in_proj_z.weight",
+                sizes=(
+                    2 * config.lin_k_heads * config.lin_k_head_dim
+                    + config.lin_v_heads * config.lin_v_head_dim,
+                    config.lin_v_heads * config.lin_v_head_dim,
+                ),
             )
         if rest == "mixer.w_ba.weight":
             return concatenated(
@@ -84,16 +89,21 @@ class Qwen35Checkpoint(Checkpoint):
     config_from_metadata = staticmethod(from_huggingface)
     ignored_prefixes = ("model.visual.", "mtp.")
 
-    def sources(self, name: str, config) -> Source:
+    def sources(self, name, config):
+        prefix = "model." if "model.embed_tokens.weight" in self.reader.info else PREFIX
+        return self.text_source(name, config, prefix)
+
+    @staticmethod
+    def text_source(name, config, prefix="model.") -> Source:
         if name.startswith("visual."):
             return tensor("model." + name)
         if name == "embed.weight":
-            return tensor(PREFIX + "embed_tokens.weight")
+            return tensor(prefix + "embed_tokens.weight")
         if name == "final_norm.weight":
-            return tensor(PREFIX + "norm.weight")
+            return tensor(prefix + "norm.weight")
         if name == "lm_head.weight":
             return tensor(
-                PREFIX + "embed_tokens.weight"
+                prefix + "embed_tokens.weight"
                 if config.tied_embeddings
                 else "lm_head.weight"
             )
@@ -101,7 +111,7 @@ class Qwen35Checkpoint(Checkpoint):
         if block is not None:
             layer, rest = block
             source = block_source(
-                f"{PREFIX}layers.{layer}.", rest, config, config.layer_kind(layer)
+                f"{prefix}layers.{layer}.", rest, config, config.layer_kind(layer)
             )
             if source is not None:
                 return source

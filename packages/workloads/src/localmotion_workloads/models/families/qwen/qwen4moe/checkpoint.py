@@ -48,29 +48,39 @@ class Qwen4MoECheckpoint(Qwen35MoECheckpoint):
         return self._sources[key]
 
     def sources(self, name, config):
-        final = "final_norm."
-        if name.startswith(final):
+        source = self._special_source(name, self.prefix)
+        if source is None:
+            return super().sources(name, config)
+        if (
+            name.endswith(".ngram_embedding.weight")
+            and source.keys[0] not in self.reader.info
+        ):
+            table = source.keys[0].removesuffix("weight")
+            return concatenated(
+                *(f"{table}shard_{i}.weight" for i in range(config.split_ngram_parts))
+            )
+        return source
+
+    @staticmethod
+    def text_source(name, config, root="model."):
+        return Qwen4MoECheckpoint._special_source(
+            name, root
+        ) or Qwen35MoECheckpoint.text_source(name, config, root)
+
+    @staticmethod
+    def _special_source(name, root):
+        if name.startswith("final_norm."):
             return tensor(
-                self.prefix + "hyper_connection_mixer." + name.removeprefix(final)
+                root + "hyper_connection_mixer." + name.removeprefix("final_norm.")
             )
         block = layer_name(name)
         if block is not None:
             index, rest = block
-            prefix = f"{self.prefix}layers.{index}."
-            if rest == "ple.ple_embedding.ngram_embedding.weight":
-                table = prefix + rest.removesuffix("weight")
-                if table + "weight" in self.reader.info:
-                    return tensor(table + "weight")
-                return concatenated(
-                    *(
-                        f"{table}shard_{i}.weight"
-                        for i in range(config.split_ngram_parts)
-                    )
-                )
+            prefix = f"{root}layers.{index}."
             if rest.startswith(
                 ("ple.", "attn_hyper_connection.", "mlp_hyper_connection.")
             ):
                 return tensor(prefix + rest)
             if rest.startswith("mixer.indexer."):
                 return tensor(prefix + "self_attn." + rest.removeprefix("mixer."))
-        return super().sources(name, config)
+        return None

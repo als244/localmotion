@@ -70,6 +70,8 @@ def _check_files(directory, manifest, before, header_digests, *, verify_payloads
                 raise ValueError(
                     f"local checkpoint shard metadata differs: {file.name}"
                 )
+        elif verify_payloads and len(file.checksum) != 64:
+            weight_files.verify(directory / file.name, file)
         elif (verify_payloads or not weight_files.shard_name(file.name)) and (
             sha256_file(directory / file.name, file.size) != file.checksum
         ):
@@ -142,13 +144,20 @@ def disk_bytes(manifest):
 def snapshot(reference, manifest, runtime):
     if runtime.disk_bytes < disk_bytes(manifest):
         raise ValueError("local checkpoint links exceed admitted initialization disk")
+    with verified_directory(reference, manifest, runtime.cache_root) as directory:
+        yield directory
+
+
+@contextmanager
+def verified_directory(reference, manifest, cache):
+    """Pin the same local files for initialization and offline weight conversion."""
     source = Path(reference).resolve(strict=True)
     before = {file.name: _identity(source / file.name) for file in manifest}
     header_digests = {}
     headers.read(source, manifest, header_digests=header_digests)
     _check_files(source, manifest, before, header_digests, verify_payloads=True)
     _check_unchanged(source, before)
-    with TemporaryDirectory(prefix="local-weights-", dir=runtime.cache_root) as root:
+    with TemporaryDirectory(prefix="local-weights-", dir=cache) as root:
         directory = Path(root)
         for name in before:
             target = directory.joinpath(*PurePosixPath(name).parts)

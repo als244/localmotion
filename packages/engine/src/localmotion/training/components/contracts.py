@@ -19,12 +19,17 @@ from localmotion_client.protocol.operations import OperationKey
 from .allocations import allocation_invariants
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
+    import torch
+
     from localmotion.parallelism import InputPlacement, Parallelism
     from localmotion.pytorch.capture.gradients import GradientDestinationRule
     from localmotion.training.inputs.adapters import InputAdapter, InputLayout
     from localmotion_client.datum import Datum
     from localmotion_client.inputs.validation import ValidatedBatch
     from localmotion_client.messages import Message
+    from localmotion_client.protocol.frozen import FrozenBase
     from localmotion_client.protocol.training import ResolvedTraining
 
     from .build import ModelBuild, ModelBuildContext
@@ -105,8 +110,29 @@ class ModelComponent:
         Callable[[Any, InputSchema, InputPlacement], InputPlacement] | None
     ) = None
 
+    #: Write a CPU weights export into an empty Hugging Face directory.
+    export_huggingface: (
+        Callable[
+            [
+                Any,
+                Mapping[str, torch.Tensor],
+                Path,
+                Path | None,
+                int,
+                FrozenBase | None,
+                bool,
+            ],
+            None,
+        ]
+        | None
+    ) = None
+
     def __post_init__(self) -> None:
         versioned_id(self.id)
+        if self.export_huggingface is not None and not callable(
+            self.export_huggingface
+        ):
+            raise TypeError("export_huggingface must be callable")
         object.__setattr__(
             self, "parameter_dtypes", parameter_dtypes(self.parameter_dtypes)
         )

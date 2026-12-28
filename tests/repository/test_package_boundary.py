@@ -22,6 +22,7 @@ def test_top_level_public_surface_is_explicit() -> None:
         "build_step",
         "build_training",
         "local_client",
+        "export_huggingface",
         "prebuild_training",
         "plan_training",
         "write_memory_report",

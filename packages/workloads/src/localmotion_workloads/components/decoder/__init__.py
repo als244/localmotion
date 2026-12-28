@@ -14,6 +14,12 @@ from ..source import component_source
 from . import configuration
 
 
+def _export_huggingface(*args):
+    from localmotion_workloads.initialization.huggingface import export_decoder
+
+    export_decoder(*args)
+
+
 def _create_training_decoder(factory, settings):
     model = factory(settings)
     if getattr(settings, "vision", None) is not None:
@@ -193,6 +199,7 @@ def register(
             layout_implementation=expert_parallel.layout_implementation
             if settings.moe
             else None,
+            export_huggingface=_export_huggingface,
             context_inputs=preparation.context_inputs if context_parallel else None,
             build=partial(_context_build, base=build) if context_parallel else build,
             capture_context=capture_context,
