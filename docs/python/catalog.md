@@ -106,6 +106,7 @@ see the [client setup example](client.md#create-a-training-run). Optional
 | --- | --- |
 | `cross_entropy` | Weighted next-token cross entropy for pretraining or supervised fine-tuning. |
 | `clipped_policy` | Clipped policy objective using caller-supplied old logprobs and advantages. |
+| [`kl_distill`](advanced/objectives.md#sparse-teacher-distributions) | Forward KL or soft cross-entropy from top-k teacher probabilities. |
 | `moe_balance` | Router load-balancing loss for a model exposing router statistics. |
 | `weighted_squared_error` | Weighted squared error for the supplied regression model. |
 

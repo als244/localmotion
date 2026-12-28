@@ -52,7 +52,8 @@ def context_inputs(config, schema, placement, *, replicated=()):
         elif (
             field.batching == "pack"
             and field.pack_axis == 0
-            and tuple(field.shape) == ("position",)
+            and tuple(field.shape[:1]) == ("position",)
+            and all(isinstance(n, int) for n in field.shape[1:])
         ):
             fields.append(InputFieldPlacement(path, "slice", 0))
         else:
@@ -316,12 +317,15 @@ def buffers(context, batch, paths, case):
     # Reserve packing headroom per microbatch, not the entire global batch's
     # sequence allowance. Empty sequence slots also cost kernel workspace.
     sizes = scale_microbatch_sizes(size, partitions, context.partition_shares)
+    tails = {
+        tuple(field.path): tuple(field.shape[1:]) for field in context.schema.fields
+    }
     return tuple(
         BufferShape(
             case.max_datums
             if case.max_datums is not None
             else slot_limit or _slots(limits, part_size),
-            {p: (part_size,) for p in paths},
+            {p: (part_size, *tails[p]) for p in paths},
         )
         for part_size in sizes
     )
@@ -356,6 +360,8 @@ def representative(context, batch, physical):
             values[path] = UniformIntegers(field.minimum, field.maximum)
         else:
             values[path] = True if field.dtype == "bool" else 0
+            if path == ("loss_inputs", "target_probs"):
+                values[path] = 1.0 / field.shape[-1]
     return RepresentativePattern(
         "packed_sequence_length_hint",
         [RepresentativeSample(values, {"position": length}, count=count)],

@@ -11,6 +11,7 @@ def register(registry):
     from localmotion_workloads.models.families import families
 
     from .adamw import register as register_adamw
+    from .distillation import register as register_distillation
     from .module_boundaries import register as register_module_boundaries
     from .moe_objective import register as register_moe_objective
     from .pretrained import register as register_pretrained
@@ -19,6 +20,7 @@ def register(registry):
 
     register_adamw(registry)
     register_token(registry)
+    register_distillation(registry)
     register_moe_objective(registry)
     for family in families():
         if family.training is not None:

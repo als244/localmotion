@@ -11,6 +11,7 @@ trainable parameters. These objectives support full-parameter, partial-parameter
 | Supervised fine-tuning (SFT) | `cross_entropy` | Assistant-target masks |
 | GRPO | `clipped_policy` | Response masks, old logprobs and group-relative advantages; optional reference logprobs |
 | PPO actor update | `clipped_policy` | Response masks, old logprobs and caller-computed per-token advantages |
+| Logit distillation | `kl_distill` | Top-k teacher IDs and probabilities for each prediction |
 | Response distillation | `cross_entropy` | Teacher-generated responses and their target masks |
 
 ## Prepare the objective
@@ -191,11 +192,49 @@ This transfers teacher-generated sequences, as in
 in a separate inference service or produce an offline dataset. Teacher and student
 need not share token IDs for this recipe because the responses are retokenized.
 
-Soft-target distillation instead needs teacher distributions aligned to the
-student vocabulary and a model/output contract exposing the needed student
-distribution. Implement that as a [custom objective](writing-extensions.md), with
-explicit temperature, reduction and masking. The built-in `cross_entropy` recipe
-above consumes token targets, not full teacher logits.
+## Sparse teacher distributions
+
+Use `kl_distill` with the packed text decoders when teacher and student share
+vocabulary IDs and token alignment. Set `top_k` before Build. For each input
+token, provide the teacher's next-token IDs and probabilities at the chosen
+temperature. The following example trains on two prediction positions.
+
+```python
+from localmotion_client import Datum, Objective
+
+objective = Objective(
+    "kl_distill", config={"top_k": 2, "mode": "forward_kl", "temperature": 2.0},
+)
+batch = [Datum(
+    inputs={"tokens": [12, 18]},
+    loss_inputs={
+        "target_ids": [[18, 27], [9, 14]],
+        "target_probs": [[0.55, 0.30], [0.70, 0.20]],
+        "loss_mask": [True, True],
+        "weights": [0.5, 0.5],
+    },
+)]
+```
+
+Both teacher arrays have shape `(positions, top_k)`. All IDs must be in range
+and all probabilities finite and between zero and one, even on masked rows.
+The objective combines duplicate IDs, normalizes each positive-mass teacher row
+and assigns zero probability to omitted IDs. Use `loss_mask=False` for positions
+without a teacher label. Zero-mass rows contribute zero loss and gradient.
+The default weights are one. To average, divide by the number of supervised
+positions across the whole batch.
+
+The student applies softmax to its logits divided by temperature over the full
+vocabulary. Each supervised row contributes its weight times temperature squared
+times either `KL(teacher || student)` or, with `mode="soft_ce"`, soft cross-entropy.
+The head processes a bounded number of vocabulary rows at a time and saves
+the gradients needed by backward. Reverse KL would require a teacher distribution
+with support outside the supplied top-k.
+
+To mix hard labels and teacher supervision, supply aligned `target_tokens`
+as well and use `Objective.sum({"hard": Objective("cross_entropy"), "soft": objective},
+weights={"soft": 0.25})`. The terms share decoder features, masks and token
+weights. Each term runs its own bounded vocabulary projection.
 
 ## Split updates and secondary terms
 
