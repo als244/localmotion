@@ -22,7 +22,7 @@ def future(name):
     return OperationFuture(RequestIdentity(name, "run", 1, "writer", 1, "server"))
 
 
-def result(pending, operation, *, loss=None, seconds=2):
+def result(pending, operation, *, loss=None, seconds=2, metrics=None):
     return TrainingResult(
         OperationResult(
             pending.identity,
@@ -31,6 +31,7 @@ def result(pending, operation, *, loss=None, seconds=2):
             "completed",
             1,
             loss=loss,
+            metrics=metrics or {},
             execution_seconds=seconds,
             grad_scale=1 if operation in ("step", "optim_step") else None,
         ),
@@ -168,3 +169,60 @@ def test_extras_in_completion_order_omit_pending_and_reject_invalid_cells():
             table.track("step", first, extras=extras)
     with pytest.raises(ValueError):
         CommandTable(extra_columns=("Loss",))
+
+
+@pytest.mark.parametrize(
+    "invalid", [True, False, float("inf"), -float("inf"), float("nan")]
+)
+def test_invalid_extra_numbers_rejected_before_tracking(invalid):
+    stream = io.StringIO()
+    table = CommandTable(stream=stream, extra_columns=("LR",), show_pending=True)
+    pending = future("first")
+    with pytest.raises(ValueError, match="finite number"):
+        table.track("step", pending, extras={"LR": invalid})
+    pending._set_result(result(pending, "step"))
+    assert not stream.getvalue()
+
+
+def test_metric_columns_follow_results_without_retaining_them():
+    stream = io.StringIO()
+    columns = {
+        "Correct": "top1_correct",
+        "Tokens": "valid_tokens",
+        "CE": "hard.loss_sum",
+    }
+    table = CommandTable(
+        stream=stream, extra_columns=("LR",), metric_columns=columns, show_pending=True
+    )
+    columns.clear()
+    first, second = future("first"), future("second")
+    table.track("forward", first)
+    table.track("step", second, extras={"LR": 0.1})
+    assert stream.getvalue().splitlines()[-1].split()[-4:] == ["0.1", "—", "—", "—"]
+    second._set_result(
+        result(second, "step", metrics={"hard.loss_sum": 0.12345678912345})
+    )
+    value = result(first, "forward", metrics={"top1_correct": 7, "valid_tokens": 9})
+    ref = weakref.ref(value)
+    first._set_result(value)
+    del first, value
+    gc.collect()
+    assert ref() is None
+    step, forward = stream.getvalue().splitlines()[-2:]
+    assert step.split()[-4:] == ["0.1", "—", "—", "0.123457"]
+    assert forward.split()[-4:] == ["—", "7", "9", "—"]
+    failed = future("failed")
+    failed._set_exception(RuntimeError("failed"))
+    table.track("forward", failed)
+    assert stream.getvalue().splitlines()[-1].split()[-4:] == ["—"] * 4
+
+
+def test_metric_columns_validate_titles_and_keys():
+    with pytest.raises(ValueError, match="unique"):
+        CommandTable(extra_columns=("CE",), metric_columns={"CE": "hard.loss_sum"})
+    with pytest.raises(ValueError, match="unique"):
+        CommandTable(metric_columns={"Loss": "loss_sum"})
+    with pytest.raises(ValueError, match="metric name"):
+        CommandTable(metric_columns={"CE": ""})
+    with pytest.raises(TypeError, match="mapping"):
+        CommandTable(metric_columns=("CE",))

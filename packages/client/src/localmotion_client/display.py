@@ -13,7 +13,7 @@ from statistics import mean, median
 from threading import RLock
 from typing import TYPE_CHECKING, TextIO
 
-from ._records import integer, number
+from ._records import integer, number, text
 from .protocol.operations import ComputeOperation
 
 if TYPE_CHECKING:
@@ -161,6 +161,7 @@ class _Row:
     batch: BatchStatistics | None
     planned_seconds: float | None
     extras: tuple[str, ...]
+    metrics: tuple[str, ...]
     completed: datetime | None = None
     status: str = "pending"
     loss: float | int | None = None
@@ -188,6 +189,10 @@ class CommandTable:
         Show submissions before they finish. Defaults to true on terminals.
     extra_columns : sequence of str, optional
         Additional column names in display order, up to 24 characters each.
+    metric_columns : mapping of str to str, optional
+        Column titles mapped to keys in `TrainingResult.metrics`. These
+        follow the extra columns. Pending, failed and missing values show
+        a dash. Each title must be unique and at most 24 characters.
 
     Attributes
     ----------
@@ -201,7 +206,7 @@ class CommandTable:
     ValueError
         If ``max_rows`` is below one or column names are invalid or repeated.
     TypeError
-        If a display flag has an invalid type.
+        If a display flag has an invalid type or metric_columns is not a mapping.
     """
 
     def __init__(
@@ -212,6 +217,7 @@ class CommandTable:
         show_supervised: bool = False,
         show_pending: bool | None = None,
         extra_columns: Sequence[str] = (),
+        metric_columns: Mapping[str, str] | None = None,
     ) -> None:
         if type(show_supervised) is not bool:
             raise TypeError("show_supervised must be a boolean")
@@ -243,16 +249,23 @@ class CommandTable:
             "Median",
             "Max",
         )
+        if metric_columns is not None and not isinstance(metric_columns, Mapping):
+            raise TypeError(
+                "metric_columns requires a mapping of titles to metric names"
+            )
+        metrics = dict(metric_columns or {})
+        self._metric_keys = tuple(text(key, "metric name") for key in metrics.values())
         self._extras = tuple(extra_columns)
+        additional = self._extras + tuple(metrics)
         if isinstance(extra_columns, str) or any(
             not isinstance(name, str)
             or not name.strip()
             or not name.isprintable()
             or len(name) > 24
-            for name in self._extras
+            for name in additional
         ):
-            raise ValueError("extra column names must be short printable strings")
-        if len(set(labels + self._extras)) != len(labels) + len(self._extras):
+            raise ValueError("column names must be short printable strings")
+        if len(set(labels + additional)) != len(labels) + len(additional):
             raise ValueError("column names must be unique")
         self._widths = (
             4,
@@ -271,8 +284,9 @@ class CommandTable:
             8,
             7,
             *tuple(max(10, len(name)) for name in self._extras),
+            *tuple(max(13, len(name)) for name in metrics),
         )
-        self._heading = self._line(labels + self._extras)
+        self._heading = self._line(labels + additional)
 
         def group(start: int, end: int, title: str) -> str:
             widths = self._widths[start:end]
@@ -321,8 +335,8 @@ class CommandTable:
             Estimated execution time, in seconds, shown beside the measured
             one, for example `BatchValidation.estimated_seconds`.
         extras : mapping, optional
-            Values for the extra columns. Omitted values display a dash.
-            Long values are truncated for display.
+            Printable strings or finite numbers for the extra columns.
+            Omitted values display a dash. Long values are truncated.
 
         Returns
         -------
@@ -352,13 +366,14 @@ class CommandTable:
         cells = []
         for i, name in enumerate(self._extras):
             value = values.get(name, "—")
-            if not isinstance(value, (str, int, float)) or not str(value).isprintable():
-                raise ValueError(
-                    "extra column values must be printable strings or numbers"
-                )
-            text = str(value)
+            if isinstance(value, str):
+                if not value.isprintable():
+                    raise ValueError("extra column values must be printable")
+            else:
+                number(value, "extra column value")
+            cell = str(value)
             width = self._widths[15 + i]
-            cells.append(text if len(text) <= width else text[: width - 1] + "…")
+            cells.append(cell if len(cell) <= width else cell[: width - 1] + "…")
         with self._lock:
             self._next += 1
             row = _Row(
@@ -368,6 +383,7 @@ class CommandTable:
                 batch,
                 planned_seconds,
                 tuple(cells),
+                ("—",) * len(self._metric_keys),
             )
             if self._pending:
                 self._rows.append(row)
@@ -383,6 +399,10 @@ class CommandTable:
                     result = source.result(0)
                     row.status = "done"
                     row.loss, row.seconds = result.loss, result.execution_seconds
+                    row.metrics = tuple(
+                        _metric_cell(result.metrics.get(key))
+                        for key in self._metric_keys
+                    )
                 if not self._pending:
                     self._rows.append(row)
                 self._render(row)
@@ -424,6 +444,7 @@ class CommandTable:
                 else f"{batch.lengths.median:,}".removesuffix(".0"),
                 "—" if batch is None else f"{batch.lengths.maximum:,}",
                 *row.extras,
+                *row.metrics,
             )
         )
 
@@ -465,3 +486,11 @@ class CommandTable:
             self._stream.write("\n".join(self._frame) + "\n")
         self._started = True
         self._stream.flush()
+
+
+def _metric_cell(value: int | float | None) -> str:
+    if value is None:
+        return "—"
+    # Preserve small counts exactly and never truncate a numeric exponent.
+    cell = str(value)
+    return cell if len(cell) <= 13 else f"{value:.6g}"

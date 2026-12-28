@@ -23,8 +23,23 @@ token/sequence counts and total sequence lengths. For SFT and RL batches with
 masked targets, use `CommandTable(show_supervised=True)` to add the
 **Supervised** column. It shows the total trained targets in the batch.
 **Min**, **Median** and **Max** summarize the input lengths of individual sequences.
-Use `extra_columns` to name your own columns and pass the values as `extras` when
-tracking a call. Missing values display a dash.
+Use `extra_columns` for values you know at submission time. Pass printable strings
+or finite numbers as `extras` when tracking a call.
+
+Use `metric_columns` for values the server returns on completion. Map each column
+title to a key in `result.metrics`. For example, a prepared `accuracy` evaluation
+can show the number of correct predictions and the number scored.
+
+```python
+table = CommandTable(metric_columns={"Correct": "top1_correct", "Scored": "valid_tokens"})
+pending = training.forward(eval_batch, outputs="accuracy")
+table.track("forward", pending)
+result = pending.result()
+```
+
+For a combined objective, use names such as `"hard.loss_sum"` for the term
+named `hard`. A dash marks pending calls, failed calls and metrics the operation
+did not return. The table only reads metrics already present in the result.
 
 Times in **Submitted** and **Completed** use your laptop's local clock; the timezone
 appears above the table. **Actual** comes from `result.execution_seconds`, excluding
