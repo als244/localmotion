@@ -2,7 +2,6 @@
 
 import argparse
 import math
-import os
 from contextlib import contextmanager
 from pathlib import Path
 from secrets import token_hex
@@ -11,7 +10,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 from localmotion import plan_training, write_memory_report
-from localmotion.server import Allocation, BearerTokens, Server
+from localmotion.server import BearerTokens, Server
 from localmotion_client import (
     BatchConfig,
     BuildCandidates,
@@ -130,13 +129,9 @@ def train(training, tokens, steps, planned_seconds, report):
 
 @contextmanager
 def local_service(root):
-    # Avoid parallelizing every small copy during weight initialization.
-    environment = dict(os.environ)
-    environment.setdefault("OMP_NUM_THREADS", "1")
     token = token_hex(32)
     server = Server(
         service_root=root,
-        allocation=Allocation(environment),
         authentication=BearerTokens({token: "quickstart"}),
     )
     with server.start(port=0):

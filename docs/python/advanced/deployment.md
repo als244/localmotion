@@ -48,6 +48,10 @@ communication on the target GPU topology. Plan needs CPU workers and a
 compatible workload package. Execute needs GPUs that satisfy a saved plan's
 memory and topology requirements.
 
+Each Execute worker defaults to `OMP_NUM_THREADS=1` to reduce CPU overhead
+during weight initialization. To override it, set `OMP_NUM_THREADS` in the
+environment of the local service or node daemon before startup.
+
 Phases can share a working directory or transfer `builds.lm`, `measurements.lm` and
 `plans.lm` as each file becomes available. For a complete example, see
 [Qwen3-30B-A3B pretraining](../../examples/qwen-pretraining.md).

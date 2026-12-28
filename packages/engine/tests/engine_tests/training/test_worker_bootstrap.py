@@ -238,12 +238,15 @@ def test_launch_rejects_unadmitted_pools_and_missing_rendezvous_before_spawn(
 
 
 @pytest.mark.parametrize("world", [1, 2])
+@pytest.mark.parametrize("threads", [None, "4"])
 @pytest.mark.parametrize("async_errors", [None, "0", "2"])
-def test_worker_launch_preserves_calibrated_nccl_error_handling(
-    tmp_path, world, async_errors
+def test_worker_launch_defaults_preserve_explicit_thread_and_nccl_settings(
+    tmp_path, world, threads, async_errors
 ):
     startup = replace(prepared_worker().startup, logical_by_worker=tuple(range(world)))
     environment = {"MASTER_ADDR": "127.0.0.1", "MASTER_PORT": "29500"}
+    if threads is not None:
+        environment["OMP_NUM_THREADS"] = threads
     if async_errors is not None:
         environment["TORCH_NCCL_ASYNC_ERROR_HANDLING"] = async_errors
     original = dict(environment)
@@ -273,6 +276,7 @@ def test_worker_launch_preserves_calibrated_nccl_error_handling(
     # must use that same default while preserving explicit backend settings.
     expected = "1" if world > 1 and async_errors is None else async_errors
     assert launched[0].get("TORCH_NCCL_ASYNC_ERROR_HANDLING") == expected
+    assert launched[0]["OMP_NUM_THREADS"] == (threads or "1")
     assert environment == original
 
 

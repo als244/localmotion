@@ -1,7 +1,26 @@
 """Fresh Python workers for repository clients, with one visible GPU per rank."""
 
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+
+
+def training_worker_environment(
+    environment: Mapping[str, str], *, rank: int, world_size: int
+) -> dict[str, str]:
+    """Set rank and thread defaults before the training worker imports PyTorch."""
+    child = {
+        **environment,
+        "RANK": str(rank),
+        "WORLD_SIZE": str(world_size),
+        "LOCAL_RANK": "0",
+        "LOCAL_WORLD_SIZE": "1",
+    }
+    # A host-wide OpenMP team per GPU makes small initialization copies expensive.
+    child.setdefault("OMP_NUM_THREADS", "1")
+    if world_size > 1:
+        # Match torchrun's default during preparation and communication calibration.
+        child.setdefault("TORCH_NCCL_ASYNC_ERROR_HANDLING", "1")
+    return child
 
 
 def worker_command(

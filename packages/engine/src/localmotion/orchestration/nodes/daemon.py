@@ -38,7 +38,10 @@ from localmotion.orchestration.launch.admission import (
 )
 from localmotion.orchestration.launch.connected import ConnectedProcess
 from localmotion.orchestration.launch.node_capacity import discover_capacity
-from localmotion.orchestration.launch.processes import worker_command
+from localmotion.orchestration.launch.processes import (
+    training_worker_environment,
+    worker_command,
+)
 from localmotion.orchestration.launch.row_hints import MAX_FRAMES, offer_rows
 from localmotion.training.components import load_registry
 from localmotion.training.worker.binary import _BINARY
@@ -564,18 +567,12 @@ class DaemonAssignments:
             if isinstance(key, str):
                 startup_keys.add(key)
 
-        child_env = {
-            **self._environment,
-            "RANK": str(rank),
-            "WORLD_SIZE": str(world_size),
-            "LOCAL_RANK": "0",
-            "LOCAL_WORLD_SIZE": "1",
-        }
+        child_env = training_worker_environment(
+            self._environment, rank=rank, world_size=world_size
+        )
         if world_size > 1:
             child_env["MASTER_ADDR"] = str(master_addr)
             child_env["MASTER_PORT"] = str(master_port)
-            child_env.setdefault("OMP_NUM_THREADS", "1")
-            child_env.setdefault("TORCH_NCCL_ASYNC_ERROR_HANDLING", "1")
         if self._model_root is not None:
             child_env["LOCALMOTION_MODEL_ROOT"] = str(self._model_root)
 

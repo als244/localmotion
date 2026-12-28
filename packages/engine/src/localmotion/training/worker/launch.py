@@ -12,7 +12,10 @@ from localmotion.orchestration.capture.files import (
 from localmotion.orchestration.launch.admission import NodeLease
 from localmotion.orchestration.launch.connected import ConnectedProcess
 from localmotion.orchestration.launch.log_files import LogFiles
-from localmotion.orchestration.launch.processes import worker_command
+from localmotion.orchestration.launch.processes import (
+    training_worker_environment,
+    worker_command,
+)
 
 from .channel import write_message
 from .group import WorkerGroup
@@ -107,22 +110,15 @@ def launch_worker(
         )
         return worker if capture is None else capture.command(worker)
 
-    base_environment = (
-        dict(environment)
-        if capture is None
-        else capture_worker_environment(environment, capture.directory / "tmp")
+    child_environment = training_worker_environment(
+        environment,
+        rank=startup.logical_by_worker.index(startup.scope.rank),
+        world_size=world,
     )
-    child_environment = {
-        **base_environment,
-        "RANK": str(startup.logical_by_worker.index(startup.scope.rank)),
-        "WORLD_SIZE": str(world),
-        "LOCAL_RANK": "0",
-        "LOCAL_WORLD_SIZE": "1",
-    }
-    if world > 1:
-        # Match torchrun's default used by preparation and communication
-        # calibration. Explicit settings must still agree with the saved Plan.
-        child_environment.setdefault("TORCH_NCCL_ASYNC_ERROR_HANDLING", "1")
+    if capture is not None:
+        child_environment = capture_worker_environment(
+            child_environment, capture.directory / "tmp"
+        )
     child = lease.launch(
         device_id,
         command,
