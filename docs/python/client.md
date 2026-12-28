@@ -131,6 +131,7 @@ Every call returns a future. A required result can fail publication after the we
 | `training.optim_step(optim={"lr": 0.0003}).result()` | Apply accumulated gradients once. |
 | `training.forward(batch).result()` | Evaluate without updating state. |
 | `training.save_checkpoint(name="latest").result()` | Save weights, optimizer state, and step count. |
+| `training.export_weights(weights="compute").result()` | Save inference weights for [Hugging Face export](advanced/service-client.md#hugging-face-import-and-export) or fresh training. |
 | `training.close().result()` | Release the run's workers. |
 
 A batch is a list of `Datum` records. [Data, batches and model inputs](data.md)
@@ -173,6 +174,26 @@ Each call runs a forward pass. Add the correct and valid counts separately
 before dividing across batches. The second call returns one FP32 sum of
 negative target log probabilities per sequence in input order. For
 per-token target log probabilities, prepare `"logprobs"` instead.
+
+## Export to Hugging Face
+
+With the engine and workload packages installed, convert the trained text model
+before closing the connection. Supply the original local Hugging Face directory
+to include tokenizer files and reconstruct frozen weights for LoRA.
+
+```python
+import localmotion
+
+weights = training.export_weights(weights="compute").result()
+localmotion.export_huggingface(
+    weights, "hf-final", base_checkpoint="/models/Qwen3.5-9B",
+)
+```
+
+Initialize a fresh run with `Model.from_pretrained("/absolute/path/to/hf-final")`
+on the service host. For the CPU command, supported families and adapter formats,
+see [Hugging Face import and export](advanced/service-client.md#hugging-face-import-and-export).
+To continue the same optimizer and update count, use a checkpoint.
 
 ## Save and resume
 
