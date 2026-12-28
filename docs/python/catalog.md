@@ -1,9 +1,31 @@
 # Models, optimizers and objectives
 
-The catalog is the set of components installed on the server: the models,
-optimizers and objectives you choose by name, such as the model `llama3`.
-Built-ins and the components an extension package adds use the same `Model`,
-`Optimizer` and `Objective` settings.
+Use `Model`, `Optimizer` and `Objective` to select components installed on the
+training server. Built-in components and [extensions](#extensions) use the same API.
+
+## Supported models and checkpoints
+
+Use `Model.from_pretrained("/models/checkpoint")` to load a checkpoint on the
+server. LocalMotion reads the architecture from the checkpoint metadata.
+For training from scratch, see [model architectures and presets](#model-architectures).
+
+| Family | Architecture | Text checkpoints and guides |
+| --- | --- | --- |
+| Qwen4 | `qwen4moe` | [35B-A3B (BF16 and FP8 guide)](../../packages/workloads/src/localmotion_workloads/models/families/qwen/qwen4moe/README.md) |
+| Qwen3.8 | `qwen35` | [27B](https://huggingface.co/Qwen/Qwen3.8-27B) |
+| Qwen3.8 MoE | `qwen35moe` | [2.4T-A95B](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B) · [2.4T-A95B-FP8](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B-FP8) · [FP8 LoRA example](../../examples/pipeline/qwen38_2p4t/README.md) |
+| Qwen3.6 | `qwen35` | [27B](https://huggingface.co/Qwen/Qwen3.6-27B) |
+| Qwen3.6 MoE | `qwen35moe` | [35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) |
+| Qwen3.5 | `qwen35` | [0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) · [2B](https://huggingface.co/Qwen/Qwen3.5-2B) · [4B](https://huggingface.co/Qwen/Qwen3.5-4B) · [9B](https://huggingface.co/Qwen/Qwen3.5-9B) · [27B](https://huggingface.co/Qwen/Qwen3.5-27B) |
+| Qwen3.5 MoE | `qwen35moe` | [35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) · [122B-A10B](https://huggingface.co/Qwen/Qwen3.5-122B-A10B) · [397B-A17B](https://huggingface.co/Qwen/Qwen3.5-397B-A17B) |
+| Qwen3 | `qwen3` | [0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) · [1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) · [4B](https://huggingface.co/Qwen/Qwen3-4B) · [8B](https://huggingface.co/Qwen/Qwen3-8B) · [14B](https://huggingface.co/Qwen/Qwen3-14B) · [32B](https://huggingface.co/Qwen/Qwen3-32B) |
+| Qwen3 MoE | `qwen3moe` | [30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B) · [235B-A22B](https://huggingface.co/Qwen/Qwen3-235B-A22B) |
+| GLM | `glm53` | [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3) |
+| GLM | `glm53_flash` | [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) |
+| Inkling | `inkling2_mini` | [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) |
+| Llama 3.2 | `llama3` | [1B](https://huggingface.co/meta-llama/Llama-3.2-1B) · [3B](https://huggingface.co/meta-llama/Llama-3.2-3B) |
+| Llama 3.1 | `llama3` | [8B](https://huggingface.co/meta-llama/Llama-3.1-8B) · [70B](https://huggingface.co/meta-llama/Llama-3.1-70B) · [405B](https://huggingface.co/meta-llama/Llama-3.1-405B) |
+| OLMoE | `olmoe` | [OLMoE-1B-7B-0125](https://huggingface.co/allenai/OLMoE-1B-7B-0125) |
 
 ## Model architectures
 

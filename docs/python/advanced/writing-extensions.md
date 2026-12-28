@@ -1,5 +1,9 @@
 # Writing extensions
 
+To train a custom PyTorch model directly, pass your module, optimizer, loss
+and example inputs to [`localmotion.build_step`](../phases.md#minimal-phase-calls).
+To make the model available through the training client, register it as an extension.
+
 An extension is an installed server package that adds components to the
 catalog: models, objectives, optimizers and the other kinds the
 [component hooks](components.md) describe. The package describes the

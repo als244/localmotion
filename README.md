@@ -43,19 +43,12 @@ LocalMotion compiles your PyTorch training step and measures compute, memory and
 
 ## Models
 
-For a custom PyTorch model, `localmotion.build_step` accepts your module, optimizer, loss and example inputs directly. You can also register the model in an extension package to train it through the client. See the [phase APIs](docs/python/phases.md) and [extension guide](docs/python/advanced/writing-extensions.md).
+LocalMotion supports full fine-tuning, partial fine-tuning and LoRA training.
 
-### Built-in models
+- **Built-in models** include Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Qwen4, GLM-5.3, GLM-5.3-Flash, Inkling-2-Mini, Llama 3 and OLMoE.
+- **Custom models** can be trained directly with your existing PyTorch module, optimizer and loss function.
 
-LocalMotion supports full-parameter, partial-parameter, and LoRA training. The model links below are representative checkpoints for text training. [Architecture names and presets](docs/python/catalog.md#model-architectures)
-
-| Family | Models |
-| --- | --- |
-| Inkling | [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) |
-| GLM | [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3)<br>[GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) |
-| Qwen | **Qwen4** [35B-A3B](packages/workloads/src/localmotion_workloads/models/families/qwen/qwen4moe/README.md)<br>**Qwen3.8** [27B](https://huggingface.co/Qwen/Qwen3.8-27B) · [2.4T-A95B](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B) · [2.4T-A95B-FP8 LoRA example](examples/pipeline/qwen38_2p4t/README.md)<br>**Qwen3.6** [27B](https://huggingface.co/Qwen/Qwen3.6-27B) · [35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B)<br>**Qwen3.5** [0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) · [2B](https://huggingface.co/Qwen/Qwen3.5-2B) · [4B](https://huggingface.co/Qwen/Qwen3.5-4B) · [9B](https://huggingface.co/Qwen/Qwen3.5-9B) · [27B](https://huggingface.co/Qwen/Qwen3.5-27B)<br>**Qwen3.5 MoE** [35B-A3B](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) · [122B-A10B](https://huggingface.co/Qwen/Qwen3.5-122B-A10B) · [397B-A17B](https://huggingface.co/Qwen/Qwen3.5-397B-A17B)<br>**Qwen3** [0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) · [1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) · [4B](https://huggingface.co/Qwen/Qwen3-4B) · [8B](https://huggingface.co/Qwen/Qwen3-8B) · [14B](https://huggingface.co/Qwen/Qwen3-14B) · [32B](https://huggingface.co/Qwen/Qwen3-32B)<br>**Qwen3 MoE** [30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B) · [235B-A22B](https://huggingface.co/Qwen/Qwen3-235B-A22B) |
-| OLMoE | [OLMoE-1B-7B-0125](https://huggingface.co/allenai/OLMoE-1B-7B-0125) |
-| Llama 3 | **Llama 3.2** [1B](https://huggingface.co/meta-llama/Llama-3.2-1B) · [3B](https://huggingface.co/meta-llama/Llama-3.2-3B)<br>**Llama 3.1** [8B](https://huggingface.co/meta-llama/Llama-3.1-8B) · [70B](https://huggingface.co/meta-llama/Llama-3.1-70B) · [405B](https://huggingface.co/meta-llama/Llama-3.1-405B) |
+[Supported models and checkpoints](docs/python/catalog.md#supported-models-and-checkpoints) · [Custom model guide](docs/python/advanced/writing-extensions.md)
 
 ## Install
 
