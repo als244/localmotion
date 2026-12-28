@@ -170,3 +170,10 @@ Each single-GPU example uses one sequence per update and prints the parameter su
 | [256K LoRA](../../examples/pipeline/qwen4/README.md#256k-lora) | 262,144 | 75 GiB | 256 GiB |
 | [64K last two blocks](../../examples/pipeline/qwen4/README.md#64k-last-two-blocks) | 65,536 | 24 GiB | 112 GiB |
 | [128K last two blocks](../../examples/pipeline/qwen4/README.md#128k-last-two-blocks) | 131,072 | 24 GiB | 112 GiB |
+
+```{toctree}
+:hidden:
+:maxdepth: 1
+
+advanced/objectives
+```

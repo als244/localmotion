@@ -91,7 +91,10 @@ its directory is removed without being published.
 Its `worker_startup_seconds`, 1,800 by default, is how long a started training
 worker may take to report ready. A worker binds its Plans and loads the run's
 model values in that time, so a large checkpoint on slow storage needs more.
-A worker that exits is reported at once; the wait bounds only one that hangs.
+A worker that exits is reported immediately. Check the failing rank and
+startup phase first. When available, the error includes an exit code or
+signal and a short excerpt from the worker's standard error. Increasing the
+timeout only helps a worker that is still loading.
 To change either envelope, replace it on the default limits:
 
 ```python

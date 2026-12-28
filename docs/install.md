@@ -78,7 +78,21 @@ For a custom workload, install its component package.
 
 ## Check a native build
 
-The local service, Build and Plan check the core library before doing work. Build and Measure workers also check their accelerator backend and PyTorch adapter. After an editable checkout changes native code, rerun `./scripts/setup.sh` with your original installation options. An ABI check detects interface mismatches. It cannot verify that the installed binary contains every source change.
+The local service, Build and Plan check the core library automatically.
+To check a CPU installation before starting the service, run the following.
+
+```python
+from localmotion.libraries import verify_libraries
+
+verify_libraries()
+```
+
+On a GPU training host, use `verify_libraries(training=True)` to also check
+the accelerator backend and PyTorch adapter, as Build and Measure workers do.
+The check returns silently on success and raises `RuntimeError` on failure.
+After changing native code in an editable checkout, rerun `./scripts/setup.sh`
+with your original installation options. A compatible interface alone cannot
+confirm that the binary includes the latest changes.
 
 ## Next steps
 

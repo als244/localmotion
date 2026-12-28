@@ -13,7 +13,7 @@ control schemas, come from `localmotion_client.extensions`. Start with
 
 | Component | What you implement |
 | --- | --- |
-| `ModelComponent` | A configuration type, model factory, input schema and weight initializer; optional packing, precision and LoRA hooks. |
+| `ModelComponent` | A configuration type, model factory, input schema and weight initializer, with optional hooks for packing, precision, LoRA and [Hugging Face export](#hugging-face-export). |
 | `ObjectiveComponent` | A loss function, its input/control/output declarations and padding semantics. |
 | `OptimizerComponent` | An optimizer factory and the scalar controls its captured update accepts. |
 
@@ -161,6 +161,13 @@ inputs and aligned targets; it returns every target logprob without requiring
 rollout fields or loss controls. Forward requests for `metrics` evaluate the
 declared loss and therefore require its fields. Omitted controls always revert
 to setup defaults.
+
+For [forward evaluation](../client.md#evaluate-a-batch), both objectives
+support `sequence_nll` and `accuracy`. The latter needs access to the
+vocabulary head. The [`kl_distill` objective](objectives.md#sparse-teacher-distributions)
+also needs that head. For these operations, the decoder's `token_features`
+provides `head` and `head_hidden` so the objective can process the vocabulary
+in bounded token chunks.
 
 `resolve_model` and `resolve_objective` validate configuration and return immutable
 portable settings, input schemas and provenance. Configuration factories return
@@ -325,6 +332,22 @@ by `Model.from_pretrained`) to choose their seed independently. This setting
 changes only newly generated adapter factors; base weights and rotary buffers
 are unchanged. Native resumable checkpoints preserve trained adapters and
 optimizer state through the engine's checkpoint path.
+
+### Hugging Face export
+
+To support [Hugging Face conversion](service-client.md#hugging-face-import-and-export)
+for a custom model, register `ModelComponent(export_huggingface=write_model, ...)`.
+Install the extension on the conversion host and pass its package name in
+`workload_packages` to `localmotion.export_huggingface`.
+
+The converter calls `write_model(config, weights, output, base_checkpoint,
+max_shard_bytes, frozen_base, merge_lora)` on CPU. Each lookup in `weights`
+reconstructs one logical tensor from the saved ranks. Read tensors as needed
+and write the model files to the empty `output` directory. The optional
+`base_checkpoint` path and `frozen_base` record let the hook resolve omitted
+weights. Honor the shard size and adapter choice or raise an error for an
+unsupported conversion. Return `None` after writing all files. The converter
+moves the directory to its final path only after the hook succeeds.
 
 ### Bounded model initialization
 
@@ -573,6 +596,13 @@ The preset's size units belong to its input contract. Explicit candidate lists
 replace inherited lists, fixed `chunking=None` remains unchunked, and complete
 cases preserve coupled choices. A coupled-case preset requires complete case
 overrides when changing its candidate axes.
+
+Two optional hooks help with short sequences. `default_max_datums(context, case)`
+can supply a slot count for a build case without an explicit limit. Return
+`None` to leave the limit unset. `describe_buffer(context, batch, buffer)`
+can return a short explanation of a physical buffer's capacity or `None`.
+The service includes up to 64 distinct messages in `TrainingPreview.buffer_notes`
+and displays them in the [batch preview](../data.md).
 
 The internal CPU resolver emits a portable `ResolvedPreparation` containing
 complete build cases, measurement/planning settings, source identity and each

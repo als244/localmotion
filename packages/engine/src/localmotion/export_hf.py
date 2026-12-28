@@ -42,7 +42,8 @@ def export_huggingface(
     Returns
     -------
     pathlib.Path
-        Published directory containing config.json and safetensors weights.
+        Local directory containing model configuration and safetensors
+        weights, or a PEFT adapter when ``merge_lora=False``.
     """
     if type(max_shard_bytes) is not int or max_shard_bytes <= 0:
         raise ValueError("max_shard_bytes must be a positive integer")

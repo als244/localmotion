@@ -12,8 +12,6 @@ Server and deployment
 
 .. autofunction:: localmotion.local_client
 
-.. autofunction:: localmotion.export_huggingface
-
 .. autoclass:: localmotion.server.Server
 
 .. autoclass:: localmotion.server.NodeDaemon
@@ -30,3 +28,13 @@ Authentication
 .. autoclass:: localmotion.server.NodeTokens
 
 .. autoclass:: localmotion.server.NodeAccess
+
+Hugging Face export
+-------------------
+
+First call `localmotion_client.TrainingClient.export_weights` to save the
+weights on the service. Pass the returned handle or a downloaded
+copy to the converter. See the :doc:`client workflow </python/client>` for
+the full round trip.
+
+.. autofunction:: localmotion.export_huggingface

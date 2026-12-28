@@ -290,3 +290,10 @@ For a contribution to the built-in catalog, follow the
 [family organization guide](../../development/workloads.md). The same public
 component hooks apply; each built-in family keeps its integration metadata in
 one declaration beside its architecture.
+
+```{toctree}
+:hidden:
+:maxdepth: 1
+
+components
+```

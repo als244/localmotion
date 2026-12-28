@@ -39,3 +39,21 @@ def test_the_reference_builds_and_documents_every_export(tmp_path):
     assert not missing, f"client exports absent from the reference: {missing}"
     missing = _undocumented(tmp_path, "engine", "localmotion", localmotion._PUBLIC)
     assert not missing, f"engine exports absent from the reference: {missing}"
+
+    # Excluded Markdown links silently fall back to GitHub. Check the rendered
+    # workflows too, since a complete API index alone cannot detect that.
+    guides = tmp_path / "python"
+    for page, target in (
+        ("client", "service-client.html#hugging-face-import-and-export"),
+        ("client", "service-client.html#weight-exports"),
+        ("client", "service-client.html#reclaim-checkpoint-storage"),
+        ("client", "command-table.html"),
+        ("catalog", "objectives.html#sparse-teacher-distributions"),
+        ("catalog", "components.html#text-objectives"),
+    ):
+        source = (guides / f"{page}.html").read_text(encoding="utf-8")
+        assert f'href="advanced/{target}"' in source, (page, target)
+        name, _, anchor = target.partition("#")
+        guide = (guides / "advanced" / name).read_text(encoding="utf-8")
+        if anchor:
+            assert f'id="{anchor}"' in guide, target

@@ -97,8 +97,19 @@ def load_localmotion_library() -> ctypes.CDLL:
 def verify_libraries(*, training: bool = False) -> None:
     """Check the compiled interfaces before a service or preparation phase starts.
 
-    Only accelerator workers load the PyTorch adapter. The probe never
-    installs an allocator, creates a device context or reserves a pool.
+    The probe never installs an allocator, creates a device context or
+    reserves a pool.
+
+    Parameters
+    ----------
+    training : bool, optional
+        Also check the PyTorch adapter and accelerator backend on a training
+        host. By default check the core library, planner and simulator.
+
+    Raises
+    ------
+    RuntimeError
+        If a required library or entry point is missing or incompatible.
     """
     try:
         load_localmotion_library()

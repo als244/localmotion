@@ -16,6 +16,8 @@ Operator setup and storage are in [Service deployment](deployment.md).
 - [Metrics and reports](#metrics-and-reports)
 - [Downloads](#downloads)
 - [Checkpoints](#checkpoints)
+- [Reclaim checkpoint storage](#reclaim-checkpoint-storage)
+- [Hugging Face import and export](#hugging-face-import-and-export)
 - [Weight exports](#weight-exports)
 - [Restore and state conversion](#restore-and-state-conversion)
 - [Uploads](#uploads)
@@ -466,7 +468,12 @@ collect handles in submission order and preview the others.
 ```python
 for old in saved[:-2]:
     print(old.id, old.delete(dry_run=True).result())
-# After reviewing those byte counts, explicitly remove the old generations.
+```
+
+Review the IDs and byte counts. To delete those generations permanently, run
+the following while the account is still idle.
+
+```python
 for old in saved[:-2]:
     old.delete().result()
 ```
@@ -528,8 +535,9 @@ memory for a shard, the largest parameter and conversion workspace. Set
 - LoRA defaults to a merged model, including split projections and shared
   expert factors. For a pretrained model with only direct linear projections
   adapted at a common rank and alpha, use `merge_lora=False` or `--adapter-only`
-  to write a PEFT adapter.
-  Load it on the matching base with `PeftModel.from_pretrained(base, "adapter")`.
+  to write `adapter_config.json` and `adapter_model.safetensors`.
+  Load that directory on the matching base with
+  `PeftModel.from_pretrained(base, "adapter")`.
   Merged low-precision weights can round differently during inference.
 
 ## Weight exports
@@ -649,7 +657,7 @@ default `resume=False`, a failed download removes this attempt's incomplete copy
 
 ## Uploads
 
-Upload a local file or downloaded checkpoint directory with
+Upload a local file, downloaded checkpoint or [weight export](#weight-exports) with
 `service.artifacts.upload(path).result()`. The returned handle refers to a saved
 artifact; uploading does not start workers or restore training state. File paths
 refer to the laptop. Keep the files unchanged until the future finishes.

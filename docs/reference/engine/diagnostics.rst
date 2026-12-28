@@ -5,6 +5,11 @@ Offline HTML reports of planned work, traced runtime measurements, and the
 typed exceptions raised by build, measurement, planning, and admission phases.
 (Live runtime failures raise `RuntimeExecutionError`.)
 
+Native library checks
+---------------------
+
+.. autofunction:: localmotion.libraries.verify_libraries
+
 Reports and traced steps
 ------------------------
 

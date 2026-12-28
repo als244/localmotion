@@ -34,8 +34,8 @@ extensions = [
     "myst_parser",
 ]
 
-# Core onboarding guides are built alongside the API reference; deeper guides
-# and architecture manuals stay linked on GitHub for now.
+# Build the client workflows and API reference together. Keep links to the
+# remaining source-only guides and architecture manuals on GitHub.
 exclude_patterns = [
     "_build",
     "_templates",
@@ -51,7 +51,16 @@ exclude_patterns = [
         f"python/advanced/{page.name}"
         for page in (ROOT / "docs/python/advanced").glob("*.md")
         if page.stem
-        not in {"deployment", "offline-sweeps", "planning", "writing-extensions"}
+        not in {
+            "command-table",
+            "components",
+            "deployment",
+            "objectives",
+            "offline-sweeps",
+            "planning",
+            "service-client",
+            "writing-extensions",
+        }
     ),
     "examples/README.md",
     "examples/diagnostics.md",

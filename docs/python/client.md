@@ -4,6 +4,10 @@ Fine-tune Qwen3.5-9B on UltraChat with the training client. The service builds, 
 
 ## Start the service
 
+For a single-machine script, [`localmotion.local_client()`](advanced/service-client.md#connection-and-setup)
+starts a private service and closes it when the `with` block ends. For a
+standalone service, follow the steps below.
+
 Generate a credential on the service host. Use the same value for `LOCALMOTION_TOKEN` on the client.
 
 ```bash
@@ -141,7 +145,7 @@ A batch is a list of `Datum` records. [Data, batches and model inputs](data.md)
 
 - **Per-update controls:** Pass `optim={"lr": ...}` on each `step()` or `optim_step()`. Optional `Optimizer(defaults=...)` supplies fallbacks without mutating defaults across calls.
 - **Prepared operations:** By default, setup prepares `step`. See the [split-update workflow](advanced/training-workflow.md) to prepare `forward_backward`, `optim_step`, and `forward` as well.
-- **Timings:** `result.execution_seconds` is the slowest worker's execution duration (excluding client staging, upload, queue wait, and report generation). Use it for step time and real token throughput.
+- **Timings:** `result.execution_seconds` is the slowest worker's execution duration (excluding client staging, upload, queue wait, and report generation). The [live command table](advanced/command-table.md) can display throughput, sequence lengths and selected metrics as calls finish.
 - **Batch caps:** `token_capacity` includes scheduled padding (e.g., a 128K cap cannot fit three 64K microbatches).
 
 ## Validate a batch
@@ -193,10 +197,13 @@ localmotion.export_huggingface(
 )
 ```
 
-Initialize a fresh run with `Model.from_pretrained("/absolute/path/to/hf-final")`
-on the service host. For the CPU command, supported families and adapter formats,
+The converter writes `hf-final` on the machine where you call it. Make that
+directory available to the service and pass its absolute path to
+`Model.from_pretrained("/absolute/path/to/hf-final")` for a fresh run.
+For the CPU command, supported families and adapter formats,
 see [Hugging Face import and export](advanced/service-client.md#hugging-face-import-and-export).
-To continue the same optimizer and update count, use a checkpoint.
+You can also [move a LocalMotion weight export between services](advanced/service-client.md#weight-exports)
+without converting it. To resume the same optimizer and update count, use a checkpoint.
 
 ## Save and resume
 
@@ -213,6 +220,7 @@ training = service.create_training_client(
 ```
 
 - Checkpoints stay in server storage; call `checkpoint.download("./checkpoint").result()` for a local copy.
+- After closing active runs, [preview and delete old checkpoints or weight exports](advanced/service-client.md#reclaim-checkpoint-storage).
 - Always call `training.close().result()` before `service.close()` — closing the connection alone leaves the server run active.
 - A wait timeout never cancels or retries an update. If disconnected, [reconnect and inspect the request](advanced/service-client.md#saved-plans-and-reconnect).
 
@@ -221,4 +229,12 @@ When finished, release the workers and close the connection.
 ```python
 training.close().result()
 service.close()
+```
+
+```{toctree}
+:hidden:
+:maxdepth: 1
+
+advanced/service-client
+advanced/command-table
 ```
