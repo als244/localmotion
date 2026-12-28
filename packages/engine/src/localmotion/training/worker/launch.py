@@ -11,6 +11,7 @@ from localmotion.orchestration.capture.files import (
 )
 from localmotion.orchestration.launch.admission import NodeLease
 from localmotion.orchestration.launch.connected import ConnectedProcess
+from localmotion.orchestration.launch.diagnostics import exit_status, startup_detail
 from localmotion.orchestration.launch.log_files import LogFiles
 from localmotion.orchestration.launch.processes import (
     training_worker_environment,
@@ -135,7 +136,16 @@ def launch_worker(
             capture.launched(child.process)
         write_message(child.stream, launch)
         return WorkerProcess(
-            child, WorkerStartupConnection(startup, child.stream, child.stream)
+            child,
+            WorkerStartupConnection(
+                startup,
+                child.stream,
+                child.stream,
+                node=lease.node_id,
+                diagnose=lambda: startup_detail(
+                    exit_status(child.process), logs.directory / "stderr.log"
+                ),
+            ),
         )
     except BaseException:
         child.close()

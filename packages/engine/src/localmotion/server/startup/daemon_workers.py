@@ -26,6 +26,7 @@ from localmotion.orchestration.capture.files import (
 from localmotion.orchestration.capture.progress import read_progress
 from localmotion.orchestration.capture.settings import ProfilerSettings
 from localmotion.orchestration.launch.connected import ConnectedProcess
+from localmotion.orchestration.launch.diagnostics import startup_detail
 from localmotion.orchestration.launch.file_grants import (
     FileGrant,
     FileGrants,
@@ -332,6 +333,15 @@ class RemoteCapture:
             self._disk.close()
             self._memory.close()
             self.closed = True
+
+
+def _startup_detail(files: Mapping[str, UploadedFile]) -> str:
+    code = None
+    if report := files.get("startup-exit"):
+        with suppress(OSError, ValueError), _open_regular(report.path) as stream:
+            code = int(stream.read(16))
+    stderr = files.get("stderr")
+    return startup_detail(code, stderr.path if stderr else None)
 
 
 class DaemonWorkerNode:
@@ -715,6 +725,12 @@ class DaemonWorkerNode:
                 )
                 self._streams[rank] = stream
                 write_message(cast(BinaryIO, stream), launch)
+
+                def diagnose(assignment: str = asgn) -> str:
+                    return _startup_detail(
+                        self._exchange.uploads(self._node_id, assignment)
+                    )
+
                 remote_child = _RemoteChild(stream)
                 self._processes[rank] = WorkerProcess(
                     cast(ConnectedProcess, remote_child),
@@ -722,6 +738,8 @@ class DaemonWorkerNode:
                         launch.startup,
                         cast(BinaryIO, stream),
                         cast(BinaryIO, stream),
+                        node=self._node_id,
+                        diagnose=diagnose,
                     ),
                 )
 

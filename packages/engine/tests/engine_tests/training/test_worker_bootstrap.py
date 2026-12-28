@@ -187,8 +187,11 @@ def test_real_owned_bootstrap_failure_releases_no_claim_until_child_cleanup(tmp_
             startup_timeout=5,
         )
         assert admission.used.claims == 1
-        with pytest.raises(ProtocolError, match="startup evidence"):
+        with pytest.raises(ProtocolError, match="startup evidence") as failure:
             start_processes({0: process}, stop=lease.close)
+        assert "rank 0 on local during prepared" in str(failure.value)
+        assert "exit code" in str(failure.value)
+        assert "component package is not installed" in str(failure.value)
         assert process.child.closed and lease.closed and admission.used.claims == 0
         assert (
             "component package is not installed"
@@ -257,7 +260,9 @@ def test_worker_launch_defaults_preserve_explicit_thread_and_nccl_settings(
         return SimpleNamespace(stream=io.BytesIO())
 
     lease = SimpleNamespace(
-        request=ResourceRequest({"gpu": 2 << 30}, 1 << 30), launch=spawn
+        node_id="local",
+        request=ResourceRequest({"gpu": 2 << 30}, 1 << 30),
+        launch=spawn,
     )
     launch_worker(
         lease,

@@ -37,6 +37,7 @@ from localmotion.orchestration.launch.admission import (
     ResourceRequest,
 )
 from localmotion.orchestration.launch.connected import ConnectedProcess
+from localmotion.orchestration.launch.diagnostics import exit_status
 from localmotion.orchestration.launch.node_capacity import discover_capacity
 from localmotion.orchestration.launch.processes import (
     training_worker_environment,
@@ -46,7 +47,7 @@ from localmotion.orchestration.launch.row_hints import MAX_FRAMES, offer_rows
 from localmotion.training.components import load_registry
 from localmotion.training.worker.binary import _BINARY
 from localmotion.training.worker.protocol import CODEC as WORKER_CODEC
-from localmotion.training.worker.protocol import WorkerReply
+from localmotion.training.worker.protocol import WorkerBoot, WorkerReply
 from localmotion_client._records import Value, integer, names, number, text
 from localmotion_client.protocol.captures import WINDOW_BYTES
 from localmotion_client.protocol.requests import identifier
@@ -750,6 +751,7 @@ class DaemonAssignments:
             pending = bytearray()
             sequence = first_sequence
             failed = False
+            ready = False
             shard_tmp: Path | None = None
             shard_file: BinaryIO | None = None
             shard_digest: Any = None
@@ -831,6 +833,8 @@ class DaemonAssignments:
                         body = _read_exact(child.stream, size)
                         assert body is not None
                         record = WORKER_CODEC.decode(body)
+                        if isinstance(record, WorkerBoot) and record.phase == "ready":
+                            ready = True
                         if isinstance(record, WorkerReply):
                             delivered = _upload_worker_outputs(
                                 transport, assignment, scope, outputs_dir, record
@@ -849,6 +853,22 @@ class DaemonAssignments:
                     )
             finally:
                 abort_shard()
+                if not ready and not stop_event.is_set():
+                    # Make the exit status available before the controller
+                    # receives EOF. Never diagnose a forced peer shutdown.
+                    with suppress(Exception):
+                        code = exit_status(child.process)
+                        if code is not None:
+                            report = logs_dir / "startup-exit"
+                            report.write_text(str(code), encoding="ascii")
+                            transport.upload_file(
+                                assignment,
+                                scope,
+                                "startup-exit",
+                                report,
+                                relpath=f"logs/worker-rank{rank}-exit",
+                                timeout=2,
+                            )
                 for stream_name in ("stdout", "stderr"):
                     log_file = logs_dir / f"{stream_name}.log"
                     if log_file.is_file() and log_file.stat().st_size > 0:

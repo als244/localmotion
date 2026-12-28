@@ -136,6 +136,8 @@ the earlier writer; `read_only=True` permits inspection without takeover.
 
 ## Preparation and local planning
 
+If a worker fails to start, the creation error identifies its rank, node and the startup phase. The service includes the exit code or signal and a bounded stderr excerpt when available. A timeout means the service did not receive the expected reply before the startup deadline.
+
 Pass `progress=True` to `create_training_client`, `plan_training` or `prepare_training` to display
 the existing worker logs as preparation runs. The same option on
 `get_training_client`, `get_planning` or `get_preparation` displays retained logs after reconnect.

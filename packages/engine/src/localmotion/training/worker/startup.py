@@ -1,7 +1,7 @@
 """Exact all-worker startup barriers over the existing private command streams."""
 
 from collections.abc import Callable, Mapping
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from typing import BinaryIO, Literal
 
 from localmotion_client.protocol.codec import ProtocolError
@@ -20,20 +20,51 @@ class WorkerStartupConnection:
     """
 
     def __init__(
-        self, expected: WorkerStartup, reader: BinaryIO, writer: BinaryIO
+        self,
+        expected: WorkerStartup,
+        reader: BinaryIO,
+        writer: BinaryIO,
+        *,
+        node: str = "local",
+        diagnose: Callable[[], str] | None = None,
     ) -> None:
         CODEC.encode(WorkerBoot(expected, "start"))
         self.expected, self._reader, self._writer = expected, reader, writer
         self._phase = "new"
+        self._node, self._diagnose = node, diagnose
 
     def _require(self, phase: str) -> None:
         if self._phase != phase:
             raise RuntimeError("worker startup phase is consumed; never restart it")
 
+    def _failure(self, phase: str, reason: str) -> str:
+        rank = self.expected.scope.rank
+        message = (
+            f"Worker rank {rank} on {self._node} during {phase}: "
+            f"{reason}. Log worker-{rank}/stderr"
+        )
+        if self._diagnose is not None:
+            with suppress(Exception):
+                if detail := self._diagnose():
+                    message += f". {detail}"
+        return message.encode("utf-8")[:1024].decode("utf-8", "ignore").rstrip()
+
     def _receive(self, phase: Literal["prepared", "ready"]) -> None:
-        if read_message(self._reader) != WorkerBoot(self.expected, phase):
+        try:
+            reply = read_message(self._reader)
+        except TimeoutError as exc:
+            raise TimeoutError(
+                self._failure(phase, "timed out waiting for startup evidence")
+            ) from exc
+        except (OSError, ProtocolError) as exc:
             raise ProtocolError(
-                "worker startup evidence is absent or differs from admission"
+                self._failure(phase, "unreadable startup evidence")
+            ) from exc
+        if reply is None:
+            raise ProtocolError(self._failure(phase, "EOF before startup evidence"))
+        if reply != WorkerBoot(self.expected, phase):
+            raise ProtocolError(
+                self._failure(phase, "startup evidence differs from admission")
             )
 
     def prepared(self) -> None:
@@ -47,6 +78,11 @@ class WorkerStartupConnection:
         self._phase = "starting"
         try:
             write_message(self._writer, WorkerBoot(self.expected, "start"))
+        except (OSError, ProtocolError) as exc:
+            self._phase = "failed"
+            raise ProtocolError(
+                self._failure("release", "could not send startup release")
+            ) from exc
         except BaseException:
             self._phase = "failed"
             raise

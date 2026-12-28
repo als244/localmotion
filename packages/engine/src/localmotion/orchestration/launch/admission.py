@@ -242,6 +242,10 @@ class NodeLease:
         self._lock = RLock()
         self._closing = self.closed = False
 
+    @property
+    def node_id(self) -> str:
+        return self._owner.capacity.node_id
+
     def launch(
         self,
         device_id: str,

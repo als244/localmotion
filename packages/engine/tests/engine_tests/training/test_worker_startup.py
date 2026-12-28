@@ -527,3 +527,51 @@ def test_worker_serve_orders_readiness_and_closes_channels(
         if failure in ("release", "initialize")
         else WorkerBoot(prepared.startup, "ready")
     )
+
+
+@pytest.mark.parametrize("input_bytes, reason", [(b"", "EOF"), (b"\x00", "unreadable")])
+def test_failed_log_collection_cannot_hide_startup_error(input_bytes, reason):
+    def broken():
+        raise OSError("lost logs")
+
+    endpoint = WorkerStartupConnection(
+        description(1),
+        io.BytesIO(input_bytes),
+        io.BytesIO(),
+        node="remote",
+        diagnose=broken,
+    )
+    with pytest.raises(
+        ProtocolError, match=f"rank 1 on remote during prepared: {reason}"
+    ):
+        endpoint.prepared()
+
+
+def test_startup_timeout_preserves_type_and_phase():
+    class Slow(io.BytesIO):
+        def read(self, n):
+            raise TimeoutError()
+
+    endpoint = WorkerStartupConnection(description(1), Slow(), io.BytesIO())
+    with pytest.raises(TimeoutError, match=r"rank 1.*prepared.*timed out"):
+        endpoint.prepared()
+
+
+def test_remote_diagnostics_before_cleanup(tmp_path):
+    from localmotion.orchestration.nodes.exchange import UploadedFile
+    from localmotion.server.startup.daemon_workers import _startup_detail
+
+    def upload(key, content):
+        path = tmp_path / key
+        path.write_bytes(content)
+        return UploadedFile(key, key, path, len(content), "0" * 64)
+
+    logs = {
+        "startup-exit": upload("exit", b"-9"),
+        "stderr": upload("stderr", b"\xff\nRuntimeError: out of memory\n"),
+    }
+    assert _startup_detail(logs) == "signal 9. RuntimeError: out of memory"
+    logs["stderr"].path.write_bytes(b"Authorization: Bearer private\n")
+    assert "private" not in _startup_detail(logs)
+    logs["stderr"].path.write_bytes(b"A" * 2048)
+    assert len(_startup_detail(logs)) < 1024
