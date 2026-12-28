@@ -173,6 +173,8 @@ def from_huggingface(config, **overrides):
             raise ValueError(
                 f"Unsupported GLM architecture: {key}={text[key]!r}; expected {value!r}"
             )
+    if "max_position_embeddings" in text:
+        values["max_seq_len"] = text["max_position_embeddings"]
     values.update(overrides)
     result = Config(**values)
     for key in ("layer_types", "mlp_layer_types"):
@@ -182,6 +184,40 @@ def from_huggingface(config, **overrides):
                 "from configured architecture"
             )
     return result
+
+
+def to_huggingface(c):
+    from ..initialization.config import text_config
+
+    return dict(
+        **text_config(c),
+        model_type="glm5_next_text",
+        qk_rope_head_dim=0,
+        qk_head_dim=c.qk_nope_head_dim,
+        mla_use_nope=True,
+        index_kpool=c.index_kpool,
+        index_kpool_compress=True,
+        index_kpool_always_select_tail=True,
+        mhc=True,
+        hc_mult=c.hc_mult,
+        hc_eps=c.hc_eps,
+        hc_sinkhorn_iters=c.hc_sinkhorn_iters,
+        layer_types=list(c.layer_types),
+        linear_attn_config=dict(
+            num_heads=c.linear_num_heads,
+            head_dim=c.linear_head_dim,
+            short_conv_kernel_size=c.linear_conv_kernel_dim,
+            gate_lower_bound=c.linear_lower_bound,
+            kda_layers=[
+                i for i, kind in enumerate(c.layer_types) if kind == "linear_attention"
+            ],
+            full_attn_layers=[
+                i
+                for i, kind in enumerate(c.layer_types)
+                if kind == "deepseek_sparse_attention"
+            ],
+        ),
+    )
 
 
 #: The named shapes the catalog serves: the published architecture, and the

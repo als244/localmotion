@@ -99,3 +99,67 @@ def test_huggingface_after_training_and_cold_import(tmp_path):
             )
         finally:
             run.close().result(60)
+
+
+@pytest.mark.cuda
+@pytest.mark.slow
+def test_glm_flash_merged_export_from_pretrained_service(tmp_path):
+    """A real rank archive omits the FP8 base but retains every trained factor."""
+    if not torch.cuda.is_available():
+        pytest.skip("requires CUDA")
+    from localmotion.checkpoint.logical_weights import logical_weights
+    from localmotion_client import LoRA
+    from localmotion_client.preparation import MeasurementConfig
+    from localmotion_workloads.models.families.glm.glm53_flash.checkpoint import (
+        GLMCheckpoint,
+    )
+    from workload_tests.components.test_glm_components import mark_family
+    from workload_tests.initialization.test_glm53_checkpoint import (
+        _materialized,
+        _write,
+    )
+
+    base = tmp_path / "base"
+    base.mkdir()
+    experts, _ = _write(base, fp8_experts=True)
+    mark_family(base, "glm53_flash")
+    with localmotion.local_client() as service:
+        run = service.create_training_client(
+            model=Model.from_pretrained(str(base), lora=LoRA(4, alpha=8)),
+            objective=Objective("cross_entropy"),
+            optimizer=Optimizer("adamw"),
+            global_batch=BatchConfig(
+                limits={
+                    "token_capacity": 32,
+                    "max_sequence_length": 16,
+                    "max_sequences": 8,
+                }
+            ),
+            memory=Memory(6, 0.5),
+            operations={"step": ["metrics"]},
+            build_candidates=BuildCandidates(microbatch_sizes=[32]),
+            measurement=MeasurementConfig(
+                conditioning_seconds=0.001, measurement_seconds=0.002
+            ),
+        ).result(600)
+        try:
+            batch = text_batch([list(range(17)), list(range(17, 34))])
+            run.step(batch, optim={"lr": 0.001}).result(120)
+            handle = run.export_weights(weights="compute").result(120)
+            saved = handle.download(tmp_path / "saved").result(120)
+        finally:
+            run.close().result(60)
+
+    output = localmotion.export_huggingface(saved, tmp_path / "merged")
+    with GLMCheckpoint(output) as checkpoint:
+        restored = _materialized(checkpoint.build_model())
+        checkpoint.load_into(restored)
+    key = "layers.1.mlp.experts."
+    with logical_weights(saved) as (_, manifest, state):
+        assert manifest.info.frozen_base is not None
+        delta = state[key + "lora_down_b"].float() @ state[key + "lora_down_a"].float()
+    assert torch.count_nonzero(delta)
+    expected = experts[1][1].bfloat16().float() + 2 * delta
+    torch.testing.assert_close(
+        restored.layers[1].mlp.experts.down_weight, expected.bfloat16(), rtol=0, atol=0
+    )

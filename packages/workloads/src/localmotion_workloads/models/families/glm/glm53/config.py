@@ -152,6 +152,8 @@ def from_huggingface(metadata, **overrides):
     values = {k: v for k, v in metadata.items() if k in accepted}
     values["num_local_experts"] = metadata["n_routed_experts"]
     values["rope_theta"] = rope.get("rope_theta", 8_000_000.0)
+    if "max_position_embeddings" in metadata:
+        values["max_seq_len"] = metadata["max_position_embeddings"]
     values.update(overrides)
     config = Config(**values)
     if (
@@ -162,6 +164,22 @@ def from_huggingface(metadata, **overrides):
             "Checkpoint MLP layer types disagree with configured architecture"
         )
     return config
+
+
+def to_huggingface(c):
+    from ..initialization.config import text_config
+
+    return dict(
+        **text_config(c),
+        model_type="glm_moe_dsa",
+        qk_rope_head_dim=c.qk_rope_head_dim,
+        qk_head_dim=c.qk_nope_head_dim + c.qk_rope_head_dim,
+        indexer_types=list(c.indexer_types),
+        rope_parameters={"rope_type": "default", "rope_theta": c.rope_theta},
+        rope_interleave=True,
+        indexer_rope_interleave=True,
+        moe_layer_freq=1,
+    )
 
 
 #: The named shapes the catalog serves: the published architecture, and the

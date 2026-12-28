@@ -10,6 +10,7 @@ import torch
 from safetensors.torch import save_file
 
 from localmotion.artifacts.tensors import TensorChunk
+from localmotion.checkpoint.logical_weights import LogicalWeights
 from localmotion_workloads.components.decoder.configuration import create
 from localmotion_workloads.models.catalog import reader
 
@@ -99,13 +100,9 @@ def _pretrained_base(initial):
 
 
 @contextmanager
-def _loader(name, config, frozen, base, root):
-    if frozen is None:
-        yield None
-        return
-    initial = frozen.model.initialize
+def _base_directory(initial, base, root):
     if initial.kind == "random":
-        yield Initialize(name, config, seed=initial.seed)
+        yield None
         return
     if initial.kind != "pretrained":
         raise ValueError(
@@ -122,11 +119,27 @@ def _loader(name, config, frozen, base, root):
                 f"base checkpoint is missing {file.name}; "
                 "supply the complete original directory via base_checkpoint"
             )
-    with (
-        local_files.verified_directory(base, files, root) as folder,
-        FromCheckpoint(name, folder, **asdict(config)) as loader,
-    ):
-        yield loader
+    with local_files.verified_directory(base, files, root) as directory:
+        yield directory
+
+
+@contextmanager
+def _loader(model, checkpoint, config, frozen, base, root):
+    if frozen is None:
+        yield None
+        return
+    initial = frozen.model.initialize
+    with _base_directory(initial, base, root) as directory:
+        if hasattr(checkpoint, "loader"):
+            with checkpoint.loader(model, initial, directory) as loader:
+                yield loader
+        elif directory is None:
+            yield Initialize(config.model_family, config, seed=initial.seed)
+        else:
+            with FromCheckpoint(
+                config.model_family, directory, **asdict(config)
+            ) as loader:
+                yield loader
 
 
 def _merged(value, a, b, scale, splits=None):
@@ -164,7 +177,7 @@ def _merge(model, name, value, weights):
     leaf = {"w13": "gate_up_weight", "w2": "down_weight"}.get(leaf, leaf)
     if leaf == "weight":
         prefix = owner + ".lora"
-        splits = module.splits
+        splits = getattr(module, "splits", None)
     elif leaf in ("gate_up_weight", "down_weight"):
         prefix = owner + ".lora_" + leaf.removesuffix("_weight")
         splits = (
@@ -184,12 +197,48 @@ def _merge(model, name, value, weights):
     )
 
 
-def _tensors(model, weights, source, config, loader, checkpoint):
+def _component_name(key, layout, *, block_fp8):
+    """Match the encodings declared by the decoder's EP and storage layouts."""
+    encoding = layout["encoding"]
+    axes = tuple(layout["axes"])
+    blocks = tuple(layout.get("blocks", (1,) * len(axes)))
+    if (
+        encoding == "mlops/bf16-compute@1"
+        and key.component_path == ("_data",)
+        and axes == tuple(range(len(axes)))
+        and blocks == (1,) * len(axes)
+    ):
+        return key.name
+    if (
+        block_fp8
+        and encoding == "mlops/block-fp8@1"
+        and key.name.endswith((".experts.gate_up_weight", ".experts.down_weight"))
+        and axes == (0, 1, 2)
+        and (key.component_path, blocks)
+        in (
+            (("_data",), (1, 1, 1)),
+            (("_scale",), (1, 128, 128)),
+        )
+    ):
+        return key.name + "." + key.component_path[0]
+    raise ValueError(f"unsupported checkpoint encoding for {key}: {encoding}")
+
+
+def _state(model, checkpoint):
     expected = dict(model.named_parameters())
     expected.update(
         (k, v)
         for k, v in model.named_buffers()
         if k.split(".")[-1] in checkpoint.checkpoint_buffers
+    )
+    return expected
+
+
+def _tensors(model, weights, source, config, loader, checkpoint):
+    expected = (
+        checkpoint.state(model)
+        if hasattr(checkpoint, "state")
+        else _state(model, checkpoint)
     )
     adapters = {name for name in expected if name.split(".")[-1] in LORA_LEAVES}
     missing = expected.keys() - weights.keys()
@@ -300,6 +349,8 @@ def export_decoder(settings, weights, output, base, limit, frozen, merge_lora=Tr
         "llama3",
         "olmoe",
         "inkling2_mini",
+        "glm53",
+        "glm53_flash",
     } or getattr(settings, "vision", None):
         raise ValueError(f"Hugging Face export does not support this {name} model")
     config = settings.catalog.Config(**settings.architecture)
@@ -328,13 +379,34 @@ def export_decoder(settings, weights, output, base, limit, frozen, merge_lora=Tr
             value = text.get(key, original.get(key))
             if value is not None:
                 metadata[key] = value
-    checkpoint = reader(name)
+    if name in ("glm53", "glm53_flash"):
+        from localmotion_workloads.models.families.glm.checkpoint.export import (
+            GlmExport,
+        )
+        from localmotion_workloads.models.families.glm.training.configuration import (
+            create as create_glm,
+        )
+
+        if config.expert_storage not in ("bf16", "fp8_block"):
+            raise ValueError(
+                "GLM export requires BF16 or native block-FP8 expert storage"
+            )
+        checkpoint = GlmExport(name)
+        factory = create_glm
+    else:
+        checkpoint = reader(name)
+        factory = create
+    if isinstance(weights, LogicalWeights):
+        block_fp8 = getattr(config, "expert_storage", None) == "fp8_block"
+        weights = weights.with_components(
+            lambda key, layout: _component_name(key, layout, block_fp8=block_fp8)
+        )
     source = getattr(checkpoint, "text_source", checkpoint.sources)
     with torch.device("meta"):
-        model = create(settings)
+        model = factory(settings)
     if not merge_lora:
         return _adapter(model, weights, source, config, output, frozen)
-    with _loader(name, config, frozen, base, output.parent) as loader:
+    with _loader(model, checkpoint, config, frozen, base, output.parent) as loader:
         dtype = _save(
             output,
             _tensors(model, weights, source, config, loader, checkpoint),

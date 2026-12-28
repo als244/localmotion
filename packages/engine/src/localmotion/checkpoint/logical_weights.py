@@ -1,12 +1,13 @@
 """CPU tensor access for portable weight exports, independent of rank layout."""
 
 import sys
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import torch
 
+from localmotion.artifacts.state import StateId
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion_client._records import mapping
 from localmotion_client.protocol.checkpoints import WeightsManifest
@@ -22,12 +23,39 @@ from .redistribution import _source
 from .transfer import SourceView, TargetView, transfer_tensor
 from .weights_reading import read_weights
 
+type Component = tuple[StateId, Mapping[str, object], list[SourceView]]
+
 
 class LogicalWeights(Mapping[str, torch.Tensor]):
     """Read one complete tensor on demand, validating coverage and replicas."""
 
-    def __init__(self, sources: dict[str, list[SourceView]]) -> None:
-        self._sources = sources
+    def __init__(
+        self,
+        sources: dict[str, list[SourceView]],
+        components: tuple[Component, ...] = (),
+    ) -> None:
+        self._ordinary = sources
+        self._components = components
+
+    def with_components(
+        self, resolve: Callable[[StateId, Mapping[str, object]], str]
+    ) -> "LogicalWeights":
+        """Expose encoded leaves only through a workload's explicit layout map."""
+        if not self._components:
+            return self
+        sources = self._ordinary.copy()
+        for key, layout, entries in self._components:
+            name = resolve(key, layout)
+            if name in sources:
+                raise ValueError(f"ambiguous export component {name}")
+            sources[name] = entries
+        return LogicalWeights(sources)
+
+    @property
+    def _sources(self) -> dict[str, list[SourceView]]:
+        if self._components:
+            raise ValueError("encoded weights require a workload export layout")
+        return self._ordinary
 
     def __iter__(self) -> Iterator[str]:
         return iter(self._sources)
@@ -106,12 +134,20 @@ def logical_weights(
                 raise ValueError("weights rank differs from its export generation")
             readers.append(reader)
         sources = {}
+        components: list[Component] = []
         for key, entries in family.tensors.items():
-            if key.component_path or key.name in sources:
-                raise ValueError(f"cannot export encoded or ambiguous state {key}")
             selected = [
                 v for entry in entries if (v := _source(entry, readers)) is not None
             ]
-            if selected:
+            if not selected:
+                continue
+            if key.component_path:
+                layout = entries[0].tensor.tensor.ownership.get("component_layout")
+                if not layout:
+                    raise ValueError(f"missing export component layout for {key}")
+                components.append((key, layout, selected))
+            elif key.name in sources:
+                raise ValueError(f"ambiguous export state {key}")
+            else:
                 sources[key.name] = selected
-        yield config, manifest, LogicalWeights(sources)
+        yield config, manifest, LogicalWeights(sources, tuple(components))
