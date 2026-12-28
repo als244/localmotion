@@ -30,7 +30,10 @@ def export_huggingface(
     destination : str or path
         New local directory. A handle needs space for a temporary download.
     base_checkpoint : str or path, optional
-        Local Hugging Face source for tokenizer files and any omitted weights.
+        Local Hugging Face directory for tokenizer files and omitted weights.
+        For an omitted pretrained base, the built-in decoder exporter defaults
+        to the recorded local directory or the exact revision in the Hub cache.
+        It never downloads a base checkpoint.
     max_shard_bytes : int, optional
         Target shard size. A single larger tensor occupies its own shard.
     merge_lora : bool, optional

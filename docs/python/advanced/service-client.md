@@ -525,9 +525,15 @@ memory for a shard, the largest parameter and conversion workspace. Set
   before choosing a serving runtime.
   The export excludes vision towers and auxiliary prediction heads. Encoded
   weights, GLM and Inkling export are unsupported.
-- Supply the **original** local Hugging Face directory to preserve tokenizer files,
-  special token IDs and generation settings or restore omitted pretrained tensors. The loader checks the recorded file
-  pins. Metadata-pinned local shards require matching modification times.
+- When the export omits pretrained tensors, the converter uses an explicit
+  `base_checkpoint` first. Otherwise it checks the original absolute path
+  for a local model or the exact pinned revision in the local Hub cache
+  for a Hub model. It verifies the recorded files and never downloads a base.
+  Training workers can use temporary storage, so the export machine may need
+  a separate copy. Supply a complete local directory if the cache is missing
+  any shards. Metadata-pinned local shards require matching modification times.
+  Tokenizer files, special token IDs and generation settings are copied when
+  available. For a full export, supply `base_checkpoint` to include them.
   Frozen parameters from a recorded random initializer can be regenerated.
   If the recorded frozen initializer itself is a LocalMotion artifact, Hugging
   Face export cannot reconstruct it. Supplying `base_checkpoint` does not

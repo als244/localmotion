@@ -185,19 +185,21 @@ per-token target log probabilities, prepare `"logprobs"` instead.
 ## Export to Hugging Face
 
 With the engine and workload packages installed, convert the trained text model
-before closing the connection. Supply the original local Hugging Face directory
-to include tokenizer files and reconstruct frozen weights for LoRA.
+before closing the connection. For LoRA and partial training, the converter
+looks for omitted pretrained weights in the original local directory or the
+exact revision in the local Hugging Face cache.
 
 ```python
 import localmotion
 
 weights = training.export_weights(weights="compute").result()
-localmotion.export_huggingface(
-    weights, "hf-final", base_checkpoint="/models/Qwen3.5-9B",
-)
+localmotion.export_huggingface(weights, "hf-final")
 ```
 
-The converter writes `hf-final` on the machine where you call it. Make that
+The converter writes `hf-final` on the machine where you call it. If the base
+is unavailable there, pass `base_checkpoint="/models/Qwen3.5-9B"` pointing
+to a complete local copy. This also lets you include tokenizer files when
+exporting a fully trained model. Make the output
 directory available to the service and pass its absolute path to
 `Model.from_pretrained("/absolute/path/to/hf-final")` for a fresh run.
 For the CPU command, supported families and adapter formats,

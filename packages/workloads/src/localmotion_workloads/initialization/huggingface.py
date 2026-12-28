@@ -76,6 +76,28 @@ def _save(directory: Path, tensors, limit: int):
     return dtype
 
 
+def _pretrained_base(initial):
+    """Find a recorded local source or an exact Hub snapshot without downloading."""
+    reference = initial.reference
+    if local_files.accepts(reference):
+        directory = Path(reference)
+        if directory.is_dir():
+            return directory
+    elif hub.immutable_revision(initial.revision) and hub.accepts(reference):
+        from huggingface_hub import try_to_load_from_cache
+
+        cached = try_to_load_from_cache(
+            reference, "config.json", revision=initial.revision
+        )
+        if isinstance(cached, str):
+            # The cache entry may be a symlink into blobs/. Keep the snapshot path.
+            return Path(cached).parent
+    raise ValueError(
+        "no local copy of the pinned base checkpoint was found; "
+        "supply the original Hugging Face directory via base_checkpoint"
+    )
+
+
 @contextmanager
 def _loader(name, config, frozen, base, root):
     if frozen is None:
@@ -90,13 +112,16 @@ def _loader(name, config, frozen, base, root):
             "Hugging Face export cannot reconstruct a frozen base stored as a "
             "LocalMotion artifact"
         )
-    if base is None:
-        raise ValueError(
-            "supply the original Hugging Face directory via base_checkpoint"
-        )
-    files = weight_files.files(
-        initial.metadata["files"], local=local_files.accepts(initial.reference)
-    )
+    local = local_files.accepts(initial.reference)
+    files = weight_files.files(initial.metadata.get("files"), local=local)
+    if local and local_files.revision(files) != initial.revision:
+        raise ValueError("local checkpoint manifest differs from its revision")
+    for file in files:
+        if not (base / file.name).is_file():
+            raise ValueError(
+                f"base checkpoint is missing {file.name}; "
+                "supply the complete original directory via base_checkpoint"
+            )
     with (
         local_files.verified_directory(base, files, root) as folder,
         FromCheckpoint(name, folder, **asdict(config)) as loader,
@@ -268,6 +293,10 @@ def export_decoder(settings, weights, output, base, limit, frozen, merge_lora=Tr
     if getattr(config, "fp8_checkpoint", False):
         raise ValueError("FP8 weight export requires an encoded checkpoint mapping")
     metadata = settings.catalog.to_huggingface(config)
+    if merge_lora and base is None and frozen is not None:
+        initial = frozen.model.initialize
+        if initial.kind == "pretrained":
+            base = _pretrained_base(initial)
     if base is not None and (base / "config.json").is_file():
         # The architecture comes from training. Tokenizer settings belong to
         # the source. Some multimodal checkpoints put them on the wrapper.
