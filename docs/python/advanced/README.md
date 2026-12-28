@@ -17,7 +17,7 @@ Setup, objectives, recovery and the service itself.
 | Task | Guide |
 | --- | --- |
 | Accumulate gradients, evaluate and resume | [Complete workflow](training-workflow.md) |
-| Pretrain, fine-tune, run GRPO/PPO actor updates or distill responses | [Objectives](objectives.md) |
+| Pretrain, fine-tune, run GRPO/PPO actor updates or distill teacher responses and probabilities | [Objectives](objectives.md) |
 | Coordinate phases, reuse measurements or reconnect to a run | [Service client reference](service-client.md) |
 | Inspect hardware and select a compute pool or devices | [Compute resources](compute-resources.md) |
 | Configure the endpoint, storage and component packages | [Service deployment](deployment.md) |

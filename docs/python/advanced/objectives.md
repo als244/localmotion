@@ -11,8 +11,8 @@ trainable parameters. These objectives support full-parameter, partial-parameter
 | Supervised fine-tuning (SFT) | `cross_entropy` | Assistant-target masks |
 | GRPO | `clipped_policy` | Response masks, old logprobs and group-relative advantages; optional reference logprobs |
 | PPO actor update | `clipped_policy` | Response masks, old logprobs and caller-computed per-token advantages |
-| Logit distillation | `kl_distill` | Top-k teacher IDs and probabilities for each prediction |
-| Response distillation | `cross_entropy` | Teacher-generated responses and their target masks |
+| [Logit distillation](#sparse-teacher-distributions) | `kl_distill` | Top-k teacher IDs and probabilities for each prediction |
+| [Response distillation](#response-distillation) | `cross_entropy` | Teacher-generated responses and their target masks |
 
 ## Prepare the objective
 
@@ -197,7 +197,9 @@ need not share token IDs for this recipe because the responses are retokenized.
 Use `kl_distill` with the packed text decoders when teacher and student share
 vocabulary IDs and token alignment. Set `top_k` before Build. For each input
 token, provide the teacher's next-token IDs and probabilities at the chosen
-temperature. The following example trains on two prediction positions.
+temperature. If you have raw teacher logits, divide them by the temperature
+and apply softmax before selecting the top-k entries. The following example
+trains on two prediction positions.
 
 ```python
 from localmotion_client import Datum, Objective
@@ -234,7 +236,7 @@ positions across the whole batch.
 The student applies softmax to its logits divided by temperature over the full
 vocabulary. Each supervised row contributes its weight times temperature squared
 times either `KL(teacher || student)` or, with `mode="soft_ce"`, soft cross-entropy.
-The head processes a bounded number of vocabulary rows at a time and saves
+The head processes a bounded number of token positions at a time and saves
 the gradients needed by backward. Reverse KL would require a teacher distribution
 with support outside the supplied top-k.
 
