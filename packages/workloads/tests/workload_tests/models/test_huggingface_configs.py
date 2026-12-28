@@ -6,6 +6,7 @@ configuration where its checkpoint is on this machine."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -64,7 +65,17 @@ def test_every_preset_reads_back_or_is_refused_with_the_reason(family) -> None:
             assert str(error), (family, name)
             continue
         back = module.from_huggingface(value, max_seq_len=config.max_seq_len)
-        assert back == config, (family, name)
+        expected = config
+        if family == "inkling2_mini":
+            # Export decodes the expert weights. The reader detects their
+            # storage from the tensor headers, independently of the preset.
+            assert "quantization_config" not in value
+            expected = replace(
+                config,
+                expert_storage="auto",
+                expert_formats=("dense",) * config.n_layers,
+            )
+        assert back == expected, (family, name)
 
 
 @pytest.mark.parametrize(("family", "size"), sorted(CHECKPOINTS))

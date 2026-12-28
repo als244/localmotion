@@ -75,6 +75,7 @@ def test_inkling_mixed_lora_export(tmp_path, omit):
         pinned_base(base, FAMILY) if omit else None,
     )
     assert not (output / "hf_quant_config.json").exists()
+    assert "quantization_config" not in json.loads((output / "config.json").read_text())
     restored = resolve_local(Model.from_pretrained(str(output)))
     assert set(restored.config["architecture"]["expert_formats"]) == {"dense"}
     with reader(FAMILY)(output) as checkpoint:
