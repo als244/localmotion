@@ -85,7 +85,12 @@ def _loader(name, config, frozen, base, root):
     if initial.kind == "random":
         yield Initialize(name, config, seed=initial.seed)
         return
-    if initial.kind != "pretrained" or base is None:
+    if initial.kind != "pretrained":
+        raise ValueError(
+            "Hugging Face export cannot reconstruct a frozen base stored as a "
+            "LocalMotion artifact"
+        )
+    if base is None:
         raise ValueError(
             "supply the original Hugging Face directory via base_checkpoint"
         )
@@ -204,7 +209,13 @@ def _adapter(model, weights, source, config, output, frozen):
     for name, module in model.named_modules():
         if not hasattr(module, "lora_config"):
             continue
-        options = module.lora_config
+        current = module.lora_config
+        if options is None:
+            options = current
+        elif (current.rank, current.alpha) != (options.rank, options.alpha):
+            raise ValueError(
+                "use a merged export for adapters with varying rank or alpha"
+            )
         if getattr(module, "splits", None) or not hasattr(module, "lora_a"):
             raise ValueError("use a merged export for split or expert adapters")
         mapping = source(name + ".weight", config)

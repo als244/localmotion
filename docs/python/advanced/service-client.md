@@ -520,10 +520,13 @@ memory for a shard, the largest parameter and conversion workspace. Set
   special token IDs and generation settings or restore omitted pretrained tensors. The loader checks the recorded file
   pins. Metadata-pinned local shards require matching modification times.
   Frozen parameters from a recorded random initializer can be regenerated.
-  An omitted base from another LocalMotion artifact requires separate conversion.
+  If the recorded frozen initializer itself is a LocalMotion artifact, Hugging
+  Face export cannot reconstruct it. Supplying `base_checkpoint` does not
+  replace that initializer.
 - LoRA defaults to a merged model, including split projections and shared
   expert factors. For a pretrained model with only direct linear projections
-  adapted, use `merge_lora=False` or `--adapter-only` to write a PEFT adapter.
+  adapted at a common rank and alpha, use `merge_lora=False` or `--adapter-only`
+  to write a PEFT adapter.
   Load it on the matching base with `PeftModel.from_pretrained(base, "adapter")`.
   Merged low-precision weights can round differently during inference.
 

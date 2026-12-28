@@ -1,14 +1,19 @@
 """CPU interchange, including inverse transforms and merged adapter semantics."""
 
 import json
+from dataclasses import replace
 
 import pytest
 import torch
 
 from localmotion.training.components.packages import load_registry
-from localmotion_client import LoRA, Model
+from localmotion_client import LoRA, Model, Weights
 from localmotion_client._records import plain
+from localmotion_client.protocol.components import ComponentSource
+from localmotion_client.protocol.frozen import FrozenBase
+from localmotion_client.protocol.requests import ArtifactRef
 from localmotion_workloads.components.decoder.configuration import create
+from localmotion_workloads.initialization import huggingface
 from localmotion_workloads.initialization.huggingface import export_decoder
 from localmotion_workloads.models.catalog import reader
 
@@ -37,6 +42,45 @@ def decoder(name, *, lora=False, tied=False):
         if k.split(".")[-1] in reader(name).checkpoint_buffers
     }
     return settings, model, weights
+
+
+def frozen_base(artifact=None):
+    source = ComponentSource("fixture", "1", "a" * 64)
+    initial = (
+        Weights.artifact(artifact.id)
+        if artifact is not None
+        else Weights.pretrained("/original", revision="pinned")
+    )
+    return FrozenBase(Model("qwen3", initialize=initial), source, artifact)
+
+
+@pytest.mark.parametrize("change", [{"alpha": 3.0}, {"rank": 2}, {}])
+def test_adapter_export_requires_uniform_scaling(tmp_path, monkeypatch, change):
+    settings, model, weights = decoder("qwen3", lora=True)
+    adapters = {k: v for k, v in weights.items() if k.endswith(("lora_a", "lora_b"))}
+    first = next(m for m in model.modules() if hasattr(m, "lora_config"))
+    first.lora_config = replace(first.lora_config, **change)
+    monkeypatch.setattr(huggingface, "create", lambda _: model)
+    args = (settings, adapters, tmp_path, None, 8 << 20, frozen_base())
+    if change:
+        with pytest.raises(ValueError, match=r"merged export.*rank or alpha"):
+            export_decoder(*args, merge_lora=False)
+        assert not list(tmp_path.iterdir())
+    else:
+        export_decoder(*args, merge_lora=False)
+        config = json.loads((tmp_path / "adapter_config.json").read_text())
+        assert (config["r"], config["lora_alpha"]) == (4, 8)
+
+
+def test_frozen_base_errors_distinguish_artifacts_from_missing_directory(tmp_path):
+    settings, _, weights = decoder("qwen3")
+    output = tmp_path / "output"
+    frozen = frozen_base(ArtifactRef("base", "b" * 64, 64))
+    for base in (None, tmp_path):
+        with pytest.raises(ValueError, match=r"frozen base.*LocalMotion artifact"):
+            export_decoder(settings, weights, output, base, 8 << 20, frozen)
+    with pytest.raises(ValueError, match="original Hugging Face directory"):
+        export_decoder(settings, weights, output, None, 8 << 20, frozen_base())
 
 
 @pytest.mark.parametrize(
