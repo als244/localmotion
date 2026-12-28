@@ -12,9 +12,7 @@ together.
 ```{toctree}
 :maxdepth: 2
 
-Parallelism and ownership <parallelism>
-Context parallelism <context-parallelism>
-Rank placement across nodes <rank-placement>
+Parallelism <parallelism>
 Stage partitioning <../../../examples/custom-partitioning>
 Axis chunking <chunking>
 Graph-pair policies <stage-policies>

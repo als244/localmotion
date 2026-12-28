@@ -7,18 +7,15 @@ batches across workers.
 Built-in helpers
 ----------------
 
-Most distributed runs use `data_parallel` or `expert_parallel`, which construct
-a `~localmotion_client.Parallelism` declaration. Supply one or more layouts
-in `~localmotion_client.BuildCandidates` when building training programs.
-See :doc:`the worked layouts <../../python/advanced/build/parallelism>`
-for ZeRO-style storage, replicas and matrix optimizer sharding. The
+Use `data_parallel` to distribute batches or `expert_parallel` to split
+expert banks as well. Apply `context_parallel` to either layout to share
+each packed microbatch across workers. Supply one or more layouts in
+`~localmotion_client.BuildCandidates` when building training programs.
+
+The :doc:`parallelism guide <../../python/advanced/build/parallelism>`
+shows how to combine layouts, shard training state and place replicas. The
 :ref:`BF16 compute-weight examples <replicated-compute-weights>` cover flat
 DP16 and two EP8 groups.
-
-Wrap a layout in `context_parallel` to split each logical text microbatch
-across a group of workers. See :doc:`context parallelism
-<../../python/advanced/build/context-parallelism>` for sizing examples,
-model support and combinations with expert parallelism.
 
 .. autofunction:: localmotion_client.parallelism.data_parallel
 

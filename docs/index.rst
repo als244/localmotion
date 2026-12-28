@@ -5,7 +5,7 @@ LocalMotion
    :start-after: # LocalMotion
    :end-before: ## Throughput vs. GPU memory
 
-:doc:`Install LocalMotion <install>` · :doc:`Start with Python <python/build-measure-plan-execute>` · :doc:`Benchmarked workloads <benchmarks>`
+:doc:`Install LocalMotion <install>` · :doc:`Start with Python <python/build-measure-plan-execute>` · :doc:`Parallelism <python/advanced/build/parallelism>` · :doc:`Benchmarked workloads <benchmarks>`
 
 .. _throughput-vs-gpu-memory:
 
@@ -125,7 +125,7 @@ use the :doc:`training client <python/client>`.
 
 .. toctree::
    :hidden:
-   :maxdepth: 3
+   :maxdepth: 4
    :caption: Advanced & Internals
 
    python/advanced/phase-guide

@@ -12,10 +12,9 @@ and from the plain dict form described in
 summed across replicas (never averaged), so each rank's objective returns its
 share of the global loss.
 
-Use `~localmotion_client.parallelism.context_parallel` to share a packed
-text microbatch across workers. The same layout declaration works in
-the engine and service APIs. See :doc:`context parallelism
-</python/advanced/build/context-parallelism>`.
+The engine and service APIs use the same layout declaration. See the
+:doc:`parallelism guide </python/advanced/build/parallelism>` to combine
+data, expert and context parallelism and choose how to shard training state.
 
 Parameter ownership
 -------------------

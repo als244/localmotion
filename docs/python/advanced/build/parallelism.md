@@ -1,55 +1,84 @@
-# Parallelism and ownership
+# Parallelism
 
-Put rank layouts in `BuildCandidates.parallelism`. Each layout declares which
-weights each rank computes with, where weights, gradients and optimizer state
-live, and how each global batch reaches the ranks. Build captures the rank
-programs, Measure records their costs on the target GPUs, and Plan compares the
-cost of a complete update.
+Use `BuildCandidates.parallelism` to compare ways to split a training update
+across workers. Each worker has a rank, numbered from zero. Build compiles
+each candidate, Measure records its costs on your hardware, and Plan compares
+complete updates under your memory budgets.
 
-## Data and expert parallelism
+## Data parallelism (DP)
 
-This Qwen example compares eight-way data parallelism and eight-way expert
-parallelism at the same global batch and microbatch size.
+With `data_parallel(8)`, eight ranks process eight independent microbatches
+at a time. Each rank uses the full weights of each layer for computation.
+By default, ranks [shard weights, gradients and optimizer state](#zero-style-storage)
+for large parameters and gather weights as needed.
+
+## Expert parallelism (EP)
+
+For a mixture-of-experts model, `expert_parallel(8, experts=expert_weights)`
+splits the selected expert banks across eight ranks. Each rank starts with
+its own microbatch and runs the experts it owns for the whole group. With
+128 experts, each rank owns 16 experts per layer.
+
+Select expert banks by their names in `model.named_parameters()`. For example,
+`blocks.0.moe.experts.gate_up_weight` names the same Qwen parameter under DP
+and EP. Its local shape changes with the number of experts on each rank.
+The router keeps the name `blocks.0.moe.router.weight`. For adapter training,
+see [which LoRA factors to shard](moe-lora.md#use-the-same-layout-in-data-and-expert-parallel-training).
+A custom workload supplies the local shapes and collective operations for its
+sharded parameters.
+
+## Context parallelism (CP)
+
+Use `context_parallel(base, size=4)` to split one packed text or multimodal
+microbatch across four ranks. Submit complete examples to `training.step`.
+The microbatch size counts tokens in the whole pack, and each rank processes
+one quarter of its decoder rows.
+
+CP preserves the base layout's expert groups, parameter storage and replica
+reductions. See the [context parallelism guide](context-parallelism.md) for
+supported models, group sizes, sequence boundaries and multimodal inputs.
+
+## Combine parallelism strategies
+
+Start with a data or expert layout for the total GPU count. CP groups those
+same GPUs into fewer independent input partitions. All four layouts below
+use eight GPUs and 65,536 tokens per full microbatch for the
+[Qwen3-30B-A3B workload](../../../examples/qwen-pretraining.md#workload).
 
 ```python
-from localmotion import build_training
 from localmotion_client import BuildCandidates
-from localmotion_client.parallelism import data_parallel, expert_parallel
+from localmotion_client.parallelism import (
+    context_parallel, data_parallel, expert_parallel,
+)
 
 expert_weights = [
     "blocks.*.moe.experts.gate_up_weight",
     "blocks.*.moe.experts.down_weight",
 ]
-build_training(
-    "builds.lm",
-    workload,
-    build_candidates=BuildCandidates(
-        microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128},
-        microbatch_sizes=[65536],
-        parallelism=[data_parallel(8), expert_parallel(8, experts=expert_weights)],
-    ),
+dp = data_parallel(8)
+ep = expert_parallel(8, experts=expert_weights)
+candidates = BuildCandidates(
+    microbatch_limits={"max_sequence_length": 4096, "max_sequences": 128},
+    microbatch_sizes=[65536],
+    parallelism=[dp, ep, context_parallel(dp, size=4), context_parallel(ep, size=4)],
 )
 ```
 
-With DP, each rank receives its own data and computes with the full weights of
-each layer. Persistent storage can be sharded. With EP, the Qwen workload
-constructs a local slice of each expert bank. Its expert kernels route tokens
-among ranks. A custom workload using sharded parameters supplies the matching
-local shapes and collective operations.
+| Layout | Packs in parallel | Tokens/GPU per microbatch | Local experts per layer |
+| --- | ---: | ---: | ---: |
+| DP8 | 8 | 65,536 | 128 |
+| EP8 | 8 | 65,536 | 16 |
+| DP8 + CP4 | 2 | 16,384 | 128 |
+| EP8 + CP4 | 2 | 16,384 | 16 |
 
-Parameter selectors use the names from `model.named_parameters()` in every layout.
-For example, `blocks.0.moe.experts.gate_up_weight` identifies the first Qwen
-block's expert bank under both DP and EP. Its local expert count depends on
-the placement. The router keeps the name `blocks.0.moe.router.weight`.
+With CP4, ranks 0–3 share one pack and ranks 4–7 share another. With EP8
+and CP4 together, all eight ranks still form one expert group serving both
+packs.
 
-## Context parallelism for packed decoders
-
-Use [context parallelism](context-parallelism.md) to share a logical text or
-multimodal microbatch across several GPUs. For example,
-`context_parallel(data_parallel(8), size=4)` gives two independent input
-partitions with four workers each. Wrapping an expert layout the same way
-keeps its expert groups. The existing parameter placement, storage and
-replica reductions apply in both cases.
+Pass `build_candidates=candidates` to `build_training` or the
+[training client](../../client.md). At a fixed global batch of 2,097,152
+tokens, one update uses 32 full packs. Each GPU processes four microbatches
+without CP and 16 with CP4.
 
 ## ZeRO-style storage
 
@@ -278,3 +307,11 @@ for example `Optimizer("my_package/muon_adamw@1")`. Ordinary flat sharding
 can split rows or columns of one matrix. Using it for this update would
 require reconstructing the matrix or implementing distributed matrix math.
 [Register an optimizer](../writing-extensions.md) · [Optimizer API](../../../reference/client/settings.rst)
+
+```{toctree}
+:hidden:
+:maxdepth: 1
+
+context-parallelism
+rank-placement
+```

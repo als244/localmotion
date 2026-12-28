@@ -13,7 +13,8 @@ measurement, plan and execute a training run in Python.
 | Train through the public service | [Client workflow](client.md) |
 | Run an editable training example | [Standalone demos](../../examples/client/README.md) |
 | Split updates, evaluate and resume from a checkpoint | [Training workflow](advanced/training-workflow.md) |
-| Specify layouts, stage policies or trainable parameters | [Advanced Build](advanced/build/index.md) |
+| Distribute batches, experts and long sequences across GPUs | [Parallelism](advanced/build/parallelism.md) |
+| Specify stage policies or trainable parameters | [Advanced Build](advanced/build/index.md) |
 | Compare budgets, recomputation and schedule variants | [Advanced Plan](advanced/planning.md) |
 | Tune, inspect or extend the system | [Advanced guides](advanced/README.md) |
 | Register a custom model, objective or optimizer | [Component hooks](advanced/components.md) |

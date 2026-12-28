@@ -34,7 +34,7 @@ For the second layout, `two_replicas.group("all_ranks").groups` gives the two
 storage groups. The equivalent lower-level declaration is
 `Parallelism.dp(ranks_per_replica=8, num_replicas=2, inputs=flat.inputs)`.
 Each replica receives different training data. Gradients from both replicas
-contribute to one optimizer update. [Parallelism and ownership](parallelism.md)
+contribute to one optimizer update. [Parallelism](parallelism.md)
 
 ## Let the service place ranks
 

@@ -8,13 +8,15 @@
 
 # LocalMotion
 
-**How much GPU memory do you need for efficient training?** A lot less than you might think.
+**How much GPU memory do you need for efficient training?** *A lot less than you might think!*
 
-- **High throughput under tight memory budgets.**
+**What LocalMotion offers**
+
+- **Higher training throughput** than other open-source frameworks, especially under tight GPU memory budgets.
 - **Automated training parameterization.** The planner jointly optimizes microbatch size, parallelism, sharding, chunking, recomputation and data movement for your hardware. No manual tuning required.
 - **Offline simulation.** Predict throughput across GPU memory budgets before training.
-- **Scalable** from one GPU to multi-node clusters.
-- **Train custom models** or use optimized implementations of popular open-source models.
+- **Scalable training** from one GPU to multi-node clusters.
+- **Support for custom PyTorch models** and optimized implementations of popular open-source models.
 
 ## Throughput vs. GPU memory
 
@@ -68,18 +70,6 @@ source .venv/bin/activate
 
 Setup installs the engine, training service, client and CPU planner. For a separate client or planning host, or an existing Conda environment, see the [installation guide](docs/install.md).
 
-## Documentation
+## Next steps
 
-| Guide | What it covers |
-| --- | --- |
-| [Documentation (Read the Docs)](https://localmotion.readthedocs.io/en/latest/) | Hosted user guides and Python API reference |
-| [Installation](docs/install.md) | GPU training, client and CPU planner setup |
-| [LocalMotion Pipeline](docs/python/phases.md) | Phase inputs, outputs and public APIs |
-| [Context parallelism](docs/python/advanced/build/context-parallelism.md) | Split text and multimodal packs across GPUs and combine with data or expert parallelism |
-| [Client guide](docs/python/client.md) | [Start a training service](docs/python/client.md#start-the-service), submit updates, validate batches and save checkpoints |
-| [Multimodal inputs](docs/python/data.md#ordered-messages-with-images-and-video) | Check model support, combine text, images and video in messages, and size batches |
-| [Data & training examples](docs/examples/client-training.md) | Dataset prep (UltraChat, FineWeb-Edu), custom batches, and 8-GPU pretraining |
-| [Runnable examples](examples/README.md) | Qwen and GLM pipeline scripts, training client recipes, advanced workflows, and a custom extension |
-| [Model catalog](docs/python/catalog.md) | Supported architectures and checkpoints, LoRA, and training objectives |
-| [Advanced usage](docs/python/advanced/README.md) | Build policies, planning candidates, split updates, custom extensions and diagnostics |
-| [Full documentation index](docs/README.md) | Architecture, engine APIs, C interface, and contributor reference |
+[Python walkthrough](docs/python/build-measure-plan-execute.md) · [Runnable examples](examples/README.md) · [Parallelism](docs/python/advanced/build/parallelism.md) · [Full documentation](https://localmotion.readthedocs.io/en/latest/)

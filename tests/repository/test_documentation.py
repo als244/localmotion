@@ -178,6 +178,7 @@ def test_documentation_index_exposes_reading_paths() -> None:
         "architecture/README.md",
         "benchmarks.md",
         "python/README.md",
+        "python/advanced/build/parallelism.md",
         "python/phases.md",
         "python/client.md",
         "python/advanced/README.md",
@@ -193,14 +194,19 @@ def test_documentation_index_exposes_reading_paths() -> None:
 
 def test_root_readme_remains_a_minimal_entrypoint() -> None:
     readme = (ROOT / "README.md").read_text()
-    # The front page teaches the phase calls. The client workflow owns service startup.
     assert len(readme.splitlines()) <= 200
     assert "](docs/benchmarks.md)" in readme
-    assert "](docs/README.md)" in readme
     assert "](docs/install.md)" in readme
-    assert "](docs/python/client.md#start-the-service)" in readme
     assert "](docs/python/client.md)" in readme
-    assert "](docs/python/advanced/README.md)" in readme
+
+    _, _, next_steps = readme.partition("\n## Next steps\n")
+    for target in (
+        "docs/python/build-measure-plan-execute.md",
+        "examples/README.md",
+        "docs/python/advanced/build/parallelism.md",
+        "https://localmotion.readthedocs.io/en/latest/",
+    ):
+        assert f"]({target})" in next_steps
 
 
 def test_readme_and_docs_show_the_same_training_frontiers() -> None:

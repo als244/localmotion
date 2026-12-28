@@ -10,7 +10,7 @@
 ## User guides
 
 - [Data, batches and model inputs](python/data.md) covers custom schemas, corpus preparation, packing and routing a global batch to workers.
-- [Context parallelism](python/advanced/build/context-parallelism.md) covers sharing packed documents across GPUs, sizing microbatches and combining CP with data or expert parallelism.
+- [Parallelism](python/advanced/build/parallelism.md) covers data, expert and context parallelism, training state sharding, replicas and rank placement.
 - [Client workflow](python/client.md) walks through service startup and fine-tuning Qwen3.5-9B in Python.
 - [Multimodal inputs](python/data.md#ordered-messages-with-images-and-video) covers supported models, image and video messages, decoder capacity and answer supervision.
 - [Text training examples](examples/client-training.md) cover corpus preparation and fine-tuning with the client.
