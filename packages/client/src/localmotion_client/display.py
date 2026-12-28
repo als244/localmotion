@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from math import ceil
@@ -160,6 +160,7 @@ class _Row:
     submitted: datetime
     batch: BatchStatistics | None
     planned_seconds: float | None
+    extras: tuple[str, ...]
     completed: datetime | None = None
     status: str = "pending"
     loss: float | int | None = None
@@ -171,9 +172,8 @@ class CommandTable:
 
     `track` adds a row when a call is submitted and fills it in when the call
     completes. The table only observes the calls.
-    On a terminal it repaints its recent rows in place; on any other stream
-    each submission and each completion appends a line, with the same call
-    number. Submission and completion times use the client's local clock;
+    Terminals repaint recent rows in place. Redirected output shows one line
+    per completed call by default. Times use the client's local clock and
     durations and tokens per second use the service's execution time.
 
     Parameters
@@ -183,7 +183,11 @@ class CommandTable:
     max_rows : int, default 20
         Number of recent rows kept and repainted on a terminal.
     show_supervised : bool, default False
-        Show the per-sequence supervised target counts beside the total lengths.
+        Show the total number of supervised targets in the batch.
+    show_pending : bool, optional
+        Show submissions before they finish. Defaults to true on terminals.
+    extra_columns : sequence of str, optional
+        Additional column names in display order, up to 24 characters each.
 
     Attributes
     ----------
@@ -195,9 +199,9 @@ class CommandTable:
     Raises
     ------
     ValueError
-        If ``max_rows`` is below one.
+        If ``max_rows`` is below one or column names are invalid or repeated.
     TypeError
-        If ``show_supervised`` is not a boolean.
+        If a display flag has an invalid type.
     """
 
     def __init__(
@@ -206,35 +210,84 @@ class CommandTable:
         stream: TextIO | None = None,
         max_rows: int = 20,
         show_supervised: bool = False,
+        show_pending: bool | None = None,
+        extra_columns: Sequence[str] = (),
     ) -> None:
         if type(show_supervised) is not bool:
             raise TypeError("show_supervised must be a boolean")
         self._show_supervised = show_supervised
         self._stream = sys.stdout if stream is None else stream
         self._interactive = self._stream.isatty()
+        if show_pending is not None and type(show_pending) is not bool:
+            raise TypeError("show_pending must be a boolean")
+        self._pending = self._interactive if show_pending is None else show_pending
         self._rows: deque[_Row] = deque(maxlen=integer(max_rows, "max_rows", minimum=1))
         self._lock = RLock()
         self._next = 0
         self._started = False
         self._frame: list[str] = []
-        self._widths = (4, 18, 9, 9, 7, 8, 8, 8, 9, 8, 5, 23, 23)
-        self._heading = self._line(
-            (
-                "Call",
-                "Operation",
-                "Submitted",
-                "Completed",
-                "Status",
-                "Loss",
-                "Time",
-                "Planned",
-                "Tokens/s",
-                "Tokens",
-                "Seqs",
-                "Total",
-                "Supervised",
-            )
+        labels = (
+            "Call",
+            "Operation",
+            "Submitted",
+            "Completed",
+            "Status",
+            "Loss",
+            "Actual",
+            "Planned",
+            "Tokens/s",
+            "Total",
+            "Supervised",
+            "Seqs",
+            "Min",
+            "Median",
+            "Max",
         )
+        self._extras = tuple(extra_columns)
+        if isinstance(extra_columns, str) or any(
+            not isinstance(name, str)
+            or not name.strip()
+            or not name.isprintable()
+            or len(name) > 24
+            for name in self._extras
+        ):
+            raise ValueError("extra column names must be short printable strings")
+        if len(set(labels + self._extras)) != len(labels) + len(self._extras):
+            raise ValueError("column names must be unique")
+        self._widths = (
+            4,
+            18,
+            9,
+            9,
+            7,
+            8,
+            8,
+            8,
+            9,
+            9,
+            10,
+            5,
+            7,
+            8,
+            7,
+            *tuple(max(10, len(name)) for name in self._extras),
+        )
+        self._heading = self._line(labels + self._extras)
+
+        def group(start: int, end: int, title: str) -> str:
+            widths = self._widths[start:end]
+            return title.center(sum(widths) + 2 * (len(widths) - 1))
+
+        self._groups = "  ".join(
+            (
+                group(0, 6, ""),
+                group(6, 8, "Time"),
+                group(8, 9, ""),
+                group(9, 11 if show_supervised else 10, "Tokens"),
+                group(11, 12, ""),
+                group(12, 15, "Sequence lengths"),
+            )
+        ).rstrip()
         self.error: Exception | None = None
 
     def track(
@@ -244,10 +297,11 @@ class CommandTable:
         *,
         batch: BatchStatistics | None = None,
         planned_seconds: float | None = None,
+        extras: Mapping[str, str | int | float] | None = None,
     ) -> OperationFuture[TrainingResult]:
         """Add a row for a submitted compute call and fill it in on completion.
 
-        The row shows ``pending`` at once. When ``future`` completes, it shows
+        The optional pending row appears at once. On completion it shows
         ``done`` or ``failed``, the loss, and the result's
         `TrainingResult.execution_seconds`; tokens per second divides
         ``batch.lengths.total`` by that time. A value that is absent shows as
@@ -266,6 +320,9 @@ class CommandTable:
         planned_seconds : float, optional
             Estimated execution time, in seconds, shown beside the measured
             one, for example `BatchValidation.estimated_seconds`.
+        extras : mapping, optional
+            Values for the extra columns. Omitted values display a dash.
+            Long values are truncated for display.
 
         Returns
         -------
@@ -277,7 +334,7 @@ class CommandTable:
         ValueError
             If ``operation`` is not a compute call, ``batch`` is given for
             ``"optim_step"``, or ``planned_seconds`` is negative or not a
-            finite number.
+            finite number, or an extra column is unknown or invalid.
         TypeError
             If ``batch`` is not a `BatchStatistics`.
         """
@@ -289,6 +346,19 @@ class CommandTable:
             raise ValueError("optim_step has no batch")
         if planned_seconds is not None:
             planned_seconds = number(planned_seconds, "planned seconds", minimum=0)
+        values = {} if extras is None else extras
+        if any(name not in self._extras for name in values):
+            raise ValueError("unknown extra column")
+        cells = []
+        for i, name in enumerate(self._extras):
+            value = values.get(name, "—")
+            if not isinstance(value, (str, int, float)) or not str(value).isprintable():
+                raise ValueError(
+                    "extra column values must be printable strings or numbers"
+                )
+            text = str(value)
+            width = self._widths[15 + i]
+            cells.append(text if len(text) <= width else text[: width - 1] + "…")
         with self._lock:
             self._next += 1
             row = _Row(
@@ -297,9 +367,11 @@ class CommandTable:
                 datetime.now().astimezone(),
                 batch,
                 planned_seconds,
+                tuple(cells),
             )
-            self._rows.append(row)
-            self._render(row)
+            if self._pending:
+                self._rows.append(row)
+                self._render(row)
 
         def complete(source: OperationFuture[TrainingResult]) -> None:
             completed = datetime.now().astimezone()
@@ -311,6 +383,8 @@ class CommandTable:
                     result = source.result(0)
                     row.status = "done"
                     row.loss, row.seconds = result.loss, result.execution_seconds
+                if not self._pending:
+                    self._rows.append(row)
                 self._render(row)
 
         future.add_done_callback(complete)
@@ -318,9 +392,11 @@ class CommandTable:
 
     def _line(self, fields: Sequence[object]) -> str:
         columns = tuple(zip(fields, self._widths, strict=True))
-        if not self._show_supervised:
-            columns = columns[:-1]
-        return "  ".join(str(value).rjust(width) for value, width in columns)
+        return "  ".join(
+            str(value).rjust(width)
+            for i, (value, width) in enumerate(columns)
+            if i != 10 or self._show_supervised
+        )
 
     def _row(self, row: _Row) -> str:
         batch, seconds = row.batch, row.seconds
@@ -338,11 +414,16 @@ class CommandTable:
                 if not seconds or batch is None
                 else f"{batch.lengths.total / seconds:,.0f}",
                 "—" if batch is None else f"{batch.lengths.total:,}",
-                "—" if batch is None else batch.lengths.count,
-                "—" if batch is None else batch.lengths.summary(),
                 "—"
                 if batch is None or batch.supervised is None
-                else batch.supervised.summary(),
+                else f"{batch.supervised.total:,}",
+                "—" if batch is None else batch.lengths.count,
+                "—" if batch is None else f"{batch.lengths.minimum:,}",
+                "—"
+                if batch is None
+                else f"{batch.lengths.median:,}".removesuffix(".0"),
+                "—" if batch is None else f"{batch.lengths.maximum:,}",
+                *row.extras,
             )
         )
 
@@ -356,11 +437,11 @@ class CommandTable:
             self.error = error
 
     def _write(self, changed: _Row) -> None:
-        header = [self._heading, "─" * len(self._heading)]
+        header = [self._groups, self._heading, "─" * len(self._heading)]
         if not self._started:
             self._stream.write(
                 f"Client clock: {changed.submitted:%Z (%z)}. "
-                "Time: server execution. Lengths: min/max avg/med.\n"
+                "Actual time measures server execution.\n"
             )
         if not self._interactive:
             if not self._started:

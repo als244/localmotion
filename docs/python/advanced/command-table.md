@@ -1,17 +1,17 @@
 # Live command table
 
 `CommandTable` is an optional client display. Add each submitted future to the
-table; it creates a pending row immediately and fills in results on completion.
+table. A terminal shows pending calls and fills in results as they arrive.
 It returns the same future and leaves submission order and batching to your loop.
 
 ```python
 from localmotion_client.display import CommandTable
 from localmotion_client.text import text_batch_statistics
 
-table = CommandTable()
+table = CommandTable(extra_columns=("LR",))
 stats = text_batch_statistics(batch)
 pending = training.step(batch, optim={"lr": 0.00001})
-table.track("step", pending, batch=stats)
+table.track("step", pending, batch=stats, extras={"LR": 0.00001})
 
 # Prepare and submit the next batch before waiting when pipelining.
 result = pending.result()
@@ -21,11 +21,13 @@ The table shows command number, operation, submission and completion times, stat
 loss, server execution time, estimated time when supplied, real tokens per second,
 token/sequence counts and total sequence lengths. For SFT and RL batches with
 masked targets, use `CommandTable(show_supervised=True)` to add the
-**Supervised** column. It shows the number of trained targets per sequence. Lengths use
-`min/max avg/med`, for example `345/3,507 1,126/1,013`.
+**Supervised** column. It shows the total trained targets in the batch.
+**Min**, **Median** and **Max** summarize the input lengths of individual sequences.
+Use `extra_columns` to name your own columns and pass the values as `extras` when
+tracking a call. Missing values display a dash.
 
 Times in **Submitted** and **Completed** use your laptop's local clock; the timezone
-appears above the table. **Time** comes from `result.execution_seconds`, excluding
+appears above the table. **Actual** comes from `result.execution_seconds`, excluding
 client preparation, uploads, queueing, output serialization and runtime-report
 generation. It reports the slowest worker’s execution duration. **Tokens/s**
 divides logical input tokens by that server duration. It excludes packing padding
@@ -78,7 +80,8 @@ call should use its own saved Plan estimate, if supplied, rather than a whole-st
 prediction. Omission displays a dash.
 
 Terminals update recent rows in place; `max_rows=20` bounds retained display rows.
-Redirected output appends submission and completion lines with the same command
-number, without terminal control codes. A broken output stream disables rendering
+Redirected output prints a single row when each call completes or fails.
+Set `show_pending=True` to also log submissions. Set it to `False` to hide
+pending calls on a terminal. A broken output stream disables rendering
 and sets `table.error`; it does not cancel or retry training. Results and failures
 still belong to the original futures.

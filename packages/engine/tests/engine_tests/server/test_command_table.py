@@ -36,6 +36,6 @@ def test_http_whole_split_optimizer_and_forward_share_one_command_table(tmp_path
         # must keep it absent, rather than substituting client wall time.
         assert all(r.execution_seconds is None for r in results)
         output = stream.getvalue()
-        assert output.count("pending") == output.count("done") == 4
+        assert "pending" not in output and output.count("done") == 4
         assert all(row.seconds is None for row in table._rows)
         training.close().result(5)

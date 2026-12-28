@@ -44,7 +44,7 @@ def test_all_compute_commands_show_pending_facts_and_server_only_times(monkeypat
     )
     monkeypatch.setattr(module, "datetime", SimpleNamespace(now=lambda: next(times)))
     stream = io.StringIO()
-    table = CommandTable(stream=stream, show_supervised=True)
+    table = CommandTable(stream=stream, show_supervised=True, show_pending=True)
     batch = BatchStatistics.from_lengths([2, 8], supervised=[1, 3])
     futures = []
     for operation in ("step", "forward_backward", "optim_step", "forward"):
@@ -61,8 +61,8 @@ def test_all_compute_commands_show_pending_facts_and_server_only_times(monkeypat
         futures.append((operation, pending))
     initial = stream.getvalue()
     assert "Supervised" in initial
-    assert initial.count("pending") == 4 and "2/8 5/5" in initial
-    assert "1/3 2/2" in initial and "min/max avg/med" in initial
+    assert initial.count("pending") == 4 and "Sequence lengths" in initial
+    assert initial.splitlines()[-1].split()[-6:] == ["10", "4", "2", "2", "5", "8"]
     assert all(not pending.done() for _, pending in futures)
     for operation, pending in reversed(futures):
         loss = None if operation in ("forward", "optim_step") else 1.25
@@ -149,3 +149,22 @@ def test_statistics_count_shifted_real_tokens_and_unmasked_targets_without_retai
 def test_invalid_lengths_are_not_reported_as_batch_facts(lengths, supervised):
     with pytest.raises(ValueError):
         BatchStatistics.from_lengths(lengths, supervised=supervised)
+
+
+def test_extras_in_completion_order_omit_pending_and_reject_invalid_cells():
+    stream = io.StringIO()
+    table = CommandTable(stream=stream, extra_columns=("LR", "Fold"))
+    first, second = future("first"), future("second")
+    table.track("step", first, extras={"LR": 0.125})
+    table.track("step", second, extras={"Fold": "abc"})
+    assert not stream.getvalue()
+    second._set_exception(RuntimeError("failed"))
+    first._set_result(result(first, "step"))
+    failed, done = stream.getvalue().splitlines()[-2:]
+    assert "failed" in failed and failed.split()[-2:] == ["—", "abc"]
+    assert "done" in done and done.split()[-2:] == ["0.125", "—"]
+    for extras in ({"Missing": 1}, {"LR": "escape\nline"}):
+        with pytest.raises(ValueError):
+            table.track("step", first, extras=extras)
+    with pytest.raises(ValueError):
+        CommandTable(extra_columns=("Loss",))
