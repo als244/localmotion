@@ -87,6 +87,15 @@ plan_training(
 )
 ```
 
+To compare saved variants in a terminal, run
+`python -m localmotion.inspect_plans plans.lm` or call
+`print(localmotion.format_plans("plans.lm"))`. Each row describes the first
+declared global batch. Token rates use its full capacity. A dash means a full
+batch estimate or token count is unavailable. Execution and spill sizes show
+the largest admitted pool of each kind across ranks, in GiB. GPU use outside
+the execution pool is separate. An asterisk marks a primary plan for its
+settings. A file can contain several primary variants and explicit alternatives.
+
 ## 4. Execute
 
 LocalMotion supports variable-length sequences and packs each global batch into microbatches across the GPUs. This example reads FineWeb-Edu in contiguous 4096-token windows to match the layout of a pretraining dataset prepared with uniform sequence lengths.

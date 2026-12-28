@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -14,10 +14,8 @@ from localmotion.artifacts._values import digest
 GIB = 1 << 30
 
 
-def configuration(
-    parallelism: dict[str, Any], build: dict[str, Any], order: dict[str, Any]
-) -> dict[str, Any]:
-    """Describe the measured choices in these text-training examples."""
+def parallel_layout(parallelism: Mapping[str, Any]) -> tuple[str, int]:
+    """Return the human-readable layout and workers per input partition."""
     ranks = parallelism["ranks_per_replica"]
     replicas = parallelism["num_replicas"]
     layout = ""
@@ -42,6 +40,14 @@ def configuration(
     if inputs and inputs.get("context_parallel"):
         context_size = len(inputs["partitions"]["groups"][0])
         layout = f"CP{context_size} on {layout}"
+    return layout, context_size
+
+
+def configuration(
+    parallelism: dict[str, Any], build: dict[str, Any], order: dict[str, Any]
+) -> dict[str, Any]:
+    """Describe the measured choices in these text-training examples."""
+    layout, context_size = parallel_layout(parallelism)
     options = build["build"]
     chunks = (options["chunking"] or {}).get("config", {})
     policy = (options["graph_pair_policy"] or {}).get("config", {})

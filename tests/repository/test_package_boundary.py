@@ -29,6 +29,7 @@ def test_top_level_public_surface_is_explicit() -> None:
         "MemoryReport",
         "MemoryBatch",
         "validate_plans",
+        "format_plans",
         "load_plans",
         "backward_program",
         "optimizer_program",

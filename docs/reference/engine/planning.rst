@@ -68,6 +68,8 @@ Saved training Plans
 
 .. autofunction:: localmotion.load_plans
 
+.. autofunction:: localmotion.format_plans
+
 .. autoclass:: localmotion.SavedPlan
 
 .. autoclass:: localmotion.offline.PlanningSweep

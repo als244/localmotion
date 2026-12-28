@@ -23,6 +23,7 @@ _PUBLIC = {
     "MemoryBatch": "training.preparation.offline.memory_report",
     "plan_training": "training.preparation.offline.executable",
     "validate_plans": "training.preparation.artifacts.receipts",
+    "format_plans": "inspect_plans",
     "load_plans": "training.preparation.artifacts.catalog",
     "SavedPlan": "training.preparation.artifacts.catalog",
     "Program": "artifacts",
