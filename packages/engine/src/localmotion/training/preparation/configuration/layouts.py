@@ -88,6 +88,13 @@ def _candidate(
     assert placement is not None
     schedule = candidate.schedule
     outputs = OutputLayout(schema, contract.outputs, schedule, placement)
+    datum_outputs = tuple(
+        sorted(
+            name
+            for name, field in contract.outputs.tensors.items()
+            if field.ordering == "datum"
+        )
+    )
     inputs: dict[tuple[int, int], InputBinding] = {}
     bindings = {}
     capture_batch = (
@@ -108,10 +115,13 @@ def _candidate(
                 tuple(sorted(physical.fields.items())),
                 rank,
                 tuple(sorted(limits.items())),
+                datum_outputs,
             )
             if key not in adapters:
                 adapters[key] = setup.model.bind_inputs(
-                    InputLayout(schema, physical, placement, rank, limits)
+                    InputLayout(
+                        schema, physical, placement, rank, limits, datum_outputs
+                    )
                 )
             inputs[buffer, rank] = adapters[key]
             bindings[buffer, rank] = OperationBinding(

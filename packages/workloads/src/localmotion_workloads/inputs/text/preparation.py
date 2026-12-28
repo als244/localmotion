@@ -20,6 +20,7 @@ from localmotion_client.protocol.inputs import Capacity, InputSchema, TensorFiel
 TOKENS = ("inputs", "tokens")
 LENGTHS = ("inputs", "sequence_lengths")
 BOUNDARIES = ("inputs", "context_boundaries")
+DATUM_OFFSETS = ("loss_inputs", "datum_offsets")
 
 
 def context_inputs(config, schema, placement, *, replicated=()):
@@ -59,7 +60,10 @@ def context_inputs(config, schema, placement, *, replicated=()):
     resolved = replace(
         placement,
         fields=fields,
-        outputs={"logprobs": OutputPlacement("concat", 0)},
+        outputs={
+            "logprobs": OutputPlacement("concat", 0),
+            "sequence_nll": OutputPlacement("sum"),
+        },
     )
     if (placement.fields or placement.outputs) and resolved != placement:
         raise ValueError("context input placement conflicts with the decoder schema")
@@ -109,6 +113,19 @@ def adapter(config, layout):
         layout.limits.get("max_sequence_length", config.architecture["max_seq_len"])
     )
     slots = layout.buffer.max_datums + ceil(size / capacity)
+    per_sequence = any(
+        key.split(".")[-1] == "sequence_nll" for key in layout.datum_outputs
+    )
+    if per_sequence:
+        metadata.append(
+            TensorField(
+                DATUM_OFFSETS,
+                "int32",
+                (layout.buffer.max_datums + 1,),
+                minimum=0,
+                maximum=size,
+            )
+        )
 
     def fill(context, arrays):
         if placement.context_parallel:
@@ -123,6 +140,24 @@ def adapter(config, layout):
                 raise ValueError("packed input regions violate sequence geometry")
             lengths[index] = span.stop - span.start
             end = span.stop
+        if per_sequence:
+            # Each CP worker returns its own intersection with each document.
+            # The output placement sums the fixed number of partials per pack.
+            start = (
+                placement.region(TOKENS, (size,), context.routed.logical_rank)[0].start
+                or 0
+            )
+            width = layout.local_shape(TOKENS)[0]
+            offsets = arrays[DATUM_OFFSETS]
+            offsets[0] = 0
+            total = 0
+            for slot in range(layout.buffer.max_datums):
+                total += (
+                    int(lengths[slot])
+                    if slot < len(context.routed.owner.regions)
+                    else 0
+                )
+                offsets[slot + 1] = min(width, max(0, total - start))
         # Padding is its own causal sequence(s), never a continuation of a Datum.
         # Its slots are reserved in addition to the public sequence-count bound.
         index = len(context.routed.owner.regions)

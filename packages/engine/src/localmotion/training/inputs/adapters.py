@@ -68,6 +68,7 @@ class InputLayout:
     placement: InputPlacement
     logical_rank: int
     limits: Mapping[str, Value] = dataclass_field(default_factory=dict)
+    datum_outputs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "limits", MappingProxyType(dict(self.limits)))

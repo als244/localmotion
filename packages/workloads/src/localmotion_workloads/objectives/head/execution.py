@@ -51,3 +51,38 @@ def loss(evaluated, loss_inputs, loss_params, *, policy):
     else:
         loss = cross_entropy(current, *inputs)
     return loss, current
+
+
+def accuracy(evaluated, mask):
+    """Count supervised top-1 decisions while one vocabulary chunk is live."""
+    import torch
+
+    from localmotion_workloads.models.decoder.heads import TARGET_LOGIT_BYTES
+
+    if "head" not in evaluated:
+        raise ValueError("accuracy needs a model exposing its vocabulary head")
+    head = evaluated["head"]
+    hidden = evaluated["head_hidden"].reshape(-1, head.in_features)
+    rows = max(1, TARGET_LOGIT_BYTES // (4 * head.out_features))
+    targets = evaluated["head_targets"].reshape(-1)
+    valid = mask.reshape(-1)
+    correct = torch.zeros((), device=hidden.device, dtype=torch.int64)
+    for start in range(0, len(hidden), rows):
+        chunk = slice(start, start + rows)
+        best = head(hidden[chunk]).argmax(-1)
+        correct = correct + ((best == targets[chunk]) & valid[chunk]).sum()
+    return {"top1_correct": correct, "valid_tokens": valid.sum()}
+
+
+def sequence_nll(evaluated, mask, offsets):
+    """Sum unweighted target NLL per example, excluding padding and masked rows."""
+    import torch
+
+    values = torch.where(mask, -logprobs(evaluated), 0.0)
+    if offsets is None:
+        return values.reshape(len(values), -1).sum(-1)
+    # FP64 prefixes avoid cancellation for short examples late in a long pack.
+    prefix = torch.nn.functional.pad(
+        values.flatten().cumsum(0, dtype=torch.float64), (1, 0)
+    )
+    return prefix.index_select(0, offsets.long()).diff().float()

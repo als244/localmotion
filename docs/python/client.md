@@ -151,6 +151,29 @@ print(validation.capacities, validation.scheduled_capacities)
 
 Short sequences share prepared buffers automatically; every batch must fit an available layout (including padding) as well as the declared limits. Custom models with a server-side grouping callback return `packing_checked=False` locally while still checking values and limits.
 
+## Evaluate a batch
+
+For a text decoder and cross-entropy, prepare
+`operations={"step": ["metrics"], "forward": ["accuracy", "sequence_nll"]}`
+when creating the training client. Pass the same token IDs, targets and
+optional loss mask as training. Evaluation excludes masked positions and
+packing padding. Token weights do not rescale these statistics.
+
+```python
+training.validate_batch(batch, operation="forward", outputs="accuracy").result()
+counts = training.forward(batch, outputs="accuracy").result().metrics
+if counts["valid_tokens"]:
+    print(counts["top1_correct"] / counts["valid_tokens"])
+
+scores = training.forward(batch, outputs="sequence_nll").result()
+scores.outputs["sequence_nll"].download("nll.lm").result()
+```
+
+Each call runs a forward pass. Add the correct and valid counts separately
+before dividing across batches. The second call returns one FP32 sum of
+negative target log probabilities per sequence in input order. For
+per-token target log probabilities, prepare `"logprobs"` instead.
+
 ## Save and resume
 
 Save at any completed update boundary, then reuse both the saved Plans and checkpoint to resume without rebuilding or replanning:

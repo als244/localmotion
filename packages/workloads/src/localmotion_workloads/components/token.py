@@ -151,6 +151,22 @@ def outputs(config, *, policy):
     }
     return {
         "metrics": OutputSet(**common),
+        "accuracy": OutputSet(
+            **common,
+            forward=OutputSet(
+                model_inputs=config.model_inputs,
+                loss_inputs=tuple(f.path for f in loss_fields.fields[:2]),
+                metrics={"top1_correct": "sum", "valid_tokens": "sum"},
+            ),
+        ),
+        "sequence_nll": OutputSet(
+            **common,
+            forward=OutputSet(
+                model_inputs=config.model_inputs,
+                loss_inputs=tuple(f.path for f in loss_fields.fields[:2]),
+                tensors={"sequence_nll": TensorOutput("float32", (), "datum")},
+            ),
+        ),
         "logprobs": OutputSet(
             **common,
             tensors=tensors,
@@ -194,7 +210,22 @@ def compute(
     return ObjectiveResult(loss, values)
 
 
+def evaluate_tokens(evaluated, inputs, loss_inputs, loss_params, *, output, policy):
+    from localmotion_workloads.objectives.head.execution import accuracy, sequence_nll
+
+    mask = loss_inputs["response_mask" if policy else "loss_mask"]
+    if output == "accuracy":
+        return accuracy(evaluated, mask)
+    return {
+        "sequence_nll": sequence_nll(evaluated, mask, loss_inputs.get("datum_offsets"))
+    }
+
+
 def bind(config, key, *, policy):
+    if key.outputs in ("accuracy", "sequence_nll"):
+        if key.operation != "forward":
+            raise ValueError(f"{key.outputs} is a forward-only evaluation output")
+        return partial(evaluate_tokens, output=key.outputs, policy=policy)
     if key.operation == "forward" and key.outputs == "logprobs":
         return partial(forward_logprobs, packed=config.batching == "pack")
     return partial(

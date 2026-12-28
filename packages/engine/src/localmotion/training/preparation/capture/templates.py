@@ -139,6 +139,7 @@ def capture_inventory(layouts: PreparedLayouts) -> TemplateInventory:
             layout.buffer.max_datums,
             tuple(sorted(layout.buffer.fields.items())),
             tuple(sorted(layout.limits.items())),
+            layout.datum_outputs,
         )
 
     unique_layouts = {
