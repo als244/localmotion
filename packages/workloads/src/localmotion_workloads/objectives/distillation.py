@@ -18,34 +18,44 @@ from mlops.kernels.router import (
 from localmotion_workloads.models.decoder.heads import TARGET_LOGIT_BYTES
 
 
+def _negative_entropy(labels, q):
+    """Sum q log(q) per class, including repeated IDs, in fixed top-k storage."""
+    ordered, perm = labels.sort(dim=1)
+    # A row has at most K groups. Empty bins contribute xlogy(0, 0) = 0.
+    # Unlike unique(), the intermediate shapes never depend on the input IDs.
+    changes = ordered[:, 1:] != ordered[:, :-1]
+    groups = torch.nn.functional.pad(changes, (1, 0)).cumsum(dim=1)
+    totals = torch.zeros_like(q).scatter_add_(1, groups, q.gather(1, perm))
+    return torch.special.xlogy(totals, totals).sum(dim=1)
+
+
 def _chunk(x, weight, a, b, scale, fp32, cap, ids, probs, coeff, temp, kl, training):
     logits = router_logits(x, weight) if fp32 else x @ weight.T
     reduced = None
     if a is not None:
         reduced = x @ a.T
-        logits.add_((reduced @ b.T) * scale)
+        logits.add_((reduced @ b.T).mul_(scale))
     logits = logits.float()
     if cap is not None:
-        norm = (logits / cap).tanh()
+        norm = logits.div_(cap).tanh_()
         logits = cap * norm
-    logp = torch.log_softmax(logits.div_(temp), dim=-1)
-    del logits
+    # The projection is private to this chunk. The custom backward saves
+    # completed gradients, so its logits can become log probabilities, then dZ.
+    logits.div_(temp)
+    logp = torch.log_softmax(logits, dim=-1, out=logits)
     labels = ids.long()
     mass = probs.sum(-1, keepdim=True)
     q = probs / torch.where(mass > 0, mass, 1.0)
-    # Duplicate IDs represent one class. Use its total mass in the entropy
-    # term as well as the derivative. Reuse this buffer for d(logits).
-    target = torch.zeros_like(logp).scatter_add_(1, labels, q)
-    score = -logp.gather(1, labels)
-    if kl:
-        total = target.gather(1, labels)
-        score.add_(torch.where(total > 0, total, 1.0).log())
-    loss = ((q * score).sum(-1) * coeff).sum() * (temp * temp)
+    score = -(q * logp.gather(1, labels)).sum(dim=1)
+    if kl and labels.size(1) > 1:
+        score.add_(_negative_entropy(labels, q))
+    loss = (score * coeff).sum() * (temp * temp)
     if not training:
         return loss, None, None
-    dz = target.neg_().add_(logp.exp_()).mul_(coeff[:, None] * temp)
+    dz = logp.exp_().scatter_add_(1, labels, -q).mul_(coeff[:, None] * temp)
     if cap is not None:
-        dz.mul_(1.0 - norm.square())
+        dz.mul_(norm.square_().neg_().add_(1.0))
+        del norm
     return loss, dz if fp32 else dz.to(x.dtype), reduced
 
 
@@ -248,7 +258,12 @@ def distill(
         torch.is_grad_enabled() and t is not None and t.requires_grad
         for t in (x, w, a, b)
     ]
-    chunk = chunk_size or max(1, TARGET_LOGIT_BYTES // (4 * head.out_features))
+    # Large K can make the sort keys, indices, groups and probability
+    # buffers larger than the FP32 projection. Size chunks for both.
+    row_bytes = max(
+        4 * head.out_features, (48 if mode == "forward_kl" else 20) * ids.size(-1)
+    )
+    chunk = chunk_size or max(1, TARGET_LOGIT_BYTES // row_bytes)
     loss, *_ = _head(
         x,
         w,

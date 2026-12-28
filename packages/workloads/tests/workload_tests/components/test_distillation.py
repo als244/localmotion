@@ -44,21 +44,32 @@ def test_contract():
 
 
 @pytest.mark.parametrize("mode", ["forward_kl", "soft_ce"])
-@pytest.mark.parametrize("lora", [True, False])
+@pytest.mark.parametrize(
+    ("lora", "cap", "vocab", "k"),
+    [
+        (True, 2.0, 17, 4),
+        (False, None, 17, 4),
+        (False, 2.0, 17, 1),
+        (False, 2.0, 257, 256),
+    ],
+)
 @pytest.mark.parametrize("temperature", [1.0, 2.5])
-def test_matches_dense_reference(mode, lora, temperature):
+def test_matches_dense_reference(mode, lora, cap, vocab, k, temperature):
     torch.manual_seed(75)
     hidden = torch.randn(2, 5, 8, requires_grad=True)
-    head = LanguageModelHead(8, 17, logit_softcap=2.0 if lora else None)
+    head = LanguageModelHead(8, vocab, logit_softcap=cap)
     if lora:
         head.weight.requires_grad_(False)
         head = LoRAHead(head, LoRAConfig(rank=3, alpha=4.5))
         torch.nn.init.normal_(head.lora_b)
-    ids = torch.randint(0, 17, (2, 5, 4), dtype=torch.int32)
-    ids[..., 0] = ids[..., 2]
-    probs = torch.rand(2, 5, 4)
+    ids = torch.randint(0, vocab, (2, 5, k), dtype=torch.int32)
+    if k > 1:
+        ids[..., 0] = ids[..., -1]
+        ids[0, 0] = 0
+    probs = torch.rand(2, 5, k)
     probs[1, 2] = 0
     mask = torch.rand(2, 5) > 0.25
+    mask[0, 0] = True
     mask[1, 2] = False
     weights = torch.rand(2, 5)
     actual = distill(
