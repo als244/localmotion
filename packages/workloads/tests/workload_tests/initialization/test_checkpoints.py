@@ -415,7 +415,7 @@ def test_a_family_reads_its_own_layout_back(tmp_path, family, text_only):
     assert set(report["written"]) <= set(expected)
 
 
-def test_inkling_mixed_checkpoint_loads_into_packed_and_decoded_models(tmp_path):
+def write_inkling_mixed(tmp_path):
     from localmotion_workloads.models.families.inkling2_mini.config import (
         ACTIVATION_RECIPES,
     )
@@ -477,6 +477,12 @@ def test_inkling_mixed_checkpoint_loads_into_packed_and_decoded_models(tmp_path)
         json.dumps({"quant_method": "inkling2", "model": {"parameter_groups": groups}})
     )
 
+    return state
+
+
+def test_inkling_mixed_checkpoint_loads_into_packed_and_decoded_models(tmp_path):
+    family = "inkling2_mini"
+    state = write_inkling_mixed(tmp_path)
     for options in ({}, {"expert_storage": "bf16"}):
         target = catalog.build_from_checkpoint(
             family,

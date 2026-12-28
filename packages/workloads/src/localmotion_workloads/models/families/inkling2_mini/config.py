@@ -235,10 +235,53 @@ def from_huggingface(metadata, **overrides):
         gate_cap=t["mlp_gate_softcap"],
         up_cap=t["mlp_up_softcap"],
         logit_cap=t["final_logit_softcapping"],
+        initializer_range=t.get("initializer_range", 0.02),
         expert_storage="auto",
         expert_formats=("dense",) * t["num_hidden_layers"],
     )
     return replace(c, **overrides)
+
+
+def to_huggingface(c):
+    """Describe the fixed-loop text decoder with dense, unquantized banks."""
+    return dict(
+        model_type="inkling2_loop_text",
+        num_hidden_layers=c.n_layers,
+        hidden_size=c.d_model,
+        num_attention_heads=c.n_heads,
+        num_key_value_heads=c.n_kv_heads,
+        head_dim=c.head_dim,
+        d_rel=c.d_rel,
+        rel_extent=c.rel_extent,
+        sliding_window_size=c.window,
+        local_layer_ids=list(c.local_layer_ids),
+        sconv_kernel_size=c.conv_kernel,
+        n_layers_per_attn_res_block=c.block_size,
+        loop_config=dict(
+            is_varloop=False,
+            core_start=c.core_start,
+            core_end=c.core_end,
+            num_passes=c.passes,
+            gate_rank=c.gate_rank,
+        ),
+        n_routed_experts=c.n_experts,
+        num_experts_per_tok=c.top_k,
+        intermediate_size=c.d_ff_expert,
+        vocab_size=c.embedding_vocab_size,
+        unpadded_vocab_size=c.vocab_size,
+        tie_word_embeddings=False,
+        model_max_length=c.max_seq_len,
+        rms_norm_eps=c.norm_epsilon,
+        qk_l2_clip_threshold=c.qk_clip,
+        rel_l2_clip_threshold=c.rel_clip,
+        log_scaling_n_floor=c.log_floor,
+        log_scaling_alpha=c.log_alpha,
+        route_scale=c.route_scale,
+        mlp_gate_softcap=c.gate_cap,
+        mlp_up_softcap=c.up_cap,
+        final_logit_softcapping=c.logit_cap,
+        initializer_range=c.initializer_range,
+    )
 
 
 def _check(tensors, key, dtypes, shape):

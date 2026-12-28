@@ -39,11 +39,14 @@ def source_key(name):
     return ROOT + f"layers.{index}.{leaf}"
 
 
-def _unembed(key, rows):
+def _unembed(key, rows, padded):
     return Source(
         (key,),
         lambda values: values[0][:rows],
         lambda reader, offset, dst: reader.copy_into(key, offset, dst),
+        inverse=lambda value: (
+            torch.nn.functional.pad(value, (0, 0, 0, padded - rows)),
+        ),
     )
 
 
@@ -120,10 +123,33 @@ class InklingCheckpoint(Checkpoint):
     def model_config(self, *, lora: bool):
         return self.config.resolve_experts(lora=lora)
 
-    def sources(self, name, config, *, destination_dtype=None):
+    embedding_key = ROOT + "embed.weight"
+
+    @staticmethod
+    def text_source(name, config):
         key = source_key(name)
         if name == "lm_head.weight":
-            return _unembed(key, config.vocab_size)
+            return _unembed(key, config.vocab_size, config.embedding_vocab_size)
+        return tensor(key)
+
+    @staticmethod
+    def export_values(model, names, read):
+        """Decode the same groups used for initialization before merging LoRA."""
+        consumed = set()
+        for name in names:
+            if name in consumed:
+                continue
+            if name.endswith((".mlp.w13", ".mlp.w2")):
+                fmt = model.get_submodule(name.rpartition(".")[0]).format
+                if fmt != "dense":
+                    source = _decoded(name, fmt, torch.bfloat16)
+                    consumed.update(source.keys[1:])
+                    yield name, source.assemble([read(key) for key in source.keys])
+                    continue
+            yield name, read(name)
+
+    def sources(self, name, config, *, destination_dtype=None):
+        key = source_key(name)
         if name.endswith((".mlp.w13", ".mlp.w2")):
             packed = (
                 config.expert_storage == "packed"
@@ -136,7 +162,7 @@ class InklingCheckpoint(Checkpoint):
                     torch.bfloat16 if config.expert_storage == "bf16" else torch.float32
                 )
                 return _decoded(key, fmt, dtype)
-        return tensor(key)
+        return self.text_source(name, config)
 
     def _source_for_destination(self, name, dtype):
         return self.sources(name, self.config, destination_dtype=dtype)

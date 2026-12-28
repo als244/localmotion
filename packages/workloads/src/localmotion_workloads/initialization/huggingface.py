@@ -3,7 +3,7 @@
 import json
 import shutil
 from contextlib import contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import torch
@@ -21,7 +21,7 @@ def _json(path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n")
 
 
-def _save(directory: Path, tensors, limit: int):
+def _save(directory: Path, tensors, limit: int, embedding_key: str):
     pending, files, index = {}, [], {}
     size = total = 0
     dtype = None
@@ -44,7 +44,7 @@ def _save(directory: Path, tensors, limit: int):
             torch.int64,
         ):
             raise ValueError(f"unsupported checkpoint type {name} {value.dtype}")
-        if name == "model.embed_tokens.weight":
+        if name == embedding_key:
             dtype = str(value.dtype).removeprefix("torch.")
         if size + value.nbytes > limit:
             flush()
@@ -161,6 +161,7 @@ def _merge(model, name, value, weights):
     module = model.get_submodule(owner)
     if not hasattr(module, "lora_config"):
         return value
+    leaf = {"w13": "gate_up_weight", "w2": "down_weight"}.get(leaf, leaf)
     if leaf == "weight":
         prefix = owner + ".lora"
         splits = module.splits
@@ -183,10 +184,12 @@ def _merge(model, name, value, weights):
     )
 
 
-def _tensors(model, weights, source, config, loader, buffers):
+def _tensors(model, weights, source, config, loader, checkpoint):
     expected = dict(model.named_parameters())
     expected.update(
-        (k, v) for k, v in model.named_buffers() if k.split(".")[-1] in buffers
+        (k, v)
+        for k, v in model.named_buffers()
+        if k.split(".")[-1] in checkpoint.checkpoint_buffers
     )
     adapters = {name for name in expected if name.split(".")[-1] in LORA_LEAVES}
     missing = expected.keys() - weights.keys()
@@ -208,9 +211,9 @@ def _tensors(model, weights, source, config, loader, buffers):
             f"decoder weights mismatch, missing {sorted(missing)[:3]}, "
             f"unexpected {sorted(extra)[:3]}"
         )
-    for name, parameter in expected.items():
-        if name in adapters:
-            continue
+
+    def read(name):
+        parameter = expected[name]
         if name in weights:
             value = weights[name]
         else:
@@ -221,6 +224,15 @@ def _tensors(model, weights, source, config, loader, buffers):
             loader(request, value.view(-1))
         if value.shape != parameter.shape:
             raise ValueError(f"incorrect weight shape for {name}")
+        return value
+
+    names = (name for name in expected if name not in adapters)
+    values = (
+        checkpoint.export_values(model, names, read)
+        if hasattr(checkpoint, "export_values")
+        else ((name, read(name)) for name in names)
+    )
+    for name, value in values:
         yield from source(name, config).split(_merge(model, name, value, weights))
 
 
@@ -287,11 +299,15 @@ def export_decoder(settings, weights, output, base, limit, frozen, merge_lora=Tr
         "qwen4moe",
         "llama3",
         "olmoe",
+        "inkling2_mini",
     } or getattr(settings, "vision", None):
         raise ValueError(f"Hugging Face export does not support this {name} model")
     config = settings.catalog.Config(**settings.architecture)
     if getattr(config, "fp8_checkpoint", False):
         raise ValueError("FP8 weight export requires an encoded checkpoint mapping")
+    if name == "inkling2_mini":
+        config = config.resolve_experts(lora=bool(settings.lora))
+        settings = replace(settings, architecture=asdict(config))
     metadata = settings.catalog.to_huggingface(config)
     if merge_lora and base is None and frozen is not None:
         initial = frozen.model.initialize
@@ -302,7 +318,11 @@ def export_decoder(settings, weights, output, base, limit, frozen, merge_lora=Tr
         # the source. Some multimodal checkpoints put them on the wrapper.
         original = hub.read_config(base / "config.json")
         text = original.get("text_config") or original
-        if text.get("vocab_size", config.vocab_size) != config.vocab_size:
+        if any(
+            key in text and text[key] != metadata[key]
+            for key in ("vocab_size", "unpadded_vocab_size")
+            if key in metadata
+        ):
             raise ValueError("base checkpoint vocabulary differs from the decoder")
         for key in ("bos_token_id", "eos_token_id", "pad_token_id"):
             value = text.get(key, original.get(key))
@@ -317,10 +337,9 @@ def export_decoder(settings, weights, output, base, limit, frozen, merge_lora=Tr
     with _loader(name, config, frozen, base, output.parent) as loader:
         dtype = _save(
             output,
-            _tensors(
-                model, weights, source, config, loader, checkpoint.checkpoint_buffers
-            ),
+            _tensors(model, weights, source, config, loader, checkpoint),
             limit,
+            getattr(checkpoint, "embedding_key", "model.embed_tokens.weight"),
         )
     metadata["torch_dtype"] = dtype
     _json(output / "config.json", metadata)
