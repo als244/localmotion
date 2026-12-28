@@ -15,7 +15,7 @@
 
 - **Higher training throughput** than other open-source frameworks, especially under tight GPU memory budgets.
 - **Automated training parameterization.** The planner jointly optimizes microbatch size, parallelism, sharding, chunking, recomputation and data movement for your hardware. No manual tuning required.
-- **Offline simulation.** Predict throughput across GPU memory budgets before training.
+- **Offline simulation.** Measure each unique training task once on your GPUs, then generate training plans and predict throughput across different GPU and host memory budgets.
 - **Scalable training** from one GPU to multi-node clusters.
 - **Support for custom PyTorch models** and optimized implementations of popular open-source models.
 
@@ -32,7 +32,7 @@ The single-GPU plots show Qwen3.5-9B full fine-tuning on the top row and Qwen3.5
 | [![Qwen3.5-9B full fine-tuning on one H100](docs/assets/frontier-qwen35-9b-h100.svg)](docs/assets/frontier-qwen35-9b-h100.svg) | [![Qwen3.5-9B full fine-tuning on one RTX 5090](docs/assets/frontier-qwen35-9b-rtx5090.svg)](docs/assets/frontier-qwen35-9b-rtx5090.svg) |
 | [![Qwen3.5-35B-A3B LoRA on one H100](docs/assets/frontier-qwen35-35b-h100.svg)](docs/assets/frontier-qwen35-35b-h100.svg) | [![Qwen3.5-35B-A3B LoRA on one RTX 5090](docs/assets/frontier-qwen35-35b-rtx5090.svg)](docs/assets/frontier-qwen35-35b-rtx5090.svg) |
 
-[Benchmarked workloads, plans and runtime traces](docs/benchmarks.md)
+[Explore an interactive memory sweep](https://localmotion.readthedocs.io/en/latest/reports/qwen3-30b-dp8-ep8-10gib/memory.html) · [Benchmarked workloads](docs/benchmarks.md)
 
 ## How LocalMotion works
 

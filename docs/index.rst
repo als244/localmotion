@@ -48,9 +48,7 @@ The single-GPU plots compare Qwen3.5-9B full fine-tuning and Qwen3.5-35B-A3B LoR
          :alt: Qwen3.5-35B-A3B LoRA on one RTX 5090
          :width: 100%
 
-See :doc:`benchmarked workloads <benchmarks>` for memory sweeps, plans and runtime
-traces. You can also :doc:`predict throughput across memory budgets offline
-<python/advanced/offline-sweeps>` for your own workload.
+`Explore an interactive memory sweep <reports/qwen3-30b-dp8-ep8-10gib/memory.html>`__ · :doc:`Benchmarked workloads <benchmarks>` · :doc:`Run your own sweep <python/advanced/offline-sweeps>`
 
 How LocalMotion works
 ---------------------
