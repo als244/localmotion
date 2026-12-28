@@ -2,12 +2,12 @@
 
 import hashlib
 import json
+from itertools import tee
 from pathlib import Path
 
 import numpy as np
 
-from localmotion_client.inputs.packing import PackingError
-from localmotion_client.text import text_batch, text_datum
+from localmotion_client.text import pack_text_batches, text_batch, text_datum
 
 
 class _TokenCorpus:
@@ -63,42 +63,15 @@ class _TokenCorpus:
                 start = stop
 
 
-def _fit_batch(pieces, training):
-    # The aggregate limit can fit even when whole sequences cannot occupy
-    # the remaining slots in individual buffers. Carry a suffix to the next
-    # update and normalize only the targets in the accepted prefix.
-    count = len(pieces)
-    drop = 1
-    while True:
-        sequences, masks = zip(*pieces[:count], strict=True)
-        batch = text_batch(sequences, loss_masks=masks)
-        try:
-            if training is not None:
-                training.validate_batch(batch).result()
-            return count, batch
-        except PackingError:
-            if count == 1:
-                raise
-        count = max(1, count - drop)
-        drop *= 2
-
-
 def _batches(pieces, capacity, max_sequences, training):
-    following = next(pieces, None)
-    buffered = []
-    positions = 0
-    while following is not None or buffered:
-        while following is not None and len(buffered) < max_sequences:
-            length = len(following[0]) - 1
-            if positions + length > capacity:
-                break
-            buffered.append(following)
-            positions += length
-            following = next(pieces, None)
-        count, batch = _fit_batch(buffered, training)
-        positions -= sum(len(tokens) - 1 for tokens, _ in buffered[:count])
-        del buffered[:count]
-        yield batch
+    sequences, masks = tee(pieces)
+    yield from pack_text_batches(
+        (tokens for tokens, _ in sequences),
+        loss_masks=(mask for _, mask in masks),
+        token_capacity=capacity,
+        max_sequences=max_sequences,
+        training=training,
+    )
 
 
 class DocumentBatches(_TokenCorpus):

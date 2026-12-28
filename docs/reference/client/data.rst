@@ -8,6 +8,8 @@ Batch records and text helpers
 
 .. autoclass:: localmotion_client.Datum
 
+.. autofunction:: localmotion_client.text.pack_text_batches
+
 .. autofunction:: localmotion_client.text.text_batch
 
 .. autofunction:: localmotion_client.text.text_datum

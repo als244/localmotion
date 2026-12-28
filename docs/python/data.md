@@ -57,6 +57,15 @@ batch = text_batch([[10, 20, 30], [40, 50]])
 result = training.step(batch, optim={"lr": 1e-5}).result()
 ```
 
+Use `pack_text_batches` to stream token sequences from memory or a dataset. It checks the training plan and carries whole sequences into later updates when a buffer fills. Each batch has its own mean loss. To batch offline, supply `token_capacity` and optional sequence limits in place of `training`. Only a training client can check the physical buffers.
+
+```python
+from localmotion_client.text import pack_text_batches
+
+for batch in pack_text_batches(sequences, loss_masks=assistant_masks, training=training):
+    result = training.step(batch, optim={"lr": 1e-5}).result()
+```
+
 The example loaders yield lists of `Datum` records. `DocumentBatches(directory, training=training)` uses the corpus’s end-of-document token to preserve natural sequence lengths. Each document’s end token is a target. Batches respect the saved plan’s `token_capacity` and `max_sequences`. The loader checks each batch with `training.validate_batch`. When whole sequences cannot fit the prepared buffers, it carries the remaining sequences into the next update and normalizes the accepted batch.
 
 Set `force_sequence_length=4096` for 4096 next-token positions per example. The loader reads 4097 tokens and advances by 4096, so adjacent windows share one boundary token. A window can include several documents with attention across their boundaries. The final incomplete window is discarded. The default `splice` policy can read a prepacked token stream without document metadata in this mode. [Qwen execution loop](../../examples/pipeline/qwen30b/execute.py)
