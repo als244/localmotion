@@ -213,7 +213,8 @@ html_show_sphinx = False
 html_show_copyright = False
 templates_path = ["_templates"]
 html_additional_pages = {"python/client-quickstart": "client-redirect.html"}
-html_static_path: list[str] = []
+html_static_path = ["_static"]
+html_css_files = ["benchmarks.css"]
 html_extra_path = ["_extra"]
 html_theme_options = {
     "source_repository": "https://github.com/als244/localmotion",
@@ -227,12 +228,24 @@ _MD_LINK = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)")
 
 
 def _rewrite_repo_markdown_links(app, docname, source):
-    """Rewrite Markdown links targeting files outside the Sphinx build to GitHub."""
+    """Link to local docs and reports, and to GitHub for source files."""
     doc_path = Path(app.srcdir) / f"{docname}.md"
     if not doc_path.is_file():
         return
     srcdir = Path(app.srcdir).resolve()
     found = app.env.found_docs
+
+    if docname == "benchmarks":
+        # The shared tables use HTML links. Sphinx ships this revision's reports
+        # beside the page, while example scripts live in the repository.
+        source[0] = (
+            source[0]
+            .replace(
+                'href="https://localmotion.readthedocs.io/en/latest/reports/',
+                'href="reports/',
+            )
+            .replace('href="../examples/', f'href="{_GITHUB_BLOB}examples/')
+        )
 
     def replace(match):
         label, raw = match.group(1), match.group(2).strip()
@@ -242,6 +255,8 @@ def _rewrite_repo_markdown_links(app, docname, source):
         target = (doc_path.parent / path_part).resolve()
         if not target.exists():
             return match.group(0)
+        if target == ROOT / "README.md" and fragment == "throughput-vs-gpu-memory":
+            return f"[{label}](/index.rst#{fragment})"
         if target.is_relative_to(srcdir) and target.suffix in {".md", ".rst"}:
             target_doc = target.relative_to(srcdir).with_suffix("").as_posix()
             if target_doc in found:

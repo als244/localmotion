@@ -18,9 +18,9 @@ memory or bandwidth changes, use [offline sweeps](../docs/python/advanced/offlin
 ## Benchmark FLOPs
 
 Run `python -m tools.benchmark_flops` from the repository root with the workload
-package installed. It reads the checked-in Runtime reports, checks the displayed
-token rates, and prints a CSV with one line per measured update. Use `--write`
-to refresh the TFLOP/s/GPU cells. No checkpoint or GPU is needed.
+package installed. It checks the token rates in [Benchmarked workloads](../docs/benchmarks.md)
+against the checked-in Runtime reports and prints a CSV with one line per measured
+update. Use `--write` to refresh the TFLOP/s/GPU cells. No checkpoint or GPU is needed.
 
 The [calculator](benchmark_flops.py) reports **useful model TFLOP/s per GPU**.
 It divides the FLOPs for the whole update by the Runtime duration in seconds,

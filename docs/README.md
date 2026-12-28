@@ -5,6 +5,7 @@
 1. Follow [Build, measure, plan, execute](python/build-measure-plan-execute.md) for an introduction in Python. The [pipeline reference](python/phases.md) lists phase inputs and outputs.
 2. [Install LocalMotion](install.md).
 3. Follow [Qwen3-30B-A3B pretraining](examples/qwen-pretraining.md) to compare microbatch sizes and train on eight GPUs.
+4. Explore [benchmarked workloads](benchmarks.md) with memory sweeps, predicted schedules and runtime traces.
 
 ## User guides
 

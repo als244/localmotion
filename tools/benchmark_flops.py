@@ -1,4 +1,4 @@
-"""Compute useful model TFLOP/s/GPU for the traced README updates on CPU.
+"""Compute useful model TFLOP/s/GPU for the traced benchmark updates on CPU.
 
 Run `python -m tools.benchmark_flops` to audit the table or add `--write`
 to update its rates. See tools/README.md for conventions and exclusions.
@@ -23,6 +23,7 @@ from localmotion_workloads.models.families.qwen.qwen35.config import PRESETS as 
 from localmotion_workloads.models.families.qwen.qwen35moe.config import PRESETS as MOE
 
 ROOT = Path(__file__).resolve().parents[1]
+BENCHMARKS = ROOT / "docs/benchmarks.md"
 MODELS = {
     "Qwen3.8-2.4T-A95B-FP8": MOE["2.4t-a95b"],
     "Qwen3.5-397B-A17B": MOE["397b-a17b"],
@@ -336,9 +337,9 @@ def token_count(label):
     return int(label[:-1]) * {"K": 1 << 10, "M": 1 << 20}[label[-1]]
 
 
-def rates(readme):
+def rates(markdown):
     """Yield the model work and rates in display order, including each subrow."""
-    for table in re.findall(r"<table>.*?</table>", readme, re.S):
+    for table in re.findall(r"<table>.*?</table>", markdown, re.S):
         for row in re.findall(r"<tr>(.*?)</tr>", table, re.S):
             runtime = re.search(r'/reports/([\w-]+)/runtime.html"', row)
             if not runtime:
@@ -352,17 +353,17 @@ def rates(readme):
             path = ROOT / "docs/_extra/reports" / slug / "runtime.html"
             work, gpu_seconds = traced_work(model, training, gpus, length, batch, path)
             if f"<strong>{sum(work.lengths) / gpu_seconds:,.0f}</strong>" not in row:
-                raise ValueError(f"README throughput differs from {slug}")
+                raise ValueError(f"Benchmark throughput differs from {slug}")
             yield slug, work, sum(work.flops.values()) / (1e12 * gpu_seconds)
 
 
-def update(readme, values):
+def update(markdown, values):
     # Keep the hand-formatted table, its rowspans and all links intact.
     it = iter(values)
     output = re.sub(
         r'(<strong>[\d,]+</strong></td><td align="right">)[\d.]+</td>',
         lambda m: f"{m[1]}{next(it):.1f}</td>",
-        readme,
+        markdown,
     )
     if next(it, None) is not None:
         raise ValueError("Missing TFLOP/s/GPU cell")
@@ -373,17 +374,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
-    path = ROOT / "README.md"
-    readme = path.read_text()
+    markdown = BENCHMARKS.read_text()
     values = []
     print("report,tokens,model_flops_per_update,tflops_per_gpu")
-    for slug, work, rate in rates(readme):
+    for slug, work, rate in rates(markdown):
         values.append(rate)
         print(f"{slug},{sum(work.lengths)},{sum(work.flops.values())},{rate:.4f}")
-    expected = update(readme, values)
+    expected = update(markdown, values)
     if args.write:
-        path.write_text(expected)
-    elif expected != readme:
+        BENCHMARKS.write_text(expected)
+    elif expected != markdown:
         raise SystemExit("Stale TFLOP/s/GPU column. Run with --write to update it.")
 
 

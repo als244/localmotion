@@ -1,0 +1,25 @@
+.frontier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  text-align: center;
+}
+
+/* The same tables render on GitHub and in the narrower documentation column. */
+#benchmarked-workloads table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#benchmarked-workloads :is(th, td) {
+  padding: 0.4rem 0.3rem;
+  border: 1px solid var(--color-table-border);
+}
+
+#benchmarked-workloads th {
+  background: var(--color-table-header-background);
+}

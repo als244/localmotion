@@ -8,9 +8,10 @@ checkpoint, training service or previous Plan.
 
 ## Plot performance against device memory
 
-Use {py:func}`localmotion.write_memory_report` for the interactive **Memory**
-chart linked from the benchmarks. This example compares a fixed global batch
-across five device budgets. All memory budgets are GiB per rank.
+Use {py:func}`localmotion.write_memory_report` for the interactive **Memory Sweep**
+chart linked from [Benchmarked workloads](../../benchmarks.md). This example
+compares a fixed global batch across five device budgets. All memory budgets
+are GiB per rank.
 
 ```python
 from localmotion import write_memory_report

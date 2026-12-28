@@ -113,9 +113,8 @@ def test_budget_winners_and_ties(tmp_path):
         chart(6)
 
 
-def _benchmark_rows(readme):
-    section = readme.split("## Benchmarked workloads\n", 1)[1].split("\n## ", 1)[0]
-    for table in re.findall(r"<table>.*?</table>", section, re.DOTALL):
+def _benchmark_rows(markdown):
+    for table in re.findall(r"<table>.*?</table>", markdown, re.DOTALL):
         group = sweep = 0
         for row in ET.fromstring(table).findall("tbody/tr"):
             cells = row.findall("td")
@@ -152,7 +151,7 @@ def test_benchmark_rows_link_matching_offline_reports(tmp_path):
     urls = set()
     runs = {}
     links_by_sweep = {}
-    rows = _benchmark_rows((root / "README.md").read_text())
+    rows = _benchmark_rows((root / "docs/benchmarks.md").read_text())
     for hardware, spill, sizes, device, links in rows:
         assert set(links) == {"Code", "Plan", "Runtime", "Memory Sweep"}
         base, filename = links["Plan"].rsplit("/", 1)

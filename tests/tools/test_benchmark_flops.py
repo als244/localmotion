@@ -5,7 +5,7 @@ import math
 import pytest
 
 from tools.benchmark_flops import (
-    ROOT,
+    BENCHMARKS,
     ULTRACHAT,
     Work,
     causal_pairs,
@@ -111,9 +111,9 @@ def test_recurrent_layers_and_absorbed_latent_attention():
     assert glm.flops["state"] == 18 * 34 * n * 64 * 128 * 128
 
 
-def test_readme_model_rates_match_each_trace():
-    readme = (ROOT / "README.md").read_text()
-    computed = [rate for _, _, rate in rates(readme)]
-    assert len(computed) == readme.count('/runtime.html">Runtime</a>') > 0
+def test_benchmark_model_rates_match_each_trace():
+    markdown = BENCHMARKS.read_text()
+    computed = [rate for _, _, rate in rates(markdown)]
+    assert len(computed) == markdown.count('/runtime.html">Runtime</a>') > 0
     assert all(math.isfinite(rate) and rate > 0 for rate in computed)
-    assert update(readme, computed) == readme
+    assert update(markdown, computed) == markdown

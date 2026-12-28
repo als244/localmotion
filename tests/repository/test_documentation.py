@@ -176,6 +176,7 @@ def test_documentation_index_exposes_reading_paths() -> None:
     index = (DOCS / "README.md").read_text()
     for target in (
         "architecture/README.md",
+        "benchmarks.md",
         "python/README.md",
         "python/phases.md",
         "python/client.md",
@@ -194,11 +195,22 @@ def test_root_readme_remains_a_minimal_entrypoint() -> None:
     readme = (ROOT / "README.md").read_text()
     # The front page teaches the phase calls. The client workflow owns service startup.
     assert len(readme.splitlines()) <= 200
+    assert "](docs/benchmarks.md)" in readme
     assert "](docs/README.md)" in readme
     assert "](docs/install.md)" in readme
     assert "](docs/python/client.md#start-the-service)" in readme
     assert "](docs/python/client.md)" in readme
     assert "](docs/python/advanced/README.md)" in readme
+
+
+def test_readme_and_docs_show_the_same_training_frontiers() -> None:
+    readme = (ROOT / "README.md").read_text()
+    index = (DOCS / "index.rst").read_text()
+    plots = set(re.findall(r"!\[.*?\]\(docs/(assets/frontier-[^)]+\.svg)\)", readme))
+    assert plots and plots == set(
+        re.findall(r"image:: (assets/frontier-\S+\.svg)", index)
+    )
+    assert all((DOCS / plot).is_file() for plot in plots)
 
 
 def test_architecture_overview_describes_public_phase_boundaries() -> None:

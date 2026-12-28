@@ -147,4 +147,6 @@ The Qwen DP8 demo shows how to have the training client coordinate this pipeline
 [Python training script](../../examples/client/qwen3_30b_dp8.py)
 
 The same scripts can also compare DP8 with EP8 or flat DP16 with two eight-rank
-replicas. [Benchmark configurations](../../examples/pipeline/qwen30b/README.md#eight-gpus)
+replicas. See the [benchmark configurations](../../examples/pipeline/qwen30b/README.md#eight-gpus)
+and [distributed H100 results](../benchmarks.md#distributed-h100) for memory sweeps,
+plans and runtime traces.

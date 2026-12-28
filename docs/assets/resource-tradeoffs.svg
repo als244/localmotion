@@ -48,13 +48,13 @@
 <rect x="871" y="71" width="224" height="55" rx="9" fill="#fdf1e7" stroke="none"/>
 <rect x="871" y="111" width="224" height="15" rx="0" fill="#fdf1e7" stroke="none"/>
 <text x="890" y="106" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#9b501e">Hardware</text>
-<text x="887" y="158" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Rank topology</text>
+<text x="887" y="158" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Compute throughput</text>
 <path d="M889 178h188" fill="none" stroke="#e9edef" stroke-width="1" />
-<text x="887" y="205" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Compute throughput</text>
+<text x="887" y="205" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Device and host memory</text>
 <path d="M889 225h188" fill="none" stroke="#e9edef" stroke-width="1" />
-<text x="887" y="252" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Device and host memory</text>
+<text x="887" y="252" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Device ↔ host bandwidth</text>
 <path d="M889 272h188" fill="none" stroke="#e9edef" stroke-width="1" />
-<text x="887" y="299" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Device ↔ host bandwidth</text>
+<text x="887" y="299" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Rank topology</text>
 <path d="M889 319h188" fill="none" stroke="#e9edef" stroke-width="1" />
 <text x="887" y="338" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">Scale-up and scale-out</text>
 <text x="887" y="357" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="400" fill="#1c2428">bandwidth</text>

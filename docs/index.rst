@@ -1,20 +1,74 @@
 LocalMotion
 ===========
 
-**Powers high-throughput large model, long-context training under strict memory budgets**
+.. include:: ../README.md
+   :start-after: # LocalMotion
+   :end-before: ## Throughput vs. GPU memory
+
+:doc:`Install LocalMotion <install>` · :doc:`Start with Python <python/build-measure-plan-execute>` · :doc:`Benchmarked workloads <benchmarks>`
+
+.. _throughput-vs-gpu-memory:
+
+Throughput vs. GPU memory
+-------------------------
+
+.. include:: ../README.md
+   :start-after: ## Throughput vs. GPU memory
+   :end-before: [![
+
+.. image:: assets/frontier-qwen3-30b-8xh100.svg
+   :alt: Qwen3-30B-A3B pretraining throughput per GPU versus peak GPU memory on eight H100s
+   :width: 100%
+
+The single-GPU plots compare Qwen3.5-9B full fine-tuning and Qwen3.5-35B-A3B LoRA.
+Select a plot to enlarge it.
+
+.. container:: frontier-grid
+
+   .. container::
+
+      **H100**
+
+      .. image:: assets/frontier-qwen35-9b-h100.svg
+         :alt: Qwen3.5-9B full fine-tuning on one H100
+         :width: 100%
+
+      .. image:: assets/frontier-qwen35-35b-h100.svg
+         :alt: Qwen3.5-35B-A3B LoRA on one H100
+         :width: 100%
+
+   .. container::
+
+      **RTX 5090**
+
+      .. image:: assets/frontier-qwen35-9b-rtx5090.svg
+         :alt: Qwen3.5-9B full fine-tuning on one RTX 5090
+         :width: 100%
+
+      .. image:: assets/frontier-qwen35-35b-rtx5090.svg
+         :alt: Qwen3.5-35B-A3B LoRA on one RTX 5090
+         :width: 100%
+
+See :doc:`benchmarked workloads <benchmarks>` for measurement details, memory sweeps,
+plans and runtime traces. You can also :doc:`predict throughput across memory budgets
+offline <python/advanced/offline-sweeps>` for your own workload.
+
+How LocalMotion works
+---------------------
+
+.. include:: ../README.md
+   :start-after: ## How LocalMotion works
+   :end-before: ![
 
 .. image:: assets/resource-tradeoffs.svg
-   :alt: Workload and hardware shape training choices that trade compute, memory, and communication against one another.
-
-LocalMotion compiles PyTorch training steps, measures compute, memory, and
-communication costs, and solves for a verified execution plan that jointly
-optimizes **microbatch sizing, parallelism, recomputation, task ordering,
-and asynchronous collective communication and hierarchical data movement**.
+   :alt: Workload and hardware constraints guide how LocalMotion schedules computation, memory use and communication.
+   :width: 100%
 
 LocalMotion Pipeline
 --------------------
 
-Build, Measure, Plan and Execute work with a custom PyTorch model or one from the catalog.
+Build, Measure, Plan and Execute work with a custom PyTorch model or one
+from the :doc:`model catalog <python/catalog>`.
 
 - **Build.** Compile a training step for candidate input shapes and parallelism layouts. Save Programs for all ranks in ``builds.lm``.
 - **Measure.** Run candidates from ``builds.lm`` on the target GPUs. Save compute, memory and communication costs alongside finalized Programs in ``measurements.lm``.
@@ -35,6 +89,7 @@ use the :doc:`training client <python/client>`.
    install
    python/build-measure-plan-execute
    examples/qwen-pretraining
+   benchmarks
 
 .. toctree::
    :hidden:
