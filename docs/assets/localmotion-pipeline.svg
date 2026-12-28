@@ -83,20 +83,20 @@
 <text x="622.968" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Backward 2</text>
 <rect x="693.96" y="382" width="179.104" height="28" rx="3.5" fill="#245938" stroke="none"/>
 <text x="783.512" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Backward 1</text>
-<rect x="876.776" y="382" width="98.368" height="28" rx="3.5" fill="#245938" stroke="none"/>
-<text x="925.96" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Opt 2</text>
-<rect x="994.632" y="382" width="96.512" height="28" rx="3.5" fill="#245938" stroke="none"/>
-<text x="1042.89" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Opt 1</text>
+<rect x="876.776" y="382" width="110.368" height="28" rx="3.5" fill="#245938" stroke="none"/>
+<text x="931.96" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Update 2</text>
+<rect x="1006.632" y="382" width="84.512" height="28" rx="3.5" fill="#245938" stroke="none"/>
+<text x="1048.89" y="401.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">Update 1</text>
 <text x="28" y="438" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="600" fill="#1c2428">Collectives</text>
 <rect x="165" y="418" width="928" height="28" rx="4" fill="#f9edef" stroke="none"/>
 <rect x="166.856" y="418" width="85.376" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
-<text x="209.544" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">AG 1</text>
+<text x="209.544" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" fill="white">All-gather 1</text>
 <rect x="264.296" y="418" width="145.696" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
-<text x="337.144" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">AG 2</text>
+<text x="337.144" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" fill="white">All-gather 2</text>
 <rect x="693.96" y="418" width="164.256" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
-<text x="776.088" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">RS 2</text>
-<rect x="876.776" y="418" width="113.216" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
-<text x="933.384" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="white">RS 1</text>
+<text x="776.088" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" fill="white">Reduce-scatter 2</text>
+<rect x="876.776" y="418" width="125.216" height="28" rx="3.5" fill="#8e2a35" stroke="none"/>
+<text x="939.384" y="437.3" text-anchor="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-size="13.5" font-weight="600" fill="white">Reduce-scatter 1</text>
 <text x="28" y="474" text-anchor="start" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16.5" font-weight="600" fill="#1c2428">Host → device</text>
 <rect x="165" y="454" width="928" height="28" rx="4" fill="#fbf4e6" stroke="none"/>
 <rect x="187.272" y="454" width="173.536" height="28" rx="3.5" fill="#91651f" stroke="none"/>
