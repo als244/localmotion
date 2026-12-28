@@ -214,9 +214,16 @@ batch = [Datum(
         "weights": [0.5, 0.5],
     },
 )]
+# Prepare training with this objective before submitting the batch.
+result = training.step(batch, optim={"lr": 0.0003}).result()
 ```
 
-Both teacher arrays have shape `(positions, top_k)`. All IDs must be in range
+For an original sequence of length L, supply `tokens[:-1]` as input and
+L − 1 rows of teacher predictions. In this example, the teacher predicts
+tokens 18 and 27 after seeing 12, then tokens 9 and 14 after seeing 12 and 18.
+
+The client packs `target_ids` as int32 and `target_probs` as float32, both with
+shape `(L - 1, top_k)`. All IDs must be in range
 and all probabilities finite and between zero and one, even on masked rows.
 The objective combines duplicate IDs, normalizes each positive-mass teacher row
 and assigns zero probability to omitted IDs. Use `loss_mask=False` for positions
@@ -231,10 +238,18 @@ The head processes a bounded number of vocabulary rows at a time and saves
 the gradients needed by backward. Reverse KL would require a teacher distribution
 with support outside the supplied top-k.
 
-To mix hard labels and teacher supervision, supply aligned `target_tokens`
-as well and use `Objective.sum({"hard": Objective("cross_entropy"), "soft": objective},
-weights={"soft": 0.25})`. The terms share decoder features, masks and token
-weights. Each term runs its own bounded vocabulary projection.
+To mix hard labels and teacher supervision, add `"target_tokens": [18, 9]`
+to the example's `loss_inputs` and prepare the run with this objective.
+
+```python
+mixed = Objective.sum(
+    {"hard": Objective("cross_entropy"), "soft": objective},
+    weights={"soft": 0.25},
+)
+```
+
+The terms share decoder features, masks and token weights. Each term runs its
+own bounded vocabulary projection.
 
 ## Split updates and secondary terms
 
