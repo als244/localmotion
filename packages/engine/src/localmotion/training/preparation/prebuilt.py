@@ -20,6 +20,7 @@ from localmotion.artifacts.collection import (
     write_collection,
     write_variants,
 )
+from localmotion.libraries import verify_libraries
 from localmotion.training.components import Registry, load_registry
 from localmotion.training.preparation.capture.rank_reuse import RankCaptures
 from localmotion.training.preparation.capture.templates import capture_inventory
@@ -82,6 +83,7 @@ def build_training(
     destination = Path(directory).absolute()
     if destination.exists():
         raise FileExistsError(destination)
+    verify_libraries()
     if build_candidates is not None:
         setup["build_candidates"] = build_candidates
     registry = load_registry(packages)

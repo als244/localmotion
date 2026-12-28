@@ -76,6 +76,10 @@ python -m pip install ./packages/client ./packages/engine \
 For catalog workloads such as Qwen, also run `python -m pip install ./packages/workloads`.
 For a custom workload, install its component package.
 
+## Check a native build
+
+The local service, Build and Plan check the core library before doing work. Build and Measure workers also check their accelerator backend and PyTorch adapter. After an editable checkout changes native code, rerun `./scripts/setup.sh` with your original installation options. An ABI check detects interface mismatches. It cannot verify that the installed binary contains every source change.
+
 ## Next steps
 
 - [Quickstart with Qwen3.5-0.8B](quickstart.md)

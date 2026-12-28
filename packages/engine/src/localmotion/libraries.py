@@ -94,6 +94,37 @@ def load_localmotion_library() -> ctypes.CDLL:
     return library
 
 
+def verify_libraries(*, training: bool = False) -> None:
+    """Check the compiled interfaces before a service or preparation phase starts.
+
+    Only accelerator workers load the PyTorch adapter. The probe never
+    installs an allocator, creates a device context or reserves a pool.
+    """
+    try:
+        load_localmotion_library()
+        from localmotion.planning.memory_search.capi import planner_api
+        from localmotion.simulator.capi import simulator_api
+
+        planner_api()
+        simulator_api()
+        if training:
+            # PyTorch must provide the shared objects used by its adapter.
+            import torch  # noqa: F401
+
+            from localmotion.runtime.bootstrap import _backend_path, _load_adapter
+            from localmotion.runtime.configuration import adapter_path
+
+            _load_adapter(adapter_path(None))
+            backend = ctypes.CDLL(str(_backend_path(None)))
+            for name in ("localmotion_backend_create", "localmotion_backend_destroy"):
+                getattr(backend, name)
+    except (AttributeError, ImportError, OSError, RuntimeError) as error:
+        raise RuntimeError(
+            f"LocalMotion library check failed: {error}. Reinstall the matching "
+            "engine or rebuild the checkout with ./scripts/setup.sh."
+        ) from error
+
+
 def localmotion_library_path() -> Path | None:
     """Return the selected library without loading it."""
 
@@ -106,4 +137,5 @@ __all__ = [
     "load_localmotion_library",
     "localmotion_library_path",
     "resolve_library",
+    "verify_libraries",
 ]

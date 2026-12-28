@@ -100,3 +100,30 @@ def test_editable_build_libraries_are_discovered_without_environment() -> None:
         if sys.platform == "darwin"
         else "liblocalmotion_pytorch.so"
     )
+
+
+def test_native_check_reports_repair_before_work(monkeypatch):
+    from localmotion import libraries
+
+    def mismatch():
+        raise RuntimeError("LocalMotion ABI mismatch")
+
+    monkeypatch.setattr(libraries, "load_localmotion_library", mismatch)
+    with pytest.raises(RuntimeError, match=r"ABI mismatch.*setup\.sh"):
+        libraries.verify_libraries()
+
+
+def test_native_check_does_not_require_an_adapter_for_cpu(monkeypatch):
+    from localmotion import libraries
+    from localmotion.runtime import configuration
+
+    if localmotion_library_path() is None:
+        pytest.skip("requires compiled native library")
+
+    def missing(_):
+        raise RuntimeError("missing adapter")
+
+    monkeypatch.setattr(configuration, "adapter_path", missing)
+    libraries.verify_libraries()
+    with pytest.raises(RuntimeError, match=r"missing adapter.*setup\.sh"):
+        libraries.verify_libraries(training=True)

@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
+from localmotion.libraries import verify_libraries
 from localmotion.planning.memory_search.algorithm import SearchOptions
 from localmotion.training.components import Registry, load_registry
 from localmotion.training.preparation.artifacts.cost_evidence import scenario_costs
@@ -98,6 +99,7 @@ def plan_training(
         raise ValueError("measurements, Plans and report must have distinct paths")
     from localmotion.training.preparation.offline.variants import plan_variants
 
+    verify_libraries()
     return plan_variants(
         paths[0],
         destination,

@@ -12,6 +12,7 @@ from threading import Event, RLock, Thread
 from typing import Self
 from uuid import uuid4
 
+from localmotion.libraries import verify_libraries
 from localmotion.orchestration.launch.admission import NodeAdmission
 from localmotion.orchestration.launch.host_arena import HostArena, HostPartition
 from localmotion.orchestration.nodes.authentication import NodeTokens
@@ -248,6 +249,8 @@ class Server:
         limits = self.limits
         if self.model_root is not None and not self.model_root.is_dir():
             raise ValueError("model_root must be an existing checkpoint directory")
+        if not self.allocation.controller_only:
+            verify_libraries()
         self.cache.mkdir(parents=True, exist_ok=True)
         load_registry(self.packages)  # Reject unavailable installed components first.
         self._node = self.allocation._local_node(

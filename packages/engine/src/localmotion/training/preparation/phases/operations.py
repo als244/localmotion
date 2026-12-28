@@ -16,6 +16,7 @@ from localmotion.artifacts.measured_program import MeasuredProgram
 from localmotion.artifacts.program import Program, is_finalized
 from localmotion.communication.info import CommunicationInfo
 from localmotion.diagnostics.progress import event, logged_phase, phase
+from localmotion.libraries import verify_libraries
 from localmotion.orchestration.launch.workers import Workers, workers
 from localmotion.training.preparation.artifacts.bundle import TrainingBundle
 from localmotion.training.preparation.artifacts.measurement_reuse import REUSE_NAME
@@ -174,6 +175,7 @@ def build(directory: str | Path) -> None:
     from localmotion.build.optimizer import reuse_optimizer_captures
     from localmotion.training.preparation.capture.build import build_template
 
+    verify_libraries(training=True)
     root, registry, inventory = load_job(directory)
     with workers(inventory.layouts.setup.context.parallelism.world_size) as group:
         groups = capture_groups(inventory)
@@ -329,6 +331,7 @@ def measure(directory: str | Path) -> None:
         measure_template,
     )
 
+    verify_libraries(training=True)
     root, _, original = load_job(directory)
     inventory, _ = admitted_inventory(root, original)
     with workers(inventory.layouts.setup.context.parallelism.world_size) as group:
@@ -446,6 +449,7 @@ def plan(directory: str | Path) -> None:
     from localmotion.training.preparation.planning.family import plan_family
     from localmotion.training.preparation.planning.parallel import parallel_search
 
+    verify_libraries()
     root, registry, original = load_job(directory)
     inventory, rejected = admitted_inventory(root, original)
     with phase("Load measured programs and communication"):
