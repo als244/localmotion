@@ -140,6 +140,19 @@ class ResolvedSetup:
         return _with_counts(bound, counts)
 
     def preview(self) -> TrainingPreview:
+        describe = self.preset.component.describe_buffer
+        notes: dict[str, None] = {}
+        if describe is not None:
+            for expansion in self.expansions.values():
+                for row in expansion.candidates:
+                    batch = (
+                        row.batch if row.capture_batch is None else row.capture_batch
+                    )
+                    for partition in row.schedule.partitions:
+                        if partition and (
+                            note := describe(self.context, batch, partition[0])
+                        ):
+                            notes[note] = None
         return TrainingPreview(
             self.config,
             tuple(
@@ -148,6 +161,7 @@ class ResolvedSetup:
                 )
                 for key, value in self.expansions.items()
             ),
+            buffer_notes=tuple(notes)[:64],
         )
 
 

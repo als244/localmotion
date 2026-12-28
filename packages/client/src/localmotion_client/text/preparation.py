@@ -43,8 +43,9 @@ def text_build_candidates(
     max_sequences_per_microbatch : int, optional
         Maximum number of sequences packed into one microbatch; padding does not count
         against it. By default the text preset uses eight times the number of
-        maximum-length sequences that fill the microbatch, capped by the
-        batch's ``max_sequences`` limit.
+        maximum-length sequences that fill the microbatch. It raises this
+        count when needed to accommodate the typical sequence length, up
+        to the batch's ``max_sequences`` limit.
     max_sequence_length : int, optional
         Maximum number of target tokens in a single sequence for Build.
     projection_chunks : sequence of int, default (0,)

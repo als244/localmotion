@@ -169,6 +169,8 @@ def register(
             partial(preparation.defaults, preset=preset),
             preparation.buffers,
             preparation.representative,
+            default_max_datums=inputs.default_max_datums,
+            describe_buffer=inputs.describe_buffer,
         ),
         source=source,
     )

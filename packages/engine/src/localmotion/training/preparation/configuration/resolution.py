@@ -182,6 +182,15 @@ def resolve_preparation(
                     ),
                 )
             )
+    slot_default = installed.component.default_max_datums
+    if slot_default is not None:
+        for index, case in enumerate(cases):
+            if (
+                case.max_datums is None
+                and (slots := slot_default(context, case)) is not None
+            ):
+                cases[index] = replace(case, max_datums=slots)
+                origins[f"cases.{index}.max_datums"] = "preset"
     if any(case.build.values["partition"] is None for case in cases):
         raise ValueError(
             "partition requires an installed policy; None is not a partition policy"

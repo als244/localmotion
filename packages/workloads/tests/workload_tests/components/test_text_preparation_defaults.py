@@ -29,6 +29,8 @@ from workload_tests.components.test_llama_component import settings
 @pytest.mark.parametrize(
     "cap,length,partitions,sizes,counts",
     [
+        (65536, 128, 1, (128, 4096, 16384), (1, 4, 16, 512)),
+        (524288, 128, 8, (128, 4096, 16384), (1, 4, 16, 512)),
         (131072, 8192, 1, (8192, 16384, 32768), (1, 4, 8, 16)),
         (2097152, 4096, 8, (4096, 8192, 16384), (1, 16, 32, 64)),
         (12, 4, 1, (4, 8, 12), (1, 3)),
@@ -222,3 +224,45 @@ def test_packed_capture_limits_survive_update_sizing_and_artifact_roundtrip():
         resolve_training(
             registry, workload, build_candidates=BuildCandidates(microbatch_sizes=[8])
         )
+
+
+@pytest.mark.parametrize(
+    "override,global_limit,slots", [(None, 512, 32), (16, 512, 16), (None, 16, 16)]
+)
+def test_typical_length_increases_only_implicit_slots(override, global_limit, slots):
+    registry = load_registry(["localmotion-workloads"])
+    setup = resolve_training(
+        registry,
+        model=settings(capacity=4096),
+        objective=Objective("cross_entropy"),
+        optimizer=Optimizer("adamw"),
+        memory=Memory(24, 128),
+        global_batch=BatchConfig(
+            limits=dict(
+                token_capacity=65536,
+                max_sequence_length=4096,
+                max_sequences=global_limit,
+            ),
+            typical={"sequence_length": 256},
+        ),
+        build_candidates=text_build_candidates(
+            microbatch_tokens=[8192], max_sequences_per_microbatch=override
+        ),
+    )
+    preview = setup.preview()
+    assert preview == type(preview).from_dict(preview.to_dict())
+    assert f"8,192 tokens, {slots} sequence slots" in preview.summary()
+    assert ("50% fill" in preview.summary()) == (slots == 16)
+    assert ("Check max_sequences" in preview.summary()) == (slots == 16)
+    if slots == 32:
+        # Unset slots in an older saved config must keep the measured geometry.
+        prep = setup.config.preparation
+        old = replace(
+            prep,
+            cases=[replace(prep.cases[0], max_datums=None)],
+            origins={
+                k: v for k, v in prep.origins.items() if not k.endswith(".max_datums")
+            },
+        )
+        restored = resolve_plan_setup(registry, replace(setup.config, preparation=old))
+        assert "16 sequence slots" in restored.preview().summary()

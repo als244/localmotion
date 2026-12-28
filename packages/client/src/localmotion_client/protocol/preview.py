@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .._records import Record, integer, record
+from .._records import Record, integer, record, text
 from ..config import Resources
 from .hardware import WorkerPlacement
 from .operations import OperationKey
@@ -137,6 +137,8 @@ class TrainingPreview(Record):
     worker_resources : sequence of Resources, default ()
         Resolved per-worker resource selectors when per-worker selection was
         requested, ordered by logical rank.
+    buffer_notes : sequence of str, default ()
+        Capacity guidance from the installed preparation preset, when available.
     """
 
     config: ResolvedTraining
@@ -144,8 +146,19 @@ class TrainingPreview(Record):
     resources: Resources | None = None
     hardware: Sequence[WorkerPlacement] = ()
     worker_resources: Sequence[Resources] = ()
+    buffer_notes: Sequence[str] = ()
 
     def __post_init__(self) -> None:
+        if (
+            not isinstance(self.buffer_notes, (list, tuple))
+            or len(self.buffer_notes) > 64
+        ):
+            raise ValueError("invalid preview buffer notes")
+        object.__setattr__(
+            self,
+            "buffer_notes",
+            tuple(text(note, "buffer note") for note in self.buffer_notes),
+        )
         object.__setattr__(
             self, "config", record(ResolvedTraining, self.config, "config")
         )
@@ -214,6 +227,7 @@ class TrainingPreview(Record):
             f"candidate schedules, {item.rejected_schedules} rejected."
             for item in self.preparation
         )
+        rows.extend(self.buffer_notes)
         if self.hardware:
             rows.append("Hardware:")
             for row in self.hardware:

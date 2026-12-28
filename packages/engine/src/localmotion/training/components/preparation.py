@@ -106,8 +106,18 @@ class PreparationComponent:
         Callable[[PreparationContext, int, BufferShape], RepresentativePattern] | None
     ) = None
 
+    default_max_datums: Callable[[PreparationContext, BuildCase], int | None] | None = (
+        None
+    )
+    describe_buffer: (
+        Callable[[PreparationContext, int, BufferShape], str | None] | None
+    ) = None
+
     def __post_init__(self) -> None:
         versioned_id(self.id)
+        for hook in (self.default_max_datums, self.describe_buffer):
+            if hook is not None and not callable(hook):
+                raise TypeError("buffer hooks must be callable")
         if not callable(self.defaults) or not callable(self.buffers):
             raise TypeError("preparation component requires CPU functions")
         if self.representative is not None and not callable(self.representative):

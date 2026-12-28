@@ -186,7 +186,18 @@ def defaults(context, *, preset):
         full = max(1, cap // partitions)
         capacities.append(full)
         unit = min(batch.limits["max_sequence_length"], full)
-        sizes.update(min(unit * multiple, full) for multiple in (1, 2, 4))
+        # Keep a small case and compare two larger shapes. For short records
+        # prefer whole-update divisors, bounded so a large global batch alone
+        # cannot force a huge capture.
+        sizes.add(unit)
+        for multiple, target in ((2, 4096), (4, 16384)):
+            size = min(unit * multiple, full)
+            anchor = full
+            while anchor > target and anchor % 2 == 0:
+                anchor //= 2
+            if full >= 4096 and size < anchor <= target and 4 * unit < min(full, 16384):
+                size = anchor
+            sizes.add(size)
     # Compare full-capacity updates at each shape, plus a single microbatch for
     # small calls. Expansion rejects cross-products exceeding the global cap;
     # packing still checks the actual complete sequences against each layout.
@@ -212,6 +223,48 @@ def defaults(context, *, preset):
     )
 
 
+def default_max_datums(context, case):
+    # Store any increase in the resolved BuildCase. Reopening older Plans
+    # must reproduce their original buffer shapes even with a timing hint.
+    if "max_sequences" in context.microbatch_limits:
+        return None
+    parts = context.parallelism.inputs.partition_count
+    sizes = scale_microbatch_sizes(
+        case.microbatch_size, parts, context.partition_shares
+    )
+    slots = 0
+    increase = False
+    for batch in context.batches:
+        limits = batch.limits
+        typical = batch.typical.get("sequence_length", limits["max_sequence_length"])
+        for size in sizes:
+            base = _slots(limits, size)
+            needed = min(limits["max_sequences"], ceil(size / typical))
+            increase |= needed > base
+            slots = max(slots, base, needed)
+    return slots if increase else None
+
+
+def _slots(limits, size):
+    return min(limits["max_sequences"], 8 * ceil(size / limits["max_sequence_length"]))
+
+
+def describe_buffer(context, batch, physical):
+    typical = context.batches[batch].typical.get("sequence_length")
+    if typical is None:
+        return None
+    (size,) = physical.fields[TOKENS]
+    slots = physical.max_datums
+    fraction = min(1, slots * typical / size)
+    message = (
+        f"{size:,} tokens, {slots:,} sequence slots. At {typical:,} positions "
+        f"per sequence, slots allow up to {fraction:.0%} fill."
+    )
+    if fraction < 0.75:
+        message += " Check max_sequences_per_microbatch and global max_sequences."
+    return message
+
+
 def buffers(context, batch, paths, case):
     partitions = _check(context)
     size = case.microbatch_size
@@ -232,11 +285,7 @@ def buffers(context, batch, paths, case):
         BufferShape(
             case.max_datums
             if case.max_datums is not None
-            else slot_limit
-            or min(
-                limits["max_sequences"],
-                8 * ceil(part_size / limits["max_sequence_length"]),
-            ),
+            else slot_limit or _slots(limits, part_size),
             {p: (part_size,) for p in paths},
         )
         for part_size in sizes

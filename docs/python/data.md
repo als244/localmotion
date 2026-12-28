@@ -42,6 +42,8 @@ Tokenize the corpus with the model’s tokenizer. The Qwen pretraining example p
 
 The text workload declares `token_capacity` for tokens across the global batch, `max_sequence_length` for one sequence, and `max_sequences` for the number of sequences. Build specifies token positions and sequence limits per logical microbatch. Plan sets total tokens per update and can also cap total sequences. Packing preserves sequence boundaries.
 
+For many short records, pass `typical={"sequence_length": 256}` to `BatchConfig`. With separate Build and Measure calls, use `BuildCandidates.typical`. The preset reserves enough slots for the typical length when the sequence limits allow. For instance, 8,192 positions at 256 positions per sequence require 32 slots. Inspect `describe_training(...).result().summary()` for slot limits and estimated fill. Explicit microbatch sizes and slot counts take precedence.
+
 With [context parallelism](advanced/build/context-parallelism.md), several
 workers share one packed microbatch. Submit whole sequences. Their lengths
 define attention boundaries. The optional `loss_masks` select supervised
