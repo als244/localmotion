@@ -457,8 +457,10 @@ same handle as `training.requests.get(request_id).result().checkpoint`.
 
 ## Reclaim checkpoint storage
 
-Keep the handles returned by successful saves. Close active runs and finish
-transfers under this account before cleanup. To keep the two most recent saves,
+Each checkpoint or weight export can contain up to 128 rank archives plus
+its manifest. Keep the handles returned by successful saves. Call
+`training.close().result()` on all active runs under this account and finish
+transfers before cleanup. To keep the two most recent saves,
 collect handles in submission order and preview the others.
 
 ```python

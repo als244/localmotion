@@ -12,11 +12,12 @@ from engine_tests.server.test_service_client import address
 from localmotion.server.checkpoints import publish_checkpoint
 from localmotion.server.startup.checkpoint import read_saved_manifest
 from localmotion_client import ServiceClient
+from localmotion_client.buffers import BufferBudget
 from localmotion_client.protocol.codec import encode
 
 
-def save(artifacts, request="first"):
-    info = boundary(artifacts, request=request)
+def save(artifacts, request="first", *, count=2):
+    info = boundary(artifacts, request=request, count=count)
     executors, ranks = workers(info)
     return publish_checkpoint(
         artifacts,
@@ -25,6 +26,31 @@ def save(artifacts, request="first"):
         lambda rank, sink: stream_rank(executors[rank.rank], info, sink),
         name="latest",
     )
+
+
+def test_named_128_rank_checkpoint_publishes_and_reclaims_atomically(tmp_path):
+    memory = BufferBudget(32 << 20, 10)
+
+    def reopen():
+        return store(tmp_path, memory=memory, max_artifacts=256)
+
+    with reopen() as artifacts:
+        saved = save(artifacts, count=128)
+        before = artifacts.used
+        # The manifest and 128 archives cross the store's 128-entry page.
+        assert before[1] == 2 + 129
+        with pytest.raises(ValueError, match="publication bound"):
+            save(artifacts, "too-large", count=129)
+        assert artifacts.used == before
+    with reopen() as artifacts:
+        assert artifacts.resolve_alias("session", "run", "latest") == saved
+        preview = artifacts.remove_generation(saved, dry_run=True)
+        assert artifacts.used == before
+        assert artifacts.remove_generation(saved, dry_run=False) == preview
+    with reopen() as recovered:
+        assert recovered.used == (before[0] - preview, 2)
+        assert recovered.resolve_alias("session", "run", "latest") is None
+        assert recovered.remove_generation(saved, dry_run=False) == 0
 
 
 def test_preview_then_remove_generation_and_recover(tmp_path):

@@ -34,7 +34,9 @@ from .records.journal import Journal, _sync_directory
 from .records.journal_format import JournalLimits
 
 INDEX_BYTES = 4 << 20
-MAX_GROUP_ARTIFACTS = 128
+# One archive per worker plus the manifest. The journal reserves a further
+# record for the optional alias so a named save remains one atomic commit.
+MAX_GROUP_ARTIFACTS = 128 + 1
 
 
 @dataclass
