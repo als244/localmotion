@@ -1745,8 +1745,10 @@ L 680.765501 97.667472
 " style="fill: none; stroke: #007561; stroke-width: 0.8; stroke-linecap: square"/>
    </g>
    <g id="curve-fsdp2">
-    <path d="M 333.605174 339.823132
+    <path d="M 284.297368 342.154204
+L 307.381196 317.275377
 L 356.836139 304.394383
+L 375.754827 276.54954
 L 402.854262 261.667937
 L 475.453592 207.978552
 L 568.375767 183.68768
@@ -2865,7 +2867,7 @@ z
      <use xlink:href="#mfd89828c07" x="583.063262" y="163.365732" style="fill: #c45c09; stroke: #ffffff; stroke-width: 0.62; stroke-linejoin: miter"/>
     </g>
    </g>
-   <g id="point-fs-dp8-16k-host-inputs">
+   <g id="point-fs2-ep8-16k-host-inputs">
     <defs>
      <path id="m590de72ba2" d="M -3.125 3.125
 L 3.125 3.125
@@ -2875,12 +2877,22 @@ z
 " style="stroke: #ffffff; stroke-width: 0.62; stroke-linejoin: miter"/>
     </defs>
     <g>
-     <use xlink:href="#m590de72ba2" x="333.605174" y="339.823132" style="fill: #1468b3; stroke: #ffffff; stroke-width: 0.62; stroke-linejoin: miter"/>
+     <use xlink:href="#m590de72ba2" x="284.297368" y="342.154204" style="fill: #1468b3; stroke: #ffffff; stroke-width: 0.62; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="point-fs2-ep8-32k-host-inputs">
+    <g>
+     <use xlink:href="#m590de72ba2" x="307.381196" y="317.275377" style="fill: #1468b3; stroke: #ffffff; stroke-width: 0.62; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="point-fs-dp8-32k-host-inputs">
     <g>
      <use xlink:href="#m590de72ba2" x="356.836139" y="304.394383" style="fill: #1468b3; stroke: #ffffff; stroke-width: 0.62; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="point-fs2-ep8-64k-host-inputs">
+    <g>
+     <use xlink:href="#m590de72ba2" x="375.754827" y="276.54954" style="fill: #1468b3; stroke: #ffffff; stroke-width: 0.62; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="point-fs-dp8-64k-host-inputs">
